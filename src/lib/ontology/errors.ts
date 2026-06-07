@@ -4,11 +4,11 @@ export class OntologyError extends Error {
     readonly code: string,
     readonly status: number,
   ) {
-    super(message)
-    this.name = 'OntologyError'
+    super(message);
+    this.name = "OntologyError";
   }
 }
 
 export function isOntologyError(error: unknown): error is OntologyError {
-  return error instanceof OntologyError
+  return error instanceof OntologyError;
 }

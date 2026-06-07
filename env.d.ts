@@ -2,6 +2,6 @@
 /// <reference path="./worker-configuration.d.ts" />
 
 interface Env {
-  primary: D1Database
-  AI: Ai
+  primary: D1Database;
+  AI: Ai;
 }

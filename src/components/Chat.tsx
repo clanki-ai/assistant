@@ -1,28 +1,26 @@
-import { useState } from 'react'
-import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
+import { useState } from "react";
+import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 
 export default function Chat() {
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState("");
 
   const { messages, sendMessage, isLoading, error } = useChat({
-    connection: fetchServerSentEvents('/api/chat'),
-  })
+    connection: fetchServerSentEvents("/api/chat"),
+  });
 
   const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
-    const text = input.trim()
-    if (!text || isLoading) return
+    event.preventDefault();
+    const text = input.trim();
+    if (!text || isLoading) return;
 
-    sendMessage(text)
-    setInput('')
-  }
+    sendMessage(text);
+    setInput("");
+  };
 
   return (
     <div className="island-shell flex min-h-[min(70vh,42rem)] flex-col overflow-hidden rounded-2xl">
       <div className="border-b border-[var(--line)] px-4 py-3 sm:px-5">
-        <p className="m-0 text-sm font-semibold text-[var(--sea-ink)]">
-          Workers AI chat
-        </p>
+        <p className="m-0 text-sm font-semibold text-[var(--sea-ink)]">Workers AI chat</p>
         <p className="m-0 mt-1 text-sm text-[var(--sea-ink-soft)]">
           Powered by Cloudflare Workers AI via TanStack AI.
         </p>
@@ -38,45 +36,40 @@ export default function Chat() {
             <article
               key={message.id}
               className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                message.role === 'assistant'
-                  ? 'mr-auto border border-[var(--line)] bg-[var(--surface-strong)] text-[var(--sea-ink)]'
-                  : 'ml-auto bg-[linear-gradient(135deg,var(--lagoon),var(--lagoon-deep))] text-white'
+                message.role === "assistant"
+                  ? "mr-auto border border-[var(--line)] bg-[var(--surface-strong)] text-[var(--sea-ink)]"
+                  : "ml-auto bg-[linear-gradient(135deg,var(--lagoon),var(--lagoon-deep))] text-white"
               }`}
             >
               <p className="m-0 mb-1 text-xs font-semibold uppercase tracking-wide opacity-80">
-                {message.role === 'assistant' ? 'Assistant' : 'You'}
+                {message.role === "assistant" ? "Assistant" : "You"}
               </p>
               <div className="space-y-2">
                 {message.parts.map((part, index) => {
-                  if (part.type === 'thinking') {
+                  if (part.type === "thinking") {
                     return (
-                      <p
-                        key={index}
-                        className="m-0 text-xs italic opacity-80"
-                      >
+                      <p key={index} className="m-0 text-xs italic opacity-80">
                         Thinking: {part.content}
                       </p>
-                    )
+                    );
                   }
 
-                  if (part.type === 'text') {
+                  if (part.type === "text") {
                     return (
                       <p key={index} className="m-0 whitespace-pre-wrap">
                         {part.content}
                       </p>
-                    )
+                    );
                   }
 
-                  return null
+                  return null;
                 })}
               </div>
             </article>
           ))
         )}
 
-        {isLoading ? (
-          <p className="m-0 text-sm text-[var(--sea-ink-soft)]">Thinking…</p>
-        ) : null}
+        {isLoading ? <p className="m-0 text-sm text-[var(--sea-ink-soft)]">Thinking…</p> : null}
       </div>
 
       {error ? (
@@ -88,10 +81,7 @@ export default function Chat() {
         </p>
       ) : null}
 
-      <form
-        onSubmit={handleSubmit}
-        className="border-t border-[var(--line)] p-4 sm:p-5"
-      >
+      <form onSubmit={handleSubmit} className="border-t border-[var(--line)] p-4 sm:p-5">
         <div className="flex gap-2">
           <input
             type="text"
@@ -111,5 +101,5 @@ export default function Chat() {
         </div>
       </form>
     </div>
-  )
+  );
 }

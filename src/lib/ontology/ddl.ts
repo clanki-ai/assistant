@@ -1,41 +1,38 @@
-import type { ColumnType, EntityColumn } from './types.ts'
+import type { ColumnType, EntityColumn } from "./types.ts";
 
-export const IDENTIFIER_REGEX = /^[a-z][a-z0-9_]*$/
+export const IDENTIFIER_REGEX = /^[a-z][a-z0-9_]*$/;
 
 export function quoteIdentifier(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`
+  return `"${name.replaceAll('"', '""')}"`;
 }
 
 export function sqlType(type: ColumnType): string {
   switch (type) {
-    case 'text':
-      return 'TEXT'
-    case 'integer':
-      return 'INTEGER'
-    case 'real':
-      return 'REAL'
-    case 'boolean':
-      return 'INTEGER'
+    case "text":
+      return "TEXT";
+    case "integer":
+      return "INTEGER";
+    case "real":
+      return "REAL";
+    case "boolean":
+      return "INTEGER";
   }
 }
 
-export function buildCreateTableSql(
-  tableName: string,
-  columns: EntityColumn[],
-): string {
+export function buildCreateTableSql(tableName: string, columns: EntityColumn[]): string {
   const columnDefs = [
-    `${quoteIdentifier('id')} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL`,
+    `${quoteIdentifier("id")} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL`,
     ...columns.map((column) => {
       const parts = [
         quoteIdentifier(column.name),
         sqlType(column.type),
-        ...(column.required ? ['NOT NULL'] : []),
-      ]
-      return parts.join(' ')
+        ...(column.required ? ["NOT NULL"] : []),
+      ];
+      return parts.join(" ");
     }),
-  ]
+  ];
 
-  return `CREATE TABLE ${quoteIdentifier(tableName)} (${columnDefs.join(', ')})`
+  return `CREATE TABLE ${quoteIdentifier(tableName)} (${columnDefs.join(", ")})`;
 }
 
 export function buildAddForeignKeyColumnSql(
@@ -46,14 +43,14 @@ export function buildAddForeignKeyColumnSql(
 ): string {
   const parts = [
     quoteIdentifier(columnName),
-    'INTEGER',
-    ...(required ? ['NOT NULL'] : []),
-    `REFERENCES ${quoteIdentifier(targetTable)}(${quoteIdentifier('id')})`,
-  ]
+    "INTEGER",
+    ...(required ? ["NOT NULL"] : []),
+    `REFERENCES ${quoteIdentifier(targetTable)}(${quoteIdentifier("id")})`,
+  ];
 
-  return `ALTER TABLE ${quoteIdentifier(sourceTable)} ADD COLUMN ${parts.join(' ')}`
+  return `ALTER TABLE ${quoteIdentifier(sourceTable)} ADD COLUMN ${parts.join(" ")}`;
 }
 
 export function linkColumnName(linkName: string): string {
-  return `${linkName}_id`
+  return `${linkName}_id`;
 }

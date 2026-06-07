@@ -1,21 +1,19 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "ontology",
-	"compatibility_date": "2025-09-02",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
-	"main": "@tanstack/react-start/server-entry",
-	"d1_databases": [
-		{
-			"binding": "primary",
-			"database_name": "ontology-primary",
-			"database_id": "45f714eb-76f4-4ee2-a8fb-2917d786598d",
-			"remote": true,
-			"migrations_dir": "./drizzle"
-		}
-	],
-	"ai": {
-		"binding": "AI"
-	}
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ontology",
+  "compatibility_date": "2025-09-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "d1_databases": [
+    {
+      "binding": "primary",
+      "database_name": "ontology-primary",
+      "database_id": "45f714eb-76f4-4ee2-a8fb-2917d786598d",
+      "remote": true,
+      "migrations_dir": "./drizzle",
+    },
+  ],
+  "ai": {
+    "binding": "AI",
+  },
 }
