@@ -16,6 +16,9 @@ export default function Header() {
         </h2>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <Link to="/chat" className="nav-link">
+            Chat
+          </Link>
           <a
             href="https://tanstack.com/start/latest/docs/framework/react/overview"
             target="_blank"
