@@ -71,7 +71,7 @@ export default function Chat() {
                         key={index}
                         className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                           message.role === "user"
-                            ? "bg-[var(--sea-ink)] text-white"
+                            ? "bg-[var(--user-bubble-bg)] text-[var(--user-bubble-fg)]"
                             : "text-[var(--sea-ink)]"
                         }`}
                       >
@@ -183,7 +183,7 @@ export default function Chat() {
             type="submit"
             disabled={!input.trim() || isLoading}
             aria-label="Send message"
-            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--sea-ink)] text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--user-bubble-bg)] text-[var(--user-bubble-fg)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowUp className="size-4" aria-hidden />
           </button>
