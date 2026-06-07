@@ -3,6 +3,7 @@ import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { ArrowUp, Trash2 } from "lucide-react";
 
+import MarkdownContent from "#/components/MarkdownContent.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
@@ -77,16 +78,21 @@ export default function Chat() {
                   }
 
                   if (part.type === "text") {
+                    const isUser = message.role === "user";
+
                     return (
                       <div
                         key={index}
-                        className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                          message.role === "user"
+                        className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                          isUser
                             ? "bg-[var(--user-bubble-bg)] text-[var(--user-bubble-fg)]"
                             : "text-[var(--sea-ink)]"
                         }`}
                       >
-                        {part.content}
+                        <MarkdownContent
+                          content={part.content}
+                          variant={isUser ? "user" : "assistant"}
+                        />
                       </div>
                     );
                   }
