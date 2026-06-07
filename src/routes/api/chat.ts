@@ -6,7 +6,7 @@ import {
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 
-import { createChatAdapter, resolveChatModel } from "#/lib/ai/index.ts";
+import { createChatAdapter } from "#/lib/ai/index.ts";
 import {
   ONTOLOGY_AGENT_MAX_ITERATIONS,
   ONTOLOGY_SYSTEM_PROMPT,
@@ -20,8 +20,7 @@ export const Route = createFileRoute("/api/chat")({
       POST: async ({ request }) => {
         try {
           const params = await chatParamsFromRequest(request);
-          const model = resolveChatModel(params.forwardedProps);
-          const adapter = createChatAdapter(model);
+          const adapter = createChatAdapter();
 
           const response = chat({
             adapter,
