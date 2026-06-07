@@ -1,12 +1,23 @@
 import { useState } from "react";
+import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
+
+import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
+
+const chatOptions = createChatClientOptions({
+  connection: fetchServerSentEvents("/api/chat"),
+  tools: clientTools(...ontologyToolDefinitions),
+});
+
+function formatToolPayload(value: unknown) {
+  return JSON.stringify(value, null, 2);
+}
 
 export default function Chat() {
   const [input, setInput] = useState("");
 
-  const { messages, sendMessage, isLoading, error } = useChat({
-    connection: fetchServerSentEvents("/api/chat"),
-  });
+  const { messages, sendMessage, isLoading, error, addToolApprovalResponse } =
+    useChat(chatOptions);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -20,16 +31,18 @@ export default function Chat() {
   return (
     <div className="island-shell flex min-h-[min(70vh,42rem)] flex-col overflow-hidden rounded-2xl">
       <div className="border-b border-[var(--line)] px-4 py-3 sm:px-5">
-        <p className="m-0 text-sm font-semibold text-[var(--sea-ink)]">Workers AI chat</p>
+        <p className="m-0 text-sm font-semibold text-[var(--sea-ink)]">
+          Ontology assistant
+        </p>
         <p className="m-0 mt-1 text-sm text-[var(--sea-ink-soft)]">
-          Powered by Cloudflare Workers AI via TanStack AI.
+          Chat with Workers AI and manage entities and links via tools.
         </p>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
         {messages.length === 0 ? (
           <p className="m-0 text-sm text-[var(--sea-ink-soft)]">
-            Ask a question to start the conversation.
+            Ask about the schema, or request new entities and links.
           </p>
         ) : (
           messages.map((message) => (
@@ -59,6 +72,79 @@ export default function Chat() {
                       <p key={index} className="m-0 whitespace-pre-wrap">
                         {part.content}
                       </p>
+                    );
+                  }
+
+                  if (part.type === "tool-call") {
+                    return (
+                      <div
+                        key={part.id}
+                        className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-xs"
+                      >
+                        <p className="m-0 font-semibold text-[var(--sea-ink)]">
+                          Tool: {part.name}
+                        </p>
+                        {part.input ? (
+                          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[var(--sea-ink-soft)]">
+                            {formatToolPayload(part.input)}
+                          </pre>
+                        ) : null}
+                        {part.state === "approval-requested" && part.approval ? (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                addToolApprovalResponse({
+                                  id: part.approval!.id,
+                                  approved: true,
+                                })
+                              }
+                              className="rounded-lg bg-[var(--palm)] px-3 py-1.5 font-semibold text-white"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                addToolApprovalResponse({
+                                  id: part.approval!.id,
+                                  approved: false,
+                                })
+                              }
+                              className="rounded-lg border border-[var(--line)] px-3 py-1.5 font-semibold text-[var(--sea-ink)]"
+                            >
+                              Deny
+                            </button>
+                          </div>
+                        ) : null}
+                        {part.output ? (
+                          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[var(--sea-ink-soft)]">
+                            {formatToolPayload(part.output)}
+                          </pre>
+                        ) : null}
+                      </div>
+                    );
+                  }
+
+                  if (part.type === "tool-result") {
+                    return (
+                      <div
+                        key={`${part.toolCallId}-${index}`}
+                        className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-xs"
+                      >
+                        <p className="m-0 font-semibold text-[var(--sea-ink)]">
+                          {part.state === "error" ? "Tool error" : "Tool result"}
+                        </p>
+                        {part.state === "error" && part.error ? (
+                          <p className="m-0 mt-2 text-red-600">{part.error}</p>
+                        ) : (
+                          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[var(--sea-ink-soft)]">
+                            {typeof part.content === "string"
+                              ? part.content
+                              : formatToolPayload(part.content)}
+                          </pre>
+                        )}
+                      </div>
                     );
                   }
 
