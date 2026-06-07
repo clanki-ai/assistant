@@ -17,8 +17,5 @@
   "routerOnly": false,
   "version": 1,
   "framework": "react",
-  "chosenAddOns": [
-    "drizzle",
-    "cloudflare"
-  ]
+  "chosenAddOns": ["drizzle", "cloudflare"]
 }

@@ -1,6 +1,6 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute('/')({ component: App })
+export const Route = createFileRoute("/")({ component: App });
 
 function App() {
   return (
@@ -9,8 +9,8 @@ function App() {
         ontology
       </h1>
       <p className="mt-4 max-w-2xl text-base text-[var(--sea-ink-soft)]">
-        Blank TanStack Start template with React, Tailwind CSS, Drizzle ORM, and
-        Cloudflare Workers deployment.
+        Blank TanStack Start template with React, Tailwind CSS, Drizzle ORM, and Cloudflare Workers
+        deployment.
       </p>
       <p className="mt-6">
         <Link
@@ -21,5 +21,5 @@ function App() {
         </Link>
       </p>
     </main>
-  )
+  );
 }
