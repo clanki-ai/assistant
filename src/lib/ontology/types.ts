@@ -42,9 +42,33 @@ export const insertRowBodySchema = z.object({
   values: rowValuesSchema,
 });
 
+export const listRowsOrderSchema = z.enum(["asc", "desc"]);
+
+export const listRowsSchema = z.object({
+  entity: identifierSchema,
+  sort: identifierSchema.optional(),
+  order: listRowsOrderSchema.optional().default("asc"),
+  limit: z.number().int().min(1).max(1000).optional().default(100),
+  filters: rowValuesSchema.optional().default({}),
+});
+
+export const listRowsQuerySchema = z.object({
+  sort: identifierSchema.optional(),
+  order: listRowsOrderSchema.optional().default("asc"),
+  limit: z.coerce.number().int().min(1).max(1000).optional().default(100),
+});
+
 export type ColumnType = z.infer<typeof columnTypeSchema>;
 export type EntityColumn = z.infer<typeof entityColumnSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
 export type InsertRowInput = z.infer<typeof insertRowSchema>;
+export type ListRowsInput = z.infer<typeof listRowsSchema>;
+export type ListRowsOptions = {
+  sort?: string;
+  order?: z.infer<typeof listRowsOrderSchema>;
+  limit?: number;
+  filters?: RowValues;
+};
+export type ListRowsQuery = z.infer<typeof listRowsQuerySchema>;
 export type RowValues = z.infer<typeof rowValuesSchema>;

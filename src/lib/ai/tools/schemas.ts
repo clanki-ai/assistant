@@ -49,3 +49,5 @@ export const rowSchema = z.record(
 );
 
 export const insertRowOutputSchema = apiDataResponseSchema(rowSchema);
+
+export const listRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
