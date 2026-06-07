@@ -42,3 +42,10 @@ export const createEntityOutputSchema = apiDataResponseSchema(entitySchema);
 export const listLinksOutputSchema = apiDataResponseSchema(z.array(linkSchema));
 
 export const createLinkOutputSchema = apiDataResponseSchema(linkSchema);
+
+export const rowSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+);
+
+export const insertRowOutputSchema = apiDataResponseSchema(rowSchema);

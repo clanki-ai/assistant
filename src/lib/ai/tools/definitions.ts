@@ -1,10 +1,11 @@
 import { toolDefinition } from "@tanstack/ai";
 
-import { createEntitySchema, createLinkSchema } from "#/lib/ontology/types.ts";
+import { createEntitySchema, createLinkSchema, insertRowSchema } from "#/lib/ontology/types.ts";
 
 import {
   createEntityOutputSchema,
   createLinkOutputSchema,
+  insertRowOutputSchema,
   listEntitiesOutputSchema,
   listLinksOutputSchema,
 } from "./schemas.ts";
@@ -40,9 +41,19 @@ export const createLinkDef = toolDefinition({
   needsApproval: true,
 });
 
+export const insertRowDef = toolDefinition({
+  name: "insert_row",
+  description:
+    "Insert a new row into an existing entity table. Provide column values matching the entity schema. Foreign-key columns must reference existing target rows.",
+  inputSchema: insertRowSchema,
+  outputSchema: insertRowOutputSchema,
+  needsApproval: true,
+});
+
 export const ontologyToolDefinitions = [
   listEntitiesDef,
   createEntityDef,
   listLinksDef,
   createLinkDef,
+  insertRowDef,
 ] as const;

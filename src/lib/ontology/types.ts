@@ -29,7 +29,22 @@ export const createLinkSchema = z.object({
   required: z.boolean().optional().default(false),
 });
 
+export const rowValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+export const rowValuesSchema = z.record(z.string(), rowValueSchema);
+
+export const insertRowSchema = z.object({
+  entity: identifierSchema,
+  values: rowValuesSchema,
+});
+
+export const insertRowBodySchema = z.object({
+  values: rowValuesSchema,
+});
+
 export type ColumnType = z.infer<typeof columnTypeSchema>;
 export type EntityColumn = z.infer<typeof entityColumnSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
+export type InsertRowInput = z.infer<typeof insertRowSchema>;
+export type RowValues = z.infer<typeof rowValuesSchema>;
