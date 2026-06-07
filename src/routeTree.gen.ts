@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiLinksRouteImport } from './routes/api/links'
+import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLinksRoute = ApiLinksRouteImport.update({
+  id: '/api/links',
+  path: '/api/links',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEntitiesRoute = ApiEntitiesRouteImport.update({
+  id: '/api/entities',
+  path: '/api/entities',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/entities': typeof ApiEntitiesRoute
+  '/api/links': typeof ApiLinksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/entities': typeof ApiEntitiesRoute
+  '/api/links': typeof ApiLinksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/entities': typeof ApiEntitiesRoute
+  '/api/links': typeof ApiLinksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/api/entities' | '/api/links'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/entities' | '/api/links'
+  id: '__root__' | '/' | '/api/entities' | '/api/links'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiEntitiesRoute: typeof ApiEntitiesRoute
+  ApiLinksRoute: typeof ApiLinksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/links': {
+      id: '/api/links'
+      path: '/api/links'
+      fullPath: '/api/links'
+      preLoaderRoute: typeof ApiLinksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/entities': {
+      id: '/api/entities'
+      path: '/api/entities'
+      fullPath: '/api/entities'
+      preLoaderRoute: typeof ApiEntitiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiEntitiesRoute: ApiEntitiesRoute,
+  ApiLinksRoute: ApiLinksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
