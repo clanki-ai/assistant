@@ -11,7 +11,8 @@ import {
 
 export const listEntitiesDef = toolDefinition({
   name: "list_entities",
-  description: "List all ontology entities (dynamic SQLite tables) registered in the schema.",
+  description:
+    "List all ontology entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
   outputSchema: listEntitiesOutputSchema,
 });
 

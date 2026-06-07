@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { columnTypeSchema } from "#/lib/ontology/types.ts";
+
 export const toolErrorBodySchema = z.object({
   error: z.object({
     code: z.string(),
@@ -7,10 +9,17 @@ export const toolErrorBodySchema = z.object({
   }),
 });
 
+export const entityColumnSchema = z.object({
+  name: z.string(),
+  type: columnTypeSchema,
+  required: z.boolean(),
+});
+
 export const entitySchema = z.object({
   id: z.number(),
   name: z.string(),
   createdAt: z.string(),
+  columns: z.array(entityColumnSchema),
 });
 
 export const linkSchema = z.object({
