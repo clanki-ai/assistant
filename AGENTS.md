@@ -149,6 +149,18 @@ Load `@tanstack/start-client-core#start-core` and `@tanstack/start-client-core#s
 
 ## Git workflow
 
+### Pre-PR checks
+
+**Always** run format, lint, and build before opening or updating a pull request. Fix any failures before pushing.
+
+```bash
+bun run format      # apply formatting (oxfmt)
+bun run lint        # lint (oxlint); use `bun run lint:fix` for auto-fixes
+bun run build       # production build
+```
+
+If formatting or lint fixes change files, commit and push those changes before creating or updating the PR.
+
 When syncing feature branches with `main` or resolving merge conflicts, **always use rebase** — never merge `main` into the feature branch.
 
 ```bash
