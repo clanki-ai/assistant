@@ -1,0 +1,88 @@
+import { OntologyError } from "./errors.ts";
+
+export type TableColumnInfo = {
+  name: string;
+  sqlType: string;
+  notNull: boolean;
+  defaultValue: string | null;
+  primaryKey: boolean;
+};
+
+export type RowRecord = Record<string, string | number | null>;
+
+export function normalizeSqliteType(sqlType: string): "text" | "integer" | "real" {
+  const upper = sqlType.toUpperCase();
+  if (upper.includes("INT")) {
+    return "integer";
+  }
+  if (upper.includes("REAL") || upper.includes("FLOA") || upper.includes("DOUB")) {
+    return "real";
+  }
+  return "text";
+}
+
+export function validateRowValue(column: TableColumnInfo, value: unknown): string | number | null {
+  if (value === null || value === undefined) {
+    if (column.notNull && !column.primaryKey && column.defaultValue === null) {
+      throw new OntologyError(`Column "${column.name}" is required`, "missing_column", 400);
+    }
+    return null;
+  }
+
+  const kind = normalizeSqliteType(column.sqlType);
+
+  switch (kind) {
+    case "text":
+      if (typeof value !== "string") {
+        throw new OntologyError(`Column "${column.name}" must be a string`, "invalid_value", 400);
+      }
+      return value;
+    case "integer":
+      if (typeof value === "boolean") {
+        return value ? 1 : 0;
+      }
+      if (typeof value === "number" && Number.isInteger(value)) {
+        return value;
+      }
+      throw new OntologyError(`Column "${column.name}" must be an integer`, "invalid_value", 400);
+    case "real":
+      if (typeof value === "number" && !Number.isNaN(value)) {
+        return value;
+      }
+      throw new OntologyError(`Column "${column.name}" must be a number`, "invalid_value", 400);
+  }
+}
+
+export function validateAndNormalizeRowValues(
+  columns: TableColumnInfo[],
+  values: Record<string, unknown>,
+): RowRecord {
+  if (Object.hasOwn(values, "id")) {
+    throw new OntologyError(
+      'Column "id" is auto-generated and cannot be set',
+      "invalid_column",
+      400,
+    );
+  }
+
+  const columnByName = new Map(columns.map((column) => [column.name, column]));
+  const insertableColumns = columns.filter((column) => !column.primaryKey);
+
+  for (const key of Object.keys(values)) {
+    if (!columnByName.has(key)) {
+      throw new OntologyError(`Unknown column "${key}"`, "unknown_column", 400);
+    }
+  }
+
+  const normalized: RowRecord = {};
+
+  for (const column of insertableColumns) {
+    if (Object.hasOwn(values, column.name)) {
+      normalized[column.name] = validateRowValue(column, values[column.name]);
+    } else if (column.notNull && column.defaultValue === null) {
+      throw new OntologyError(`Column "${column.name}" is required`, "missing_column", 400);
+    }
+  }
+
+  return normalized;
+}

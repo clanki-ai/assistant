@@ -1,0 +1,113 @@
+import { sql } from "drizzle-orm";
+
+import { getDb } from "#/db/index.ts";
+
+import { quoteIdentifier } from "./ddl.ts";
+import { OntologyError } from "./errors.ts";
+import { getEntityByName } from "./entities.ts";
+import { listLinks } from "./links.ts";
+import {
+  validateAndNormalizeRowValues,
+  type RowRecord,
+  type TableColumnInfo,
+} from "./row-validation.ts";
+import type { RowValues } from "./types.ts";
+
+type ForeignKeyConstraint = {
+  columnName: string;
+  targetEntity: string;
+};
+
+type PragmaColumnRow = {
+  name: string;
+  type: string;
+  notnull: number;
+  dflt_value: string | null;
+  pk: number;
+};
+
+async function getTableColumns(entityName: string): Promise<TableColumnInfo[]> {
+  const db = getDb();
+  const rows = await db.all<PragmaColumnRow>(
+    sql.raw(`PRAGMA table_info(${quoteIdentifier(entityName)})`),
+  );
+
+  return rows.map((row) => ({
+    name: row.name,
+    sqlType: row.type,
+    notNull: row.notnull === 1,
+    defaultValue: row.dflt_value,
+    primaryKey: row.pk === 1,
+  }));
+}
+
+async function assertForeignKeyTargetsExist(
+  values: RowRecord,
+  foreignKeys: ForeignKeyConstraint[],
+) {
+  const db = getDb();
+
+  for (const foreignKey of foreignKeys) {
+    const value = values[foreignKey.columnName];
+    if (value === undefined || value === null) {
+      continue;
+    }
+
+    const [target] = await db.all<{ found: number }>(
+      sql`SELECT 1 as found FROM ${sql.raw(quoteIdentifier(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,
+    );
+
+    if (!target) {
+      throw new OntologyError(
+        `Referenced ${foreignKey.targetEntity} id ${value} does not exist for column "${foreignKey.columnName}"`,
+        "foreign_key_not_found",
+        404,
+      );
+    }
+  }
+}
+
+async function insertRowRecord(entityName: string, values: RowRecord): Promise<RowRecord> {
+  const db = getDb();
+  const columns = Object.keys(values);
+
+  if (columns.length === 0) {
+    const [row] = await db.all<RowRecord>(
+      sql.raw(`INSERT INTO ${quoteIdentifier(entityName)} DEFAULT VALUES RETURNING *`),
+    );
+    return row;
+  }
+
+  const columnSql = columns.map(quoteIdentifier).join(", ");
+  const valueFragments = columns.map((column) => sql`${values[column]}`);
+  const [row] = await db.all<RowRecord>(
+    sql`INSERT INTO ${sql.raw(quoteIdentifier(entityName))} (${sql.raw(columnSql)}) VALUES (${sql.join(valueFragments, sql`, `)}) RETURNING *`,
+  );
+
+  return row;
+}
+
+export async function insertRow(entityName: string, values: RowValues) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+  }
+
+  const columns = await getTableColumns(entityName);
+  const links = await listLinks();
+  const foreignKeys = links.flatMap((link) =>
+    link.source === entityName && link.target
+      ? [{ columnName: link.columnName, targetEntity: link.target }]
+      : [],
+  );
+
+  const normalized = validateAndNormalizeRowValues(columns, values);
+  await assertForeignKeyTargetsExist(normalized, foreignKeys);
+
+  const row = await insertRowRecord(entityName, normalized);
+  if (!row) {
+    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+  }
+
+  return row;
+}
