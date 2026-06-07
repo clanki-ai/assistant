@@ -13,6 +13,7 @@ import {
 } from "./row-query.ts";
 import {
   validateAndNormalizeRowValues,
+  validatePartialRowValues,
   type RowRecord,
   type TableColumnInfo,
 } from "./row-validation.ts";
@@ -92,6 +93,24 @@ async function insertRowRecord(entityName: string, values: RowRecord): Promise<R
   return row;
 }
 
+async function updateRowRecord(
+  entityName: string,
+  rowId: number,
+  values: RowRecord,
+): Promise<RowRecord | undefined> {
+  const db = getDb();
+  const columns = Object.keys(values);
+  const setClauses = columns.map(
+    (column) => sql`${sql.raw(quoteIdentifier(column))} = ${values[column]}`,
+  );
+
+  const [row] = await db.all<RowRecord>(
+    sql`UPDATE ${sql.raw(quoteIdentifier(entityName))} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
+  );
+
+  return row;
+}
+
 async function listRowRecords(
   entityName: string,
   options: NormalizedListRowsOptions,
@@ -160,6 +179,31 @@ export async function insertRow(entityName: string, values: RowValues) {
   const row = await insertRowRecord(entityName, normalized);
   if (!row) {
     throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+  }
+
+  return row;
+}
+
+export async function updateRow(entityName: string, rowId: number, values: RowValues) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+  }
+
+  const columns = await getTableColumns(entityName);
+  const links = await listLinks();
+  const foreignKeys = links.flatMap((link) =>
+    link.source === entityName && link.target
+      ? [{ columnName: link.columnName, targetEntity: link.target }]
+      : [],
+  );
+
+  const normalized = validatePartialRowValues(columns, values);
+  await assertForeignKeyTargetsExist(normalized, foreignKeys);
+
+  const row = await updateRowRecord(entityName, rowId, normalized);
+  if (!row) {
+    throw new OntologyError(`Row with id ${rowId} not found`, "row_not_found", 404);
   }
 
   return row;

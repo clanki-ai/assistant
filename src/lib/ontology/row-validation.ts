@@ -86,3 +86,41 @@ export function validateAndNormalizeRowValues(
 
   return normalized;
 }
+
+export function validatePartialRowValues(
+  columns: TableColumnInfo[],
+  values: Record<string, unknown>,
+): RowRecord {
+  if (Object.hasOwn(values, "id")) {
+    throw new OntologyError(
+      'Column "id" is auto-generated and cannot be updated',
+      "invalid_column",
+      400,
+    );
+  }
+
+  const keys = Object.keys(values);
+  if (keys.length === 0) {
+    throw new OntologyError("At least one column value is required", "missing_column", 400);
+  }
+
+  const columnByName = new Map(columns.map((column) => [column.name, column]));
+  const normalized: RowRecord = {};
+
+  for (const key of keys) {
+    const column = columnByName.get(key);
+    if (!column) {
+      throw new OntologyError(`Unknown column "${key}"`, "unknown_column", 400);
+    }
+    if (column.primaryKey) {
+      throw new OntologyError(
+        `Column "${key}" cannot be updated`,
+        "invalid_column",
+        400,
+      );
+    }
+    normalized[key] = validateRowValue(column, values[key]);
+  }
+
+  return normalized;
+}

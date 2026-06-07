@@ -5,6 +5,7 @@ import { parseListRowsQueryParams } from "./row-query.ts";
 import {
   normalizeSqliteType,
   validateAndNormalizeRowValues,
+  validatePartialRowValues,
   validateRowValue,
   type TableColumnInfo,
 } from "./row-validation.ts";
@@ -106,6 +107,44 @@ describe("validateAndNormalizeRowValues", () => {
 
   it("requires not-null columns without defaults", () => {
     expect(() => validateAndNormalizeRowValues(personColumns, { age: 1 })).toThrow(OntologyError);
+  });
+});
+
+describe("validatePartialRowValues", () => {
+  it("normalizes only provided columns", () => {
+    expect(
+      validatePartialRowValues(personColumns, {
+        email: "new@example.com",
+      }),
+    ).toEqual({
+      email: "new@example.com",
+    });
+  });
+
+  it("rejects empty updates, unknown columns, and manual ids", () => {
+    expect(() => validatePartialRowValues(personColumns, {})).toThrow(OntologyError);
+
+    expect(() =>
+      validatePartialRowValues(personColumns, {
+        email: "a@b.com",
+        unknown: "x",
+      }),
+    ).toThrow(OntologyError);
+
+    expect(() =>
+      validatePartialRowValues(personColumns, {
+        id: 1,
+        email: "a@b.com",
+      }),
+    ).toThrow(OntologyError);
+  });
+
+  it("rejects null for required columns", () => {
+    expect(() =>
+      validatePartialRowValues(personColumns, {
+        email: null,
+      }),
+    ).toThrow(OntologyError);
   });
 });
 
