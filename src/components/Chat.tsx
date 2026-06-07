@@ -174,7 +174,7 @@ export default function Chat() {
             onChange={(event) => setInput(event.target.value)}
             placeholder="Message ontology…"
             disabled={isLoading}
-            className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-[var(--sea-ink)] outline-none placeholder:text-[var(--sea-ink-soft)]"
+            className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-base text-[var(--sea-ink)] outline-none placeholder:text-[var(--sea-ink-soft)]"
           />
           <button
             type="submit"
