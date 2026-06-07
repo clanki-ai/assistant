@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
+import { ArrowUp } from "lucide-react";
 
+import Collapsible from "#/components/Collapsible.tsx";
+import ThemeToggle from "#/components/ThemeToggle.tsx";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
 
 const chatOptions = createChatClientOptions({
@@ -9,14 +12,19 @@ const chatOptions = createChatClientOptions({
   tools: clientTools(...ontologyToolDefinitions),
 });
 
-function formatToolPayload(value: unknown) {
+function formatPayload(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
 export default function Chat() {
   const [input, setInput] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { messages, sendMessage, isLoading, error, addToolApprovalResponse } = useChat(chatOptions);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isLoading]);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -28,64 +36,70 @@ export default function Chat() {
   };
 
   return (
-    <div className="island-shell flex min-h-[min(70vh,42rem)] flex-col overflow-hidden rounded-2xl">
-      <div className="border-b border-[var(--line)] px-4 py-3 sm:px-5">
-        <p className="m-0 text-sm font-semibold text-[var(--sea-ink)]">Ontology assistant</p>
-        <p className="m-0 mt-1 text-sm text-[var(--sea-ink-soft)]">
-          Chat with Workers AI and manage entities and links via tools.
-        </p>
-      </div>
+    <div className="flex h-dvh flex-col">
+      <header className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-4 py-3">
+        <h1 className="m-0 text-sm font-semibold tracking-tight text-[var(--sea-ink)]">ontology</h1>
+        <ThemeToggle />
+      </header>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
-        {messages.length === 0 ? (
-          <p className="m-0 text-sm text-[var(--sea-ink-soft)]">
-            Ask about the schema, or request new entities and links.
-          </p>
-        ) : (
-          messages.map((message) => (
-            <article
-              key={message.id}
-              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                message.role === "assistant"
-                  ? "mr-auto border border-[var(--line)] bg-[var(--surface-strong)] text-[var(--sea-ink)]"
-                  : "ml-auto bg-[linear-gradient(135deg,var(--lagoon),var(--lagoon-deep))] text-white"
-              }`}
-            >
-              <p className="m-0 mb-1 text-xs font-semibold uppercase tracking-wide opacity-80">
-                {message.role === "assistant" ? "Assistant" : "You"}
-              </p>
-              <div className="space-y-2">
+      <div className="flex-1 overflow-y-auto px-4 py-6">
+        <div className="mx-auto flex max-w-2xl flex-col gap-4">
+          {messages.length === 0 ? (
+            <p className="m-0 text-center text-sm text-[var(--sea-ink-soft)]">
+              Ask about the schema, or request new entities and links.
+            </p>
+          ) : (
+            messages.map((message) => (
+              <article
+                key={message.id}
+                className={`flex flex-col gap-2 ${message.role === "user" ? "items-end" : "items-start"}`}
+              >
                 {message.parts.map((part, index) => {
                   if (part.type === "thinking") {
                     return (
-                      <p key={index} className="m-0 text-xs italic opacity-80">
-                        Thinking: {part.content}
-                      </p>
+                      <Collapsible key={index} label="Thinking">
+                        <p className="m-0 whitespace-pre-wrap text-xs leading-relaxed text-[var(--sea-ink-soft)]">
+                          {part.content}
+                        </p>
+                      </Collapsible>
                     );
                   }
 
                   if (part.type === "text") {
                     return (
-                      <p key={index} className="m-0 whitespace-pre-wrap">
+                      <div
+                        key={index}
+                        className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                          message.role === "user"
+                            ? "bg-[var(--sea-ink)] text-white"
+                            : "text-[var(--sea-ink)]"
+                        }`}
+                      >
                         {part.content}
-                      </p>
+                      </div>
                     );
                   }
 
                   if (part.type === "tool-call") {
+                    const needsApproval =
+                      part.state === "approval-requested" && part.approval != null;
+
                     return (
-                      <div
-                        key={part.id}
-                        className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-xs"
-                      >
-                        <p className="m-0 font-semibold text-[var(--sea-ink)]">Tool: {part.name}</p>
-                        {part.input ? (
-                          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[var(--sea-ink-soft)]">
-                            {formatToolPayload(part.input)}
-                          </pre>
-                        ) : null}
-                        {part.state === "approval-requested" && part.approval ? (
-                          <div className="mt-3 flex flex-wrap gap-2">
+                      <div key={part.id} className="w-full max-w-[90%] space-y-2">
+                        <Collapsible label={`Tool: ${part.name}`} forceOpen={needsApproval}>
+                          {part.input ? (
+                            <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-xs text-[var(--sea-ink-soft)]">
+                              {formatPayload(part.input)}
+                            </pre>
+                          ) : null}
+                          {part.output ? (
+                            <pre className="m-0 mt-2 overflow-x-auto whitespace-pre-wrap text-xs text-[var(--sea-ink-soft)]">
+                              {formatPayload(part.output)}
+                            </pre>
+                          ) : null}
+                        </Collapsible>
+                        {needsApproval ? (
+                          <div className="flex gap-2">
                             <button
                               type="button"
                               onClick={() =>
@@ -94,7 +108,7 @@ export default function Chat() {
                                   approved: true,
                                 })
                               }
-                              className="rounded-lg bg-[var(--palm)] px-3 py-1.5 font-semibold text-white"
+                              className="rounded-lg bg-[var(--palm)] px-3 py-1.5 text-xs font-medium text-white"
                             >
                               Approve
                             </button>
@@ -106,78 +120,69 @@ export default function Chat() {
                                   approved: false,
                                 })
                               }
-                              className="rounded-lg border border-[var(--line)] px-3 py-1.5 font-semibold text-[var(--sea-ink)]"
+                              className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-medium text-[var(--sea-ink)]"
                             >
                               Deny
                             </button>
                           </div>
-                        ) : null}
-                        {part.output ? (
-                          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[var(--sea-ink-soft)]">
-                            {formatToolPayload(part.output)}
-                          </pre>
                         ) : null}
                       </div>
                     );
                   }
 
                   if (part.type === "tool-result") {
+                    const label = part.state === "error" ? "Tool error" : "Tool result";
+
                     return (
-                      <div
-                        key={`${part.toolCallId}-${index}`}
-                        className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-xs"
-                      >
-                        <p className="m-0 font-semibold text-[var(--sea-ink)]">
-                          {part.state === "error" ? "Tool error" : "Tool result"}
-                        </p>
+                      <Collapsible key={`${part.toolCallId}-${index}`} label={label}>
                         {part.state === "error" && part.error ? (
-                          <p className="m-0 mt-2 text-red-600">{part.error}</p>
+                          <p className="m-0 text-xs text-red-600">{part.error}</p>
                         ) : (
-                          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[var(--sea-ink-soft)]">
+                          <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-xs text-[var(--sea-ink-soft)]">
                             {typeof part.content === "string"
                               ? part.content
-                              : formatToolPayload(part.content)}
+                              : formatPayload(part.content)}
                           </pre>
                         )}
-                      </div>
+                      </Collapsible>
                     );
                   }
 
                   return null;
                 })}
-              </div>
-            </article>
-          ))
-        )}
+              </article>
+            ))
+          )}
 
-        {isLoading ? <p className="m-0 text-sm text-[var(--sea-ink-soft)]">Thinking…</p> : null}
+          {isLoading ? <p className="m-0 text-sm text-[var(--sea-ink-soft)]">Thinking…</p> : null}
+
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
       {error ? (
-        <p
-          role="alert"
-          className="border-t border-[var(--line)] px-4 py-3 text-sm text-red-600 sm:px-5"
-        >
+        <p role="alert" className="shrink-0 px-4 py-2 text-center text-sm text-red-600">
           {error.message}
         </p>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="border-t border-[var(--line)] p-4 sm:p-5">
-        <div className="flex gap-2">
+      <form onSubmit={handleSubmit} className="shrink-0 border-t border-[var(--line)] px-4 py-4">
+        <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] p-2">
           <input
             type="text"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Type a message…"
+            placeholder="Message ontology…"
             disabled={isLoading}
-            className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] px-4 py-2.5 text-sm text-[var(--sea-ink)] outline-none ring-[var(--lagoon)] placeholder:text-[var(--sea-ink-soft)] focus:ring-2"
+            className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-[var(--sea-ink)] outline-none placeholder:text-[var(--sea-ink-soft)]"
           />
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
-            className="rounded-xl bg-[var(--palm)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Send message"
+            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--sea-ink)] text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Send
+            <ArrowUp className="size-4" aria-hidden />
           </button>
         </div>
       </form>
