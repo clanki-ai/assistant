@@ -177,3 +177,49 @@ git push --force-with-lease
 3. Customize `src/routes/index.tsx` and layout components.
 4. Add routes under `src/routes/`; use `getDb()` inside server functions (`createServerFn`) for DB access.
 5. Run `bunx wrangler login` and deploy when ready.
+
+## Cursor Cloud specific instructions
+
+### Runtime
+
+This repo uses **Bun** (`bun.lock`). Ensure `~/.bun/bin` is on `PATH` (installed via `curl -fsSL https://bun.sh/install | bash` if missing).
+
+### Starting the dev server
+
+`wrangler.jsonc` sets `"remote": true` on the D1 binding, so `bun run dev` without auth tries to open a remote proxy session and fails with “You must be logged in…”. For local development in Cloud Agent VMs (no Wrangler OAuth), force local bindings:
+
+```bash
+export CLOUDFLARE_VITE_FORCE_LOCAL=true
+bun run dev
+```
+
+Then apply schema to the **local** D1 (stored under `.wrangler/state/v3/d1/`):
+
+```bash
+bun run db:migrate
+```
+
+With `CLOUDFLARE_VITE_FORCE_LOCAL=true`, ontology APIs (`/api/entities`, rows, links) use this local database. The **Workers AI** binding still calls Cloudflare remotely; chat (`/api/chat`) needs `bunx wrangler login` or `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`.
+
+### Verification commands
+
+Standard CI-equivalent checks (see `package.json` and `.github/workflows/ci.yml`):
+
+```bash
+bun run cf-typegen
+bun run typecheck
+bun run lint
+bun run format:check
+bun run test
+bun run build
+```
+
+Quick smoke test while dev is running on `:3000`:
+
+```bash
+curl http://localhost:3000/api/entities
+```
+
+### Long-running processes
+
+Use a named tmux session (e.g. `vite-dev-local`) for `bun run dev`; do not rely on one-shot background shells.
