@@ -1,5 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
+/// <reference path="./worker-configuration.d.ts" />
 
 interface Env {
-  PRIMARY: D1Database
+  primary: D1Database
+  AI: Ai
 }
