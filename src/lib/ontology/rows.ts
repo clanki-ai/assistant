@@ -7,11 +7,16 @@ import { OntologyError } from "./errors.ts";
 import { getEntityByName } from "./entities.ts";
 import { listLinks } from "./links.ts";
 import {
+  parseListRowsQueryParams,
+  validateListRowsOptions,
+  type NormalizedListRowsOptions,
+} from "./row-query.ts";
+import {
   validateAndNormalizeRowValues,
   type RowRecord,
   type TableColumnInfo,
 } from "./row-validation.ts";
-import type { RowValues } from "./types.ts";
+import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
 
 type ForeignKeyConstraint = {
   columnName: string;
@@ -85,6 +90,54 @@ async function insertRowRecord(entityName: string, values: RowRecord): Promise<R
   );
 
   return row;
+}
+
+async function listRowRecords(
+  entityName: string,
+  options: NormalizedListRowsOptions,
+): Promise<RowRecord[]> {
+  const db = getDb();
+  const whereClauses = Object.entries(options.filters).map(([columnName, value]) => {
+    const columnSql = sql.raw(quoteIdentifier(columnName));
+    if (value === null) {
+      return sql`${columnSql} IS NULL`;
+    }
+    return sql`${columnSql} = ${value}`;
+  });
+
+  let query = sql`SELECT * FROM ${sql.raw(quoteIdentifier(entityName))}`;
+  if (whereClauses.length > 0) {
+    query = sql`${query} WHERE ${sql.join(whereClauses, sql` AND `)}`;
+  }
+
+  query = sql`${query} ORDER BY ${sql.raw(quoteIdentifier(options.sortColumn))} ${sql.raw(options.order)} LIMIT ${options.limit}`;
+  return db.all<RowRecord>(query);
+}
+
+export async function listRows(entityName: string, options: ListRowsOptions = {}) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+  }
+
+  const columns = await getTableColumns(entityName);
+  const normalized = validateListRowsOptions(columns, options);
+  return listRowRecords(entityName, normalized);
+}
+
+export async function listRowsFromQuery(
+  entityName: string,
+  searchParams: URLSearchParams,
+  query: ListRowsQuery,
+) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+  }
+
+  const columns = await getTableColumns(entityName);
+  const normalized = parseListRowsQueryParams(columns, searchParams, query);
+  return listRowRecords(entityName, normalized);
 }
 
 export async function insertRow(entityName: string, values: RowValues) {

@@ -1,12 +1,35 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
-import { insertRow } from "#/lib/ontology/rows.ts";
-import { insertRowBodySchema } from "#/lib/ontology/types.ts";
+import { insertRow, listRowsFromQuery } from "#/lib/ontology/rows.ts";
+import { insertRowBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
 
 export const Route = createFileRoute("/api/entities/$entity/rows")({
   server: {
     handlers: {
+      GET: async ({ request, params }) => {
+        try {
+          const url = new URL(request.url);
+          const parsed = listRowsQuerySchema.safeParse({
+            sort: url.searchParams.get("sort") ?? undefined,
+            order: url.searchParams.get("order") ?? undefined,
+            limit: url.searchParams.get("limit") ?? undefined,
+          });
+
+          if (!parsed.success) {
+            return apiError(
+              "validation_error",
+              parsed.error.issues[0]?.message ?? "Invalid query parameters",
+              400,
+            );
+          }
+
+          const rows = await listRowsFromQuery(params.entity, url.searchParams, parsed.data);
+          return apiSuccess(rows);
+        } catch (error) {
+          return handleApiError(error);
+        }
+      },
       POST: async ({ request, params }) => {
         try {
           const body = await request.json();

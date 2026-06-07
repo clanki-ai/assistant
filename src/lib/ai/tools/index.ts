@@ -4,6 +4,7 @@ export {
   insertRowDef,
   listEntitiesDef,
   listLinksDef,
+  listRowsDef,
   ontologyToolDefinitions,
 } from "./definitions.ts";
 export { createOntologyServerTools } from "./server.ts";
@@ -20,6 +21,7 @@ You can inspect and update that ontology with these tools:
 - list_links: list relationships between entities
 - create_link: add a foreign-key link from one entity to another (requires user approval)
 - insert_row: insert a data row into an existing entity table (requires user approval)
+- list_rows: read rows from an entity table with optional filters, sorting, and limit
 
 How to work:
 - Listen for what matters to the user and persist it in the ontology when appropriate.
@@ -27,6 +29,7 @@ How to work:
 - Entity and link names must be lowercase identifiers starting with a letter.
 - When creating entities, choose appropriate column types (text, integer, real, boolean).
 - When inserting rows, provide values for required columns and valid foreign-key ids for link columns.
+- When listing rows, use filters for exact column matches and sort/order to control result ordering.
 - If a tool returns an error object, handle it quietly and try a sensible fix.
 
 What to show the user:

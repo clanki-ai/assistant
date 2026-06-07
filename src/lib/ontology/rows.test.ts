@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { OntologyError } from "./errors.ts";
+import { parseListRowsQueryParams } from "./row-query.ts";
 import {
   normalizeSqliteType,
   validateAndNormalizeRowValues,
@@ -105,5 +106,38 @@ describe("validateAndNormalizeRowValues", () => {
 
   it("requires not-null columns without defaults", () => {
     expect(() => validateAndNormalizeRowValues(personColumns, { age: 1 })).toThrow(OntologyError);
+  });
+});
+
+describe("parseListRowsQueryParams", () => {
+  it("parses filters, sort, order, and limit from query params", () => {
+    const params = new URLSearchParams("email=a%40b.com&age=30&sort=email&order=desc&limit=25");
+
+    expect(
+      parseListRowsQueryParams(personColumns, params, {
+        sort: "email",
+        order: "desc",
+        limit: 25,
+      }),
+    ).toEqual({
+      sortColumn: "email",
+      order: "DESC",
+      limit: 25,
+      filters: {
+        email: "a@b.com",
+        age: 30,
+      },
+    });
+  });
+
+  it("defaults sort to id and rejects unknown columns", () => {
+    const params = new URLSearchParams("unknown=value");
+
+    expect(() =>
+      parseListRowsQueryParams(personColumns, params, {
+        order: "asc",
+        limit: 100,
+      }),
+    ).toThrow(OntologyError);
   });
 });

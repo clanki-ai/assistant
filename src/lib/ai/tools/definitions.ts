@@ -1,6 +1,11 @@
 import { toolDefinition } from "@tanstack/ai";
 
-import { createEntitySchema, createLinkSchema, insertRowSchema } from "#/lib/ontology/types.ts";
+import {
+  createEntitySchema,
+  createLinkSchema,
+  insertRowSchema,
+  listRowsSchema,
+} from "#/lib/ontology/types.ts";
 
 import {
   createEntityOutputSchema,
@@ -8,6 +13,7 @@ import {
   insertRowOutputSchema,
   listEntitiesOutputSchema,
   listLinksOutputSchema,
+  listRowsOutputSchema,
 } from "./schemas.ts";
 
 export const listEntitiesDef = toolDefinition({
@@ -50,10 +56,19 @@ export const insertRowDef = toolDefinition({
   needsApproval: true,
 });
 
+export const listRowsDef = toolDefinition({
+  name: "list_rows",
+  description:
+    "Read rows from an existing entity table. Supports optional equality filters, sorting by a column, and a result limit (default 100, max 1000).",
+  inputSchema: listRowsSchema,
+  outputSchema: listRowsOutputSchema,
+});
+
 export const ontologyToolDefinitions = [
   listEntitiesDef,
   createEntityDef,
   listLinksDef,
   createLinkDef,
   insertRowDef,
+  listRowsDef,
 ] as const;
