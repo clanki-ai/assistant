@@ -491,6 +491,23 @@ a {
   font-size: inherit;
   line-height: inherit;
   color: inherit;
+  font-weight: 400;
+}
+
+.chat-markdown strong,
+.chat-markdown b {
+  font-weight: 700;
+}
+
+.chat-markdown em,
+.chat-markdown i {
+  font-style: italic;
+}
+
+.chat-markdown del,
+.chat-markdown s {
+  text-decoration: line-through;
+  opacity: 0.85;
 }
 
 .chat-markdown > :first-child {
@@ -616,6 +633,10 @@ a {
 .chat-markdown-user a {
   color: inherit;
   text-decoration-color: rgba(255, 255, 255, 0.45);
+}
+
+.chat-markdown code {
+  font-size: 0.9em;
 }
 
 .chat-markdown-user code {
