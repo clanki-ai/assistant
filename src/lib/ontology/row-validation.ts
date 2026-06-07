@@ -113,11 +113,7 @@ export function validatePartialRowValues(
       throw new OntologyError(`Unknown column "${key}"`, "unknown_column", 400);
     }
     if (column.primaryKey) {
-      throw new OntologyError(
-        `Column "${key}" cannot be updated`,
-        "invalid_column",
-        400,
-      );
+      throw new OntologyError(`Column "${key}" cannot be updated`, "invalid_column", 400);
     }
     normalized[key] = validateRowValue(column, values[key]);
   }
