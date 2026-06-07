@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Trash2 } from "lucide-react";
 
 import Collapsible from "#/components/Collapsible.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
+import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
 
+const CHAT_ID = "ontology";
+
 const chatOptions = createChatClientOptions({
+  id: CHAT_ID,
   connection: fetchServerSentEvents("/api/chat"),
   tools: clientTools(...ontologyToolDefinitions),
+  persistence: chatPersistence,
 });
 
 function formatPayload(value: unknown) {
@@ -20,7 +25,8 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const { messages, sendMessage, isLoading, error, addToolApprovalResponse } = useChat(chatOptions);
+  const { messages, sendMessage, isLoading, error, addToolApprovalResponse, clear } =
+    useChat(chatOptions);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -39,7 +45,19 @@ export default function Chat() {
     <div className="flex h-dvh flex-col bg-[var(--bg-base)]">
       <header className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <h1 className="m-0 text-sm font-semibold tracking-tight text-[var(--sea-ink)]">ontology</h1>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={clear}
+            disabled={messages.length === 0 || isLoading}
+            aria-label="Clear conversation"
+            title="Clear conversation"
+            className="flex size-8 items-center justify-center rounded-lg text-[var(--sea-ink-soft)] transition-colors hover:text-[var(--sea-ink)] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+          <ThemeToggle />
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-6">
