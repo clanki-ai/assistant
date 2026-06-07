@@ -10,8 +10,8 @@ function ChatPage() {
       <div className="mb-6">
         <h1 className="display-title text-3xl font-bold text-[var(--sea-ink)] sm:text-4xl">Chat</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--sea-ink-soft)] sm:text-base">
-          Manage the ontology schema through natural language. Mutations require
-          your approval before they run.
+          Manage the ontology schema through natural language. Mutations require your approval
+          before they run.
         </p>
       </div>
       <Chat />
