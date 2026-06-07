@@ -14,5 +14,8 @@
 			"remote": true,
 			"migrations_dir": "./drizzle"
 		}
-	]
+	],
+	"ai": {
+		"binding": "AI"
+	}
 }

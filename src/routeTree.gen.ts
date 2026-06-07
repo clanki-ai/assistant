@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiLinksRouteImport } from './routes/api/links'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,33 +29,42 @@ const ApiEntitiesRoute = ApiEntitiesRouteImport.update({
   path: '/api/entities',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRoute
   '/api/links': typeof ApiLinksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRoute
   '/api/links': typeof ApiLinksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRoute
   '/api/links': typeof ApiLinksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/entities' | '/api/links'
+  fullPaths: '/' | '/api/chat' | '/api/entities' | '/api/links'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/entities' | '/api/links'
-  id: '__root__' | '/' | '/api/entities' | '/api/links'
+  to: '/' | '/api/chat' | '/api/entities' | '/api/links'
+  id: '__root__' | '/' | '/api/chat' | '/api/entities' | '/api/links'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiChatRoute: typeof ApiChatRoute
   ApiEntitiesRoute: typeof ApiEntitiesRoute
   ApiLinksRoute: typeof ApiLinksRoute
 }
@@ -82,11 +92,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEntitiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiChatRoute: ApiChatRoute,
   ApiEntitiesRoute: ApiEntitiesRoute,
   ApiLinksRoute: ApiLinksRoute,
 }
