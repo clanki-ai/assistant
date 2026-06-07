@@ -9,6 +9,8 @@
         "@cloudflare/vite-plugin": "^1.26.0",
         "@tailwindcss/vite": "^4.1.18",
         "@tanstack/ai": "^0.28.0",
+        "@tanstack/ai-client": "^0.16.3",
+        "@tanstack/ai-react": "^0.15.4",
         "@tanstack/react-devtools": "latest",
         "@tanstack/react-router": "latest",
         "@tanstack/react-router-devtools": "latest",
@@ -436,6 +438,8 @@
     "@tanstack/ai-openai": ["@tanstack/ai-openai@0.14.1", "", { "dependencies": { "@tanstack/ai-utils": "0.2.1", "@tanstack/openai-base": "0.8.1", "openai": "^6.41.0" }, "peerDependencies": { "@tanstack/ai": "^0.28.0", "@tanstack/ai-client": "^0.16.3", "zod": "^4.0.0" } }, "sha512-88SgdoYjPQQCJuajtMuyi7jiFf+zu4Pt3q/jwHrxHFAPyeovF1tbU4EFTZkj0aksIBrugvZ0OUOPb1V7auSSVw=="],
 
     "@tanstack/ai-openrouter": ["@tanstack/ai-openrouter@0.13.1", "", { "dependencies": { "@openrouter/sdk": "0.12.35", "@tanstack/ai-utils": "0.2.1" }, "peerDependencies": { "@tanstack/ai": "^0.28.0" } }, "sha512-I073pJqcfyTcLK7jvDUPsrjN3ZEMq9gsdy8fgmuUkKbGaSD1M6XxPZveuVccgtOqucaaXFf41xm3B7+LpzGD/w=="],
+
+    "@tanstack/ai-react": ["@tanstack/ai-react@0.15.4", "", { "dependencies": { "@tanstack/ai-client": "0.16.3" }, "peerDependencies": { "@tanstack/ai": "^0.28.0", "@types/react": ">=18.0.0", "react": ">=18.0.0" } }, "sha512-TxEkCXpjC3KsXFuUi+WR9sVBIFyC0OopUJ6ygUWvLDPWtQaXmVMpGwNWfT4j6HKRa+pfY06YOOtJbgczTDtT2g=="],
 
     "@tanstack/ai-utils": ["@tanstack/ai-utils@0.2.1", "", {}, "sha512-cFsSeaiAOOEtAOWvFWD0jHiLlFSYi+FYmbEPeD70zHntM8ws2YFb4Dgz94+J8rsoffLXIFTkKswTowx5QlTsWg=="],
 
