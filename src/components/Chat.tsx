@@ -36,8 +36,8 @@ export default function Chat() {
   };
 
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-4 py-3">
+    <div className="flex h-dvh flex-col bg-[var(--bg-base)]">
+      <header className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <h1 className="m-0 text-sm font-semibold tracking-tight text-[var(--sea-ink)]">ontology</h1>
         <ThemeToggle />
       </header>
@@ -166,7 +166,10 @@ export default function Chat() {
         </p>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="shrink-0 border-t border-[var(--line)] px-4 py-4">
+      <form
+        onSubmit={handleSubmit}
+        className="shrink-0 border-t border-[var(--line)] bg-[var(--bg-base)] px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
         <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] p-2">
           <input
             type="text"
