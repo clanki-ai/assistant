@@ -13,7 +13,7 @@ export const ONTOLOGY_AGENT_MAX_ITERATIONS = 8;
 export const ONTOLOGY_SYSTEM_PROMPT = `You are an ontology schema assistant for a dynamic SQLite registry on Cloudflare D1.
 
 You can inspect and modify the schema using these tools:
-- list_entities: list registered entity tables
+- list_entities: list registered entity tables with column definitions
 - create_entity: register a new entity and create its table (requires user approval)
 - list_links: list relationships between entities
 - create_link: add a foreign-key link from one entity to another (requires user approval)
