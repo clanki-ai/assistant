@@ -1,0 +1,428 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ontology Server API",
+    "version": "1.0.0",
+    "description": "HTTP API for managing an ontology registry backed by Cloudflare D1.\n\nCreating an entity registers metadata and creates a dynamic SQLite table.\nCreating a link adds a foreign-key column on the source entity table.\n\nIdentifiers (Lowercase identifier starting with a letter; only letters, numbers, and underscores.) are used for entity names, column names, and link names."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Entities",
+      "description": "Register entity types and their backing tables."
+    },
+    {
+      "name": "Links",
+      "description": "Define foreign-key relationships between entities."
+    }
+  ],
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "example": "validation_error"
+              },
+              "message": {
+                "type": "string",
+                "example": "Invalid request body"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Entity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "person"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-06-07T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt"
+        ]
+      },
+      "Link": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "example": "person"
+          },
+          "target": {
+            "type": "string",
+            "nullable": true,
+            "example": "company"
+          },
+          "linkName": {
+            "type": "string",
+            "example": "employer"
+          },
+          "columnName": {
+            "type": "string",
+            "example": "employer_id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-06-07T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "target",
+          "linkName",
+          "columnName",
+          "createdAt"
+        ]
+      },
+      "EntityListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "EntityResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Entity"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "LinkListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "LinkResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Link"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateEntityRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Lowercase identifier starting with a letter; only letters, numbers, and underscores.",
+            "example": "person"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "email"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "integer",
+                    "real",
+                    "boolean"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "name",
+                "type"
+              ]
+            },
+            "default": [],
+            "description": "Extra columns added to the entity table besides `id`."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CreateLinkRequest": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "example": "person"
+          },
+          "target": {
+            "type": "string",
+            "example": "company"
+          },
+          "linkName": {
+            "type": "string",
+            "example": "employer"
+          },
+          "required": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "linkName"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/entities": {
+      "get": {
+        "summary": "List entities",
+        "description": "Returns all registered ontology entities, sorted by name.",
+        "tags": [
+          "Entities"
+        ],
+        "responses": {
+          "200": {
+            "description": "Entity list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create entity",
+        "description": "Registers a new entity and creates its backing table. Entity names must be unique.",
+        "tags": [
+          "Entities"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEntityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Entity created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or duplicate column names in request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Entity name already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Entity created but could not be loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/links": {
+      "get": {
+        "summary": "List links",
+        "description": "Returns all registered ontology links between entities.",
+        "tags": [
+          "Links"
+        ],
+        "responses": {
+          "200": {
+            "description": "Link list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create link",
+        "description": "Adds a foreign-key column on the source entity table referencing the target entity. The column name is derived as `{linkName}_id`.",
+        "tags": [
+          "Links"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Link created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or source equals target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source or target entity not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Link or derived column already exists on source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Link created but could not be loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

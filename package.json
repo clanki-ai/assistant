@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "generate-routes": "tsr generate",
+    "openapi:generate": "tsx scripts/generate-openapi.ts",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -18,6 +19,7 @@
     "deploy": "bun run build && wrangler deploy"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^8.5.0",
     "@cloudflare/tanstack-ai": "^0.1.9",
     "@cloudflare/vite-plugin": "^1.26.0",
     "@tailwindcss/vite": "^4.1.18",
