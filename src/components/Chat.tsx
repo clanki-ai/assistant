@@ -70,13 +70,13 @@ export default function Chat() {
             messages.map((message) => (
               <article
                 key={message.id}
-                className={`flex flex-col gap-2 ${message.role === "user" ? "items-end" : "items-start"}`}
+                className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
               >
                 {message.parts.map((part, index) => {
                   if (part.type === "thinking") {
                     return (
-                      <Collapsible key={index} label="Thinking">
-                        <p className="m-0 whitespace-pre-wrap text-xs leading-relaxed text-[var(--sea-ink-soft)]">
+                      <Collapsible key={index} label="Thinking" variant="subtle">
+                        <p className="m-0 whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--sea-ink-soft)]">
                           {part.content}
                         </p>
                       </Collapsible>
@@ -103,15 +103,19 @@ export default function Chat() {
                       part.state === "approval-requested" && part.approval != null;
 
                     return (
-                      <div key={part.id} className="w-full max-w-[90%] space-y-2">
-                        <Collapsible label={`Tool: ${part.name}`} forceOpen={needsApproval}>
+                      <div key={part.id} className="space-y-1.5">
+                        <Collapsible
+                          label={part.name}
+                          variant="subtle"
+                          forceOpen={needsApproval}
+                        >
                           {part.input ? (
-                            <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-xs text-[var(--sea-ink-soft)]">
+                            <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
                               {formatPayload(part.input)}
                             </pre>
                           ) : null}
                           {part.output ? (
-                            <pre className="m-0 mt-2 overflow-x-auto whitespace-pre-wrap text-xs text-[var(--sea-ink-soft)]">
+                            <pre className="m-0 mt-1.5 overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
                               {formatPayload(part.output)}
                             </pre>
                           ) : null}
@@ -149,14 +153,18 @@ export default function Chat() {
                   }
 
                   if (part.type === "tool-result") {
-                    const label = part.state === "error" ? "Tool error" : "Tool result";
+                    const label = part.state === "error" ? "error" : "result";
 
                     return (
-                      <Collapsible key={`${part.toolCallId}-${index}`} label={label}>
+                      <Collapsible
+                        key={`${part.toolCallId}-${index}`}
+                        label={label}
+                        variant="subtle"
+                      >
                         {part.state === "error" && part.error ? (
-                          <p className="m-0 text-xs text-red-600">{part.error}</p>
+                          <p className="m-0 text-[11px] text-red-600">{part.error}</p>
                         ) : (
-                          <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-xs text-[var(--sea-ink-soft)]">
+                          <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
                             {typeof part.content === "string"
                               ? part.content
                               : formatPayload(part.content)}
