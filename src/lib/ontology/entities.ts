@@ -5,11 +5,26 @@ import { ontologyEntities } from "#/db/schema.ts";
 
 import { buildCreateTableSql } from "./ddl.ts";
 import { OntologyError } from "./errors.ts";
-import type { CreateEntityInput } from "./types.ts";
+import { getEntityColumns } from "./introspect.ts";
+import type { CreateEntityInput, EntityColumn } from "./types.ts";
 
-export async function listEntities() {
+export type EntityWithColumns = {
+  id: number;
+  name: string;
+  createdAt: Date;
+  columns: EntityColumn[];
+};
+
+export async function listEntities(): Promise<EntityWithColumns[]> {
   const db = getDb();
-  return db.select().from(ontologyEntities).orderBy(asc(ontologyEntities.name));
+  const entities = await db.select().from(ontologyEntities).orderBy(asc(ontologyEntities.name));
+
+  return Promise.all(
+    entities.map(async (entity) => ({
+      ...entity,
+      columns: await getEntityColumns(db, entity.name),
+    })),
+  );
 }
 
 export async function getEntityByName(name: string) {
@@ -51,5 +66,8 @@ export async function createEntity(input: CreateEntityInput) {
     throw new OntologyError("Entity was created but could not be loaded", "internal_error", 500);
   }
 
-  return entity;
+  return {
+    ...entity,
+    columns: await getEntityColumns(db, entity.name),
+  };
 }
