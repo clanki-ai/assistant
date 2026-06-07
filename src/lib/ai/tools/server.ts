@@ -12,18 +12,33 @@ import {
   listLinksDef,
 } from './definitions.ts'
 import { runOntologyTool } from './run.ts'
+import { serializeCreatedAt } from './serialize.ts'
 
 export function createOntologyServerTools() {
   return [
-    listEntitiesDef.server(async () => runOntologyTool(() => listEntities())),
+    listEntitiesDef.server(async () =>
+      runOntologyTool(async () => {
+        const entities = await listEntities()
+        return entities.map(serializeCreatedAt)
+      }),
+    ),
     createEntityDef.server(async (input) => {
       const parsed = createEntitySchema.parse(input)
-      return runOntologyTool(() => createEntity(parsed))
+      return runOntologyTool(async () =>
+        serializeCreatedAt(await createEntity(parsed)),
+      )
     }),
-    listLinksDef.server(async () => runOntologyTool(() => listLinks())),
+    listLinksDef.server(async () =>
+      runOntologyTool(async () => {
+        const links = await listLinks()
+        return links.map(serializeCreatedAt)
+      }),
+    ),
     createLinkDef.server(async (input) => {
       const parsed = createLinkSchema.parse(input)
-      return runOntologyTool(() => createLink(parsed))
+      return runOntologyTool(async () =>
+        serializeCreatedAt(await createLink(parsed)),
+      )
     }),
   ]
 }

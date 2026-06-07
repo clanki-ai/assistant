@@ -10,7 +10,7 @@ export const toolErrorBodySchema = z.object({
 export const entitySchema = z.object({
   id: z.number(),
   name: z.string(),
-  createdAt: z.coerce.date(),
+  createdAt: z.string(),
 })
 
 export const linkSchema = z.object({
@@ -19,7 +19,7 @@ export const linkSchema = z.object({
   target: z.string().nullable(),
   linkName: z.string(),
   columnName: z.string(),
-  createdAt: z.coerce.date(),
+  createdAt: z.string(),
 })
 
 export function apiDataResponseSchema<T extends z.ZodType>(dataSchema: T) {
