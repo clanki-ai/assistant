@@ -14,6 +14,7 @@ import { Route as ApiLinksRouteImport } from './routes/api/links'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiEntitiesEntityRowsRouteImport } from './routes/api/entities/$entity/rows'
+import { Route as ApiEntitiesEntityRowsRowIdRouteImport } from './routes/api/entities/$entity/rows/$rowId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,20 +41,28 @@ const ApiEntitiesEntityRowsRoute = ApiEntitiesEntityRowsRouteImport.update({
   path: '/$entity/rows',
   getParentRoute: () => ApiEntitiesRoute,
 } as any)
+const ApiEntitiesEntityRowsRowIdRoute =
+  ApiEntitiesEntityRowsRowIdRouteImport.update({
+    id: '/$rowId',
+    path: '/$rowId',
+    getParentRoute: () => ApiEntitiesEntityRowsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
-  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRoute
+  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
+  '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
-  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRoute
+  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
+  '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,7 +70,8 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
-  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRoute
+  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
+  '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -71,6 +81,7 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/links'
     | '/api/entities/$entity/rows'
+    | '/api/entities/$entity/rows/$rowId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -78,6 +89,7 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/links'
     | '/api/entities/$entity/rows'
+    | '/api/entities/$entity/rows/$rowId'
   id:
     | '__root__'
     | '/'
@@ -85,6 +97,7 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/links'
     | '/api/entities/$entity/rows'
+    | '/api/entities/$entity/rows/$rowId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -131,15 +144,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEntitiesEntityRowsRouteImport
       parentRoute: typeof ApiEntitiesRoute
     }
+    '/api/entities/$entity/rows/$rowId': {
+      id: '/api/entities/$entity/rows/$rowId'
+      path: '/$rowId'
+      fullPath: '/api/entities/$entity/rows/$rowId'
+      preLoaderRoute: typeof ApiEntitiesEntityRowsRowIdRouteImport
+      parentRoute: typeof ApiEntitiesEntityRowsRoute
+    }
   }
 }
 
+interface ApiEntitiesEntityRowsRouteChildren {
+  ApiEntitiesEntityRowsRowIdRoute: typeof ApiEntitiesEntityRowsRowIdRoute
+}
+
+const ApiEntitiesEntityRowsRouteChildren: ApiEntitiesEntityRowsRouteChildren = {
+  ApiEntitiesEntityRowsRowIdRoute: ApiEntitiesEntityRowsRowIdRoute,
+}
+
+const ApiEntitiesEntityRowsRouteWithChildren =
+  ApiEntitiesEntityRowsRoute._addFileChildren(
+    ApiEntitiesEntityRowsRouteChildren,
+  )
+
 interface ApiEntitiesRouteChildren {
-  ApiEntitiesEntityRowsRoute: typeof ApiEntitiesEntityRowsRoute
+  ApiEntitiesEntityRowsRoute: typeof ApiEntitiesEntityRowsRouteWithChildren
 }
 
 const ApiEntitiesRouteChildren: ApiEntitiesRouteChildren = {
-  ApiEntitiesEntityRowsRoute: ApiEntitiesEntityRowsRoute,
+  ApiEntitiesEntityRowsRoute: ApiEntitiesEntityRowsRouteWithChildren,
 }
 
 const ApiEntitiesRouteWithChildren = ApiEntitiesRoute._addFileChildren(
