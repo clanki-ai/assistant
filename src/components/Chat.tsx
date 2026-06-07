@@ -3,7 +3,6 @@ import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { ArrowUp, Trash2 } from "lucide-react";
 
-import Collapsible from "#/components/Collapsible.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
@@ -73,14 +72,8 @@ export default function Chat() {
                 className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
               >
                 {message.parts.map((part, index) => {
-                  if (part.type === "thinking") {
-                    return (
-                      <Collapsible key={index} label="Thinking" variant="subtle">
-                        <p className="m-0 whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--sea-ink-soft)]">
-                          {part.content}
-                        </p>
-                      </Collapsible>
-                    );
+                  if (part.type === "thinking" || part.type === "tool-result") {
+                    return null;
                   }
 
                   if (part.type === "text") {
@@ -102,75 +95,50 @@ export default function Chat() {
                     const needsApproval =
                       part.state === "approval-requested" && part.approval != null;
 
-                    return (
-                      <div key={part.id} className="space-y-1.5">
-                        <Collapsible
-                          label={part.name}
-                          variant="subtle"
-                          forceOpen={needsApproval}
-                        >
-                          {part.input ? (
-                            <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
-                              {formatPayload(part.input)}
-                            </pre>
-                          ) : null}
-                          {part.output ? (
-                            <pre className="m-0 mt-1.5 overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
-                              {formatPayload(part.output)}
-                            </pre>
-                          ) : null}
-                        </Collapsible>
-                        {needsApproval ? (
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                addToolApprovalResponse({
-                                  id: part.approval!.id,
-                                  approved: true,
-                                })
-                              }
-                              className="rounded-lg bg-[var(--palm)] px-3 py-1.5 text-xs font-medium text-white"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                addToolApprovalResponse({
-                                  id: part.approval!.id,
-                                  approved: false,
-                                })
-                              }
-                              className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-medium text-[var(--sea-ink)]"
-                            >
-                              Deny
-                            </button>
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  }
-
-                  if (part.type === "tool-result") {
-                    const label = part.state === "error" ? "error" : "result";
+                    if (!needsApproval) {
+                      return null;
+                    }
 
                     return (
-                      <Collapsible
-                        key={`${part.toolCallId}-${index}`}
-                        label={label}
-                        variant="subtle"
+                      <div
+                        key={part.id}
+                        className="w-full max-w-[90%] space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5"
                       >
-                        {part.state === "error" && part.error ? (
-                          <p className="m-0 text-[11px] text-red-600">{part.error}</p>
-                        ) : (
-                          <pre className="m-0 overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
-                            {typeof part.content === "string"
-                              ? part.content
-                              : formatPayload(part.content)}
+                        <p className="m-0 text-xs font-medium text-[var(--sea-ink)]">
+                          Approve {part.name.replaceAll("_", " ")}?
+                        </p>
+                        {part.input ? (
+                          <pre className="m-0 max-h-40 overflow-y-auto overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
+                            {formatPayload(part.input)}
                           </pre>
-                        )}
-                      </Collapsible>
+                        ) : null}
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addToolApprovalResponse({
+                                id: part.approval!.id,
+                                approved: true,
+                              })
+                            }
+                            className="rounded-lg bg-[var(--palm)] px-3 py-1.5 text-xs font-medium text-white"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addToolApprovalResponse({
+                                id: part.approval!.id,
+                                approved: false,
+                              })
+                            }
+                            className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-medium text-[var(--sea-ink)]"
+                          >
+                            Deny
+                          </button>
+                        </div>
+                      </div>
                     );
                   }
 
