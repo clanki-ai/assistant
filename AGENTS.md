@@ -1,0 +1,162 @@
+<!-- intent-skills:start -->
+# Skill mappings - load `use` with `npx @tanstack/intent@latest load <use>`.
+skills:
+  - when: "Install TanStack Devtools, pick framework adapter (React/Vue/Solid/Preact), register plugins via plugins prop, configure shell (position, hotkeys, theme, hideUntilHover, requireUrlFlag, eventBusConfig). TanStackDevtools component, defaultOpen, localStorage persistence."
+    use: "@tanstack/devtools#devtools-app-setup"
+  - when: "Publish plugin to npm and submit to TanStack Devtools Marketplace. PluginMetadata registry format, plugin-registry.ts, pluginImport (importName, type), requires (packageName, minVersion), framework tagging, multi-framework submissions, featured plugins."
+    use: "@tanstack/devtools#devtools-marketplace"
+  - when: "Build devtools panel components that display emitted event data. Listen via EventClient.on(), handle theme (light/dark), use @tanstack/devtools-ui components. Plugin registration (name, render, id, defaultOpen), lifecycle (mount, activate, destroy), max 3 active plugins. Two paths: Solid.js core with devtools-ui for multi-framework support, or framework-specific panels."
+    use: "@tanstack/devtools#devtools-plugin-panel"
+  - when: "Handle devtools in production vs development. removeDevtoolsOnBuild, devDependency vs regular dependency, conditional imports, NoOp plugin variants for tree-shaking, non-Vite production exclusion patterns."
+    use: "@tanstack/devtools#devtools-production"
+  - when: "Two-way event patterns between devtools panel and application. App-to-devtools observation, devtools-to-app commands, time-travel debugging with snapshots and revert. structuredClone for snapshot safety, distinct event suffixes for observation vs commands, serializable payloads only."
+    use: "@tanstack/devtools-event-client#devtools-bidirectional"
+  - when: "Create typed EventClient for a library. Define event maps with typed payloads, pluginId auto-prepend namespacing, emit()/on()/onAll()/onAllPluginEvents() API. Connection lifecycle (5 retries, 300ms), event queuing, enabled/disabled state, SSR fallbacks, singleton pattern. Unique pluginId requirement to avoid event collisions."
+    use: "@tanstack/devtools-event-client#devtools-event-client"
+  - when: "Analyze library codebase for critical architecture and debugging points, add strategic event emissions. Identify middleware boundaries, state transitions, lifecycle hooks. Consolidate events (1 not 15), debounce high-frequency updates, DRY shared payload fields, guard emit() for production. Transparent server/client event bridging."
+    use: "@tanstack/devtools-event-client#devtools-instrumentation"
+  - when: "Configure @tanstack/devtools-vite for source inspection (data-tsd-source, inspectHotkey, ignore patterns), console piping (client-to-server, server-to-client, levels), enhanced logging, server event bus (port, host, HTTPS), production stripping (removeDevtoolsOnBuild), editor integration (launch-editor, custom editor.open). Must be FIRST plugin in Vite config. Vite ^6 || ^7 only."
+    use: "@tanstack/devtools-vite#devtools-vite-plugin"
+  - when: "Step-by-step migration from Next.js App Router to TanStack Start: route definition conversion, API mapping, server function conversion from Server Actions, middleware conversion, data fetching pattern changes."
+    use: "@tanstack/react-start#lifecycle/migrate-from-nextjs"
+  - when: "React bindings for TanStack Start: createStart, StartClient, StartServer, React-specific imports, re-exports from @tanstack/react-router, full project setup with React, useServerFn hook."
+    use: "@tanstack/react-start#react-start"
+  - when: "Implement, review, debug, and refactor TanStack Start React Server Components in React 19 apps. Use when tasks mention @tanstack/react-start/rsc, renderServerComponent, createCompositeComponent, CompositeComponent, renderToReadableStream, createFromReadableStream, createFromFetch, Composite Components, React Flight streams, loader or query owned RSC caching, router.invalidate, structuralSharing: false, selective SSR, stale names like renderRsc or .validator, or migration from Next App Router RSC patterns. Do not use for generic SSR or non-TanStack RSC frameworks except brief comparison."
+    use: "@tanstack/react-start#react-start/server-components"
+  - when: "Framework-agnostic core concepts for TanStack Router: route trees, createRouter, createRoute, createRootRoute, createRootRouteWithContext, addChildren, Register type declaration, route matching, route sorting, file naming conventions. Entry point for all router skills."
+    use: "@tanstack/router-core#router-core"
+  - when: "Route protection with beforeLoad, redirect()/throw redirect(), isRedirect helper, authenticated layout routes (_authenticated), non-redirect auth (inline login), RBAC with roles and permissions, auth provider integration (Auth0, Clerk, Supabase), router context for auth state."
+    use: "@tanstack/router-core#router-core/auth-and-guards"
+  - when: "Automatic code splitting (autoCodeSplitting), .lazy.tsx convention, createLazyFileRoute, createLazyRoute, lazyRouteComponent, getRouteApi for typed hooks in split files, codeSplitGroupings per-route override, splitBehavior programmatic config, critical vs non-critical properties."
+    use: "@tanstack/router-core#router-core/code-splitting"
+  - when: "Route loader option, loaderDeps for cache keys, staleTime/gcTime/ defaultPreloadStaleTime SWR caching, pendingComponent/pendingMs/ pendingMinMs, errorComponent/onError/onCatch, beforeLoad, router context and createRootRouteWithContext DI pattern, router.invalidate, Await component, deferred data loading with unawaited promises."
+    use: "@tanstack/router-core#router-core/data-loading"
+  - when: "Link component, useNavigate, Navigate component, router.navigate, ToOptions/NavigateOptions/LinkOptions, from/to relative navigation, activeOptions/activeProps, preloading (intent/viewport/render), preloadDelay, navigation blocking (useBlocker, Block), createLink, linkOptions helper, scroll restoration, MatchRoute."
+    use: "@tanstack/router-core#router-core/navigation"
+  - when: "notFound() function, notFoundComponent, defaultNotFoundComponent, notFoundMode (fuzzy/root), errorComponent, CatchBoundary, CatchNotFound, isNotFound, NotFoundRoute (deprecated), route masking (mask option, createRouteMask, unmaskOnReload)."
+    use: "@tanstack/router-core#router-core/not-found-and-errors"
+  - when: "Dynamic path segments ($paramName), splat routes ($ / _splat), optional params ({-$paramName}), prefix/suffix patterns ({$param}.ext), useParams, params.parse/stringify, pathParamsAllowedCharacters, i18n locale patterns."
+    use: "@tanstack/router-core#router-core/path-params"
+  - when: "validateSearch, search param validation with Zod/Valibot/ArkType adapters, fallback(), search middlewares (retainSearchParams, stripSearchParams), custom serialization (parseSearch, stringifySearch), search param inheritance, loaderDeps for cache keys, reading and writing search params."
+    use: "@tanstack/router-core#router-core/search-params"
+  - when: "Non-streaming and streaming SSR, RouterClient/RouterServer, renderRouterToString/renderRouterToStream, createRequestHandler, defaultRenderHandler/defaultStreamHandler, HeadContent/Scripts components, head route option (meta/links/styles/scripts), ScriptOnce, automatic loader dehydration/hydration, memory history on server, data serialization, document head management."
+    use: "@tanstack/router-core#router-core/ssr"
+  - when: "Full type inference philosophy (never cast, never annotate inferred values), Register module declaration, from narrowing on hooks and Link, strict:false for shared components, getRouteApi for code-split typed access, addChildren with object syntax for TS perf, LinkProps and ValidateLinkOptions type utilities, as const satisfies pattern."
+    use: "@tanstack/router-core#router-core/type-safety"
+  - when: "TanStack Router bundler plugin for route generation and automatic code splitting. Supports Vite, Webpack, Rspack, and esbuild. Configures autoCodeSplitting, routesDirectory, target framework, and code split groupings."
+    use: "@tanstack/router-plugin#router-plugin"
+  - when: "Core overview for TanStack Start: tanstackStart() Vite plugin, getRouter() factory, root route document shell (HeadContent, Scripts, Outlet), client/server entry points, routeTree.gen.ts, tsconfig configuration. Entry point for all Start skills."
+    use: "@tanstack/start-client-core#start-core"
+  - when: "Server-side authentication primitives for TanStack Start: session cookies (HttpOnly, Secure, SameSite, __Host- prefix), session read/issue/destroy via createServerFn and middleware, OAuth authorization-code flow with state and PKCE, password-reset enumeration defense, CSRF for non-GET RPCs, rate limiting auth endpoints, session rotation on privilege change. Pairs with router-core/auth-and-guards for the routing side."
+    use: "@tanstack/start-client-core#start-core/auth-server-primitives"
+  - when: "Deploy to Cloudflare Workers, Netlify, Vercel, Node.js/Docker, Bun, Railway. Selective SSR (ssr option per route), SPA mode, static prerendering, ISR with Cache-Control headers, SEO and head management."
+    use: "@tanstack/start-client-core#start-core/deployment"
+  - when: "Isomorphic-by-default principle, environment boundary functions (createServerFn, createServerOnlyFn, createClientOnlyFn, createIsomorphicFn), ClientOnly component, useHydrated hook, import protection, dead code elimination, environment variable safety (VITE_ prefix, process.env)."
+    use: "@tanstack/start-client-core#start-core/execution-model"
+  - when: "createMiddleware, request middleware (.server only), server function middleware (.client + .server), context passing via next({ context }), sendContext for client-server transfer, global middleware via createStart in src/start.ts, middleware factories, method order enforcement, fetch override precedence."
+    use: "@tanstack/start-client-core#start-core/middleware"
+  - when: "createServerFn (GET/POST), validator (Zod or function), useServerFn hook, server context utilities (getRequest, getRequestHeader, setResponseHeader, setResponseStatus), error handling (throw errors, redirect, notFound), streaming, FormData handling, file organization (.functions.ts, .server.ts)."
+    use: "@tanstack/start-client-core#start-core/server-functions"
+  - when: "Server-side API endpoints using the server property on createFileRoute, HTTP method handlers (GET, POST, PUT, DELETE), createHandlers for per-handler middleware, handler context (request, params, context), request body parsing, response helpers, file naming for API routes."
+    use: "@tanstack/start-client-core#start-core/server-routes"
+  - when: "Server-side runtime for TanStack Start: createStartHandler, request/response utilities (getRequest, setResponseHeader, setCookie, getCookie, useSession), three-phase request handling, AsyncLocalStorage context."
+    use: "@tanstack/start-server-core#start-server-core"
+  - when: "Programmatic route tree building as an alternative to filesystem conventions: rootRoute, index, route, layout, physical, defineVirtualSubtreeConfig. Use with TanStack Router plugin's virtualRouteConfig option."
+    use: "@tanstack/virtual-file-routes#virtual-file-routes"
+  - when: "Load environment variables from a .env file into process.env for Node.js applications. Use when configuring apps with secrets, setting up local development environments, managing API keys and database uRLs, parsing .env file contents, or populating environment variables programmatically. Always use this skill when the user mentions .env, even for simple tasks like \"set up dotenv\" — the skill contains critical gotchas (encrypted keys, variable expansion, command substitution) that prevent common production issues."
+    use: "dotenv#dotenv"
+  - when: "Use dotenvx to run commands with environment variables, manage multiple .env files, expand variables, and encrypt env files for safe commits and CI/CD."
+    use: "dotenv#dotenvx"
+<!-- intent-skills:end -->
+
+# Project context
+
+## Scaffold command
+
+```bash
+npx @tanstack/cli@latest create my-tanstack-app --agent --tailwind --add-ons drizzle,cloudflare
+```
+
+Post-scaffold wiring:
+
+```bash
+npx @tanstack/intent@latest install --map
+npx @tanstack/intent@latest list
+```
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | TanStack Start (React 19) |
+| Router | TanStack Router (file-based) |
+| Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
+| ORM | Drizzle ORM (SQLite / Cloudflare D1) |
+| Deployment | Cloudflare Workers (`@cloudflare/vite-plugin` + Wrangler) |
+| Package manager | **bun** (`bun.lock`) |
+| Template | Blank (no example/demo routes) |
+| Agent skills | TanStack Intent (`npx @tanstack/intent@latest load <use>`) |
+
+## Environment variables
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Remote migrations only | For optional `d1-http` Drizzle Kit ops against production D1 |
+| `CLOUDFLARE_DATABASE_ID` | Remote migrations only | From `bunx wrangler d1 create primary` |
+| `CLOUDFLARE_D1_TOKEN` | Remote migrations only | Cloudflare API token with D1 edit permission |
+
+D1 is bound as `primary` in `wrangler.jsonc`. Access it in server code via `getDb()` (`src/db/index.ts`), which reads `env.primary` from `cloudflare:workers`.
+
+Client-exposed vars must use the `VITE_` prefix. On Workers, prefer `import { env } from 'cloudflare:workers'` or read `process.env` inside server handlers (not at module scope).
+
+## Commands (bun)
+
+```bash
+bun install          # install dependencies
+bun run dev          # dev server on :3000
+bun run build        # production build
+bun run preview      # preview production build
+bun run test         # vitest
+bun run deploy       # build + wrangler deploy
+bun run cf-typegen         # generate worker env types (D1 binding)
+bun run db:generate        # drizzle-kit generate SQL migrations
+bun run db:migrate         # apply migrations to local D1
+bun run db:migrate:remote  # apply migrations to remote D1
+```
+
+## Deployment (Cloudflare Workers)
+
+1. `bunx wrangler d1 create primary` — paste `database_id` into `wrangler.jsonc`
+2. `bunx wrangler login`
+3. `bun run db:migrate:remote` — apply schema to production D1
+4. Deploy: `bun run deploy`
+
+`wrangler.jsonc` points `main` to `@tanstack/react-start/server-entry` with `nodejs_compat`. The Cloudflare Vite plugin is registered in `vite.config.ts` with `viteEnvironment: { name: 'ssr' }`.
+
+## Architecture
+
+- **Routes**: `src/routes/` — file-based routing; `src/routeTree.gen.ts` is auto-generated (`bun run generate-routes`).
+- **Root shell**: `src/routes/__root.tsx` — HTML document, `HeadContent`, `Scripts`, layout chrome.
+- **Router factory**: `src/router.tsx` — `getRouter()` with typed `Register` module augmentation.
+- **Database**: `src/db/schema.ts` + `src/db/index.ts` — SQLite schema; `getDb()` returns a Drizzle D1 client (`drizzle-orm/d1`).
+- **Migrations**: `drizzle-kit generate` writes SQL to `./drizzle`; `wrangler d1 migrations apply` applies them.
+- **Config**: `drizzle.config.ts` (sqlite dialect); D1 binding in `wrangler.jsonc`.
+
+Load `@tanstack/start-client-core#start-core` and `@tanstack/start-client-core#start-core/deployment` before changing hosting, SSR, or server/client boundaries.
+
+## Known gotchas
+
+1. **D1 transactions**: D1 does not support SQL `BEGIN`/`COMMIT`; use Drizzle's `db.batch()` for multi-statement atomicity.
+2. **`getDb()` in server code only**: Call `getDb()` inside server functions, loaders, or API handlers — not at module scope. The D1 binding is per-request via `cloudflare:workers`.
+3. **`process.env` on Workers**: Module-scope `process.env.X` is `undefined` on Workers; use `env` from `cloudflare:workers`.
+4. **Route tree**: After adding/removing route files, run `bun run generate-routes` (or restart dev — the plugin usually regenerates).
+5. **Devtools plugin order**: `@tanstack/devtools-vite` must stay **first** in the Vite `plugins` array.
+6. **Intent skills**: Run `npx @tanstack/intent@latest load <package>#<skill>` before substantial library-specific work; do not guess patterns covered by shipped skills.
+
+## Next steps
+
+1. Run `bun run db:generate` then `bun run db:migrate` for local D1 schema.
+2. Create remote D1 (`bunx wrangler d1 create primary`), update `database_id` in `wrangler.jsonc`, run `bun run db:migrate:remote`.
+3. Customize `src/routes/index.tsx` and layout components.
+4. Add routes under `src/routes/`; use `getDb()` inside server functions (`createServerFn`) for DB access.
+5. Run `bunx wrangler login` and deploy when ready.
