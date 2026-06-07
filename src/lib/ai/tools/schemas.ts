@@ -1,17 +1,17 @@
-import { z } from 'zod'
+import { z } from "zod";
 
 export const toolErrorBodySchema = z.object({
   error: z.object({
     code: z.string(),
     message: z.string(),
   }),
-})
+});
 
 export const entitySchema = z.object({
   id: z.number(),
   name: z.string(),
   createdAt: z.string(),
-})
+});
 
 export const linkSchema = z.object({
   id: z.number(),
@@ -20,18 +20,16 @@ export const linkSchema = z.object({
   linkName: z.string(),
   columnName: z.string(),
   createdAt: z.string(),
-})
+});
 
 export function apiDataResponseSchema<T extends z.ZodType>(dataSchema: T) {
-  return z.union([z.object({ data: dataSchema }), toolErrorBodySchema])
+  return z.union([z.object({ data: dataSchema }), toolErrorBodySchema]);
 }
 
-export const listEntitiesOutputSchema = apiDataResponseSchema(
-  z.array(entitySchema),
-)
+export const listEntitiesOutputSchema = apiDataResponseSchema(z.array(entitySchema));
 
-export const createEntityOutputSchema = apiDataResponseSchema(entitySchema)
+export const createEntityOutputSchema = apiDataResponseSchema(entitySchema);
 
-export const listLinksOutputSchema = apiDataResponseSchema(z.array(linkSchema))
+export const listLinksOutputSchema = apiDataResponseSchema(z.array(linkSchema));
 
-export const createLinkOutputSchema = apiDataResponseSchema(linkSchema)
+export const createLinkOutputSchema = apiDataResponseSchema(linkSchema);

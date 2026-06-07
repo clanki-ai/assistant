@@ -1,13 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 
+import { CHAT_MODEL_OPTIONS, DEFAULT_CHAT_MODEL, type ChatModelId } from "#/lib/ai/models.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
-
-const chatOptions = createChatClientOptions({
-  connection: fetchServerSentEvents("/api/chat"),
-  tools: clientTools(...ontologyToolDefinitions),
-});
 
 function formatToolPayload(value: unknown) {
   return JSON.stringify(value, null, 2);
@@ -15,9 +11,19 @@ function formatToolPayload(value: unknown) {
 
 export default function Chat() {
   const [input, setInput] = useState("");
+  const [model, setModel] = useState<ChatModelId>(DEFAULT_CHAT_MODEL);
 
-  const { messages, sendMessage, isLoading, error, addToolApprovalResponse } =
-    useChat(chatOptions);
+  const chatOptions = useMemo(
+    () =>
+      createChatClientOptions({
+        connection: fetchServerSentEvents("/api/chat"),
+        tools: clientTools(...ontologyToolDefinitions),
+        forwardedProps: { model },
+      }),
+    [model],
+  );
+
+  const { messages, sendMessage, isLoading, error, addToolApprovalResponse } = useChat(chatOptions);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -31,12 +37,25 @@ export default function Chat() {
   return (
     <div className="island-shell flex min-h-[min(70vh,42rem)] flex-col overflow-hidden rounded-2xl">
       <div className="border-b border-[var(--line)] px-4 py-3 sm:px-5">
-        <p className="m-0 text-sm font-semibold text-[var(--sea-ink)]">
-          Ontology assistant
-        </p>
+        <p className="m-0 text-sm font-semibold text-[var(--sea-ink)]">Ontology assistant</p>
         <p className="m-0 mt-1 text-sm text-[var(--sea-ink-soft)]">
           Chat with Workers AI and manage entities and links via tools.
         </p>
+        <label className="mt-3 block text-sm text-[var(--sea-ink-soft)]">
+          <span className="mb-1 block font-medium text-[var(--sea-ink)]">Model</span>
+          <select
+            value={model}
+            onChange={(event) => setModel(event.target.value as ChatModelId)}
+            disabled={isLoading}
+            className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] px-3 py-2 text-sm text-[var(--sea-ink)] outline-none ring-[var(--lagoon)] focus:ring-2 disabled:opacity-60 sm:max-w-md"
+          >
+            {CHAT_MODEL_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label} — {option.description}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
@@ -81,9 +100,7 @@ export default function Chat() {
                         key={part.id}
                         className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-xs"
                       >
-                        <p className="m-0 font-semibold text-[var(--sea-ink)]">
-                          Tool: {part.name}
-                        </p>
+                        <p className="m-0 font-semibold text-[var(--sea-ink)]">Tool: {part.name}</p>
                         {part.input ? (
                           <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[var(--sea-ink-soft)]">
                             {formatToolPayload(part.input)}

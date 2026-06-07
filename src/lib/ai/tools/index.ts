@@ -4,10 +4,10 @@ export {
   listEntitiesDef,
   listLinksDef,
   ontologyToolDefinitions,
-} from './definitions.ts'
-export { createOntologyServerTools } from './server.ts'
+} from "./definitions.ts";
+export { createOntologyServerTools } from "./server.ts";
 
-export const ONTOLOGY_AGENT_MAX_ITERATIONS = 8
+export const ONTOLOGY_AGENT_MAX_ITERATIONS = 8;
 
 export const ONTOLOGY_SYSTEM_PROMPT = `You are an ontology schema assistant for a dynamic SQLite registry on Cloudflare D1.
 
@@ -22,4 +22,4 @@ Guidelines:
 - Entity and link names must be lowercase identifiers starting with a letter.
 - When creating entities, choose appropriate column types (text, integer, real, boolean).
 - Explain schema changes clearly after tool results are available.
-- If a tool returns an error object, explain the issue and suggest a fix.`
+- If a tool returns an error object, explain the issue and suggest a fix.`;
