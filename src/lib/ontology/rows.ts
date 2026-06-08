@@ -24,6 +24,46 @@ type ForeignKeyConstraint = {
   targetEntity: string;
 };
 
+async function prepareRowInsert(entityName: string) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+  }
+
+  const columns = await getTableColumns(entityName);
+  const links = await listLinks();
+  const foreignKeys = links.flatMap((link) =>
+    link.source === entityName && link.target
+      ? [{ columnName: link.columnName, targetEntity: link.target }]
+      : [],
+  );
+
+  return { columns, foreignKeys };
+}
+
+async function validateRowsForInsert(
+  columns: TableColumnInfo[],
+  foreignKeys: ForeignKeyConstraint[],
+  rows: RowValues[],
+) {
+  const normalized: RowRecord[] = [];
+
+  for (const [index, values] of rows.entries()) {
+    try {
+      const row = validateAndNormalizeRowValues(columns, values);
+      await assertForeignKeyTargetsExist(row, foreignKeys);
+      normalized.push(row);
+    } catch (error) {
+      if (error instanceof OntologyError) {
+        throw new OntologyError(`Row ${index + 1}: ${error.message}`, error.code, error.status);
+      }
+      throw error;
+    }
+  }
+
+  return normalized;
+}
+
 type PragmaColumnRow = {
   name: string;
   type: string;
@@ -93,6 +133,20 @@ async function insertRowRecord(entityName: string, values: RowRecord): Promise<R
   return row;
 }
 
+async function insertRowRecords(entityName: string, rows: RowRecord[]): Promise<RowRecord[]> {
+  const inserted: RowRecord[] = [];
+
+  for (const values of rows) {
+    const row = await insertRowRecord(entityName, values);
+    if (!row) {
+      throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+    }
+    inserted.push(row);
+  }
+
+  return inserted;
+}
+
 async function updateRowRecord(
   entityName: string,
   rowId: number,
@@ -160,28 +214,20 @@ export async function listRowsFromQuery(
 }
 
 export async function insertRow(entityName: string, values: RowValues) {
-  const entity = await getEntityByName(entityName);
-  if (!entity) {
-    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
-  }
-
-  const columns = await getTableColumns(entityName);
-  const links = await listLinks();
-  const foreignKeys = links.flatMap((link) =>
-    link.source === entityName && link.target
-      ? [{ columnName: link.columnName, targetEntity: link.target }]
-      : [],
-  );
-
-  const normalized = validateAndNormalizeRowValues(columns, values);
-  await assertForeignKeyTargetsExist(normalized, foreignKeys);
-
+  const { columns, foreignKeys } = await prepareRowInsert(entityName);
+  const [normalized] = await validateRowsForInsert(columns, foreignKeys, [values]);
   const row = await insertRowRecord(entityName, normalized);
   if (!row) {
     throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
   }
 
   return row;
+}
+
+export async function insertRows(entityName: string, rows: RowValues[]) {
+  const { columns, foreignKeys } = await prepareRowInsert(entityName);
+  const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
+  return insertRowRecords(entityName, normalized);
 }
 
 export async function updateRow(entityName: string, rowId: number, values: RowValues) {

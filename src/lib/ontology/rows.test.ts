@@ -9,6 +9,12 @@ import {
   validateRowValue,
   type TableColumnInfo,
 } from "./row-validation.ts";
+import {
+  createRowsBodySchema,
+  insertRowsBodySchema,
+  insertRowsSchema,
+  MAX_INSERT_ROWS,
+} from "./types.ts";
 
 const emailColumn: TableColumnInfo = {
   name: "email",
@@ -145,6 +151,31 @@ describe("validatePartialRowValues", () => {
         email: null,
       }),
     ).toThrow(OntologyError);
+  });
+});
+
+describe("insert row schemas", () => {
+  it("accepts single-row and bulk request bodies", () => {
+    expect(createRowsBodySchema.parse({ values: { email: "a@b.com" } })).toEqual({
+      values: { email: "a@b.com" },
+    });
+    expect(
+      createRowsBodySchema.parse({
+        rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
+      }),
+    ).toEqual({
+      rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
+    });
+  });
+
+  it("rejects empty bulk inserts and payloads over the row limit", () => {
+    expect(() => insertRowsBodySchema.parse({ rows: [] })).toThrow(/Too small/);
+    expect(() =>
+      insertRowsSchema.parse({
+        entity: "people",
+        rows: Array.from({ length: MAX_INSERT_ROWS + 1 }, () => ({ email: "a@b.com" })),
+      }),
+    ).toThrow(/Too big/);
   });
 });
 

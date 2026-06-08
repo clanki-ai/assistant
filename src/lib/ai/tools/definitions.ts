@@ -4,6 +4,7 @@ import {
   createEntitySchema,
   createLinkSchema,
   insertRowSchema,
+  insertRowsSchema,
   listRowsSchema,
 } from "#/lib/ontology/types.ts";
 
@@ -11,6 +12,7 @@ import {
   createEntityOutputSchema,
   createLinkOutputSchema,
   insertRowOutputSchema,
+  insertRowsOutputSchema,
   listEntitiesOutputSchema,
   listLinksOutputSchema,
   listRowsOutputSchema,
@@ -50,9 +52,18 @@ export const createLinkDef = toolDefinition({
 export const insertRowDef = toolDefinition({
   name: "insert_row",
   description:
-    "Insert a new row into an existing entity table. Provide column values matching the entity schema. Foreign-key columns must reference existing target rows.",
+    "Insert a single row into an existing entity table. Provide column values matching the entity schema. Foreign-key columns must reference existing target rows. Prefer insert_rows when adding multiple rows at once.",
   inputSchema: insertRowSchema,
   outputSchema: insertRowOutputSchema,
+  needsApproval: true,
+});
+
+export const insertRowsDef = toolDefinition({
+  name: "insert_rows",
+  description:
+    "Insert multiple rows into an existing entity table in one operation (up to 100 rows). Each row must provide values for required columns and valid foreign-key ids for link columns.",
+  inputSchema: insertRowsSchema,
+  outputSchema: insertRowsOutputSchema,
   needsApproval: true,
 });
 
@@ -70,5 +81,6 @@ export const ontologyToolDefinitions = [
   listLinksDef,
   createLinkDef,
   insertRowDef,
+  insertRowsDef,
   listRowsDef,
 ] as const;

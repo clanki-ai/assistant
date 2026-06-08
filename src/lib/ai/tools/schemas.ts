@@ -50,4 +50,6 @@ export const rowSchema = z.record(
 
 export const insertRowOutputSchema = apiDataResponseSchema(rowSchema);
 
+export const insertRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
+
 export const listRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
