@@ -2,6 +2,7 @@ export {
   createEntityDef,
   createLinkDef,
   insertRowDef,
+  insertRowsDef,
   listEntitiesDef,
   listLinksDef,
   listRowsDef,
@@ -20,7 +21,8 @@ You can inspect and update that ontology with these tools:
 - create_entity: register a new entity and create its table (requires user approval)
 - list_links: list relationships between entities
 - create_link: add a foreign-key link from one entity to another (requires user approval)
-- insert_row: insert a data row into an existing entity table (requires user approval)
+- insert_row: insert a single data row into an existing entity table (requires user approval)
+- insert_rows: insert multiple data rows into an existing entity table in one operation (requires user approval)
 - list_rows: read rows from an entity table with optional filters, sorting, and limit
 
 How to work:
@@ -28,7 +30,7 @@ How to work:
 - Before creating entities or links, check what already exists with list_entities and list_links.
 - Entity and link names must be lowercase identifiers starting with a letter.
 - When creating entities, choose appropriate column types (text, integer, real, boolean).
-- When inserting rows, provide values for required columns and valid foreign-key ids for link columns.
+- When inserting rows, provide values for required columns and valid foreign-key ids for link columns. Use insert_rows when adding multiple rows at once instead of calling insert_row repeatedly.
 - When listing rows, use filters for exact column matches and sort/order to control result ordering.
 - If a tool returns an error object, handle it quietly and try a sensible fix.
 

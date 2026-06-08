@@ -42,6 +42,19 @@ export const insertRowBodySchema = z.object({
   values: rowValuesSchema,
 });
 
+export const MAX_INSERT_ROWS = 100;
+
+export const insertRowsSchema = z.object({
+  entity: identifierSchema,
+  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
+});
+
+export const insertRowsBodySchema = z.object({
+  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
+});
+
+export const createRowsBodySchema = z.union([insertRowBodySchema, insertRowsBodySchema]);
+
 const nonEmptyRowValuesSchema = rowValuesSchema.refine(
   (values) => Object.keys(values).length > 0,
   "At least one value is required",
@@ -78,6 +91,7 @@ export type EntityColumn = z.infer<typeof entityColumnSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
 export type InsertRowInput = z.infer<typeof insertRowSchema>;
+export type InsertRowsInput = z.infer<typeof insertRowsSchema>;
 export type UpdateRowInput = z.infer<typeof updateRowSchema>;
 export type ListRowsInput = z.infer<typeof listRowsSchema>;
 export type ListRowsOptions = {
