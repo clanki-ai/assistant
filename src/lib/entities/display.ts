@@ -24,9 +24,11 @@ export function getRowPrimaryLabel(
   return `#${row.id}`;
 }
 
-export function formatEntityDate(date: Date) {
+export function formatEntityDate(date: Date | string) {
+  const value = typeof date === "string" ? new Date(date) : date;
+
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(date);
+  }).format(value);
 }

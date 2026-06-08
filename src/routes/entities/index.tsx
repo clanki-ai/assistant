@@ -3,25 +3,10 @@ import { ArrowRight, Database } from "lucide-react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { listEntities } from "#/lib/ontology/entities.ts";
-import { listLinks } from "#/lib/ontology/links.ts";
+import { loadEntitiesIndex } from "#/lib/entities/explore.functions.ts";
 
 export const Route = createFileRoute("/entities/")({
-  loader: async () => {
-    const [entities, links] = await Promise.all([listEntities(), listLinks()]);
-
-    const linkCountByEntity = new Map<string, number>();
-    for (const link of links) {
-      if (link.source) {
-        linkCountByEntity.set(link.source, (linkCountByEntity.get(link.source) ?? 0) + 1);
-      }
-      if (link.target) {
-        linkCountByEntity.set(link.target, (linkCountByEntity.get(link.target) ?? 0) + 1);
-      }
-    }
-
-    return { entities, linkCountByEntity };
-  },
+  loader: () => loadEntitiesIndex(),
   component: EntitiesIndexPage,
 });
 
@@ -51,7 +36,7 @@ function EntitiesIndexPage() {
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {entities.map((entity) => {
-              const linkCount = linkCountByEntity.get(entity.name) ?? 0;
+              const linkCount = linkCountByEntity[entity.name] ?? 0;
               const userColumns = entity.columns.filter((column) => column.name !== "id");
 
               return (
