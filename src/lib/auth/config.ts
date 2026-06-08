@@ -5,6 +5,8 @@ type AuthEnv = {
   googleClientSecret: string;
   sessionSecret: string;
   appOrigin: string;
+  authOrigin: string;
+  allowedReturnOriginSuffixes: string;
 };
 
 function readEnvString(key: string): string | undefined {
@@ -17,6 +19,9 @@ export function getAuthEnv(): AuthEnv {
   const googleClientSecret = readEnvString("GOOGLE_CLIENT_SECRET");
   const sessionSecret = readEnvString("SESSION_SECRET");
   const appOrigin = readEnvString("APP_ORIGIN") ?? "http://localhost:3000";
+  const authOrigin = readEnvString("AUTH_ORIGIN") ?? appOrigin;
+  const allowedReturnOriginSuffixes =
+    readEnvString("ALLOWED_RETURN_ORIGIN_SUFFIXES") ?? ".workers.dev,localhost";
 
   if (!googleClientId || !googleClientSecret || !sessionSecret) {
     throw new Error(
@@ -33,9 +38,15 @@ export function getAuthEnv(): AuthEnv {
     googleClientSecret,
     sessionSecret,
     appOrigin: appOrigin.replace(/\/$/, ""),
+    authOrigin: authOrigin.replace(/\/$/, ""),
+    allowedReturnOriginSuffixes,
   };
 }
 
+export function getAuthOrigin() {
+  return getAuthEnv().authOrigin;
+}
+
 export function getGoogleRedirectUri() {
-  return `${getAuthEnv().appOrigin}/api/auth/google/callback`;
+  return `${getAuthOrigin()}/api/auth/google/callback`;
 }

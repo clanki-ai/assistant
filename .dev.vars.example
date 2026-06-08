@@ -3,3 +3,10 @@ GOOGLE_CLIENT_ID=""
 GOOGLE_CLIENT_SECRET=""
 SESSION_SECRET=""
 APP_ORIGIN="http://localhost:3000"
+
+# Canonical OAuth callback host registered in Google Cloud Console.
+# Preview deployments relay through this origin (usually production).
+# AUTH_ORIGIN="https://ontology.example.com"
+
+# Comma-separated host suffixes or full origins allowed for preview handoff.
+# ALLOWED_RETURN_ORIGIN_SUFFIXES=".workers.dev,localhost"

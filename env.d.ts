@@ -8,4 +8,6 @@ interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   SESSION_SECRET?: string;
   APP_ORIGIN?: string;
+  AUTH_ORIGIN?: string;
+  ALLOWED_RETURN_ORIGIN_SUFFIXES?: string;
 }

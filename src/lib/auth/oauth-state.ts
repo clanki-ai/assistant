@@ -5,15 +5,22 @@ type OAuthStatePayload = {
   state: string;
   verifier: string;
   redirect: string;
+  returnOrigin: string;
   exp: number;
 };
 
-export async function createSignedOAuthState(state: string, verifier: string, redirect: string) {
+export async function createSignedOAuthState(
+  state: string,
+  verifier: string,
+  redirect: string,
+  returnOrigin: string,
+) {
   const { sessionSecret } = getAuthEnv();
   const payload = JSON.stringify({
     state,
     verifier,
     redirect,
+    returnOrigin,
     exp: Date.now() + 10 * 60 * 1000,
   } satisfies OAuthStatePayload);
 
@@ -31,6 +38,7 @@ export async function parseSignedOAuthState(signed: string) {
       !parsed.state ||
       !parsed.verifier ||
       typeof parsed.redirect !== "string" ||
+      typeof parsed.returnOrigin !== "string" ||
       typeof parsed.exp !== "number"
     ) {
       return null;

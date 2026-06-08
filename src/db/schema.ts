@@ -11,6 +11,18 @@ export const users = sqliteTable("users", {
     .$defaultFn(() => new Date()),
 });
 
+export const authHandoffs = sqliteTable("auth_handoffs", {
+  id: int().primaryKey({ autoIncrement: true }),
+  tokenHash: text("token_hash").notNull().unique(),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: int("expires_at", { mode: "timestamp" }).notNull(),
+  createdAt: int("created_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const sessions = sqliteTable("sessions", {
   id: int().primaryKey({ autoIncrement: true }),
   tokenHash: text("token_hash").notNull().unique(),

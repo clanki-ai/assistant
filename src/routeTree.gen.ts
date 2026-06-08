@@ -17,6 +17,7 @@ import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api/auth/logout'
+import { Route as ApiAuthHandoffRouteImport } from './routes/api/auth/handoff'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as AuthenticatedEntitiesEntityIndexRouteImport } from './routes/_authenticated/entities/$entity/index'
 import { Route as ApiEntitiesEntityRowsRouteImport } from './routes/api/entities/$entity/rows'
@@ -64,6 +65,11 @@ const ApiAuthLogoutRoute = ApiAuthLogoutRouteImport.update({
   path: '/api/auth/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthHandoffRoute = ApiAuthHandoffRouteImport.update({
+  id: '/api/auth/handoff',
+  path: '/api/auth/handoff',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
   id: '/api/auth/google',
   path: '/api/auth/google',
@@ -105,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
+  '/api/auth/handoff': typeof ApiAuthHandoffRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
@@ -120,6 +127,7 @@ export interface FileRoutesByTo {
   '/api/links': typeof ApiLinksRoute
   '/': typeof AuthenticatedIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
+  '/api/auth/handoff': typeof ApiAuthHandoffRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/entities': typeof AuthenticatedEntitiesIndexRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/api/links': typeof ApiLinksRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
+  '/api/auth/handoff': typeof ApiAuthHandoffRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/_authenticated/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/_authenticated/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
@@ -154,6 +163,7 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/links'
     | '/api/auth/google'
+    | '/api/auth/handoff'
     | '/api/auth/logout'
     | '/entities/'
     | '/entities/$entity/$rowId'
@@ -169,6 +179,7 @@ export interface FileRouteTypes {
     | '/api/links'
     | '/'
     | '/api/auth/google'
+    | '/api/auth/handoff'
     | '/api/auth/logout'
     | '/entities'
     | '/entities/$entity/$rowId'
@@ -185,6 +196,7 @@ export interface FileRouteTypes {
     | '/api/links'
     | '/_authenticated/'
     | '/api/auth/google'
+    | '/api/auth/handoff'
     | '/api/auth/logout'
     | '/_authenticated/entities/'
     | '/_authenticated/entities/$entity/$rowId'
@@ -201,6 +213,7 @@ export interface RootRouteChildren {
   ApiEntitiesRoute: typeof ApiEntitiesRouteWithChildren
   ApiLinksRoute: typeof ApiLinksRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRouteWithChildren
+  ApiAuthHandoffRoute: typeof ApiAuthHandoffRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
 }
 
@@ -260,6 +273,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/logout'
       fullPath: '/api/auth/logout'
       preLoaderRoute: typeof ApiAuthLogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/handoff': {
+      id: '/api/auth/handoff'
+      path: '/api/auth/handoff'
+      fullPath: '/api/auth/handoff'
+      preLoaderRoute: typeof ApiAuthHandoffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/google': {
@@ -369,6 +389,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEntitiesRoute: ApiEntitiesRouteWithChildren,
   ApiLinksRoute: ApiLinksRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRouteWithChildren,
+  ApiAuthHandoffRoute: ApiAuthHandoffRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
 }
 export const routeTree = rootRouteImport
