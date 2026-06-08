@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireApiSession } from "#/lib/api/auth.ts";
 import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
 import { insertRows, listRowsFromQuery } from "#/lib/ontology/rows.ts";
 import { insertRowsBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
@@ -9,6 +10,9 @@ export const Route = createFileRoute("/api/entities/$entity/rows")({
     handlers: {
       GET: async ({ request, params }) => {
         try {
+          const auth = await requireApiSession(request);
+          if (auth.error) return auth.error;
+
           const url = new URL(request.url);
           const parsed = listRowsQuerySchema.safeParse({
             sort: url.searchParams.get("sort") ?? undefined,
@@ -32,6 +36,9 @@ export const Route = createFileRoute("/api/entities/$entity/rows")({
       },
       POST: async ({ request, params }) => {
         try {
+          const auth = await requireApiSession(request);
+          if (auth.error) return auth.error;
+
           const body = await parseJsonBody(request);
           const parsed = insertRowsBodySchema.safeParse(body);
 

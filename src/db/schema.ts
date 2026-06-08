@@ -1,3 +1,5 @@
+export * from "./auth-schema.ts";
+
 import { int, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const ontologyEntities = sqliteTable("ontology_entities", {

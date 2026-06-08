@@ -4,7 +4,7 @@ import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatCellValue, formatEntityDate, getRowPrimaryLabel } from "#/lib/entities/display.ts";
 import { loadEntityDetail } from "#/lib/entities/explore.functions.ts";
 
-export const Route = createFileRoute("/entities/$entity/")({
+export const Route = createFileRoute("/_authenticated/entities/$entity/")({
   loader: ({ params }) => loadEntityDetail({ data: { entity: params.entity } }),
   component: EntityDetailPage,
 });

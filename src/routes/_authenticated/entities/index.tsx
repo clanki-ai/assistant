@@ -5,7 +5,7 @@ import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { loadEntitiesIndex } from "#/lib/entities/explore.functions.ts";
 
-export const Route = createFileRoute("/entities/")({
+export const Route = createFileRoute("/_authenticated/entities/")({
   loader: () => loadEntitiesIndex(),
   component: EntitiesIndexPage,
 });
