@@ -1,21 +1,28 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouteContext } from "@tanstack/react-router";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatCellValue, formatEntityDate, getRowPrimaryLabel } from "#/lib/entities/display.ts";
 import { loadEntityDetail } from "#/lib/entities/explore.functions.ts";
 
-export const Route = createFileRoute("/entities/$entity/")({
+export const Route = createFileRoute("/_authenticated/entities/$entity/")({
   loader: ({ params }) => loadEntityDetail({ data: { entity: params.entity } }),
   component: EntityDetailPage,
 });
 
 function EntityDetailPage() {
   const { entity, rows, entityLinks } = Route.useLoaderData();
+  const { auth } = useRouteContext({ from: "__root__" });
   const userColumns = entity.columns.filter((column) => column.name !== "id");
   const displayColumns = entity.columns.filter((column) => !column.name.endsWith("_id"));
 
+  if (!auth.user) return null;
+
   return (
-    <ExploreShell title={entity.name} backTo={{ to: "/entities", label: "Back to entities" }}>
+    <ExploreShell
+      title={entity.name}
+      user={auth.user}
+      backTo={{ to: "/entities", label: "Back to entities" }}
+    >
       <div className="rise-in space-y-6">
         <div className="space-y-2">
           <p className="demo-muted m-0 text-xs uppercase tracking-[0.14em]">Entity</p>

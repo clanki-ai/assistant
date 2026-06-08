@@ -13,9 +13,11 @@ import {
   createOntologyServerTools,
 } from "#/lib/ai/tools/index.ts";
 import { handleApiError } from "#/lib/api/response.ts";
+import { requireAuthMiddleware } from "#/lib/auth/middleware.ts";
 
 export const Route = createFileRoute("/api/chat")({
   server: {
+    middleware: [requireAuthMiddleware],
     handlers: {
       POST: async ({ request }) => {
         try {

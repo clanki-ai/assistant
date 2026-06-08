@@ -6,8 +6,11 @@ import { ArrowUp, Trash2 } from "lucide-react";
 
 import MarkdownContent from "#/components/MarkdownContent.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
+import UserMenu from "#/components/UserMenu.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
+
+import type { AuthUser } from "#/lib/auth/types.ts";
 
 const CHAT_ID = "ontology";
 
@@ -22,7 +25,11 @@ function formatPayload(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
-export default function Chat() {
+type ChatProps = {
+  user: AuthUser;
+};
+
+export default function Chat({ user }: ChatProps) {
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -64,6 +71,7 @@ export default function Chat() {
             <Trash2 className="size-4" aria-hidden />
           </button>
           <ThemeToggle />
+          <UserMenu user={user} />
         </div>
       </header>
 

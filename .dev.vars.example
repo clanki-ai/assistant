@@ -1,0 +1,5 @@
+# Copy to `.dev.vars` for local Wrangler dev (not committed).
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+SESSION_SECRET=""
+APP_ORIGIN="http://localhost:3000"

@@ -1,21 +1,25 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouteContext } from "@tanstack/react-router";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatCellValue } from "#/lib/entities/display.ts";
 import { loadEntityRow } from "#/lib/entities/explore.functions.ts";
 
-export const Route = createFileRoute("/entities/$entity/$rowId")({
+export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
   loader: ({ params }) => loadEntityRow({ data: { entity: params.entity, rowId: params.rowId } }),
   component: EntityRowPage,
 });
 
 function EntityRowPage() {
   const { entity, row, outgoingLinks } = Route.useLoaderData();
+  const { auth } = useRouteContext({ from: "__root__" });
   const linkByColumn = new Map(outgoingLinks.map((link) => [link.columnName, link]));
+
+  if (!auth.user) return null;
 
   return (
     <ExploreShell
       title={`${entity.name} #${row.id}`}
+      user={auth.user}
       backTo={{
         to: "/entities/$entity",
         params: { entity: entity.name },

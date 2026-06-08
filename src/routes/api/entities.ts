@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
+import { requireAuthMiddleware } from "#/lib/auth/middleware.ts";
 import { createEntity, listEntities } from "#/lib/ontology/entities.ts";
 import { createEntitySchema } from "#/lib/ontology/types.ts";
 
 export const Route = createFileRoute("/api/entities")({
   server: {
+    middleware: [requireAuthMiddleware],
     handlers: {
       GET: async () => {
         try {

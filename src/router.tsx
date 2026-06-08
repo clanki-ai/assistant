@@ -1,9 +1,19 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
+import type { AuthContext } from "#/lib/auth/types.ts";
+
+const defaultAuthContext: AuthContext = {
+  user: null,
+  isAuthenticated: false,
+};
+
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
+    context: {
+      auth: defaultAuthContext,
+    },
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,

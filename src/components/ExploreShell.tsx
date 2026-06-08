@@ -2,9 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
 import ThemeToggle from "#/components/ThemeToggle.tsx";
+import UserMenu from "#/components/UserMenu.tsx";
+
+import type { AuthUser } from "#/lib/auth/types.ts";
 
 type ExploreShellProps = {
   title: string;
+  user: AuthUser;
   backTo?: {
     to: string;
     params?: Record<string, string>;
@@ -13,7 +17,7 @@ type ExploreShellProps = {
   children: React.ReactNode;
 };
 
-export default function ExploreShell({ title, backTo, children }: ExploreShellProps) {
+export default function ExploreShell({ title, user, backTo, children }: ExploreShellProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-base)]">
       <header className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b border-[var(--line)] bg-[color-mix(in_oklab,var(--bg-base)_92%,transparent)] px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm">
@@ -44,6 +48,7 @@ export default function ExploreShell({ title, backTo, children }: ExploreShellPr
             Chat
           </Link>
           <ThemeToggle />
+          <UserMenu user={user} />
         </div>
       </header>
 

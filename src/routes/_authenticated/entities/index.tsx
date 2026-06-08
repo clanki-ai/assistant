@@ -1,20 +1,22 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { ArrowRight, Database } from "lucide-react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { loadEntitiesIndex } from "#/lib/entities/explore.functions.ts";
 
-export const Route = createFileRoute("/entities/")({
+export const Route = createFileRoute("/_authenticated/entities/")({
   loader: () => loadEntitiesIndex(),
   component: EntitiesIndexPage,
 });
 
 function EntitiesIndexPage() {
   const { entities, linkCountByEntity } = Route.useLoaderData();
+  const { auth } = useRouteContext({ from: "__root__" });
+  if (!auth.user) return null;
 
   return (
-    <ExploreShell title="Entities">
+    <ExploreShell title="Entities" user={auth.user}>
       <div className="rise-in space-y-5">
         <div className="space-y-2">
           <h1 className="demo-title display-title">Entities</h1>

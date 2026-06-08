@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
+import { requireAuthMiddleware } from "#/lib/auth/middleware.ts";
 import { insertRows, listRowsFromQuery } from "#/lib/ontology/rows.ts";
 import { insertRowsBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
 
 export const Route = createFileRoute("/api/entities/$entity/rows")({
   server: {
+    middleware: [requireAuthMiddleware],
     handlers: {
       GET: async ({ request, params }) => {
         try {
