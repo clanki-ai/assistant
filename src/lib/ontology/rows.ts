@@ -134,14 +134,69 @@ async function insertRowRecord(entityName: string, values: RowRecord): Promise<R
 }
 
 async function insertRowRecords(entityName: string, rows: RowRecord[]): Promise<RowRecord[]> {
-  const inserted: RowRecord[] = [];
+  if (rows.length === 0) {
+    return [];
+  }
 
-  for (const values of rows) {
-    const row = await insertRowRecord(entityName, values);
+  if (rows.length === 1) {
+    const row = await insertRowRecord(entityName, rows[0]);
     if (!row) {
       throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
     }
-    inserted.push(row);
+    return [row];
+  }
+
+  const columnNames = [...new Set(rows.flatMap((row) => Object.keys(row)))].sort();
+
+  if (columnNames.length === 0) {
+    return insertDefaultRowRecords(entityName, rows.length);
+  }
+
+  const db = getDb();
+  const columnSql = columnNames.map(quoteIdentifier).join(", ");
+  const valueGroups = rows.map((row) => {
+    const valueFragments = columnNames.map((column) =>
+      column in row ? sql`${row[column]}` : sql`NULL`,
+    );
+    return sql`(${sql.join(valueFragments, sql`, `)})`;
+  });
+
+  const inserted = await db.all<RowRecord>(
+    sql`INSERT INTO ${sql.raw(quoteIdentifier(entityName))} (${sql.raw(columnSql)}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
+  );
+
+  if (inserted.length !== rows.length) {
+    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+  }
+
+  return inserted;
+}
+
+async function insertDefaultRowRecords(entityName: string, count: number): Promise<RowRecord[]> {
+  const db = getDb();
+  const insertStatements = Array.from({ length: count }, () =>
+    db.run(sql.raw(`INSERT INTO ${quoteIdentifier(entityName)} DEFAULT VALUES`)),
+  );
+  const [first, ...rest] = insertStatements;
+  const results = await db.batch([first, ...rest]);
+
+  const rowIds = results.map((result) => {
+    const meta = (result as { meta?: { last_row_id?: number } }).meta;
+    if (!meta?.last_row_id) {
+      throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+    }
+    return meta.last_row_id;
+  });
+
+  const inserted = await db.all<RowRecord>(
+    sql`SELECT * FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} IN (${sql.join(
+      rowIds.map((rowId) => sql`${rowId}`),
+      sql`, `,
+    )}) ORDER BY ${sql.raw(quoteIdentifier("id"))} ASC`,
+  );
+
+  if (inserted.length !== count) {
+    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
   }
 
   return inserted;
