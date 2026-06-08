@@ -18,11 +18,16 @@ const chatOptions = createChatClientOptions({
   persistence: chatPersistence,
 });
 
+function formatPayload(value: unknown) {
+  return JSON.stringify(value, null, 2);
+}
+
 export default function Chat() {
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const { messages, sendMessage, isLoading, error, clear } = useChat(chatOptions);
+  const { messages, sendMessage, isLoading, error, addToolApprovalResponse, clear } =
+    useChat(chatOptions);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -75,11 +80,7 @@ export default function Chat() {
                 className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
               >
                 {message.parts.map((part, index) => {
-                  if (
-                    part.type === "thinking" ||
-                    part.type === "tool-result" ||
-                    part.type === "tool-call"
-                  ) {
+                  if (part.type === "thinking" || part.type === "tool-result") {
                     return null;
                   }
 
@@ -99,6 +100,57 @@ export default function Chat() {
                           content={part.content}
                           variant={isUser ? "user" : "assistant"}
                         />
+                      </div>
+                    );
+                  }
+
+                  if (part.type === "tool-call") {
+                    const needsApproval =
+                      part.state === "approval-requested" && part.approval != null;
+
+                    if (!needsApproval) {
+                      return null;
+                    }
+
+                    return (
+                      <div
+                        key={part.id}
+                        className="w-full max-w-[90%] space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5"
+                      >
+                        <p className="m-0 text-xs font-medium text-[var(--sea-ink)]">
+                          Approve {part.name.replaceAll("_", " ")}?
+                        </p>
+                        {part.input ? (
+                          <pre className="m-0 max-h-40 overflow-y-auto overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
+                            {formatPayload(part.input)}
+                          </pre>
+                        ) : null}
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addToolApprovalResponse({
+                                id: part.approval!.id,
+                                approved: true,
+                              })
+                            }
+                            className="rounded-lg bg-[var(--palm)] px-3 py-1.5 text-xs font-medium text-white"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addToolApprovalResponse({
+                                id: part.approval!.id,
+                                approved: false,
+                              })
+                            }
+                            className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-medium text-[var(--sea-ink)]"
+                          >
+                            Deny
+                          </button>
+                        </div>
                       </div>
                     );
                   }

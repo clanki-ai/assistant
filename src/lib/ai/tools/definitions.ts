@@ -29,6 +29,7 @@ export const createEntityDef = toolDefinition({
     "Create a new ontology entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
   inputSchema: createEntitySchema,
   outputSchema: createEntityOutputSchema,
+  needsApproval: true,
 });
 
 export const listLinksDef = toolDefinition({
@@ -43,6 +44,7 @@ export const createLinkDef = toolDefinition({
     "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities.",
   inputSchema: createLinkSchema,
   outputSchema: createLinkOutputSchema,
+  needsApproval: true,
 });
 
 export const insertRowsDef = toolDefinition({
