@@ -1,10 +1,9 @@
 import { createEntity, listEntities } from "#/lib/ontology/entities.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
-import { insertRow, insertRows, listRows } from "#/lib/ontology/rows.ts";
+import { insertRows, listRows } from "#/lib/ontology/rows.ts";
 import {
   createEntitySchema,
   createLinkSchema,
-  insertRowSchema,
   insertRowsSchema,
   listRowsSchema,
 } from "#/lib/ontology/types.ts";
@@ -12,7 +11,6 @@ import {
 import {
   createEntityDef,
   createLinkDef,
-  insertRowDef,
   insertRowsDef,
   listEntitiesDef,
   listLinksDef,
@@ -42,10 +40,6 @@ export function createOntologyServerTools() {
     createLinkDef.server(async (input) => {
       const parsed = createLinkSchema.parse(input);
       return runOntologyTool(async () => serializeCreatedAt(await createLink(parsed)));
-    }),
-    insertRowDef.server(async (input) => {
-      const parsed = insertRowSchema.parse(input);
-      return runOntologyTool(async () => insertRow(parsed.entity, parsed.values));
     }),
     insertRowsDef.server(async (input) => {
       const parsed = insertRowsSchema.parse(input);

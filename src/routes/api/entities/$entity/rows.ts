@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
-import { insertRow, insertRows, listRowsFromQuery } from "#/lib/ontology/rows.ts";
-import { createRowsBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
+import { insertRows, listRowsFromQuery } from "#/lib/ontology/rows.ts";
+import { insertRowsBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
 
 export const Route = createFileRoute("/api/entities/$entity/rows")({
   server: {
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/entities/$entity/rows")({
       POST: async ({ request, params }) => {
         try {
           const body = await request.json();
-          const parsed = createRowsBodySchema.safeParse(body);
+          const parsed = insertRowsBodySchema.safeParse(body);
 
           if (!parsed.success) {
             return apiError(
@@ -43,13 +43,8 @@ export const Route = createFileRoute("/api/entities/$entity/rows")({
             );
           }
 
-          if ("rows" in parsed.data) {
-            const rows = await insertRows(params.entity, parsed.data.rows);
-            return apiSuccess(rows, 201);
-          }
-
-          const row = await insertRow(params.entity, parsed.data.values);
-          return apiSuccess(row, 201);
+          const rows = await insertRows(params.entity, parsed.data.rows);
+          return apiSuccess(rows, 201);
         } catch (error) {
           return handleApiError(error);
         }
