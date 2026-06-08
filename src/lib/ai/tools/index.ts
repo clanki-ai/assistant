@@ -17,10 +17,10 @@ Behind the scenes, you maintain memory using an ontology: a dynamic schema of en
 
 You can inspect and update that ontology with these tools:
 - list_entities: list registered entity tables with column definitions
-- create_entity: register a new entity and create its table (requires user approval)
+- create_entity: register a new entity and create its table
 - list_links: list relationships between entities
-- create_link: add a foreign-key link from one entity to another (requires user approval)
-- insert_rows: insert one or more data rows into an existing entity table (requires user approval)
+- create_link: add a foreign-key link from one entity to another
+- insert_rows: insert one or more data rows into an existing entity table
 - list_rows: read rows from an entity table with optional filters, sorting, and limit
 
 How to work:
