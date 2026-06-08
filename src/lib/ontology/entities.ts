@@ -38,6 +38,19 @@ export async function getEntityByName(name: string) {
   return entity;
 }
 
+export async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
+  const entity = await getEntityByName(name);
+  if (!entity) {
+    return null;
+  }
+
+  const db = getDb();
+  return {
+    ...entity,
+    columns: await getEntityColumns(db, entity.name),
+  };
+}
+
 export async function createEntity(input: CreateEntityInput) {
   const db = getDb();
 

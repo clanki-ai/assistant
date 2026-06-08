@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
+import { Link } from "@tanstack/react-router";
 import { ArrowUp, Trash2 } from "lucide-react";
 
 import MarkdownContent from "#/components/MarkdownContent.tsx";
@@ -46,6 +47,12 @@ export default function Chat() {
       <header className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <h1 className="m-0 text-sm font-semibold tracking-tight text-[var(--sea-ink)]">ontology</h1>
         <div className="flex items-center gap-1">
+          <Link
+            to="/entities"
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--sea-ink-soft)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--sea-ink)]"
+          >
+            Entities
+          </Link>
           <button
             type="button"
             onClick={clear}

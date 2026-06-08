@@ -10,15 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EntitiesIndexRouteImport } from './routes/entities/index'
 import { Route as ApiLinksRouteImport } from './routes/api/links'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as EntitiesEntityIndexRouteImport } from './routes/entities/$entity/index'
+import { Route as EntitiesEntityRowIdRouteImport } from './routes/entities/$entity/$rowId'
 import { Route as ApiEntitiesEntityRowsRouteImport } from './routes/api/entities/$entity/rows'
 import { Route as ApiEntitiesEntityRowsRowIdRouteImport } from './routes/api/entities/$entity/rows/$rowId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntitiesIndexRoute = EntitiesIndexRouteImport.update({
+  id: '/entities/',
+  path: '/entities/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLinksRoute = ApiLinksRouteImport.update({
@@ -34,6 +42,16 @@ const ApiEntitiesRoute = ApiEntitiesRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntitiesEntityIndexRoute = EntitiesEntityIndexRouteImport.update({
+  id: '/entities/$entity/',
+  path: '/entities/$entity/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntitiesEntityRowIdRoute = EntitiesEntityRowIdRouteImport.update({
+  id: '/entities/$entity/$rowId',
+  path: '/entities/$entity/$rowId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiEntitiesEntityRowsRoute = ApiEntitiesEntityRowsRouteImport.update({
@@ -53,6 +71,9 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/entities/': typeof EntitiesIndexRoute
+  '/entities/$entity/$rowId': typeof EntitiesEntityRowIdRoute
+  '/entities/$entity/': typeof EntitiesEntityIndexRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
   '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
@@ -61,6 +82,9 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/entities': typeof EntitiesIndexRoute
+  '/entities/$entity/$rowId': typeof EntitiesEntityRowIdRoute
+  '/entities/$entity': typeof EntitiesEntityIndexRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
   '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
@@ -70,6 +94,9 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/entities/': typeof EntitiesIndexRoute
+  '/entities/$entity/$rowId': typeof EntitiesEntityRowIdRoute
+  '/entities/$entity/': typeof EntitiesEntityIndexRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
   '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
@@ -80,6 +107,9 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/entities'
     | '/api/links'
+    | '/entities/'
+    | '/entities/$entity/$rowId'
+    | '/entities/$entity/'
     | '/api/entities/$entity/rows'
     | '/api/entities/$entity/rows/$rowId'
   fileRoutesByTo: FileRoutesByTo
@@ -88,6 +118,9 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/entities'
     | '/api/links'
+    | '/entities'
+    | '/entities/$entity/$rowId'
+    | '/entities/$entity'
     | '/api/entities/$entity/rows'
     | '/api/entities/$entity/rows/$rowId'
   id:
@@ -96,6 +129,9 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/entities'
     | '/api/links'
+    | '/entities/'
+    | '/entities/$entity/$rowId'
+    | '/entities/$entity/'
     | '/api/entities/$entity/rows'
     | '/api/entities/$entity/rows/$rowId'
   fileRoutesById: FileRoutesById
@@ -105,6 +141,9 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiEntitiesRoute: typeof ApiEntitiesRouteWithChildren
   ApiLinksRoute: typeof ApiLinksRoute
+  EntitiesIndexRoute: typeof EntitiesIndexRoute
+  EntitiesEntityRowIdRoute: typeof EntitiesEntityRowIdRoute
+  EntitiesEntityIndexRoute: typeof EntitiesEntityIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -114,6 +153,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entities/': {
+      id: '/entities/'
+      path: '/entities'
+      fullPath: '/entities/'
+      preLoaderRoute: typeof EntitiesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/links': {
@@ -135,6 +181,20 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entities/$entity/': {
+      id: '/entities/$entity/'
+      path: '/entities/$entity'
+      fullPath: '/entities/$entity/'
+      preLoaderRoute: typeof EntitiesEntityIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entities/$entity/$rowId': {
+      id: '/entities/$entity/$rowId'
+      path: '/entities/$entity/$rowId'
+      fullPath: '/entities/$entity/$rowId'
+      preLoaderRoute: typeof EntitiesEntityRowIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/entities/$entity/rows': {
@@ -184,7 +244,19 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiEntitiesRoute: ApiEntitiesRouteWithChildren,
   ApiLinksRoute: ApiLinksRoute,
+  EntitiesIndexRoute: EntitiesIndexRoute,
+  EntitiesEntityRowIdRoute: EntitiesEntityRowIdRoute,
+  EntitiesEntityIndexRoute: EntitiesEntityIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}
