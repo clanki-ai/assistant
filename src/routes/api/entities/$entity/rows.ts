@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
+import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
 import { insertRow, listRowsFromQuery } from "#/lib/ontology/rows.ts";
 import { insertRowBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
 
@@ -32,8 +32,12 @@ export const Route = createFileRoute("/api/entities/$entity/rows")({
       },
       POST: async ({ request, params }) => {
         try {
-          const body = await request.json();
-          const parsed = insertRowBodySchema.safeParse(body);
+          const bodyResult = await parseJsonBody(request);
+          if (!bodyResult.ok) {
+            return bodyResult.response;
+          }
+
+          const parsed = insertRowBodySchema.safeParse(bodyResult.data);
 
           if (!parsed.success) {
             return apiError(

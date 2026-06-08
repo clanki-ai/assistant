@@ -18,3 +18,18 @@ export function handleApiError(error: unknown) {
   console.error(error);
   return apiError("internal_error", "An unexpected error occurred", 500);
 }
+
+export type JsonBodyResult =
+  | { ok: true; data: unknown }
+  | { ok: false; response: ReturnType<typeof apiError> };
+
+export async function parseJsonBody(request: Request): Promise<JsonBodyResult> {
+  try {
+    return { ok: true, data: await request.json() };
+  } catch {
+    return {
+      ok: false,
+      response: apiError("validation_error", "Invalid JSON in request body", 400),
+    };
+  }
+}
