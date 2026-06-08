@@ -48,8 +48,6 @@ export const rowSchema = z.record(
   z.union([z.string(), z.number(), z.boolean(), z.null()]),
 );
 
-export const insertRowOutputSchema = apiDataResponseSchema(rowSchema);
-
 export const insertRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
 
 export const listRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));

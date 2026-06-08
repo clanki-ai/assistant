@@ -9,12 +9,7 @@ import {
   validateRowValue,
   type TableColumnInfo,
 } from "./row-validation.ts";
-import {
-  createRowsBodySchema,
-  insertRowsBodySchema,
-  insertRowsSchema,
-  MAX_INSERT_ROWS,
-} from "./types.ts";
+import { insertRowsBodySchema, insertRowsSchema, MAX_INSERT_ROWS } from "./types.ts";
 
 const emailColumn: TableColumnInfo = {
   name: "email",
@@ -155,12 +150,12 @@ describe("validatePartialRowValues", () => {
 });
 
 describe("insert row schemas", () => {
-  it("accepts single-row and bulk request bodies", () => {
-    expect(createRowsBodySchema.parse({ values: { email: "a@b.com" } })).toEqual({
-      values: { email: "a@b.com" },
+  it("accepts a rows array with one or more entries", () => {
+    expect(insertRowsBodySchema.parse({ rows: [{ email: "a@b.com" }] })).toEqual({
+      rows: [{ email: "a@b.com" }],
     });
     expect(
-      createRowsBodySchema.parse({
+      insertRowsBodySchema.parse({
         rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
       }),
     ).toEqual({

@@ -213,17 +213,6 @@ export async function listRowsFromQuery(
   return listRowRecords(entityName, normalized);
 }
 
-export async function insertRow(entityName: string, values: RowValues) {
-  const { columns, foreignKeys } = await prepareRowInsert(entityName);
-  const [normalized] = await validateRowsForInsert(columns, foreignKeys, [values]);
-  const row = await insertRowRecord(entityName, normalized);
-  if (!row) {
-    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
-  }
-
-  return row;
-}
-
 export async function insertRows(entityName: string, rows: RowValues[]) {
   const { columns, foreignKeys } = await prepareRowInsert(entityName);
   const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
