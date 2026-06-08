@@ -15,6 +15,13 @@
       "when": 1780828675511,
       "tag": "0001_ontology_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1780942248769,
+      "tag": "0002_better_auth",
+      "breakpoints": true
     }
   ]
 }

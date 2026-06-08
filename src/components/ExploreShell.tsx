@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
 import ThemeToggle from "#/components/ThemeToggle.tsx";
+import UserMenu from "#/components/UserMenu.tsx";
 
 type ExploreShellProps = {
   title: string;
@@ -44,6 +45,7 @@ export default function ExploreShell({ title, backTo, children }: ExploreShellPr
             Chat
           </Link>
           <ThemeToggle />
+          <UserMenu />
         </div>
       </header>
 

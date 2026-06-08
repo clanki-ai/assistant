@@ -6,6 +6,7 @@ import { ArrowUp, Trash2 } from "lucide-react";
 
 import MarkdownContent from "#/components/MarkdownContent.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
+import UserMenu from "#/components/UserMenu.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
 
@@ -64,6 +65,7 @@ export default function Chat() {
             <Trash2 className="size-4" aria-hidden />
           </button>
           <ThemeToggle />
+          <UserMenu />
         </div>
       </header>
 

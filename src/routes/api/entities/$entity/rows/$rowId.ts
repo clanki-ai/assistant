@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireApiSession } from "#/lib/api/auth.ts";
 import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
 import { updateRow } from "#/lib/ontology/rows.ts";
 import { updateRowBodySchema } from "#/lib/ontology/types.ts";
@@ -9,6 +10,9 @@ export const Route = createFileRoute("/api/entities/$entity/rows/$rowId")({
     handlers: {
       PATCH: async ({ request, params }) => {
         try {
+          const auth = await requireApiSession(request);
+          if (auth.error) return auth.error;
+
           const rowId = Number(params.rowId);
           if (!Number.isInteger(rowId) || rowId <= 0) {
             return apiError("validation_error", "Invalid row id", 400);

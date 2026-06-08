@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireApiSession } from "#/lib/api/auth.ts";
 import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { createLinkSchema } from "#/lib/ontology/types.ts";
@@ -7,8 +8,11 @@ import { createLinkSchema } from "#/lib/ontology/types.ts";
 export const Route = createFileRoute("/api/links")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         try {
+          const auth = await requireApiSession(request);
+          if (auth.error) return auth.error;
+
           const links = await listLinks();
           return apiSuccess(links);
         } catch (error) {
@@ -17,6 +21,9 @@ export const Route = createFileRoute("/api/links")({
       },
       POST: async ({ request }) => {
         try {
+          const auth = await requireApiSession(request);
+          if (auth.error) return auth.error;
+
           const body = await parseJsonBody(request);
           const parsed = createLinkSchema.safeParse(body);
 
