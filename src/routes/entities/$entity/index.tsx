@@ -1,33 +1,11 @@
-import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
-import {
-  formatCellValue,
-  formatEntityDate,
-  getRowPrimaryLabel,
-} from "#/lib/entities/display.ts";
-import { getEntityWithColumns } from "#/lib/ontology/entities.ts";
-import { listLinks } from "#/lib/ontology/links.ts";
-import { listRows } from "#/lib/ontology/rows.ts";
+import { formatCellValue, formatEntityDate, getRowPrimaryLabel } from "#/lib/entities/display.ts";
+import { loadEntityDetail } from "#/lib/entities/explore.functions.ts";
 
 export const Route = createFileRoute("/entities/$entity/")({
-  loader: async ({ params }) => {
-    const entity = await getEntityWithColumns(params.entity);
-    if (!entity) {
-      throw notFound();
-    }
-
-    const [rows, links] = await Promise.all([
-      listRows(params.entity, { sort: "id", order: "desc", limit: 100 }),
-      listLinks(),
-    ]);
-
-    const entityLinks = links.filter(
-      (link) => link.source === params.entity || link.target === params.entity,
-    );
-
-    return { entity, rows, entityLinks };
-  },
+  loader: ({ params }) => loadEntityDetail({ data: { entity: params.entity } }),
   component: EntityDetailPage,
 });
 
@@ -37,10 +15,7 @@ function EntityDetailPage() {
   const displayColumns = entity.columns.filter((column) => !column.name.endsWith("_id"));
 
   return (
-    <ExploreShell
-      title={entity.name}
-      backTo={{ to: "/entities", label: "Back to entities" }}
-    >
+    <ExploreShell title={entity.name} backTo={{ to: "/entities", label: "Back to entities" }}>
       <div className="rise-in space-y-6">
         <div className="space-y-2">
           <p className="demo-muted m-0 text-xs uppercase tracking-[0.14em]">Entity</p>
@@ -118,9 +93,7 @@ function EntityDetailPage() {
         <section className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <h2 className="demo-section-title">Rows</h2>
-            <span className="demo-muted text-xs">
-              Showing up to {rows.length}
-            </span>
+            <span className="demo-muted text-xs">Showing up to {rows.length}</span>
           </div>
 
           {rows.length === 0 ? (

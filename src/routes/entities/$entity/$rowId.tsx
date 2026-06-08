@@ -1,37 +1,11 @@
-import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatCellValue } from "#/lib/entities/display.ts";
-import { getEntityWithColumns } from "#/lib/ontology/entities.ts";
-import { listLinks } from "#/lib/ontology/links.ts";
-import { listRows } from "#/lib/ontology/rows.ts";
+import { loadEntityRow } from "#/lib/entities/explore.functions.ts";
 
 export const Route = createFileRoute("/entities/$entity/$rowId")({
-  loader: async ({ params }) => {
-    const rowId = Number.parseInt(params.rowId, 10);
-    if (!Number.isFinite(rowId) || rowId <= 0) {
-      throw notFound();
-    }
-
-    const entity = await getEntityWithColumns(params.entity);
-    if (!entity) {
-      throw notFound();
-    }
-
-    const [rows, links] = await Promise.all([
-      listRows(params.entity, { filters: { id: rowId }, limit: 1 }),
-      listLinks(),
-    ]);
-
-    const row = rows[0];
-    if (!row) {
-      throw notFound();
-    }
-
-    const outgoingLinks = links.filter((link) => link.source === params.entity);
-
-    return { entity, row, outgoingLinks };
-  },
+  loader: ({ params }) => loadEntityRow({ data: { entity: params.entity, rowId: params.rowId } }),
   component: EntityRowPage,
 });
 
