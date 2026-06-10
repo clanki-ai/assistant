@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
+import { apiError, apiSuccess, handleApiError, parseRequestJson } from "#/lib/api/response.ts";
 import { updateRow } from "#/lib/ontology/rows.ts";
 import { updateRowBodySchema } from "#/lib/ontology/types.ts";
 
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api/entities/$entity/rows/$rowId")({
             return apiError("validation_error", "Invalid row id", 400);
           }
 
-          const body = await request.json();
+          const body = await parseRequestJson(request);
           const parsed = updateRowBodySchema.safeParse(body);
 
           if (!parsed.success) {

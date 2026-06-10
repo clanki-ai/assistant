@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
+import { apiError, apiSuccess, handleApiError, parseRequestJson } from "#/lib/api/response.ts";
 import { createEntity, listEntities } from "#/lib/ontology/entities.ts";
 import { createEntitySchema } from "#/lib/ontology/types.ts";
 
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/entities")({
       },
       POST: async ({ request }) => {
         try {
-          const body = await request.json();
+          const body = await parseRequestJson(request);
           const parsed = createEntitySchema.safeParse(body);
 
           if (!parsed.success) {
