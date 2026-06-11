@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as HelloFrankRouteImport } from './routes/hello-frank'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EntitiesIndexRouteImport } from './routes/entities/index'
 import { Route as ApiLinksRouteImport } from './routes/api/links'
@@ -19,6 +20,11 @@ import { Route as EntitiesEntityRowIdRouteImport } from './routes/entities/$enti
 import { Route as ApiEntitiesEntityRowsRouteImport } from './routes/api/entities/$entity/rows'
 import { Route as ApiEntitiesEntityRowsRowIdRouteImport } from './routes/api/entities/$entity/rows/$rowId'
 
+const HelloFrankRoute = HelloFrankRouteImport.update({
+  id: '/hello-frank',
+  path: '/hello-frank',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -68,6 +74,7 @@ const ApiEntitiesEntityRowsRowIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/hello-frank': typeof HelloFrankRoute
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/hello-frank': typeof HelloFrankRoute
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
@@ -91,6 +99,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/hello-frank': typeof HelloFrankRoute
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/links': typeof ApiLinksRoute
@@ -104,6 +113,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/hello-frank'
     | '/api/chat'
     | '/api/entities'
     | '/api/links'
@@ -115,6 +125,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/hello-frank'
     | '/api/chat'
     | '/api/entities'
     | '/api/links'
@@ -126,6 +137,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/hello-frank'
     | '/api/chat'
     | '/api/entities'
     | '/api/links'
@@ -138,6 +150,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  HelloFrankRoute: typeof HelloFrankRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiEntitiesRoute: typeof ApiEntitiesRouteWithChildren
   ApiLinksRoute: typeof ApiLinksRoute
@@ -148,6 +161,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/hello-frank': {
+      id: '/hello-frank'
+      path: '/hello-frank'
+      fullPath: '/hello-frank'
+      preLoaderRoute: typeof HelloFrankRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -241,6 +261,7 @@ const ApiEntitiesRouteWithChildren = ApiEntitiesRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  HelloFrankRoute: HelloFrankRoute,
   ApiChatRoute: ApiChatRoute,
   ApiEntitiesRoute: ApiEntitiesRouteWithChildren,
   ApiLinksRoute: ApiLinksRoute,
@@ -251,12 +272,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
