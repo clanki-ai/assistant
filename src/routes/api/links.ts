@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
+import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { createLinkSchema } from "#/lib/ontology/types.ts";
 
@@ -17,8 +17,12 @@ export const Route = createFileRoute("/api/links")({
       },
       POST: async ({ request }) => {
         try {
-          const body = await request.json();
-          const parsed = createLinkSchema.safeParse(body);
+          const bodyResult = await parseJsonBody(request);
+          if (!bodyResult.ok) {
+            return bodyResult.response;
+          }
+
+          const parsed = createLinkSchema.safeParse(bodyResult.data);
 
           if (!parsed.success) {
             return apiError(
