@@ -102,11 +102,17 @@ npx @tanstack/intent@latest list
 
 ## Environment variables
 
-| Variable                 | Required               | Notes                                                        |
-| ------------------------ | ---------------------- | ------------------------------------------------------------ |
-| `CLOUDFLARE_ACCOUNT_ID`  | Remote migrations only | For optional `d1-http` Drizzle Kit ops against production D1 |
-| `CLOUDFLARE_DATABASE_ID` | Remote migrations only | From `bunx wrangler d1 create primary`                       |
-| `CLOUDFLARE_D1_TOKEN`    | Remote migrations only | Cloudflare API token with D1 edit permission                 |
+Copy `.env.example` to `.env` for local development. Wrangler loads `.env` into the Worker runtime during `bun run dev`. Do not use `.dev.vars` alongside `.env` — Wrangler ignores `.env` when `.dev.vars` exists.
+
+| Variable                 | Required               | Notes                                                                 |
+| ------------------------ | ---------------------- | --------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`     | Local + production     | `openssl rand -base64 32`; use `wrangler secret put` in prod          |
+| `BETTER_AUTH_URL`        | Local only             | `http://localhost:3000` in `.env`; production URL in `wrangler.jsonc` |
+| `GOOGLE_CLIENT_ID`       | Local + production     | Google OAuth client ID                                                |
+| `GOOGLE_CLIENT_SECRET`   | Local + production     | Google OAuth client secret                                            |
+| `CLOUDFLARE_ACCOUNT_ID`  | Remote migrations only | For optional `d1-http` Drizzle Kit ops against production D1          |
+| `CLOUDFLARE_DATABASE_ID` | Remote migrations only | From `bunx wrangler d1 create primary`                                |
+| `CLOUDFLARE_D1_TOKEN`    | Remote migrations only | Cloudflare API token with D1 edit permission                          |
 
 D1 is bound as `primary` in `wrangler.jsonc`. Access it in server code via `getDb()` (`src/db/index.ts`), which reads `env.primary` from `cloudflare:workers`.
 
