@@ -1,19 +1,23 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
-import { getSession } from "#/lib/auth.functions.ts";
+import { getSession, resolveAuthenticatedGuard } from "#/lib/auth.functions.ts";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ location }) => {
-    const session = await getSession();
+    const guard = await resolveAuthenticatedGuard({
+      data: { locationHref: location.href },
+    });
 
-    if (!session) {
-      throw redirect({
-        to: "/login",
-        search: { redirect: location.href },
-      });
+    if (guard.action === "redirect") {
+      if ("href" in guard) {
+        throw redirect({ href: guard.href });
+      }
+
+      throw redirect({ to: guard.to });
     }
 
-    return { user: session.user, session: session.session };
+    const session = await getSession();
+    return { user: session!.user, session: session!.session };
   },
   component: AuthenticatedLayout,
 });

@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  PRODUCTION_AUTH_URL,
+  getClientAuthBaseUrl,
+  isAllowedPostLoginRedirect,
+  isPreviewHostname,
+  resolveOAuthCallbackUrl,
+} from "#/lib/auth-config.ts";
+
+describe("auth-config", () => {
+  it("uses localhost auth URL only on local hostnames", () => {
+    expect(getClientAuthBaseUrl("localhost")).toBe("http://localhost:3000");
+    expect(getClientAuthBaseUrl("127.0.0.1")).toBe("http://localhost:3000");
+    expect(getClientAuthBaseUrl("ontology.ruud-andriessen.workers.dev")).toBe(PRODUCTION_AUTH_URL);
+    expect(getClientAuthBaseUrl("cursor-foo-ontology.ruud-andriessen.workers.dev")).toBe(
+      PRODUCTION_AUTH_URL,
+    );
+  });
+
+  it("detects preview hostnames", () => {
+    expect(isPreviewHostname("cursor-foo-ontology.ruud-andriessen.workers.dev")).toBe(true);
+    expect(isPreviewHostname("ontology.ruud-andriessen.workers.dev")).toBe(false);
+    expect(isPreviewHostname("localhost")).toBe(false);
+  });
+
+  it("keeps OAuth callbacks on the auth origin", () => {
+    expect(
+      resolveOAuthCallbackUrl(
+        "https://cursor-foo-ontology.ruud-andriessen.workers.dev/entities",
+        PRODUCTION_AUTH_URL,
+      ),
+    ).toBe("/");
+
+    expect(resolveOAuthCallbackUrl("/entities", PRODUCTION_AUTH_URL)).toBe("/entities");
+    expect(resolveOAuthCallbackUrl(`${PRODUCTION_AUTH_URL}/entities`, PRODUCTION_AUTH_URL)).toBe(
+      "/entities",
+    );
+  });
+
+  it("blocks post-login redirects to preview hosts", () => {
+    expect(
+      isAllowedPostLoginRedirect("https://cursor-foo-ontology.ruud-andriessen.workers.dev/"),
+    ).toBe(false);
+    expect(isAllowedPostLoginRedirect(`${PRODUCTION_AUTH_URL}/`)).toBe(true);
+    expect(isAllowedPostLoginRedirect("/entities")).toBe(true);
+  });
+});

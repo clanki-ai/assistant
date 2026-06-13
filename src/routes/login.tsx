@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import GoogleSignInButton from "#/components/GoogleSignInButton.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
-import { getSession } from "#/lib/auth.functions.ts";
+import { resolveLoginGuard } from "#/lib/auth.functions.ts";
 
 type LoginSearch = {
   redirect?: string;
@@ -13,10 +13,14 @@ export const Route = createFileRoute("/login")({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
   }),
   beforeLoad: async ({ search }) => {
-    const session = await getSession();
+    const guard = await resolveLoginGuard({ data: { redirect: search.redirect } });
 
-    if (session) {
-      throw redirect({ href: search.redirect ?? "/" });
+    if (guard.action === "redirect") {
+      if ("href" in guard) {
+        throw redirect({ href: guard.href });
+      }
+
+      throw redirect({ to: guard.to });
     }
   },
   component: LoginPage,
