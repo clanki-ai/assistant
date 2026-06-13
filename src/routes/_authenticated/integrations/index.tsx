@@ -323,7 +323,7 @@ function IntegrationActions({
         title={
           integration.status !== "connected"
             ? "Connect Gmail before syncing"
-            : "Fetch recent Gmail messages"
+            : "Sync new Gmail changes since the last run"
         }
       >
         {busyAction === "sync" ? "Syncing…" : "Sync now"}
@@ -403,8 +403,8 @@ function SyncRunSummary({
         {run.finishedAt ? ` → ${formatEntityDate(run.finishedAt)}` : ""}
       </p>
       <p className={`m-0 ${compact ? "text-xs" : "text-sm"} demo-muted`}>
-        fetched {stats.fetched}, inserted {stats.inserted}, updated {stats.updated}, skipped{" "}
-        {stats.skipped}
+        fetched {stats.fetched}, inserted {stats.inserted}, updated {stats.updated}
+        {stats.deleted ? `, deleted ${stats.deleted}` : ""}, skipped {stats.skipped}
         {stats.errors ? `, errors ${stats.errors}` : ""}
       </p>
     </div>

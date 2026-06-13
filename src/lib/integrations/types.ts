@@ -16,6 +16,7 @@ export const syncStatsSchema = z.object({
   fetched: z.number().int().nonnegative(),
   inserted: z.number().int().nonnegative(),
   updated: z.number().int().nonnegative(),
+  deleted: z.number().int().nonnegative().optional().default(0),
   skipped: z.number().int().nonnegative(),
   errors: z.number().int().nonnegative().optional().default(0),
 });

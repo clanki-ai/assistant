@@ -1,11 +1,47 @@
 import { describe, expect, it } from "vitest";
 
-import { mapGmailMessageToEmailRow, parseSenderEmail } from "./api.ts";
+import { collectGmailHistoryChanges, mapGmailMessageToEmailRow, parseSenderEmail } from "./api.ts";
 
 describe("parseSenderEmail", () => {
   it("parses email addresses from From headers", () => {
     expect(parseSenderEmail("Alice <alice@example.com>")).toBe("alice@example.com");
     expect(parseSenderEmail("bob@example.com")).toBe("bob@example.com");
+  });
+});
+
+describe("collectGmailHistoryChanges", () => {
+  it("deduplicates added and deleted message ids across history records", () => {
+    const changes = collectGmailHistoryChanges([
+      {
+        id: "1",
+        messagesAdded: [{ message: { id: "a", threadId: "t1" } }],
+      },
+      {
+        id: "2",
+        messagesAdded: [{ message: { id: "b", threadId: "t2" } }],
+        messagesDeleted: [{ message: { id: "c", threadId: "t3" } }],
+      },
+      {
+        id: "3",
+        messagesAdded: [{ message: { id: "c", threadId: "t3" } }],
+      },
+    ]);
+
+    expect(changes.addedMessageIds).toEqual(["a", "b", "c"]);
+    expect(changes.deletedMessageIds).toEqual([]);
+  });
+
+  it("prefers additions over deletions for the same message id", () => {
+    const changes = collectGmailHistoryChanges([
+      {
+        id: "1",
+        messagesDeleted: [{ message: { id: "a", threadId: "t1" } }],
+        messagesAdded: [{ message: { id: "a", threadId: "t1" } }],
+      },
+    ]);
+
+    expect(changes.addedMessageIds).toEqual(["a"]);
+    expect(changes.deletedMessageIds).toEqual([]);
   });
 });
 

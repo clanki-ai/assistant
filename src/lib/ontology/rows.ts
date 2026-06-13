@@ -368,3 +368,30 @@ export async function upsertRow(
 
   return { row, created: true };
 }
+
+export async function deleteRowByExternalKey(
+  entityName: string,
+  externalKey: UpsertExternalKey,
+): Promise<boolean> {
+  const existingRowId = await findExternalRowId(externalKey);
+  if (existingRowId === null) {
+    return false;
+  }
+
+  const db = getDb();
+  await db
+    .delete(integrationExternalIds)
+    .where(
+      and(
+        eq(integrationExternalIds.integrationId, externalKey.integrationId),
+        eq(integrationExternalIds.externalKind, externalKey.externalKind),
+        eq(integrationExternalIds.externalId, externalKey.externalId),
+      ),
+    );
+
+  await db.run(
+    sql`DELETE FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${existingRowId}`,
+  );
+
+  return true;
+}
