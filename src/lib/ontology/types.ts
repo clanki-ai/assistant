@@ -22,6 +22,13 @@ export const createEntitySchema = z.object({
   columns: z.array(entityColumnSchema).default([]),
 });
 
+export const updateEntitySchema = z
+  .object({
+    name: identifierSchema,
+    addColumns: z.array(entityColumnSchema).min(1, "At least one column is required"),
+  })
+  .strict();
+
 export const createLinkSchema = z.object({
   source: identifierSchema,
   target: identifierSchema,
@@ -78,6 +85,7 @@ export const listRowsQuerySchema = z.object({
 export type ColumnType = z.infer<typeof columnTypeSchema>;
 export type EntityColumn = z.infer<typeof entityColumnSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
+export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
 export type InsertRowsInput = z.infer<typeof insertRowsSchema>;
 export type UpdateRowInput = z.infer<typeof updateRowSchema>;

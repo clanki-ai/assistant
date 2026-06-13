@@ -5,6 +5,7 @@ import {
   createLinkSchema,
   insertRowsSchema,
   listRowsSchema,
+  updateEntitySchema,
 } from "#/lib/ontology/types.ts";
 
 import {
@@ -14,6 +15,7 @@ import {
   listEntitiesOutputSchema,
   listLinksOutputSchema,
   listRowsOutputSchema,
+  updateEntityOutputSchema,
 } from "./schemas.ts";
 
 export const listEntitiesDef = toolDefinition({
@@ -29,6 +31,15 @@ export const createEntityDef = toolDefinition({
     "Create a new ontology entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
   inputSchema: createEntitySchema,
   outputSchema: createEntityOutputSchema,
+  needsApproval: true,
+});
+
+export const updateEntityDef = toolDefinition({
+  name: "modify_entity",
+  description:
+    "Add columns to an existing ontology entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
+  inputSchema: updateEntitySchema,
+  outputSchema: updateEntityOutputSchema,
   needsApproval: true,
 });
 
@@ -66,6 +77,7 @@ export const listRowsDef = toolDefinition({
 export const ontologyToolDefinitions = [
   listEntitiesDef,
   createEntityDef,
+  updateEntityDef,
   listLinksDef,
   createLinkDef,
   insertRowsDef,

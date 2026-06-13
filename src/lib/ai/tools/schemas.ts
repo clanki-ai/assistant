@@ -39,6 +39,8 @@ export const listEntitiesOutputSchema = apiDataResponseSchema(z.array(entitySche
 
 export const createEntityOutputSchema = apiDataResponseSchema(entitySchema);
 
+export const updateEntityOutputSchema = apiDataResponseSchema(entitySchema);
+
 export const listLinksOutputSchema = apiDataResponseSchema(z.array(linkSchema));
 
 export const createLinkOutputSchema = apiDataResponseSchema(linkSchema);
