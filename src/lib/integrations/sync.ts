@@ -1,11 +1,18 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
-import { upsertRow } from "#/lib/ontology/rows.ts";
+import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
 
 import { IntegrationError } from "./errors.ts";
-import { listGmailMessages, mapGmailMessageToEmailRow } from "./gmail/api.ts";
+import {
+  getGmailMessage,
+  getGmailProfile,
+  GmailHistoryExpiredError,
+  listGmailHistoryChanges,
+  listGmailMessages,
+  mapGmailMessageToEmailRow,
+} from "./gmail/api.ts";
 import { getGoogleAccessToken } from "./gmail/credentials.ts";
 import { refreshIntegrationStatus, requireIntegration } from "./integrations.ts";
 import { parseJsonRecord, stringifyJson } from "./serialize.ts";
@@ -22,7 +29,7 @@ function toSyncRunRecord(row: typeof integrationSyncRuns.$inferSelect): Integrat
     finishedAt: row.finishedAt,
     stats: stats.success
       ? stats.data
-      : { fetched: 0, inserted: 0, updated: 0, skipped: 0, errors: 0 },
+      : { fetched: 0, inserted: 0, updated: 0, deleted: 0, skipped: 0, errors: 0 },
     cursorBefore: row.cursorBefore,
     cursorAfter: row.cursorAfter,
   };
@@ -48,21 +55,83 @@ const emptyStats = (): SyncStats => ({
   fetched: 0,
   inserted: 0,
   updated: 0,
+  deleted: 0,
   skipped: 0,
   errors: 0,
 });
 
-async function syncGmailIntegration(
-  integrationId: number,
-  userId: string,
-): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
-  const accessToken = await getGoogleAccessToken(userId);
-  const integration = await requireIntegration(integrationId, userId);
-  const maxMessages =
-    typeof integration.config.maxMessages === "number" ? integration.config.maxMessages : 50;
-  const query = typeof integration.config.query === "string" ? integration.config.query : undefined;
+async function getLastSyncCursor(integrationId: number): Promise<string | null> {
+  const db = getDb();
+  const [run] = await db
+    .select()
+    .from(integrationSyncRuns)
+    .where(
+      and(
+        eq(integrationSyncRuns.integrationId, integrationId),
+        or(eq(integrationSyncRuns.status, "success"), eq(integrationSyncRuns.status, "partial")),
+      ),
+    )
+    .orderBy(desc(integrationSyncRuns.finishedAt))
+    .limit(1);
 
-  const messages = await listGmailMessages(accessToken, { maxMessages, query });
+  return run?.cursorAfter ?? null;
+}
+
+type GmailSyncConfig = {
+  maxMessages: number;
+  query?: string;
+};
+
+async function upsertGmailMessage(
+  integrationId: number,
+  messageId: string,
+  accessToken: string,
+  stats: SyncStats,
+) {
+  const message = await getGmailMessage(accessToken, messageId);
+  if (!message) {
+    stats.skipped += 1;
+    return;
+  }
+
+  stats.fetched += 1;
+  const mapped = mapGmailMessageToEmailRow(message);
+  const result = await upsertRow("email", mapped.values, {
+    integrationId,
+    externalKind: "message",
+    externalId: mapped.externalId,
+  });
+
+  if (result.created) {
+    stats.inserted += 1;
+  } else {
+    stats.updated += 1;
+  }
+}
+
+async function deleteGmailMessage(integrationId: number, messageId: string, stats: SyncStats) {
+  const deleted = await deleteRowByExternalKey("email", {
+    integrationId,
+    externalKind: "message",
+    externalId: messageId,
+  });
+
+  if (deleted) {
+    stats.deleted += 1;
+  } else {
+    stats.skipped += 1;
+  }
+}
+
+async function bootstrapGmailSync(
+  integrationId: number,
+  accessToken: string,
+  config: GmailSyncConfig,
+): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
+  const messages = await listGmailMessages(accessToken, {
+    maxMessages: config.maxMessages,
+    query: config.query,
+  });
   const stats = emptyStats();
   stats.fetched = messages.length;
 
@@ -85,7 +154,62 @@ async function syncGmailIntegration(
     }
   }
 
-  return { stats, cursorAfter: null };
+  const profile = await getGmailProfile(accessToken);
+  return { stats, cursorAfter: profile.historyId };
+}
+
+async function deltaGmailSync(
+  integrationId: number,
+  accessToken: string,
+  cursorBefore: string,
+): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
+  const changes = await listGmailHistoryChanges(accessToken, cursorBefore);
+  const stats = emptyStats();
+
+  for (const messageId of changes.deletedMessageIds) {
+    try {
+      await deleteGmailMessage(integrationId, messageId, stats);
+    } catch {
+      stats.errors += 1;
+    }
+  }
+
+  for (const messageId of changes.addedMessageIds) {
+    try {
+      await upsertGmailMessage(integrationId, messageId, accessToken, stats);
+    } catch {
+      stats.errors += 1;
+    }
+  }
+
+  return { stats, cursorAfter: changes.latestHistoryId };
+}
+
+async function syncGmailIntegration(
+  integrationId: number,
+  userId: string,
+  cursorBefore: string | null,
+): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
+  const accessToken = await getGoogleAccessToken(userId);
+  const integration = await requireIntegration(integrationId, userId);
+  const config: GmailSyncConfig = {
+    maxMessages:
+      typeof integration.config.maxMessages === "number" ? integration.config.maxMessages : 50,
+    query: typeof integration.config.query === "string" ? integration.config.query : undefined,
+  };
+
+  if (!cursorBefore) {
+    return bootstrapGmailSync(integrationId, accessToken, config);
+  }
+
+  try {
+    return await deltaGmailSync(integrationId, accessToken, cursorBefore);
+  } catch (error) {
+    if (error instanceof GmailHistoryExpiredError) {
+      return bootstrapGmailSync(integrationId, accessToken, config);
+    }
+    throw error;
+  }
 }
 
 export async function syncIntegration(
@@ -104,6 +228,7 @@ export async function syncIntegration(
 
   const db = getDb();
   const startedAt = new Date();
+  const cursorBefore = await getLastSyncCursor(integrationId);
 
   const [run] = await db
     .insert(integrationSyncRuns)
@@ -112,7 +237,7 @@ export async function syncIntegration(
       status: "running",
       startedAt,
       stats: stringifyJson(emptyStats()),
-      cursorBefore: null,
+      cursorBefore,
     })
     .returning();
 
@@ -123,7 +248,7 @@ export async function syncIntegration(
   try {
     const result =
       integration.type === "gmail"
-        ? await syncGmailIntegration(integrationId, userId)
+        ? await syncGmailIntegration(integrationId, userId, cursorBefore)
         : { stats: emptyStats(), cursorAfter: null };
 
     const finishedAt = new Date();
