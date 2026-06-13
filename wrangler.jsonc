@@ -18,5 +18,6 @@
   },
   "vars": {
     "BETTER_AUTH_URL": "https://ontology.ruud-andriessen.workers.dev",
+    "GOOGLE_CLIENT_ID": "718140508526-lphuhive4he0o51c7ojpolio8k2gm5ea.apps.googleusercontent.com",
   },
 }
