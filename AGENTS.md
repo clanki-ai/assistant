@@ -161,6 +161,52 @@ git rebase --continue
 git push --force-with-lease
 ```
 
+### Commit hygiene
+
+Keep branch history **clean and linear**. Prefer amending and squashing over stacking extra commits.
+
+- **Amend** when fixing the latest commit (typos, lint, small follow-ups): `git commit --amend`
+- **Combine** related work into one logical commit instead of many small ones (`fix tests`, `address review`, `wip`)
+- Before opening or updating a PR, rewrite the branch so each commit is intentional and reviewable
+
+### Fixup / rebase workflow
+
+Use fixup commits during development, then squash them before push:
+
+```bash
+# while iterating on an earlier commit:
+git add <files>
+git commit --fixup=<commit-hash-or-ref>
+
+# before push, fold fixups into their targets:
+git rebase -i --autosquash origin/main
+# or, on a feature branch:
+git rebase -i --autosquash main
+```
+
+After rewriting history on a pushed branch, update the remote with `git push --force-with-lease`.
+
+### Conventional commits
+
+Write commit messages in [Conventional Commits](https://www.conventionalcommits.org/) format:
+
+```
+<type>[optional scope]: <description>
+
+[optional body]
+```
+
+Common types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `ci`, `build`, `perf`.
+
+Examples:
+
+- `feat(entities): add bulk delete API`
+- `fix(chat): handle empty Workers AI response`
+- `docs: document local D1 development setup`
+- `chore: bump wrangler to 4.x`
+
+Use imperative mood in the subject (`add`, not `added`). Keep the subject under ~72 characters; put detail in the body when needed.
+
 ## Known gotchas
 
 1. **D1 transactions**: D1 does not support SQL `BEGIN`/`COMMIT`; use Drizzle's `db.batch()` for multi-statement atomicity.
