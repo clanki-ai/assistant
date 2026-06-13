@@ -24,8 +24,15 @@ async function getTableRowCount(tableName: string): Promise<number> {
 export type EntityWithColumns = {
   id: number;
   name: string;
+  managedBy: string | null;
+  contractVersion: number | null;
   createdAt: Date;
   columns: EntityColumn[];
+};
+
+export type CreateEntityOptions = {
+  managedBy?: string;
+  contractVersion?: number;
 };
 
 export async function listEntities(): Promise<EntityWithColumns[]> {
@@ -64,7 +71,7 @@ export async function getEntityWithColumns(name: string): Promise<EntityWithColu
   };
 }
 
-export async function createEntity(input: CreateEntityInput) {
+export async function createEntity(input: CreateEntityInput, options: CreateEntityOptions = {}) {
   const db = getDb();
 
   const existing = await getEntityByName(input.name);
@@ -83,7 +90,11 @@ export async function createEntity(input: CreateEntityInput) {
   const createTableSql = buildCreateTableSql(input.name, input.columns);
 
   await db.batch([
-    db.insert(ontologyEntities).values({ name: input.name }),
+    db.insert(ontologyEntities).values({
+      name: input.name,
+      managedBy: options.managedBy ?? null,
+      contractVersion: options.contractVersion ?? null,
+    }),
     db.run(sql.raw(createTableSql)),
   ]);
 
@@ -168,4 +179,23 @@ export async function updateEntity(input: UpdateEntityInput) {
     ...updated,
     columns: await getEntityColumns(db, updated.name),
   };
+}
+
+export async function markEntityManagedBy(
+  entityName: string,
+  managedBy: string,
+  contractVersion: number,
+) {
+  const db = getDb();
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+  }
+
+  await db
+    .update(ontologyEntities)
+    .set({ managedBy, contractVersion })
+    .where(eq(ontologyEntities.id, entity.id));
+
+  return getEntityWithColumns(entityName);
 }

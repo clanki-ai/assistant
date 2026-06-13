@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
+import { integrationExternalIds } from "#/db/schema.ts";
 
 import { quoteIdentifier } from "./ddl.ts";
 import { OntologyError } from "./errors.ts";
@@ -18,6 +20,17 @@ import {
   type TableColumnInfo,
 } from "./row-validation.ts";
 import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
+
+export type UpsertExternalKey = {
+  integrationId: number;
+  externalKind: string;
+  externalId: string;
+};
+
+export type UpsertRowResult = {
+  row: RowRecord;
+  created: boolean;
+};
 
 type ForeignKeyConstraint = {
   columnName: string;
@@ -297,4 +310,61 @@ export async function updateRow(entityName: string, rowId: number, values: RowVa
   }
 
   return row;
+}
+
+async function findExternalRowId(externalKey: UpsertExternalKey): Promise<number | null> {
+  const db = getDb();
+  const [record] = await db
+    .select()
+    .from(integrationExternalIds)
+    .where(
+      and(
+        eq(integrationExternalIds.integrationId, externalKey.integrationId),
+        eq(integrationExternalIds.externalKind, externalKey.externalKind),
+        eq(integrationExternalIds.externalId, externalKey.externalId),
+      ),
+    )
+    .limit(1);
+
+  return record?.rowId ?? null;
+}
+
+async function saveExternalRowId(
+  externalKey: UpsertExternalKey,
+  entityName: string,
+  rowId: number,
+) {
+  const db = getDb();
+  await db.insert(integrationExternalIds).values({
+    integrationId: externalKey.integrationId,
+    externalKind: externalKey.externalKind,
+    externalId: externalKey.externalId,
+    entityName,
+    rowId,
+  });
+}
+
+export async function upsertRow(
+  entityName: string,
+  values: RowValues,
+  externalKey?: UpsertExternalKey,
+): Promise<UpsertRowResult> {
+  if (externalKey) {
+    const existingRowId = await findExternalRowId(externalKey);
+    if (existingRowId !== null) {
+      const row = await updateRow(entityName, existingRowId, values);
+      return { row, created: false };
+    }
+  }
+
+  const [row] = await insertRows(entityName, [values]);
+  if (!row) {
+    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+  }
+
+  if (externalKey) {
+    await saveExternalRowId(externalKey, entityName, row.id as number);
+  }
+
+  return { row, created: true };
 }

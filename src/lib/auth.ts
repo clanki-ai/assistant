@@ -42,6 +42,7 @@ export function getAuth() {
         clientId: config.googleClientId,
         clientSecret: config.googleClientSecret,
         prompt: "select_account",
+        accessType: "offline",
       },
     },
     plugins: [tanstackStartCookies()],
