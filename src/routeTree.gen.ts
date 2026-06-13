@@ -16,6 +16,7 @@ import { Route as ApiLinksRouteImport } from './routes/api/links'
 import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as AuthenticatedIntegrationsIndexRouteImport } from './routes/_authenticated/integrations/index'
 import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
 import { Route as ApiIntegrationsTypesRouteImport } from './routes/api/integrations/types'
 import { Route as ApiIntegrationsIdRouteImport } from './routes/api/integrations/$id'
@@ -62,6 +63,12 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedIntegrationsIndexRoute =
+  AuthenticatedIntegrationsIndexRouteImport.update({
+    id: '/integrations/',
+    path: '/integrations/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedEntitiesIndexRoute =
   AuthenticatedEntitiesIndexRouteImport.update({
     id: '/entities/',
@@ -134,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
   '/api/integrations/types': typeof ApiIntegrationsTypesRoute
   '/entities/': typeof AuthenticatedEntitiesIndexRoute
+  '/integrations/': typeof AuthenticatedIntegrationsIndexRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
   '/api/integrations/$id/refresh': typeof ApiIntegrationsIdRefreshRoute
@@ -153,6 +161,7 @@ export interface FileRoutesByTo {
   '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
   '/api/integrations/types': typeof ApiIntegrationsTypesRoute
   '/entities': typeof AuthenticatedEntitiesIndexRoute
+  '/integrations': typeof AuthenticatedIntegrationsIndexRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
   '/api/integrations/$id/refresh': typeof ApiIntegrationsIdRefreshRoute
@@ -174,6 +183,7 @@ export interface FileRoutesById {
   '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
   '/api/integrations/types': typeof ApiIntegrationsTypesRoute
   '/_authenticated/entities/': typeof AuthenticatedEntitiesIndexRoute
+  '/_authenticated/integrations/': typeof AuthenticatedIntegrationsIndexRoute
   '/_authenticated/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
   '/api/integrations/$id/refresh': typeof ApiIntegrationsIdRefreshRoute
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/api/integrations/$id'
     | '/api/integrations/types'
     | '/entities/'
+    | '/integrations/'
     | '/entities/$entity/$rowId'
     | '/api/entities/$entity/rows'
     | '/api/integrations/$id/refresh'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/api/integrations/$id'
     | '/api/integrations/types'
     | '/entities'
+    | '/integrations'
     | '/entities/$entity/$rowId'
     | '/api/entities/$entity/rows'
     | '/api/integrations/$id/refresh'
@@ -234,6 +246,7 @@ export interface FileRouteTypes {
     | '/api/integrations/$id'
     | '/api/integrations/types'
     | '/_authenticated/entities/'
+    | '/_authenticated/integrations/'
     | '/_authenticated/entities/$entity/$rowId'
     | '/api/entities/$entity/rows'
     | '/api/integrations/$id/refresh'
@@ -303,6 +316,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/integrations/': {
+      id: '/_authenticated/integrations/'
+      path: '/integrations'
+      fullPath: '/integrations/'
+      preLoaderRoute: typeof AuthenticatedIntegrationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/entities/': {
       id: '/_authenticated/entities/'
@@ -387,6 +407,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedEntitiesIndexRoute: typeof AuthenticatedEntitiesIndexRoute
+  AuthenticatedIntegrationsIndexRoute: typeof AuthenticatedIntegrationsIndexRoute
   AuthenticatedEntitiesEntityRowIdRoute: typeof AuthenticatedEntitiesEntityRowIdRoute
   AuthenticatedEntitiesEntityIndexRoute: typeof AuthenticatedEntitiesEntityIndexRoute
 }
@@ -394,6 +415,7 @@ interface AuthenticatedRouteChildren {
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedEntitiesIndexRoute: AuthenticatedEntitiesIndexRoute,
+  AuthenticatedIntegrationsIndexRoute: AuthenticatedIntegrationsIndexRoute,
   AuthenticatedEntitiesEntityRowIdRoute: AuthenticatedEntitiesEntityRowIdRoute,
   AuthenticatedEntitiesEntityIndexRoute: AuthenticatedEntitiesEntityIndexRoute,
 }
