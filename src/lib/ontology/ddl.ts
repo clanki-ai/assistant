@@ -35,6 +35,16 @@ export function buildCreateTableSql(tableName: string, columns: EntityColumn[]):
   return `CREATE TABLE ${quoteIdentifier(tableName)} (${columnDefs.join(", ")})`;
 }
 
+export function buildAddColumnSql(tableName: string, column: EntityColumn): string {
+  const parts = [
+    quoteIdentifier(column.name),
+    sqlType(column.type),
+    ...(column.required ? ["NOT NULL"] : []),
+  ];
+
+  return `ALTER TABLE ${quoteIdentifier(tableName)} ADD COLUMN ${parts.join(" ")}`;
+}
+
 export function buildAddForeignKeyColumnSql(
   sourceTable: string,
   columnName: string,

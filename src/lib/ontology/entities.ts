@@ -1,12 +1,25 @@
 import { asc, eq, sql } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
-import { ontologyEntities } from "#/db/schema.ts";
+import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
-import { buildCreateTableSql } from "./ddl.ts";
+import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
 import { OntologyError } from "./errors.ts";
 import { getEntityColumns } from "./introspect.ts";
-import type { CreateEntityInput, EntityColumn } from "./types.ts";
+import type { CreateEntityInput, EntityColumn, UpdateEntityInput } from "./types.ts";
+
+type TableCountRow = {
+  count: number;
+};
+
+async function getTableRowCount(tableName: string): Promise<number> {
+  const db = getDb();
+  const [row] = await db.all<TableCountRow>(
+    sql.raw(`SELECT COUNT(*) as count FROM ${quoteIdentifier(tableName)}`),
+  );
+
+  return row?.count ?? 0;
+}
 
 export type EntityWithColumns = {
   id: number;
@@ -82,5 +95,77 @@ export async function createEntity(input: CreateEntityInput) {
   return {
     ...entity,
     columns: await getEntityColumns(db, entity.name),
+  };
+}
+
+export async function updateEntity(input: UpdateEntityInput) {
+  const db = getDb();
+
+  const entity = await getEntityByName(input.name);
+  if (!entity) {
+    throw new OntologyError(`Entity "${input.name}" not found`, "entity_not_found", 404);
+  }
+
+  const existingColumns = await getEntityColumns(db, entity.name);
+  const existingColumnNames = new Set(existingColumns.map((column) => column.name));
+
+  const linkRows = await db
+    .select({ columnName: ontologyLinks.columnName })
+    .from(ontologyLinks)
+    .where(eq(ontologyLinks.sourceEntityId, entity.id));
+
+  const reservedColumnNames = new Set([
+    ...existingColumnNames,
+    ...linkRows.map((link) => link.columnName),
+  ]);
+
+  const newColumnNames = new Set<string>();
+  for (const column of input.addColumns) {
+    if (column.name === "id") {
+      throw new OntologyError('Column "id" is reserved', "reserved_column", 400);
+    }
+
+    if (newColumnNames.has(column.name)) {
+      throw new OntologyError(`Duplicate column "${column.name}"`, "duplicate_column", 400);
+    }
+    newColumnNames.add(column.name);
+
+    if (reservedColumnNames.has(column.name)) {
+      throw new OntologyError(
+        `Column "${column.name}" already exists on "${input.name}"`,
+        "column_exists",
+        409,
+      );
+    }
+  }
+
+  const rowCount = await getTableRowCount(entity.name);
+  if (rowCount > 0) {
+    for (const column of input.addColumns) {
+      if (column.required) {
+        throw new OntologyError(
+          `Cannot add required column "${column.name}" to "${input.name}" because the table already has rows`,
+          "unsupported_modification",
+          400,
+        );
+      }
+    }
+  }
+
+  const [firstColumn, ...remainingColumns] = input.addColumns;
+
+  await db.batch([
+    db.run(sql.raw(buildAddColumnSql(entity.name, firstColumn))),
+    ...remainingColumns.map((column) => db.run(sql.raw(buildAddColumnSql(entity.name, column)))),
+  ]);
+
+  const updated = await getEntityByName(input.name);
+  if (!updated) {
+    throw new OntologyError("Entity was updated but could not be loaded", "internal_error", 500);
+  }
+
+  return {
+    ...updated,
+    columns: await getEntityColumns(db, updated.name),
   };
 }
