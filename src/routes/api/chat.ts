@@ -12,7 +12,6 @@ import {
   ONTOLOGY_SYSTEM_PROMPT,
   createOntologyServerTools,
 } from "#/lib/ai/tools/index.ts";
-import { requireApiSession } from "#/lib/api/auth.ts";
 import { handleApiError } from "#/lib/api/response.ts";
 
 export const Route = createFileRoute("/api/chat")({
@@ -20,9 +19,6 @@ export const Route = createFileRoute("/api/chat")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const auth = await requireApiSession(request);
-          if (auth.error) return auth.error;
-
           const params = await chatParamsFromRequest(request);
           const adapter = createChatAdapter();
 
