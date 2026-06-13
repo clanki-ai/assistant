@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
 import { authClient } from "#/lib/auth-client.ts";
 
 type GoogleSignInButtonProps = {
@@ -17,7 +18,7 @@ export default function GoogleSignInButton({ redirectTo }: GoogleSignInButtonPro
     try {
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: redirectTo ?? "/",
+        callbackURL: resolveOAuthCallbackUrl(redirectTo),
       });
     } catch (signInError) {
       setError(signInError instanceof Error ? signInError.message : "Sign in failed");

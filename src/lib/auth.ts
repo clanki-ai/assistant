@@ -5,6 +5,7 @@ import { env } from "cloudflare:workers";
 
 import * as authSchema from "#/db/auth-schema.ts";
 import { getDb } from "#/db/index.ts";
+import { LOCAL_AUTH_URL, PRODUCTION_AUTH_URL, getAuthBaseUrlFromEnv } from "#/lib/auth-config.ts";
 
 type AuthBindings = {
   BETTER_AUTH_SECRET?: string;
@@ -15,10 +16,11 @@ type AuthBindings = {
 
 function readAuthConfig() {
   const bindings = env as typeof env & AuthBindings;
+  const envUrl = bindings.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL;
 
   return {
     secret: bindings.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET ?? "",
-    baseURL: bindings.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+    baseURL: getAuthBaseUrlFromEnv(envUrl),
     googleClientId: bindings.GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? "",
     googleClientSecret: bindings.GOOGLE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET ?? "",
   };
@@ -30,6 +32,7 @@ export function getAuth() {
   return betterAuth({
     secret: config.secret,
     baseURL: config.baseURL,
+    trustedOrigins: [LOCAL_AUTH_URL, PRODUCTION_AUTH_URL, "https://*.ruud-andriessen.workers.dev"],
     database: drizzleAdapter(getDb(), {
       provider: "sqlite",
       schema: authSchema,

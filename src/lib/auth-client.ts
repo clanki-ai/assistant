@@ -1,3 +1,7 @@
 import { createAuthClient } from "better-auth/react";
 
-export const authClient = createAuthClient();
+import { getClientAuthBaseUrl } from "#/lib/auth-config.ts";
+
+export const authClient = createAuthClient({
+  baseURL: getClientAuthBaseUrl(),
+});
