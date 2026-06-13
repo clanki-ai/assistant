@@ -54,6 +54,12 @@ export default function Chat() {
           >
             Entities
           </Link>
+          <Link
+            to="/integrations"
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--sea-ink-soft)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--sea-ink)]"
+          >
+            Integrations
+          </Link>
           <button
             type="button"
             onClick={clear}
