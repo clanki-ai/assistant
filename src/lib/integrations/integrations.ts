@@ -1,0 +1,186 @@
+import { and, asc, eq } from "drizzle-orm";
+
+import { getDb } from "#/db/index.ts";
+import { integrations } from "#/db/schema.ts";
+
+import { getIntegrationContract } from "./contracts/index.ts";
+import { IntegrationError } from "./errors.ts";
+import { getConnectedGoogleAccount } from "./gmail/credentials.ts";
+import { getIntegrationTypeInfo } from "./registry.ts";
+import { ensureIntegrationSchema } from "./schema.ts";
+import { parseJsonRecord, stringifyJson } from "./serialize.ts";
+import type { CreateIntegrationInput, IntegrationRecord, IntegrationStatus } from "./types.ts";
+
+function toIntegrationRecord(row: typeof integrations.$inferSelect): IntegrationRecord {
+  return {
+    id: row.id,
+    userId: row.userId,
+    type: row.type as IntegrationRecord["type"],
+    displayName: row.displayName,
+    status: row.status as IntegrationRecord["status"],
+    config: parseJsonRecord(row.config),
+    credentialRef: row.credentialRef,
+    contractVersion: row.contractVersion,
+    lastSyncAt: row.lastSyncAt,
+    lastSyncError: row.lastSyncError,
+    createdAt: row.createdAt,
+  };
+}
+
+async function resolveGmailConnection(userId: string): Promise<{
+  status: IntegrationStatus;
+  credentialRef: string | null;
+}> {
+  const googleAccount = await getConnectedGoogleAccount(userId);
+  if (!googleAccount) {
+    return { status: "disconnected", credentialRef: null };
+  }
+
+  return { status: "connected", credentialRef: googleAccount.id };
+}
+
+export async function refreshIntegrationStatus(
+  integrationId: number,
+  userId: string,
+): Promise<IntegrationRecord> {
+  const integration = await requireIntegration(integrationId, userId);
+
+  if (integration.type !== "gmail") {
+    return integration;
+  }
+
+  const connection = await resolveGmailConnection(userId);
+  const db = getDb();
+
+  const [row] = await db
+    .update(integrations)
+    .set({
+      status: connection.status,
+      credentialRef: connection.credentialRef,
+      lastSyncError: connection.status === "connected" ? null : integration.lastSyncError,
+    })
+    .where(and(eq(integrations.id, integrationId), eq(integrations.userId, userId)))
+    .returning();
+
+  if (!row) {
+    throw new IntegrationError(
+      `Integration ${integrationId} not found`,
+      "integration_not_found",
+      404,
+    );
+  }
+
+  return toIntegrationRecord(row);
+}
+
+export async function listIntegrations(userId: string): Promise<IntegrationRecord[]> {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(integrations)
+    .where(eq(integrations.userId, userId))
+    .orderBy(asc(integrations.createdAt));
+
+  return rows.map(toIntegrationRecord);
+}
+
+export async function getIntegrationById(
+  id: number,
+  userId: string,
+): Promise<IntegrationRecord | null> {
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(integrations)
+    .where(and(eq(integrations.id, id), eq(integrations.userId, userId)))
+    .limit(1);
+
+  return row ? toIntegrationRecord(row) : null;
+}
+
+export async function requireIntegration(id: number, userId: string): Promise<IntegrationRecord> {
+  const integration = await getIntegrationById(id, userId);
+  if (!integration) {
+    throw new IntegrationError(`Integration ${id} not found`, "integration_not_found", 404);
+  }
+  return integration;
+}
+
+export async function createIntegration(
+  userId: string,
+  input: CreateIntegrationInput,
+): Promise<IntegrationRecord> {
+  const typeInfo = getIntegrationTypeInfo(input.type);
+  if (!typeInfo) {
+    throw new IntegrationError(
+      `Unknown integration type "${input.type}"`,
+      "unknown_integration_type",
+      400,
+    );
+  }
+
+  const contract = getIntegrationContract(input.type);
+  if (!contract) {
+    throw new IntegrationError(
+      `Unknown integration type "${input.type}"`,
+      "unknown_integration_type",
+      400,
+    );
+  }
+
+  const db = getDb();
+  const [existing] = await db
+    .select()
+    .from(integrations)
+    .where(and(eq(integrations.userId, userId), eq(integrations.type, input.type)))
+    .limit(1);
+
+  if (existing) {
+    throw new IntegrationError(
+      `Integration "${input.type}" already exists for this user`,
+      "integration_exists",
+      409,
+    );
+  }
+
+  await ensureIntegrationSchema(contract);
+
+  const connection =
+    input.type === "gmail"
+      ? await resolveGmailConnection(userId)
+      : { status: "disconnected" as const, credentialRef: null };
+
+  const [row] = await db
+    .insert(integrations)
+    .values({
+      userId,
+      type: input.type,
+      displayName: input.displayName,
+      status: connection.status,
+      config: stringifyJson(input.config),
+      credentialRef: connection.credentialRef,
+      contractVersion: contract.version,
+    })
+    .returning();
+
+  if (!row) {
+    throw new IntegrationError(
+      "Integration was created but could not be loaded",
+      "internal_error",
+      500,
+    );
+  }
+
+  return toIntegrationRecord(row);
+}
+
+export async function deleteIntegration(id: number, userId: string): Promise<IntegrationRecord> {
+  const integration = await requireIntegration(id, userId);
+  const db = getDb();
+
+  await db
+    .delete(integrations)
+    .where(and(eq(integrations.id, id), eq(integrations.userId, userId)));
+
+  return integration;
+}

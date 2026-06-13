@@ -1,5 +1,6 @@
 import { json } from "@tanstack/react-start";
 
+import { isIntegrationError } from "#/lib/integrations/errors.ts";
 import { isOntologyError, OntologyError } from "#/lib/ontology/errors.ts";
 
 export function apiSuccess<T>(data: T, status = 200) {
@@ -24,6 +25,10 @@ export async function parseJsonBody(request: Request): Promise<unknown> {
 
 export function handleApiError(error: unknown) {
   if (isOntologyError(error)) {
+    return apiError(error.code, error.message, error.status);
+  }
+
+  if (isIntegrationError(error)) {
     return apiError(error.code, error.message, error.status);
   }
 

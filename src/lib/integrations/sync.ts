@@ -1,0 +1,180 @@
+import { asc, eq } from "drizzle-orm";
+
+import { getDb } from "#/db/index.ts";
+import { integrationSyncRuns, integrations } from "#/db/schema.ts";
+import { upsertRow } from "#/lib/ontology/rows.ts";
+
+import { IntegrationError } from "./errors.ts";
+import { listGmailMessages, mapGmailMessageToEmailRow } from "./gmail/api.ts";
+import { getGoogleAccessToken } from "./gmail/credentials.ts";
+import { refreshIntegrationStatus, requireIntegration } from "./integrations.ts";
+import { parseJsonRecord, stringifyJson } from "./serialize.ts";
+import type { IntegrationSyncRunRecord, SyncStats } from "./types.ts";
+import { syncStatsSchema } from "./types.ts";
+
+function toSyncRunRecord(row: typeof integrationSyncRuns.$inferSelect): IntegrationSyncRunRecord {
+  const stats = syncStatsSchema.safeParse(parseJsonRecord(row.stats));
+  return {
+    id: row.id,
+    integrationId: row.integrationId,
+    status: row.status as IntegrationSyncRunRecord["status"],
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+    stats: stats.success
+      ? stats.data
+      : { fetched: 0, inserted: 0, updated: 0, skipped: 0, errors: 0 },
+    cursorBefore: row.cursorBefore,
+    cursorAfter: row.cursorAfter,
+  };
+}
+
+export async function listIntegrationSyncRuns(
+  integrationId: number,
+  userId: string,
+): Promise<IntegrationSyncRunRecord[]> {
+  await requireIntegration(integrationId, userId);
+
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(integrationSyncRuns)
+    .where(eq(integrationSyncRuns.integrationId, integrationId))
+    .orderBy(asc(integrationSyncRuns.startedAt));
+
+  return rows.map(toSyncRunRecord);
+}
+
+const emptyStats = (): SyncStats => ({
+  fetched: 0,
+  inserted: 0,
+  updated: 0,
+  skipped: 0,
+  errors: 0,
+});
+
+async function syncGmailIntegration(
+  integrationId: number,
+  userId: string,
+): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
+  const accessToken = await getGoogleAccessToken(userId);
+  const integration = await requireIntegration(integrationId, userId);
+  const maxMessages =
+    typeof integration.config.maxMessages === "number" ? integration.config.maxMessages : 50;
+  const query = typeof integration.config.query === "string" ? integration.config.query : undefined;
+
+  const messages = await listGmailMessages(accessToken, { maxMessages, query });
+  const stats = emptyStats();
+  stats.fetched = messages.length;
+
+  for (const message of messages) {
+    try {
+      const mapped = mapGmailMessageToEmailRow(message);
+      const result = await upsertRow("email", mapped.values, {
+        integrationId,
+        externalKind: "message",
+        externalId: mapped.externalId,
+      });
+
+      if (result.created) {
+        stats.inserted += 1;
+      } else {
+        stats.updated += 1;
+      }
+    } catch {
+      stats.errors += 1;
+    }
+  }
+
+  return { stats, cursorAfter: null };
+}
+
+export async function syncIntegration(
+  integrationId: number,
+  userId: string,
+): Promise<IntegrationSyncRunRecord> {
+  const integration = await refreshIntegrationStatus(integrationId, userId);
+
+  if (integration.status === "disconnected") {
+    throw new IntegrationError(
+      `Integration "${integration.displayName}" is not connected. Authorize Gmail access first.`,
+      "integration_not_connected",
+      409,
+    );
+  }
+
+  const db = getDb();
+  const startedAt = new Date();
+
+  const [run] = await db
+    .insert(integrationSyncRuns)
+    .values({
+      integrationId,
+      status: "running",
+      startedAt,
+      stats: stringifyJson(emptyStats()),
+      cursorBefore: null,
+    })
+    .returning();
+
+  if (!run) {
+    throw new IntegrationError("Sync run could not be started", "internal_error", 500);
+  }
+
+  try {
+    const result =
+      integration.type === "gmail"
+        ? await syncGmailIntegration(integrationId, userId)
+        : { stats: emptyStats(), cursorAfter: null };
+
+    const finishedAt = new Date();
+    const status = result.stats.errors > 0 ? "partial" : "success";
+
+    const [completed] = await db
+      .update(integrationSyncRuns)
+      .set({
+        status,
+        finishedAt,
+        stats: stringifyJson(result.stats),
+        cursorAfter: result.cursorAfter,
+      })
+      .where(eq(integrationSyncRuns.id, run.id))
+      .returning();
+
+    await db
+      .update(integrations)
+      .set({
+        lastSyncAt: finishedAt,
+        lastSyncError: null,
+        status: "connected",
+      })
+      .where(eq(integrations.id, integrationId));
+
+    if (!completed) {
+      throw new IntegrationError("Sync run could not be completed", "internal_error", 500);
+    }
+
+    return toSyncRunRecord(completed);
+  } catch (error) {
+    const finishedAt = new Date();
+    const message = error instanceof Error ? error.message : "Sync failed";
+
+    await db
+      .update(integrationSyncRuns)
+      .set({
+        status: "failed",
+        finishedAt,
+        stats: stringifyJson(emptyStats()),
+      })
+      .where(eq(integrationSyncRuns.id, run.id));
+
+    await db
+      .update(integrations)
+      .set({
+        lastSyncError: message,
+        status: "error",
+      })
+      .where(eq(integrations.id, integrationId));
+
+    throw error;
+  }
+}

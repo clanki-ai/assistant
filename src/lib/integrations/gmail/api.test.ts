@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { mapGmailMessageToEmailRow, parseSenderEmail } from "./api.ts";
+
+describe("parseSenderEmail", () => {
+  it("parses email addresses from From headers", () => {
+    expect(parseSenderEmail("Alice <alice@example.com>")).toBe("alice@example.com");
+    expect(parseSenderEmail("bob@example.com")).toBe("bob@example.com");
+  });
+});
+
+describe("mapGmailMessageToEmailRow", () => {
+  it("maps gmail metadata into ontology email values", () => {
+    const mapped = mapGmailMessageToEmailRow({
+      id: "msg-1",
+      threadId: "thread-1",
+      snippet: "Hello",
+      internalDate: "1710000000000",
+      payload: {
+        headers: [
+          { name: "Subject", value: "Test" },
+          { name: "From", value: "Ada <ada@example.com>" },
+        ],
+      },
+    });
+
+    expect(mapped.externalId).toBe("msg-1");
+    expect(mapped.values.subject).toBe("Test");
+    expect(mapped.values.sender_email).toBe("ada@example.com");
+    expect(mapped.values.snippet).toBe("Hello");
+    expect(mapped.values.received_at).toBe(1710000000000);
+  });
+});
