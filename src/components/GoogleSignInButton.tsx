@@ -30,7 +30,9 @@ export default function GoogleSignInButton({ redirectTo }: GoogleSignInButtonPro
     <div className="space-y-3">
       <button
         type="button"
-        onClick={handleSignIn}
+        onClick={() => {
+          void handleSignIn();
+        }}
         disabled={isLoading}
         className="demo-button inline-flex w-full items-center justify-center gap-2 no-underline disabled:cursor-not-allowed disabled:opacity-60"
       >

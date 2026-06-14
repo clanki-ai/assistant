@@ -9,7 +9,23 @@ export function formatCellValue(value: unknown) {
     return value ? "true" : "false";
   }
 
-  return String(value);
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+
+  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint") {
+    return String(value);
+  }
+
+  if (typeof value === "symbol") {
+    return value.toString();
+  }
+
+  if (typeof value === "function") {
+    return value.name || "function";
+  }
+
+  return "—";
 }
 
 export function getRowPrimaryLabel(

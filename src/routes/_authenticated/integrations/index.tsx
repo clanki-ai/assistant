@@ -48,42 +48,47 @@ function IntegrationsPage() {
     }
   };
 
-  const handleConnectGmail = () =>
-    runAction("connect-gmail", async () => {
+  const handleConnectGmail = () => {
+    void runAction("connect-gmail", async () => {
       await authClient.linkSocial({
         provider: "google",
         scopes: [GMAIL_READONLY_SCOPE],
         callbackURL: resolveOAuthCallbackUrl("/integrations"),
       });
     });
+  };
 
-  const handleCreateGmail = () =>
-    runAction("create-gmail", async () => {
+  const handleCreateGmail = () => {
+    void runAction("create-gmail", async () => {
       await createIntegration({
         type: "gmail",
         displayName: "Gmail",
       });
       await reload();
     });
+  };
 
-  const handleRefresh = (id: number) =>
-    runAction("refresh", async () => {
+  const handleRefresh = (id: number) => {
+    void runAction("refresh", async () => {
       await refreshIntegration(id);
       await reload();
     });
+  };
 
-  const handleLoadRuns = (id: number) =>
-    runAction("load-runs", async () => {
+  const handleLoadRuns = (id: number) => {
+    void runAction("load-runs", async () => {
       const latestRuns = await listIntegrationRuns(id);
       setRuns(latestRuns);
     });
+  };
 
-  const handleDelete = (id: number) =>
-    runAction("delete", async () => {
+  const handleDelete = (id: number) => {
+    void runAction("delete", async () => {
       await deleteIntegration(id);
       setRuns(null);
       await reload();
     });
+  };
 
   return (
     <ExploreShell title="Integrations">

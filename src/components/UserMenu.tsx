@@ -40,7 +40,9 @@ export default function UserMenu() {
 
       <button
         type="button"
-        onClick={handleSignOut}
+        onClick={() => {
+          void handleSignOut();
+        }}
         aria-label="Sign out"
         title={`Sign out (${session.user.email})`}
         className="flex size-8 items-center justify-center rounded-lg text-[var(--sea-ink-soft)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--sea-ink)]"

@@ -39,7 +39,7 @@ export default function Chat() {
     const text = input.trim();
     if (!text || isLoading) return;
 
-    sendMessage(text);
+    void sendMessage(text);
     setInput("");
   };
 
@@ -136,24 +136,24 @@ export default function Chat() {
                         <div className="flex gap-2">
                           <button
                             type="button"
-                            onClick={() =>
-                              addToolApprovalResponse({
+                            onClick={() => {
+                              void addToolApprovalResponse({
                                 id: part.approval!.id,
                                 approved: true,
-                              })
-                            }
+                              });
+                            }}
                             className="rounded-lg bg-[var(--palm)] px-3 py-1.5 text-xs font-medium text-white"
                           >
                             Approve
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              addToolApprovalResponse({
+                            onClick={() => {
+                              void addToolApprovalResponse({
                                 id: part.approval!.id,
                                 approved: false,
-                              })
-                            }
+                              });
+                            }}
                             className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-medium text-[var(--sea-ink)]"
                           >
                             Deny
