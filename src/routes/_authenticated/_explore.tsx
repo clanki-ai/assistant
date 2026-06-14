@@ -8,19 +8,20 @@ export const Route = createFileRoute("/_authenticated/_explore")({
 });
 
 function ExploreLayout() {
-  const { title, backTo } = useMatches({
+  const backTo = useMatches({
     select: (matches) => {
       const leaf = matches.at(-1);
       if (!leaf) {
-        return resolveExploreHeader(undefined, undefined);
+        return undefined;
       }
 
-      return resolveExploreHeader(leaf.staticData as ExploreRouteMeta | undefined, leaf.loaderData);
+      return resolveExploreHeader(leaf.staticData as ExploreRouteMeta | undefined, leaf.loaderData)
+        .backTo;
     },
   });
 
   return (
-    <ExploreShell title={title} backTo={backTo}>
+    <ExploreShell backTo={backTo}>
       <Outlet />
     </ExploreShell>
   );

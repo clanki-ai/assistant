@@ -3,6 +3,16 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import ExplorePagePending from "#/components/ExplorePagePending.tsx";
 import { formatCellValue, formatEntityDate, getRowPrimaryLabel } from "#/lib/entities/display.ts";
 import { loadEntityDetail } from "#/lib/entities/explore.functions.ts";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/_explore/entities/$entity/")({
   staticData: {
@@ -20,74 +30,78 @@ function EntityDetailPage() {
   const displayColumns = entity.columns.filter((column) => !column.name.endsWith("_id"));
 
   return (
-    <div className="rise-in space-y-6">
+    <div className="space-y-6">
       <div className="space-y-2">
-        <p className="demo-muted m-0 text-xs uppercase tracking-[0.14em]">Entity</p>
-        <h1 className="demo-title display-title text-[clamp(1.5rem,5vw,2.25rem)]">
+        <p className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">Entity</p>
+        <h1 className="font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
           {entity.name}
         </h1>
-        <p className="demo-muted m-0 text-sm">
+        <p className="m-0 text-sm text-muted-foreground">
           Created {formatEntityDate(entity.createdAt)} · {rows.length} row
           {rows.length === 1 ? "" : "s"}
         </p>
       </div>
 
       <section className="space-y-3">
-        <h2 className="demo-section-title">Schema</h2>
+        <h2 className="text-base font-medium">Schema</h2>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          <span className="demo-pill shrink-0">
+          <Badge variant="outline" className="shrink-0">
             id <span className="font-normal opacity-70">integer</span>
-          </span>
+          </Badge>
           {userColumns.map((column) => (
-            <span key={column.name} className="demo-pill shrink-0">
+            <Badge key={column.name} variant="outline" className="shrink-0">
               {column.name}
               <span className="font-normal opacity-70">{column.type}</span>
               {column.required ? <span className="font-normal opacity-70">required</span> : null}
-            </span>
+            </Badge>
           ))}
         </div>
       </section>
 
       {entityLinks.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="demo-section-title">Links</h2>
+          <h2 className="text-base font-medium">Links</h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {entityLinks.map((link) => (
-              <li key={link.id} className="demo-list-item text-sm text-[var(--sea-ink)]">
-                {link.source === entity.name ? (
-                  <>
-                    <span className="font-medium">{link.linkName}</span>
-                    <span className="demo-muted"> → </span>
-                    {link.target ? (
-                      <Link
-                        to="/entities/$entity"
-                        params={{ entity: link.target }}
-                        className="font-medium"
-                      >
-                        {link.target}
-                      </Link>
+              <li key={link.id}>
+                <Card size="sm">
+                  <CardContent className="py-3 text-sm">
+                    {link.source === entity.name ? (
+                      <>
+                        <span className="font-medium">{link.linkName}</span>
+                        <span className="text-muted-foreground"> → </span>
+                        {link.target ? (
+                          <Link
+                            to="/entities/$entity"
+                            params={{ entity: link.target }}
+                            className="font-medium"
+                          >
+                            {link.target}
+                          </Link>
+                        ) : (
+                          <span>unknown</span>
+                        )}
+                        <span className="text-muted-foreground"> via {link.columnName}</span>
+                      </>
                     ) : (
-                      <span>unknown</span>
+                      <>
+                        Referenced by{" "}
+                        {link.source ? (
+                          <Link
+                            to="/entities/$entity"
+                            params={{ entity: link.source }}
+                            className="font-medium"
+                          >
+                            {link.source}
+                          </Link>
+                        ) : (
+                          <span>unknown</span>
+                        )}
+                        <span className="text-muted-foreground"> ({link.linkName})</span>
+                      </>
                     )}
-                    <span className="demo-muted"> via {link.columnName}</span>
-                  </>
-                ) : (
-                  <>
-                    Referenced by{" "}
-                    {link.source ? (
-                      <Link
-                        to="/entities/$entity"
-                        params={{ entity: link.source }}
-                        className="font-medium"
-                      >
-                        {link.source}
-                      </Link>
-                    ) : (
-                      <span>unknown</span>
-                    )}
-                    <span className="demo-muted"> ({link.linkName})</span>
-                  </>
-                )}
+                  </CardContent>
+                </Card>
               </li>
             ))}
           </ul>
@@ -96,14 +110,16 @@ function EntityDetailPage() {
 
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
-          <h2 className="demo-section-title">Rows</h2>
-          <span className="demo-muted text-xs">Showing up to {rows.length}</span>
+          <h2 className="text-base font-medium">Rows</h2>
+          <span className="text-xs text-muted-foreground">Showing up to {rows.length}</span>
         </div>
 
         {rows.length === 0 ? (
-          <div className="demo-panel">
-            <p className="demo-muted m-0 text-sm">No rows yet for this entity.</p>
-          </div>
+          <Card>
+            <CardContent className="py-6">
+              <p className="m-0 text-sm text-muted-foreground">No rows yet for this entity.</p>
+            </CardContent>
+          </Card>
         ) : (
           <>
             <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
@@ -112,69 +128,72 @@ function EntityDetailPage() {
                   <Link
                     to="/entities/$entity/$rowId"
                     params={{ entity: entity.name, rowId: String(row.id) }}
-                    className="demo-list-item block no-underline transition-colors hover:border-[color-mix(in_oklab,var(--lagoon-deep)_35%,var(--line))] hover:bg-[var(--link-bg-hover)]"
+                    className="block no-underline"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="m-0 truncate font-semibold text-[var(--sea-ink)]">
+                    <Card size="sm" className="transition-colors hover:bg-muted/30">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="truncate text-base">
                           {getRowPrimaryLabel(row, entity.columns)}
-                        </p>
-                        <p className="demo-muted m-0 mt-1 text-xs">id {row.id}</p>
-                      </div>
-                    </div>
-
-                    {displayColumns.length > 0 ? (
-                      <dl className="mt-3 grid grid-cols-1 gap-2">
-                        {displayColumns.slice(0, 3).map((column) => (
-                          <div
-                            key={column.name}
-                            className="flex items-baseline justify-between gap-3 text-xs"
-                          >
-                            <dt className="demo-muted shrink-0">{column.name}</dt>
-                            <dd className="m-0 truncate text-right text-[var(--sea-ink)]">
-                              {formatCellValue(row[column.name])}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : null}
+                        </CardTitle>
+                        <CardDescription>id {row.id}</CardDescription>
+                      </CardHeader>
+                      {displayColumns.length > 0 ? (
+                        <CardContent className="pt-0">
+                          <dl className="grid grid-cols-1 gap-2">
+                            {displayColumns.slice(0, 3).map((column) => (
+                              <div
+                                key={column.name}
+                                className="flex items-baseline justify-between gap-3 text-xs"
+                              >
+                                <dt className="shrink-0 text-muted-foreground">{column.name}</dt>
+                                <dd className="m-0 truncate text-right">
+                                  {formatCellValue(row[column.name])}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </CardContent>
+                      ) : null}
+                    </Card>
                   </Link>
                 </li>
               ))}
             </ul>
 
-            <div className="demo-table-shell hidden md:block">
-              <table className="demo-table">
-                <thead>
-                  <tr>
-                    {entity.columns.map((column) => (
-                      <th key={column.name}>{column.name}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.id}>
+            <Card className="hidden overflow-hidden md:block">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
                       {entity.columns.map((column) => (
-                        <td key={column.name}>
-                          {column.name === "id" ? (
-                            <Link
-                              to="/entities/$entity/$rowId"
-                              params={{ entity: entity.name, rowId: String(row.id) }}
-                              className="font-medium"
-                            >
-                              {formatCellValue(row[column.name])}
-                            </Link>
-                          ) : (
-                            formatCellValue(row[column.name])
-                          )}
-                        </td>
+                        <TableHead key={column.name}>{column.name}</TableHead>
                       ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row) => (
+                      <TableRow key={row.id}>
+                        {entity.columns.map((column) => (
+                          <TableCell key={column.name}>
+                            {column.name === "id" ? (
+                              <Link
+                                to="/entities/$entity/$rowId"
+                                params={{ entity: entity.name, rowId: String(row.id) }}
+                                className="font-medium"
+                              >
+                                {formatCellValue(row[column.name])}
+                              </Link>
+                            ) : (
+                              formatCellValue(row[column.name])
+                            )}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
           </>
         )}
       </section>

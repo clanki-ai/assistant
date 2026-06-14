@@ -167,6 +167,24 @@ git rebase --continue
 git push --force-with-lease
 ```
 
+### Pre-commit checks
+
+**Always** run the full CI-equivalent check suite and fix any failures **before** `git commit`. Do not commit broken code and rely on CI to catch it.
+
+```bash
+bun run cf-typegen
+bun run typecheck
+bun run lint
+bun run format:check
+bun run knip
+bun run test
+bun run build
+```
+
+If formatting or lint auto-fixes change files, stage those changes and include them in the same commit (or amend the previous commit when fixing the latest one). Re-run the suite after fixes until everything passes.
+
+`bun run check` runs typecheck, lint, format check, knip, and test — still run `cf-typegen` and `build` as well (see `.github/workflows/ci.yml`).
+
 ### Commit hygiene
 
 Keep branch history **clean and linear**. Prefer amending and squashing over stacking extra commits.
@@ -255,16 +273,7 @@ With `CLOUDFLARE_VITE_FORCE_LOCAL=true`, ontology APIs (`/api/entities`, rows, l
 
 ### Verification commands
 
-Standard CI-equivalent checks (see `package.json` and `.github/workflows/ci.yml`):
-
-```bash
-bun run cf-typegen
-bun run typecheck
-bun run lint
-bun run format:check
-bun run test
-bun run build
-```
+Same commands as [Pre-commit checks](#pre-commit-checks) — run them before every commit, not only before opening a PR. See `package.json` and `.github/workflows/ci.yml`.
 
 Quick smoke test while dev is running on `:3000`:
 
