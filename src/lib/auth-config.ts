@@ -18,10 +18,6 @@ export function getClientAuthBaseUrl(hostname?: string) {
   return PRODUCTION_AUTH_URL;
 }
 
-export function getRequestHostname(request: Request) {
-  return new URL(request.url).hostname;
-}
-
 export function isLocalHostname(hostname: string) {
   return hostname === "localhost" || hostname === "127.0.0.1";
 }
