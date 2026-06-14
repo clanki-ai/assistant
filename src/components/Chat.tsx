@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { clientTools, createChatClientOptions, type UIMessage } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
@@ -11,9 +12,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 const CHAT_ID = "ontology";
+const SCROLL_END_THRESHOLD = 80;
 
 const chatOptions = createChatClientOptions({
   id: CHAT_ID,
@@ -26,16 +27,123 @@ function formatPayload(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
+type ChatMessageRowProps = {
+  message: UIMessage;
+  onToolApproval: (args: { id: string; approved: boolean }) => void;
+};
+
+function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
+  return (
+    <article
+      className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
+    >
+      {message.parts.map((part, index) => {
+        if (part.type === "thinking" || part.type === "tool-result") {
+          return null;
+        }
+
+        if (part.type === "text") {
+          const isUser = message.role === "user";
+
+          return (
+            <div
+              key={index}
+              className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                isUser ? "bg-primary text-primary-foreground" : "text-foreground"
+              }`}
+            >
+              <MarkdownContent content={part.content} variant={isUser ? "user" : "assistant"} />
+            </div>
+          );
+        }
+
+        if (part.type === "tool-call") {
+          const needsApproval = part.state === "approval-requested" && part.approval != null;
+
+          if (!needsApproval) {
+            return null;
+          }
+
+          return (
+            <Card key={part.id} className="w-full max-w-[90%]">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Approve {part.name.replaceAll("_", " ")}?</CardTitle>
+              </CardHeader>
+              {part.input ? (
+                <CardContent className="pt-0">
+                  <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
+                    {formatPayload(part.input)}
+                  </pre>
+                </CardContent>
+              ) : null}
+              <CardFooter className="gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    onToolApproval({
+                      id: part.approval!.id,
+                      approved: true,
+                    });
+                  }}
+                >
+                  Approve
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    onToolApproval({
+                      id: part.approval!.id,
+                      approved: false,
+                    });
+                  }}
+                >
+                  Deny
+                </Button>
+              </CardFooter>
+            </Card>
+          );
+        }
+
+        return null;
+      })}
+    </article>
+  );
+}
+
 export default function Chat() {
   const [input, setInput] = useState("");
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [didInitialScroll, setDidInitialScroll] = useState(false);
+  const parentRef = useRef<HTMLDivElement>(null);
 
   const { messages, sendMessage, isLoading, error, addToolApprovalResponse, clear } =
     useChat(chatOptions);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isLoading]);
+  const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
+
+  const virtualizer = useVirtualizer({
+    count: messages.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 72,
+    getItemKey,
+    anchorTo: "end",
+    followOnAppend: true,
+    scrollEndThreshold: SCROLL_END_THRESHOLD,
+    overscan: 6,
+    directDomUpdates: true,
+  });
+
+  const virtualItems = virtualizer.getVirtualItems();
+  const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
+
+  useLayoutEffect(() => {
+    if (didInitialScroll || messages.length === 0) return;
+
+    virtualizer.scrollToEnd();
+    setDidInitialScroll(true);
+  }, [didInitialScroll, messages.length, virtualizer]);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -64,105 +172,58 @@ export default function Chat() {
         }
       />
 
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6">
-          {messages.length === 0 ? (
-            <p className="m-0 text-center text-sm text-muted-foreground">
-              Ask about the schema, or request new entities and links.
-            </p>
-          ) : (
-            messages.map((message) => (
-              <article
-                key={message.id}
-                className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
+      <div className="relative min-h-0 flex-1">
+        <div ref={parentRef} className="h-full overflow-y-auto">
+          <div className="mx-auto max-w-2xl px-4 py-6">
+            {messages.length === 0 ? (
+              <p className="m-0 text-center text-sm text-muted-foreground">
+                Ask about the schema, or request new entities and links.
+              </p>
+            ) : (
+              <div
+                ref={virtualizer.containerRef}
+                className="relative w-full"
+                style={{ height: `${virtualizer.getTotalSize()}px` }}
               >
-                {message.parts.map((part, index) => {
-                  if (part.type === "thinking" || part.type === "tool-result") {
-                    return null;
-                  }
+                {virtualItems.map((virtualItem) => {
+                  const message = messages[virtualItem.index];
 
-                  if (part.type === "text") {
-                    const isUser = message.role === "user";
-
-                    return (
-                      <div
-                        key={index}
-                        className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                          isUser ? "bg-primary text-primary-foreground" : "text-foreground"
-                        }`}
-                      >
-                        <MarkdownContent
-                          content={part.content}
-                          variant={isUser ? "user" : "assistant"}
-                        />
-                      </div>
-                    );
-                  }
-
-                  if (part.type === "tool-call") {
-                    const needsApproval =
-                      part.state === "approval-requested" && part.approval != null;
-
-                    if (!needsApproval) {
-                      return null;
-                    }
-
-                    return (
-                      <Card key={part.id} className="w-full max-w-[90%]">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm">
-                            Approve {part.name.replaceAll("_", " ")}?
-                          </CardTitle>
-                        </CardHeader>
-                        {part.input ? (
-                          <CardContent className="pt-0">
-                            <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-                              {formatPayload(part.input)}
-                            </pre>
-                          </CardContent>
-                        ) : null}
-                        <CardFooter className="gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => {
-                              void addToolApprovalResponse({
-                                id: part.approval!.id,
-                                approved: true,
-                              });
-                            }}
-                          >
-                            Approve
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              void addToolApprovalResponse({
-                                id: part.approval!.id,
-                                approved: false,
-                              });
-                            }}
-                          >
-                            Deny
-                          </Button>
-                        </CardFooter>
-                      </Card>
-                    );
-                  }
-
-                  return null;
+                  return (
+                    <div
+                      key={virtualItem.key}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualItem.index}
+                      className="absolute top-0 left-0 w-full pb-4"
+                    >
+                      <ChatMessageRow
+                        message={message}
+                        onToolApproval={(args) => {
+                          void addToolApprovalResponse(args);
+                        }}
+                      />
+                    </div>
+                  );
                 })}
-              </article>
-            ))
-          )}
+              </div>
+            )}
 
-          {isLoading ? <p className="m-0 text-sm text-muted-foreground">Thinking…</p> : null}
-
-          <div ref={messagesEndRef} />
+            {isLoading ? <p className="m-0 pt-2 text-sm text-muted-foreground">Thinking…</p> : null}
+          </div>
         </div>
-      </ScrollArea>
+
+        {!isAtEnd && messages.length > 0 ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-md"
+            onClick={() => virtualizer.scrollToEnd()}
+          >
+            <ArrowDown className="size-4" aria-hidden />
+            Latest
+          </Button>
+        ) : null}
+      </div>
 
       {error ? (
         <div className="shrink-0 px-4 py-2">
