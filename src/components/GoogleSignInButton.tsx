@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
 import { authClient } from "#/lib/auth-client.ts";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 type GoogleSignInButtonProps = {
   redirectTo?: string;
@@ -28,19 +30,24 @@ export default function GoogleSignInButton({ redirectTo }: GoogleSignInButtonPro
 
   return (
     <div className="space-y-3">
-      <button
+      <Button
         type="button"
         onClick={() => {
           void handleSignIn();
         }}
         disabled={isLoading}
-        className="demo-button inline-flex w-full items-center justify-center gap-2 no-underline disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full"
+        variant="outline"
       >
         <GoogleMark />
         {isLoading ? "Redirecting…" : "Continue with Google"}
-      </button>
+      </Button>
 
-      {error ? <p className="m-0 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
     </div>
   );
 }

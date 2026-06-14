@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { clientTools, createChatClientOptions } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { Link } from "@tanstack/react-router";
 import { ArrowUp, Trash2 } from "lucide-react";
 
+import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
-import ThemeToggle from "#/components/ThemeToggle.tsx";
-import UserMenu from "#/components/UserMenu.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const CHAT_ID = "ontology";
 
@@ -44,41 +47,28 @@ export default function Chat() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--bg-base)]">
-      <header className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <h1 className="m-0 text-sm font-semibold tracking-tight text-[var(--sea-ink)]">ontology</h1>
-        <div className="flex items-center gap-1">
-          <Link
-            to="/entities"
-            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--sea-ink-soft)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--sea-ink)]"
-          >
-            Entities
-          </Link>
-          <Link
-            to="/integrations"
-            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--sea-ink-soft)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--sea-ink)]"
-          >
-            Integrations
-          </Link>
-          <button
+    <div className="flex h-dvh flex-col bg-background">
+      <AppHeader
+        title="ontology"
+        actions={
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={clear}
             disabled={messages.length === 0 || isLoading}
             aria-label="Clear conversation"
             title="Clear conversation"
-            className="flex size-8 items-center justify-center rounded-lg text-[var(--sea-ink-soft)] transition-colors hover:text-[var(--sea-ink)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Trash2 className="size-4" aria-hidden />
-          </button>
-          <ThemeToggle />
-          <UserMenu />
-        </div>
-      </header>
+          </Button>
+        }
+      />
 
-      <div className="flex-1 overflow-y-auto px-4 py-6">
-        <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <ScrollArea className="flex-1">
+        <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6">
           {messages.length === 0 ? (
-            <p className="m-0 text-center text-sm text-[var(--sea-ink-soft)]">
+            <p className="m-0 text-center text-sm text-muted-foreground">
               Ask about the schema, or request new entities and links.
             </p>
           ) : (
@@ -99,9 +89,7 @@ export default function Chat() {
                       <div
                         key={index}
                         className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                          isUser
-                            ? "bg-[var(--user-bubble-bg)] text-[var(--user-bubble-fg)]"
-                            : "text-[var(--sea-ink)]"
+                          isUser ? "bg-primary text-primary-foreground" : "text-foreground"
                         }`}
                       >
                         <MarkdownContent
@@ -121,45 +109,47 @@ export default function Chat() {
                     }
 
                     return (
-                      <div
-                        key={part.id}
-                        className="w-full max-w-[90%] space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5"
-                      >
-                        <p className="m-0 text-xs font-medium text-[var(--sea-ink)]">
-                          Approve {part.name.replaceAll("_", " ")}?
-                        </p>
+                      <Card key={part.id} className="w-full max-w-[90%]">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">
+                            Approve {part.name.replaceAll("_", " ")}?
+                          </CardTitle>
+                        </CardHeader>
                         {part.input ? (
-                          <pre className="m-0 max-h-40 overflow-y-auto overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--sea-ink-soft)]">
-                            {formatPayload(part.input)}
-                          </pre>
+                          <CardContent className="pt-0">
+                            <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
+                              {formatPayload(part.input)}
+                            </pre>
+                          </CardContent>
                         ) : null}
-                        <div className="flex gap-2">
-                          <button
+                        <CardFooter className="gap-2">
+                          <Button
                             type="button"
+                            size="sm"
                             onClick={() => {
                               void addToolApprovalResponse({
                                 id: part.approval!.id,
                                 approved: true,
                               });
                             }}
-                            className="rounded-lg bg-[var(--palm)] px-3 py-1.5 text-xs font-medium text-white"
                           >
                             Approve
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            size="sm"
+                            variant="outline"
                             onClick={() => {
                               void addToolApprovalResponse({
                                 id: part.approval!.id,
                                 approved: false,
                               });
                             }}
-                            className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-medium text-[var(--sea-ink)]"
                           >
                             Deny
-                          </button>
-                        </div>
-                      </div>
+                          </Button>
+                        </CardFooter>
+                      </Card>
                     );
                   }
 
@@ -169,39 +159,41 @@ export default function Chat() {
             ))
           )}
 
-          {isLoading ? <p className="m-0 text-sm text-[var(--sea-ink-soft)]">Thinking…</p> : null}
+          {isLoading ? <p className="m-0 text-sm text-muted-foreground">Thinking…</p> : null}
 
           <div ref={messagesEndRef} />
         </div>
-      </div>
+      </ScrollArea>
 
       {error ? (
-        <p role="alert" className="shrink-0 px-4 py-2 text-center text-sm text-red-600">
-          {error.message}
-        </p>
+        <div className="shrink-0 px-4 py-2">
+          <Alert variant="destructive">
+            <AlertDescription>{error.message}</AlertDescription>
+          </Alert>
+        </div>
       ) : null}
 
       <form
         onSubmit={handleSubmit}
-        className="shrink-0 border-t border-[var(--line)] bg-[var(--bg-base)] px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="shrink-0 border-t border-border bg-background px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] p-2">
-          <input
+        <div className="mx-auto flex max-w-2xl items-center gap-2">
+          <Input
             type="text"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder="Message ontology…"
             disabled={isLoading}
-            className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-base text-[var(--sea-ink)] outline-none placeholder:text-[var(--sea-ink-soft)]"
+            className="flex-1"
           />
-          <button
+          <Button
             type="submit"
+            size="icon"
             disabled={!input.trim() || isLoading}
             aria-label="Send message"
-            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--user-bubble-bg)] text-[var(--user-bubble-fg)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowUp className="size-4" aria-hidden />
-          </button>
+          </Button>
         </div>
       </form>
     </div>
