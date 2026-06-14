@@ -28,7 +28,7 @@ export default function UserMenu({ showSignOutLabel = false }: UserMenuProps) {
     await router.navigate({ to: "/login" });
   };
 
-  const initials = session.user.name?.charAt(0)?.toUpperCase() ?? "?";
+  const initials = session.user.name.charAt(0).toUpperCase() || "?";
 
   return (
     <div className={cn("flex items-center gap-2", showSignOutLabel && "w-full justify-between")}>
@@ -39,7 +39,7 @@ export default function UserMenu({ showSignOutLabel = false }: UserMenuProps) {
         </Avatar>
         {showSignOutLabel ? (
           <div className="min-w-0">
-            <p className="m-0 truncate text-sm font-medium">{session.user.name ?? "Account"}</p>
+            <p className="m-0 truncate text-sm font-medium">{session.user.name || "Account"}</p>
             <p className="m-0 truncate text-xs text-muted-foreground">{session.user.email}</p>
           </div>
         ) : null}
