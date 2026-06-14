@@ -1,43 +1,23 @@
-export type GmailMessageHeader = {
-  name: string;
-  value: string;
-};
+import { parseUnknown } from "#/lib/zod/json.ts";
 
-export type GmailMessage = {
-  id: string;
-  threadId: string;
-  snippet?: string;
-  internalDate?: string;
-  payload?: {
-    headers?: GmailMessageHeader[];
-  };
-};
+import {
+  gmailHistoryListResponseSchema,
+  gmailListResponseSchema,
+  gmailMessageSchema,
+  gmailProfileSchema,
+  gmailWatchResponseSchema,
+  type GmailHistoryRecord,
+  type GmailMessage,
+  type GmailProfile,
+  type GmailWatchResponse,
+} from "./schemas.ts";
 
-export type GmailListResponse = {
-  messages?: Array<{ id: string; threadId: string }>;
-  nextPageToken?: string;
-  resultSizeEstimate?: number;
-};
-
-export type GmailProfile = {
-  emailAddress: string;
-  messagesTotal: number;
-  threadsTotal: number;
-  historyId: string;
-};
-
-export type GmailHistoryRecord = {
-  id: string;
-  messages?: Array<{ id: string; threadId: string }>;
-  messagesAdded?: Array<{ message: { id: string; threadId: string } }>;
-  messagesDeleted?: Array<{ message: { id: string; threadId: string } }>;
-};
-
-export type GmailHistoryListResponse = {
-  history?: GmailHistoryRecord[];
-  historyId?: string;
-  nextPageToken?: string;
-};
+export type {
+  GmailHistoryRecord,
+  GmailMessage,
+  GmailProfile,
+  GmailWatchResponse,
+} from "./schemas.ts";
 
 export type GmailSyncConfig = {
   maxMessages?: number;
@@ -48,11 +28,6 @@ export type GmailHistoryChanges = {
   addedMessageIds: string[];
   deletedMessageIds: string[];
   latestHistoryId: string;
-};
-
-export type GmailWatchResponse = {
-  historyId: string;
-  expiration: string;
 };
 
 export class GmailHistoryExpiredError extends Error {
@@ -124,7 +99,7 @@ export function collectGmailHistoryChanges(
   };
 }
 
-async function gmailFetch<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
+async function gmailFetch(accessToken: string, path: string, init?: RequestInit): Promise<unknown> {
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
 
@@ -137,11 +112,12 @@ async function gmailFetch<T>(accessToken: string, path: string, init?: RequestIn
     throw new Error(`Gmail request failed with status ${response.status}`);
   }
 
-  return response.json() as Promise<T>;
+  return response.json();
 }
 
 export async function getGmailProfile(accessToken: string): Promise<GmailProfile> {
-  return gmailFetch<GmailProfile>(accessToken, "/profile");
+  const body = await gmailFetch(accessToken, "/profile");
+  return parseUnknown(gmailProfileSchema, body, "Invalid Gmail profile response");
 }
 
 export async function getGmailMessage(
@@ -163,7 +139,8 @@ export async function getGmailMessage(
     throw new Error(`Gmail message fetch failed with status ${response.status}`);
   }
 
-  return response.json() as Promise<GmailMessage>;
+  const body: unknown = await response.json();
+  return parseUnknown(gmailMessageSchema, body, "Invalid Gmail message response");
 }
 
 export async function listGmailHistoryChanges(
@@ -200,7 +177,12 @@ export async function listGmailHistoryChanges(
       throw new Error(`Gmail history failed with status ${response.status}`);
     }
 
-    const payload: GmailHistoryListResponse = await response.json();
+    const body: unknown = await response.json();
+    const payload = parseUnknown(
+      gmailHistoryListResponseSchema,
+      body,
+      "Invalid Gmail history response",
+    );
     if (payload.historyId) {
       latestHistoryId = payload.historyId;
     }
@@ -255,7 +237,8 @@ export async function listGmailMessages(
       throw new Error(`Gmail list failed with status ${listResponse.status}`);
     }
 
-    const listPayload: GmailListResponse = await listResponse.json();
+    const body: unknown = await listResponse.json();
+    const listPayload = parseUnknown(gmailListResponseSchema, body, "Invalid Gmail list response");
     const messageRefs = listPayload.messages ?? [];
     if (messageRefs.length === 0) {
       break;
@@ -285,11 +268,12 @@ export async function watchGmailMailbox(
   accessToken: string,
   topicName: string,
 ): Promise<GmailWatchResponse> {
-  return gmailFetch<GmailWatchResponse>(accessToken, "/watch", {
+  const body = await gmailFetch(accessToken, "/watch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ topicName }),
   });
+  return parseUnknown(gmailWatchResponseSchema, body, "Invalid Gmail watch response");
 }
 
 export async function stopGmailMailboxWatch(accessToken: string): Promise<void> {

@@ -13,7 +13,7 @@ const integrationTypeInfo: Record<IntegrationType, Omit<IntegrationTypeInfo, "co
 
 export function listIntegrationTypes(): IntegrationTypeInfo[] {
   return listIntegrationContracts().map((contract) => {
-    const info = integrationTypeInfo[contract.type as IntegrationType];
+    const info = integrationTypeInfo[contract.type];
     return {
       ...info,
       contractVersion: contract.version,
@@ -27,7 +27,7 @@ export function getIntegrationTypeInfo(type: string): IntegrationTypeInfo | unde
     return undefined;
   }
 
-  const info = integrationTypeInfo[contract.type as IntegrationType];
+  const info = integrationTypeInfo[contract.type];
   return {
     ...info,
     contractVersion: contract.version,

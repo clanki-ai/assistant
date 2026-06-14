@@ -1,4 +1,6 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
+
+loadEnv();
 
 import { defineConfig } from "drizzle-kit";
 

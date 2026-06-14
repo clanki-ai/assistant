@@ -1,23 +1,28 @@
-import type { IntegrationRecord } from "./types.ts";
+import type { z } from "zod";
 
-type ApiSuccess<T> = { data: T };
-type ApiFailure = { error: { code: string; message: string } };
+import { apiFailureSchema, apiSuccessSchema } from "#/lib/api/schemas.ts";
+import { integrationRecordSchema } from "./types.ts";
 
-async function readApiResponse<T>(response: Response): Promise<T> {
-  const body = (await response.json()) as ApiSuccess<T> | ApiFailure;
-
-  if ("error" in body) {
-    throw new Error(body.error.message);
+async function readApiResponse<T>(response: Response, dataSchema: z.ZodType<T>): Promise<T> {
+  const body: unknown = await response.json();
+  const failure = apiFailureSchema.safeParse(body);
+  if (failure.success) {
+    throw new Error(failure.data.error.message);
   }
 
-  if (!response.ok || !("data" in body)) {
+  const success = apiSuccessSchema(dataSchema).safeParse(body);
+  if (!response.ok || !success.success) {
     throw new Error("Request failed");
   }
 
-  return body.data;
+  return success.data.data;
 }
 
-async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+async function apiRequest<T>(
+  path: string,
+  dataSchema: z.ZodType<T>,
+  init?: RequestInit,
+): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -29,7 +34,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "include",
   });
 
-  return readApiResponse<T>(response);
+  return readApiResponse(response, dataSchema);
 }
 
 export function createIntegration(input: {
@@ -37,20 +42,20 @@ export function createIntegration(input: {
   displayName: string;
   config?: Record<string, unknown>;
 }) {
-  return apiRequest<IntegrationRecord>("/api/integrations", {
+  return apiRequest("/api/integrations", integrationRecordSchema, {
     method: "POST",
     body: JSON.stringify(input),
   });
 }
 
 export function refreshIntegration(id: number) {
-  return apiRequest<IntegrationRecord>(`/api/integrations/${id}/refresh`, {
+  return apiRequest(`/api/integrations/${id}/refresh`, integrationRecordSchema, {
     method: "POST",
   });
 }
 
 export function deleteIntegration(id: number) {
-  return apiRequest<IntegrationRecord>(`/api/integrations/${id}`, {
+  return apiRequest(`/api/integrations/${id}`, integrationRecordSchema, {
     method: "DELETE",
   });
 }

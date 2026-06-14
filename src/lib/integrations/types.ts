@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { jsonRecordSchema } from "#/lib/zod/json.ts";
+
 export const integrationStatusSchema = z.enum(["connected", "disconnected", "error", "syncing"]);
 
 export const syncRunStatusSchema = z.enum(["running", "success", "partial", "failed"]);
@@ -21,38 +23,39 @@ export const syncStatsSchema = z.object({
   errors: z.number().int().nonnegative().optional().default(0),
 });
 
+export const integrationRecordSchema = z.object({
+  id: z.number(),
+  userId: z.string(),
+  type: integrationTypeSchema,
+  displayName: z.string(),
+  status: integrationStatusSchema,
+  config: jsonRecordSchema,
+  credentialRef: z.string().nullable(),
+  contractVersion: z.number(),
+  lastSyncAt: z.coerce.date().nullable(),
+  lastSyncError: z.string().nullable(),
+  gmailAddress: z.string().nullable(),
+  watchExpiration: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+});
+
+export const integrationSyncRunRecordSchema = z.object({
+  id: z.number(),
+  integrationId: z.number(),
+  status: syncRunStatusSchema,
+  startedAt: z.coerce.date(),
+  finishedAt: z.coerce.date().nullable(),
+  stats: syncStatsSchema,
+  cursorBefore: z.string().nullable(),
+  cursorAfter: z.string().nullable(),
+});
+
 export type IntegrationStatus = z.infer<typeof integrationStatusSchema>;
-export type SyncRunStatus = z.infer<typeof syncRunStatusSchema>;
 export type IntegrationType = z.infer<typeof integrationTypeSchema>;
 export type CreateIntegrationInput = z.infer<typeof createIntegrationSchema>;
 export type SyncStats = z.infer<typeof syncStatsSchema>;
-
-export type IntegrationRecord = {
-  id: number;
-  userId: string;
-  type: IntegrationType;
-  displayName: string;
-  status: IntegrationStatus;
-  config: Record<string, unknown>;
-  credentialRef: string | null;
-  contractVersion: number;
-  lastSyncAt: Date | null;
-  lastSyncError: string | null;
-  gmailAddress: string | null;
-  watchExpiration: Date | null;
-  createdAt: Date;
-};
-
-export type IntegrationSyncRunRecord = {
-  id: number;
-  integrationId: number;
-  status: SyncRunStatus;
-  startedAt: Date;
-  finishedAt: Date | null;
-  stats: SyncStats;
-  cursorBefore: string | null;
-  cursorAfter: string | null;
-};
+export type IntegrationRecord = z.infer<typeof integrationRecordSchema>;
+export type IntegrationSyncRunRecord = z.infer<typeof integrationSyncRunRecordSchema>;
 
 export type IntegrationTypeInfo = {
   type: IntegrationType;

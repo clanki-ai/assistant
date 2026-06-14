@@ -12,9 +12,10 @@ type LoginSearch = {
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => {
-    const redirect = typeof search.redirect === "string" ? search.redirect : undefined;
+    const redirectParam = typeof search.redirect === "string" ? search.redirect : undefined;
     return {
-      redirect: redirect && isAllowedPostLoginRedirect(redirect) ? redirect : undefined,
+      redirect:
+        redirectParam && isAllowedPostLoginRedirect(redirectParam) ? redirectParam : undefined,
     };
   },
   beforeLoad: async ({ search }) => {

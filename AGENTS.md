@@ -150,6 +150,7 @@ bun run db:migrate:remote  # apply migrations to remote D1
 - **Database**: `src/db/schema.ts` + `src/db/index.ts` — SQLite schema; `getDb()` returns a Drizzle D1 client (`drizzle-orm/d1`).
 - **Migrations**: `drizzle-kit generate` writes SQL to `./drizzle`; `wrangler d1 migrations apply` applies them.
 - **Config**: `drizzle.config.ts` (sqlite dialect); D1 binding in `wrangler.jsonc`.
+- **Runtime validation**: Use **Zod** for all runtime checks on unknown or external data (`JSON.parse`, `fetch` responses, request bodies, localStorage). Define schemas in colocated `schemas.ts` files (or next to the consumer), infer TypeScript types with `z.infer`, and parse via `schema.safeParse` / shared helpers in `src/lib/zod/json.ts`. Do not hand-roll `typeof` / `in` type guards for structured data.
 
 Load `@tanstack/start-client-core#start-core` and `@tanstack/start-client-core#start-core/deployment` before changing hosting, SSR, or server/client boundaries.
 
@@ -246,6 +247,7 @@ Use imperative mood in the subject (`add`, not `added`). Keep the subject under 
 4. **Route tree**: After adding/removing route files, run `bun run generate-routes` (or restart dev — the plugin usually regenerates).
 5. **Devtools plugin order**: `@tanstack/devtools-vite` must stay **first** in the Vite `plugins` array.
 6. **Intent skills**: Run `npx @tanstack/intent@latest load <package>#<skill>` before substantial library-specific work; do not guess patterns covered by shipped skills.
+7. **Runtime validation**: Always validate unknown/external data with Zod — never use manual type guards or `as` casts for JSON, API responses, or storage payloads. Prefer `z.infer<typeof schema>` as the source of truth for types.
 
 ## Next steps
 

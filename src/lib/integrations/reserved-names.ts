@@ -9,7 +9,7 @@ export function listIntegrationReservedEntityNames(): string[] {
     }
   }
 
-  return [...names].sort();
+  return [...names].toSorted();
 }
 
 export function isIntegrationReservedEntityName(name: string): boolean {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -5,6 +6,22 @@ type MarkdownContentProps = {
   content: string;
   variant: "assistant" | "user";
 };
+
+function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
+}
+
+function MarkdownPre({ children }: { children?: ReactNode }) {
+  return (
+    <pre className="overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[0.85em] leading-relaxed">
+      {children}
+    </pre>
+  );
+}
 
 export default function MarkdownContent({ content, variant }: MarkdownContentProps) {
   return (
@@ -14,16 +31,8 @@ export default function MarkdownContent({ content, variant }: MarkdownContentPro
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {children}
-            </a>
-          ),
-          pre: ({ children }) => (
-            <pre className="overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[0.85em] leading-relaxed">
-              {children}
-            </pre>
-          ),
+          a: MarkdownLink,
+          pre: MarkdownPre,
         }}
       >
         {content}
