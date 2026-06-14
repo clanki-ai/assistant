@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { ChevronLeft, Menu } from "lucide-react";
 import { useState } from "react";
 
@@ -65,6 +65,10 @@ function NavLinks({
 
 export default function AppHeader({ backTo, nav = APP_NAV, actions }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const authContext = useRouteContext({ strict: false }) as
+    | { user?: { name: string; email: string; image?: string | null } }
+    | undefined;
+  const routeUser = authContext?.user;
 
   return (
     <header className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm">
@@ -83,7 +87,7 @@ export default function AppHeader({ backTo, nav = APP_NAV, actions }: AppHeaderP
         <NavLinks nav={nav} />
         {actions}
         <ThemeToggle />
-        <UserMenu />
+        <UserMenu user={routeUser} />
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
@@ -104,7 +108,7 @@ export default function AppHeader({ backTo, nav = APP_NAV, actions }: AppHeaderP
                 <ThemeToggle />
               </div>
               <Separator />
-              <UserMenu showSignOutLabel />
+              <UserMenu showSignOutLabel user={routeUser} />
             </div>
           </SheetContent>
         </Sheet>

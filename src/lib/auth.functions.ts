@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
 
 import { isAllowedPostLoginRedirect } from "#/lib/auth-config.ts";
+import { clearAuthHintCookie, setAuthHintCookie } from "#/lib/hint-cookies.server.ts";
 import { getAuth } from "#/lib/auth.ts";
 
 type LoginGuardInput = {
@@ -15,7 +16,19 @@ type RouteGuardResult =
 
 export const getSession = createServerFn({ method: "GET" }).handler(async () => {
   const headers = getRequestHeaders();
-  return getAuth().api.getSession({ headers });
+  const session = await getAuth().api.getSession({ headers });
+
+  if (session?.user) {
+    setAuthHintCookie({
+      name: session.user.name,
+      email: session.user.email,
+      image: session.user.image ?? undefined,
+    });
+  } else {
+    clearAuthHintCookie();
+  }
+
+  return session;
 });
 
 export const resolveLoginGuard = createServerFn({ method: "GET" })
