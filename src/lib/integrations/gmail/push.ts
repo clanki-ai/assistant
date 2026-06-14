@@ -1,18 +1,16 @@
 import { env } from "cloudflare:workers";
 
-type GmailPushBindings = {
-  GMAIL_PUBSUB_TOPIC?: string;
+type GmailSecretBindings = {
   GMAIL_PUSH_VERIFICATION_TOKEN?: string;
 };
 
 export function readGmailPushConfig() {
-  const bindings = env as typeof env & GmailPushBindings;
+  const secrets = env as typeof env & GmailSecretBindings;
   return {
-    pubsubTopic:
-      bindings.GMAIL_PUBSUB_TOPIC?.trim() || process.env.GMAIL_PUBSUB_TOPIC?.trim() || "",
+    pubsubTopic: env.GMAIL_PUBSUB_TOPIC.trim(),
     verificationToken:
-      bindings.GMAIL_PUSH_VERIFICATION_TOKEN?.trim() ||
-      process.env.GMAIL_PUSH_VERIFICATION_TOKEN?.trim() ||
+      secrets.GMAIL_PUSH_VERIFICATION_TOKEN?.trim() ??
+      process.env.GMAIL_PUSH_VERIFICATION_TOKEN?.trim() ??
       "",
   };
 }

@@ -43,10 +43,7 @@ export const Route = createFileRoute("/api/integrations")({
             try {
               await setupGmailWatch(integration.id, userId);
             } catch (error) {
-              console.error(
-                `Gmail watch setup failed for integration ${integration.id}:`,
-                error,
-              );
+              console.error(`Gmail watch setup failed for integration ${integration.id}:`, error);
             }
 
             await syncIntegration(integration.id, userId);

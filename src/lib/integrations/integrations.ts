@@ -166,17 +166,6 @@ export async function createIntegration(
   return toIntegrationRecord(row);
 }
 
-export async function listSchedulableIntegrations(): Promise<IntegrationRecord[]> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(integrations)
-    .where(inArray(integrations.status, ["connected", "error"]))
-    .orderBy(asc(integrations.createdAt));
-
-  return rows.map(toIntegrationRecord);
-}
-
 export async function findGmailIntegrationByAddress(
   gmailAddress: string,
 ): Promise<IntegrationRecord | null> {
