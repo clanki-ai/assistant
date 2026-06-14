@@ -1,11 +1,19 @@
 import { LogOut } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 
+import { ThemeMenuItems } from "#/components/ThemeToggle.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { clearClientAuthHint } from "#/lib/hint-cookies.ts";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type SessionUser = {
   name: string;
@@ -14,11 +22,10 @@ type SessionUser = {
 };
 
 type UserMenuProps = {
-  showSignOutLabel?: boolean;
   user?: SessionUser;
 };
 
-export default function UserMenu({ showSignOutLabel = false, user: routeUser }: UserMenuProps) {
+export default function UserMenu({ user: routeUser }: UserMenuProps) {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user ?? routeUser;
@@ -40,37 +47,44 @@ export default function UserMenu({ showSignOutLabel = false, user: routeUser }: 
   const initials = user.name.charAt(0).toUpperCase() || "?";
 
   return (
-    <div
-      className={cn("flex items-center gap-2", showSignOutLabel && "w-full justify-between")}
-      data-testid="user-menu"
-      data-session-resolved={session ? "true" : "false"}
-    >
-      <div className="flex min-w-0 items-center gap-2">
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-full"
+            aria-label={`Account menu for ${user.name || user.email}`}
+          />
+        }
+        data-testid="user-menu"
+        data-session-resolved={session ? "true" : "false"}
+      >
         <Avatar size="sm">
           {user.image ? <AvatarImage src={user.image} alt="" /> : null}
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
-        {showSignOutLabel ? (
-          <div className="min-w-0">
-            <p className="m-0 truncate text-sm font-medium">{user.name || "Account"}</p>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="font-normal">
+          <div className="flex flex-col gap-0.5">
+            <p className="m-0 text-sm font-medium">{user.name || "Account"}</p>
             <p className="m-0 truncate text-xs text-muted-foreground">{user.email}</p>
           </div>
-        ) : null}
-      </div>
-
-      <Button
-        type="button"
-        variant={showSignOutLabel ? "outline" : "ghost"}
-        size={showSignOutLabel ? "sm" : "icon"}
-        onClick={() => {
-          void handleSignOut();
-        }}
-        aria-label="Sign out"
-        title={`Sign out (${user.email})`}
-      >
-        <LogOut className="size-4" aria-hidden />
-        {showSignOutLabel ? "Sign out" : null}
-      </Button>
-    </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <ThemeMenuItems />
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={() => {
+            void handleSignOut();
+          }}
+        >
+          <LogOut aria-hidden />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
