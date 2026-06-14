@@ -205,21 +205,7 @@ export default function Chat() {
 
   return (
     <div className="flex h-dvh flex-col bg-background">
-      <AppHeader
-        actions={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={clear}
-            disabled={messages.length === 0 || isLoading}
-            aria-label="Clear conversation"
-            title="Clear conversation"
-          >
-            <Trash2 className="size-4" aria-hidden />
-          </Button>
-        }
-      />
+      <AppHeader />
 
       <div className="relative min-h-0 flex-1">
         <div ref={parentRef} className="h-full overflow-y-auto">
@@ -306,6 +292,17 @@ export default function Chat() {
         className="shrink-0 border-t border-border bg-background px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="mx-auto flex max-w-2xl items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={clear}
+            disabled={messages.length === 0 || isLoading}
+            aria-label="Clear conversation"
+            title="Clear conversation"
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </Button>
           <Input
             type="text"
             value={input}
