@@ -207,7 +207,15 @@ export default function Chat() {
               </div>
             )}
 
-            {isLoading ? <p className="m-0 pt-2 text-sm text-muted-foreground">Thinking…</p> : null}
+            {isLoading ? (
+              <p
+                role="status"
+                className="m-0 flex items-center gap-2 pt-2 text-sm text-muted-foreground"
+              >
+                <span className="braille-loader spinner-scan" aria-hidden="true" />
+                <span>Thinking…</span>
+              </p>
+            ) : null}
           </div>
         </div>
 
