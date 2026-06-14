@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -76,27 +75,29 @@ export function useThemeMode() {
   return { mode, setMode };
 }
 
-export function ThemeMenuItems() {
-  const { mode, setMode } = useThemeMode();
-
+export function ThemeMenuItems({
+  mode,
+  setMode,
+}: {
+  mode: ThemeMode;
+  setMode: (mode: ThemeMode) => void;
+}) {
   return (
-    <DropdownMenuGroup>
+    <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
       <DropdownMenuLabel>Theme</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
-        <DropdownMenuRadioItem value="light">
-          <Sun aria-hidden />
-          Light
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="dark">
-          <Moon aria-hidden />
-          Dark
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="auto">
-          <Monitor aria-hidden />
-          System
-        </DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
+      <DropdownMenuRadioItem value="light">
+        <Sun aria-hidden />
+        Light
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="dark">
+        <Moon aria-hidden />
+        Dark
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="auto">
+        <Monitor aria-hidden />
+        System
+      </DropdownMenuRadioItem>
+    </DropdownMenuRadioGroup>
   );
 }
 
@@ -105,7 +106,7 @@ function themeModeLabel(mode: ThemeMode) {
 }
 
 export default function ThemeToggle() {
-  const { mode } = useThemeMode();
+  const { mode, setMode } = useThemeMode();
   const label = `Theme: ${themeModeLabel(mode)}. Open theme menu.`;
 
   return (
@@ -116,7 +117,7 @@ export default function ThemeToggle() {
         {themeModeLabel(mode)}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        <ThemeMenuItems />
+        <ThemeMenuItems mode={mode} setMode={setMode} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
