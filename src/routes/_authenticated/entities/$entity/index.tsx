@@ -2,7 +2,12 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
-import { formatCellValue, formatEntityDate, getRowPrimaryLabel } from "#/lib/entities/display.ts";
+import {
+  formatCellValue,
+  formatEntityDate,
+  getEntityListColumns,
+  getRowPrimaryLabel,
+} from "#/lib/entities/display.ts";
 import { loadEntityDetail } from "#/lib/entities/explore.functions.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -22,7 +27,10 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/")({
 function EntityDetailPage() {
   const { entity, rows, entityLinks } = Route.useLoaderData();
   const userColumns = entity.columns.filter((column) => column.name !== "id");
-  const displayColumns = entity.columns.filter((column) => !column.name.endsWith("_id"));
+  const displayColumns = getEntityListColumns(entity.columns).filter(
+    (column) => !column.name.endsWith("_id"),
+  );
+  const tableColumns = getEntityListColumns(entity.columns);
 
   return (
     <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
@@ -166,7 +174,7 @@ function EntityDetailPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        {entity.columns.map((column) => (
+                        {tableColumns.map((column) => (
                           <TableHead key={column.name}>{column.name}</TableHead>
                         ))}
                       </TableRow>
@@ -174,7 +182,7 @@ function EntityDetailPage() {
                     <TableBody>
                       {rows.map((row) => (
                         <TableRow key={row.id}>
-                          {entity.columns.map((column) => (
+                          {tableColumns.map((column) => (
                             <TableCell key={column.name}>
                               {column.name === "id" ? (
                                 <Link

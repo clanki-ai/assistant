@@ -60,6 +60,10 @@ function EntityRowPage() {
                             → {link.target}
                           </span>
                         </Link>
+                      ) : column.name === "body_text" || column.name === "body_html" ? (
+                        <pre className="m-0 max-h-96 overflow-auto whitespace-pre-wrap break-words text-left font-sans">
+                          {formatCellValue(value)}
+                        </pre>
                       ) : (
                         <span className="break-all">{formatCellValue(value)}</span>
                       )}

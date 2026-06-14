@@ -2,7 +2,7 @@ import type { IntegrationContract } from "./types.ts";
 
 export const gmailContract: IntegrationContract = {
   type: "gmail",
-  version: 1,
+  version: 2,
   entities: [
     {
       name: "email",
@@ -10,6 +10,8 @@ export const gmailContract: IntegrationContract = {
         { name: "subject", type: "text", required: true },
         { name: "sender_email", type: "text", required: true },
         { name: "snippet", type: "text", required: false },
+        { name: "body_text", type: "text", required: false },
+        { name: "body_html", type: "text", required: false },
         { name: "received_at", type: "integer", required: true },
       ],
     },
@@ -30,6 +32,8 @@ export const gmailContract: IntegrationContract = {
         subject: "subject",
         from: "sender_email",
         snippet: "snippet",
+        bodyText: "body_text",
+        bodyHtml: "body_html",
         internalDate: "received_at",
       },
       linkRules: [

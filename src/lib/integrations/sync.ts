@@ -4,6 +4,8 @@ import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
 import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
 
+import { requireIntegrationContract } from "./registry.ts";
+import { ensureIntegrationSchema } from "./schema.ts";
 import { IntegrationError, isIntegrationError, isTransientSyncFailure } from "./errors.ts";
 import {
   getGmailMessage,
@@ -244,21 +246,36 @@ async function syncGmailIntegration(
 ): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
   const accessToken = await getGoogleAccessToken(userId);
   const integration = await requireIntegration(integrationId, userId);
+  const contract = requireIntegrationContract(integration.type);
+  await ensureIntegrationSchema(contract);
   const config: GmailSyncConfig = {
     maxMessages:
       typeof integration.config.maxMessages === "number" ? integration.config.maxMessages : 50,
     query: typeof integration.config.query === "string" ? integration.config.query : undefined,
   };
+  const needsBootstrap = !cursorBefore || integration.contractVersion < contract.version;
 
-  if (!cursorBefore) {
-    return bootstrapGmailSync(integrationId, accessToken, config);
+  const finishSync = async (result: { stats: SyncStats; cursorAfter: string | null }) => {
+    if (integration.contractVersion < contract.version) {
+      const db = getDb();
+      await db
+        .update(integrations)
+        .set({ contractVersion: contract.version })
+        .where(eq(integrations.id, integrationId));
+    }
+
+    return result;
+  };
+
+  if (needsBootstrap) {
+    return finishSync(await bootstrapGmailSync(integrationId, accessToken, config));
   }
 
   try {
-    return await deltaGmailSync(integrationId, accessToken, cursorBefore);
+    return finishSync(await deltaGmailSync(integrationId, accessToken, cursorBefore));
   } catch (error) {
     if (error instanceof GmailHistoryExpiredError) {
-      return bootstrapGmailSync(integrationId, accessToken, config);
+      return finishSync(await bootstrapGmailSync(integrationId, accessToken, config));
     }
     throw error;
   }
