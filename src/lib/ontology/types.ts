@@ -65,6 +65,17 @@ export const updateRowBodySchema = z.object({
   values: nonEmptyRowValuesSchema,
 });
 
+export const updateRowSchema = z.object({
+  entity: identifierSchema,
+  rowId: z.number().int().positive(),
+  values: nonEmptyRowValuesSchema,
+});
+
+export const deleteRowSchema = z.object({
+  entity: identifierSchema,
+  rowId: z.number().int().positive(),
+});
+
 export const listRowsOrderSchema = z.enum(["asc", "desc"]);
 
 export const listRowsSchema = z.object({
