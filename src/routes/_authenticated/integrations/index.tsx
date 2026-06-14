@@ -9,12 +9,11 @@ import { formatEntityDate } from "#/lib/entities/display.ts";
 import {
   createIntegration,
   deleteIntegration,
-  listIntegrationRuns,
   refreshIntegration,
 } from "#/lib/integrations/client.ts";
 import { loadIntegrationsPage } from "#/lib/integrations/explore.functions.ts";
 import { GMAIL_READONLY_SCOPE } from "#/lib/integrations/gmail/scopes.ts";
-import type { IntegrationStatus, IntegrationSyncRunRecord } from "#/lib/integrations/types.ts";
+import type { IntegrationStatus } from "#/lib/integrations/types.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -34,7 +33,6 @@ function IntegrationsPage() {
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [runs, setRuns] = useState<IntegrationSyncRunRecord[] | null>(null);
 
   const reload = async () => {
     await router.invalidate();
@@ -80,17 +78,9 @@ function IntegrationsPage() {
     });
   };
 
-  const handleLoadRuns = (id: number) => {
-    void runAction("load-runs", async () => {
-      const latestRuns = await listIntegrationRuns(id);
-      setRuns(latestRuns);
-    });
-  };
-
   const handleDelete = (id: number) => {
     void runAction("delete", async () => {
       await deleteIntegration(id);
-      setRuns(null);
       await reload();
     });
   };
@@ -178,7 +168,6 @@ function IntegrationsPage() {
                 <IntegrationActions
                   busyAction={busyAction}
                   onRefresh={() => handleRefresh(gmailIntegration.id)}
-                  onLoadRuns={() => handleLoadRuns(gmailIntegration.id)}
                   onDelete={() => handleDelete(gmailIntegration.id)}
                 />
               </StepItem>
@@ -212,24 +201,6 @@ function IntegrationsPage() {
 
                 {gmailIntegration.lastSyncError ? (
                   <p className="m-0 text-sm text-destructive">{gmailIntegration.lastSyncError}</p>
-                ) : null}
-
-                {runs && runs.length > 0 ? (
-                  <div className="space-y-2">
-                    <p className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Recent runs
-                    </p>
-                    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                      {runs
-                        .slice()
-                        .reverse()
-                        .map((run) => (
-                          <li key={run.id}>
-                            <SyncRunSummary run={run} compact />
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
                 ) : null}
 
                 <Link
@@ -281,16 +252,10 @@ function StepItem({ step, title, description, done, children }: StepItemProps) {
 type IntegrationActionsProps = {
   busyAction: string | null;
   onRefresh: () => void;
-  onLoadRuns: () => void;
   onDelete: () => void;
 };
 
-function IntegrationActions({
-  busyAction,
-  onRefresh,
-  onLoadRuns,
-  onDelete,
-}: IntegrationActionsProps) {
+function IntegrationActions({ busyAction, onRefresh, onDelete }: IntegrationActionsProps) {
   const isBusy = busyAction !== null;
 
   return (
@@ -298,10 +263,6 @@ function IntegrationActions({
       <Button type="button" onClick={onRefresh} disabled={isBusy} size="sm">
         <RefreshCw className="size-4" aria-hidden />
         {busyAction === "refresh" ? "Refreshing…" : "Refresh status"}
-      </Button>
-
-      <Button type="button" onClick={onLoadRuns} disabled={isBusy} size="sm" variant="outline">
-        {busyAction === "load-runs" ? "Loading…" : "Load sync history"}
       </Button>
 
       <Button type="button" onClick={onDelete} disabled={isBusy} size="sm" variant="destructive">
@@ -333,32 +294,6 @@ function MetaItem({ label, children }: { label: string; children: React.ReactNod
     <div>
       <dt className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
       <dd className="m-0 mt-1">{children}</dd>
-    </div>
-  );
-}
-
-function SyncRunSummary({
-  run,
-  compact = false,
-}: {
-  run: IntegrationSyncRunRecord;
-  compact?: boolean;
-}) {
-  const { stats } = run;
-
-  return (
-    <div className={compact ? "rounded-xl border border-border px-3 py-2" : "space-y-2"}>
-      <p className={`m-0 ${compact ? "text-xs" : "text-sm"} text-muted-foreground`}>
-        <span className="font-medium text-foreground">{run.status}</span>
-        {" · "}
-        {formatEntityDate(run.startedAt)}
-        {run.finishedAt ? ` → ${formatEntityDate(run.finishedAt)}` : ""}
-      </p>
-      <p className={`m-0 ${compact ? "text-xs" : "text-sm"} text-muted-foreground`}>
-        fetched {stats.fetched}, inserted {stats.inserted}, updated {stats.updated}
-        {stats.deleted ? `, deleted ${stats.deleted}` : ""}, skipped {stats.skipped}
-        {stats.errors ? `, errors ${stats.errors}` : ""}
-      </p>
     </div>
   );
 }
