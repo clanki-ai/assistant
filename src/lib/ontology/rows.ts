@@ -221,6 +221,37 @@ async function insertDefaultRowRecords(entityName: string, count: number): Promi
   return inserted;
 }
 
+async function getRowRecord(entityName: string, rowId: number): Promise<RowRecord | undefined> {
+  const db = getDb();
+  const rows = await db.all<RowRecord>(
+    sql`SELECT * FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} LIMIT 1`,
+  );
+  return rows.at(0);
+}
+
+async function assertNoInboundReferences(entityName: string, rowId: number) {
+  const links = await listLinks();
+  const inboundLinks = links.filter(
+    (link): link is typeof link & { source: string } =>
+      link.target === entityName && link.source !== null,
+  );
+
+  const db = getDb();
+  for (const link of inboundLinks) {
+    const references = await db.all<{ found: number }>(
+      sql`SELECT 1 as found FROM ${sql.raw(quoteIdentifier(link.source))} WHERE ${sql.raw(quoteIdentifier(link.columnName))} = ${rowId} LIMIT 1`,
+    );
+
+    if (references.at(0)) {
+      throw new OntologyError(
+        `Row with id ${rowId} is referenced by ${link.source}.${link.columnName}`,
+        "row_referenced",
+        409,
+      );
+    }
+  }
+}
+
 async function updateRowRecord(
   entityName: string,
   rowId: number,
@@ -382,6 +413,36 @@ export async function upsertRow(
   }
 
   return { row, created: true };
+}
+
+export async function deleteRow(entityName: string, rowId: number) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+  }
+
+  const row = await getRowRecord(entityName, rowId);
+  if (!row) {
+    throw new OntologyError(`Row with id ${rowId} not found`, "row_not_found", 404);
+  }
+
+  await assertNoInboundReferences(entityName, rowId);
+
+  const db = getDb();
+  await db
+    .delete(integrationExternalIds)
+    .where(
+      and(
+        eq(integrationExternalIds.entityName, entityName),
+        eq(integrationExternalIds.rowId, rowId),
+      ),
+    );
+
+  await db.run(
+    sql`DELETE FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId}`,
+  );
+
+  return row;
 }
 
 export async function deleteRowByExternalKey(

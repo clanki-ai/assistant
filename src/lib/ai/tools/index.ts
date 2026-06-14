@@ -1,11 +1,13 @@
 export {
   createEntityDef,
   createLinkDef,
+  deleteRowDef,
   insertRowsDef,
   listEntitiesDef,
   listLinksDef,
   listRowsDef,
   updateEntityDef,
+  updateRowDef,
   ontologyToolDefinitions,
 } from "./definitions.ts";
 export { createOntologyServerTools } from "./server.ts";
@@ -38,6 +40,8 @@ Read (use proactively — no approval needed):
 
 Write (no approval needed):
 - insert_rows — add one or more rows to an existing entity (up to 100)
+- update_row — update an existing row by id with partial column values
+- delete_row — delete an existing row by id (fails when other rows reference it)
 
 Write (requires user approval in the UI):
 - create_entity — register a new entity and create its table
@@ -50,7 +54,6 @@ Be honest about these limits — do not claim you did something you cannot:
 - No web search, browsing, or live internet access
 - No live Gmail API access from chat (only synced rows already in the knowledge base)
 - No sending email or triggering sync — the user manages integrations in the app UI
-- No updating or deleting existing rows (only insert_rows is available for data changes)
 - Cannot modify integration-managed schemas for email or person
 
 ### How to work
@@ -62,6 +65,8 @@ Be honest about these limits — do not claim you did something you cannot:
 - When creating entities, choose appropriate column types (text, integer, real, boolean).
 - When inserting rows, pass an array of row objects with values for required columns and valid foreign-key ids for link columns.
 - list_rows filters are exact equality only — no full-text or range queries.
+- When updating rows, pass only the columns to change; use list_rows first to find the row id.
+- When deleting rows, confirm the row id with list_rows; deletion fails if link columns still reference the row.
 - If a tool returns an error object, handle it quietly and try a sensible fix.
 
 ### What to show the user

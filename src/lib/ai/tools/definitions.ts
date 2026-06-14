@@ -3,19 +3,23 @@ import { toolDefinition } from "@tanstack/ai";
 import {
   createEntitySchema,
   createLinkSchema,
+  deleteRowSchema,
   insertRowsSchema,
   listRowsSchema,
   updateEntitySchema,
+  updateRowSchema,
 } from "#/lib/ontology/types.ts";
 
 import {
   createEntityOutputSchema,
   createLinkOutputSchema,
+  deleteRowOutputSchema,
   insertRowsOutputSchema,
   listEntitiesOutputSchema,
   listLinksOutputSchema,
   listRowsOutputSchema,
   updateEntityOutputSchema,
+  updateRowOutputSchema,
 } from "./schemas.ts";
 
 export const listEntitiesDef = toolDefinition({
@@ -74,6 +78,22 @@ export const listRowsDef = toolDefinition({
   outputSchema: listRowsOutputSchema,
 });
 
+export const updateRowDef = toolDefinition({
+  name: "update_row",
+  description:
+    "Update an existing row in an entity table by id. Provide only the columns to change; at least one value is required. Foreign-key link columns must reference existing target rows.",
+  inputSchema: updateRowSchema,
+  outputSchema: updateRowOutputSchema,
+});
+
+export const deleteRowDef = toolDefinition({
+  name: "delete_row",
+  description:
+    "Delete an existing row from an entity table by id. Fails if other rows still reference this row through link columns.",
+  inputSchema: deleteRowSchema,
+  outputSchema: deleteRowOutputSchema,
+});
+
 export const ontologyToolDefinitions = [
   listEntitiesDef,
   createEntityDef,
@@ -82,4 +102,6 @@ export const ontologyToolDefinitions = [
   createLinkDef,
   insertRowsDef,
   listRowsDef,
+  updateRowDef,
+  deleteRowDef,
 ] as const;

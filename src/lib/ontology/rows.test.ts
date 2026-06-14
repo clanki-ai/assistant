@@ -10,7 +10,14 @@ import {
   validateRowValue,
   type TableColumnInfo,
 } from "./row-validation.ts";
-import { insertRowsBodySchema, insertRowsSchema, MAX_INSERT_ROWS } from "./types.ts";
+import {
+  deleteRowSchema,
+  insertRowsBodySchema,
+  insertRowsSchema,
+  MAX_INSERT_ROWS,
+  updateRowBodySchema,
+  updateRowSchema,
+} from "./types.ts";
 
 const emailColumn: TableColumnInfo = {
   name: "email",
@@ -189,6 +196,49 @@ describe("insert row schemas", () => {
         rows: Array.from({ length: MAX_INSERT_ROWS + 1 }, () => ({ email: "a@b.com" })),
       }),
     ).toThrow(/Too big/);
+  });
+});
+
+describe("update row schemas", () => {
+  it("accepts partial values for tool and API payloads", () => {
+    expect(updateRowBodySchema.parse({ values: { email: "new@example.com" } })).toEqual({
+      values: { email: "new@example.com" },
+    });
+    expect(
+      updateRowSchema.parse({
+        entity: "people",
+        rowId: 1,
+        values: { email: "new@example.com" },
+      }),
+    ).toEqual({
+      entity: "people",
+      rowId: 1,
+      values: { email: "new@example.com" },
+    });
+  });
+
+  it("rejects empty updates and invalid row ids", () => {
+    expect(() => updateRowBodySchema.parse({ values: {} })).toThrow(/At least one value/);
+    expect(() =>
+      updateRowSchema.parse({
+        entity: "people",
+        rowId: 0,
+        values: { email: "new@example.com" },
+      }),
+    ).toThrow(/Too small/);
+  });
+});
+
+describe("delete row schema", () => {
+  it("accepts entity and row id", () => {
+    expect(deleteRowSchema.parse({ entity: "people", rowId: 42 })).toEqual({
+      entity: "people",
+      rowId: 42,
+    });
+  });
+
+  it("rejects invalid row ids", () => {
+    expect(() => deleteRowSchema.parse({ entity: "people", rowId: 0 })).toThrow(/Too small/);
   });
 });
 

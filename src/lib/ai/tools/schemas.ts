@@ -53,3 +53,7 @@ export const rowSchema = z.record(
 export const insertRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
 
 export const listRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
+
+export const updateRowOutputSchema = apiDataResponseSchema(rowSchema);
+
+export const deleteRowOutputSchema = apiDataResponseSchema(rowSchema);
