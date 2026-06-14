@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 
-import { ThemeMenuItems } from "#/components/ThemeToggle.tsx";
+import { ThemeMenuItems, useThemeMode } from "#/components/ThemeToggle.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { clearClientAuthHint } from "#/lib/hint-cookies.ts";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,9 +9,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -29,6 +27,7 @@ type UserMenuProps = {
 export default function UserMenu({ user: routeUser }: UserMenuProps) {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
+  const { mode, setMode } = useThemeMode();
   const user = session?.user ?? routeUser;
 
   if (!user) {
@@ -67,16 +66,12 @@ export default function UserMenu({ user: routeUser }: UserMenuProps) {
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="font-normal">
-            <div className="flex flex-col gap-0.5">
-              <p className="m-0 text-sm font-medium">{user.name || "Account"}</p>
-              <p className="m-0 truncate text-xs text-muted-foreground">{user.email}</p>
-            </div>
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
+        <div className="px-2 py-1.5">
+          <p className="m-0 text-sm font-medium">{user.name || "Account"}</p>
+          <p className="m-0 truncate text-xs text-muted-foreground">{user.email}</p>
+        </div>
         <DropdownMenuSeparator />
-        <ThemeMenuItems />
+        <ThemeMenuItems mode={mode} setMode={setMode} />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
