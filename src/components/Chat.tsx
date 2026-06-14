@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 const CHAT_ID = "ontology";
 const SCROLL_END_THRESHOLD = 80;
 
+const messageBubbleClassName = "max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed";
+
 const chatOptions = createChatClientOptions({
   id: CHAT_ID,
   connection: fetchServerSentEvents("/api/chat"),
@@ -25,6 +27,24 @@ const chatOptions = createChatClientOptions({
 
 function formatPayload(value: unknown) {
   return JSON.stringify(value, null, 2);
+}
+
+function messageHasVisibleContent(message: UIMessage) {
+  return message.parts.some((part) => {
+    if (part.type === "text") {
+      return part.content.trim().length > 0;
+    }
+
+    if (part.type === "tool-call") {
+      return part.state === "approval-requested" && part.approval != null;
+    }
+
+    return false;
+  });
+}
+
+function estimateMessageSize(message: UIMessage) {
+  return messageHasVisibleContent(message) ? 72 : 0;
 }
 
 type ChatMessageRowProps = {
@@ -43,12 +63,16 @@ function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
         }
 
         if (part.type === "text") {
+          if (!part.content.trim()) {
+            return null;
+          }
+
           const isUser = message.role === "user";
 
           return (
             <div
               key={index}
-              className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+              className={`${messageBubbleClassName} ${
                 isUser ? "bg-primary text-primary-foreground" : "text-foreground"
               }`}
             >
@@ -123,10 +147,15 @@ export default function Chat() {
 
   const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
 
+  const estimateSize = useCallback(
+    (index: number) => estimateMessageSize(messages[index]),
+    [messages],
+  );
+
   const virtualizer = useVirtualizer({
     count: messages.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 72,
+    estimateSize,
     getItemKey,
     anchorTo: "end",
     followOnAppend: true,
@@ -188,6 +217,18 @@ export default function Chat() {
                 {virtualItems.map((virtualItem) => {
                   const message = messages[virtualItem.index];
 
+                  if (!messageHasVisibleContent(message)) {
+                    return (
+                      <div
+                        key={virtualItem.key}
+                        ref={virtualizer.measureElement}
+                        data-index={virtualItem.index}
+                        className="absolute top-0 left-0 w-full"
+                        aria-hidden
+                      />
+                    );
+                  }
+
                   return (
                     <div
                       key={virtualItem.key}
@@ -207,7 +248,14 @@ export default function Chat() {
               </div>
             )}
 
-            {isLoading ? <p className="m-0 pt-2 text-sm text-muted-foreground">Thinking…</p> : null}
+            {isLoading ? (
+              <p
+                role="status"
+                className={`m-0 pt-2 text-muted-foreground ${messageBubbleClassName}`}
+              >
+                Thinking…
+              </p>
+            ) : null}
           </div>
         </div>
 
