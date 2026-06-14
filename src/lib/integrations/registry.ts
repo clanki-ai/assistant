@@ -1,6 +1,5 @@
 import type { IntegrationType, IntegrationTypeInfo } from "./types.ts";
 import { getIntegrationContract, listIntegrationContracts } from "./contracts/index.ts";
-import type { IntegrationContract } from "./contracts/types.ts";
 
 const integrationTypeInfo: Record<IntegrationType, Omit<IntegrationTypeInfo, "contractVersion">> = {
   gmail: {
@@ -36,12 +35,4 @@ export function getIntegrationTypeInfo(type: string): IntegrationTypeInfo | unde
     ...info,
     contractVersion: contract.version,
   };
-}
-
-export function requireIntegrationContract(type: string): IntegrationContract {
-  const contract = getIntegrationContract(type);
-  if (!contract) {
-    throw new Error(`Unknown integration type: ${type}`);
-  }
-  return contract;
 }

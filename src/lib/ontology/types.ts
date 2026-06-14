@@ -61,12 +61,6 @@ const nonEmptyRowValuesSchema = rowValuesSchema.refine(
   "At least one value is required",
 );
 
-export const updateRowSchema = z.object({
-  entity: identifierSchema,
-  id: z.number().int().positive(),
-  values: nonEmptyRowValuesSchema,
-});
-
 export const updateRowBodySchema = z.object({
   values: nonEmptyRowValuesSchema,
 });
@@ -92,9 +86,6 @@ export type EntityColumn = z.infer<typeof entityColumnSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
-export type InsertRowsInput = z.infer<typeof insertRowsSchema>;
-export type UpdateRowInput = z.infer<typeof updateRowSchema>;
-export type ListRowsInput = z.infer<typeof listRowsSchema>;
 export type ListRowsOptions = {
   sort?: string;
   order?: z.infer<typeof listRowsOrderSchema>;

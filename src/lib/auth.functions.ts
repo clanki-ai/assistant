@@ -23,17 +23,6 @@ export const getSession = createServerFn({ method: "GET" }).handler(async () => 
   return getAuth().api.getSession({ headers });
 });
 
-export const ensureSession = createServerFn({ method: "GET" }).handler(async () => {
-  const headers = getRequestHeaders();
-  const session = await getAuth().api.getSession({ headers });
-
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
-
-  return session;
-});
-
 export const resolveLoginGuard = createServerFn({ method: "GET" })
   .validator((data: LoginGuardInput) => data)
   .handler(async ({ data }): Promise<RouteGuardResult> => {
