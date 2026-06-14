@@ -1,4 +1,4 @@
-import type { IntegrationRecord, IntegrationSyncRunRecord } from "./types.ts";
+import type { IntegrationRecord } from "./types.ts";
 
 type ApiSuccess<T> = { data: T };
 type ApiFailure = { error: { code: string; message: string } };
@@ -47,10 +47,6 @@ export function refreshIntegration(id: number) {
   return apiRequest<IntegrationRecord>(`/api/integrations/${id}/refresh`, {
     method: "POST",
   });
-}
-
-export function listIntegrationRuns(id: number) {
-  return apiRequest<IntegrationSyncRunRecord[]>(`/api/integrations/${id}/runs`);
 }
 
 export function deleteIntegration(id: number) {
