@@ -116,7 +116,7 @@ const emptyStats = (): SyncStats => ({
 
 async function getLastSyncCursor(integrationId: number): Promise<string | null> {
   const db = getDb();
-  const [run] = await db
+  const runs = await db
     .select()
     .from(integrationSyncRuns)
     .where(
@@ -128,7 +128,7 @@ async function getLastSyncCursor(integrationId: number): Promise<string | null> 
     .orderBy(desc(integrationSyncRuns.finishedAt))
     .limit(1);
 
-  return run?.cursorAfter ?? null;
+  return runs.at(0)?.cursorAfter ?? null;
 }
 
 type GmailSyncConfig = {
@@ -285,7 +285,7 @@ export async function syncIntegration(
   const startedAt = new Date();
   const cursorBefore = await getLastSyncCursor(integrationId);
 
-  const [run] = await db
+  const startedRuns = await db
     .insert(integrationSyncRuns)
     .values({
       integrationId,
@@ -296,20 +296,18 @@ export async function syncIntegration(
     })
     .returning();
 
+  const run = startedRuns.at(0);
   if (!run) {
     throw new IntegrationError("Sync run could not be started", "internal_error", 500);
   }
 
   try {
-    const result =
-      integration.type === "gmail"
-        ? await syncGmailIntegration(integrationId, userId, cursorBefore)
-        : { stats: emptyStats(), cursorAfter: null };
+    const result = await syncGmailIntegration(integrationId, userId, cursorBefore);
 
     const finishedAt = new Date();
     const status = result.stats.errors > 0 ? "partial" : "success";
 
-    const [completed] = await db
+    const completedRuns = await db
       .update(integrationSyncRuns)
       .set({
         status,
@@ -329,6 +327,7 @@ export async function syncIntegration(
       })
       .where(eq(integrations.id, integrationId));
 
+    const completed = completedRuns.at(0);
     if (!completed) {
       throw new IntegrationError("Sync run could not be completed", "internal_error", 500);
     }

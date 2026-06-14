@@ -15,23 +15,27 @@ type GoogleAuthBindings = {
 
 type GoogleAccountRow = typeof account.$inferSelect;
 
+function readEnvVar(name: string): string | undefined {
+  return process.env[name];
+}
+
 function readGoogleOAuthConfig() {
   const bindings = env as typeof env & GoogleAuthBindings;
   return {
-    clientId: bindings.GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? "",
-    clientSecret: bindings.GOOGLE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET ?? "",
+    clientId: readEnvVar("GOOGLE_CLIENT_ID") ?? bindings.GOOGLE_CLIENT_ID,
+    clientSecret: readEnvVar("GOOGLE_CLIENT_SECRET") ?? bindings.GOOGLE_CLIENT_SECRET ?? "",
   };
 }
 
 export async function getUserGoogleAccount(userId: string): Promise<GoogleAccountRow | null> {
   const db = getDb();
-  const [row] = await db
+  const rows = await db
     .select()
     .from(account)
     .where(and(eq(account.userId, userId), eq(account.providerId, "google")))
     .limit(1);
 
-  return row ?? null;
+  return rows.at(0) ?? null;
 }
 
 export async function getConnectedGoogleAccount(userId: string): Promise<GoogleAccountRow | null> {
@@ -45,7 +49,7 @@ export async function getConnectedGoogleAccount(userId: string): Promise<GoogleA
 
 async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promise<string> {
   const { clientId, clientSecret } = readGoogleOAuthConfig();
-  if (!clientId || !clientSecret) {
+  if (clientSecret === "") {
     throw new IntegrationError(
       "Google OAuth is not configured on the server",
       "gmail_not_configured",

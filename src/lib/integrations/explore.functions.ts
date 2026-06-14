@@ -34,7 +34,7 @@ function serializeIntegration(integration: IntegrationRecord): IntegrationsPageI
 
 export const loadIntegrationsPage = createServerFn({ method: "GET" }).handler(async () => {
   const session = await getAuth().api.getSession({ headers: getRequestHeaders() });
-  const userId = session?.user?.id;
+  const userId = session?.user.id;
 
   if (!userId) {
     throw new Error("Unauthorized");

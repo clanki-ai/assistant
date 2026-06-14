@@ -14,15 +14,18 @@ type AuthBindings = {
   GOOGLE_CLIENT_SECRET?: string;
 };
 
+function readEnvVar(name: string): string | undefined {
+  return process.env[name];
+}
+
 function readAuthConfig() {
   const bindings = env as typeof env & AuthBindings;
-  const envUrl = bindings.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL;
 
   return {
-    secret: bindings.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET ?? "",
-    baseURL: getAuthBaseUrlFromEnv(envUrl),
-    googleClientId: bindings.GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? "",
-    googleClientSecret: bindings.GOOGLE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET ?? "",
+    secret: readEnvVar("BETTER_AUTH_SECRET") ?? bindings.BETTER_AUTH_SECRET ?? "",
+    baseURL: getAuthBaseUrlFromEnv(readEnvVar("BETTER_AUTH_URL") ?? bindings.BETTER_AUTH_URL),
+    googleClientId: readEnvVar("GOOGLE_CLIENT_ID") ?? bindings.GOOGLE_CLIENT_ID,
+    googleClientSecret: readEnvVar("GOOGLE_CLIENT_SECRET") ?? bindings.GOOGLE_CLIENT_SECRET ?? "",
   };
 }
 

@@ -34,7 +34,7 @@ export default function UserMenu() {
           aria-hidden
           className="flex size-8 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-xs font-semibold text-[var(--sea-ink)]"
         >
-          {session.user.name?.charAt(0)?.toUpperCase() ?? "?"}
+          {session.user.name.charAt(0).toUpperCase() || "?"}
         </span>
       )}
 

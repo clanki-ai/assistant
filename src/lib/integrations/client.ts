@@ -6,7 +6,7 @@ type ApiFailure = { error: { code: string; message: string } };
 async function readApiResponse<T>(response: Response): Promise<T> {
   const body = (await response.json()) as ApiSuccess<T> | ApiFailure;
 
-  if ("error" in body && body.error) {
+  if ("error" in body) {
     throw new Error(body.error.message);
   }
 
