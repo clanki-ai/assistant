@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   clientTools,
@@ -6,12 +6,21 @@ import {
   type ChatClientState,
   type UIMessage,
 } from "@tanstack/ai-client";
+import type { ContentPart } from "@tanstack/ai/client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
+import {
+  CHAT_IMAGE_ACCEPT,
+  ChatImageError,
+  imagePartToSrc,
+  isImagePart,
+  MAX_CHAT_IMAGES_PER_MESSAGE,
+  readImageFileAsContentPart,
+} from "#/lib/ai/chat-images.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -30,6 +39,12 @@ const chatOptions = createChatClientOptions({
   persistence: chatPersistence,
 });
 
+type PendingImageAttachment = {
+  id: string;
+  previewUrl: string;
+  part: ContentPart;
+};
+
 function formatPayload(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
@@ -38,6 +53,10 @@ function messageHasVisibleContent(message: UIMessage) {
   return message.parts.some((part) => {
     if (part.type === "text") {
       return part.content.trim().length > 0;
+    }
+
+    if (part.type === "image") {
+      return isImagePart(part);
     }
 
     if (part.type === "tool-call") {
@@ -49,7 +68,12 @@ function messageHasVisibleContent(message: UIMessage) {
 }
 
 function estimateMessageSize(message: UIMessage) {
-  return messageHasVisibleContent(message) ? 72 : 0;
+  if (!messageHasVisibleContent(message)) {
+    return 0;
+  }
+
+  const imageCount = message.parts.filter((part) => part.type === "image").length;
+  return 72 + imageCount * 220;
 }
 
 type ChatMessageRowProps = {
@@ -95,6 +119,25 @@ function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
               }`}
             >
               <MarkdownContent content={part.content} variant={isUser ? "user" : "assistant"} />
+            </div>
+          );
+        }
+
+        if (part.type === "image" && isImagePart(part)) {
+          const isUser = message.role === "user";
+
+          return (
+            <div
+              key={index}
+              className={`overflow-hidden rounded-2xl border ${
+                isUser ? "border-primary/20" : "border-border"
+              }`}
+            >
+              <img
+                src={imagePartToSrc(part)}
+                alt="Uploaded image"
+                className="max-h-80 max-w-full object-contain"
+              />
             </div>
           );
         }
@@ -157,13 +200,19 @@ function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
 
 export default function Chat() {
   const [input, setInput] = useState("");
+  const [pendingImages, setPendingImages] = useState<Array<PendingImageAttachment>>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [didInitialScroll, setDidInitialScroll] = useState(false);
   const parentRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingImagesRef = useRef(pendingImages);
+  pendingImagesRef.current = pendingImages;
 
   const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear } =
     useChat(chatOptions);
 
   const showThinkingPlaceholder = shouldShowThinkingPlaceholder(messages, status);
+  const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
 
   const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
 
@@ -187,6 +236,14 @@ export default function Chat() {
   const virtualItems = virtualizer.getVirtualItems();
   const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
 
+  useEffect(() => {
+    return () => {
+      for (const attachment of pendingImagesRef.current) {
+        URL.revokeObjectURL(attachment.previewUrl);
+      }
+    };
+  }, []);
+
   useLayoutEffect(() => {
     if (didInitialScroll || messages.length === 0) return;
 
@@ -194,13 +251,90 @@ export default function Chat() {
     setDidInitialScroll(true);
   }, [didInitialScroll, messages.length, virtualizer]);
 
+  const removePendingImage = (id: string) => {
+    setPendingImages((current) => {
+      const attachment = current.find((item) => item.id === id);
+      if (attachment) {
+        URL.revokeObjectURL(attachment.previewUrl);
+      }
+
+      return current.filter((item) => item.id !== id);
+    });
+  };
+
+  const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+
+    if (files.length === 0) {
+      return;
+    }
+
+    const availableSlots = MAX_CHAT_IMAGES_PER_MESSAGE - pendingImages.length;
+    if (availableSlots <= 0) {
+      setAttachmentError(`You can attach up to ${MAX_CHAT_IMAGES_PER_MESSAGE} images per message.`);
+      return;
+    }
+
+    const selectedFiles = files.slice(0, availableSlots);
+    if (files.length > availableSlots) {
+      setAttachmentError(`Only ${availableSlots} more image(s) can be added to this message.`);
+    } else {
+      setAttachmentError(null);
+    }
+
+    const nextAttachments: Array<PendingImageAttachment> = [];
+
+    for (const file of selectedFiles) {
+      try {
+        const part = await readImageFileAsContentPart(file);
+        if (part.type !== "image") {
+          continue;
+        }
+
+        nextAttachments.push({
+          id: crypto.randomUUID(),
+          previewUrl: URL.createObjectURL(file),
+          part,
+        });
+      } catch (attachmentReadError) {
+        setAttachmentError(
+          attachmentReadError instanceof ChatImageError
+            ? attachmentReadError.message
+            : "Could not read the selected image.",
+        );
+      }
+    }
+
+    if (nextAttachments.length > 0) {
+      setPendingImages((current) => [...current, ...nextAttachments]);
+    }
+  };
+
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const text = input.trim();
-    if (!text || isLoading) return;
+    if (!canSend) return;
 
-    void sendMessage(text);
+    const content: Array<ContentPart> = [];
+    if (text) {
+      content.push({ type: "text", content: text });
+    }
+    content.push(...pendingImages.map((attachment) => attachment.part));
+
+    if (content.length === 1 && content[0]?.type === "text") {
+      void sendMessage(text);
+    } else {
+      void sendMessage({ content });
+    }
+
+    for (const attachment of pendingImages) {
+      URL.revokeObjectURL(attachment.previewUrl);
+    }
+
     setInput("");
+    setPendingImages([]);
+    setAttachmentError(null);
   };
 
   return (
@@ -212,7 +346,7 @@ export default function Chat() {
           <div className="mx-auto max-w-2xl px-4 py-6">
             {messages.length === 0 ? (
               <p className="m-0 text-center text-sm text-muted-foreground">
-                Ask about the schema, or request new entities and links.
+                Ask about the schema, request new entities and links, or attach an image.
               </p>
             ) : (
               <div
@@ -291,34 +425,85 @@ export default function Chat() {
         onSubmit={handleSubmit}
         className="shrink-0 border-t border-border bg-background px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        <div className="mx-auto flex max-w-2xl items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={clear}
-            disabled={messages.length === 0 || isLoading}
-            aria-label="Clear conversation"
-            title="Clear conversation"
-          >
-            <Trash2 className="size-4" aria-hidden />
-          </Button>
-          <Input
-            type="text"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="Message ontology…"
-            disabled={isLoading}
-            className="flex-1"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            disabled={!input.trim() || isLoading}
-            aria-label="Send message"
-          >
-            <ArrowUp className="size-4" aria-hidden />
-          </Button>
+        <div className="mx-auto flex max-w-2xl flex-col gap-2">
+          {attachmentError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{attachmentError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {pendingImages.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {pendingImages.map((attachment) => (
+                <div
+                  key={attachment.id}
+                  className="relative overflow-hidden rounded-xl border border-border"
+                >
+                  <img
+                    src={attachment.previewUrl}
+                    alt="Pending upload"
+                    className="size-20 object-cover"
+                  />
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="secondary"
+                    className="absolute top-1 right-1"
+                    aria-label="Remove image"
+                    onClick={() => removePendingImage(attachment.id)}
+                  >
+                    <X className="size-3" aria-hidden />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={CHAT_IMAGE_ACCEPT}
+              multiple
+              className="sr-only"
+              onChange={(event) => {
+                void handleImageSelection(event);
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={clear}
+              disabled={messages.length === 0 || isLoading}
+              aria-label="Clear conversation"
+              title="Clear conversation"
+            >
+              <Trash2 className="size-4" aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={isLoading || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
+              aria-label="Attach image"
+              title="Attach image"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <ImagePlus className="size-4" aria-hidden />
+            </Button>
+            <Input
+              type="text"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Message ontology…"
+              disabled={isLoading}
+              className="flex-1"
+            />
+            <Button type="submit" size="icon" disabled={!canSend} aria-label="Send message">
+              <ArrowUp className="size-4" aria-hidden />
+            </Button>
+          </div>
         </div>
       </form>
     </div>
