@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getAuth } from "#/lib/auth.ts";
+import { handleAuthCorsPreflight, handleAuthRequest } from "#/lib/auth-cors.ts";
 
 export const Route = createFileRoute("/api/auth/$")({
   server: {
     handlers: {
-      GET: async ({ request }) => getAuth().handler(request),
-      POST: async ({ request }) => getAuth().handler(request),
+      GET: async ({ request }) => handleAuthRequest(request),
+      POST: async ({ request }) => handleAuthRequest(request),
+      OPTIONS: async ({ request }) =>
+        handleAuthCorsPreflight(request) ?? new Response(null, { status: 405 }),
     },
   },
 });
