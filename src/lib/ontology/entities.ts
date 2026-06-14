@@ -3,6 +3,8 @@ import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
+import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
+
 import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
 import { OntologyError } from "./errors.ts";
 import { getEntityColumns } from "./introspect.ts";
@@ -77,6 +79,14 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
   const existing = await getEntityByName(input.name);
   if (existing) {
     throw new OntologyError(`Entity "${input.name}" already exists`, "entity_exists", 409);
+  }
+
+  if (!options.managedBy && isIntegrationReservedEntityName(input.name)) {
+    throw new OntologyError(
+      `Entity "${input.name}" is reserved for integrations`,
+      "reserved_entity",
+      400,
+    );
   }
 
   const columnNames = new Set<string>();
