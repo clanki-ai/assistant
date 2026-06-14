@@ -30,9 +30,9 @@ export function isPreviewHostname(hostname: string) {
   return hostname.endsWith(PREVIEW_HOST_SUFFIX) && !isProductionHostname(hostname);
 }
 
-/** Rejects protocol-relative paths (e.g. `//evil.com`) that start with `/` but leave the origin. */
+/** Rejects protocol-relative paths (e.g. `//evil.com`) and API paths used as browser redirects. */
 export function isSafeRelativePath(path: string) {
-  return path.startsWith("/") && !path.startsWith("//");
+  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/api/");
 }
 
 export function isAllowedPostLoginRedirect(target: string) {

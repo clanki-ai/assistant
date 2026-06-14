@@ -48,11 +48,14 @@ describe("auth-config", () => {
     expect(isSafeRelativePath("//evil.com")).toBe(false);
     expect(isSafeRelativePath("/entities")).toBe(true);
     expect(isSafeRelativePath("/")).toBe(true);
+    expect(isSafeRelativePath("/api/entities")).toBe(false);
 
     expect(isAllowedPostLoginRedirect("//evil.com")).toBe(false);
     expect(isAllowedPostLoginRedirect("//evil.com/phish")).toBe(false);
+    expect(isAllowedPostLoginRedirect("/api/entities")).toBe(false);
 
     expect(resolveOAuthCallbackUrl("//evil.com", PRODUCTION_AUTH_URL)).toBe("/");
+    expect(resolveOAuthCallbackUrl("/api/chat", PRODUCTION_AUTH_URL)).toBe("/");
     expect(resolveOAuthCallbackUrl("/entities", PRODUCTION_AUTH_URL)).toBe("/entities");
   });
 });

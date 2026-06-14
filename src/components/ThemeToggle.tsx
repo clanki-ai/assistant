@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { writeClientThemeHint } from "#/lib/hint-cookies.ts";
+import type { ThemeMode } from "#/lib/ui-hints.ts";
 import { Button } from "@/components/ui/button";
-
-type ThemeMode = "light" | "dark" | "auto";
 
 function getInitialMode(): ThemeMode {
   if (typeof window === "undefined") {
@@ -61,6 +61,7 @@ export default function ThemeToggle() {
     setMode(nextMode);
     applyThemeMode(nextMode);
     window.localStorage.setItem("theme", nextMode);
+    writeClientThemeHint(nextMode);
   }
 
   const label =

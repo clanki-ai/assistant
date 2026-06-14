@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import GoogleSignInButton from "#/components/GoogleSignInButton.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
+import { isAllowedPostLoginRedirect } from "#/lib/auth-config.ts";
 import { resolveLoginGuard } from "#/lib/auth.functions.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -10,9 +11,12 @@ type LoginSearch = {
 };
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): LoginSearch => {
+    const redirect = typeof search.redirect === "string" ? search.redirect : undefined;
+    return {
+      redirect: redirect && isAllowedPostLoginRedirect(redirect) ? redirect : undefined,
+    };
+  },
   beforeLoad: async ({ search }) => {
     const guard = await resolveLoginGuard({ data: { redirect: search.redirect } });
 
