@@ -216,7 +216,7 @@ export async function listGmailIntegrationsNeedingWatchRenewal(
 export async function deleteIntegration(id: number, userId: string): Promise<IntegrationRecord> {
   const integration = await requireIntegration(id, userId);
 
-  if (integration.type === "gmail" && integration.status !== "disconnected") {
+  if (integration.status !== "disconnected") {
     await stopGmailWatch(id, userId);
   }
 

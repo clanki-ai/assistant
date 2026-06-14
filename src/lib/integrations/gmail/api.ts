@@ -125,12 +125,12 @@ export function collectGmailHistoryChanges(
 }
 
 async function gmailFetch<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set("Authorization", `Bearer ${accessToken}`);
+
   const response = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me${path}`, {
     ...init,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      ...init?.headers,
-    },
+    headers,
   });
 
   if (!response.ok) {

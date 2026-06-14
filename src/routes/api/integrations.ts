@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/integrations")({
 
           let integration = await createIntegration(userId, parsed.data);
 
-          if (integration.type === "gmail" && integration.status === "connected") {
+          if (integration.status === "connected") {
             try {
               await setupGmailWatch(integration.id, userId);
             } catch (error) {
