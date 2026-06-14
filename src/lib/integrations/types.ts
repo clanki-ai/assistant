@@ -38,6 +38,8 @@ export type IntegrationRecord = {
   contractVersion: number;
   lastSyncAt: Date | null;
   lastSyncError: string | null;
+  gmailAddress: string | null;
+  watchExpiration: Date | null;
   createdAt: Date;
 };
 

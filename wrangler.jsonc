@@ -21,6 +21,6 @@
     "GOOGLE_CLIENT_ID": "718140508526-lphuhive4he0o51c7ojpolio8k2gm5ea.apps.googleusercontent.com",
   },
   "triggers": {
-    "crons": ["*/5 * * * *"],
+    "crons": ["0 6 * * *"],
   },
 }
