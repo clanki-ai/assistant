@@ -1,9 +1,24 @@
 import { z } from "zod";
 
+import type { GmailMessagePart } from "./body.ts";
+
 export const gmailMessageHeaderSchema = z.object({
   name: z.string(),
   value: z.string(),
 });
+
+export const gmailMessageBodySchema = z.object({
+  data: z.string().optional(),
+  size: z.number().optional(),
+});
+
+export const gmailMessagePartSchema: z.ZodType<GmailMessagePart> = z.lazy(() =>
+  z.object({
+    mimeType: z.string().optional(),
+    body: gmailMessageBodySchema.optional(),
+    parts: z.array(gmailMessagePartSchema).optional(),
+  }),
+);
 
 export const gmailMessageSchema = z.object({
   id: z.string(),
@@ -12,7 +27,10 @@ export const gmailMessageSchema = z.object({
   internalDate: z.string().optional(),
   payload: z
     .object({
+      mimeType: z.string().optional(),
       headers: z.array(gmailMessageHeaderSchema).optional(),
+      body: gmailMessageBodySchema.optional(),
+      parts: z.array(gmailMessagePartSchema).optional(),
     })
     .optional(),
 });

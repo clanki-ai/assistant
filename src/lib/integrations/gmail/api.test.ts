@@ -53,10 +53,12 @@ describe("mapGmailMessageToEmailRow", () => {
       snippet: "Hello",
       internalDate: "1710000000000",
       payload: {
+        mimeType: "text/plain",
         headers: [
           { name: "Subject", value: "Test" },
           { name: "From", value: "Ada <ada@example.com>" },
         ],
+        body: { data: btoa("Full email body") },
       },
     });
 
@@ -64,6 +66,8 @@ describe("mapGmailMessageToEmailRow", () => {
     expect(mapped.values.subject).toBe("Test");
     expect(mapped.values.sender_email).toBe("ada@example.com");
     expect(mapped.values.snippet).toBe("Hello");
+    expect(mapped.values.body_text).toBe("Full email body");
+    expect(mapped.values.body_html).toBeNull();
     expect(mapped.values.received_at).toBe(1710000000000);
   });
 });

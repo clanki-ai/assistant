@@ -40,6 +40,10 @@ export function getRowPrimaryLabel(
   return `#${row.id}`;
 }
 
+export function getEntityListColumns(columns: EntityColumn[]) {
+  return columns.filter((column) => column.name !== "body_text" && column.name !== "body_html");
+}
+
 export function formatEntityDate(date: Date | string) {
   const value = typeof date === "string" ? new Date(date) : date;
 

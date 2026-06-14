@@ -1,5 +1,6 @@
 import { parseUnknown } from "#/lib/zod/json.ts";
 
+import { extractGmailMessageBodies } from "./body.ts";
 import {
   gmailHistoryListResponseSchema,
   gmailListResponseSchema,
@@ -60,6 +61,7 @@ export function parseSenderEmail(fromHeader: string | undefined): string | null 
 
 export function mapGmailMessageToEmailRow(message: GmailMessage) {
   const senderEmail = parseSenderEmail(getHeader(message, "From"));
+  const { bodyText, bodyHtml } = extractGmailMessageBodies(message.payload);
 
   return {
     externalId: message.id,
@@ -67,6 +69,8 @@ export function mapGmailMessageToEmailRow(message: GmailMessage) {
       subject: getHeader(message, "Subject") ?? "(no subject)",
       sender_email: senderEmail ?? "unknown@invalid",
       snippet: message.snippet ?? null,
+      body_text: bodyText,
+      body_html: bodyHtml,
       received_at: message.internalDate ? Number.parseInt(message.internalDate, 10) : Date.now(),
     },
     senderEmail,
@@ -125,7 +129,7 @@ export async function getGmailMessage(
   messageId: string,
 ): Promise<GmailMessage | null> {
   const response = await fetch(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${messageId}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${messageId}?format=full`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     },
