@@ -34,8 +34,13 @@ export function isPreviewHostname(hostname: string) {
   return hostname.endsWith(PREVIEW_HOST_SUFFIX) && !isProductionHostname(hostname);
 }
 
+/** Rejects protocol-relative paths (e.g. `//evil.com`) that start with `/` but leave the origin. */
+export function isSafeRelativePath(path: string) {
+  return path.startsWith("/") && !path.startsWith("//");
+}
+
 export function isAllowedPostLoginRedirect(target: string) {
-  if (target.startsWith("/")) {
+  if (isSafeRelativePath(target)) {
     return true;
   }
 
@@ -56,7 +61,7 @@ export function resolveOAuthCallbackUrl(redirectTo?: string, authBaseUrl = getCl
     return "/";
   }
 
-  if (redirectTo.startsWith("/")) {
+  if (isSafeRelativePath(redirectTo)) {
     return redirectTo;
   }
 

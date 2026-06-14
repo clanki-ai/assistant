@@ -5,6 +5,7 @@ import {
   getClientAuthBaseUrl,
   isAllowedPostLoginRedirect,
   isPreviewHostname,
+  isSafeRelativePath,
   resolveOAuthCallbackUrl,
 } from "#/lib/auth-config.ts";
 
@@ -44,5 +45,17 @@ describe("auth-config", () => {
     ).toBe(false);
     expect(isAllowedPostLoginRedirect(`${PRODUCTION_AUTH_URL}/`)).toBe(true);
     expect(isAllowedPostLoginRedirect("/entities")).toBe(true);
+  });
+
+  it("rejects protocol-relative redirect paths", () => {
+    expect(isSafeRelativePath("//evil.com")).toBe(false);
+    expect(isSafeRelativePath("/entities")).toBe(true);
+    expect(isSafeRelativePath("/")).toBe(true);
+
+    expect(isAllowedPostLoginRedirect("//evil.com")).toBe(false);
+    expect(isAllowedPostLoginRedirect("//evil.com/phish")).toBe(false);
+
+    expect(resolveOAuthCallbackUrl("//evil.com", PRODUCTION_AUTH_URL)).toBe("/");
+    expect(resolveOAuthCallbackUrl("/entities", PRODUCTION_AUTH_URL)).toBe("/entities");
   });
 });
