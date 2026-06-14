@@ -16,6 +16,10 @@ export function sqlType(type: ColumnType): string {
       return "REAL";
     case "boolean":
       return "INTEGER";
+    default: {
+      const exhaustive: never = type;
+      throw new Error(`Unsupported column type: ${String(exhaustive)}`);
+    }
   }
 }
 

@@ -27,8 +27,10 @@ export function isTransientSyncFailure(error: unknown): boolean {
   if (error instanceof Error) {
     const statusMatch = error.message.match(/status (\d+)/);
     if (statusMatch) {
-      const status = Number.parseInt(statusMatch[1]!, 10);
-      return status >= 500 || status === 429;
+      const status = Number.parseInt(statusMatch[1], 10);
+      if (!Number.isNaN(status)) {
+        return status >= 500 || status === 429;
+      }
     }
   }
 

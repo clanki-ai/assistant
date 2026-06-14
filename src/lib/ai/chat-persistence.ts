@@ -1,14 +1,19 @@
 import type { ChatClientPersistence, UIMessage } from "@tanstack/ai-client";
 
+import { storedUiMessagesSchema, type StoredUiMessage } from "#/lib/ai/chat-schemas.ts";
+import { parseUnknownOrNull } from "#/lib/zod/json.ts";
+
 const STORAGE_PREFIX = "ontology-chat:";
 
 function storageKey(id: string) {
   return `${STORAGE_PREFIX}${id}`;
 }
 
-function reviveMessages(stored: Array<UIMessage>): Array<UIMessage> {
+function reviveMessages(stored: Array<StoredUiMessage>): Array<UIMessage> {
   return stored.map((message) => ({
-    ...message,
+    id: message.id,
+    role: message.role,
+    parts: message.parts,
     createdAt:
       typeof message.createdAt === "string" ? new Date(message.createdAt) : message.createdAt,
   }));
@@ -22,7 +27,12 @@ export const chatPersistence: ChatClientPersistence = {
     if (!raw) return null;
 
     try {
-      return reviveMessages(JSON.parse(raw) as Array<UIMessage>);
+      const parsed: unknown = JSON.parse(raw);
+      const messages = parseUnknownOrNull(storedUiMessagesSchema, parsed);
+      if (!messages) {
+        return null;
+      }
+      return reviveMessages(messages);
     } catch {
       return null;
     }

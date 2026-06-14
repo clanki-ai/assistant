@@ -163,7 +163,7 @@ async function insertRowRecords(entityName: string, rows: RowRecord[]): Promise<
     return [await insertRowRecord(entityName, rows[0])];
   }
 
-  const columnNames = [...new Set(rows.flatMap((row) => Object.keys(row)))].sort();
+  const columnNames = [...new Set(rows.flatMap((row) => Object.keys(row)))].toSorted();
 
   if (columnNames.length === 0) {
     return insertDefaultRowRecords(entityName, rows.length);
@@ -333,6 +333,14 @@ async function findExternalRowId(externalKey: UpsertExternalKey): Promise<number
   return records.at(0)?.rowId ?? null;
 }
 
+function requireRowId(row: RowRecord): number {
+  const { id } = row;
+  if (typeof id !== "number") {
+    throw new OntologyError("Row id must be a number", "internal_error", 500);
+  }
+  return id;
+}
+
 async function saveExternalRowId(
   externalKey: UpsertExternalKey,
   entityName: string,
@@ -368,7 +376,7 @@ export async function upsertRow(
   }
 
   if (externalKey) {
-    await saveExternalRowId(externalKey, entityName, row.id as number);
+    await saveExternalRowId(externalKey, entityName, requireRowId(row));
   }
 
   return { row, created: true };

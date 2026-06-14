@@ -1,16 +1,13 @@
+import { parseUnknownOrNull } from "#/lib/zod/json.ts";
+
+import { gmailPushPayloadSchema, pubSubPushBodySchema, type PubSubPushBody } from "./schemas.ts";
+
 export type GmailPushNotification = {
   emailAddress: string;
   historyId: string;
 };
 
-export type PubSubPushBody = {
-  message?: {
-    data?: string;
-    messageId?: string;
-    publishTime?: string;
-  };
-  subscription?: string;
-};
+export type { PubSubPushBody } from "./schemas.ts";
 
 export function decodeGmailPushNotification(body: PubSubPushBody): GmailPushNotification | null {
   const encoded = body.message?.data;
@@ -20,20 +17,21 @@ export function decodeGmailPushNotification(body: PubSubPushBody): GmailPushNoti
 
   try {
     const decoded = atob(encoded.replace(/-/g, "+").replace(/_/g, "/"));
-    const payload = JSON.parse(decoded) as {
-      emailAddress?: string;
-      historyId?: string | number;
-    };
-
-    if (!payload.emailAddress || payload.historyId === undefined) {
+    const payload: unknown = JSON.parse(decoded);
+    const parsed = parseUnknownOrNull(gmailPushPayloadSchema, payload);
+    if (!parsed) {
       return null;
     }
 
     return {
-      emailAddress: payload.emailAddress.trim().toLowerCase(),
-      historyId: String(payload.historyId),
+      emailAddress: parsed.emailAddress.trim().toLowerCase(),
+      historyId: String(parsed.historyId),
     };
   } catch {
     return null;
   }
+}
+
+export function parsePubSubPushBody(value: unknown): PubSubPushBody | null {
+  return parseUnknownOrNull(pubSubPushBodySchema, value);
 }

@@ -9,15 +9,24 @@ import { stopGmailWatch } from "./gmail/watch.ts";
 import { getIntegrationTypeInfo, requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
 import { parseJsonRecord, stringifyJson } from "./serialize.ts";
-import type { CreateIntegrationInput, IntegrationRecord, IntegrationStatus } from "./types.ts";
+import {
+  integrationStatusSchema,
+  integrationTypeSchema,
+  type CreateIntegrationInput,
+  type IntegrationRecord,
+  type IntegrationStatus,
+} from "./types.ts";
 
 function toIntegrationRecord(row: typeof integrations.$inferSelect): IntegrationRecord {
+  const type = integrationTypeSchema.parse(row.type);
+  const status = integrationStatusSchema.parse(row.status);
+
   return {
     id: row.id,
     userId: row.userId,
-    type: row.type as IntegrationRecord["type"],
+    type,
     displayName: row.displayName,
-    status: row.status as IntegrationRecord["status"],
+    status,
     config: parseJsonRecord(row.config),
     credentialRef: row.credentialRef,
     contractVersion: row.contractVersion,

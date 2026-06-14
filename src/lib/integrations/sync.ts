@@ -21,7 +21,7 @@ import {
 } from "./integrations.ts";
 import { parseJsonRecord, stringifyJson } from "./serialize.ts";
 import type { IntegrationSyncRunRecord, SyncStats } from "./types.ts";
-import { syncStatsSchema } from "./types.ts";
+import { syncRunStatusSchema, syncStatsSchema } from "./types.ts";
 
 async function hasRunningSyncRun(integrationId: number): Promise<boolean> {
   const db = getDb();
@@ -72,10 +72,11 @@ export async function handleGmailPushNotification(notification: {
 
 function toSyncRunRecord(row: typeof integrationSyncRuns.$inferSelect): IntegrationSyncRunRecord {
   const stats = syncStatsSchema.safeParse(parseJsonRecord(row.stats));
+  const status = syncRunStatusSchema.parse(row.status);
   return {
     id: row.id,
     integrationId: row.integrationId,
-    status: row.status as IntegrationSyncRunRecord["status"],
+    status,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     stats: stats.success

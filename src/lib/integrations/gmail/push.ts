@@ -31,3 +31,4 @@ export function verifyGmailPushToken(request: Request): boolean {
 
 export type { GmailPushNotification, PubSubPushBody } from "./push-message.ts";
 export { decodeGmailPushNotification } from "./push-message.ts";
+export { parsePubSubPushBody } from "./push-message.ts";

@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import {
   decodeGmailPushNotification,
+  parsePubSubPushBody,
   verifyGmailPushToken,
-  type PubSubPushBody,
 } from "#/lib/integrations/gmail/push.ts";
 import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
 
@@ -15,14 +15,19 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
           return new Response("Unauthorized", { status: 401 });
         }
 
-        let body: PubSubPushBody;
+        let body: unknown;
         try {
-          body = (await request.json()) as PubSubPushBody;
+          body = await request.json();
         } catch {
           return new Response("Invalid JSON", { status: 400 });
         }
 
-        const notification = decodeGmailPushNotification(body);
+        const pushBody = parsePubSubPushBody(body);
+        if (!pushBody) {
+          return new Response("Invalid push payload", { status: 400 });
+        }
+
+        const notification = decodeGmailPushNotification(pushBody);
         if (!notification) {
           return new Response("Invalid push payload", { status: 400 });
         }

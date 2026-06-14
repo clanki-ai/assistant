@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import ThemeToggle from "#/components/ThemeToggle.tsx";
 import UserMenu from "#/components/UserMenu.tsx";
+import { routeAuthContextSchema, type RouteAuthUser } from "#/lib/auth/schemas.ts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -63,12 +64,14 @@ function NavLinks({
   );
 }
 
+function readRouteAuthUser(context: unknown): RouteAuthUser | undefined {
+  const result = routeAuthContextSchema.safeParse(context);
+  return result.success ? result.data.user : undefined;
+}
+
 export default function AppHeader({ backTo, nav = APP_NAV, actions }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const authContext = useRouteContext({ strict: false }) as
-    | { user?: { name: string; email: string; image?: string | null } }
-    | undefined;
-  const routeUser = authContext?.user;
+  const routeUser = readRouteAuthUser(useRouteContext({ strict: false }));
 
   return (
     <header className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm">

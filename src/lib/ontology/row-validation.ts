@@ -50,6 +50,14 @@ export function validateRowValue(column: TableColumnInfo, value: unknown): strin
         return value;
       }
       throw new OntologyError(`Column "${column.name}" must be a number`, "invalid_value", 400);
+    default: {
+      const exhaustive: never = kind;
+      throw new OntologyError(
+        `Unsupported column type "${String(exhaustive)}"`,
+        "invalid_value",
+        400,
+      );
+    }
   }
 }
 
