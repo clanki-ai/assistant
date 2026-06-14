@@ -38,17 +38,53 @@ type AuthenticatedGuardInput = {
   locationHref: string;
 };
 
+type AuthenticatedSession = {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image?: string | null;
+  };
+  session: {
+    id: string;
+    userId: string;
+    expiresAt: Date;
+  };
+};
+
+type EnsureAuthenticatedResult =
+  | { action: "redirect"; href: string }
+  | {
+      action: "continue";
+      user: AuthenticatedSession["user"];
+      session: AuthenticatedSession["session"];
+    };
+
+async function resolveAuthenticatedSession(
+  locationHref: string,
+): Promise<EnsureAuthenticatedResult> {
+  const request = getRequest();
+  const session = await getAuth().api.getSession({ headers: getRequestHeaders() });
+
+  if (!session) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("redirect", locationHref);
+    return { action: "redirect", href: loginUrl.toString() };
+  }
+
+  return { action: "continue", user: session.user, session: session.session };
+}
+
+export const ensureAuthenticated = createServerFn({ method: "GET" })
+  .validator((data: AuthenticatedGuardInput) => data)
+  .handler(async ({ data }) => resolveAuthenticatedSession(data.locationHref));
+
 export const resolveAuthenticatedGuard = createServerFn({ method: "GET" })
   .validator((data: AuthenticatedGuardInput) => data)
   .handler(async ({ data }): Promise<RouteGuardResult> => {
-    const request = getRequest();
-    const session = await getAuth().api.getSession({ headers: getRequestHeaders() });
-
-    if (!session) {
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("redirect", data.locationHref);
-      return { action: "redirect", href: loginUrl.toString() };
+    const result = await resolveAuthenticatedSession(data.locationHref);
+    if (result.action === "redirect") {
+      return result;
     }
-
     return { action: "continue" };
   });

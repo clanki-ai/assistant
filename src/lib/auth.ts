@@ -29,7 +29,7 @@ function readAuthConfig() {
   };
 }
 
-export function getAuth() {
+function createAuthInstance() {
   const config = readAuthConfig();
 
   return betterAuth({
@@ -56,4 +56,11 @@ export function getAuth() {
     },
     plugins: [tanstackStartCookies()],
   });
+}
+
+let authInstance: ReturnType<typeof createAuthInstance> | undefined;
+
+export function getAuth() {
+  authInstance ??= createAuthInstance();
+  return authInstance;
 }

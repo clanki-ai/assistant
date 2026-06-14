@@ -2,21 +2,15 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 
 import { getEntityWithColumns, listEntities } from "#/lib/ontology/entities.ts";
-import { listLinks } from "#/lib/ontology/links.ts";
+import {
+  getLinkCountsByEntity,
+  listLinksForEntity,
+  listOutgoingLinksForEntity,
+} from "#/lib/ontology/links.ts";
 import { listRows } from "#/lib/ontology/rows.ts";
 
 export const loadEntitiesIndex = createServerFn({ method: "GET" }).handler(async () => {
-  const [entities, links] = await Promise.all([listEntities(), listLinks()]);
-
-  const linkCountByEntity: Record<string, number> = {};
-  for (const link of links) {
-    if (link.source) {
-      linkCountByEntity[link.source] = (linkCountByEntity[link.source] ?? 0) + 1;
-    }
-    if (link.target) {
-      linkCountByEntity[link.target] = (linkCountByEntity[link.target] ?? 0) + 1;
-    }
-  }
+  const [entities, linkCountByEntity] = await Promise.all([listEntities(), getLinkCountsByEntity()]);
 
   return { entities, linkCountByEntity };
 });
@@ -29,14 +23,10 @@ export const loadEntityDetail = createServerFn({ method: "GET" })
       throw notFound();
     }
 
-    const [rows, links] = await Promise.all([
+    const [rows, entityLinks] = await Promise.all([
       listRows(data.entity, { sort: "id", order: "desc", limit: 100 }),
-      listLinks(),
+      listLinksForEntity(data.entity),
     ]);
-
-    const entityLinks = links.filter(
-      (link) => link.source === data.entity || link.target === data.entity,
-    );
 
     return { entity, rows, entityLinks };
   });
@@ -54,17 +44,15 @@ export const loadEntityRow = createServerFn({ method: "GET" })
       throw notFound();
     }
 
-    const [rows, links] = await Promise.all([
+    const [rows, outgoingLinks] = await Promise.all([
       listRows(data.entity, { filters: { id: rowId }, limit: 1 }),
-      listLinks(),
+      listOutgoingLinksForEntity(data.entity),
     ]);
 
     const row = rows.at(0);
     if (!row) {
       throw notFound();
     }
-
-    const outgoingLinks = links.filter((link) => link.source === data.entity);
 
     return { entity, row, outgoingLinks };
   });

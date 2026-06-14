@@ -1,5 +1,4 @@
-import { eq } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { eq, inArray, or, sql } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
@@ -9,12 +8,40 @@ import { OntologyError } from "./errors.ts";
 import { getEntityByName } from "./entities.ts";
 import type { CreateLinkInput } from "./types.ts";
 
-export async function listLinks() {
+type ResolvedLink = {
+  id: number;
+  source: string | null;
+  target: string | null;
+  linkName: string;
+  columnName: string;
+  createdAt: Date;
+};
+
+async function resolveLinks(
+  links: Array<{
+    id: number;
+    sourceEntityId: number;
+    targetEntityId: number;
+    linkName: string;
+    columnName: string;
+    createdAt: Date;
+  }>,
+): Promise<ResolvedLink[]> {
+  if (links.length === 0) {
+    return [];
+  }
+
   const db = getDb();
+  const entityIds = new Set<number>();
+  for (const link of links) {
+    entityIds.add(link.sourceEntityId);
+    entityIds.add(link.targetEntityId);
+  }
 
-  const links = await db.select().from(ontologyLinks);
-
-  const entities = await db.select().from(ontologyEntities);
+  const entities = await db
+    .select()
+    .from(ontologyEntities)
+    .where(inArray(ontologyEntities.id, [...entityIds]));
   const entityById = new Map(entities.map((entity) => [entity.id, entity.name]));
 
   return links.map((link) => ({
@@ -25,6 +52,76 @@ export async function listLinks() {
     columnName: link.columnName,
     createdAt: link.createdAt,
   }));
+}
+
+export async function listLinks() {
+  const db = getDb();
+  const links = await db.select().from(ontologyLinks);
+  return resolveLinks(links);
+}
+
+export async function listLinksForEntity(entityName: string) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    return [];
+  }
+
+  const db = getDb();
+  const links = await db
+    .select()
+    .from(ontologyLinks)
+    .where(
+      or(
+        eq(ontologyLinks.sourceEntityId, entity.id),
+        eq(ontologyLinks.targetEntityId, entity.id),
+      ),
+    );
+
+  return resolveLinks(links);
+}
+
+export async function listOutgoingLinksForEntity(entityName: string) {
+  const entity = await getEntityByName(entityName);
+  if (!entity) {
+    return [];
+  }
+
+  const db = getDb();
+  const links = await db
+    .select()
+    .from(ontologyLinks)
+    .where(eq(ontologyLinks.sourceEntityId, entity.id));
+
+  return resolveLinks(links);
+}
+
+export async function getLinkCountsByEntity() {
+  const db = getDb();
+  const [links, entities] = await Promise.all([
+    db
+      .select({
+        sourceEntityId: ontologyLinks.sourceEntityId,
+        targetEntityId: ontologyLinks.targetEntityId,
+      })
+      .from(ontologyLinks),
+    db.select({ id: ontologyEntities.id, name: ontologyEntities.name }).from(ontologyEntities),
+  ]);
+
+  const entityById = new Map(entities.map((entity) => [entity.id, entity.name]));
+  const linkCountByEntity: Record<string, number> = {};
+
+  for (const link of links) {
+    const source = entityById.get(link.sourceEntityId);
+    const target = entityById.get(link.targetEntityId);
+    if (source) {
+      linkCountByEntity[source] = (linkCountByEntity[source] ?? 0) + 1;
+    }
+    if (target) {
+      linkCountByEntity[target] = (linkCountByEntity[target] ?? 0) + 1;
+    }
+  }
+
+  return linkCountByEntity;
 }
 
 export async function createLink(input: CreateLinkInput) {

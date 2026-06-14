@@ -26,6 +26,7 @@ describe("PUBLIC_SERVER_FN_NAMES", () => {
     expect(PUBLIC_SERVER_FN_NAMES.has("getSession")).toBe(true);
     expect(PUBLIC_SERVER_FN_NAMES.has("resolveLoginGuard")).toBe(true);
     expect(PUBLIC_SERVER_FN_NAMES.has("resolveAuthenticatedGuard")).toBe(true);
+    expect(PUBLIC_SERVER_FN_NAMES.has("ensureAuthenticated")).toBe(true);
     expect(PUBLIC_SERVER_FN_NAMES.has("loadEntitiesIndex")).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ export const PUBLIC_SERVER_FN_NAMES = new Set([
   "getSession",
   "resolveLoginGuard",
   "resolveAuthenticatedGuard",
+  "ensureAuthenticated",
 ]);
 
 export function isProtectedApiPath(pathname: string): boolean {
