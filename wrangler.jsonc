@@ -24,4 +24,10 @@
   "triggers": {
     "crons": ["0 6 * * *"],
   },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "invocation_logs": true,
+    },
+  },
 }
