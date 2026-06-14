@@ -2,11 +2,9 @@ import { Link, useRouteContext } from "@tanstack/react-router";
 import { ChevronLeft, Menu } from "lucide-react";
 import { useState } from "react";
 
-import ThemeToggle from "#/components/ThemeToggle.tsx";
 import UserMenu from "#/components/UserMenu.tsx";
 import { routeAuthContextSchema, type RouteAuthUser } from "#/lib/auth/schemas.ts";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -89,12 +87,12 @@ export default function AppHeader({ backTo, nav = APP_NAV, actions }: AppHeaderP
       <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex">
         <NavLinks nav={nav} />
         {actions}
-        <ThemeToggle />
         <UserMenu user={routeUser} />
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
         {actions}
+        <UserMenu user={routeUser} />
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger render={<Button variant="ghost" size="icon" aria-label="Open menu" />}>
             <Menu className="size-5" aria-hidden />
@@ -103,15 +101,8 @@ export default function AppHeader({ backTo, nav = APP_NAV, actions }: AppHeaderP
             <SheetHeader>
               <SheetTitle>Menu</SheetTitle>
             </SheetHeader>
-            <div className="flex flex-col gap-4 px-4 pb-6">
+            <div className="px-4 pb-6">
               <NavLinks nav={nav} stacked onNavigate={() => setMenuOpen(false)} />
-              <Separator />
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-muted-foreground">Theme</span>
-                <ThemeToggle />
-              </div>
-              <Separator />
-              <UserMenu showSignOutLabel user={routeUser} />
             </div>
           </SheetContent>
         </Sheet>

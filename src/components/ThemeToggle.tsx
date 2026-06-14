@@ -1,8 +1,17 @@
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { writeClientThemeHint } from "#/lib/hint-cookies.ts";
 import type { ThemeMode } from "#/lib/ui-hints.ts";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 function getInitialMode(): ThemeMode {
   if (typeof window === "undefined") {
@@ -33,12 +42,12 @@ function applyThemeMode(mode: ThemeMode) {
   document.documentElement.style.colorScheme = resolved;
 }
 
-export default function ThemeToggle() {
-  const [mode, setMode] = useState<ThemeMode>("auto");
+export function useThemeMode() {
+  const [mode, setModeState] = useState<ThemeMode>("auto");
 
   useEffect(() => {
     const initialMode = getInitialMode();
-    setMode(initialMode);
+    setModeState(initialMode);
     applyThemeMode(initialMode);
   }, []);
 
@@ -56,32 +65,58 @@ export default function ThemeToggle() {
     };
   }, [mode]);
 
-  function toggleMode() {
-    const nextMode: ThemeMode = mode === "light" ? "dark" : mode === "dark" ? "auto" : "light";
-    setMode(nextMode);
+  function setMode(nextMode: ThemeMode) {
+    setModeState(nextMode);
     applyThemeMode(nextMode);
     window.localStorage.setItem("theme", nextMode);
     writeClientThemeHint(nextMode);
   }
 
-  const label =
-    mode === "auto"
-      ? "Theme mode: auto (system). Click to switch to light mode."
-      : `Theme mode: ${mode}. Click to switch mode.`;
+  return { mode, setMode };
+}
 
-  const display = mode === "auto" ? "Auto" : mode === "dark" ? "Dark" : "Light";
+export function ThemeMenuItems() {
+  const { mode, setMode } = useThemeMode();
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      onClick={toggleMode}
-      aria-label={label}
-      title={label}
-      className="text-xs"
-    >
-      {display}
-    </Button>
+    <>
+      <DropdownMenuLabel>Theme</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
+        <DropdownMenuRadioItem value="light">
+          <Sun aria-hidden />
+          Light
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="dark">
+          <Moon aria-hidden />
+          Dark
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="auto">
+          <Monitor aria-hidden />
+          System
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+    </>
+  );
+}
+
+function themeModeLabel(mode: ThemeMode) {
+  return mode === "auto" ? "System" : mode === "dark" ? "Dark" : "Light";
+}
+
+export default function ThemeToggle() {
+  const { mode } = useThemeMode();
+  const label = `Theme: ${themeModeLabel(mode)}. Open theme menu.`;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button type="button" variant="ghost" size="sm" aria-label={label} title={label} />}
+      >
+        {themeModeLabel(mode)}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        <ThemeMenuItems />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
