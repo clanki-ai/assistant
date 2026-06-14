@@ -22,7 +22,6 @@ export const APP_NAV: AppNavItem[] = [
 ];
 
 type AppHeaderProps = {
-  title: string;
   backTo?: {
     to: string;
     params?: Record<string, string>;
@@ -64,7 +63,7 @@ function NavLinks({
   );
 }
 
-export default function AppHeader({ title, backTo, nav = APP_NAV, actions }: AppHeaderProps) {
+export default function AppHeader({ backTo, nav = APP_NAV, actions }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -78,22 +77,16 @@ export default function AppHeader({ title, backTo, nav = APP_NAV, actions }: App
         >
           <ChevronLeft className="size-5" aria-hidden />
         </Link>
-      ) : (
-        <span className="size-8 shrink-0 md:hidden" aria-hidden />
-      )}
+      ) : null}
 
-      <div className="min-w-0 flex-1">
-        <p className="m-0 truncate text-sm font-semibold tracking-tight">{title}</p>
-      </div>
-
-      <div className="hidden shrink-0 items-center gap-1 md:flex">
+      <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex">
         <NavLinks nav={nav} />
         {actions}
         <ThemeToggle />
         <UserMenu />
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 md:hidden">
+      <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
         {actions}
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger render={<Button variant="ghost" size="icon" aria-label="Open menu" />}>

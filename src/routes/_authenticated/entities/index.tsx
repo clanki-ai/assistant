@@ -18,7 +18,7 @@ function EntitiesIndexPage() {
   const { entities, linkCountByEntity } = Route.useLoaderData();
 
   return (
-    <ExploreShell title="Entities">
+    <ExploreShell>
       <div className="space-y-5">
         <div className="space-y-2">
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Entities</h1>

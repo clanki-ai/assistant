@@ -17,7 +17,6 @@ function EntityRowPage() {
 
   return (
     <ExploreShell
-      title={`${entity.name} #${row.id}`}
       backTo={{
         to: "/entities/$entity",
         params: { entity: entity.name },
