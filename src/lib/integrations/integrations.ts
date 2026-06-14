@@ -5,6 +5,7 @@ import { integrations } from "#/db/schema.ts";
 
 import { IntegrationError } from "./errors.ts";
 import { getConnectedGoogleAccount } from "./gmail/credentials.ts";
+import { stopGmailWatch } from "./gmail/watch.ts";
 import { getIntegrationTypeInfo, requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
 import { parseJsonRecord, stringifyJson } from "./serialize.ts";
@@ -22,6 +23,8 @@ function toIntegrationRecord(row: typeof integrations.$inferSelect): Integration
     contractVersion: row.contractVersion,
     lastSyncAt: row.lastSyncAt,
     lastSyncError: row.lastSyncError,
+    gmailAddress: row.gmailAddress,
+    watchExpiration: row.watchExpiration,
     createdAt: row.createdAt,
   };
 }
@@ -174,8 +177,49 @@ export async function listSchedulableIntegrations(): Promise<IntegrationRecord[]
   return rows.map(toIntegrationRecord);
 }
 
+export async function findGmailIntegrationByAddress(
+  gmailAddress: string,
+): Promise<IntegrationRecord | null> {
+  const db = getDb();
+  const normalized = gmailAddress.trim().toLowerCase();
+  const rows = await db
+    .select()
+    .from(integrations)
+    .where(and(eq(integrations.type, "gmail"), eq(integrations.gmailAddress, normalized)))
+    .limit(1);
+
+  const row = rows.at(0);
+  return row ? toIntegrationRecord(row) : null;
+}
+
+export async function listGmailIntegrationsNeedingWatchRenewal(
+  renewBefore: Date,
+): Promise<IntegrationRecord[]> {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(integrations)
+    .where(
+      and(eq(integrations.type, "gmail"), inArray(integrations.status, ["connected", "error"])),
+    )
+    .orderBy(asc(integrations.createdAt));
+
+  return rows
+    .map(toIntegrationRecord)
+    .filter(
+      (integration) =>
+        !integration.watchExpiration ||
+        integration.watchExpiration.getTime() <= renewBefore.getTime(),
+    );
+}
+
 export async function deleteIntegration(id: number, userId: string): Promise<IntegrationRecord> {
   const integration = await requireIntegration(id, userId);
+
+  if (integration.type === "gmail" && integration.status !== "disconnected") {
+    await stopGmailWatch(id, userId);
+  }
+
   const db = getDb();
 
   await db

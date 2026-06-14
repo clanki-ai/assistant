@@ -101,8 +101,8 @@ function IntegrationsPage() {
         <div className="space-y-2">
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Integrations</h1>
           <p className="m-0 text-sm text-muted-foreground">
-            Connect Gmail and keep email rows up to date in the background. Sync runs automatically
-            every few minutes.
+            Connect Gmail and keep email rows up to date via Gmail push notifications. New mail
+            triggers a background sync instead of polling on a fixed schedule.
           </p>
         </div>
 
@@ -172,7 +172,7 @@ function IntegrationsPage() {
               <StepItem
                 step={3}
                 title="Explore"
-                description="Gmail syncs automatically in the background. Open the email entity to inspect rows."
+                description="Gmail syncs when new mail arrives. Open the email entity to inspect rows."
                 done={Boolean(gmailIntegration.lastSyncAt)}
               >
                 <IntegrationActions
@@ -200,7 +200,12 @@ function IntegrationsPage() {
                   <MetaItem label="Last sync">
                     {gmailIntegration.lastSyncAt
                       ? formatEntityDate(gmailIntegration.lastSyncAt)
-                      : "Waiting for first background sync"}
+                      : "Waiting for first sync"}
+                  </MetaItem>
+                  <MetaItem label="Push watch">
+                    {gmailIntegration.watchExpiration
+                      ? `Active until ${formatEntityDate(gmailIntegration.watchExpiration)}`
+                      : "Not active"}
                   </MetaItem>
                   <MetaItem label="Contract version">{gmailIntegration.contractVersion}</MetaItem>
                 </dl>

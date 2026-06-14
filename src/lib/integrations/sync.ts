@@ -15,7 +15,7 @@ import {
 } from "./gmail/api.ts";
 import { getGoogleAccessToken } from "./gmail/credentials.ts";
 import {
-  listSchedulableIntegrations,
+  findGmailIntegrationByAddress,
   refreshIntegrationStatus,
   requireIntegration,
 } from "./integrations.ts";
@@ -39,38 +39,36 @@ async function hasRunningSyncRun(integrationId: number): Promise<boolean> {
   return Boolean(run);
 }
 
-export type ScheduledSyncSummary = {
-  synced: number;
-  skipped: number;
-  failed: number;
+export type PushSyncSummary = {
+  status: "synced" | "skipped" | "ignored" | "failed";
+  integrationId?: number;
 };
 
-export async function runDueIntegrationSyncs(): Promise<ScheduledSyncSummary> {
-  const due = await listSchedulableIntegrations();
-  const summary: ScheduledSyncSummary = { synced: 0, skipped: 0, failed: 0 };
-
-  for (const integration of due) {
-    if (await hasRunningSyncRun(integration.id)) {
-      summary.skipped += 1;
-      continue;
-    }
-
-    try {
-      const refreshed = await refreshIntegrationStatus(integration.id, integration.userId);
-      if (refreshed.status === "disconnected") {
-        summary.skipped += 1;
-        continue;
-      }
-
-      await syncIntegration(integration.id, integration.userId, { scheduled: true });
-      summary.synced += 1;
-    } catch (error) {
-      console.error(`Scheduled sync failed for integration ${integration.id}:`, error);
-      summary.failed += 1;
-    }
+export async function handleGmailPushNotification(notification: {
+  emailAddress: string;
+  historyId: string;
+}): Promise<PushSyncSummary> {
+  const integration = await findGmailIntegrationByAddress(notification.emailAddress);
+  if (!integration) {
+    return { status: "ignored" };
   }
 
-  return summary;
+  if (await hasRunningSyncRun(integration.id)) {
+    return { status: "skipped", integrationId: integration.id };
+  }
+
+  try {
+    const refreshed = await refreshIntegrationStatus(integration.id, integration.userId);
+    if (refreshed.status === "disconnected") {
+      return { status: "skipped", integrationId: integration.id };
+    }
+
+    await syncIntegration(integration.id, integration.userId, { push: true });
+    return { status: "synced", integrationId: integration.id };
+  } catch (error) {
+    console.error(`Push sync failed for integration ${integration.id}:`, error);
+    return { status: "failed", integrationId: integration.id };
+  }
 }
 
 function toSyncRunRecord(row: typeof integrationSyncRuns.$inferSelect): IntegrationSyncRunRecord {
@@ -269,7 +267,7 @@ async function syncGmailIntegration(
 export async function syncIntegration(
   integrationId: number,
   userId: string,
-  options: { scheduled?: boolean } = {},
+  options: { scheduled?: boolean; push?: boolean } = {},
 ): Promise<IntegrationSyncRunRecord> {
   const integration = await refreshIntegrationStatus(integrationId, userId);
 
@@ -346,9 +344,10 @@ export async function syncIntegration(
       })
       .where(eq(integrationSyncRuns.id, run.id));
 
-    const keepScheduledRetry = options.scheduled === true && isTransientSyncFailure(error);
+    const keepBackgroundRetry =
+      (options.scheduled === true || options.push === true) && isTransientSyncFailure(error);
 
-    if (keepScheduledRetry) {
+    if (keepBackgroundRetry) {
       await db
         .update(integrations)
         .set({

@@ -50,6 +50,11 @@ export type GmailHistoryChanges = {
   latestHistoryId: string;
 };
 
+export type GmailWatchResponse = {
+  historyId: string;
+  expiration: string;
+};
+
 export class GmailHistoryExpiredError extends Error {
   constructor() {
     super("Gmail history cursor expired");
@@ -119,9 +124,13 @@ export function collectGmailHistoryChanges(
   };
 }
 
-async function gmailFetch<T>(accessToken: string, path: string): Promise<T> {
+async function gmailFetch<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me${path}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    ...init,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...init?.headers,
+    },
   });
 
   if (!response.ok) {
@@ -270,4 +279,26 @@ export async function listGmailMessages(
   }
 
   return collected;
+}
+
+export async function watchGmailMailbox(
+  accessToken: string,
+  topicName: string,
+): Promise<GmailWatchResponse> {
+  return gmailFetch<GmailWatchResponse>(accessToken, "/watch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topicName }),
+  });
+}
+
+export async function stopGmailMailboxWatch(accessToken: string): Promise<void> {
+  const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/stop", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`Gmail stop watch failed with status ${response.status}`);
+  }
 }

@@ -50,11 +50,16 @@ export const integrations = sqliteTable(
     contractVersion: int("contract_version").notNull(),
     lastSyncAt: int("last_sync_at", { mode: "timestamp" }),
     lastSyncError: text("last_sync_error"),
+    gmailAddress: text("gmail_address"),
+    watchExpiration: int("watch_expiration", { mode: "timestamp" }),
     createdAt: int("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (table) => [uniqueIndex("integrations_user_type_unique").on(table.userId, table.type)],
+  (table) => [
+    uniqueIndex("integrations_user_type_unique").on(table.userId, table.type),
+    uniqueIndex("integrations_gmail_address_unique").on(table.gmailAddress),
+  ],
 );
 
 export const integrationSyncRuns = sqliteTable("integration_sync_runs", {
