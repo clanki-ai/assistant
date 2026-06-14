@@ -48,6 +48,12 @@ export function getAuth() {
         accessType: "offline",
       },
     },
+    advanced: {
+      crossSubDomainCookies: {
+        enabled: true,
+        domain: "ruud-andriessen.workers.dev",
+      },
+    },
     plugins: [tanstackStartCookies()],
   });
 }

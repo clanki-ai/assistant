@@ -49,7 +49,8 @@ export function isAllowedPostLoginRedirect(target: string) {
     return (
       url.origin === PRODUCTION_AUTH_URL ||
       url.origin === LOCAL_AUTH_URL ||
-      isLocalHostname(url.hostname)
+      isLocalHostname(url.hostname) ||
+      isPreviewHostname(url.hostname)
     );
   } catch {
     return false;
@@ -65,14 +66,19 @@ export function resolveOAuthCallbackUrl(redirectTo?: string, authBaseUrl = getCl
     return redirectTo;
   }
 
+  if (!isAllowedPostLoginRedirect(redirectTo)) {
+    return "/";
+  }
+
   try {
     const url = new URL(redirectTo, authBaseUrl);
     if (url.origin === authBaseUrl) {
       return `${url.pathname}${url.search}${url.hash}`;
     }
+
+    // OAuth completes on the production auth origin; send users back to preview hosts.
+    return redirectTo;
   } catch {
     return "/";
   }
-
-  return "/";
 }

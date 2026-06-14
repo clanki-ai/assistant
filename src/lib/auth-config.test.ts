@@ -25,13 +25,10 @@ describe("auth-config", () => {
     expect(isPreviewHostname("localhost")).toBe(false);
   });
 
-  it("keeps OAuth callbacks on the auth origin", () => {
-    expect(
-      resolveOAuthCallbackUrl(
-        "https://cursor-foo-ontology.ruud-andriessen.workers.dev/entities",
-        PRODUCTION_AUTH_URL,
-      ),
-    ).toBe("/");
+  it("returns preview URLs for OAuth callbacks when allowed", () => {
+    const previewUrl = "https://cursor-foo-ontology.ruud-andriessen.workers.dev/entities";
+
+    expect(resolveOAuthCallbackUrl(previewUrl, PRODUCTION_AUTH_URL)).toBe(previewUrl);
 
     expect(resolveOAuthCallbackUrl("/entities", PRODUCTION_AUTH_URL)).toBe("/entities");
     expect(resolveOAuthCallbackUrl(`${PRODUCTION_AUTH_URL}/entities`, PRODUCTION_AUTH_URL)).toBe(
@@ -39,10 +36,10 @@ describe("auth-config", () => {
     );
   });
 
-  it("blocks post-login redirects to preview hosts", () => {
+  it("allows post-login redirects to preview hosts", () => {
     expect(
       isAllowedPostLoginRedirect("https://cursor-foo-ontology.ruud-andriessen.workers.dev/"),
-    ).toBe(false);
+    ).toBe(true);
     expect(isAllowedPostLoginRedirect(`${PRODUCTION_AUTH_URL}/`)).toBe(true);
     expect(isAllowedPostLoginRedirect("/entities")).toBe(true);
   });
