@@ -187,28 +187,35 @@ If formatting or lint auto-fixes change files, stage those changes and include t
 
 ### Commit hygiene
 
-Keep branch history **clean and linear**. Prefer amending and squashing over stacking extra commits.
+Keep branch history **clean and linear**. **Do not** keep stacking new commits — rewrite history as part of every commit/push cycle, not only right before opening a PR.
 
-- **Amend** when fixing the latest commit (typos, lint, small follow-ups): `git commit --amend`
-- **Combine** related work into one logical commit instead of many small ones (`fix tests`, `address review`, `wip`)
-- Before opening or updating a PR, rewrite the branch so each commit is intentional and reviewable
+Before you run `git commit`, decide where the change belongs:
+
+- **Amend** when it extends or fixes work you just committed (typos, lint, tests, review follow-ups): `git commit --amend` (use `--no-edit` when the message still fits)
+- **New commit** only when the change is a distinct, reviewable unit of work (a separate feature, refactor, or fix that stands on its own)
+- **Squash / rebase** when the branch has accumulated fixup or WIP commits — fold them **before every push**, not deferred to PR time
+
+**Avoid** leaving commits like `fix tests`, `address review`, `wip`, or `lint` on the branch. Either amend them into the commit they fix or squash them with `git rebase -i --autosquash` before pushing.
+
+After rewriting history on a pushed branch, update the remote with `git push --force-with-lease`.
 
 ### Fixup / rebase workflow
 
-Use fixup commits during development, then squash them before push:
+Use fixup commits while iterating on an earlier commit, then **always** fold them before you push:
 
 ```bash
 # while iterating on an earlier commit:
 git add <files>
 git commit --fixup=<commit-hash-or-ref>
 
-# before push, fold fixups into their targets:
+# before every push (not only before opening a PR):
 git rebase -i --autosquash origin/main
 # or, on a feature branch:
 git rebase -i --autosquash main
+git push --force-with-lease
 ```
 
-After rewriting history on a pushed branch, update the remote with `git push --force-with-lease`.
+Treat history cleanup as part of the commit step: if `git log` shows fixup/WIP commits or multiple tiny commits for one change, rebase before pushing.
 
 ### Conventional commits
 
