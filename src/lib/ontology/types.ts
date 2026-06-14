@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
+
 import { IDENTIFIER_REGEX } from "./ddl.ts";
 
 const identifierSchema = z
@@ -18,7 +20,10 @@ export const entityColumnSchema = z.object({
 });
 
 export const createEntitySchema = z.object({
-  name: identifierSchema,
+  name: identifierSchema.refine(
+    (name) => !isIntegrationReservedEntityName(name),
+    "Entity name is reserved for integrations",
+  ),
   columns: z.array(entityColumnSchema).default([]),
 });
 

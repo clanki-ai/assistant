@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { updateEntitySchema } from "./types.ts";
+import { createEntitySchema, updateEntitySchema } from "./types.ts";
+
+describe("createEntitySchema", () => {
+  it("rejects integration-reserved entity names", () => {
+    const result = createEntitySchema.safeParse({
+      name: "email",
+      columns: [],
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("Entity name is reserved for integrations");
+  });
+
+  it("accepts non-reserved entity names", () => {
+    const result = createEntitySchema.safeParse({
+      name: "company",
+      columns: [{ name: "name", type: "text" }],
+    });
+
+    expect(result.success).toBe(true);
+  });
+});
 
 describe("updateEntitySchema", () => {
   it("accepts valid addColumns payloads", () => {
