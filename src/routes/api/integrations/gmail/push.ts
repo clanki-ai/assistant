@@ -27,14 +27,24 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
           return new Response("Invalid push payload", { status: 400 });
         }
 
-        const result = await handleGmailPushNotification(notification);
-        console.info("Gmail push handled", {
-          emailAddress: notification.emailAddress,
-          historyId: notification.historyId,
-          result,
-        });
+        try {
+          const result = await handleGmailPushNotification(notification);
+          console.info("Gmail push handled", {
+            emailAddress: notification.emailAddress,
+            historyId: notification.historyId,
+            result,
+          });
 
-        return new Response(null, { status: 204 });
+          return new Response(null, { status: 204 });
+        } catch (error) {
+          console.error("Gmail push sync failed", {
+            emailAddress: notification.emailAddress,
+            historyId: notification.historyId,
+            error,
+          });
+
+          return new Response("Sync failed", { status: 500 });
+        }
       },
     },
   },
