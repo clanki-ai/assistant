@@ -6,6 +6,7 @@ import { getDb } from "#/db/index.ts";
 
 import { IntegrationError } from "../errors.ts";
 import { accountHasGmailScope } from "./scopes.ts";
+import { integrationErrorFromGoogleTokenRefresh } from "./token-refresh.ts";
 
 type GoogleAuthBindings = {
   GOOGLE_CLIENT_ID?: string;
@@ -72,11 +73,14 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
   });
 
   if (!response.ok) {
-    throw new IntegrationError(
-      "Failed to refresh Google access token",
-      "gmail_token_refresh_failed",
-      502,
-    );
+    let payload = {};
+    try {
+      payload = await response.json();
+    } catch {
+      // Google may return a non-JSON error body.
+    }
+
+    throw integrationErrorFromGoogleTokenRefresh(response.status, payload);
   }
 
   const payload: { access_token?: string; expires_in?: number } = await response.json();
