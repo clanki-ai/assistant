@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatCellValue } from "#/lib/entities/display.ts";
 import { loadEntityRow } from "#/lib/entities/explore.functions.ts";
 import { Card, CardContent } from "@/components/ui/card";
@@ -41,9 +42,9 @@ function EntityRowPage() {
                 <div key={column.name}>
                   {index > 0 ? <Separator /> : null}
                   <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <ColumnTypeIcon type={column.type} />
                       <p className="m-0 text-sm font-medium">{column.name}</p>
-                      <p className="m-0 text-xs text-muted-foreground">{column.type}</p>
                     </div>
 
                     <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">
