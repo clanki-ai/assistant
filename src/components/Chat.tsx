@@ -1,6 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { clientTools, createChatClientOptions, type UIMessage } from "@tanstack/ai-client";
+import {
+  clientTools,
+  createChatClientOptions,
+  type ChatClientState,
+  type UIMessage,
+} from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 
@@ -51,6 +56,19 @@ type ChatMessageRowProps = {
   message: UIMessage;
   onToolApproval: (args: { id: string; approved: boolean }) => void;
 };
+
+function shouldShowThinkingPlaceholder(messages: UIMessage[], status: ChatClientState) {
+  if (status === "submitted") {
+    return true;
+  }
+
+  if (status !== "streaming") {
+    return false;
+  }
+
+  const lastMessage = messages.at(-1);
+  return lastMessage?.role === "assistant" && !messageHasVisibleContent(lastMessage);
+}
 
 function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
   return (
@@ -142,8 +160,10 @@ export default function Chat() {
   const [didInitialScroll, setDidInitialScroll] = useState(false);
   const parentRef = useRef<HTMLDivElement>(null);
 
-  const { messages, sendMessage, isLoading, error, addToolApprovalResponse, clear } =
+  const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear } =
     useChat(chatOptions);
+
+  const showThinkingPlaceholder = shouldShowThinkingPlaceholder(messages, status);
 
   const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
 
@@ -248,7 +268,7 @@ export default function Chat() {
               </div>
             )}
 
-            {isLoading ? (
+            {showThinkingPlaceholder ? (
               <p
                 role="status"
                 className={`m-0 pt-2 text-muted-foreground ${messageBubbleClassName}`}
