@@ -59,7 +59,7 @@ export const loadEntityRow = createServerFn({ method: "GET" })
       listLinks(),
     ]);
 
-    const row = rows[0];
+    const row = rows.at(0);
     if (!row) {
       throw notFound();
     }

@@ -24,8 +24,8 @@ export const Route = createFileRoute("/_authenticated/integrations/")({
 function IntegrationsPage() {
   const router = useRouter();
   const { integrations, types, gmailAuth } = Route.useLoaderData();
-  const gmailIntegration = integrations.find((integration) => integration.type === "gmail");
-  const gmailType = types.find((type) => type.type === "gmail");
+  const gmailIntegration = integrations.at(0);
+  const gmailType = types.at(0);
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

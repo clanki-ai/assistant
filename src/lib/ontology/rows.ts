@@ -108,15 +108,15 @@ async function assertForeignKeyTargetsExist(
 
   for (const foreignKey of foreignKeys) {
     const value = values[foreignKey.columnName];
-    if (value === undefined || value === null) {
+    if (value === null) {
       continue;
     }
 
-    const [target] = await db.all<{ found: number }>(
+    const targets = await db.all<{ found: number }>(
       sql`SELECT 1 as found FROM ${sql.raw(quoteIdentifier(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,
     );
 
-    if (!target) {
+    if (!targets.at(0)) {
       throw new OntologyError(
         `Referenced ${foreignKey.targetEntity} id ${value} does not exist for column "${foreignKey.columnName}"`,
         "foreign_key_not_found",
@@ -131,17 +131,25 @@ async function insertRowRecord(entityName: string, values: RowRecord): Promise<R
   const columns = Object.keys(values);
 
   if (columns.length === 0) {
-    const [row] = await db.all<RowRecord>(
+    const rows = await db.all<RowRecord>(
       sql.raw(`INSERT INTO ${quoteIdentifier(entityName)} DEFAULT VALUES RETURNING *`),
     );
+    const row = rows.at(0);
+    if (!row) {
+      throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+    }
     return row;
   }
 
   const columnSql = columns.map(quoteIdentifier).join(", ");
   const valueFragments = columns.map((column) => sql`${values[column]}`);
-  const [row] = await db.all<RowRecord>(
+  const rows = await db.all<RowRecord>(
     sql`INSERT INTO ${sql.raw(quoteIdentifier(entityName))} (${sql.raw(columnSql)}) VALUES (${sql.join(valueFragments, sql`, `)}) RETURNING *`,
   );
+  const row = rows.at(0);
+  if (!row) {
+    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+  }
 
   return row;
 }
@@ -152,11 +160,7 @@ async function insertRowRecords(entityName: string, rows: RowRecord[]): Promise<
   }
 
   if (rows.length === 1) {
-    const row = await insertRowRecord(entityName, rows[0]);
-    if (!row) {
-      throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
-    }
-    return [row];
+    return [await insertRowRecord(entityName, rows[0])];
   }
 
   const columnNames = [...new Set(rows.flatMap((row) => Object.keys(row)))].sort();
@@ -226,11 +230,11 @@ async function updateRowRecord(
     (column) => sql`${sql.raw(quoteIdentifier(column))} = ${values[column]}`,
   );
 
-  const [row] = await db.all<RowRecord>(
+  const rows = await db.all<RowRecord>(
     sql`UPDATE ${sql.raw(quoteIdentifier(entityName))} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
   );
 
-  return row;
+  return rows.at(0);
 }
 
 async function listRowRecords(
@@ -314,7 +318,7 @@ export async function updateRow(entityName: string, rowId: number, values: RowVa
 
 async function findExternalRowId(externalKey: UpsertExternalKey): Promise<number | null> {
   const db = getDb();
-  const [record] = await db
+  const records = await db
     .select()
     .from(integrationExternalIds)
     .where(
@@ -326,7 +330,7 @@ async function findExternalRowId(externalKey: UpsertExternalKey): Promise<number
     )
     .limit(1);
 
-  return record?.rowId ?? null;
+  return records.at(0)?.rowId ?? null;
 }
 
 async function saveExternalRowId(
@@ -357,7 +361,8 @@ export async function upsertRow(
     }
   }
 
-  const [row] = await insertRows(entityName, [values]);
+  const rows = await insertRows(entityName, [values]);
+  const row = rows.at(0);
   if (!row) {
     throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
   }

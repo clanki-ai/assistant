@@ -166,7 +166,7 @@ export async function listGmailHistoryChanges(
   let pageToken: string | undefined;
   let latestHistoryId = startHistoryId;
 
-  while (true) {
+  do {
     const params = new URLSearchParams({
       startHistoryId,
       historyTypes: "messageAdded",
@@ -209,10 +209,7 @@ export async function listGmailHistoryChanges(
     }
 
     pageToken = payload.nextPageToken;
-    if (!pageToken) {
-      break;
-    }
-  }
+  } while (pageToken);
 
   return {
     addedMessageIds: [...added],

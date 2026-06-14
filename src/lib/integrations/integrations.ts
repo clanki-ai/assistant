@@ -3,10 +3,9 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
 
-import { getIntegrationContract } from "./contracts/index.ts";
 import { IntegrationError } from "./errors.ts";
 import { getConnectedGoogleAccount } from "./gmail/credentials.ts";
-import { getIntegrationTypeInfo } from "./registry.ts";
+import { getIntegrationTypeInfo, requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
 import { parseJsonRecord, stringifyJson } from "./serialize.ts";
 import type { CreateIntegrationInput, IntegrationRecord, IntegrationStatus } from "./types.ts";
@@ -45,14 +44,10 @@ export async function refreshIntegrationStatus(
 ): Promise<IntegrationRecord> {
   const integration = await requireIntegration(integrationId, userId);
 
-  if (integration.type !== "gmail") {
-    return integration;
-  }
-
   const connection = await resolveGmailConnection(userId);
   const db = getDb();
 
-  const [row] = await db
+  const rows = await db
     .update(integrations)
     .set({
       status: connection.status,
@@ -62,6 +57,7 @@ export async function refreshIntegrationStatus(
     .where(and(eq(integrations.id, integrationId), eq(integrations.userId, userId)))
     .returning();
 
+  const row = rows.at(0);
   if (!row) {
     throw new IntegrationError(
       `Integration ${integrationId} not found`,
@@ -89,12 +85,13 @@ export async function getIntegrationById(
   userId: string,
 ): Promise<IntegrationRecord | null> {
   const db = getDb();
-  const [row] = await db
+  const rows = await db
     .select()
     .from(integrations)
     .where(and(eq(integrations.id, id), eq(integrations.userId, userId)))
     .limit(1);
 
+  const row = rows.at(0);
   return row ? toIntegrationRecord(row) : null;
 }
 
@@ -119,22 +116,16 @@ export async function createIntegration(
     );
   }
 
-  const contract = getIntegrationContract(input.type);
-  if (!contract) {
-    throw new IntegrationError(
-      `Unknown integration type "${input.type}"`,
-      "unknown_integration_type",
-      400,
-    );
-  }
+  const contract = requireIntegrationContract(input.type);
 
   const db = getDb();
-  const [existing] = await db
+  const existingRows = await db
     .select()
     .from(integrations)
     .where(and(eq(integrations.userId, userId), eq(integrations.type, input.type)))
     .limit(1);
 
+  const existing = existingRows.at(0);
   if (existing) {
     throw new IntegrationError(
       `Integration "${input.type}" already exists for this user`,
@@ -145,12 +136,9 @@ export async function createIntegration(
 
   await ensureIntegrationSchema(contract);
 
-  const connection =
-    input.type === "gmail"
-      ? await resolveGmailConnection(userId)
-      : { status: "disconnected" as const, credentialRef: null };
+  const connection = await resolveGmailConnection(userId);
 
-  const [row] = await db
+  const insertedRows = await db
     .insert(integrations)
     .values({
       userId,
@@ -163,6 +151,7 @@ export async function createIntegration(
     })
     .returning();
 
+  const row = insertedRows.at(0);
   if (!row) {
     throw new IntegrationError(
       "Integration was created but could not be loaded",

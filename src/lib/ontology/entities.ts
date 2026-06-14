@@ -16,11 +16,11 @@ type TableCountRow = {
 
 async function getTableRowCount(tableName: string): Promise<number> {
   const db = getDb();
-  const [row] = await db.all<TableCountRow>(
+  const rows = await db.all<TableCountRow>(
     sql.raw(`SELECT COUNT(*) as count FROM ${quoteIdentifier(tableName)}`),
   );
 
-  return row?.count ?? 0;
+  return rows.at(0)?.count ?? 0;
 }
 
 export type EntityWithColumns = {
@@ -51,13 +51,13 @@ export async function listEntities(): Promise<EntityWithColumns[]> {
 
 export async function getEntityByName(name: string) {
   const db = getDb();
-  const [entity] = await db
+  const rows = await db
     .select()
     .from(ontologyEntities)
     .where(eq(ontologyEntities.name, name))
     .limit(1);
 
-  return entity;
+  return rows.at(0);
 }
 
 export async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
