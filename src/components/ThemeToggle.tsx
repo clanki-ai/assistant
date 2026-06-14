@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -79,7 +80,7 @@ export function ThemeMenuItems() {
   const { mode, setMode } = useThemeMode();
 
   return (
-    <>
+    <DropdownMenuGroup>
       <DropdownMenuLabel>Theme</DropdownMenuLabel>
       <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
         <DropdownMenuRadioItem value="light">
@@ -95,7 +96,7 @@ export function ThemeMenuItems() {
           System
         </DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
-    </>
+    </DropdownMenuGroup>
   );
 }
 
