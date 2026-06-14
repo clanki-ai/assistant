@@ -13,7 +13,7 @@ import {
 } from "#/lib/integrations/client.ts";
 import { loadIntegrationsPage } from "#/lib/integrations/explore.functions.ts";
 import { GMAIL_READONLY_SCOPE } from "#/lib/integrations/gmail/scopes.ts";
-import type { IntegrationStatus } from "#/lib/integrations/types.ts";
+import type { IntegrationRecord, IntegrationStatus } from "#/lib/integrations/types.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,11 +25,26 @@ export const Route = createFileRoute("/_authenticated/integrations/")({
   component: IntegrationsPage,
 });
 
+type GmailSetupPhase = "authorize" | "create" | "connected";
+
+function getGmailSetupPhase(hasGmailScope: boolean, hasIntegration: boolean): GmailSetupPhase {
+  if (!hasGmailScope) {
+    return "authorize";
+  }
+
+  if (!hasIntegration) {
+    return "create";
+  }
+
+  return "connected";
+}
+
 function IntegrationsPage() {
   const router = useRouter();
   const { integrations, types, gmailAuth } = Route.useLoaderData();
   const gmailIntegration = integrations.at(0);
   const gmailType = types.at(0);
+  const phase = getGmailSetupPhase(gmailAuth.hasGmailScope, Boolean(gmailIntegration));
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,167 +124,112 @@ function IntegrationsPage() {
                 <Mail className="size-5" aria-hidden />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <CardTitle>{gmailType?.displayName ?? "Gmail"}</CardTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle>{gmailType?.displayName ?? "Gmail"}</CardTitle>
+                  {phase === "connected" && gmailIntegration ? (
+                    <StatusBadge status={gmailIntegration.status} />
+                  ) : null}
+                </div>
                 <CardDescription>
-                  {gmailType?.description ??
-                    "Import email messages and contacts into the ontology."}
+                  {phase === "authorize"
+                    ? "Grant read-only Gmail access to your Google account."
+                    : phase === "create"
+                      ? "Gmail is authorized. Add the integration to register email and person entities."
+                      : (gmailType?.description ??
+                        "Import email messages and contacts into the ontology.")}
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-3">
-            <StepItem
-              step={1}
-              title="Authorize Gmail"
-              description="Grant read-only Gmail access to your Google account."
-              done={gmailAuth.hasGmailScope}
-            >
-              <Button
-                type="button"
-                onClick={handleConnectGmail}
-                disabled={busyAction !== null || gmailAuth.hasGmailScope}
-              >
+          <CardContent className="space-y-4">
+            {phase === "authorize" ? (
+              <Button type="button" onClick={handleConnectGmail} disabled={busyAction !== null}>
                 <PlugZap className="size-4" aria-hidden />
-                {gmailAuth.hasGmailScope
-                  ? "Gmail authorized"
-                  : busyAction === "connect-gmail"
-                    ? "Redirecting…"
-                    : gmailAuth.hasGoogleAccount
-                      ? "Grant Gmail access"
-                      : "Connect Google account"}
+                {busyAction === "connect-gmail"
+                  ? "Redirecting…"
+                  : gmailAuth.hasGoogleAccount
+                    ? "Grant Gmail access"
+                    : "Connect Google account"}
               </Button>
-            </StepItem>
+            ) : null}
 
-            <StepItem
-              step={2}
-              title="Create integration"
-              description="Registers Gmail-owned email and person entities in your ontology."
-              done={Boolean(gmailIntegration)}
-            >
-              <Button
-                type="button"
-                onClick={handleCreateGmail}
-                disabled={
-                  busyAction !== null || !gmailAuth.hasGmailScope || Boolean(gmailIntegration)
-                }
-              >
+            {phase === "create" ? (
+              <Button type="button" onClick={handleCreateGmail} disabled={busyAction !== null}>
                 {busyAction === "create-gmail" ? "Creating…" : "Add Gmail integration"}
               </Button>
-            </StepItem>
+            ) : null}
 
-            {gmailIntegration ? (
-              <StepItem
-                step={3}
-                title="Explore"
-                description="Gmail syncs when new mail arrives. Open the email entity to inspect rows."
-                done={Boolean(gmailIntegration.lastSyncAt)}
-              >
-                <IntegrationActions
-                  busyAction={busyAction}
-                  onRefresh={() => handleRefresh(gmailIntegration.id)}
-                  onDelete={() => handleDelete(gmailIntegration.id)}
-                />
-              </StepItem>
+            {phase === "connected" && gmailIntegration ? (
+              <ConnectedGmailIntegration
+                integration={gmailIntegration}
+                busyAction={busyAction}
+                onRefresh={() => handleRefresh(gmailIntegration.id)}
+                onDelete={() => handleDelete(gmailIntegration.id)}
+              />
             ) : null}
           </CardContent>
         </Card>
-
-        {gmailIntegration ? (
-          <section className="space-y-3">
-            <h2 className="text-base font-medium">Integration status</h2>
-            <Card>
-              <CardContent className="space-y-3 py-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{gmailIntegration.displayName}</span>
-                  <StatusBadge status={gmailIntegration.status} />
-                </div>
-
-                <dl className="m-0 grid gap-2 sm:grid-cols-2">
-                  <MetaItem label="Last sync">
-                    {gmailIntegration.lastSyncAt
-                      ? formatEntityDate(gmailIntegration.lastSyncAt)
-                      : "Waiting for first sync"}
-                  </MetaItem>
-                  <MetaItem label="Push watch">
-                    {gmailIntegration.watchExpiration
-                      ? `Active until ${formatEntityDate(gmailIntegration.watchExpiration)}`
-                      : "Not active"}
-                  </MetaItem>
-                  <MetaItem label="Contract version">{gmailIntegration.contractVersion}</MetaItem>
-                </dl>
-
-                {gmailIntegration.lastSyncError ? (
-                  <p className="m-0 text-sm text-destructive">{gmailIntegration.lastSyncError}</p>
-                ) : null}
-
-                <Link
-                  to="/entities/$entity"
-                  params={{ entity: "email" }}
-                  className={cn(buttonVariants(), "inline-flex w-fit")}
-                >
-                  View email rows
-                </Link>
-              </CardContent>
-            </Card>
-          </section>
-        ) : null}
       </div>
     </ExploreShell>
   );
 }
 
-type StepItemProps = {
-  step: number;
-  title: string;
-  description: string;
-  done: boolean;
-  children: React.ReactNode;
-};
-
-function StepItem({ step, title, description, done, children }: StepItemProps) {
-  return (
-    <div className="rounded-xl border border-border p-4">
-      <div className="mb-3 flex items-start gap-3">
-        <span
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-            done ? "bg-primary/15 text-foreground" : "bg-muted text-muted-foreground",
-          )}
-        >
-          {step}
-        </span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="m-0 font-medium">{title}</p>
-          <p className="m-0 text-sm text-muted-foreground">{description}</p>
-        </div>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-type IntegrationActionsProps = {
+type ConnectedGmailIntegrationProps = {
+  integration: IntegrationRecord;
   busyAction: string | null;
   onRefresh: () => void;
   onDelete: () => void;
 };
 
-function IntegrationActions({ busyAction, onRefresh, onDelete }: IntegrationActionsProps) {
+function ConnectedGmailIntegration({
+  integration,
+  busyAction,
+  onRefresh,
+  onDelete,
+}: ConnectedGmailIntegrationProps) {
   const isBusy = busyAction !== null;
 
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" onClick={onRefresh} disabled={isBusy} size="sm">
-        <RefreshCw className="size-4" aria-hidden />
-        {busyAction === "refresh" ? "Refreshing…" : "Refresh status"}
-      </Button>
+    <>
+      <dl className="m-0 grid gap-2 sm:grid-cols-2">
+        <MetaItem label="Last sync">
+          {integration.lastSyncAt
+            ? formatEntityDate(integration.lastSyncAt)
+            : "Waiting for first sync"}
+        </MetaItem>
+        <MetaItem label="Push watch">
+          {integration.watchExpiration
+            ? `Active until ${formatEntityDate(integration.watchExpiration)}`
+            : "Not active"}
+        </MetaItem>
+        <MetaItem label="Contract version">{integration.contractVersion}</MetaItem>
+      </dl>
 
-      <Button type="button" onClick={onDelete} disabled={isBusy} size="sm" variant="destructive">
-        <Trash2 className="size-4" aria-hidden />
-        {busyAction === "delete" ? "Removing…" : "Remove"}
-      </Button>
-    </div>
+      {integration.lastSyncError ? (
+        <p className="m-0 text-sm text-destructive">{integration.lastSyncError}</p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={onRefresh} disabled={isBusy} size="sm">
+          <RefreshCw className="size-4" aria-hidden />
+          {busyAction === "refresh" ? "Refreshing…" : "Refresh status"}
+        </Button>
+
+        <Button type="button" onClick={onDelete} disabled={isBusy} size="sm" variant="destructive">
+          <Trash2 className="size-4" aria-hidden />
+          {busyAction === "delete" ? "Removing…" : "Remove"}
+        </Button>
+
+        <Link
+          to="/entities/$entity"
+          params={{ entity: "email" }}
+          className={cn(buttonVariants({ size: "sm" }), "inline-flex")}
+        >
+          View email rows
+        </Link>
+      </div>
+    </>
   );
 }
 
