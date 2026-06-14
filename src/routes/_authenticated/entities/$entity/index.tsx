@@ -1,9 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatCellValue, formatEntityDate, getRowPrimaryLabel } from "#/lib/entities/display.ts";
 import { loadEntityDetail } from "#/lib/entities/explore.functions.ts";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -40,18 +40,23 @@ function EntityDetailPage() {
 
         <section className="space-y-3">
           <h2 className="text-base font-medium">Schema</h2>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-            <Badge variant="outline" className="shrink-0">
-              id <span className="font-normal opacity-70">integer</span>
-            </Badge>
+          <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-2 p-0">
+            <li className="flex items-center gap-1.5 text-sm">
+              <ColumnTypeIcon type="integer" />
+              <span>id</span>
+            </li>
             {userColumns.map((column) => (
-              <Badge key={column.name} variant="outline" className="shrink-0">
-                {column.name}
-                <span className="font-normal opacity-70">{column.type}</span>
-                {column.required ? <span className="font-normal opacity-70">required</span> : null}
-              </Badge>
+              <li key={column.name} className="flex items-center gap-1.5 text-sm">
+                <ColumnTypeIcon type={column.type} />
+                <span>
+                  {column.name}
+                  {column.required ? (
+                    <span className="text-muted-foreground"> (required)</span>
+                  ) : null}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
 
         {entityLinks.length > 0 ? (

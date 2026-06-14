@@ -2,11 +2,11 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Database } from "lucide-react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { loadEntitiesIndex } from "#/lib/entities/explore.functions.ts";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/entities/")({
@@ -40,7 +40,7 @@ function EntitiesIndexPage() {
             </div>
           </Card>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          <ul className="m-0 divide-y divide-border rounded-xl border border-border p-0">
             {entities.map((entity) => {
               const linkCount = linkCountByEntity[entity.name] ?? 0;
               const userColumns = entity.columns.filter((column) => column.name !== "id");
@@ -50,49 +50,36 @@ function EntitiesIndexPage() {
                   <Link
                     to="/entities/$entity"
                     params={{ entity: entity.name }}
-                    className="block no-underline"
+                    className="block px-4 py-4 no-underline transition-colors hover:bg-muted/40"
                   >
-                    <Card size="sm" className="transition-colors hover:bg-muted/30">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <CardTitle className="truncate">{entity.name}</CardTitle>
-                              <Badge variant="secondary">
-                                {userColumns.length} col{userColumns.length === 1 ? "" : "s"}
-                              </Badge>
-                              {linkCount > 0 ? (
-                                <Badge variant="outline">
-                                  {linkCount} link{linkCount === 1 ? "" : "s"}
-                                </Badge>
-                              ) : null}
-                            </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="m-0 truncate font-heading text-lg font-medium">
+                        {entity.name}
+                      </h2>
+                      <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    </div>
 
-                            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
-                              {userColumns.length === 0 ? (
-                                <span className="text-xs text-muted-foreground">id only</span>
-                              ) : (
-                                userColumns.map((column) => (
-                                  <Badge key={column.name} variant="outline" className="shrink-0">
-                                    {column.name}
-                                    <span className="font-normal opacity-70">{column.type}</span>
-                                  </Badge>
-                                ))
-                              )}
-                            </div>
+                    {userColumns.length > 0 ? (
+                      <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0">
+                        {userColumns.map((column) => (
+                          <li
+                            key={column.name}
+                            className="flex items-center gap-1.5 text-sm text-muted-foreground"
+                          >
+                            <ColumnTypeIcon type={column.type} />
+                            <span>{column.name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="m-0 mt-2 text-sm text-muted-foreground">id only</p>
+                    )}
 
-                            <CardDescription>
-                              Created {formatEntityDate(entity.createdAt)}
-                            </CardDescription>
-                          </div>
-
-                          <ArrowRight
-                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                            aria-hidden
-                          />
-                        </div>
-                      </CardHeader>
-                    </Card>
+                    <p className="m-0 mt-2 text-xs text-muted-foreground">
+                      {userColumns.length} column{userColumns.length === 1 ? "" : "s"}
+                      {linkCount > 0 ? ` · ${linkCount} link${linkCount === 1 ? "" : "s"}` : ""}
+                      {" · "}Created {formatEntityDate(entity.createdAt)}
+                    </p>
                   </Link>
                 </li>
               );
