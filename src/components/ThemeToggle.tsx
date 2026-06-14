@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+
 type ThemeMode = "light" | "dark" | "auto";
 
 function getInitialMode(): ThemeMode {
@@ -66,15 +68,19 @@ export default function ThemeToggle() {
       ? "Theme mode: auto (system). Click to switch to light mode."
       : `Theme mode: ${mode}. Click to switch mode.`;
 
+  const display = mode === "auto" ? "Auto" : mode === "dark" ? "Dark" : "Light";
+
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="sm"
       onClick={toggleMode}
       aria-label={label}
       title={label}
-      className="rounded-lg px-2 py-1 text-xs font-medium text-[var(--sea-ink-soft)] transition-colors hover:text-[var(--sea-ink)]"
+      className="text-xs"
     >
-      {mode === "auto" ? "Auto" : mode === "dark" ? "Dark" : "Light"}
-    </button>
+      {display}
+    </Button>
   );
 }

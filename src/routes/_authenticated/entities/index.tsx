@@ -4,6 +4,10 @@ import { ArrowRight, Database } from "lucide-react";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { loadEntitiesIndex } from "#/lib/entities/explore.functions.ts";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/entities/")({
   loader: () => loadEntitiesIndex(),
@@ -15,24 +19,26 @@ function EntitiesIndexPage() {
 
   return (
     <ExploreShell title="Entities">
-      <div className="rise-in space-y-5">
+      <div className="space-y-5">
         <div className="space-y-2">
-          <h1 className="demo-title display-title">Entities</h1>
-          <p className="demo-muted m-0 text-sm leading-relaxed">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">Entities</h1>
+          <p className="m-0 text-sm text-muted-foreground">
             Browse registered tables, their columns, and stored rows.
           </p>
         </div>
 
         {entities.length === 0 ? (
-          <div className="demo-panel space-y-3 text-center">
-            <Database className="mx-auto size-8 text-[var(--sea-ink-soft)]" aria-hidden />
-            <p className="demo-muted m-0 text-sm">
-              No entities yet. Use chat to create your first entity.
-            </p>
-            <Link to="/" className="demo-button inline-flex no-underline">
-              Open chat
-            </Link>
-          </div>
+          <Card>
+            <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
+              <Database className="size-8 text-muted-foreground" aria-hidden />
+              <p className="m-0 text-sm text-muted-foreground">
+                No entities yet. Use chat to create your first entity.
+              </p>
+              <Link to="/" className={cn(buttonVariants())}>
+                Open chat
+              </Link>
+            </div>
+          </Card>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {entities.map((entity) => {
@@ -44,45 +50,49 @@ function EntitiesIndexPage() {
                   <Link
                     to="/entities/$entity"
                     params={{ entity: entity.name }}
-                    className="demo-list-item group flex items-start justify-between gap-3 no-underline transition-colors hover:border-[color-mix(in_oklab,var(--lagoon-deep)_35%,var(--line))] hover:bg-[var(--link-bg-hover)]"
+                    className="block no-underline"
                   >
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate font-semibold text-[var(--sea-ink)]">
-                          {entity.name}
-                        </span>
-                        <span className="demo-pill">
-                          {userColumns.length} col{userColumns.length === 1 ? "" : "s"}
-                        </span>
-                        {linkCount > 0 ? (
-                          <span className="demo-pill">
-                            {linkCount} link{linkCount === 1 ? "" : "s"}
-                          </span>
-                        ) : null}
-                      </div>
+                    <Card size="sm" className="transition-colors hover:bg-muted/30">
+                      <CardHeader className="pb-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <CardTitle className="truncate">{entity.name}</CardTitle>
+                              <Badge variant="secondary">
+                                {userColumns.length} col{userColumns.length === 1 ? "" : "s"}
+                              </Badge>
+                              {linkCount > 0 ? (
+                                <Badge variant="outline">
+                                  {linkCount} link{linkCount === 1 ? "" : "s"}
+                                </Badge>
+                              ) : null}
+                            </div>
 
-                      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
-                        {userColumns.length === 0 ? (
-                          <span className="demo-muted text-xs">id only</span>
-                        ) : (
-                          userColumns.map((column) => (
-                            <span key={column.name} className="demo-pill shrink-0">
-                              {column.name}
-                              <span className="font-normal opacity-70">{column.type}</span>
-                            </span>
-                          ))
-                        )}
-                      </div>
+                            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+                              {userColumns.length === 0 ? (
+                                <span className="text-xs text-muted-foreground">id only</span>
+                              ) : (
+                                userColumns.map((column) => (
+                                  <Badge key={column.name} variant="outline" className="shrink-0">
+                                    {column.name}
+                                    <span className="font-normal opacity-70">{column.type}</span>
+                                  </Badge>
+                                ))
+                              )}
+                            </div>
 
-                      <p className="demo-muted m-0 text-xs">
-                        Created {formatEntityDate(entity.createdAt)}
-                      </p>
-                    </div>
+                            <CardDescription>
+                              Created {formatEntityDate(entity.createdAt)}
+                            </CardDescription>
+                          </div>
 
-                    <ArrowRight
-                      className="mt-0.5 size-4 shrink-0 text-[var(--sea-ink-soft)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--sea-ink)]"
-                      aria-hidden
-                    />
+                          <ArrowRight
+                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                            aria-hidden
+                          />
+                        </div>
+                      </CardHeader>
+                    </Card>
                   </Link>
                 </li>
               );
