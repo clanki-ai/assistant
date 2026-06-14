@@ -4,7 +4,7 @@ import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
 import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
 
-import { IntegrationError, isTransientSyncFailure } from "./errors.ts";
+import { IntegrationError, isIntegrationError, isTransientSyncFailure } from "./errors.ts";
 import {
   getGmailMessage,
   getGmailProfile,
@@ -40,7 +40,7 @@ async function hasRunningSyncRun(integrationId: number): Promise<boolean> {
 }
 
 export type PushSyncSummary = {
-  status: "synced" | "skipped" | "ignored" | "failed";
+  status: "synced" | "skipped" | "ignored";
   integrationId?: number;
 };
 
@@ -58,16 +58,15 @@ export async function handleGmailPushNotification(notification: {
   }
 
   try {
-    const refreshed = await refreshIntegrationStatus(integration.id, integration.userId);
-    if (refreshed.status === "disconnected") {
-      return { status: "skipped", integrationId: integration.id };
-    }
-
     await syncIntegration(integration.id, integration.userId, { push: true });
     return { status: "synced", integrationId: integration.id };
   } catch (error) {
+    if (isIntegrationError(error) && error.code === "integration_not_connected") {
+      return { status: "skipped", integrationId: integration.id };
+    }
+
     console.error(`Push sync failed for integration ${integration.id}:`, error);
-    return { status: "failed", integrationId: integration.id };
+    throw error;
   }
 }
 
