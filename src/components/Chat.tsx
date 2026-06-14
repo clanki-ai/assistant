@@ -49,7 +49,6 @@ export default function Chat() {
   return (
     <div className="flex h-dvh flex-col bg-background">
       <AppHeader
-        title="ontology"
         actions={
           <Button
             type="button"

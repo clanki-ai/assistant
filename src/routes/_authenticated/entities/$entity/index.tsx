@@ -25,7 +25,7 @@ function EntityDetailPage() {
   const displayColumns = entity.columns.filter((column) => !column.name.endsWith("_id"));
 
   return (
-    <ExploreShell title={entity.name} backTo={{ to: "/entities", label: "Back to entities" }}>
+    <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
       <div className="space-y-6">
         <div className="space-y-2">
           <p className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">Entity</p>
