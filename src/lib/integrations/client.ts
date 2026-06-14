@@ -49,12 +49,6 @@ export function refreshIntegration(id: number) {
   });
 }
 
-export function syncIntegration(id: number) {
-  return apiRequest<IntegrationSyncRunRecord>(`/api/integrations/${id}/sync`, {
-    method: "POST",
-  });
-}
-
 export function listIntegrationRuns(id: number) {
   return apiRequest<IntegrationSyncRunRecord[]>(`/api/integrations/${id}/runs`);
 }

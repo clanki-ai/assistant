@@ -4,7 +4,7 @@ import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
 import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
 
-import { IntegrationError } from "./errors.ts";
+import { IntegrationError, isTransientSyncFailure } from "./errors.ts";
 import {
   getGmailMessage,
   getGmailProfile,
@@ -14,10 +14,64 @@ import {
   mapGmailMessageToEmailRow,
 } from "./gmail/api.ts";
 import { getGoogleAccessToken } from "./gmail/credentials.ts";
-import { refreshIntegrationStatus, requireIntegration } from "./integrations.ts";
+import {
+  listSchedulableIntegrations,
+  refreshIntegrationStatus,
+  requireIntegration,
+} from "./integrations.ts";
 import { parseJsonRecord, stringifyJson } from "./serialize.ts";
 import type { IntegrationSyncRunRecord, SyncStats } from "./types.ts";
 import { syncStatsSchema } from "./types.ts";
+
+async function hasRunningSyncRun(integrationId: number): Promise<boolean> {
+  const db = getDb();
+  const [run] = await db
+    .select({ id: integrationSyncRuns.id })
+    .from(integrationSyncRuns)
+    .where(
+      and(
+        eq(integrationSyncRuns.integrationId, integrationId),
+        eq(integrationSyncRuns.status, "running"),
+      ),
+    )
+    .limit(1);
+
+  return Boolean(run);
+}
+
+export type ScheduledSyncSummary = {
+  synced: number;
+  skipped: number;
+  failed: number;
+};
+
+export async function runDueIntegrationSyncs(): Promise<ScheduledSyncSummary> {
+  const due = await listSchedulableIntegrations();
+  const summary: ScheduledSyncSummary = { synced: 0, skipped: 0, failed: 0 };
+
+  for (const integration of due) {
+    if (await hasRunningSyncRun(integration.id)) {
+      summary.skipped += 1;
+      continue;
+    }
+
+    try {
+      const refreshed = await refreshIntegrationStatus(integration.id, integration.userId);
+      if (refreshed.status === "disconnected") {
+        summary.skipped += 1;
+        continue;
+      }
+
+      await syncIntegration(integration.id, integration.userId, { scheduled: true });
+      summary.synced += 1;
+    } catch (error) {
+      console.error(`Scheduled sync failed for integration ${integration.id}:`, error);
+      summary.failed += 1;
+    }
+  }
+
+  return summary;
+}
 
 function toSyncRunRecord(row: typeof integrationSyncRuns.$inferSelect): IntegrationSyncRunRecord {
   const stats = syncStatsSchema.safeParse(parseJsonRecord(row.stats));
@@ -215,6 +269,7 @@ async function syncGmailIntegration(
 export async function syncIntegration(
   integrationId: number,
   userId: string,
+  options: { scheduled?: boolean } = {},
 ): Promise<IntegrationSyncRunRecord> {
   const integration = await refreshIntegrationStatus(integrationId, userId);
 
@@ -292,13 +347,34 @@ export async function syncIntegration(
       })
       .where(eq(integrationSyncRuns.id, run.id));
 
-    await db
-      .update(integrations)
-      .set({
-        lastSyncError: message,
-        status: "error",
-      })
-      .where(eq(integrations.id, integrationId));
+    const keepScheduledRetry = options.scheduled === true && isTransientSyncFailure(error);
+
+    if (keepScheduledRetry) {
+      await db
+        .update(integrations)
+        .set({
+          lastSyncError: message,
+          status: "connected",
+        })
+        .where(eq(integrations.id, integrationId));
+    } else if (options.scheduled === true) {
+      const refreshed = await refreshIntegrationStatus(integrationId, userId);
+      await db
+        .update(integrations)
+        .set({
+          lastSyncError: message,
+          status: refreshed.status === "connected" ? "error" : refreshed.status,
+        })
+        .where(eq(integrations.id, integrationId));
+    } else {
+      await db
+        .update(integrations)
+        .set({
+          lastSyncError: message,
+          status: "error",
+        })
+        .where(eq(integrations.id, integrationId));
+    }
 
     throw error;
   }

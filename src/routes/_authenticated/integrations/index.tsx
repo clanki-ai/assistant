@@ -11,15 +11,10 @@ import {
   deleteIntegration,
   listIntegrationRuns,
   refreshIntegration,
-  syncIntegration,
 } from "#/lib/integrations/client.ts";
 import { loadIntegrationsPage } from "#/lib/integrations/explore.functions.ts";
 import { GMAIL_READONLY_SCOPE } from "#/lib/integrations/gmail/scopes.ts";
-import type {
-  IntegrationRecord,
-  IntegrationStatus,
-  IntegrationSyncRunRecord,
-} from "#/lib/integrations/types.ts";
+import type { IntegrationStatus, IntegrationSyncRunRecord } from "#/lib/integrations/types.ts";
 
 export const Route = createFileRoute("/_authenticated/integrations/")({
   loader: () => loadIntegrationsPage(),
@@ -35,7 +30,6 @@ function IntegrationsPage() {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [runs, setRuns] = useState<IntegrationSyncRunRecord[] | null>(null);
-  const [lastSyncRun, setLastSyncRun] = useState<IntegrationSyncRunRecord | null>(null);
 
   const reload = async () => {
     await router.invalidate();
@@ -78,15 +72,6 @@ function IntegrationsPage() {
       await reload();
     });
 
-  const handleSync = (id: number) =>
-    runAction("sync", async () => {
-      const run = await syncIntegration(id);
-      setLastSyncRun(run);
-      const latestRuns = await listIntegrationRuns(id);
-      setRuns(latestRuns);
-      await reload();
-    });
-
   const handleLoadRuns = (id: number) =>
     runAction("load-runs", async () => {
       const latestRuns = await listIntegrationRuns(id);
@@ -97,7 +82,6 @@ function IntegrationsPage() {
     runAction("delete", async () => {
       await deleteIntegration(id);
       setRuns(null);
-      setLastSyncRun(null);
       await reload();
     });
 
@@ -107,7 +91,8 @@ function IntegrationsPage() {
         <div className="space-y-2">
           <h1 className="demo-title display-title">Integrations</h1>
           <p className="demo-muted m-0 text-sm leading-relaxed">
-            Connect Gmail, sync messages into the ontology, then browse them under Entities.
+            Connect Gmail and keep email rows up to date in the background. Sync runs automatically
+            every few minutes.
           </p>
         </div>
 
@@ -177,15 +162,13 @@ function IntegrationsPage() {
             {gmailIntegration ? (
               <StepItem
                 step={3}
-                title="Sync and explore"
-                description="Pull recent messages, then open the email entity to inspect rows."
+                title="Explore"
+                description="Gmail syncs automatically in the background. Open the email entity to inspect rows."
                 done={Boolean(gmailIntegration.lastSyncAt)}
               >
                 <IntegrationActions
-                  integration={gmailIntegration}
                   busyAction={busyAction}
                   onRefresh={() => handleRefresh(gmailIntegration.id)}
-                  onSync={() => handleSync(gmailIntegration.id)}
                   onLoadRuns={() => handleLoadRuns(gmailIntegration.id)}
                   onDelete={() => handleDelete(gmailIntegration.id)}
                 />
@@ -209,7 +192,7 @@ function IntegrationsPage() {
                 <MetaItem label="Last sync">
                   {gmailIntegration.lastSyncAt
                     ? formatEntityDate(gmailIntegration.lastSyncAt)
-                    : "Not synced yet"}
+                    : "Waiting for first background sync"}
                 </MetaItem>
                 <MetaItem label="Contract version">{gmailIntegration.contractVersion}</MetaItem>
               </dl>
@@ -219,8 +202,6 @@ function IntegrationsPage() {
                   {gmailIntegration.lastSyncError}
                 </p>
               ) : null}
-
-              {lastSyncRun ? <SyncRunSummary run={lastSyncRun} title="Latest sync run" /> : null}
 
               {runs && runs.length > 0 ? (
                 <div className="space-y-2">
@@ -285,19 +266,15 @@ function StepItem({ step, title, description, done, children }: StepItemProps) {
 }
 
 type IntegrationActionsProps = {
-  integration: IntegrationRecord;
   busyAction: string | null;
   onRefresh: () => void;
-  onSync: () => void;
   onLoadRuns: () => void;
   onDelete: () => void;
 };
 
 function IntegrationActions({
-  integration,
   busyAction,
   onRefresh,
-  onSync,
   onLoadRuns,
   onDelete,
 }: IntegrationActionsProps) {
@@ -313,20 +290,6 @@ function IntegrationActions({
       >
         <RefreshCw className="size-4" aria-hidden />
         {busyAction === "refresh" ? "Refreshing…" : "Refresh status"}
-      </button>
-
-      <button
-        type="button"
-        onClick={onSync}
-        disabled={isBusy || integration.status !== "connected"}
-        className="demo-button inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
-        title={
-          integration.status !== "connected"
-            ? "Connect Gmail before syncing"
-            : "Sync new Gmail changes since the last run"
-        }
-      >
-        {busyAction === "sync" ? "Syncing…" : "Sync now"}
       </button>
 
       <button
@@ -384,18 +347,15 @@ function MetaItem({ label, children }: { label: string; children: React.ReactNod
 
 function SyncRunSummary({
   run,
-  title,
   compact = false,
 }: {
   run: IntegrationSyncRunRecord;
-  title?: string;
   compact?: boolean;
 }) {
   const { stats } = run;
 
   return (
     <div className={compact ? "rounded-xl border border-[var(--line)] px-3 py-2" : "space-y-2"}>
-      {title ? <p className="m-0 font-medium text-[var(--sea-ink)]">{title}</p> : null}
       <p className={`m-0 ${compact ? "text-xs" : "text-sm"} text-[var(--sea-ink-soft)]`}>
         <span className="font-medium text-[var(--sea-ink)]">{run.status}</span>
         {" · "}
