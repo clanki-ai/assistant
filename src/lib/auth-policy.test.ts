@@ -14,6 +14,10 @@ describe("isProtectedApiPath", () => {
     expect(isProtectedApiPath("/api/auth/get-session")).toBe(false);
   });
 
+  it("allows Gmail Pub/Sub push webhook without session auth", () => {
+    expect(isProtectedApiPath("/api/integrations/gmail/push")).toBe(false);
+  });
+
   it("ignores non-API routes", () => {
     expect(isProtectedApiPath("/")).toBe(false);
     expect(isProtectedApiPath("/login")).toBe(false);
