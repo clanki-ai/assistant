@@ -20,7 +20,12 @@ export function isGmailPushConfigured(): boolean {
 }
 
 export function verifyGmailPushToken(request: Request): boolean {
-  const { verificationToken } = readGmailPushConfig();
+  const { pubsubTopic, verificationToken } = readGmailPushConfig();
+
+  if (pubsubTopic.length > 0 && !verificationToken) {
+    return false;
+  }
+
   if (!verificationToken) {
     return true;
   }

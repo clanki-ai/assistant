@@ -14,6 +14,10 @@ describe("isProtectedApiPath", () => {
     expect(isProtectedApiPath("/api/auth/get-session")).toBe(false);
   });
 
+  it("allows webhook routes that validate their own caller", () => {
+    expect(isProtectedApiPath("/api/integrations/gmail/push")).toBe(false);
+  });
+
   it("ignores non-API routes", () => {
     expect(isProtectedApiPath("/")).toBe(false);
     expect(isProtectedApiPath("/login")).toBe(false);
