@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationExternalIds } from "#/db/schema.ts";
@@ -331,6 +331,30 @@ export async function findExternalRowId(externalKey: UpsertExternalKey): Promise
     .limit(1);
 
   return records.at(0)?.rowId ?? null;
+}
+
+export async function findKnownExternalIds(
+  integrationId: number,
+  externalKind: string,
+  externalIds: string[],
+): Promise<Set<string>> {
+  if (externalIds.length === 0) {
+    return new Set();
+  }
+
+  const db = getDb();
+  const records = await db
+    .select({ externalId: integrationExternalIds.externalId })
+    .from(integrationExternalIds)
+    .where(
+      and(
+        eq(integrationExternalIds.integrationId, integrationId),
+        eq(integrationExternalIds.externalKind, externalKind),
+        inArray(integrationExternalIds.externalId, externalIds),
+      ),
+    );
+
+  return new Set(records.map((record) => record.externalId));
 }
 
 function requireRowId(row: RowRecord): number {

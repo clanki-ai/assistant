@@ -2,7 +2,7 @@ import { and, asc, desc, eq, or } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
-import { deleteRowByExternalKey, findExternalRowId, upsertRow } from "#/lib/ontology/rows.ts";
+import { deleteRowByExternalKey, findKnownExternalIds, upsertRow } from "#/lib/ontology/rows.ts";
 
 import { requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
@@ -270,6 +270,7 @@ async function reconcileRecentGmailMessages(
     maxMessages: RECENT_MESSAGE_RECONCILE_LIMIT,
   });
   const stats = { ...deltaResult.stats };
+  const knownExternalIds = await findKnownExternalIds(integrationId, "message", messageIds);
   let fullFetches = 0;
 
   for (const messageId of messageIds) {
@@ -277,12 +278,7 @@ async function reconcileRecentGmailMessages(
       break;
     }
 
-    const existingRowId = await findExternalRowId({
-      integrationId,
-      externalKind: "message",
-      externalId: messageId,
-    });
-    if (existingRowId !== null) {
+    if (knownExternalIds.has(messageId)) {
       continue;
     }
 
