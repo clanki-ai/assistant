@@ -8,6 +8,11 @@ export async function handleGmailPushHttpRequest(
   ctx: PushExecutionContext,
 ): Promise<Response> {
   if (!verifyGmailPushToken(request)) {
+    const requestToken = new URL(request.url).searchParams.get("token");
+    console.warn("Gmail push rejected: verification token mismatch", {
+      hasRequestToken: requestToken !== null,
+      requestTokenLength: requestToken?.length ?? 0,
+    });
     return new Response("Unauthorized", { status: 401 });
   }
 

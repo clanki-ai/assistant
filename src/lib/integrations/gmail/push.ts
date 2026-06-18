@@ -19,14 +19,29 @@ export function isGmailPushConfigured(): boolean {
   return readGmailPushConfig().pubsubTopic.length > 0;
 }
 
+function readRequestPushToken(request: Request): string | null {
+  const token = new URL(request.url).searchParams.get("token");
+  if (!token) {
+    return null;
+  }
+
+  // Query parsers decode '+' as space; base64 tokens use '+' literally.
+  return token.trim().replace(/ /g, "+");
+}
+
 export function verifyGmailPushToken(request: Request): boolean {
-  const { verificationToken } = readGmailPushConfig();
+  const { pubsubTopic, verificationToken } = readGmailPushConfig();
+
+  if (pubsubTopic.length > 0 && !verificationToken) {
+    return false;
+  }
+
   if (!verificationToken) {
     return true;
   }
 
-  const url = new URL(request.url);
-  return url.searchParams.get("token") === verificationToken;
+  const requestToken = readRequestPushToken(request);
+  return requestToken === verificationToken;
 }
 
 export type { GmailPushNotification, PubSubPushBody } from "./push-message.ts";
