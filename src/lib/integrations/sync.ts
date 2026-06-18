@@ -13,6 +13,7 @@ import {
   isTransientSyncFailure,
 } from "./errors.ts";
 import { hasRunningSyncRun, recoverStaleSyncRuns } from "./sync-runs.ts";
+import { shouldBootstrapGmailSync } from "./sync-policy.ts";
 import {
   getGmailMessage,
   getGmailProfile,
@@ -258,14 +259,6 @@ async function deltaGmailSync(
 
 const RECENT_MESSAGE_RECONCILE_LIMIT = 20;
 
-function historyIdGreaterThan(left: string, right: string): boolean {
-  try {
-    return BigInt(left) > BigInt(right);
-  } catch {
-    return left > right;
-  }
-}
-
 async function reconcileRecentGmailMessages(
   integrationId: number,
   accessToken: string,
@@ -309,57 +302,60 @@ async function syncGmailIntegration(
   options: { push?: boolean; pushHistoryId?: string } = {},
 ): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
   const accessToken = await getGoogleAccessToken(userId);
-  const integration = await requireIntegration(integrationId, userId);
+  let integration = await requireIntegration(integrationId, userId);
   const contract = requireIntegrationContract(integration.type);
   await ensureIntegrationSchema(contract);
+
+  if (integration.contractVersion < contract.version) {
+    const db = getDb();
+    await db
+      .update(integrations)
+      .set({ contractVersion: contract.version })
+      .where(eq(integrations.id, integrationId));
+    integration = { ...integration, contractVersion: contract.version };
+  }
+
   const config: GmailSyncConfig = {
     maxMessages:
       typeof integration.config.maxMessages === "number" ? integration.config.maxMessages : 50,
     query: typeof integration.config.query === "string" ? integration.config.query : undefined,
   };
-  const needsBootstrap = !cursorBefore || integration.contractVersion < contract.version;
-
-  const finishSync = async (result: { stats: SyncStats; cursorAfter: string | null }) => {
-    if (integration.contractVersion < contract.version) {
-      const db = getDb();
-      await db
-        .update(integrations)
-        .set({ contractVersion: contract.version })
-        .where(eq(integrations.id, integrationId));
-    }
-
-    return result;
-  };
+  const needsBootstrap = shouldBootstrapGmailSync(cursorBefore);
 
   if (needsBootstrap) {
-    return finishSync(await bootstrapGmailSync(integrationId, accessToken, config));
+    return bootstrapGmailSync(integrationId, accessToken, config);
+  }
+
+  if (!cursorBefore) {
+    throw new IntegrationError("Sync cursor missing after bootstrap check", "internal_error", 500);
   }
 
   try {
     const deltaResult = await deltaGmailSync(integrationId, accessToken, cursorBefore);
-    const cursorAfterDelta = deltaResult.cursorAfter ?? cursorBefore;
-    const shouldReconcileRecentMessages =
-      options.push === true &&
-      deltaResult.stats.inserted === 0 &&
-      options.pushHistoryId &&
-      cursorAfterDelta &&
-      historyIdGreaterThan(options.pushHistoryId, cursorAfterDelta);
+    const shouldReconcileRecentMessages = options.push === true && deltaResult.stats.inserted === 0;
 
     if (shouldReconcileRecentMessages) {
-      return finishSync(
-        await reconcileRecentGmailMessages(
-          integrationId,
-          accessToken,
-          deltaResult,
-          config.maxMessages,
-        ),
+      return reconcileRecentGmailMessages(
+        integrationId,
+        accessToken,
+        deltaResult,
+        config.maxMessages,
       );
     }
 
-    return finishSync(deltaResult);
+    return deltaResult;
   } catch (error) {
     if (error instanceof GmailHistoryExpiredError) {
-      return finishSync(await bootstrapGmailSync(integrationId, accessToken, config));
+      if (options.push === true) {
+        return reconcileRecentGmailMessages(
+          integrationId,
+          accessToken,
+          { stats: emptyStats(), cursorAfter: cursorBefore },
+          config.maxMessages,
+        );
+      }
+
+      return bootstrapGmailSync(integrationId, accessToken, config);
     }
     throw error;
   }
