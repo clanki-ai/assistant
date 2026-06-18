@@ -6,7 +6,13 @@ import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
 
 import { requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
-import { IntegrationError, isIntegrationError, isTransientSyncFailure } from "./errors.ts";
+import {
+  IntegrationError,
+  isIntegrationError,
+  isSyncAlreadyRunningError,
+  isTransientSyncFailure,
+} from "./errors.ts";
+import { hasRunningSyncRun, recoverStaleSyncRuns } from "./sync-runs.ts";
 import {
   getGmailMessage,
   getGmailProfile,
@@ -25,25 +31,11 @@ import { parseJsonRecord, stringifyJson } from "./serialize.ts";
 import type { IntegrationSyncRunRecord, SyncStats } from "./types.ts";
 import { syncRunStatusSchema, syncStatsSchema } from "./types.ts";
 
-async function hasRunningSyncRun(integrationId: number): Promise<boolean> {
-  const db = getDb();
-  const [run] = await db
-    .select({ id: integrationSyncRuns.id })
-    .from(integrationSyncRuns)
-    .where(
-      and(
-        eq(integrationSyncRuns.integrationId, integrationId),
-        eq(integrationSyncRuns.status, "running"),
-      ),
-    )
-    .limit(1);
-
-  return Boolean(run);
-}
-
 export type PushSyncSummary = {
   status: "synced" | "skipped" | "ignored";
   integrationId?: number;
+  reason?: "unknown_mailbox" | "sync_in_progress" | "not_connected";
+  stats?: SyncStats;
 };
 
 export async function handleGmailPushNotification(notification: {
@@ -52,19 +44,44 @@ export async function handleGmailPushNotification(notification: {
 }): Promise<PushSyncSummary> {
   const integration = await findGmailIntegrationByAddress(notification.emailAddress);
   if (!integration) {
-    return { status: "ignored" };
+    return { status: "ignored", reason: "unknown_mailbox" };
   }
 
+  await recoverStaleSyncRuns(integration.id);
+
   if (await hasRunningSyncRun(integration.id)) {
-    return { status: "skipped", integrationId: integration.id };
+    return {
+      status: "skipped",
+      integrationId: integration.id,
+      reason: "sync_in_progress",
+    };
   }
 
   try {
-    await syncIntegration(integration.id, integration.userId, { push: true });
-    return { status: "synced", integrationId: integration.id };
+    const run = await syncIntegration(integration.id, integration.userId, {
+      push: true,
+      pushHistoryId: notification.historyId,
+    });
+    return {
+      status: "synced",
+      integrationId: integration.id,
+      stats: run.stats,
+    };
   } catch (error) {
     if (isIntegrationError(error) && error.code === "integration_not_connected") {
-      return { status: "skipped", integrationId: integration.id };
+      return {
+        status: "skipped",
+        integrationId: integration.id,
+        reason: "not_connected",
+      };
+    }
+
+    if (isIntegrationError(error) && error.code === "sync_in_progress") {
+      return {
+        status: "skipped",
+        integrationId: integration.id,
+        reason: "sync_in_progress",
+      };
     }
 
     console.error(`Push sync failed for integration ${integration.id}:`, error);
@@ -239,10 +256,57 @@ async function deltaGmailSync(
   return { stats, cursorAfter: changes.latestHistoryId };
 }
 
+const RECENT_MESSAGE_RECONCILE_LIMIT = 20;
+
+function historyIdGreaterThan(left: string, right: string): boolean {
+  try {
+    return BigInt(left) > BigInt(right);
+  } catch {
+    return left > right;
+  }
+}
+
+async function reconcileRecentGmailMessages(
+  integrationId: number,
+  accessToken: string,
+  deltaResult: { stats: SyncStats; cursorAfter: string | null },
+  maxMessages: number,
+): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
+  const messages = await listGmailMessages(accessToken, {
+    maxMessages: Math.min(maxMessages, RECENT_MESSAGE_RECONCILE_LIMIT),
+  });
+  const stats = { ...deltaResult.stats };
+
+  for (const message of messages) {
+    try {
+      const mapped = mapGmailMessageToEmailRow(message);
+      const result = await upsertRow("email", mapped.values, {
+        integrationId,
+        externalKind: "message",
+        externalId: mapped.externalId,
+      });
+
+      if (result.created) {
+        stats.fetched += 1;
+        stats.inserted += 1;
+      }
+    } catch {
+      stats.errors += 1;
+    }
+  }
+
+  const profile = await getGmailProfile(accessToken);
+  return {
+    stats,
+    cursorAfter: profile.historyId,
+  };
+}
+
 async function syncGmailIntegration(
   integrationId: number,
   userId: string,
   cursorBefore: string | null,
+  options: { push?: boolean; pushHistoryId?: string } = {},
 ): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
   const accessToken = await getGoogleAccessToken(userId);
   const integration = await requireIntegration(integrationId, userId);
@@ -272,7 +336,27 @@ async function syncGmailIntegration(
   }
 
   try {
-    return finishSync(await deltaGmailSync(integrationId, accessToken, cursorBefore));
+    const deltaResult = await deltaGmailSync(integrationId, accessToken, cursorBefore);
+    const cursorAfterDelta = deltaResult.cursorAfter ?? cursorBefore;
+    const shouldReconcileRecentMessages =
+      options.push === true &&
+      deltaResult.stats.inserted === 0 &&
+      options.pushHistoryId &&
+      cursorAfterDelta &&
+      historyIdGreaterThan(options.pushHistoryId, cursorAfterDelta);
+
+    if (shouldReconcileRecentMessages) {
+      return finishSync(
+        await reconcileRecentGmailMessages(
+          integrationId,
+          accessToken,
+          deltaResult,
+          config.maxMessages,
+        ),
+      );
+    }
+
+    return finishSync(deltaResult);
   } catch (error) {
     if (error instanceof GmailHistoryExpiredError) {
       return finishSync(await bootstrapGmailSync(integrationId, accessToken, config));
@@ -284,8 +368,10 @@ async function syncGmailIntegration(
 export async function syncIntegration(
   integrationId: number,
   userId: string,
-  options: { scheduled?: boolean; push?: boolean } = {},
+  options: { scheduled?: boolean; push?: boolean; pushHistoryId?: string } = {},
 ): Promise<IntegrationSyncRunRecord> {
+  await recoverStaleSyncRuns(integrationId);
+
   const integration = await refreshIntegrationStatus(integrationId, userId);
 
   if (integration.status === "disconnected") {
@@ -300,24 +386,37 @@ export async function syncIntegration(
   const startedAt = new Date();
   const cursorBefore = await getLastSyncCursor(integrationId);
 
-  const startedRuns = await db
-    .insert(integrationSyncRuns)
-    .values({
-      integrationId,
-      status: "running",
-      startedAt,
-      stats: stringifyJson(emptyStats()),
-      cursorBefore,
-    })
-    .returning();
+  let run: typeof integrationSyncRuns.$inferSelect;
+  try {
+    const startedRuns = await db
+      .insert(integrationSyncRuns)
+      .values({
+        integrationId,
+        status: "running",
+        startedAt,
+        stats: stringifyJson(emptyStats()),
+        cursorBefore,
+      })
+      .returning();
 
-  const run = startedRuns.at(0);
-  if (!run) {
-    throw new IntegrationError("Sync run could not be started", "internal_error", 500);
+    const startedRun = startedRuns.at(0);
+    if (!startedRun) {
+      throw new IntegrationError("Sync run could not be started", "internal_error", 500);
+    }
+    run = startedRun;
+  } catch (error) {
+    if (isSyncAlreadyRunningError(error)) {
+      throw new IntegrationError(
+        "A sync is already running for this integration",
+        "sync_in_progress",
+        409,
+      );
+    }
+    throw error;
   }
 
   try {
-    const result = await syncGmailIntegration(integrationId, userId, cursorBefore);
+    const result = await syncGmailIntegration(integrationId, userId, cursorBefore, options);
 
     const finishedAt = new Date();
     const status = result.stats.errors > 0 ? "partial" : "success";

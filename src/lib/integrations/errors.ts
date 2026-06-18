@@ -36,3 +36,16 @@ export function isTransientSyncFailure(error: unknown): boolean {
 
   return true;
 }
+
+export function isSyncAlreadyRunningError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const message = error.message.toLowerCase();
+  return (
+    message.includes("integration_sync_runs_one_running") ||
+    message.includes("unique constraint failed") ||
+    message.includes("sqlite_constraint")
+  );
+}
