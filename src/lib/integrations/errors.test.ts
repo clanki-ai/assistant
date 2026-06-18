@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { IntegrationError, isTransientSyncFailure } from "./errors.ts";
+import { IntegrationError, isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
 
 describe("isTransientSyncFailure", () => {
   it("treats Gmail 5xx fetch errors as transient", () => {
@@ -45,5 +45,29 @@ describe("isTransientSyncFailure", () => {
         new IntegrationError("Integration is not connected", "integration_not_connected", 409),
       ),
     ).toBe(false);
+  });
+});
+
+describe("isSyncAlreadyRunningError", () => {
+  it("detects the partial unique index name", () => {
+    expect(
+      isSyncAlreadyRunningError(
+        new Error(
+          "D1_ERROR: UNIQUE constraint failed: integration_sync_runs.integration_id: integration_sync_runs_one_running",
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("detects generic sqlite unique constraint failures", () => {
+    expect(
+      isSyncAlreadyRunningError(new Error("SQLITE_CONSTRAINT: UNIQUE constraint failed")),
+    ).toBe(true);
+  });
+
+  it("returns false for unrelated errors", () => {
+    expect(isSyncAlreadyRunningError(new Error("Gmail request failed with status 503"))).toBe(
+      false,
+    );
   });
 });

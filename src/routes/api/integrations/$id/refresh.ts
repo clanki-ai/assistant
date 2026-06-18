@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
-import { refreshIntegrationStatus } from "#/lib/integrations/integrations.ts";
+import { refreshIntegrationStatus, getIntegrationById } from "#/lib/integrations/integrations.ts";
+import { isGmailPushConfigured } from "#/lib/integrations/gmail/push.ts";
+import { setupGmailWatch } from "#/lib/integrations/gmail/watch.ts";
 import { requireUserId } from "#/lib/integrations/session.ts";
 
 function parseIntegrationId(raw: string) {
@@ -24,7 +26,26 @@ export const Route = createFileRoute("/api/integrations/$id/refresh")({
           }
 
           const integration = await refreshIntegrationStatus(id, userId);
-          return apiSuccess(integration);
+
+          if (integration.status === "connected") {
+            const watchMissing =
+              !integration.watchExpiration || integration.watchExpiration.getTime() <= Date.now();
+            const addressMissing = !integration.gmailAddress;
+
+            if (isGmailPushConfigured() && (watchMissing || addressMissing)) {
+              try {
+                await setupGmailWatch(id, userId);
+              } catch (error) {
+                console.error(
+                  `Gmail watch setup failed during refresh for integration ${id}:`,
+                  error,
+                );
+              }
+            }
+          }
+
+          const latest = await getIntegrationById(id, userId);
+          return apiSuccess(latest ?? integration);
         } catch (error) {
           return handleApiError(error);
         }
