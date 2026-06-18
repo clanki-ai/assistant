@@ -30,6 +30,7 @@
     "@cloudflare/vite-plugin": "^1.26.0",
     "@fontsource-variable/nunito-sans": "^5.2.7",
     "@fontsource-variable/roboto": "^5.2.10",
+    "@posthog/react": "^1.10.2",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/ai": "^0.28.0",
     "@tanstack/ai-client": "^0.16.3",

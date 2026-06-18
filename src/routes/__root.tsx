@@ -5,6 +5,7 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 import { getDocumentThemeClass } from "#/lib/document-theme.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
 import NotFoundPage from "#/components/NotFoundPage.tsx";
+import PostHogProvider from "#/components/PostHogProvider.tsx";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -48,7 +49,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="font-sans antialiased [overflow-wrap:anywhere]">
-        {children}
+        <PostHogProvider>{children}</PostHogProvider>
         <TanStackDevtools
           config={{
             position: "bottom-right",
