@@ -316,7 +316,7 @@ export async function updateRow(entityName: string, rowId: number, values: RowVa
   return row;
 }
 
-async function findExternalRowId(externalKey: UpsertExternalKey): Promise<number | null> {
+export async function findExternalRowId(externalKey: UpsertExternalKey): Promise<number | null> {
   const db = getDb();
   const records = await db
     .select()
