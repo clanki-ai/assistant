@@ -1,9 +1,7 @@
 import { IntegrationError } from "../errors.ts";
+import type { GoogleTokenErrorPayload } from "./schemas.ts";
 
-export type GoogleTokenErrorPayload = {
-  error?: string;
-  error_description?: string;
-};
+export type { GoogleTokenErrorPayload } from "./schemas.ts";
 
 export function integrationErrorFromGoogleTokenRefresh(
   responseStatus: number,

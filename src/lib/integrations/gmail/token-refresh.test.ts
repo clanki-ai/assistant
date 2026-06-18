@@ -1,6 +1,55 @@
 import { describe, expect, it } from "vitest";
 
+import { googleTokenErrorSchema, googleTokenSuccessSchema } from "./schemas.ts";
 import { integrationErrorFromGoogleTokenRefresh } from "./token-refresh.ts";
+
+describe("googleTokenSuccessSchema", () => {
+  it("accepts a valid token refresh response", () => {
+    expect(
+      googleTokenSuccessSchema.parse({
+        access_token: "ya29.token",
+        expires_in: 3600,
+        token_type: "Bearer",
+      }),
+    ).toEqual({
+      access_token: "ya29.token",
+      expires_in: 3600,
+      token_type: "Bearer",
+    });
+  });
+
+  it("rejects responses without access_token", () => {
+    const result = googleTokenSuccessSchema.safeParse({
+      expires_in: 3600,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects non-object responses", () => {
+    expect(googleTokenSuccessSchema.safeParse(null).success).toBe(false);
+    expect(googleTokenSuccessSchema.safeParse("token").success).toBe(false);
+  });
+});
+
+describe("googleTokenErrorSchema", () => {
+  it("accepts Google OAuth error payloads", () => {
+    const result = googleTokenErrorSchema.safeParse({
+      error: "invalid_grant",
+      error_description: "Token has been expired or revoked.",
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts empty objects for non-JSON error bodies", () => {
+    expect(googleTokenErrorSchema.safeParse({}).success).toBe(true);
+  });
+
+  it("rejects non-object payloads", () => {
+    expect(googleTokenErrorSchema.safeParse("error").success).toBe(false);
+  });
+});
 
 describe("integrationErrorFromGoogleTokenRefresh", () => {
   it("maps invalid_grant to gmail_not_authorized", () => {

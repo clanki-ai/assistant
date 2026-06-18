@@ -3,9 +3,11 @@ import { env } from "cloudflare:workers";
 
 import { account } from "#/db/auth-schema.ts";
 import { getDb } from "#/db/index.ts";
+import { parseUnknownOrNull } from "#/lib/zod/json.ts";
 
 import { IntegrationError } from "../errors.ts";
 import { accountHasGmailScope } from "./scopes.ts";
+import { googleTokenErrorSchema, googleTokenSuccessSchema } from "./schemas.ts";
 import { integrationErrorFromGoogleTokenRefresh } from "./token-refresh.ts";
 
 type GoogleAuthBindings = {
@@ -79,7 +81,7 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
   if (!response.ok) {
     let payload = {};
     try {
-      payload = await response.json();
+      payload = parseUnknownOrNull(googleTokenErrorSchema, await response.json()) ?? {};
     } catch {
       // Google may return a non-JSON error body.
     }
@@ -87,8 +89,19 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
     throw integrationErrorFromGoogleTokenRefresh(response.status, payload);
   }
 
-  const payload: { access_token?: string; expires_in?: number } = await response.json();
-  if (!payload.access_token) {
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    throw new IntegrationError(
+      "Google token refresh returned an invalid response",
+      "gmail_token_refresh_failed",
+      502,
+    );
+  }
+
+  const payload = parseUnknownOrNull(googleTokenSuccessSchema, json);
+  if (!payload) {
     throw new IntegrationError(
       "Google token refresh returned no access token",
       "gmail_token_refresh_failed",
@@ -98,9 +111,7 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
 
   const db = getDb();
   const expiresAt =
-    typeof payload.expires_in === "number"
-      ? new Date(Date.now() + payload.expires_in * 1000)
-      : null;
+    payload.expires_in !== undefined ? new Date(Date.now() + payload.expires_in * 1000) : null;
 
   await db
     .update(account)

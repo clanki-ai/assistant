@@ -91,8 +91,21 @@ export const pubSubPushBodySchema = z.object({
   subscription: z.string().optional(),
 });
 
+export const googleTokenSuccessSchema = z.object({
+  access_token: z.string(),
+  expires_in: z.number().optional(),
+  token_type: z.string().optional(),
+  scope: z.string().optional(),
+});
+
+export const googleTokenErrorSchema = z.object({
+  error: z.string().optional(),
+  error_description: z.string().optional(),
+});
+
 export type GmailMessage = z.infer<typeof gmailMessageSchema>;
 export type GmailProfile = z.infer<typeof gmailProfileSchema>;
 export type GmailWatchResponse = z.infer<typeof gmailWatchResponseSchema>;
 export type GmailHistoryRecord = z.infer<typeof gmailHistoryRecordSchema>;
 export type PubSubPushBody = z.infer<typeof pubSubPushBodySchema>;
+export type GoogleTokenErrorPayload = z.infer<typeof googleTokenErrorSchema>;
