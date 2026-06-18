@@ -95,6 +95,11 @@ export function collectGmailHistoryChanges(
       added.add(entry.message.id);
       deleted.delete(entry.message.id);
     }
+
+    for (const entry of record.labelsAdded ?? []) {
+      added.add(entry.message.id);
+      deleted.delete(entry.message.id);
+    }
   }
 
   return {
@@ -162,6 +167,7 @@ export async function listGmailHistoryChanges(
       historyTypes: "messageAdded",
     });
     params.append("historyTypes", "messageDeleted");
+    params.append("historyTypes", "labelAdded");
     if (pageToken) {
       params.set("pageToken", pageToken);
     }

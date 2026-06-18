@@ -62,11 +62,17 @@ const gmailHistoryMessageEntrySchema = z.object({
   message: gmailMessageRefSchema,
 });
 
+const gmailHistoryLabelEntrySchema = gmailHistoryMessageEntrySchema.extend({
+  labelIds: z.array(z.string()).optional(),
+});
+
 export const gmailHistoryRecordSchema = z.object({
   id: z.string(),
   messages: z.array(gmailMessageRefSchema).optional(),
   messagesAdded: z.array(gmailHistoryMessageEntrySchema).optional(),
   messagesDeleted: z.array(gmailHistoryMessageEntrySchema).optional(),
+  labelsAdded: z.array(gmailHistoryLabelEntrySchema).optional(),
+  labelsRemoved: z.array(gmailHistoryLabelEntrySchema).optional(),
 });
 
 export const gmailHistoryListResponseSchema = z.object({

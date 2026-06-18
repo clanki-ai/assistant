@@ -1,6 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { collectGmailHistoryChanges, mapGmailMessageToEmailRow, parseSenderEmail } from "./api.ts";
+import {
+  collectGmailHistoryChanges,
+  listGmailHistoryChanges,
+  mapGmailMessageToEmailRow,
+  parseSenderEmail,
+} from "./api.ts";
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 describe("parseSenderEmail", () => {
   it("parses email addresses from From headers", () => {
@@ -42,6 +53,45 @@ describe("collectGmailHistoryChanges", () => {
 
     expect(changes.addedMessageIds).toEqual(["a"]);
     expect(changes.deletedMessageIds).toEqual([]);
+  });
+
+  it("treats label-added history entries as message additions", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const requestUrl =
+        typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const url = new URL(requestUrl);
+
+      expect(url.searchParams.getAll("historyTypes")).toEqual([
+        "messageAdded",
+        "messageDeleted",
+        "labelAdded",
+      ]);
+
+      return new Response(
+        JSON.stringify({
+          historyId: "11",
+          history: [
+            {
+              id: "10",
+              labelsAdded: [
+                {
+                  message: { id: "a", threadId: "t1" },
+                  labelIds: ["INBOX"],
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    const changes = await listGmailHistoryChanges("token", "10");
+
+    expect(changes.addedMessageIds).toEqual(["a"]);
+    expect(changes.deletedMessageIds).toEqual([]);
+    expect(changes.latestHistoryId).toBe("11");
   });
 });
 
