@@ -268,6 +268,59 @@ export async function listGmailMessages(
   return collected;
 }
 
+export async function listGmailMessageIds(
+  accessToken: string,
+  config: GmailSyncConfig = {},
+): Promise<string[]> {
+  const maxMessages = config.maxMessages ?? 50;
+  const collected: string[] = [];
+  let pageToken: string | undefined;
+
+  while (collected.length < maxMessages) {
+    const params = new URLSearchParams({
+      maxResults: String(Math.min(maxMessages - collected.length, 100)),
+    });
+    if (config.query) {
+      params.set("q", config.query);
+    }
+    if (pageToken) {
+      params.set("pageToken", pageToken);
+    }
+
+    const listResponse = await fetch(
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages?${params.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
+
+    if (!listResponse.ok) {
+      throw new Error(`Gmail list failed with status ${listResponse.status}`);
+    }
+
+    const body: unknown = await listResponse.json();
+    const listPayload = parseUnknown(gmailListResponseSchema, body, "Invalid Gmail list response");
+    const messageRefs = listPayload.messages ?? [];
+    if (messageRefs.length === 0) {
+      break;
+    }
+
+    for (const messageRef of messageRefs) {
+      if (collected.length >= maxMessages) {
+        break;
+      }
+      collected.push(messageRef.id);
+    }
+
+    pageToken = listPayload.nextPageToken;
+    if (!pageToken) {
+      break;
+    }
+  }
+
+  return collected;
+}
+
 export async function watchGmailMailbox(
   accessToken: string,
   topicName: string,

@@ -2,7 +2,7 @@ import { and, asc, desc, eq, or } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
-import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
+import { deleteRowByExternalKey, findExternalRowId, upsertRow } from "#/lib/ontology/rows.ts";
 
 import { requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
@@ -19,6 +19,7 @@ import {
   getGmailProfile,
   GmailHistoryExpiredError,
   listGmailHistoryChanges,
+  listGmailMessageIds,
   listGmailMessages,
   mapGmailMessageToEmailRow,
 } from "./gmail/api.ts";
@@ -257,32 +258,37 @@ async function deltaGmailSync(
   return { stats, cursorAfter: changes.latestHistoryId };
 }
 
-const RECENT_MESSAGE_RECONCILE_LIMIT = 20;
+const RECENT_MESSAGE_RECONCILE_LIMIT = 10;
+const PUSH_RECONCILE_FULL_FETCH_LIMIT = 5;
 
 async function reconcileRecentGmailMessages(
   integrationId: number,
   accessToken: string,
   deltaResult: { stats: SyncStats; cursorAfter: string | null },
-  maxMessages: number,
 ): Promise<{ stats: SyncStats; cursorAfter: string | null }> {
-  const messages = await listGmailMessages(accessToken, {
-    maxMessages: Math.min(maxMessages, RECENT_MESSAGE_RECONCILE_LIMIT),
+  const messageIds = await listGmailMessageIds(accessToken, {
+    maxMessages: RECENT_MESSAGE_RECONCILE_LIMIT,
   });
   const stats = { ...deltaResult.stats };
+  let fullFetches = 0;
 
-  for (const message of messages) {
+  for (const messageId of messageIds) {
+    if (fullFetches >= PUSH_RECONCILE_FULL_FETCH_LIMIT) {
+      break;
+    }
+
+    const existingRowId = await findExternalRowId({
+      integrationId,
+      externalKind: "message",
+      externalId: messageId,
+    });
+    if (existingRowId !== null) {
+      continue;
+    }
+
     try {
-      const mapped = mapGmailMessageToEmailRow(message);
-      const result = await upsertRow("email", mapped.values, {
-        integrationId,
-        externalKind: "message",
-        externalId: mapped.externalId,
-      });
-
-      if (result.created) {
-        stats.fetched += 1;
-        stats.inserted += 1;
-      }
+      await upsertGmailMessage(integrationId, messageId, accessToken, stats);
+      fullFetches += 1;
     } catch {
       stats.errors += 1;
     }
@@ -335,24 +341,17 @@ async function syncGmailIntegration(
     const shouldReconcileRecentMessages = options.push === true && deltaResult.stats.inserted === 0;
 
     if (shouldReconcileRecentMessages) {
-      return reconcileRecentGmailMessages(
-        integrationId,
-        accessToken,
-        deltaResult,
-        config.maxMessages,
-      );
+      return reconcileRecentGmailMessages(integrationId, accessToken, deltaResult);
     }
 
     return deltaResult;
   } catch (error) {
     if (error instanceof GmailHistoryExpiredError) {
       if (options.push === true) {
-        return reconcileRecentGmailMessages(
-          integrationId,
-          accessToken,
-          { stats: emptyStats(), cursorAfter: cursorBefore },
-          config.maxMessages,
-        );
+        return reconcileRecentGmailMessages(integrationId, accessToken, {
+          stats: emptyStats(),
+          cursorAfter: cursorBefore,
+        });
       }
 
       return bootstrapGmailSync(integrationId, accessToken, config);
