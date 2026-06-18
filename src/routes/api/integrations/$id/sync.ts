@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiError, apiSuccess, handleApiError } from "#/lib/api/response.ts";
+import { getPostHogClient } from "#/lib/posthog-server.ts";
 import { requireUserId } from "#/lib/integrations/session.ts";
 import { syncIntegration } from "#/lib/integrations/sync.ts";
 
@@ -24,6 +25,16 @@ export const Route = createFileRoute("/api/integrations/$id/sync")({
           }
 
           const run = await syncIntegration(id, userId);
+
+          getPostHogClient().capture({
+            distinctId: userId,
+            event: "integration_synced",
+            properties: {
+              integration_id: id,
+              $session_id: request.headers.get("X-PostHog-Session-Id") ?? undefined,
+            },
+          });
+
           return apiSuccess(run, 201);
         } catch (error) {
           return handleApiError(error);

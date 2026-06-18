@@ -1,6 +1,7 @@
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
+import { PostHogProvider } from "posthog-js/react";
 
 import { getDocumentThemeClass } from "#/lib/document-theme.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
@@ -48,7 +49,18 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="font-sans antialiased [overflow-wrap:anywhere]">
-        {children}
+        <PostHogProvider
+          apiKey={String(import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN)}
+          options={{
+            api_host: "/ingest",
+            ui_host: "https://eu.posthog.com",
+            defaults: "2025-05-24",
+            capture_exceptions: true,
+            debug: import.meta.env.DEV,
+          }}
+        >
+          {children}
+        </PostHogProvider>
         <TanStackDevtools
           config={{
             position: "bottom-right",

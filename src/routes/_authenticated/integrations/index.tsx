@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { Mail, PlugZap, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { usePostHog } from "posthog-js/react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
@@ -45,6 +46,7 @@ function IntegrationsPage() {
   const gmailIntegration = integrations.at(0);
   const gmailType = types.at(0);
   const phase = getGmailSetupPhase(gmailAuth.hasGmailScope, Boolean(gmailIntegration));
+  const posthog = usePostHog();
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +69,10 @@ function IntegrationsPage() {
   };
 
   const handleConnectGmail = () => {
+    posthog.capture("integration_connect_clicked", {
+      integration_type: "gmail",
+      has_google_account: gmailAuth.hasGoogleAccount,
+    });
     void runAction("connect-gmail", async () => {
       await authClient.linkSocial({
         provider: "google",
@@ -77,6 +83,7 @@ function IntegrationsPage() {
   };
 
   const handleCreateGmail = () => {
+    posthog.capture("integration_add_clicked", { integration_type: "gmail" });
     void runAction("create-gmail", async () => {
       await createIntegration({
         type: "gmail",
@@ -87,6 +94,7 @@ function IntegrationsPage() {
   };
 
   const handleRefresh = (id: number) => {
+    posthog.capture("integration_refreshed", { integration_id: id, integration_type: "gmail" });
     void runAction("refresh", async () => {
       await refreshIntegration(id);
       await reload();
@@ -94,6 +102,7 @@ function IntegrationsPage() {
   };
 
   const handleDelete = (id: number) => {
+    posthog.capture("integration_deleted", { integration_id: id, integration_type: "gmail" });
     void runAction("delete", async () => {
       await deleteIntegration(id);
       await reload();

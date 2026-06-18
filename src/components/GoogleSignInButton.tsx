@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePostHog } from "posthog-js/react";
 
 import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
 import { authClient } from "#/lib/auth-client.ts";
@@ -12,10 +13,12 @@ type GoogleSignInButtonProps = {
 export default function GoogleSignInButton({ redirectTo }: GoogleSignInButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const posthog = usePostHog();
 
   const handleSignIn = async () => {
     setIsLoading(true);
     setError(null);
+    posthog.capture("sign_in_clicked", { provider: "google" });
 
     try {
       await authClient.signIn.social({
@@ -23,7 +26,10 @@ export default function GoogleSignInButton({ redirectTo }: GoogleSignInButtonPro
         callbackURL: resolveOAuthCallbackUrl(redirectTo),
       });
     } catch (signInError) {
-      setError(signInError instanceof Error ? signInError.message : "Sign in failed");
+      const message = signInError instanceof Error ? signInError.message : "Sign in failed";
+      posthog.capture("sign_in_failed", { provider: "google", error: message });
+      posthog.captureException(signInError);
+      setError(message);
       setIsLoading(false);
     }
   };

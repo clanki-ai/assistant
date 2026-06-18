@@ -7,6 +7,7 @@ import {
   listIntegrations,
 } from "#/lib/integrations/integrations.ts";
 import { setupGmailWatch } from "#/lib/integrations/gmail/watch.ts";
+import { getPostHogClient } from "#/lib/posthog-server.ts";
 import { requireUserId } from "#/lib/integrations/session.ts";
 import { syncIntegration } from "#/lib/integrations/sync.ts";
 import { createIntegrationSchema } from "#/lib/integrations/types.ts";
@@ -52,6 +53,17 @@ export const Route = createFileRoute("/api/integrations")({
               integration = refreshed;
             }
           }
+
+          getPostHogClient().capture({
+            distinctId: userId,
+            event: "integration_created",
+            properties: {
+              integration_type: integration.type,
+              integration_id: integration.id,
+              integration_status: integration.status,
+              $session_id: request.headers.get("X-PostHog-Session-Id") ?? undefined,
+            },
+          });
 
           return apiSuccess(integration, 201);
         } catch (error) {

@@ -8,6 +8,7 @@ import {
 } from "@tanstack/ai-client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { usePostHog } from "posthog-js/react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
@@ -71,6 +72,8 @@ function shouldShowThinkingPlaceholder(messages: UIMessage[], status: ChatClient
 }
 
 function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
+  const posthog = usePostHog();
+
   return (
     <article
       className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
@@ -123,6 +126,7 @@ function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
                   type="button"
                   size="sm"
                   onClick={() => {
+                    posthog.capture("tool_approved", { tool_name: part.name });
                     onToolApproval({
                       id: part.approval!.id,
                       approved: true,
@@ -136,6 +140,7 @@ function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
                   size="sm"
                   variant="outline"
                   onClick={() => {
+                    posthog.capture("tool_denied", { tool_name: part.name });
                     onToolApproval({
                       id: part.approval!.id,
                       approved: false,
@@ -159,6 +164,7 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const [didInitialScroll, setDidInitialScroll] = useState(false);
   const parentRef = useRef<HTMLDivElement>(null);
+  const posthog = usePostHog();
 
   const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear } =
     useChat(chatOptions);
@@ -199,6 +205,10 @@ export default function Chat() {
     const text = input.trim();
     if (!text || isLoading) return;
 
+    posthog.capture("message_sent", {
+      message_length: text.length,
+      message_count: messages.length,
+    });
     void sendMessage(text);
     setInput("");
   };
@@ -296,7 +306,10 @@ export default function Chat() {
             type="button"
             variant="ghost"
             size="icon"
-            onClick={clear}
+            onClick={() => {
+              posthog.capture("conversation_cleared", { message_count: messages.length });
+              clear();
+            }}
             disabled={messages.length === 0 || isLoading}
             aria-label="Clear conversation"
             title="Clear conversation"

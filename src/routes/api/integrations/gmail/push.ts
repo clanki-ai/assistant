@@ -5,6 +5,7 @@ import {
   parsePubSubPushBody,
   verifyGmailPushToken,
 } from "#/lib/integrations/gmail/push.ts";
+import { getPostHogClient } from "#/lib/posthog-server.ts";
 import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
 
 export const Route = createFileRoute("/api/integrations/gmail/push")({
@@ -38,6 +39,15 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
             emailAddress: notification.emailAddress,
             historyId: notification.historyId,
             result,
+          });
+
+          getPostHogClient().capture({
+            distinctId: notification.emailAddress,
+            event: "gmail_push_handled",
+            properties: {
+              email_address: notification.emailAddress,
+              history_id: notification.historyId,
+            },
           });
 
           return new Response(null, { status: 204 });

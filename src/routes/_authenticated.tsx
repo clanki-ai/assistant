@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { usePostHog } from "posthog-js/react";
 
 import { getSession, resolveAuthenticatedGuard } from "#/lib/auth.functions.ts";
 import AuthSessionGuard from "#/components/AuthSessionGuard.tsx";
@@ -25,6 +27,16 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
+  const { user } = Route.useRouteContext();
+  const posthog = usePostHog();
+
+  useEffect(() => {
+    posthog.identify(user.id, {
+      email: user.email,
+      name: user.name,
+    });
+  }, [user.id, user.email, user.name, posthog]);
+
   return (
     <AuthSessionGuard>
       <HintCookieSync />
