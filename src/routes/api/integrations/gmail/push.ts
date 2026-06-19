@@ -5,7 +5,7 @@ import {
   parsePubSubPushBody,
   verifyGmailPushToken,
 } from "#/lib/integrations/gmail/push.ts";
-import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
+import { enqueueGmailSync } from "#/lib/integrations/gmail/queue.ts";
 
 export const Route = createFileRoute("/api/integrations/gmail/push")({
   server: {
@@ -32,23 +32,24 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
           return new Response("Invalid push payload", { status: 400 });
         }
 
+        // Pub/Sub enforces a short ack deadline, so we never sync inline here:
+        // enqueue the work and return immediately. The queue consumer
+        // (see `src/server.ts`) performs the actual Gmail sync.
         try {
-          const result = await handleGmailPushNotification(notification);
-          console.info("Gmail push handled", {
+          await enqueueGmailSync(notification);
+          console.info("Gmail push enqueued", {
             emailAddress: notification.emailAddress,
             historyId: notification.historyId,
-            result,
           });
-
           return new Response(null, { status: 204 });
         } catch (error) {
-          console.error("Gmail push sync failed", {
+          console.error("Gmail push enqueue failed", {
             emailAddress: notification.emailAddress,
             historyId: notification.historyId,
             error,
           });
 
-          return new Response("Sync failed", { status: 500 });
+          return new Response("Enqueue failed", { status: 500 });
         }
       },
     },
