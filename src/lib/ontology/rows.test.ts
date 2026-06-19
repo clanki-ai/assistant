@@ -4,6 +4,7 @@ import { OntologyError } from "./errors.ts";
 import { parseListRowsQueryParams } from "./row-query.ts";
 import {
   normalizeSqliteType,
+  shouldCheckForeignKey,
   validateAndNormalizeRowValues,
   validatePartialRowValues,
   validateRowValue,
@@ -146,6 +147,23 @@ describe("validatePartialRowValues", () => {
         email: null,
       }),
     ).toThrow(OntologyError);
+  });
+});
+
+describe("shouldCheckForeignKey", () => {
+  it("skips the check when the foreign key column is absent", () => {
+    // Normalized rows omit unset optional columns, e.g. Gmail email rows never
+    // populate sender_id. Treating the missing key as "no check" prevents the
+    // `WHERE id = undefined` regression that rejected every email insert.
+    expect(shouldCheckForeignKey({ subject: "Hi" }, "sender_id")).toBe(false);
+  });
+
+  it("skips the check when the foreign key value is null", () => {
+    expect(shouldCheckForeignKey({ sender_id: null }, "sender_id")).toBe(false);
+  });
+
+  it("requires the check when a foreign key value is present", () => {
+    expect(shouldCheckForeignKey({ sender_id: 7 }, "sender_id")).toBe(true);
   });
 });
 

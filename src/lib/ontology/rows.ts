@@ -14,6 +14,7 @@ import {
   type NormalizedListRowsOptions,
 } from "./row-query.ts";
 import {
+  shouldCheckForeignKey,
   validateAndNormalizeRowValues,
   validatePartialRowValues,
   type RowRecord,
@@ -107,10 +108,11 @@ async function assertForeignKeyTargetsExist(
   const db = getDb();
 
   for (const foreignKey of foreignKeys) {
-    const value = values[foreignKey.columnName];
-    if (value === null) {
+    if (!shouldCheckForeignKey(values, foreignKey.columnName)) {
       continue;
     }
+
+    const value = values[foreignKey.columnName];
 
     const targets = await db.all<{ found: number }>(
       sql`SELECT 1 as found FROM ${sql.raw(quoteIdentifier(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,

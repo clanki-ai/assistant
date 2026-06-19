@@ -61,6 +61,21 @@ export function validateRowValue(column: TableColumnInfo, value: unknown): strin
   }
 }
 
+/**
+ * A foreign key only needs an existence check when the row actually carries a
+ * non-null value for its column. Normalized rows omit absent optional columns
+ * entirely, so the lookup must treat a missing key the same as an explicit
+ * null — otherwise it would query `WHERE id = undefined` and wrongly reject the
+ * row with `foreign_key_not_found`.
+ */
+export function shouldCheckForeignKey(values: RowRecord, columnName: string): boolean {
+  if (!Object.hasOwn(values, columnName)) {
+    return false;
+  }
+
+  return values[columnName] !== null;
+}
+
 export function validateAndNormalizeRowValues(
   columns: TableColumnInfo[],
   values: Record<string, unknown>,
