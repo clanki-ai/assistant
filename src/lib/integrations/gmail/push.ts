@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 
+import { verifyGmailPushTokenWithConfig } from "./push-verification.ts";
+
 type GmailSecretBindings = {
   GMAIL_PUSH_VERIFICATION_TOKEN?: string;
 };
@@ -20,13 +22,7 @@ export function isGmailPushConfigured(): boolean {
 }
 
 export function verifyGmailPushToken(request: Request): boolean {
-  const { verificationToken } = readGmailPushConfig();
-  if (!verificationToken) {
-    return true;
-  }
-
-  const url = new URL(request.url);
-  return url.searchParams.get("token") === verificationToken;
+  return verifyGmailPushTokenWithConfig(request, readGmailPushConfig());
 }
 
 export type { GmailPushNotification, PubSubPushBody } from "./push-message.ts";
