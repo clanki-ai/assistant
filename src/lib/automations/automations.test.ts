@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { evaluateStepCondition } from "./conditions.ts";
 import { matchesFilter } from "./filters.ts";
 import { resolveRowValues } from "./templates.ts";
-import type { OntologyEvent, RunContext } from "./types.ts";
+import { automationStepSchema, type OntologyEvent, type RunContext } from "./types.ts";
 import { validateAutomationDefinition } from "./validation.ts";
 
 const sampleEvent: OntologyEvent = {
@@ -107,5 +107,38 @@ describe("validateAutomationDefinition", () => {
         ],
       }),
     ).toThrow(/reserved/i);
+  });
+});
+
+describe("runAgentStepSchema", () => {
+  it("accepts outputSchema-only steps", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        version: 1,
+        trigger: { type: "row.created", entity: "email" },
+        steps: [
+          {
+            key: "classify",
+            type: "run_agent",
+            prompt: "Classify this email",
+            includeTriggerRow: true,
+            outputSchema: {
+              is_parcel: { type: "boolean" },
+              tracking_code: { type: "string" },
+            },
+          },
+        ],
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects run_agent without outputSchema or tools", () => {
+    expect(() =>
+      automationStepSchema.parse({
+        key: "classify",
+        type: "run_agent",
+        prompt: "Classify this email",
+      }),
+    ).toThrow(/outputSchema and\/or tools/);
   });
 });

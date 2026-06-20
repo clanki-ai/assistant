@@ -26,7 +26,7 @@ function toAutomationRecord(row: typeof automations.$inferSelect): AutomationRec
     userId: row.userId,
     name: row.name,
     description: row.description,
-    enabled: row.enabled === 1,
+    enabled: row.enabled,
     definition: parseDefinition(row.definition),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -88,7 +88,7 @@ export async function createAutomation(
       userId,
       name: input.name,
       description: input.description ?? null,
-      enabled: input.enabled ? 1 : 0,
+      enabled: input.enabled,
       definition: stringifyJson(input.definition),
       createdAt: now,
       updatedAt: now,
@@ -120,7 +120,7 @@ export async function updateAutomation(
     .set({
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.enabled !== undefined ? { enabled: input.enabled ? 1 : 0 } : {}),
+      ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
       ...(input.definition !== undefined ? { definition: stringifyJson(input.definition) } : {}),
       updatedAt: new Date(),
     })
@@ -156,7 +156,7 @@ export async function listEnabledAutomationsForTrigger(
   const rows = await db
     .select()
     .from(automations)
-    .where(and(eq(automations.userId, userId), eq(automations.enabled, 1)));
+    .where(and(eq(automations.userId, userId), eq(automations.enabled, true)));
 
   return rows
     .map(toAutomationRecord)

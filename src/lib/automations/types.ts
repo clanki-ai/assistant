@@ -41,12 +41,20 @@ const automationStepBaseSchema = z.object({
   when: stepConditionSchema.optional(),
 });
 
-export const aiExtractStepSchema = automationStepBaseSchema.extend({
-  type: z.literal("ai_extract"),
-  prompt: z.string().min(1),
-  outputSchema: z.record(z.string(), z.unknown()),
-  includeTriggerRow: z.boolean().optional().default(true),
-});
+export const runAgentStepSchema = automationStepBaseSchema
+  .extend({
+    type: z.literal("run_agent"),
+    prompt: z.string().min(1),
+    includeTriggerRow: z.boolean().optional().default(true),
+    outputSchema: z.record(z.string(), z.unknown()).optional(),
+    tools: z.array(z.string().min(1)).optional(),
+    maxIterations: z.number().int().positive().max(20).optional(),
+  })
+  .refine(
+    (step) =>
+      step.outputSchema !== undefined || (step.tools !== undefined && step.tools.length > 0),
+    "run_agent requires outputSchema and/or tools",
+  );
 
 export const insertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("insert_row"),
@@ -76,7 +84,7 @@ export const webhookStepSchema = automationStepBaseSchema.extend({
 });
 
 export const automationStepSchema = z.discriminatedUnion("type", [
-  aiExtractStepSchema,
+  runAgentStepSchema,
   insertRowStepSchema,
   updateRowStepSchema,
   upsertRowStepSchema,
