@@ -3,7 +3,13 @@ import { z } from "zod";
 export const jsonRecordSchema = z.record(z.string(), z.unknown());
 
 export function parseJsonRecord(value: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(value);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return {};
+  }
+
   const result = jsonRecordSchema.safeParse(parsed);
   return result.success ? result.data : {};
 }
