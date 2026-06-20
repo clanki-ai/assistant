@@ -12,6 +12,7 @@ import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
+import ThinkingIndicator from "#/components/ThinkingIndicator.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import {
   CHAT_IMAGE_ACCEPT,
@@ -389,12 +390,7 @@ export default function Chat() {
             )}
 
             {showThinkingPlaceholder ? (
-              <p
-                role="status"
-                className={`m-0 pt-2 text-muted-foreground ${messageBubbleClassName}`}
-              >
-                Thinking…
-              </p>
+              <ThinkingIndicator className={`m-0 pt-2 ${messageBubbleClassName}`} />
             ) : null}
           </div>
         </div>
