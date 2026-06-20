@@ -36,6 +36,13 @@
       "when": 1781806000000,
       "tag": "0005_sync_run_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1781900000000,
+      "tag": "0006_automations",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+
+import { evaluateStepCondition } from "./conditions.ts";
+import { matchesFilter } from "./filters.ts";
+import { resolveRowValues } from "./templates.ts";
+import type { OntologyEvent, RunContext } from "./types.ts";
+import { validateAutomationDefinition } from "./validation.ts";
+
+const sampleEvent: OntologyEvent = {
+  id: "evt-1",
+  type: "row.created",
+  entity: "email",
+  rowId: 1,
+  row: {
+    subject: "Parcel update",
+    sender_email: "courier@example.com",
+    body_text: "Tracking 1Z999",
+  },
+  source: { type: "integration", userId: "user-1", integrationId: 2 },
+  occurredAt: new Date().toISOString(),
+};
+
+describe("matchesFilter", () => {
+  it("matches when all clauses pass", () => {
+    expect(
+      matchesFilter(
+        {
+          all: [{ field: "sender_email", op: "ends_with", value: "@example.com" }],
+        },
+        sampleEvent,
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects when a clause fails", () => {
+    expect(
+      matchesFilter(
+        {
+          all: [{ field: "sender_email", op: "ends_with", value: "@other.com" }],
+        },
+        sampleEvent,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("evaluateStepCondition", () => {
+  const context: RunContext = {
+    trigger: sampleEvent,
+    steps: {
+      classify: { is_parcel: true, tracking_code: "1Z999" },
+    },
+  };
+
+  it("evaluates truthy conditions", () => {
+    expect(evaluateStepCondition({ path: "steps.classify.is_parcel", op: "truthy" }, context)).toBe(
+      true,
+    );
+  });
+
+  it("evaluates eq conditions", () => {
+    expect(
+      evaluateStepCondition(
+        { path: "steps.classify.tracking_code", op: "eq", value: "1Z999" },
+        context,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("resolveRowValues", () => {
+  it("resolves trigger and step templates", () => {
+    const context: RunContext = {
+      trigger: sampleEvent,
+      steps: {
+        classify: { tracking_code: "1Z999", carrier: "UPS" },
+      },
+    };
+
+    expect(
+      resolveRowValues(context, {
+        tracking_code: "{{steps.classify.tracking_code}}",
+        source_email_id: "{{trigger.rowId}}",
+        delivery_status: "in_transit",
+      }),
+    ).toEqual({
+      tracking_code: "1Z999",
+      source_email_id: 1,
+      delivery_status: "in_transit",
+    });
+  });
+});
+
+describe("validateAutomationDefinition", () => {
+  it("rejects reserved entity targets", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        version: 1,
+        trigger: { type: "row.created", entity: "email" },
+        steps: [
+          {
+            key: "bad",
+            type: "insert_row",
+            entity: "email",
+            values: { subject: "nope" },
+          },
+        ],
+      }),
+    ).toThrow(/reserved/i);
+  });
+});
