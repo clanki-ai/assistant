@@ -1,6 +1,6 @@
 export * from "./auth-schema.ts";
 
-import { int, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { int, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { user } from "./auth-schema.ts";
 
@@ -103,7 +103,7 @@ export const automations = sqliteTable("automations", {
     .references(() => user.id, { onDelete: "cascade" }),
   name: text().notNull(),
   description: text(),
-  enabled: int().notNull().default(1),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   definition: text().notNull(),
   createdAt: int("created_at", { mode: "timestamp" })
     .notNull()

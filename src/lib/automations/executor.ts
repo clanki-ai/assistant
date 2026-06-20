@@ -43,10 +43,37 @@ function readAiResponseText(response: unknown): string {
   return JSON.stringify(response);
 }
 
-async function runAiExtract(
-  step: Extract<AutomationStep, { type: "ai_extract" }>,
+function getRequiredOutputFields(schema: Record<string, unknown>): string[] {
+  if (Array.isArray(schema.required)) {
+    return schema.required.filter((field): field is string => typeof field === "string");
+  }
+
+  if (isRecord(schema.properties)) {
+    return Object.keys(schema.properties);
+  }
+
+  return Object.keys(schema);
+}
+
+function validateAgentOutput(
+  output: Record<string, unknown>,
+  schema: Record<string, unknown>,
+): void {
+  const missing = getRequiredOutputFields(schema).filter((field) => !(field in output));
+  if (missing.length > 0) {
+    throw new Error(`Agent output missing required fields: ${missing.join(", ")}`);
+  }
+}
+
+async function runStructuredAgent(
+  step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
 ): Promise<Record<string, unknown>> {
+  const outputSchema = step.outputSchema;
+  if (!outputSchema) {
+    throw new Error(`run_agent step "${step.key}" requires outputSchema for structured extraction`);
+  }
+
   const rowSummary = step.includeTriggerRow
     ? JSON.stringify(context.trigger.row, null, 2)
     : "{}";
@@ -58,7 +85,7 @@ Trigger row:
 ${rowSummary}
 
 Respond with a single JSON object matching this shape:
-${JSON.stringify(step.outputSchema, null, 2)}`;
+${JSON.stringify(outputSchema, null, 2)}`;
 
   const response = await env.AI.run(DEFAULT_CHAT_MODEL, {
     messages: [
@@ -71,8 +98,30 @@ ${JSON.stringify(step.outputSchema, null, 2)}`;
   });
 
   const text = readAiResponseText(response);
+  const parsed = extractJsonObject(text);
+  validateAgentOutput(parsed, outputSchema);
 
-  return extractJsonObject(text);
+  return parsed;
+}
+
+async function runAgent(
+  step: Extract<AutomationStep, { type: "run_agent" }>,
+  context: RunContext,
+): Promise<Record<string, unknown>> {
+  const hasTools = step.tools !== undefined && step.tools.length > 0;
+  const hasOutputSchema = step.outputSchema !== undefined;
+
+  if (hasTools) {
+    throw new Error(
+      `run_agent step "${step.key}" with tools is not implemented yet; use outputSchema-only steps for now`,
+    );
+  }
+
+  if (hasOutputSchema) {
+    return runStructuredAgent(step, context);
+  }
+
+  throw new Error(`run_agent step "${step.key}" requires outputSchema and/or tools`);
 }
 
 async function runInsertRow(
@@ -202,8 +251,8 @@ export async function executeAutomationStep(
   }
 
   switch (step.type) {
-    case "ai_extract":
-      return runAiExtract(step, context);
+    case "run_agent":
+      return runAgent(step, context);
     case "insert_row":
       return runInsertRow(step, context, options.userId, options.automationRunId);
     case "update_row":
