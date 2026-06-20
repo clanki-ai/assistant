@@ -1,0 +1,218 @@
+import { z } from "zod";
+
+import { identifierSchema, rowValueSchema } from "#/lib/ontology/types.ts";
+
+export const automationTriggerTypeSchema = z.enum(["row.created", "row.updated", "row.deleted"]);
+
+export const filterOpSchema = z.enum([
+  "eq",
+  "neq",
+  "contains",
+  "starts_with",
+  "ends_with",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+  "is_null",
+  "is_not_null",
+]);
+
+export const filterClauseSchema = z.object({
+  field: z.string().min(1),
+  op: filterOpSchema,
+  value: rowValueSchema.optional(),
+});
+
+export const filterSchema = z.object({
+  all: z.array(filterClauseSchema).optional(),
+});
+
+export const stepConditionSchema = z.object({
+  path: z.string().min(1),
+  op: z.enum(["eq", "neq", "truthy", "falsy"]).default("eq"),
+  value: z.unknown().optional(),
+});
+
+const automationStepBaseSchema = z.object({
+  key: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]*$/, "Step key must be lowercase alphanumeric with _ or -"),
+  when: stepConditionSchema.optional(),
+});
+
+export const aiExtractStepSchema = automationStepBaseSchema.extend({
+  type: z.literal("ai_extract"),
+  prompt: z.string().min(1),
+  outputSchema: z.record(z.string(), z.unknown()),
+  includeTriggerRow: z.boolean().optional().default(true),
+});
+
+export const insertRowStepSchema = automationStepBaseSchema.extend({
+  type: z.literal("insert_row"),
+  entity: identifierSchema,
+  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+});
+
+export const updateRowStepSchema = automationStepBaseSchema.extend({
+  type: z.literal("update_row"),
+  entity: identifierSchema,
+  rowId: z.union([z.number().int().positive(), z.string().min(1)]),
+  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+});
+
+export const upsertRowStepSchema = automationStepBaseSchema.extend({
+  type: z.literal("upsert_row"),
+  entity: identifierSchema,
+  matchOn: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+});
+
+export const webhookStepSchema = automationStepBaseSchema.extend({
+  type: z.literal("webhook"),
+  url: z.string().url(),
+  method: z.enum(["POST", "PUT", "PATCH"]).optional().default("POST"),
+  headers: z.record(z.string(), z.string()).optional(),
+});
+
+export const automationStepSchema = z.discriminatedUnion("type", [
+  aiExtractStepSchema,
+  insertRowStepSchema,
+  updateRowStepSchema,
+  upsertRowStepSchema,
+  webhookStepSchema,
+]);
+
+export const automationDefinitionSchema = z.object({
+  version: z.literal(1),
+  trigger: z.object({
+    type: automationTriggerTypeSchema,
+    entity: identifierSchema,
+    filter: filterSchema.optional(),
+  }),
+  steps: z.array(automationStepSchema).min(1),
+});
+
+export const createAutomationSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(2000).optional(),
+  enabled: z.boolean().optional().default(true),
+  definition: automationDefinitionSchema,
+});
+
+export const updateAutomationSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    description: z.string().trim().max(2000).nullable().optional(),
+    enabled: z.boolean().optional(),
+    definition: automationDefinitionSchema.optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
+
+export const automationRunStatusSchema = z.enum([
+  "pending",
+  "running",
+  "success",
+  "failed",
+  "skipped",
+]);
+
+export type AutomationTriggerType = z.infer<typeof automationTriggerTypeSchema>;
+export type FilterClause = z.infer<typeof filterClauseSchema>;
+export type FilterDSL = z.infer<typeof filterSchema>;
+export type StepCondition = z.infer<typeof stepConditionSchema>;
+export type AutomationStep = z.infer<typeof automationStepSchema>;
+export type AutomationDefinition = z.infer<typeof automationDefinitionSchema>;
+export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
+export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
+export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
+
+export type AutomationRecord = {
+  id: number;
+  userId: string;
+  name: string;
+  description: string | null;
+  enabled: boolean;
+  definition: AutomationDefinition;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type AutomationRunRecord = {
+  id: number;
+  automationId: number;
+  eventId: string;
+  workflowInstanceId: string | null;
+  status: AutomationRunStatus;
+  definitionSnapshot: AutomationDefinition;
+  triggerSnapshot: OntologyEvent;
+  stepResults: Record<string, unknown> | null;
+  error: string | null;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+};
+
+export type OntologyEventExternal = {
+  integrationId: number;
+  externalKind: string;
+  externalId: string;
+};
+
+export type OntologyEventSource =
+  | { type: "api"; userId: string }
+  | { type: "chat"; userId: string }
+  | { type: "integration"; userId: string; integrationId: number; syncRunId?: number }
+  | { type: "automation"; userId: string; automationRunId: number }
+  | { type: "system" };
+
+export type OntologyEvent = {
+  id: string;
+  type: AutomationTriggerType;
+  entity: string;
+  rowId: number;
+  row: Record<string, unknown>;
+  previousRow?: Record<string, unknown>;
+  external?: OntologyEventExternal;
+  source: OntologyEventSource;
+  occurredAt: string;
+};
+
+export const ontologyEventSourceSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("api"), userId: z.string() }),
+  z.object({ type: z.literal("chat"), userId: z.string() }),
+  z.object({
+    type: z.literal("integration"),
+    userId: z.string(),
+    integrationId: z.number().int().positive(),
+    syncRunId: z.number().int().positive().optional(),
+  }),
+  z.object({
+    type: z.literal("automation"),
+    userId: z.string(),
+    automationRunId: z.number().int().positive(),
+  }),
+  z.object({ type: z.literal("system") }),
+]);
+
+export const ontologyEventSchema = z.object({
+  id: z.string().min(1),
+  type: automationTriggerTypeSchema,
+  entity: identifierSchema,
+  rowId: z.number().int().positive(),
+  row: z.record(z.string(), z.unknown()),
+  previousRow: z.record(z.string(), z.unknown()).optional(),
+  external: z
+    .object({
+      integrationId: z.number().int().positive(),
+      externalKind: z.string().min(1),
+      externalId: z.string().min(1),
+    })
+    .optional(),
+  source: ontologyEventSourceSchema,
+  occurredAt: z.string().min(1),
+});
+
+export type RunContext = {
+  trigger: OntologyEvent;
+  steps: Record<string, unknown>;
+};

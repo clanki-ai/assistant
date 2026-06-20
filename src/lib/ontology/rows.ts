@@ -3,6 +3,11 @@ import { and, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationExternalIds } from "#/db/schema.ts";
+import { scheduleOntologyEventDispatch } from "#/lib/automations/events.ts";
+import {
+  mergeRowWriteContext,
+  withRowWriteContextAsync,
+} from "#/lib/automations/write-context.ts";
 
 import { quoteIdentifier } from "./ddl.ts";
 import { AppError } from "#/lib/errors.ts";
@@ -331,7 +336,13 @@ export async function insertRows(
   const { entity, columns, foreignKeys } = await prepareRowInsert(entityName);
   assertEntityRowsMutable(entity, options);
   const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
-  return insertRowRecords(entityName, normalized);
+  const inserted = await insertRowRecords(entityName, normalized);
+
+  for (const row of inserted) {
+    scheduleOntologyEventDispatch("row.created", entityName, row);
+  }
+
+  return inserted;
 }
 
 export async function updateRow(
@@ -359,6 +370,8 @@ export async function updateRow(
   if (!row) {
     throw new AppError(`Row with id ${rowId} not found`, "row_not_found", 404);
   }
+
+  scheduleOntologyEventDispatch("row.updated", entityName, row);
 
   return row;
 }
@@ -408,27 +421,29 @@ export async function upsertRow(
   values: RowValues,
   externalKey?: UpsertExternalKey,
 ): Promise<UpsertRowResult> {
-  if (externalKey) {
-    const existingRowId = await findExternalRowId(externalKey);
-    if (existingRowId !== null) {
-      const row = await updateRow(entityName, existingRowId, values, {
-        allowIntegrationManaged: true,
-      });
-      return { row, created: false };
+  return withRowWriteContextAsync(mergeRowWriteContext({ external: externalKey }), async () => {
+    if (externalKey) {
+      const existingRowId = await findExternalRowId(externalKey);
+      if (existingRowId !== null) {
+        const row = await updateRow(entityName, existingRowId, values, {
+          allowIntegrationManaged: true,
+        });
+        return { row, created: false };
+      }
     }
-  }
 
-  const rows = await insertRows(entityName, [values], { allowIntegrationManaged: true });
-  const row = rows.at(0);
-  if (!row) {
-    throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
-  }
+    const rows = await insertRows(entityName, [values], { allowIntegrationManaged: true });
+    const row = rows.at(0);
+    if (!row) {
+      throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
+    }
 
-  if (externalKey) {
-    await saveExternalRowId(externalKey, entityName, requireRowId(row));
-  }
+    if (externalKey) {
+      await saveExternalRowId(externalKey, entityName, requireRowId(row));
+    }
 
-  return { row, created: true };
+    return { row, created: true };
+  });
 }
 
 export async function deleteRow(entityName: string, rowId: number) {
@@ -460,6 +475,8 @@ export async function deleteRow(entityName: string, rowId: number) {
     sql`DELETE FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId}`,
   );
 
+  scheduleOntologyEventDispatch("row.deleted", entityName, row);
+
   return row;
 }
 
@@ -473,6 +490,15 @@ export async function deleteRowByExternalKey(
   }
 
   const db = getDb();
+  const existingRows = await db.all<RowRecord>(
+    sql`SELECT * FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${existingRowId} LIMIT 1`,
+  );
+  const existingRow = existingRows.at(0);
+
+  if (existingRow === undefined) {
+    return false;
+  }
+
   await db
     .delete(integrationExternalIds)
     .where(
@@ -486,6 +512,8 @@ export async function deleteRowByExternalKey(
   await db.run(
     sql`DELETE FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${existingRowId}`,
   );
+
+  scheduleOntologyEventDispatch("row.deleted", entityName, existingRow, { external: externalKey });
 
   return true;
 }

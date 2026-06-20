@@ -11,6 +11,8 @@ const identifierSchema = z
     "Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores",
   );
 
+export { identifierSchema };
+
 export const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
 
 export const entityColumnSchema = z.object({

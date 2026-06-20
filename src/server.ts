@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/cloudflare";
 import handler from "@tanstack/react-start/server-entry";
 
+import { AutomationRunWorkflow } from "#/lib/automations/workflow.ts";
 import { gmailSyncMessageSchema } from "#/lib/integrations/gmail/queue.ts";
 import { renewExpiringGmailWatches } from "#/lib/integrations/gmail/watch.ts";
 import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
@@ -8,6 +9,8 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { getSentryServerOptions } from "#/lib/sentry/config.ts";
 
 const GMAIL_SYNC_MAX_RETRIES = 5;
+
+export { AutomationRunWorkflow };
 
 async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
   for (const message of batch.messages) {

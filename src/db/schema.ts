@@ -95,3 +95,45 @@ export const integrationExternalIds = sqliteTable(
     ),
   ],
 );
+
+export const automations = sqliteTable("automations", {
+  id: int().primaryKey({ autoIncrement: true }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  description: text(),
+  enabled: int().notNull().default(1),
+  definition: text().notNull(),
+  createdAt: int("created_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: int("updated_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const automationRuns = sqliteTable(
+  "automation_runs",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    automationId: int("automation_id")
+      .notNull()
+      .references(() => automations.id, { onDelete: "cascade" }),
+    eventId: text("event_id").notNull(),
+    workflowInstanceId: text("workflow_instance_id"),
+    status: text().notNull(),
+    definitionSnapshot: text("definition_snapshot").notNull(),
+    triggerSnapshot: text("trigger_snapshot").notNull(),
+    stepResults: text("step_results"),
+    error: text(),
+    startedAt: int("started_at", { mode: "timestamp" }),
+    finishedAt: int("finished_at", { mode: "timestamp" }),
+  },
+  (table) => [
+    uniqueIndex("automation_runs_automation_event_unique").on(
+      table.automationId,
+      table.eventId,
+    ),
+  ],
+);

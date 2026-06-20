@@ -3,6 +3,7 @@ import { and, asc, desc, eq, or } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
 import { deleteRowByExternalKey, findExternalRowId, upsertRow } from "#/lib/ontology/rows.ts";
+import { withRowWriteContextAsync } from "#/lib/automations/write-context.ts";
 
 import { requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
@@ -407,7 +408,17 @@ export async function syncIntegration(
   }
 
   try {
-    const result = await syncGmailIntegration(integrationId, userId, cursorBefore, options);
+    const result = await withRowWriteContextAsync(
+      {
+        source: {
+          type: "integration",
+          userId,
+          integrationId,
+          syncRunId: run.id,
+        },
+      },
+      () => syncGmailIntegration(integrationId, userId, cursorBefore, options),
+    );
 
     const finishedAt = new Date();
     const status = result.stats.errors > 0 ? "partial" : "success";
