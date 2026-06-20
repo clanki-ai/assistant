@@ -81,7 +81,7 @@ export const listRowsDef = toolDefinition({
 export const updateRowDef = toolDefinition({
   name: "update_row",
   description:
-    "Update an existing row in an entity table by id. Provide only the columns to change; at least one value is required. Foreign-key link columns must reference existing target rows.",
+    "Update an existing row in a user-managed entity table by id. Provide only the columns to change; at least one value is required. Cannot modify integration-managed tables (e.g. email, person). Foreign-key link columns must reference existing target rows.",
   inputSchema: updateRowSchema,
   outputSchema: updateRowOutputSchema,
 });
@@ -89,7 +89,7 @@ export const updateRowDef = toolDefinition({
 export const deleteRowDef = toolDefinition({
   name: "delete_row",
   description:
-    "Delete an existing row from an entity table by id. Fails if other rows still reference this row through link columns.",
+    "Delete an existing row from a user-managed entity table by id. Cannot modify integration-managed tables (e.g. email, person). Fails if other rows still reference this row through link columns.",
   inputSchema: deleteRowSchema,
   outputSchema: deleteRowOutputSchema,
 });

@@ -22,6 +22,23 @@ import {
 } from "./row-validation.ts";
 import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
 
+type RowMutationOptions = {
+  allowIntegrationManaged?: boolean;
+};
+
+function assertEntityRowsMutable(
+  entity: NonNullable<Awaited<ReturnType<typeof getEntityByName>>>,
+  options: RowMutationOptions = {},
+) {
+  if (!options.allowIntegrationManaged && entity.managedBy) {
+    throw new OntologyError(
+      `Entity "${entity.name}" is managed by integration "${entity.managedBy}" and its rows cannot be modified directly`,
+      "integration_managed",
+      403,
+    );
+  }
+}
+
 export type UpsertExternalKey = {
   integrationId: number;
   externalKind: string;
@@ -324,11 +341,18 @@ export async function insertRows(entityName: string, rows: RowValues[]) {
   return insertRowRecords(entityName, normalized);
 }
 
-export async function updateRow(entityName: string, rowId: number, values: RowValues) {
+export async function updateRow(
+  entityName: string,
+  rowId: number,
+  values: RowValues,
+  options: RowMutationOptions = {},
+) {
   const entity = await getEntityByName(entityName);
   if (!entity) {
     throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
+
+  assertEntityRowsMutable(entity, options);
 
   const columns = await getTableColumns(entityName);
   const links = await listLinks();
@@ -397,7 +421,9 @@ export async function upsertRow(
   if (externalKey) {
     const existingRowId = await findExternalRowId(externalKey);
     if (existingRowId !== null) {
-      const row = await updateRow(entityName, existingRowId, values);
+      const row = await updateRow(entityName, existingRowId, values, {
+        allowIntegrationManaged: true,
+      });
       return { row, created: false };
     }
   }
@@ -420,6 +446,8 @@ export async function deleteRow(entityName: string, rowId: number) {
   if (!entity) {
     throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
+
+  assertEntityRowsMutable(entity);
 
   const row = await getRowRecord(entityName, rowId);
   if (!row) {
