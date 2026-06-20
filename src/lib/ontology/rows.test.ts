@@ -227,6 +227,16 @@ describe("update row schemas", () => {
       }),
     ).toThrow(/Too small/);
   });
+
+  it("rejects integration-managed entity names", () => {
+    expect(() =>
+      updateRowSchema.parse({
+        entity: "email",
+        rowId: 1,
+        values: { subject: "Updated" },
+      }),
+    ).toThrow(/integration-managed entities/);
+  });
 });
 
 describe("delete row schema", () => {
@@ -239,6 +249,15 @@ describe("delete row schema", () => {
 
   it("rejects invalid row ids", () => {
     expect(() => deleteRowSchema.parse({ entity: "people", rowId: 0 })).toThrow(/Too small/);
+  });
+
+  it("rejects integration-managed entity names", () => {
+    expect(() => deleteRowSchema.parse({ entity: "email", rowId: 1 })).toThrow(
+      /integration-managed entities/,
+    );
+    expect(() => deleteRowSchema.parse({ entity: "person", rowId: 1 })).toThrow(
+      /integration-managed entities/,
+    );
   });
 });
 

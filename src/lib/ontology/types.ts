@@ -61,18 +61,23 @@ const nonEmptyRowValuesSchema = rowValuesSchema.refine(
   "At least one value is required",
 );
 
+const mutableEntitySchema = identifierSchema.refine(
+  (name) => !isIntegrationReservedEntityName(name),
+  "Cannot modify rows in integration-managed entities",
+);
+
 export const updateRowBodySchema = z.object({
   values: nonEmptyRowValuesSchema,
 });
 
 export const updateRowSchema = z.object({
-  entity: identifierSchema,
+  entity: mutableEntitySchema,
   rowId: z.number().int().positive(),
   values: nonEmptyRowValuesSchema,
 });
 
 export const deleteRowSchema = z.object({
-  entity: identifierSchema,
+  entity: mutableEntitySchema,
   rowId: z.number().int().positive(),
 });
 
