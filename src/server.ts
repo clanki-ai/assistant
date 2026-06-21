@@ -40,7 +40,7 @@ async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
 // @ts-expect-error - TanStack Start ServerEntry types differ from Sentry's wrapper
 const instrumentedHandler = wrapFetchWithSentry(handler);
 
-export default Sentry.withSentry((env) => getSentryServerOptions(env) ?? { enabled: false }, {
+export default Sentry.withSentry(() => getSentryServerOptions(), {
   fetch: instrumentedHandler.fetch,
   async scheduled(_controller: ScheduledController, _env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(renewExpiringGmailWatches());

@@ -15,13 +15,10 @@ export function getRouter() {
   });
 
   if (!router.isServer) {
-    const options = getSentryClientOptions();
-    if (options) {
-      Sentry.init({
-        ...options,
-        integrations: [Sentry.tanstackRouterBrowserTracingIntegration(router)],
-      });
-    }
+    Sentry.init({
+      ...getSentryClientOptions(),
+      integrations: [Sentry.tanstackRouterBrowserTracingIntegration(router)],
+    });
   }
 
   return router;
