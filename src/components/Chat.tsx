@@ -12,8 +12,13 @@ import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
-import ThinkingIndicator from "#/components/ThinkingIndicator.tsx";
+import ReasoningPanel from "#/components/ReasoningPanel.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
+import {
+  getAssistantActivityPhase,
+  getAssistantActivitySnapshot,
+  shouldShowAssistantActivity,
+} from "#/lib/ai/chat-reasoning.ts";
 import {
   CHAT_IMAGE_ACCEPT,
   ChatImageError,
@@ -50,7 +55,35 @@ function formatPayload(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
-function messageHasVisibleContent(message: UIMessage) {
+type MessageVisibilityContext = {
+  index: number;
+  messageCount: number;
+  status: ChatClientState;
+};
+
+function isLiveAssistantTurn(message: UIMessage, context: MessageVisibilityContext) {
+  return (
+    message.role === "assistant" &&
+    context.index === context.messageCount - 1 &&
+    (context.status === "submitted" || context.status === "streaming")
+  );
+}
+
+function messageHasVisibleContent(message: UIMessage, context: MessageVisibilityContext) {
+  if (message.role === "assistant") {
+    const snapshot = getAssistantActivitySnapshot(message);
+    if (
+      shouldShowAssistantActivity({
+        message,
+        snapshot,
+        isLiveTurn: isLiveAssistantTurn(message, context),
+        status: context.status,
+      })
+    ) {
+      return true;
+    }
+  }
+
   return message.parts.some((part) => {
     if (part.type === "text") {
       return part.content.trim().length > 0;
@@ -68,38 +101,79 @@ function messageHasVisibleContent(message: UIMessage) {
   });
 }
 
-function estimateMessageSize(message: UIMessage) {
-  if (!messageHasVisibleContent(message)) {
+function estimateMessageSize(message: UIMessage, context: MessageVisibilityContext) {
+  if (!messageHasVisibleContent(message, context)) {
     return 0;
   }
 
   const imageCount = message.parts.filter((part) => part.type === "image").length;
-  return 72 + imageCount * 220;
+  let size = 72 + imageCount * 220;
+
+  if (message.role === "assistant") {
+    const snapshot = getAssistantActivitySnapshot(message);
+    if (
+      shouldShowAssistantActivity({
+        message,
+        snapshot,
+        isLiveTurn: isLiveAssistantTurn(message, context),
+        status: context.status,
+      })
+    ) {
+      size += 28 + snapshot.toolCalls.length * 16;
+      if (snapshot.hasThinking) {
+        size += 48;
+      }
+    }
+  }
+
+  return size;
 }
 
 type ChatMessageRowProps = {
   message: UIMessage;
+  status: ChatClientState;
+  isLiveTurn: boolean;
+  reasoningExpanded: boolean;
+  onReasoningExpandedChange: (expanded: boolean) => void;
   onToolApproval: (args: { id: string; approved: boolean }) => void;
 };
 
-function shouldShowThinkingPlaceholder(messages: UIMessage[], status: ChatClientState) {
-  if (status === "submitted") {
-    return true;
-  }
+function ChatMessageRow({
+  message,
+  status,
+  isLiveTurn,
+  reasoningExpanded,
+  onReasoningExpandedChange,
+  onToolApproval,
+}: ChatMessageRowProps) {
+  const activitySnapshot = getAssistantActivitySnapshot(message);
+  const showActivity =
+    message.role === "assistant" &&
+    shouldShowAssistantActivity({
+      message,
+      snapshot: activitySnapshot,
+      isLiveTurn,
+      status,
+    });
+  const activityPhase = getAssistantActivityPhase({
+    snapshot: activitySnapshot,
+    isLiveTurn,
+    status,
+  });
 
-  if (status !== "streaming") {
-    return false;
-  }
-
-  const lastMessage = messages.at(-1);
-  return lastMessage?.role === "assistant" && !messageHasVisibleContent(lastMessage);
-}
-
-function ChatMessageRow({ message, onToolApproval }: ChatMessageRowProps) {
   return (
     <article
       className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
     >
+      {showActivity ? (
+        <ReasoningPanel
+          snapshot={activitySnapshot}
+          phase={activityPhase}
+          expanded={reasoningExpanded}
+          onExpandedChange={onReasoningExpandedChange}
+        />
+      ) : null}
+
       {message.parts.map((part, index) => {
         if (part.type === "thinking" || part.type === "tool-result") {
           return null;
@@ -204,6 +278,9 @@ export default function Chat() {
   const [pendingImages, setPendingImages] = useState<Array<PendingImageAttachment>>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [didInitialScroll, setDidInitialScroll] = useState(false);
+  const [reasoningExpandedByMessageId, setReasoningExpandedByMessageId] = useState<
+    Record<string, boolean>
+  >({});
   const parentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImagesRef = useRef(pendingImages);
@@ -212,14 +289,22 @@ export default function Chat() {
   const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear } =
     useChat(chatOptions);
 
-  const showThinkingPlaceholder = shouldShowThinkingPlaceholder(messages, status);
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
+
+  const getMessageVisibilityContext = useCallback(
+    (index: number): MessageVisibilityContext => ({
+      index,
+      messageCount: messages.length,
+      status,
+    }),
+    [messages.length, status],
+  );
 
   const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
 
   const estimateSize = useCallback(
-    (index: number) => estimateMessageSize(messages[index]),
-    [messages],
+    (index: number) => estimateMessageSize(messages[index], getMessageVisibilityContext(index)),
+    [getMessageVisibilityContext, messages],
   );
 
   const virtualizer = useVirtualizer({
@@ -357,8 +442,9 @@ export default function Chat() {
               >
                 {virtualItems.map((virtualItem) => {
                   const message = messages[virtualItem.index];
+                  const visibilityContext = getMessageVisibilityContext(virtualItem.index);
 
-                  if (!messageHasVisibleContent(message)) {
+                  if (!messageHasVisibleContent(message, visibilityContext)) {
                     return (
                       <div
                         key={virtualItem.key}
@@ -370,6 +456,9 @@ export default function Chat() {
                     );
                   }
 
+                  const isLiveTurn = isLiveAssistantTurn(message, visibilityContext);
+                  const defaultReasoningExpanded = false;
+
                   return (
                     <div
                       key={virtualItem.key}
@@ -379,6 +468,17 @@ export default function Chat() {
                     >
                       <ChatMessageRow
                         message={message}
+                        status={status}
+                        isLiveTurn={isLiveTurn}
+                        reasoningExpanded={
+                          reasoningExpandedByMessageId[message.id] ?? defaultReasoningExpanded
+                        }
+                        onReasoningExpandedChange={(expanded) => {
+                          setReasoningExpandedByMessageId((current) => ({
+                            ...current,
+                            [message.id]: expanded,
+                          }));
+                        }}
                         onToolApproval={(args) => {
                           void addToolApprovalResponse(args);
                         }}
@@ -388,10 +488,6 @@ export default function Chat() {
                 })}
               </div>
             )}
-
-            {showThinkingPlaceholder ? (
-              <ThinkingIndicator className={`m-0 pt-2 ${messageBubbleClassName}`} />
-            ) : null}
           </div>
         </div>
 
