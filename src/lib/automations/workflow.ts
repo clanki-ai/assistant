@@ -1,6 +1,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 
-import { executeAutomationDefinition } from "./executor.ts";
+import { jsonRecordSchema, parseUnknown } from "#/lib/zod/json.ts";
+
+import { executeAutomationStep } from "./executor.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
 import {
   getAutomationRunById,
@@ -8,7 +10,9 @@ import {
   markAutomationRunFailed,
   markAutomationRunRunning,
   markAutomationRunSuccess,
+  persistAutomationRunStepResults,
 } from "./runs.ts";
+import { stringifyJson } from "./serialize.ts";
 import type { RunContext } from "./types.ts";
 
 type AutomationWorkflowParams = {
@@ -19,9 +23,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function toSerializableRecord(value: Record<string, unknown>): Record<string, unknown> {
-  const serialized: unknown = JSON.parse(JSON.stringify(value));
-  return isRecord(serialized) ? serialized : {};
+function toStepResults(value: Record<string, unknown> | null): Record<string, unknown> {
+  return value ? { ...value } : {};
+}
+
+function buildRunContext(
+  trigger: RunContext["trigger"],
+  stepResults: Record<string, unknown>,
+): RunContext {
+  return {
+    trigger,
+    steps: { ...stepResults },
+  };
+}
+
+function parseStepResultPayload(value: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error("Invalid step result payload");
+  }
+
+  return parseUnknown(jsonRecordSchema, parsed, "Invalid step result payload");
 }
 
 export class AutomationRunWorkflow extends WorkflowEntrypoint<
@@ -53,28 +77,56 @@ export class AutomationRunWorkflow extends WorkflowEntrypoint<
     }
 
     try {
-      await step.do("execute automation", async () => {
-        const run = await getAutomationRunById(runId);
-        if (!run) {
-          throw new Error(`Automation run ${runId} not found`);
+      const run = await getAutomationRunById(runId);
+      if (!run) {
+        throw new Error(`Automation run ${runId} not found`);
+      }
+
+      const automation = await getAutomationByIdForExecution(run.automationId);
+      if (!automation) {
+        throw new Error(`Automation ${run.automationId} not found`);
+      }
+
+      const stepResults = toStepResults(run.stepResults);
+
+      for (const automationStep of run.definitionSnapshot.steps) {
+        if (automationStep.key in stepResults) {
+          continue;
         }
 
-        const automation = await getAutomationByIdForExecution(run.automationId);
-        if (!automation) {
-          throw new Error(`Automation ${run.automationId} not found`);
-        }
+        const outputPayload = await step.do(`automation-step:${automationStep.key}`, async () => {
+          const freshRun = await getAutomationRunById(runId);
+          const persistedResults = toStepResults(freshRun?.stepResults ?? null);
+          if (automationStep.key in persistedResults) {
+            const persistedOutput = persistedResults[automationStep.key];
+            if (!isRecord(persistedOutput)) {
+              throw new Error(`Persisted step result for "${automationStep.key}" is invalid`);
+            }
+            return stringifyJson(persistedOutput);
+          }
 
-        const context: RunContext = {
-          trigger: run.triggerSnapshot,
-          steps: {},
-        };
+          const context = buildRunContext(run.triggerSnapshot, {
+            ...stepResults,
+            ...persistedResults,
+          });
 
-        const stepResults = await executeAutomationDefinition(run.definitionSnapshot, context, {
-          userId: automation.userId,
-          automationRunId: runId,
+          const result = await executeAutomationStep(automationStep, context, {
+            userId: automation.userId,
+            automationRunId: runId,
+          });
+
+          return stringifyJson(result);
         });
 
-        await markAutomationRunSuccess(runId, toSerializableRecord(stepResults));
+        stepResults[automationStep.key] = parseStepResultPayload(outputPayload);
+
+        await step.do(`persist-step:${automationStep.key}`, async () => {
+          await persistAutomationRunStepResults(runId, stepResults);
+        });
+      }
+
+      await step.do("mark success", async () => {
+        await markAutomationRunSuccess(runId, stepResults);
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Automation run failed";

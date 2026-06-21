@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { parseWebhookResponseBody } from "./response-body.ts";
 import { evaluateStepCondition } from "./conditions.ts";
 import { matchesFilter } from "./filters.ts";
+import { parseAgentOutput } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
 import { automationStepSchema, type OntologyEvent, type RunContext } from "./types.ts";
 import { validateAutomationDefinition } from "./validation.ts";
@@ -140,5 +142,35 @@ describe("runAgentStepSchema", () => {
         prompt: "Classify this email",
       }),
     ).toThrow(/outputSchema and\/or tools/);
+  });
+});
+
+describe("parseAgentOutput", () => {
+  const schema = {
+    is_parcel: { type: "boolean" },
+    tracking_code: { type: "string" },
+  };
+
+  it("accepts values that match outputSchema types", () => {
+    expect(parseAgentOutput({ is_parcel: true, tracking_code: "1Z999" }, schema)).toEqual({
+      is_parcel: true,
+      tracking_code: "1Z999",
+    });
+  });
+
+  it("rejects wrong-typed values", () => {
+    expect(() => parseAgentOutput({ is_parcel: "false", tracking_code: "1Z999" }, schema)).toThrow(
+      /boolean/i,
+    );
+  });
+});
+
+describe("parseWebhookResponseBody", () => {
+  it("parses JSON bodies", () => {
+    expect(parseWebhookResponseBody('{"ok":true}')).toEqual({ ok: true });
+  });
+
+  it("returns plain text bodies without throwing", () => {
+    expect(parseWebhookResponseBody("accepted")).toBe("accepted");
   });
 });
