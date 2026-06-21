@@ -6,6 +6,7 @@ import { refreshIntegrationStatus, getIntegrationById } from "#/lib/integrations
 import { isGmailPushConfigured } from "#/lib/integrations/gmail/push.ts";
 import { setupGmailWatch } from "#/lib/integrations/gmail/watch.ts";
 import { requireUserId } from "#/lib/integrations/session.ts";
+import { syncIntegration } from "#/lib/integrations/sync.ts";
 
 export const Route = createFileRoute("/api/integrations/$id/refresh")({
   server: {
@@ -27,6 +28,17 @@ export const Route = createFileRoute("/api/integrations/$id/refresh")({
               } catch (error) {
                 console.error(
                   `Gmail watch setup failed during refresh for integration ${id}:`,
+                  error,
+                );
+              }
+            }
+
+            if (!integration.lastSyncAt) {
+              try {
+                await syncIntegration(id, userId);
+              } catch (error) {
+                console.error(
+                  `Gmail bootstrap sync failed during refresh for integration ${id}:`,
                   error,
                 );
               }

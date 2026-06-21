@@ -4,7 +4,7 @@ import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
 
 import { IntegrationError } from "./errors.ts";
-import { getConnectedGoogleAccount } from "./gmail/credentials.ts";
+import { getConnectedGoogleAccount, probeGoogleTokenHealth } from "./gmail/credentials.ts";
 import { stopGmailWatch } from "./gmail/watch.ts";
 import { getIntegrationTypeInfo, requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
@@ -41,13 +41,23 @@ function toIntegrationRecord(row: typeof integrations.$inferSelect): Integration
 async function resolveGmailConnection(userId: string): Promise<{
   status: IntegrationStatus;
   credentialRef: string | null;
+  lastSyncError: string | null;
 }> {
   const googleAccount = await getConnectedGoogleAccount(userId);
   if (!googleAccount) {
-    return { status: "disconnected", credentialRef: null };
+    return { status: "disconnected", credentialRef: null, lastSyncError: null };
   }
 
-  return { status: "connected", credentialRef: googleAccount.id };
+  const tokenHealth = await probeGoogleTokenHealth(userId);
+  if (!tokenHealth.ok) {
+    return {
+      status: tokenHealth.code === "gmail_not_authorized" ? "error" : "connected",
+      credentialRef: googleAccount.id,
+      lastSyncError: tokenHealth.message,
+    };
+  }
+
+  return { status: "connected", credentialRef: googleAccount.id, lastSyncError: null };
 }
 
 export async function refreshIntegrationStatus(
@@ -64,7 +74,9 @@ export async function refreshIntegrationStatus(
     .set({
       status: connection.status,
       credentialRef: connection.credentialRef,
-      lastSyncError: connection.status === "connected" ? null : integration.lastSyncError,
+      lastSyncError:
+        connection.lastSyncError ??
+        (connection.status === "connected" ? null : integration.lastSyncError),
     })
     .where(and(eq(integrations.id, integrationId), eq(integrations.userId, userId)))
     .returning();

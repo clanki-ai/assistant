@@ -10,6 +10,7 @@ import {
   createIntegration,
   deleteIntegration,
   refreshIntegration,
+  syncIntegrationNow,
 } from "#/lib/integrations/client.ts";
 import { loadIntegrationsPage } from "#/lib/integrations/explore.functions.ts";
 import { GMAIL_READONLY_SCOPE } from "#/lib/integrations/gmail/scopes.ts";
@@ -27,8 +28,12 @@ export const Route = createFileRoute("/_authenticated/integrations/")({
 
 type GmailSetupPhase = "authorize" | "create" | "connected";
 
-function getGmailSetupPhase(hasGmailScope: boolean, hasIntegration: boolean): GmailSetupPhase {
-  if (!hasGmailScope) {
+function getGmailSetupPhase(
+  hasGmailScope: boolean,
+  hasIntegration: boolean,
+  tokenHealthy: boolean,
+): GmailSetupPhase {
+  if (!hasGmailScope || !tokenHealthy) {
     return "authorize";
   }
 
@@ -44,7 +49,12 @@ function IntegrationsPage() {
   const { integrations, types, gmailAuth } = Route.useLoaderData();
   const gmailIntegration = integrations.at(0);
   const gmailType = types.at(0);
-  const phase = getGmailSetupPhase(gmailAuth.hasGmailScope, Boolean(gmailIntegration));
+  const needsReconnect = gmailAuth.hasGmailScope && !gmailAuth.tokenHealthy;
+  const phase = getGmailSetupPhase(
+    gmailAuth.hasGmailScope,
+    Boolean(gmailIntegration),
+    gmailAuth.tokenHealthy,
+  );
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +103,13 @@ function IntegrationsPage() {
     });
   };
 
+  const handleSync = (id: number) => {
+    void runAction("sync", async () => {
+      await syncIntegrationNow(id);
+      await reload();
+    });
+  };
+
   const handleDelete = (id: number) => {
     void runAction("delete", async () => {
       await deleteIntegration(id);
@@ -132,7 +149,9 @@ function IntegrationsPage() {
                 </div>
                 <CardDescription>
                   {phase === "authorize"
-                    ? "Grant read-only Gmail access to your Google account."
+                    ? needsReconnect
+                      ? "Google access expired. Reconnect to resume Gmail sync."
+                      : "Grant read-only Gmail access to your Google account."
                     : phase === "create"
                       ? "Gmail is authorized. Add the integration to register email and person entities."
                       : (gmailType?.description ??
@@ -144,14 +163,23 @@ function IntegrationsPage() {
 
           <CardContent className="space-y-4">
             {phase === "authorize" ? (
-              <Button type="button" onClick={handleConnectGmail} disabled={busyAction !== null}>
-                <PlugZap className="size-4" aria-hidden />
-                {busyAction === "connect-gmail"
-                  ? "Redirecting…"
-                  : gmailAuth.hasGoogleAccount
-                    ? "Grant Gmail access"
-                    : "Connect Google account"}
-              </Button>
+              <>
+                {needsReconnect && gmailAuth.tokenError ? (
+                  <Alert variant="destructive">
+                    <AlertDescription>{gmailAuth.tokenError}</AlertDescription>
+                  </Alert>
+                ) : null}
+                <Button type="button" onClick={handleConnectGmail} disabled={busyAction !== null}>
+                  <PlugZap className="size-4" aria-hidden />
+                  {busyAction === "connect-gmail"
+                    ? "Redirecting…"
+                    : needsReconnect
+                      ? "Reconnect Google"
+                      : gmailAuth.hasGoogleAccount
+                        ? "Grant Gmail access"
+                        : "Connect Google account"}
+                </Button>
+              </>
             ) : null}
 
             {phase === "create" ? (
@@ -165,7 +193,19 @@ function IntegrationsPage() {
                 integration={gmailIntegration}
                 busyAction={busyAction}
                 onRefresh={() => handleRefresh(gmailIntegration.id)}
+                onSync={() => handleSync(gmailIntegration.id)}
                 onDelete={() => handleDelete(gmailIntegration.id)}
+              />
+            ) : null}
+
+            {needsReconnect && gmailIntegration ? (
+              <ConnectedGmailIntegration
+                integration={gmailIntegration}
+                busyAction={busyAction}
+                onRefresh={() => handleRefresh(gmailIntegration.id)}
+                onSync={() => handleSync(gmailIntegration.id)}
+                onDelete={() => handleDelete(gmailIntegration.id)}
+                showReconnectHint
               />
             ) : null}
           </CardContent>
@@ -179,16 +219,21 @@ type ConnectedGmailIntegrationProps = {
   integration: IntegrationRecord;
   busyAction: string | null;
   onRefresh: () => void;
+  onSync: () => void;
   onDelete: () => void;
+  showReconnectHint?: boolean;
 };
 
 function ConnectedGmailIntegration({
   integration,
   busyAction,
   onRefresh,
+  onSync,
   onDelete,
+  showReconnectHint = false,
 }: ConnectedGmailIntegrationProps) {
   const isBusy = busyAction !== null;
+  const needsInitialSync = !integration.lastSyncAt && !showReconnectHint;
 
   return (
     <>
@@ -206,12 +251,25 @@ function ConnectedGmailIntegration({
         <MetaItem label="Contract version">{integration.contractVersion}</MetaItem>
       </dl>
 
+      {showReconnectHint ? (
+        <p className="m-0 text-sm text-muted-foreground">
+          Reconnect Google above to restore access. Your integration settings are kept.
+        </p>
+      ) : null}
+
       {integration.lastSyncError ? (
         <p className="m-0 text-sm text-destructive">{integration.lastSyncError}</p>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={onRefresh} disabled={isBusy} size="sm">
+        {needsInitialSync ? (
+          <Button type="button" onClick={onSync} disabled={isBusy} size="sm">
+            <RefreshCw className="size-4" aria-hidden />
+            {busyAction === "sync" ? "Syncing…" : "Sync now"}
+          </Button>
+        ) : null}
+
+        <Button type="button" onClick={onRefresh} disabled={isBusy} size="sm" variant="outline">
           <RefreshCw className="size-4" aria-hidden />
           {busyAction === "refresh" ? "Refreshing…" : "Refresh status"}
         </Button>

@@ -3,7 +3,7 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 
 import { getAuth } from "#/lib/auth.ts";
 
-import { getUserGoogleAccount } from "./gmail/credentials.ts";
+import { getUserGoogleAccount, probeGoogleTokenHealth } from "./gmail/credentials.ts";
 import { accountHasGmailScope } from "./gmail/scopes.ts";
 import { listIntegrations } from "./integrations.ts";
 import { listIntegrationTypes } from "./registry.ts";
@@ -40,10 +40,11 @@ export const loadIntegrationsPage = createServerFn({ method: "GET" }).handler(as
     throw new Error("Unauthorized");
   }
 
-  const [integrations, types, googleAccount] = await Promise.all([
+  const [integrations, types, googleAccount, tokenHealth] = await Promise.all([
     listIntegrations(userId),
     Promise.resolve(listIntegrationTypes()),
     getUserGoogleAccount(userId),
+    probeGoogleTokenHealth(userId),
   ]);
 
   return {
@@ -52,6 +53,8 @@ export const loadIntegrationsPage = createServerFn({ method: "GET" }).handler(as
     gmailAuth: {
       hasGoogleAccount: Boolean(googleAccount),
       hasGmailScope: accountHasGmailScope(googleAccount?.scope),
+      tokenHealthy: tokenHealth.ok,
+      tokenError: tokenHealth.ok ? null : tokenHealth.message,
     },
   };
 });

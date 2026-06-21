@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 import { apiFailureSchema, apiSuccessSchema } from "#/lib/api/schemas.ts";
-import { integrationRecordSchema } from "./types.ts";
+import { integrationRecordSchema, integrationSyncRunRecordSchema } from "./types.ts";
 
 async function readApiResponse<T>(response: Response, dataSchema: z.ZodType<T>): Promise<T> {
   const body: unknown = await response.json();
@@ -50,6 +50,12 @@ export function createIntegration(input: {
 
 export function refreshIntegration(id: number) {
   return apiRequest(`/api/integrations/${id}/refresh`, integrationRecordSchema, {
+    method: "POST",
+  });
+}
+
+export function syncIntegrationNow(id: number) {
+  return apiRequest(`/api/integrations/${id}/sync`, integrationSyncRunRecordSchema, {
     method: "POST",
   });
 }
