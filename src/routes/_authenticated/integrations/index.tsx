@@ -58,6 +58,7 @@ function IntegrationsPage() {
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const reload = async () => {
     await router.invalidate();
@@ -66,6 +67,7 @@ function IntegrationsPage() {
   const runAction = async (actionKey: string, action: () => Promise<void>) => {
     setBusyAction(actionKey);
     setError(null);
+    setNotice(null);
 
     try {
       await action();
@@ -98,15 +100,24 @@ function IntegrationsPage() {
 
   const handleRefresh = (id: number) => {
     void runAction("refresh", async () => {
-      await refreshIntegration(id);
+      const updated = await refreshIntegration(id);
       await reload();
+      if (!updated.lastSyncAt) {
+        setNotice(
+          updated.lastSyncError ?? "Status refreshed. Use Sync now to import your recent emails.",
+        );
+      } else {
+        setNotice(`Last synced ${formatEntityDate(updated.lastSyncAt)}.`);
+      }
     });
   };
 
   const handleSync = (id: number) => {
     void runAction("sync", async () => {
-      await syncIntegrationNow(id);
+      const run = await syncIntegrationNow(id);
       await reload();
+      const { inserted, updated } = run.stats;
+      setNotice(`Imported ${inserted + updated} emails (${inserted} new, ${updated} updated).`);
     });
   };
 
@@ -131,6 +142,12 @@ function IntegrationsPage() {
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {notice ? (
+          <Alert>
+            <AlertDescription>{notice}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -259,6 +276,15 @@ function ConnectedGmailIntegration({
 
       {integration.lastSyncError ? (
         <p className="m-0 text-sm text-destructive">{integration.lastSyncError}</p>
+      ) : null}
+
+      {needsInitialSync ? (
+        <Alert>
+          <AlertDescription>
+            Gmail is connected but no emails have been imported yet. Click Sync now to fetch your
+            recent messages.
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
