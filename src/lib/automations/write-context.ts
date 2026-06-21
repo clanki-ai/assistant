@@ -15,10 +15,6 @@ export function getRowWriteContext(): RowWriteContext | undefined {
   return rowWriteContextStorage.getStore();
 }
 
-export function withRowWriteContext<T>(context: RowWriteContext, fn: () => T): T {
-  return rowWriteContextStorage.run(context, fn);
-}
-
 export async function withRowWriteContextAsync<T>(
   context: RowWriteContext,
   fn: () => Promise<T>,

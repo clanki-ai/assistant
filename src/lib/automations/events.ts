@@ -63,11 +63,10 @@ export function scheduleOntologyEventDispatch(
   row: RowRecord,
   options: { previousRow?: RowRecord; external?: OntologyEventExternal } = {},
 ): void {
-  const event = buildOntologyEvent(type, entity, row, options);
-  waitUntil(dispatchOntologyEvents([event]));
+  scheduleOntologyEventsDispatch([buildOntologyEvent(type, entity, row, options)]);
 }
 
-export function scheduleOntologyEventsDispatch(events: OntologyEvent[]): void {
+function scheduleOntologyEventsDispatch(events: OntologyEvent[]): void {
   if (events.length === 0) {
     return;
   }

@@ -2,10 +2,7 @@ import { env } from "cloudflare:workers";
 
 import { matchesFilter } from "./filters.ts";
 import { listEnabledAutomationsForTrigger } from "./registry.ts";
-import {
-  createAutomationRunRecord,
-  markAutomationRunWorkflowInstance,
-} from "./runs.ts";
+import { createAutomationRunRecord, markAutomationRunWorkflowInstance } from "./runs.ts";
 import type { OntologyEvent, OntologyEventSource } from "./types.ts";
 
 function getEventUserId(source: OntologyEventSource): string | null {

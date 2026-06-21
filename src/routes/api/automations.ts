@@ -1,10 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
-import {
-  createAutomation,
-  listAutomations,
-} from "#/lib/automations/registry.ts";
+import { createAutomation, listAutomations } from "#/lib/automations/registry.ts";
 import { createAutomationSchema } from "#/lib/automations/types.ts";
 import { requireUserId } from "#/lib/integrations/session.ts";
 

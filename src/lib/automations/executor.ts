@@ -5,11 +5,7 @@ import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 
 import { evaluateStepCondition } from "./conditions.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
-import type {
-  AutomationDefinition,
-  AutomationStep,
-  RunContext,
-} from "./types.ts";
+import type { AutomationDefinition, AutomationStep, RunContext } from "./types.ts";
 import { withRowWriteContextAsync } from "./write-context.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -74,9 +70,7 @@ async function runStructuredAgent(
     throw new Error(`run_agent step "${step.key}" requires outputSchema for structured extraction`);
   }
 
-  const rowSummary = step.includeTriggerRow
-    ? JSON.stringify(context.trigger.row, null, 2)
-    : "{}";
+  const rowSummary = step.includeTriggerRow ? JSON.stringify(context.trigger.row, null, 2) : "{}";
 
   const prompt = `${step.prompt}
 

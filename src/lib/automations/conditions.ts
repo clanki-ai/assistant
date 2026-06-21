@@ -18,7 +18,10 @@ function getPathValue(context: RunContext, path: string): unknown {
   return current;
 }
 
-export function evaluateStepCondition(condition: StepCondition | undefined, context: RunContext): boolean {
+export function evaluateStepCondition(
+  condition: StepCondition | undefined,
+  context: RunContext,
+): boolean {
   if (!condition) {
     return true;
   }
