@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { chatParamsFromRequest, maxIterations, toServerSentEventsResponse } from "@tanstack/ai";
+import {
+  chat,
+  chatParamsFromRequest,
+  maxIterations,
+  toServerSentEventsResponse,
+} from "@tanstack/ai";
 
 import { createChatAdapter } from "#/lib/ai/index.ts";
-import { ONTOLOGY_CHAT_MODEL_OPTIONS, streamOntologyChat } from "#/lib/ai/chat-stream.ts";
 import {
   ONTOLOGY_AGENT_MAX_ITERATIONS,
   ONTOLOGY_SYSTEM_PROMPT,
@@ -18,12 +22,12 @@ export const Route = createFileRoute("/api/chat")({
           const params = await chatParamsFromRequest(request);
           const adapter = createChatAdapter();
 
-          const response = streamOntologyChat({
+          const response = chat({
             adapter,
+            stream: true,
             messages: params.messages,
             tools: createOntologyServerTools(),
             systemPrompts: [ONTOLOGY_SYSTEM_PROMPT],
-            modelOptions: ONTOLOGY_CHAT_MODEL_OPTIONS,
             agentLoopStrategy: maxIterations(ONTOLOGY_AGENT_MAX_ITERATIONS),
           });
 
