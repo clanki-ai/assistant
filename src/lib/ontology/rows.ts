@@ -69,7 +69,7 @@ async function prepareRowInsert(entityName: string) {
       : [],
   );
 
-  return { columns, foreignKeys };
+  return { entity, columns, foreignKeys };
 }
 
 async function validateRowsForInsert(
@@ -335,8 +335,13 @@ export async function listRowsFromQuery(
   return listRowRecords(entityName, normalized);
 }
 
-export async function insertRows(entityName: string, rows: RowValues[]) {
-  const { columns, foreignKeys } = await prepareRowInsert(entityName);
+export async function insertRows(
+  entityName: string,
+  rows: RowValues[],
+  options: RowMutationOptions = {},
+) {
+  const { entity, columns, foreignKeys } = await prepareRowInsert(entityName);
+  assertEntityRowsMutable(entity, options);
   const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
   return insertRowRecords(entityName, normalized);
 }
@@ -428,7 +433,7 @@ export async function upsertRow(
     }
   }
 
-  const rows = await insertRows(entityName, [values]);
+  const rows = await insertRows(entityName, [values], { allowIntegrationManaged: true });
   const row = rows.at(0);
   if (!row) {
     throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);

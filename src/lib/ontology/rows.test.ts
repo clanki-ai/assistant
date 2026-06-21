@@ -197,6 +197,21 @@ describe("insert row schemas", () => {
       }),
     ).toThrow(/Too big/);
   });
+
+  it("rejects integration-managed entity names", () => {
+    expect(() =>
+      insertRowsSchema.parse({
+        entity: "email",
+        rows: [{ subject: "Hi" }],
+      }),
+    ).toThrow(/integration-managed entities/);
+    expect(() =>
+      insertRowsSchema.parse({
+        entity: "person",
+        rows: [{ email: "a@b.com" }],
+      }),
+    ).toThrow(/integration-managed entities/);
+  });
 });
 
 describe("update row schemas", () => {
