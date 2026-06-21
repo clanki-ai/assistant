@@ -12,13 +12,13 @@ import {
   ONTOLOGY_SYSTEM_PROMPT,
   createOntologyServerTools,
 } from "#/lib/ai/tools/index.ts";
-import { handleApiError } from "#/lib/api/response.ts";
+import { runApiHandler } from "#/lib/api/response.ts";
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        try {
+      POST: async ({ request }) =>
+        runApiHandler(async () => {
           const params = await chatParamsFromRequest(request);
           const adapter = createChatAdapter();
 
@@ -32,14 +32,7 @@ export const Route = createFileRoute("/api/chat")({
           });
 
           return toServerSentEventsResponse(response);
-        } catch (error) {
-          if (error instanceof Response) {
-            return error;
-          }
-
-          return handleApiError(error);
-        }
-      },
+        }),
     },
   },
 });

@@ -1,39 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
+import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { createLinkSchema } from "#/lib/ontology/types.ts";
 
 export const Route = createFileRoute("/api/links")({
   server: {
     handlers: {
-      GET: async () => {
-        try {
+      GET: async () =>
+        runApiHandler(async () => {
           const links = await listLinks();
           return apiSuccess(links);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
-      POST: async ({ request }) => {
-        try {
-          const body = await parseJsonBody(request);
-          const parsed = createLinkSchema.safeParse(body);
-
-          if (!parsed.success) {
-            return apiError(
-              "validation_error",
-              parsed.error.issues[0]?.message ?? "Invalid request body",
-              400,
-            );
-          }
-
-          const link = await createLink(parsed.data);
+        }),
+      POST: async ({ request }) =>
+        runApiHandler(async () => {
+          const body = await parseApiBody(request, createLinkSchema);
+          const link = await createLink(body);
           return apiSuccess(link, 201);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
+        }),
     },
   },
 });

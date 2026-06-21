@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
-import { handleApiError, parseJsonBody } from "./response.ts";
+import {
+  handleApiError,
+  parseApiBody,
+  parseApiQuery,
+  parseJsonBody,
+  runApiHandler,
+} from "./response.ts";
 import { OntologyError } from "#/lib/ontology/errors.ts";
 
 describe("parseJsonBody", () => {
@@ -24,6 +31,78 @@ describe("parseJsonBody", () => {
     await expect(parseJsonBody(request)).rejects.toEqual(
       new OntologyError("Request body must be valid JSON", "invalid_json", 400),
     );
+  });
+});
+
+describe("parseApiBody", () => {
+  const schema = z.object({ name: z.string() });
+
+  it("returns parsed data for valid bodies", async () => {
+    const request = new Request("http://localhost/api/entities", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "people" }),
+    });
+
+    await expect(parseApiBody(request, schema)).resolves.toEqual({ name: "people" });
+  });
+
+  it("throws OntologyError for schema validation failures", async () => {
+    const request = new Request("http://localhost/api/entities", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: 123 }),
+    });
+
+    await expect(parseApiBody(request, schema)).rejects.toMatchObject({
+      code: "validation_error",
+      status: 400,
+    });
+  });
+});
+
+describe("parseApiQuery", () => {
+  const schema = z.object({ limit: z.coerce.number().int().positive().optional() });
+
+  it("returns parsed query data", () => {
+    expect(parseApiQuery(schema, { limit: "10" })).toEqual({ limit: 10 });
+  });
+
+  it("throws OntologyError for invalid query data", () => {
+    expect(() => parseApiQuery(schema, { limit: "-1" })).toThrow(
+      expect.objectContaining({
+        code: "validation_error",
+        status: 400,
+      }),
+    );
+  });
+});
+
+describe("runApiHandler", () => {
+  it("returns the handler response on success", async () => {
+    const response = await runApiHandler(async () => new Response("ok", { status: 200 }));
+    expect(response.status).toBe(200);
+    await expect(response.text()).resolves.toBe("ok");
+  });
+
+  it("maps thrown errors through handleApiError", async () => {
+    const response = await runApiHandler(async () => {
+      throw new OntologyError("Not found", "not_found", 404);
+    });
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: "not_found", message: "Not found" },
+    });
+  });
+
+  it("passes through Response instances thrown by the handler", async () => {
+    const response = await runApiHandler(async () => {
+      throw new Response("upstream", { status: 418 });
+    });
+
+    expect(response.status).toBe(418);
+    await expect(response.text()).resolves.toBe("upstream");
   });
 });
 

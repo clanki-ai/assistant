@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
+import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
 import {
   createIntegration,
   getIntegrationById,
@@ -14,30 +14,17 @@ import { createIntegrationSchema } from "#/lib/integrations/types.ts";
 export const Route = createFileRoute("/api/integrations")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
-        try {
+      GET: async ({ request }) =>
+        runApiHandler(async () => {
           const userId = await requireUserId(request);
           const integrations = await listIntegrations(userId);
           return apiSuccess(integrations);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
-      POST: async ({ request }) => {
-        try {
+        }),
+      POST: async ({ request }) =>
+        runApiHandler(async () => {
           const userId = await requireUserId(request);
-          const body = await parseJsonBody(request);
-          const parsed = createIntegrationSchema.safeParse(body);
-
-          if (!parsed.success) {
-            return apiError(
-              "validation_error",
-              parsed.error.issues[0]?.message ?? "Invalid request body",
-              400,
-            );
-          }
-
-          let integration = await createIntegration(userId, parsed.data);
+          const body = await parseApiBody(request, createIntegrationSchema);
+          let integration = await createIntegration(userId, body);
 
           if (integration.status === "connected") {
             try {
@@ -54,10 +41,7 @@ export const Route = createFileRoute("/api/integrations")({
           }
 
           return apiSuccess(integration, 201);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
+        }),
     },
   },
 });
