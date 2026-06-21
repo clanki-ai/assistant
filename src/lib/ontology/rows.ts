@@ -4,10 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { integrationExternalIds } from "#/db/schema.ts";
 import { scheduleOntologyEventDispatch } from "#/lib/automations/events.ts";
-import {
-  mergeRowWriteContext,
-  withRowWriteContextAsync,
-} from "#/lib/automations/write-context.ts";
+import { mergeRowWriteContext, withRowWriteContextAsync } from "#/lib/automations/write-context.ts";
 
 import { quoteIdentifier } from "./ddl.ts";
 import { AppError } from "#/lib/errors.ts";

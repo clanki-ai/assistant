@@ -131,9 +131,6 @@ export const automationRuns = sqliteTable(
     finishedAt: int("finished_at", { mode: "timestamp" }),
   },
   (table) => [
-    uniqueIndex("automation_runs_automation_event_unique").on(
-      table.automationId,
-      table.eventId,
-    ),
+    uniqueIndex("automation_runs_automation_event_unique").on(table.automationId, table.eventId),
   ],
 );

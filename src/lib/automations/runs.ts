@@ -56,9 +56,7 @@ function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): Automat
   };
 }
 
-export async function listAutomationRuns(
-  automationId: number,
-): Promise<AutomationRunRecord[]> {
+export async function listAutomationRuns(automationId: number): Promise<AutomationRunRecord[]> {
   const db = getDb();
   const rows = await db
     .select()
@@ -71,11 +69,7 @@ export async function listAutomationRuns(
 
 export async function getAutomationRunById(runId: number): Promise<AutomationRunRecord | null> {
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(automationRuns)
-    .where(eq(automationRuns.id, runId))
-    .limit(1);
+  const rows = await db.select().from(automationRuns).where(eq(automationRuns.id, runId)).limit(1);
 
   const row = rows.at(0);
   return row ? toAutomationRunRecord(row) : null;
@@ -116,10 +110,7 @@ export async function markAutomationRunWorkflowInstance(
   workflowInstanceId: string,
 ): Promise<void> {
   const db = getDb();
-  await db
-    .update(automationRuns)
-    .set({ workflowInstanceId })
-    .where(eq(automationRuns.id, runId));
+  await db.update(automationRuns).set({ workflowInstanceId }).where(eq(automationRuns.id, runId));
 }
 
 export async function markAutomationRunRunning(runId: number): Promise<AutomationRunRecord | null> {
@@ -157,21 +148,6 @@ export async function markAutomationRunFailed(runId: number, message: string): P
     .set({
       status: "failed",
       error: message,
-      finishedAt: new Date(),
-    })
-    .where(eq(automationRuns.id, runId));
-}
-
-export async function markAutomationRunSkipped(
-  runId: number,
-  stepResults: Record<string, unknown>,
-): Promise<void> {
-  const db = getDb();
-  await db
-    .update(automationRuns)
-    .set({
-      status: "skipped",
-      stepResults: stringifyJson(stepResults),
       finishedAt: new Date(),
     })
     .where(eq(automationRuns.id, runId));
