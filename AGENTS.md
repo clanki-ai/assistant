@@ -170,7 +170,7 @@ git push --force-with-lease
 
 ### Pre-commit checks
 
-**Always** run the full CI-equivalent check suite and fix any failures **before** `git commit`. Do not commit broken code and rely on CI to catch it.
+**Always** run the full CI-equivalent check suite and fix any failures **before** `git commit`, **before opening a PR**, and **before updating a PR** (pushing new commits or refreshing the description). Do not commit broken code or open/update a PR and rely on CI to catch failures.
 
 ```bash
 bun run cf-typegen
@@ -184,7 +184,7 @@ bun run build
 
 If formatting or lint auto-fixes change files, stage those changes and include them in the same commit (or amend the previous commit when fixing the latest one). Re-run the suite after fixes until everything passes.
 
-`bun run check` runs typecheck, lint, format check, knip, and test — still run `cf-typegen` and `build` as well (see `.github/workflows/ci.yml`).
+`bun run check` runs typecheck, lint, format check, knip, and test — still run `cf-typegen` and `build` as well (see `.github/workflows/ci.yml`). Every PR open or update must be backed by a green run of this full suite on the branch tip.
 
 ### Commit hygiene
 
@@ -282,7 +282,7 @@ With `CLOUDFLARE_VITE_FORCE_LOCAL=true`, ontology APIs (`/api/entities`, rows, l
 
 ### Verification commands
 
-Same commands as [Pre-commit checks](#pre-commit-checks) — run them before every commit, not only before opening a PR. See `package.json` and `.github/workflows/ci.yml`.
+Same commands as [Pre-commit checks](#pre-commit-checks) — run them before every commit and before opening or updating a PR. See `package.json` and `.github/workflows/ci.yml`.
 
 Quick smoke test while dev is running on `:3000`:
 
