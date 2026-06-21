@@ -113,6 +113,30 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
   return payload.access_token;
 }
 
+export type GoogleTokenHealth = { ok: true } | { ok: false; message: string; code: string };
+
+export async function probeGoogleTokenHealth(userId: string): Promise<GoogleTokenHealth> {
+  const googleAccount = await getConnectedGoogleAccount(userId);
+  if (!googleAccount) {
+    return {
+      ok: false,
+      message: "Gmail is not authorized. Grant Gmail access with Google and try again.",
+      code: "gmail_not_authorized",
+    };
+  }
+
+  try {
+    await getGoogleAccessToken(userId);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof IntegrationError) {
+      return { ok: false, message: error.message, code: error.code };
+    }
+
+    throw error;
+  }
+}
+
 export async function getGoogleAccessToken(userId: string): Promise<string> {
   const googleAccount = await getConnectedGoogleAccount(userId);
   if (!googleAccount) {
