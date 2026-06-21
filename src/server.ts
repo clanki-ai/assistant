@@ -1,5 +1,4 @@
 import * as Sentry from "@sentry/cloudflare";
-import { wrapFetchWithSentry } from "@sentry/tanstackstart-react";
 import handler from "@tanstack/react-start/server-entry";
 
 import { gmailSyncMessageSchema } from "#/lib/integrations/gmail/queue.ts";
@@ -37,11 +36,10 @@ async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
   }
 }
 
-// @ts-expect-error - TanStack Start ServerEntry types differ from Sentry's wrapper
-const instrumentedHandler = wrapFetchWithSentry(handler);
-
 export default Sentry.withSentry(() => getSentryServerOptions(), {
-  fetch: instrumentedHandler.fetch,
+  fetch(request, _env, _ctx) {
+    return handler.fetch(request);
+  },
   async scheduled(_controller: ScheduledController, _env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(renewExpiringGmailWatches());
   },

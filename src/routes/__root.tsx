@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
@@ -5,8 +6,9 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 import { getDocumentThemeClass } from "#/lib/document-theme.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
 import NotFoundPage from "#/components/NotFoundPage.tsx";
-import SentryIdentify from "#/components/SentryIdentify.tsx";
 import appCss from "../styles.css?url";
+
+const SentryClient = lazy(() => import("#/components/SentryClient.tsx"));
 
 export const Route = createRootRoute({
   notFoundComponent: NotFoundPage,
@@ -49,7 +51,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="font-sans antialiased [overflow-wrap:anywhere]">
-        <SentryIdentify />
+        <Suspense fallback={null}>
+          <SentryClient />
+        </Suspense>
         {children}
         <TanStackDevtools
           config={{
