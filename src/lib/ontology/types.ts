@@ -47,15 +47,6 @@ export const rowValuesSchema = z.record(z.string(), rowValueSchema);
 
 export const MAX_INSERT_ROWS = 100;
 
-export const insertRowsSchema = z.object({
-  entity: identifierSchema,
-  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
-});
-
-export const insertRowsBodySchema = z.object({
-  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
-});
-
 const nonEmptyRowValuesSchema = rowValuesSchema.refine(
   (values) => Object.keys(values).length > 0,
   "At least one value is required",
@@ -65,6 +56,15 @@ const mutableEntitySchema = identifierSchema.refine(
   (name) => !isIntegrationReservedEntityName(name),
   "Cannot modify rows in integration-managed entities",
 );
+
+export const insertRowsSchema = z.object({
+  entity: mutableEntitySchema,
+  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
+});
+
+export const insertRowsBodySchema = z.object({
+  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
+});
 
 export const updateRowBodySchema = z.object({
   values: nonEmptyRowValuesSchema,
