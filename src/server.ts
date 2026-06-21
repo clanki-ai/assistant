@@ -1,8 +1,11 @@
+import * as Sentry from "@sentry/cloudflare";
+import { wrapFetchWithSentry } from "@sentry/tanstackstart-react";
 import handler from "@tanstack/react-start/server-entry";
 
 import { gmailSyncMessageSchema } from "#/lib/integrations/gmail/queue.ts";
 import { renewExpiringGmailWatches } from "#/lib/integrations/gmail/watch.ts";
 import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
+import { getSentryServerOptions } from "#/lib/sentry/config.ts";
 
 async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
   for (const message of batch.messages) {
@@ -34,12 +37,15 @@ async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
   }
 }
 
-export default {
-  fetch: handler.fetch,
-  async scheduled(_event: ScheduledEvent, _env: Env, ctx: ExecutionContext) {
+// @ts-expect-error - TanStack Start ServerEntry types differ from Sentry's wrapper
+const instrumentedHandler = wrapFetchWithSentry(handler);
+
+export default Sentry.withSentry((env) => getSentryServerOptions(env) ?? { enabled: false }, {
+  fetch: instrumentedHandler.fetch,
+  async scheduled(_controller: ScheduledController, _env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(renewExpiringGmailWatches());
   },
   async queue(batch: MessageBatch, _env: Env, _ctx: ExecutionContext) {
     await consumeGmailSyncBatch(batch);
   },
-};
+});

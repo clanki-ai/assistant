@@ -1,21 +1,26 @@
 import { useEffect, useRef } from "react";
-import { usePostHog } from "@posthog/react";
+import * as Sentry from "@sentry/tanstackstart-react";
 
 import { authClient } from "#/lib/auth-client.ts";
+import { isSentryConfigured } from "#/lib/sentry/config.ts";
 
-export default function PostHogIdentify() {
-  const posthog = usePostHog();
+export default function SentryIdentify() {
   const { data: session } = authClient.useSession();
   const identifiedUserId = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!isSentryConfigured()) {
+      return;
+    }
+
     const user = session?.user;
 
     if (user) {
       if (identifiedUserId.current !== user.id) {
-        posthog.identify(user.id, {
+        Sentry.setUser({
+          id: user.id,
           email: user.email,
-          name: user.name,
+          username: user.name,
         });
         identifiedUserId.current = user.id;
       }
@@ -24,10 +29,10 @@ export default function PostHogIdentify() {
     }
 
     if (identifiedUserId.current) {
-      posthog.reset();
+      Sentry.setUser(null);
       identifiedUserId.current = null;
     }
-  }, [posthog, session?.user]);
+  }, [session?.user]);
 
   return null;
 }
