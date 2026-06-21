@@ -1,58 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
+import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
 import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
 import { createEntitySchema, updateEntitySchema } from "#/lib/ontology/types.ts";
 
 export const Route = createFileRoute("/api/entities")({
   server: {
     handlers: {
-      GET: async () => {
-        try {
+      GET: async () =>
+        runApiHandler(async () => {
           const entities = await listEntities();
           return apiSuccess(entities);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
-      POST: async ({ request }) => {
-        try {
-          const body = await parseJsonBody(request);
-          const parsed = createEntitySchema.safeParse(body);
-
-          if (!parsed.success) {
-            return apiError(
-              "validation_error",
-              parsed.error.issues[0]?.message ?? "Invalid request body",
-              400,
-            );
-          }
-
-          const entity = await createEntity(parsed.data);
+        }),
+      POST: async ({ request }) =>
+        runApiHandler(async () => {
+          const body = await parseApiBody(request, createEntitySchema);
+          const entity = await createEntity(body);
           return apiSuccess(entity, 201);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
-      PATCH: async ({ request }) => {
-        try {
-          const body = await parseJsonBody(request);
-          const parsed = updateEntitySchema.safeParse(body);
-
-          if (!parsed.success) {
-            return apiError(
-              "validation_error",
-              parsed.error.issues[0]?.message ?? "Invalid request body",
-              400,
-            );
-          }
-
-          const entity = await updateEntity(parsed.data);
+        }),
+      PATCH: async ({ request }) =>
+        runApiHandler(async () => {
+          const body = await parseApiBody(request, updateEntitySchema);
+          const entity = await updateEntity(body);
           return apiSuccess(entity);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
+        }),
     },
   },
 });

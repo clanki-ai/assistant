@@ -1,54 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { apiError, apiSuccess, handleApiError, parseJsonBody } from "#/lib/api/response.ts";
+import { apiSuccess, parseApiBody, parseApiQuery, runApiHandler } from "#/lib/api/response.ts";
 import { insertRows, listRowsFromQuery } from "#/lib/ontology/rows.ts";
 import { insertRowsBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
 
 export const Route = createFileRoute("/api/entities/$entity/rows")({
   server: {
     handlers: {
-      GET: async ({ request, params }) => {
-        try {
+      GET: async ({ request, params }) =>
+        runApiHandler(async () => {
           const url = new URL(request.url);
-          const parsed = listRowsQuerySchema.safeParse({
+          const query = parseApiQuery(listRowsQuerySchema, {
             sort: url.searchParams.get("sort") ?? undefined,
             order: url.searchParams.get("order") ?? undefined,
             limit: url.searchParams.get("limit") ?? undefined,
           });
-
-          if (!parsed.success) {
-            return apiError(
-              "validation_error",
-              parsed.error.issues[0]?.message ?? "Invalid query parameters",
-              400,
-            );
-          }
-
-          const rows = await listRowsFromQuery(params.entity, url.searchParams, parsed.data);
+          const rows = await listRowsFromQuery(params.entity, url.searchParams, query);
           return apiSuccess(rows);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
-      POST: async ({ request, params }) => {
-        try {
-          const body = await parseJsonBody(request);
-          const parsed = insertRowsBodySchema.safeParse(body);
-
-          if (!parsed.success) {
-            return apiError(
-              "validation_error",
-              parsed.error.issues[0]?.message ?? "Invalid request body",
-              400,
-            );
-          }
-
-          const rows = await insertRows(params.entity, parsed.data.rows);
+        }),
+      POST: async ({ request, params }) =>
+        runApiHandler(async () => {
+          const body = await parseApiBody(request, insertRowsBodySchema);
+          const rows = await insertRows(params.entity, body.rows);
           return apiSuccess(rows, 201);
-        } catch (error) {
-          return handleApiError(error);
-        }
-      },
+        }),
     },
   },
 });
