@@ -4,8 +4,10 @@ import { DEFAULT_CHAT_MODEL } from "#/lib/ai/models.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 
 import { evaluateStepCondition } from "./conditions.ts";
+import { parseAgentOutput } from "./output-schema.ts";
+import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
-import type { AutomationDefinition, AutomationStep, RunContext } from "./types.ts";
+import type { AutomationStep, RunContext } from "./types.ts";
 import { withRowWriteContextAsync } from "./write-context.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,28 +39,6 @@ function readAiResponseText(response: unknown): string {
   }
 
   return JSON.stringify(response);
-}
-
-function getRequiredOutputFields(schema: Record<string, unknown>): string[] {
-  if (Array.isArray(schema.required)) {
-    return schema.required.filter((field): field is string => typeof field === "string");
-  }
-
-  if (isRecord(schema.properties)) {
-    return Object.keys(schema.properties);
-  }
-
-  return Object.keys(schema);
-}
-
-function validateAgentOutput(
-  output: Record<string, unknown>,
-  schema: Record<string, unknown>,
-): void {
-  const missing = getRequiredOutputFields(schema).filter((field) => !(field in output));
-  if (missing.length > 0) {
-    throw new Error(`Agent output missing required fields: ${missing.join(", ")}`);
-  }
 }
 
 async function runStructuredAgent(
@@ -93,9 +73,8 @@ ${JSON.stringify(outputSchema, null, 2)}`;
 
   const text = readAiResponseText(response);
   const parsed = extractJsonObject(text);
-  validateAgentOutput(parsed, outputSchema);
 
-  return parsed;
+  return parseAgentOutput(parsed, outputSchema);
 }
 
 async function runAgent(
@@ -225,14 +204,9 @@ async function runWebhook(
     throw new Error(`Webhook failed with status ${response.status}`);
   }
 
-  let body: unknown = null;
-  try {
-    body = await response.json();
-  } catch {
-    body = await response.text();
-  }
+  const bodyText = await response.text();
 
-  return { status: response.status, body };
+  return { status: response.status, body: parseWebhookResponseBody(bodyText) };
 }
 
 export async function executeAutomationStep(
@@ -258,20 +232,4 @@ export async function executeAutomationStep(
     default:
       throw new Error(`Unsupported automation step type`);
   }
-}
-
-export async function executeAutomationDefinition(
-  definition: AutomationDefinition,
-  context: RunContext,
-  options: { userId: string; automationRunId: number },
-): Promise<Record<string, unknown>> {
-  const stepResults: Record<string, unknown> = {};
-
-  for (const step of definition.steps) {
-    const output = await executeAutomationStep(step, context, options);
-    stepResults[step.key] = output;
-    context.steps[step.key] = output;
-  }
-
-  return stepResults;
 }

@@ -125,6 +125,17 @@ export async function markAutomationRunRunning(runId: number): Promise<Automatio
   return row ? toAutomationRunRecord(row) : await getAutomationRunById(runId);
 }
 
+export async function persistAutomationRunStepResults(
+  runId: number,
+  stepResults: Record<string, unknown>,
+): Promise<void> {
+  const db = getDb();
+  await db
+    .update(automationRuns)
+    .set({ stepResults: stringifyJson(stepResults) })
+    .where(eq(automationRuns.id, runId));
+}
+
 export async function markAutomationRunSuccess(
   runId: number,
   stepResults: Record<string, unknown>,
