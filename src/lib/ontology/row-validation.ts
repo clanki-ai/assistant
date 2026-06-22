@@ -1,25 +1,12 @@
 import { OntologyError } from "./errors.ts";
+import { classifySqliteStorageType } from "./introspect.ts";
+import type { TableColumnInfo } from "./types.ts";
 
-export type TableColumnInfo = {
-  name: string;
-  sqlType: string;
-  notNull: boolean;
-  defaultValue: string | null;
-  primaryKey: boolean;
-};
+export type { TableColumnInfo } from "./types.ts";
 
 export type RowRecord = Record<string, string | number | null>;
 
-export function normalizeSqliteType(sqlType: string): "text" | "integer" | "real" {
-  const upper = sqlType.toUpperCase();
-  if (upper.includes("INT")) {
-    return "integer";
-  }
-  if (upper.includes("REAL") || upper.includes("FLOA") || upper.includes("DOUB")) {
-    return "real";
-  }
-  return "text";
-}
+export const normalizeSqliteType = classifySqliteStorageType;
 
 export function validateRowValue(column: TableColumnInfo, value: unknown): string | number | null {
   if (value === null || value === undefined) {

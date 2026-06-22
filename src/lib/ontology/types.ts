@@ -99,6 +99,13 @@ export const listRowsQuerySchema = z.object({
 
 export type ColumnType = z.infer<typeof columnTypeSchema>;
 export type EntityColumn = z.infer<typeof entityColumnSchema>;
+export type TableColumnInfo = {
+  name: string;
+  sqlType: string;
+  notNull: boolean;
+  defaultValue: string | null;
+  primaryKey: boolean;
+};
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;

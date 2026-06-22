@@ -1,4 +1,5 @@
 import { OntologyError } from "./errors.ts";
+import { classifySqliteStorageType } from "./introspect.ts";
 import { validateRowValue, type RowRecord, type TableColumnInfo } from "./row-validation.ts";
 import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
 
@@ -25,15 +26,12 @@ function parseQueryFilterValue(
     return false;
   }
 
-  const kind = column.sqlType.toUpperCase();
-  if (kind.includes("INT") && /^-?\d+$/.test(raw)) {
+  const kind = classifySqliteStorageType(column.sqlType);
+  if (kind === "integer" && /^-?\d+$/.test(raw)) {
     return Number.parseInt(raw, 10);
   }
 
-  if (
-    (kind.includes("REAL") || kind.includes("FLOA") || kind.includes("DOUB")) &&
-    /^-?\d+(\.\d+)?$/.test(raw)
-  ) {
+  if (kind === "real" && /^-?\d+(\.\d+)?$/.test(raw)) {
     return Number.parseFloat(raw);
   }
 

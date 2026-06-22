@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { sqliteTypeToColumnType, tableInfoRowToEntityColumn } from "./introspect.ts";
+import {
+  classifySqliteStorageType,
+  sqliteTypeToColumnType,
+  tableInfoRowToEntityColumn,
+  tableInfoRowToTableColumnInfo,
+} from "./introspect.ts";
 
 describe("ontology introspect", () => {
   it("maps sqlite types to ontology column types", () => {
@@ -9,6 +14,14 @@ describe("ontology introspect", () => {
     expect(sqliteTypeToColumnType("REAL")).toBe("real");
     expect(sqliteTypeToColumnType("BOOLEAN")).toBe("boolean");
     expect(sqliteTypeToColumnType("")).toBe("text");
+  });
+
+  it("classifies sqlite storage types for row validation and query parsing", () => {
+    expect(classifySqliteStorageType("TEXT")).toBe("text");
+    expect(classifySqliteStorageType("INTEGER")).toBe("integer");
+    expect(classifySqliteStorageType("REAL")).toBe("real");
+    expect(classifySqliteStorageType("FLOAT")).toBe("real");
+    expect(classifySqliteStorageType("BOOLEAN")).toBe("text");
   });
 
   it("maps pragma table_info rows to entity columns", () => {
@@ -40,6 +53,25 @@ describe("ontology introspect", () => {
       name: "id",
       type: "integer",
       required: true,
+    });
+  });
+
+  it("maps pragma table_info rows to table column info", () => {
+    expect(
+      tableInfoRowToTableColumnInfo({
+        cid: 0,
+        name: "email",
+        type: "TEXT",
+        notnull: 1,
+        dflt_value: null,
+        pk: 0,
+      }),
+    ).toEqual({
+      name: "email",
+      sqlType: "TEXT",
+      notNull: true,
+      defaultValue: null,
+      primaryKey: false,
     });
   });
 });

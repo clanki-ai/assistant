@@ -7,6 +7,7 @@ import { integrationExternalIds } from "#/db/schema.ts";
 import { quoteIdentifier } from "./ddl.ts";
 import { OntologyError } from "./errors.ts";
 import { getEntityByName } from "./entities.ts";
+import { getTableColumnInfo } from "./introspect.ts";
 import { listLinks } from "./links.ts";
 import {
   parseListRowsQueryParams,
@@ -18,9 +19,8 @@ import {
   validateAndNormalizeRowValues,
   validatePartialRowValues,
   type RowRecord,
-  type TableColumnInfo,
 } from "./row-validation.ts";
-import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
+import type { ListRowsOptions, ListRowsQuery, RowValues, TableColumnInfo } from "./types.ts";
 
 type RowMutationOptions = {
   allowIntegrationManaged?: boolean;
@@ -61,7 +61,7 @@ async function prepareRowInsert(entityName: string) {
     throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
-  const columns = await getTableColumns(entityName);
+  const columns = await getTableColumnInfo(getDb(), entityName);
   const links = await listLinks();
   const foreignKeys = links.flatMap((link) =>
     link.source === entityName && link.target
@@ -93,29 +93,6 @@ async function validateRowsForInsert(
   }
 
   return normalized;
-}
-
-type PragmaColumnRow = {
-  name: string;
-  type: string;
-  notnull: number;
-  dflt_value: string | null;
-  pk: number;
-};
-
-async function getTableColumns(entityName: string): Promise<TableColumnInfo[]> {
-  const db = getDb();
-  const rows = await db.all<PragmaColumnRow>(
-    sql.raw(`PRAGMA table_info(${quoteIdentifier(entityName)})`),
-  );
-
-  return rows.map((row) => ({
-    name: row.name,
-    sqlType: row.type,
-    notNull: row.notnull === 1,
-    defaultValue: row.dflt_value,
-    primaryKey: row.pk === 1,
-  }));
 }
 
 async function assertForeignKeyTargetsExist(
@@ -315,7 +292,7 @@ export async function listRows(entityName: string, options: ListRowsOptions = {}
     throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
-  const columns = await getTableColumns(entityName);
+  const columns = await getTableColumnInfo(getDb(), entityName);
   const normalized = validateListRowsOptions(columns, options);
   return listRowRecords(entityName, normalized);
 }
@@ -330,7 +307,7 @@ export async function listRowsFromQuery(
     throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
-  const columns = await getTableColumns(entityName);
+  const columns = await getTableColumnInfo(getDb(), entityName);
   const normalized = parseListRowsQueryParams(columns, searchParams, query);
   return listRowRecords(entityName, normalized);
 }
@@ -359,7 +336,7 @@ export async function updateRow(
 
   assertEntityRowsMutable(entity, options);
 
-  const columns = await getTableColumns(entityName);
+  const columns = await getTableColumnInfo(getDb(), entityName);
   const links = await listLinks();
   const foreignKeys = links.flatMap((link) =>
     link.source === entityName && link.target
