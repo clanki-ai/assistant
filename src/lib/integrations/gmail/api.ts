@@ -222,7 +222,9 @@ export async function listGmailMessages(
   let pageToken: string | undefined;
 
   while (collected.length < maxMessages) {
-    const params = new URLSearchParams({ maxResults: String(Math.min(maxMessages, 100)) });
+    const params = new URLSearchParams({
+      maxResults: String(Math.min(maxMessages - collected.length, 100)),
+    });
     if (config.query) {
       params.set("q", config.query);
     }
