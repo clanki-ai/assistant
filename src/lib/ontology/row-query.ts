@@ -1,5 +1,6 @@
 import { OntologyError } from "./errors.ts";
 import { validateRowValue, type RowRecord, type TableColumnInfo } from "./row-validation.ts";
+import { isIntegerSqliteType, isRealSqliteType } from "./sqlite-type.ts";
 import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
 
 export type NormalizedListRowsOptions = {
@@ -25,15 +26,11 @@ function parseQueryFilterValue(
     return false;
   }
 
-  const kind = column.sqlType.toUpperCase();
-  if (kind.includes("INT") && /^-?\d+$/.test(raw)) {
+  if (isIntegerSqliteType(column.sqlType) && /^-?\d+$/.test(raw)) {
     return Number.parseInt(raw, 10);
   }
 
-  if (
-    (kind.includes("REAL") || kind.includes("FLOA") || kind.includes("DOUB")) &&
-    /^-?\d+(\.\d+)?$/.test(raw)
-  ) {
+  if (isRealSqliteType(column.sqlType) && /^-?\d+(\.\d+)?$/.test(raw)) {
     return Number.parseFloat(raw);
   }
 

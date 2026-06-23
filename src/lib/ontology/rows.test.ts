@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { OntologyError } from "./errors.ts";
 import { parseListRowsQueryParams } from "./row-query.ts";
 import {
-  normalizeSqliteType,
   shouldCheckForeignKey,
   validateAndNormalizeRowValues,
   validatePartialRowValues,
   validateRowValue,
   type TableColumnInfo,
 } from "./row-validation.ts";
+import { classifySqliteStorageKind } from "./sqlite-type.ts";
 import {
   deleteRowSchema,
   insertRowsBodySchema,
@@ -61,11 +61,11 @@ const idColumn: TableColumnInfo = {
 
 const personColumns = [idColumn, emailColumn, ageColumn, activeColumn, scoreColumn];
 
-describe("normalizeSqliteType", () => {
+describe("classifySqliteStorageKind", () => {
   it("maps sqlite column types", () => {
-    expect(normalizeSqliteType("TEXT")).toBe("text");
-    expect(normalizeSqliteType("INTEGER")).toBe("integer");
-    expect(normalizeSqliteType("REAL")).toBe("real");
+    expect(classifySqliteStorageKind("TEXT")).toBe("text");
+    expect(classifySqliteStorageKind("INTEGER")).toBe("integer");
+    expect(classifySqliteStorageKind("REAL")).toBe("real");
   });
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { sqliteTypeToColumnType, tableInfoRowToEntityColumn } from "./introspect.ts";
+import { tableInfoRowToEntityColumn, tableInfoRowToTableColumnInfo } from "./introspect.ts";
+import { sqliteTypeToColumnType } from "./sqlite-type.ts";
 
 describe("ontology introspect", () => {
   it("maps sqlite types to ontology column types", () => {
@@ -40,6 +41,25 @@ describe("ontology introspect", () => {
       name: "id",
       type: "integer",
       required: true,
+    });
+  });
+
+  it("maps pragma table_info rows to table column info", () => {
+    expect(
+      tableInfoRowToTableColumnInfo({
+        cid: 1,
+        name: "score",
+        type: "REAL",
+        notnull: 0,
+        dflt_value: "0",
+        pk: 0,
+      }),
+    ).toEqual({
+      name: "score",
+      sqlType: "REAL",
+      notNull: false,
+      defaultValue: "0",
+      primaryKey: false,
     });
   });
 });
