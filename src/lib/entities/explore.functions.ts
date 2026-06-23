@@ -1,6 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 
+import { parsePositiveIntFromNumber } from "#/lib/api/params.ts";
 import { getEntityWithColumns, listEntities } from "#/lib/ontology/entities.ts";
 import { listLinks } from "#/lib/ontology/links.ts";
 import { listRows } from "#/lib/ontology/rows.ts";
@@ -44,8 +45,8 @@ export const loadEntityDetail = createServerFn({ method: "GET" })
 export const loadEntityRow = createServerFn({ method: "GET" })
   .validator((data: { entity: string; rowId: string }) => data)
   .handler(async ({ data }) => {
-    const rowId = Number.parseInt(data.rowId, 10);
-    if (!Number.isFinite(rowId) || rowId <= 0) {
+    const rowId = parsePositiveIntFromNumber(data.rowId);
+    if (rowId === null) {
       throw notFound();
     }
 
