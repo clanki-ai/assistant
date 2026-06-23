@@ -1,4 +1,5 @@
 import { OntologyError } from "./errors.ts";
+import { classifySqliteStorageKind } from "./sqlite-type.ts";
 
 export type TableColumnInfo = {
   name: string;
@@ -10,17 +11,6 @@ export type TableColumnInfo = {
 
 export type RowRecord = Record<string, string | number | null>;
 
-export function normalizeSqliteType(sqlType: string): "text" | "integer" | "real" {
-  const upper = sqlType.toUpperCase();
-  if (upper.includes("INT")) {
-    return "integer";
-  }
-  if (upper.includes("REAL") || upper.includes("FLOA") || upper.includes("DOUB")) {
-    return "real";
-  }
-  return "text";
-}
-
 export function validateRowValue(column: TableColumnInfo, value: unknown): string | number | null {
   if (value === null || value === undefined) {
     if (column.notNull && !column.primaryKey && column.defaultValue === null) {
@@ -29,7 +19,7 @@ export function validateRowValue(column: TableColumnInfo, value: unknown): strin
     return null;
   }
 
-  const kind = normalizeSqliteType(column.sqlType);
+  const kind = classifySqliteStorageKind(column.sqlType);
 
   switch (kind) {
     case "text":
