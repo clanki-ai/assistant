@@ -60,6 +60,15 @@ export async function getEntityByName(name: string) {
   return rows.at(0);
 }
 
+export async function requireEntityByName(name: string) {
+  const entity = await getEntityByName(name);
+  if (!entity) {
+    throw new AppError(`Entity "${name}" not found`, "entity_not_found", 404);
+  }
+
+  return entity;
+}
+
 export async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
   const entity = await getEntityByName(name);
   if (!entity) {
@@ -122,10 +131,7 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
 export async function updateEntity(input: UpdateEntityInput) {
   const db = getDb();
 
-  const entity = await getEntityByName(input.name);
-  if (!entity) {
-    throw new AppError(`Entity "${input.name}" not found`, "entity_not_found", 404);
-  }
+  const entity = await requireEntityByName(input.name);
 
   const existingColumns = await getEntityColumns(db, entity.name);
   const existingColumnNames = new Set(existingColumns.map((column) => column.name));
@@ -197,10 +203,7 @@ export async function markEntityManagedBy(
   contractVersion: number,
 ) {
   const db = getDb();
-  const entity = await getEntityByName(entityName);
-  if (!entity) {
-    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
-  }
+  const entity = await requireEntityByName(entityName);
 
   await db
     .update(ontologyEntities)
