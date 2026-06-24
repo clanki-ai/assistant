@@ -9,6 +9,22 @@ import { AppError } from "#/lib/errors.ts";
 import { getEntityByName } from "./entities.ts";
 import type { CreateLinkInput } from "./types.ts";
 
+export type OutboundForeignKey = {
+  columnName: string;
+  targetEntity: string;
+};
+
+export function outboundForeignKeys(
+  entityName: string,
+  links: Awaited<ReturnType<typeof listLinks>>,
+): OutboundForeignKey[] {
+  return links.flatMap((link) =>
+    link.source === entityName && link.target
+      ? [{ columnName: link.columnName, targetEntity: link.target }]
+      : [],
+  );
+}
+
 export async function listLinks() {
   const db = getDb();
 

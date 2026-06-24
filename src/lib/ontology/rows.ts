@@ -6,9 +6,9 @@ import { integrationExternalIds } from "#/db/schema.ts";
 
 import { quoteIdentifier } from "./ddl.ts";
 import { AppError } from "#/lib/errors.ts";
-import { getEntityByName } from "./entities.ts";
+import { requireEntityByName } from "./entities.ts";
 import { getTableColumns } from "./introspect.ts";
-import { listLinks } from "./links.ts";
+import { listLinks, outboundForeignKeys } from "./links.ts";
 import {
   parseListRowsQueryParams,
   validateListRowsOptions,
@@ -28,7 +28,7 @@ type RowMutationOptions = {
 };
 
 function assertEntityRowsMutable(
-  entity: NonNullable<Awaited<ReturnType<typeof getEntityByName>>>,
+  entity: Awaited<ReturnType<typeof requireEntityByName>>,
   options: RowMutationOptions = {},
 ) {
   if (!options.allowIntegrationManaged && entity.managedBy) {
@@ -56,27 +56,11 @@ type ForeignKeyConstraint = {
   targetEntity: string;
 };
 
-function foreignKeysForEntity(
-  links: Awaited<ReturnType<typeof listLinks>>,
-  entityName: string,
-): ForeignKeyConstraint[] {
-  return links.flatMap((link) =>
-    link.source === entityName && link.target
-      ? [{ columnName: link.columnName, targetEntity: link.target }]
-      : [],
-  );
-}
-
-async function prepareRowInsert(entityName: string) {
-  const entity = await getEntityByName(entityName);
-  if (!entity) {
-    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
-  }
-
+async function loadRowMutationContext(entityName: string) {
+  const entity = await requireEntityByName(entityName);
   const db = getDb();
   const columns = await getTableColumns(db, entityName);
-  const links = await listLinks();
-  const foreignKeys = foreignKeysForEntity(links, entityName);
+  const foreignKeys = outboundForeignKeys(entityName, await listLinks());
 
   return { entity, columns, foreignKeys };
 }
@@ -296,10 +280,7 @@ async function listRowRecords(
 }
 
 export async function listRows(entityName: string, options: ListRowsOptions = {}) {
-  const entity = await getEntityByName(entityName);
-  if (!entity) {
-    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
-  }
+  await requireEntityByName(entityName);
 
   const db = getDb();
   const columns = await getTableColumns(db, entityName);
@@ -312,10 +293,7 @@ export async function listRowsFromQuery(
   searchParams: URLSearchParams,
   query: ListRowsQuery,
 ) {
-  const entity = await getEntityByName(entityName);
-  if (!entity) {
-    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
-  }
+  await requireEntityByName(entityName);
 
   const db = getDb();
   const columns = await getTableColumns(db, entityName);
@@ -328,7 +306,7 @@ export async function insertRows(
   rows: RowValues[],
   options: RowMutationOptions = {},
 ) {
-  const { entity, columns, foreignKeys } = await prepareRowInsert(entityName);
+  const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
   assertEntityRowsMutable(entity, options);
   const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
   return insertRowRecords(entityName, normalized);
@@ -340,17 +318,8 @@ export async function updateRow(
   values: RowValues,
   options: RowMutationOptions = {},
 ) {
-  const entity = await getEntityByName(entityName);
-  if (!entity) {
-    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
-  }
-
+  const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
   assertEntityRowsMutable(entity, options);
-
-  const db = getDb();
-  const columns = await getTableColumns(db, entityName);
-  const links = await listLinks();
-  const foreignKeys = foreignKeysForEntity(links, entityName);
 
   const normalized = validatePartialRowValues(columns, values);
   await assertForeignKeyTargetsExist(normalized, foreignKeys);
@@ -432,11 +401,7 @@ export async function upsertRow(
 }
 
 export async function deleteRow(entityName: string, rowId: number) {
-  const entity = await getEntityByName(entityName);
-  if (!entity) {
-    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
-  }
-
+  const entity = await requireEntityByName(entityName);
   assertEntityRowsMutable(entity);
 
   const row = await getRowRecord(entityName, rowId);
