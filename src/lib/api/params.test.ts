@@ -17,7 +17,7 @@ describe("parsePositiveIntParam", () => {
     expect(parsePositiveIntParam("0")).toBeNull();
     expect(parsePositiveIntParam("-1")).toBeNull();
     expect(parsePositiveIntParam("abc")).toBeNull();
-    expect(parsePositiveIntParam("1.5")).toBe(1);
+    expect(parsePositiveIntParam("1.5")).toBeNull();
   });
 });
 
@@ -41,6 +41,9 @@ describe("requirePositiveIntParam", () => {
 
   it("throws OntologyError for invalid values", () => {
     expect(() => requirePositiveIntParam("0", "integration id")).toThrow(
+      new OntologyError("Invalid integration id", "validation_error", 400),
+    );
+    expect(() => requirePositiveIntParam("1.5", "integration id")).toThrow(
       new OntologyError("Invalid integration id", "validation_error", 400),
     );
   });
