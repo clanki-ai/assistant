@@ -6,12 +6,8 @@ import { deleteRowByExternalKey, findExternalRowId, upsertRow } from "#/lib/onto
 
 import { requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
-import {
-  IntegrationError,
-  isIntegrationError,
-  isSyncAlreadyRunningError,
-  isTransientSyncFailure,
-} from "./errors.ts";
+import { AppError, isAppError } from "#/lib/errors.ts";
+import { isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
 import { hasRunningSyncRun, recoverStaleSyncRuns } from "./sync-runs.ts";
 import { shouldBootstrapGmailSync } from "./sync-policy.ts";
 import {
@@ -70,7 +66,7 @@ export async function handleGmailPushNotification(notification: {
       stats: run.stats,
     };
   } catch (error) {
-    if (isIntegrationError(error) && error.code === "integration_not_connected") {
+    if (isAppError(error) && error.code === "integration_not_connected") {
       return {
         status: "skipped",
         integrationId: integration.id,
@@ -78,7 +74,7 @@ export async function handleGmailPushNotification(notification: {
       };
     }
 
-    if (isIntegrationError(error) && error.code === "sync_in_progress") {
+    if (isAppError(error) && error.code === "sync_in_progress") {
       return {
         status: "skipped",
         integrationId: integration.id,
@@ -333,7 +329,7 @@ async function syncGmailIntegration(
   }
 
   if (!cursorBefore) {
-    throw new IntegrationError("Sync cursor missing after bootstrap check", "internal_error", 500);
+    throw new AppError("Sync cursor missing after bootstrap check", "internal_error", 500);
   }
 
   try {
@@ -370,7 +366,7 @@ export async function syncIntegration(
   const integration = await refreshIntegrationStatus(integrationId, userId);
 
   if (integration.status === "disconnected") {
-    throw new IntegrationError(
+    throw new AppError(
       `Integration "${integration.displayName}" is not connected. Authorize Gmail access first.`,
       "integration_not_connected",
       409,
@@ -396,16 +392,12 @@ export async function syncIntegration(
 
     const startedRun = startedRuns.at(0);
     if (!startedRun) {
-      throw new IntegrationError("Sync run could not be started", "internal_error", 500);
+      throw new AppError("Sync run could not be started", "internal_error", 500);
     }
     run = startedRun;
   } catch (error) {
     if (isSyncAlreadyRunningError(error)) {
-      throw new IntegrationError(
-        "A sync is already running for this integration",
-        "sync_in_progress",
-        409,
-      );
+      throw new AppError("A sync is already running for this integration", "sync_in_progress", 409);
     }
     throw error;
   }
@@ -438,7 +430,7 @@ export async function syncIntegration(
 
     const completed = completedRuns.at(0);
     if (!completed) {
-      throw new IntegrationError("Sync run could not be completed", "internal_error", 500);
+      throw new AppError("Sync run could not be completed", "internal_error", 500);
     }
 
     return toSyncRunRecord(completed);

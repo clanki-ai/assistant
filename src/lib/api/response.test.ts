@@ -8,7 +8,7 @@ import {
   parseJsonBody,
   runApiHandler,
 } from "./response.ts";
-import { OntologyError } from "#/lib/ontology/errors.ts";
+import { AppError } from "#/lib/errors.ts";
 
 describe("parseJsonBody", () => {
   it("returns parsed JSON for valid bodies", async () => {
@@ -21,7 +21,7 @@ describe("parseJsonBody", () => {
     await expect(parseJsonBody(request)).resolves.toEqual({ name: "people" });
   });
 
-  it("throws OntologyError for malformed JSON", async () => {
+  it("throws AppError for malformed JSON", async () => {
     const request = new Request("http://localhost/api/entities", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -29,7 +29,7 @@ describe("parseJsonBody", () => {
     });
 
     await expect(parseJsonBody(request)).rejects.toEqual(
-      new OntologyError("Request body must be valid JSON", "invalid_json", 400),
+      new AppError("Request body must be valid JSON", "invalid_json", 400),
     );
   });
 });
@@ -47,7 +47,7 @@ describe("parseApiBody", () => {
     await expect(parseApiBody(request, schema)).resolves.toEqual({ name: "people" });
   });
 
-  it("throws OntologyError for schema validation failures", async () => {
+  it("throws AppError for schema validation failures", async () => {
     const request = new Request("http://localhost/api/entities", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -68,7 +68,7 @@ describe("parseApiQuery", () => {
     expect(parseApiQuery(schema, { limit: "10" })).toEqual({ limit: 10 });
   });
 
-  it("throws OntologyError for invalid query data", () => {
+  it("throws AppError for invalid query data", () => {
     expect(() => parseApiQuery(schema, { limit: "-1" })).toThrow(
       expect.objectContaining({
         code: "validation_error",
@@ -87,7 +87,7 @@ describe("runApiHandler", () => {
 
   it("maps thrown errors through handleApiError", async () => {
     const response = await runApiHandler(async () => {
-      throw new OntologyError("Not found", "not_found", 404);
+      throw new AppError("Not found", "not_found", 404);
     });
 
     expect(response.status).toBe(404);
@@ -107,9 +107,9 @@ describe("runApiHandler", () => {
 });
 
 describe("handleApiError", () => {
-  it("maps OntologyError to the correct API response", async () => {
+  it("maps AppError to the correct API response", async () => {
     const response = handleApiError(
-      new OntologyError("Request body must be valid JSON", "invalid_json", 400),
+      new AppError("Request body must be valid JSON", "invalid_json", 400),
     );
 
     expect(response.status).toBe(400);

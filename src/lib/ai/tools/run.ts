@@ -1,4 +1,4 @@
-import { isOntologyError } from "#/lib/ontology/errors.ts";
+import { isAppError } from "#/lib/errors.ts";
 
 export type OntologyToolError = {
   error: {
@@ -18,7 +18,7 @@ export async function runOntologyTool<T>(fn: () => Promise<T>): Promise<Ontology
     const data = await fn();
     return { data };
   } catch (error) {
-    if (isOntologyError(error)) {
+    if (isAppError(error)) {
       return { error: { code: error.code, message: error.message } };
     }
 

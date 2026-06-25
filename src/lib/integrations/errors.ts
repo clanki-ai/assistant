@@ -1,22 +1,9 @@
-export class IntegrationError extends Error {
-  constructor(
-    message: string,
-    readonly code: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "IntegrationError";
-  }
-}
-
-export function isIntegrationError(error: unknown): error is IntegrationError {
-  return error instanceof IntegrationError;
-}
+import { isAppError } from "#/lib/errors.ts";
 
 const PERMANENT_SYNC_FAILURE_CODES = new Set(["integration_not_connected", "gmail_not_authorized"]);
 
 export function isTransientSyncFailure(error: unknown): boolean {
-  if (error instanceof IntegrationError) {
+  if (isAppError(error)) {
     if (PERMANENT_SYNC_FAILURE_CODES.has(error.code)) {
       return false;
     }

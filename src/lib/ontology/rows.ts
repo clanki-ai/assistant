@@ -5,7 +5,7 @@ import { getDb } from "#/db/index.ts";
 import { integrationExternalIds } from "#/db/schema.ts";
 
 import { quoteIdentifier } from "./ddl.ts";
-import { OntologyError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { getEntityByName } from "./entities.ts";
 import { getTableColumns } from "./introspect.ts";
 import { listLinks } from "./links.ts";
@@ -32,7 +32,7 @@ function assertEntityRowsMutable(
   options: RowMutationOptions = {},
 ) {
   if (!options.allowIntegrationManaged && entity.managedBy) {
-    throw new OntologyError(
+    throw new AppError(
       `Entity "${entity.name}" is managed by integration "${entity.managedBy}" and its rows cannot be modified directly`,
       "integration_managed",
       403,
@@ -70,7 +70,7 @@ function foreignKeysForEntity(
 async function prepareRowInsert(entityName: string) {
   const entity = await getEntityByName(entityName);
   if (!entity) {
-    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
   const db = getDb();
@@ -94,8 +94,8 @@ async function validateRowsForInsert(
       await assertForeignKeyTargetsExist(row, foreignKeys);
       normalized.push(row);
     } catch (error) {
-      if (error instanceof OntologyError) {
-        throw new OntologyError(`Row ${index + 1}: ${error.message}`, error.code, error.status);
+      if (error instanceof AppError) {
+        throw new AppError(`Row ${index + 1}: ${error.message}`, error.code, error.status);
       }
       throw error;
     }
@@ -122,7 +122,7 @@ async function assertForeignKeyTargetsExist(
     );
 
     if (!targets.at(0)) {
-      throw new OntologyError(
+      throw new AppError(
         `Referenced ${foreignKey.targetEntity} id ${value} does not exist for column "${foreignKey.columnName}"`,
         "foreign_key_not_found",
         404,
@@ -141,7 +141,7 @@ async function insertRowRecord(entityName: string, values: RowRecord): Promise<R
     );
     const row = rows.at(0);
     if (!row) {
-      throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+      throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
     }
     return row;
   }
@@ -153,7 +153,7 @@ async function insertRowRecord(entityName: string, values: RowRecord): Promise<R
   );
   const row = rows.at(0);
   if (!row) {
-    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+    throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
   }
 
   return row;
@@ -188,7 +188,7 @@ async function insertRowRecords(entityName: string, rows: RowRecord[]): Promise<
   );
 
   if (inserted.length !== rows.length) {
-    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+    throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
   }
 
   return inserted;
@@ -205,7 +205,7 @@ async function insertDefaultRowRecords(entityName: string, count: number): Promi
   const rowIds = results.map((result) => {
     const meta = (result as { meta?: { last_row_id?: number } }).meta;
     if (!meta?.last_row_id) {
-      throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+      throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
     }
     return meta.last_row_id;
   });
@@ -218,7 +218,7 @@ async function insertDefaultRowRecords(entityName: string, count: number): Promi
   );
 
   if (inserted.length !== count) {
-    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+    throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
   }
 
   return inserted;
@@ -246,7 +246,7 @@ async function assertNoInboundReferences(entityName: string, rowId: number) {
     );
 
     if (references.at(0)) {
-      throw new OntologyError(
+      throw new AppError(
         `Row with id ${rowId} is referenced by ${link.source}.${link.columnName}`,
         "row_referenced",
         409,
@@ -298,7 +298,7 @@ async function listRowRecords(
 export async function listRows(entityName: string, options: ListRowsOptions = {}) {
   const entity = await getEntityByName(entityName);
   if (!entity) {
-    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
   const db = getDb();
@@ -314,7 +314,7 @@ export async function listRowsFromQuery(
 ) {
   const entity = await getEntityByName(entityName);
   if (!entity) {
-    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
   const db = getDb();
@@ -342,7 +342,7 @@ export async function updateRow(
 ) {
   const entity = await getEntityByName(entityName);
   if (!entity) {
-    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
   assertEntityRowsMutable(entity, options);
@@ -357,7 +357,7 @@ export async function updateRow(
 
   const row = await updateRowRecord(entityName, rowId, normalized);
   if (!row) {
-    throw new OntologyError(`Row with id ${rowId} not found`, "row_not_found", 404);
+    throw new AppError(`Row with id ${rowId} not found`, "row_not_found", 404);
   }
 
   return row;
@@ -383,7 +383,7 @@ export async function findExternalRowId(externalKey: UpsertExternalKey): Promise
 function requireRowId(row: RowRecord): number {
   const { id } = row;
   if (typeof id !== "number") {
-    throw new OntologyError("Row id must be a number", "internal_error", 500);
+    throw new AppError("Row id must be a number", "internal_error", 500);
   }
   return id;
 }
@@ -421,7 +421,7 @@ export async function upsertRow(
   const rows = await insertRows(entityName, [values], { allowIntegrationManaged: true });
   const row = rows.at(0);
   if (!row) {
-    throw new OntologyError("Row was inserted but could not be loaded", "internal_error", 500);
+    throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
   }
 
   if (externalKey) {
@@ -434,14 +434,14 @@ export async function upsertRow(
 export async function deleteRow(entityName: string, rowId: number) {
   const entity = await getEntityByName(entityName);
   if (!entity) {
-    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
   assertEntityRowsMutable(entity);
 
   const row = await getRowRecord(entityName, rowId);
   if (!row) {
-    throw new OntologyError(`Row with id ${rowId} not found`, "row_not_found", 404);
+    throw new AppError(`Row with id ${rowId} not found`, "row_not_found", 404);
   }
 
   await assertNoInboundReferences(entityName, rowId);

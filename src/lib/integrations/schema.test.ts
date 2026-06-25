@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { IntegrationError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { findMissingContractColumns } from "./schema-validation.ts";
 
 describe("findMissingContractColumns", () => {
@@ -22,7 +22,7 @@ describe("findMissingContractColumns", () => {
         [{ name: "received_at", type: "text", required: true }],
         [{ name: "received_at", type: "integer", required: true }],
       ),
-    ).toThrow(IntegrationError);
+    ).toThrow(AppError);
   });
 
   it("throws when a contract column is required but the existing column is optional", () => {
@@ -31,6 +31,6 @@ describe("findMissingContractColumns", () => {
         [{ name: "subject", type: "text", required: false }],
         [{ name: "subject", type: "text", required: true }],
       ),
-    ).toThrow(IntegrationError);
+    ).toThrow(AppError);
   });
 });

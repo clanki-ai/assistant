@@ -1,4 +1,4 @@
-import { OntologyError } from "#/lib/ontology/errors.ts";
+import { AppError } from "#/lib/errors.ts";
 
 export function parsePositiveIntParam(raw: string): number | null {
   return parsePositiveIntFromNumber(raw);
@@ -15,7 +15,7 @@ export function parsePositiveIntFromNumber(raw: string): number | null {
 export function requirePositiveIntParam(raw: string, label: string): number {
   const id = parsePositiveIntParam(raw);
   if (id === null) {
-    throw new OntologyError(`Invalid ${label}`, "validation_error", 400);
+    throw new AppError(`Invalid ${label}`, "validation_error", 400);
   }
   return id;
 }
@@ -23,7 +23,7 @@ export function requirePositiveIntParam(raw: string, label: string): number {
 export function requirePositiveIntFromNumber(raw: string, label: string): number {
   const id = parsePositiveIntFromNumber(raw);
   if (id === null) {
-    throw new OntologyError(`Invalid ${label}`, "validation_error", 400);
+    throw new AppError(`Invalid ${label}`, "validation_error", 400);
   }
   return id;
 }

@@ -3,7 +3,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
 
-import { IntegrationError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { getConnectedGoogleAccount, probeGoogleTokenHealth } from "./gmail/credentials.ts";
 import { stopGmailWatch } from "./gmail/watch.ts";
 import { getIntegrationTypeInfo, requireIntegrationContract } from "./registry.ts";
@@ -83,11 +83,7 @@ export async function refreshIntegrationStatus(
 
   const row = rows.at(0);
   if (!row) {
-    throw new IntegrationError(
-      `Integration ${integrationId} not found`,
-      "integration_not_found",
-      404,
-    );
+    throw new AppError(`Integration ${integrationId} not found`, "integration_not_found", 404);
   }
 
   return toIntegrationRecord(row);
@@ -122,7 +118,7 @@ export async function getIntegrationById(
 export async function requireIntegration(id: number, userId: string): Promise<IntegrationRecord> {
   const integration = await getIntegrationById(id, userId);
   if (!integration) {
-    throw new IntegrationError(`Integration ${id} not found`, "integration_not_found", 404);
+    throw new AppError(`Integration ${id} not found`, "integration_not_found", 404);
   }
   return integration;
 }
@@ -133,11 +129,7 @@ export async function createIntegration(
 ): Promise<IntegrationRecord> {
   const typeInfo = getIntegrationTypeInfo(input.type);
   if (!typeInfo) {
-    throw new IntegrationError(
-      `Unknown integration type "${input.type}"`,
-      "unknown_integration_type",
-      400,
-    );
+    throw new AppError(`Unknown integration type "${input.type}"`, "unknown_integration_type", 400);
   }
 
   const contract = requireIntegrationContract(input.type);
@@ -151,7 +143,7 @@ export async function createIntegration(
 
   const existing = existingRows.at(0);
   if (existing) {
-    throw new IntegrationError(
+    throw new AppError(
       `Integration "${input.type}" already exists for this user`,
       "integration_exists",
       409,
@@ -177,11 +169,7 @@ export async function createIntegration(
 
   const row = insertedRows.at(0);
   if (!row) {
-    throw new IntegrationError(
-      "Integration was created but could not be loaded",
-      "internal_error",
-      500,
-    );
+    throw new AppError("Integration was created but could not be loaded", "internal_error", 500);
   }
 
   return toIntegrationRecord(row);
