@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { OntologyError } from "#/lib/ontology/errors.ts";
+import { AppError } from "#/lib/errors.ts";
 
 import { runOntologyTool } from "./run.ts";
 
@@ -15,7 +15,7 @@ describe("runOntologyTool", () => {
 
   it("maps ontology errors to tool error payloads", async () => {
     const result = await runOntologyTool(async () => {
-      throw new OntologyError("Entity already exists", "entity_exists", 409);
+      throw new AppError("Entity already exists", "entity_exists", 409);
     });
 
     expect(result).toEqual({

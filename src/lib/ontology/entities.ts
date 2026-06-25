@@ -6,7 +6,7 @@ import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
 
 import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
-import { OntologyError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { getEntityColumns } from "./introspect.ts";
 import type { CreateEntityInput, EntityColumn, UpdateEntityInput } from "./types.ts";
 
@@ -78,11 +78,11 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
 
   const existing = await getEntityByName(input.name);
   if (existing) {
-    throw new OntologyError(`Entity "${input.name}" already exists`, "entity_exists", 409);
+    throw new AppError(`Entity "${input.name}" already exists`, "entity_exists", 409);
   }
 
   if (!options.managedBy && isIntegrationReservedEntityName(input.name)) {
-    throw new OntologyError(
+    throw new AppError(
       `Entity "${input.name}" is reserved for integrations`,
       "reserved_entity",
       400,
@@ -92,7 +92,7 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
   const columnNames = new Set<string>();
   for (const column of input.columns) {
     if (columnNames.has(column.name)) {
-      throw new OntologyError(`Duplicate column "${column.name}"`, "duplicate_column", 400);
+      throw new AppError(`Duplicate column "${column.name}"`, "duplicate_column", 400);
     }
     columnNames.add(column.name);
   }
@@ -110,7 +110,7 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
 
   const entity = await getEntityByName(input.name);
   if (!entity) {
-    throw new OntologyError("Entity was created but could not be loaded", "internal_error", 500);
+    throw new AppError("Entity was created but could not be loaded", "internal_error", 500);
   }
 
   return {
@@ -124,7 +124,7 @@ export async function updateEntity(input: UpdateEntityInput) {
 
   const entity = await getEntityByName(input.name);
   if (!entity) {
-    throw new OntologyError(`Entity "${input.name}" not found`, "entity_not_found", 404);
+    throw new AppError(`Entity "${input.name}" not found`, "entity_not_found", 404);
   }
 
   const existingColumns = await getEntityColumns(db, entity.name);
@@ -143,16 +143,16 @@ export async function updateEntity(input: UpdateEntityInput) {
   const newColumnNames = new Set<string>();
   for (const column of input.addColumns) {
     if (column.name === "id") {
-      throw new OntologyError('Column "id" is reserved', "reserved_column", 400);
+      throw new AppError('Column "id" is reserved', "reserved_column", 400);
     }
 
     if (newColumnNames.has(column.name)) {
-      throw new OntologyError(`Duplicate column "${column.name}"`, "duplicate_column", 400);
+      throw new AppError(`Duplicate column "${column.name}"`, "duplicate_column", 400);
     }
     newColumnNames.add(column.name);
 
     if (reservedColumnNames.has(column.name)) {
-      throw new OntologyError(
+      throw new AppError(
         `Column "${column.name}" already exists on "${input.name}"`,
         "column_exists",
         409,
@@ -164,7 +164,7 @@ export async function updateEntity(input: UpdateEntityInput) {
   if (rowCount > 0) {
     for (const column of input.addColumns) {
       if (column.required) {
-        throw new OntologyError(
+        throw new AppError(
           `Cannot add required column "${column.name}" to "${input.name}" because the table already has rows`,
           "unsupported_modification",
           400,
@@ -182,7 +182,7 @@ export async function updateEntity(input: UpdateEntityInput) {
 
   const updated = await getEntityByName(input.name);
   if (!updated) {
-    throw new OntologyError("Entity was updated but could not be loaded", "internal_error", 500);
+    throw new AppError("Entity was updated but could not be loaded", "internal_error", 500);
   }
 
   return {
@@ -199,7 +199,7 @@ export async function markEntityManagedBy(
   const db = getDb();
   const entity = await getEntityByName(entityName);
   if (!entity) {
-    throw new OntologyError(`Entity "${entityName}" not found`, "entity_not_found", 404);
+    throw new AppError(`Entity "${entityName}" not found`, "entity_not_found", 404);
   }
 
   await db

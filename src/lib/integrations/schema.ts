@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 
 import type { IntegrationContract } from "./contracts/types.ts";
-import { IntegrationError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { createEntity, getEntityByName, markEntityManagedBy } from "#/lib/ontology/entities.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { getEntityColumns } from "#/lib/ontology/introspect.ts";
@@ -25,7 +25,7 @@ async function ensureContractEntity(
   }
 
   if (existing.managedBy && existing.managedBy !== contract.type) {
-    throw new IntegrationError(
+    throw new AppError(
       `Entity "${entity.name}" is managed by integration "${existing.managedBy}"`,
       "schema_conflict",
       409,

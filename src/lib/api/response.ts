@@ -1,8 +1,7 @@
 import { json } from "@tanstack/react-start";
 import type { z } from "zod";
 
-import { isIntegrationError } from "#/lib/integrations/errors.ts";
-import { isOntologyError, OntologyError } from "#/lib/ontology/errors.ts";
+import { AppError, isAppError } from "#/lib/errors.ts";
 
 export function apiSuccess<T>(data: T, status = 200) {
   return json({ data }, { status });
@@ -17,7 +16,7 @@ export async function parseJsonBody(request: Request): Promise<unknown> {
     return await request.json();
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new OntologyError("Request body must be valid JSON", "invalid_json", 400);
+      throw new AppError("Request body must be valid JSON", "invalid_json", 400);
     }
 
     throw error;
@@ -35,7 +34,7 @@ function throwValidationError(
   result: z.ZodSafeParseError<unknown>,
   fallbackMessage: string,
 ): never {
-  throw new OntologyError(validationErrorMessage(result, fallbackMessage), "validation_error", 400);
+  throw new AppError(validationErrorMessage(result, fallbackMessage), "validation_error", 400);
 }
 
 export async function parseApiBody<T>(
@@ -80,11 +79,7 @@ export async function runApiHandler(fn: () => Promise<Response>): Promise<Respon
 }
 
 export function handleApiError(error: unknown) {
-  if (isOntologyError(error)) {
-    return apiError(error.code, error.message, error.status);
-  }
-
-  if (isIntegrationError(error)) {
+  if (isAppError(error)) {
     return apiError(error.code, error.message, error.status);
   }
 

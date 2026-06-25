@@ -1,4 +1,4 @@
-import { IntegrationError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import type { EntityColumn } from "#/lib/ontology/types.ts";
 
 export function findMissingContractColumns(
@@ -19,7 +19,7 @@ export function findMissingContractColumns(
     }
 
     if (existing.type !== contractColumn.type) {
-      throw new IntegrationError(
+      throw new AppError(
         `Entity column "${contractColumn.name}" has type ${existing.type}, expected ${contractColumn.type}`,
         "schema_conflict",
         409,
@@ -27,7 +27,7 @@ export function findMissingContractColumns(
     }
 
     if (contractColumn.required && !existing.required) {
-      throw new IntegrationError(
+      throw new AppError(
         `Entity column "${contractColumn.name}" must be required for this integration contract`,
         "schema_conflict",
         409,

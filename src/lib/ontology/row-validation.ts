@@ -1,4 +1,4 @@
-import { OntologyError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { classifySqliteStorageKind } from "./sqlite-type.ts";
 
 export type TableColumnInfo = {
@@ -14,7 +14,7 @@ export type RowRecord = Record<string, string | number | null>;
 export function validateRowValue(column: TableColumnInfo, value: unknown): string | number | null {
   if (value === null || value === undefined) {
     if (column.notNull && !column.primaryKey && column.defaultValue === null) {
-      throw new OntologyError(`Column "${column.name}" is required`, "missing_column", 400);
+      throw new AppError(`Column "${column.name}" is required`, "missing_column", 400);
     }
     return null;
   }
@@ -24,7 +24,7 @@ export function validateRowValue(column: TableColumnInfo, value: unknown): strin
   switch (kind) {
     case "text":
       if (typeof value !== "string") {
-        throw new OntologyError(`Column "${column.name}" must be a string`, "invalid_value", 400);
+        throw new AppError(`Column "${column.name}" must be a string`, "invalid_value", 400);
       }
       return value;
     case "integer":
@@ -34,19 +34,15 @@ export function validateRowValue(column: TableColumnInfo, value: unknown): strin
       if (typeof value === "number" && Number.isInteger(value)) {
         return value;
       }
-      throw new OntologyError(`Column "${column.name}" must be an integer`, "invalid_value", 400);
+      throw new AppError(`Column "${column.name}" must be an integer`, "invalid_value", 400);
     case "real":
       if (typeof value === "number" && !Number.isNaN(value)) {
         return value;
       }
-      throw new OntologyError(`Column "${column.name}" must be a number`, "invalid_value", 400);
+      throw new AppError(`Column "${column.name}" must be a number`, "invalid_value", 400);
     default: {
       const exhaustive: never = kind;
-      throw new OntologyError(
-        `Unsupported column type "${String(exhaustive)}"`,
-        "invalid_value",
-        400,
-      );
+      throw new AppError(`Unsupported column type "${String(exhaustive)}"`, "invalid_value", 400);
     }
   }
 }
@@ -71,11 +67,7 @@ export function validateAndNormalizeRowValues(
   values: Record<string, unknown>,
 ): RowRecord {
   if (Object.hasOwn(values, "id")) {
-    throw new OntologyError(
-      'Column "id" is auto-generated and cannot be set',
-      "invalid_column",
-      400,
-    );
+    throw new AppError('Column "id" is auto-generated and cannot be set', "invalid_column", 400);
   }
 
   const columnByName = new Map(columns.map((column) => [column.name, column]));
@@ -83,7 +75,7 @@ export function validateAndNormalizeRowValues(
 
   for (const key of Object.keys(values)) {
     if (!columnByName.has(key)) {
-      throw new OntologyError(`Unknown column "${key}"`, "unknown_column", 400);
+      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
     }
   }
 
@@ -93,7 +85,7 @@ export function validateAndNormalizeRowValues(
     if (Object.hasOwn(values, column.name)) {
       normalized[column.name] = validateRowValue(column, values[column.name]);
     } else if (column.notNull && column.defaultValue === null) {
-      throw new OntologyError(`Column "${column.name}" is required`, "missing_column", 400);
+      throw new AppError(`Column "${column.name}" is required`, "missing_column", 400);
     }
   }
 
@@ -105,7 +97,7 @@ export function validatePartialRowValues(
   values: Record<string, unknown>,
 ): RowRecord {
   if (Object.hasOwn(values, "id")) {
-    throw new OntologyError(
+    throw new AppError(
       'Column "id" is auto-generated and cannot be updated',
       "invalid_column",
       400,
@@ -114,7 +106,7 @@ export function validatePartialRowValues(
 
   const keys = Object.keys(values);
   if (keys.length === 0) {
-    throw new OntologyError("At least one column value is required", "missing_column", 400);
+    throw new AppError("At least one column value is required", "missing_column", 400);
   }
 
   const columnByName = new Map(columns.map((column) => [column.name, column]));
@@ -123,10 +115,10 @@ export function validatePartialRowValues(
   for (const key of keys) {
     const column = columnByName.get(key);
     if (!column) {
-      throw new OntologyError(`Unknown column "${key}"`, "unknown_column", 400);
+      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
     }
     if (column.primaryKey) {
-      throw new OntologyError(`Column "${key}" cannot be updated`, "invalid_column", 400);
+      throw new AppError(`Column "${key}" cannot be updated`, "invalid_column", 400);
     }
     normalized[key] = validateRowValue(column, values[key]);
   }

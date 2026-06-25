@@ -1,4 +1,4 @@
-import { OntologyError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { validateRowValue, type RowRecord, type TableColumnInfo } from "./row-validation.ts";
 import { isIntegerSqliteType, isRealSqliteType } from "./sqlite-type.ts";
 import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
@@ -46,13 +46,13 @@ export function validateListRowsOptions(
 
   for (const key of Object.keys(filters)) {
     if (!columnByName.has(key)) {
-      throw new OntologyError(`Unknown column "${key}"`, "unknown_column", 400);
+      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
     }
   }
 
   const sortColumn = options.sort ?? "id";
   if (!columnByName.has(sortColumn)) {
-    throw new OntologyError(`Unknown sort column "${sortColumn}"`, "unknown_column", 400);
+    throw new AppError(`Unknown sort column "${sortColumn}"`, "unknown_column", 400);
   }
 
   const normalizedFilters: RowRecord = {};
@@ -84,7 +84,7 @@ export function parseListRowsQueryParams(
 
     const column = columnByName.get(key);
     if (!column) {
-      throw new OntologyError(`Unknown column "${key}"`, "unknown_column", 400);
+      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
     }
 
     filters[key] = parseQueryFilterValue(column, value);

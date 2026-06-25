@@ -6,7 +6,7 @@ import {
   requirePositiveIntFromNumber,
   requirePositiveIntParam,
 } from "./params.ts";
-import { OntologyError } from "#/lib/ontology/errors.ts";
+import { AppError } from "#/lib/errors.ts";
 
 describe("parsePositiveIntParam", () => {
   it("parses valid positive integers", () => {
@@ -40,12 +40,12 @@ describe("requirePositiveIntParam", () => {
     expect(requirePositiveIntParam("7", "integration id")).toBe(7);
   });
 
-  it("throws OntologyError for invalid values", () => {
+  it("throws AppError for invalid values", () => {
     expect(() => requirePositiveIntParam("0", "integration id")).toThrow(
-      new OntologyError("Invalid integration id", "validation_error", 400),
+      new AppError("Invalid integration id", "validation_error", 400),
     );
     expect(() => requirePositiveIntParam("1.5", "integration id")).toThrow(
-      new OntologyError("Invalid integration id", "validation_error", 400),
+      new AppError("Invalid integration id", "validation_error", 400),
     );
   });
 });
@@ -55,9 +55,9 @@ describe("requirePositiveIntFromNumber", () => {
     expect(requirePositiveIntFromNumber("7", "row id")).toBe(7);
   });
 
-  it("throws OntologyError for invalid values", () => {
+  it("throws AppError for invalid values", () => {
     expect(() => requirePositiveIntFromNumber("1.5", "row id")).toThrow(
-      new OntologyError("Invalid row id", "validation_error", 400),
+      new AppError("Invalid row id", "validation_error", 400),
     );
   });
 });

@@ -5,7 +5,7 @@ import { getDb } from "#/db/index.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
 import { buildAddForeignKeyColumnSql, linkColumnName } from "./ddl.ts";
-import { OntologyError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { getEntityByName } from "./entities.ts";
 import type { CreateLinkInput } from "./types.ts";
 
@@ -31,17 +31,17 @@ export async function createLink(input: CreateLinkInput) {
   const db = getDb();
 
   if (input.source === input.target) {
-    throw new OntologyError("Source and target entities must be different", "self_link", 400);
+    throw new AppError("Source and target entities must be different", "self_link", 400);
   }
 
   const sourceEntity = await getEntityByName(input.source);
   if (!sourceEntity) {
-    throw new OntologyError(`Source entity "${input.source}" not found`, "entity_not_found", 404);
+    throw new AppError(`Source entity "${input.source}" not found`, "entity_not_found", 404);
   }
 
   const targetEntity = await getEntityByName(input.target);
   if (!targetEntity) {
-    throw new OntologyError(`Target entity "${input.target}" not found`, "entity_not_found", 404);
+    throw new AppError(`Target entity "${input.target}" not found`, "entity_not_found", 404);
   }
 
   const columnName = linkColumnName(input.linkName);
@@ -53,7 +53,7 @@ export async function createLink(input: CreateLinkInput) {
 
   for (const link of existingLinksOnSource) {
     if (link.linkName === input.linkName) {
-      throw new OntologyError(
+      throw new AppError(
         `Link "${input.linkName}" already exists on "${input.source}"`,
         "link_exists",
         409,
@@ -61,7 +61,7 @@ export async function createLink(input: CreateLinkInput) {
     }
 
     if (link.columnName === columnName) {
-      throw new OntologyError(
+      throw new AppError(
         `Column "${columnName}" already exists on "${input.source}"`,
         "column_exists",
         409,
@@ -95,7 +95,7 @@ export async function createLink(input: CreateLinkInput) {
   );
 
   if (!created) {
-    throw new OntologyError("Link was created but could not be loaded", "internal_error", 500);
+    throw new AppError("Link was created but could not be loaded", "internal_error", 500);
   }
 
   return created;

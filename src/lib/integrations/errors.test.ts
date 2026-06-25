@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { IntegrationError, isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
+import { isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
 
 describe("isTransientSyncFailure", () => {
   it("treats Gmail 5xx fetch errors as transient", () => {
@@ -10,11 +11,7 @@ describe("isTransientSyncFailure", () => {
   it("treats token refresh outages as transient", () => {
     expect(
       isTransientSyncFailure(
-        new IntegrationError(
-          "Failed to refresh Google access token",
-          "gmail_token_refresh_failed",
-          502,
-        ),
+        new AppError("Failed to refresh Google access token", "gmail_token_refresh_failed", 502),
       ),
     ).toBe(true);
   });
@@ -22,7 +19,7 @@ describe("isTransientSyncFailure", () => {
   it("treats invalid_grant token refresh failures as permanent", () => {
     expect(
       isTransientSyncFailure(
-        new IntegrationError("Token has been expired or revoked.", "gmail_not_authorized", 409),
+        new AppError("Token has been expired or revoked.", "gmail_not_authorized", 409),
       ),
     ).toBe(false);
   });
@@ -30,7 +27,7 @@ describe("isTransientSyncFailure", () => {
   it("treats revoked Gmail authorization as permanent", () => {
     expect(
       isTransientSyncFailure(
-        new IntegrationError(
+        new AppError(
           "Gmail is not authorized. Grant Gmail access with Google and try again.",
           "gmail_not_authorized",
           409,
@@ -42,7 +39,7 @@ describe("isTransientSyncFailure", () => {
   it("treats disconnected integrations as permanent", () => {
     expect(
       isTransientSyncFailure(
-        new IntegrationError("Integration is not connected", "integration_not_connected", 409),
+        new AppError("Integration is not connected", "integration_not_connected", 409),
       ),
     ).toBe(false);
   });

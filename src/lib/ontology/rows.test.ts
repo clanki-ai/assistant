@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { OntologyError } from "./errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { parseListRowsQueryParams } from "./row-query.ts";
 import {
   shouldCheckForeignKey,
@@ -79,9 +79,9 @@ describe("validateRowValue", () => {
   });
 
   it("rejects invalid values", () => {
-    expect(() => validateRowValue(emailColumn, 1)).toThrow(OntologyError);
-    expect(() => validateRowValue(ageColumn, 1.5)).toThrow(OntologyError);
-    expect(() => validateRowValue(emailColumn, null)).toThrow(OntologyError);
+    expect(() => validateRowValue(emailColumn, 1)).toThrow(AppError);
+    expect(() => validateRowValue(ageColumn, 1.5)).toThrow(AppError);
+    expect(() => validateRowValue(emailColumn, null)).toThrow(AppError);
   });
 });
 
@@ -104,18 +104,18 @@ describe("validateAndNormalizeRowValues", () => {
         email: "a@b.com",
         unknown: "x",
       }),
-    ).toThrow(OntologyError);
+    ).toThrow(AppError);
 
     expect(() =>
       validateAndNormalizeRowValues(personColumns, {
         id: 1,
         email: "a@b.com",
       }),
-    ).toThrow(OntologyError);
+    ).toThrow(AppError);
   });
 
   it("requires not-null columns without defaults", () => {
-    expect(() => validateAndNormalizeRowValues(personColumns, { age: 1 })).toThrow(OntologyError);
+    expect(() => validateAndNormalizeRowValues(personColumns, { age: 1 })).toThrow(AppError);
   });
 });
 
@@ -131,21 +131,21 @@ describe("validatePartialRowValues", () => {
   });
 
   it("rejects empty updates, unknown columns, and manual ids", () => {
-    expect(() => validatePartialRowValues(personColumns, {})).toThrow(OntologyError);
+    expect(() => validatePartialRowValues(personColumns, {})).toThrow(AppError);
 
     expect(() =>
       validatePartialRowValues(personColumns, {
         email: "a@b.com",
         unknown: "x",
       }),
-    ).toThrow(OntologyError);
+    ).toThrow(AppError);
 
     expect(() =>
       validatePartialRowValues(personColumns, {
         id: 1,
         email: "a@b.com",
       }),
-    ).toThrow(OntologyError);
+    ).toThrow(AppError);
   });
 
   it("rejects null for required columns", () => {
@@ -153,7 +153,7 @@ describe("validatePartialRowValues", () => {
       validatePartialRowValues(personColumns, {
         email: null,
       }),
-    ).toThrow(OntologyError);
+    ).toThrow(AppError);
   });
 });
 
@@ -305,6 +305,6 @@ describe("parseListRowsQueryParams", () => {
         order: "asc",
         limit: 100,
       }),
-    ).toThrow(OntologyError);
+    ).toThrow(AppError);
   });
 });

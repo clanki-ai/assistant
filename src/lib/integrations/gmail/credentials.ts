@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { account } from "#/db/auth-schema.ts";
 import { getDb } from "#/db/index.ts";
 
-import { IntegrationError } from "../errors.ts";
+import { AppError } from "#/lib/errors.ts";
 import { accountHasGmailScope } from "./scopes.ts";
 import { integrationErrorFromGoogleTokenRefresh } from "./token-refresh.ts";
 
@@ -50,15 +50,11 @@ export async function getConnectedGoogleAccount(userId: string): Promise<GoogleA
 async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promise<string> {
   const { clientId, clientSecret } = readGoogleOAuthConfig();
   if (clientSecret === "") {
-    throw new IntegrationError(
-      "Google OAuth is not configured on the server",
-      "gmail_not_configured",
-      500,
-    );
+    throw new AppError("Google OAuth is not configured on the server", "gmail_not_configured", 500);
   }
 
   if (!googleAccount.refreshToken) {
-    throw new IntegrationError(
+    throw new AppError(
       "Google account is missing a refresh token. Re-authorize Gmail access.",
       "gmail_not_authorized",
       409,
@@ -89,7 +85,7 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
 
   const payload: { access_token?: string; expires_in?: number } = await response.json();
   if (!payload.access_token) {
-    throw new IntegrationError(
+    throw new AppError(
       "Google token refresh returned no access token",
       "gmail_token_refresh_failed",
       502,
@@ -129,7 +125,7 @@ export async function probeGoogleTokenHealth(userId: string): Promise<GoogleToke
     await getGoogleAccessToken(userId);
     return { ok: true };
   } catch (error) {
-    if (error instanceof IntegrationError) {
+    if (error instanceof AppError) {
       return { ok: false, message: error.message, code: error.code };
     }
 
@@ -140,7 +136,7 @@ export async function probeGoogleTokenHealth(userId: string): Promise<GoogleToke
 export async function getGoogleAccessToken(userId: string): Promise<string> {
   const googleAccount = await getConnectedGoogleAccount(userId);
   if (!googleAccount) {
-    throw new IntegrationError(
+    throw new AppError(
       "Gmail is not authorized. Grant Gmail access with Google and try again.",
       "gmail_not_authorized",
       409,
