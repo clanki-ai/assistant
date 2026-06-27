@@ -38,16 +38,6 @@ export function formatFilterClause(clause: FilterClause): string {
   return `${clause.field} ${clause.op}${value}`.trim();
 }
 
-export function formatTriggerSummary(trigger: AutomationDefinition["trigger"]): string {
-  const base = `${formatTriggerLabel(trigger.type)} in ${trigger.entity}`;
-  const filters = trigger.filter?.all;
-  if (!filters || filters.length === 0) {
-    return base;
-  }
-
-  return `${base} when ${filters.map(formatFilterClause).join(" and ")}`;
-}
-
 const STEP_TYPE_LABELS: Record<AutomationStep["type"], string> = {
   run_agent: "Run agent",
   insert_row: "Insert row",

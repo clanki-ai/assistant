@@ -4,12 +4,13 @@ import { useState } from "react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
+import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
+import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { deleteAutomation, updateAutomation } from "#/lib/automations/client.ts";
 import {
   asAutomationDefinition,
   asOntologyEvent,
   formatRunStatusLabel,
-  formatTriggerSummary,
 } from "#/lib/automations/display.ts";
 import { loadAutomationDetail } from "#/lib/automations/explore.functions.ts";
 import type { AutomationRunStatus } from "#/lib/automations/types.ts";
@@ -139,7 +140,9 @@ function AutomationDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle>Trigger</CardTitle>
-            <CardDescription>{formatTriggerSummary(automation.definition.trigger)}</CardDescription>
+            <CardDescription>
+              <TriggerSummary trigger={automation.definition.trigger} />
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <Link
@@ -196,8 +199,13 @@ function AutomationDetailPage() {
                         <TableCell className="whitespace-nowrap text-sm">
                           {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
                         </TableCell>
-                        <TableCell className="font-mono text-sm">
-                          {run.triggerSnapshot.entity} #{run.triggerSnapshot.rowId}
+                        <TableCell className="text-sm">
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            <OntologyEntityButton name={run.triggerSnapshot.entity} />
+                            <span className="font-mono text-muted-foreground">
+                              #{run.triggerSnapshot.rowId}
+                            </span>
+                          </span>
                         </TableCell>
                         <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
                           {run.error ?? "—"}
