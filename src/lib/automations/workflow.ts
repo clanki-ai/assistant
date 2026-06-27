@@ -3,7 +3,6 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { jsonRecordSchema, parseUnknown } from "#/lib/zod/json.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-import { buildAutomationStepFailureDiagnostics } from "./diagnostics.ts";
 import { executeAutomationStep } from "./executor.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
 import {
@@ -129,19 +128,17 @@ export class AutomationRunWorkflow extends WorkflowEntrypoint<
             return stringifyJson(result);
           });
         } catch (error) {
-          const diagnostics = buildAutomationStepFailureDiagnostics({
+          captureUnexpectedError(error, {
+            source: "automation_step",
             automationId: automation.id,
             runId,
             workflowInstanceId: run.workflowInstanceId,
-            step: automationStep,
+            stepKey: automationStep.key,
+            stepType: automationStep.type,
             stepIndex,
             stepCount: run.definitionSnapshot.steps.length,
-            trigger: run.triggerSnapshot,
-            stepResults,
-            error,
+            completedStepKeys: Object.keys(stepResults),
           });
-
-          captureUnexpectedError(error, diagnostics);
           throw new Error(
             formatStepFailureMessage(automationStep.key, automationStep.type, error),
             {
