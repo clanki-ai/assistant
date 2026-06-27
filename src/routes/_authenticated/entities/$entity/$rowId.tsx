@@ -1,19 +1,99 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import {
+  entitiesCollection,
+  getRowsCollection,
+  linksCollection,
+  prefetchEntities,
+  prefetchLinks,
+  prefetchRows,
+} from "#/lib/db/ontology.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatCellValue } from "#/lib/entities/display.ts";
-import { loadEntityRow } from "#/lib/entities/explore.functions.ts";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
 export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
-  loader: ({ params }) => loadEntityRow({ data: { entity: params.entity, rowId: params.rowId } }),
-  component: EntityRowPage,
+  loader: async ({ params }) => {
+    await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
+  },
+  component: EntityRowRoute,
 });
 
+function EntityRowRoute() {
+  return (
+    <ClientOnly fallback={<EntityRowFallback />}>
+      <EntityRowPage />
+    </ClientOnly>
+  );
+}
+
+function EntityRowFallback() {
+  return (
+    <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          Loading row…
+        </CardContent>
+      </Card>
+    </ExploreShell>
+  );
+}
+
+function parseRowId(raw: string) {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) {
+    return null;
+  }
+  return id;
+}
+
 function EntityRowPage() {
-  const { entity, row, outgoingLinks } = Route.useLoaderData();
+  const { entity: entityName, rowId: rowIdParam } = Route.useParams();
+  const rowId = parseRowId(rowIdParam);
+  const rowsCollection = getRowsCollection(entityName);
+
+  const { data: entity, isReady: entityReady } = useLiveQuery(
+    (q) =>
+      q
+        .from({ record: entitiesCollection })
+        .where(({ record }) => eq(record.name, entityName))
+        .findOne(),
+    [entityName],
+  );
+  const { data: row, isReady: rowReady } = useLiveQuery(
+    (q) =>
+      q
+        .from({ record: rowsCollection })
+        .where(({ record }) => eq(record.id, rowId ?? -1))
+        .findOne(),
+    [rowsCollection, rowId],
+  );
+  const { data: links, isReady: linksReady } = useLiveQuery((q) =>
+    q.from({ link: linksCollection }),
+  );
+
+  const backTo = { to: "/entities" as const, label: "Back to entities" };
+
+  if (!entity || !row) {
+    if (!entityReady || !rowReady || !linksReady) {
+      return <EntityRowFallback />;
+    }
+
+    return (
+      <ExploreShell backTo={backTo}>
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            Row not found.
+          </CardContent>
+        </Card>
+      </ExploreShell>
+    );
+  }
+
+  const outgoingLinks = links.filter((link) => link.source === entity.name);
   const linkByColumn = new Map(outgoingLinks.map((link) => [link.columnName, link]));
 
   return (

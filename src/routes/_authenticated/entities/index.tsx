@@ -1,31 +1,87 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowRight, Database } from "lucide-react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import {
+  entitiesCollection,
+  linksCollection,
+  prefetchEntities,
+  prefetchLinks,
+} from "#/lib/db/ontology.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { loadEntitiesIndex } from "#/lib/entities/explore.functions.ts";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/entities/")({
-  loader: () => loadEntitiesIndex(),
-  component: EntitiesIndexPage,
+  loader: async () => {
+    await Promise.all([prefetchEntities(), prefetchLinks()]);
+  },
+  component: EntitiesIndexRoute,
 });
 
+function EntitiesIndexRoute() {
+  return (
+    <ClientOnly fallback={<EntitiesIndexFallback />}>
+      <EntitiesIndexPage />
+    </ClientOnly>
+  );
+}
+
+function EntitiesIndexHeader() {
+  return (
+    <div className="space-y-2">
+      <h1 className="font-heading text-2xl font-semibold tracking-tight">Entities</h1>
+      <p className="m-0 text-sm text-muted-foreground">
+        Browse registered tables, their columns, and stored rows.
+      </p>
+    </div>
+  );
+}
+
+function EntitiesIndexFallback() {
+  return (
+    <ExploreShell>
+      <div className="space-y-5">
+        <EntitiesIndexHeader />
+        <Card>
+          <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+            Loading entities…
+          </div>
+        </Card>
+      </div>
+    </ExploreShell>
+  );
+}
+
 function EntitiesIndexPage() {
-  const { entities, linkCountByEntity } = Route.useLoaderData();
+  const { data: entities, isReady: entitiesReady } = useLiveQuery((q) =>
+    q.from({ entity: entitiesCollection }).orderBy(({ entity }) => entity.name, "asc"),
+  );
+  const { data: links, isReady: linksReady } = useLiveQuery((q) =>
+    q.from({ link: linksCollection }),
+  );
+
+  const linkCountByEntity: Record<string, number> = {};
+  for (const link of links) {
+    if (link.source) {
+      linkCountByEntity[link.source] = (linkCountByEntity[link.source] ?? 0) + 1;
+    }
+    if (link.target) {
+      linkCountByEntity[link.target] = (linkCountByEntity[link.target] ?? 0) + 1;
+    }
+  }
+
+  if (!entitiesReady || !linksReady) {
+    return <EntitiesIndexFallback />;
+  }
 
   return (
     <ExploreShell>
       <div className="space-y-5">
-        <div className="space-y-2">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Entities</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Browse registered tables, their columns, and stored rows.
-          </p>
-        </div>
+        <EntitiesIndexHeader />
 
         {entities.length === 0 ? (
           <Card>

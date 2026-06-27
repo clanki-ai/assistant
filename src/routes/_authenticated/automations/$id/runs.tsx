@@ -1,9 +1,11 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
-import { loadAutomationRuns } from "#/lib/automations/explore.functions.ts";
+import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
+import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import type { AutomationRunStatus } from "#/lib/automations/types.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
@@ -18,12 +20,78 @@ import {
 } from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
-  loader: ({ params }) => loadAutomationRuns({ data: { id: params.id } }),
-  component: AutomationRunsPage,
+  loader: async ({ params }) => {
+    const automationId = parseAutomationId(params.id);
+    await Promise.all([
+      prefetchAutomations(),
+      automationId === null ? Promise.resolve() : prefetchAutomationRuns(automationId),
+    ]);
+  },
+  component: AutomationRunsRoute,
 });
 
+function parseAutomationId(raw: string) {
+  const id = Number.parseInt(raw, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    return null;
+  }
+  return id;
+}
+
+function AutomationRunsRoute() {
+  return (
+    <ClientOnly fallback={<AutomationRunsFallback />}>
+      <AutomationRunsPage />
+    </ClientOnly>
+  );
+}
+
+function AutomationRunsFallback() {
+  return (
+    <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          Loading runs…
+        </CardContent>
+      </Card>
+    </ExploreShell>
+  );
+}
+
 function AutomationRunsPage() {
-  const { automation, runs: runPages } = Route.useLoaderData();
+  const { id: idParam } = Route.useParams();
+  const automationId = parseAutomationId(idParam);
+  const runsCollection = getAutomationRunsCollection(automationId ?? -1);
+
+  const { data: automation, isReady: automationReady } = useLiveQuery(
+    (q) =>
+      q
+        .from({ record: automationCollection })
+        .where(({ record }) => eq(record.id, automationId ?? -1))
+        .findOne(),
+    [automationId],
+  );
+  const { data: runPages, isReady: runsReady } = useLiveQuery(
+    (q) => q.from({ run: runsCollection }).orderBy(({ run }) => run.id, "desc"),
+    [runsCollection],
+  );
+
+  if (!automation) {
+    if (!automationReady) {
+      return <AutomationRunsFallback />;
+    }
+
+    return (
+      <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            Automation not found.
+          </CardContent>
+        </Card>
+      </ExploreShell>
+    );
+  }
+
   const runs = runPages.map((run) => ({
     ...run,
     triggerSnapshot: asOntologyEvent(run.triggerSnapshot),
@@ -45,7 +113,11 @@ function AutomationRunsPage() {
           <p className="m-0 text-sm text-muted-foreground">{automation.name}</p>
         </div>
 
-        {runs.length === 0 ? (
+        {!runsReady ? (
+          <Card>
+            <CardContent className="py-6 text-sm text-muted-foreground">Loading runs…</CardContent>
+          </Card>
+        ) : runs.length === 0 ? (
           <Card>
             <CardContent className="py-6 text-sm text-muted-foreground">
               No runs yet. Runs appear when a matching row event triggers this automation.
