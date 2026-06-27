@@ -200,6 +200,17 @@ Before you run `git commit`, decide where the change belongs:
 
 After rewriting history on a pushed branch, update the remote with `git push --force-with-lease`.
 
+### PR branch history
+
+Before **creating** or **updating** a PR, the branch must have clean, linear history:
+
+1. **Rebase onto latest `main`** — `git fetch origin main && git rebase origin/main`
+2. **Fold review fixes into the commits they belong to** — amend or `git rebase -i --autosquash`; never leave separate `fix review`, `address feedback`, or follow-up commits on the branch
+3. **One self-describing commit per logical change** — each commit message must fully describe what it does (subject + body when helpful); squash feat/refactor/fix chains that ship together into one commit
+4. **Force-push rewritten branches** — `git push --force-with-lease` after every history rewrite
+
+Do not push incremental fix commits to an open PR and leave them for review — clean up locally first, re-run the full check suite on the rewritten tip, then push.
+
 ### Fixup / rebase workflow
 
 Use fixup commits while iterating on an earlier commit, then **always** fold them before you push:
@@ -283,6 +294,8 @@ With `CLOUDFLARE_VITE_FORCE_LOCAL=true`, ontology APIs (`/api/entities`, rows, l
 ### Verification commands
 
 Same commands as [Pre-commit checks](#pre-commit-checks) — run them before every commit and before opening or updating a PR. See `package.json` and `.github/workflows/ci.yml`.
+
+Before every PR create or update, also follow [PR branch history](#pr-branch-history): rebase onto `main`, fold review fixes with amend/rebase (no stacked fix commits), and `git push --force-with-lease`.
 
 Quick smoke test while dev is running on `:3000`:
 
