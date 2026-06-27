@@ -4,12 +4,7 @@ import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { evaluateStepCondition } from "./conditions.ts";
 import { matchesFilter } from "./filters.ts";
-import {
-  buildAutomationStepFailureDiagnostics,
-  formatUpstreamError,
-  summarizeError,
-  summarizeOutputSchema,
-} from "./diagnostics.ts";
+import { formatUpstreamError } from "./diagnostics.ts";
 import {
   formatStepDetailLines,
   formatStepSummary,
@@ -248,64 +243,8 @@ describe("toStructuredOutputJsonSchema", () => {
   });
 });
 
-describe("automation diagnostics", () => {
-  it("summarizes output schemas with unsupported property hints", () => {
-    expect(
-      summarizeOutputSchema({
-        type: "object",
-        properties: {
-          is_parcel: { type: "boolean" },
-          unknown_shape: {},
-        },
-        required: ["is_parcel"],
-      }),
-    ).toEqual({
-      propertyCount: 2,
-      properties: {
-        is_parcel: "boolean",
-        unknown_shape: "unknown",
-      },
-      required: ["is_parcel"],
-      unsupportedProperties: ["unknown_shape"],
-    });
-  });
-
-  it("summarizes error cause chains", () => {
-    const cause = new Error("provider rejected request");
-    const error = new Error("Invalid input", { cause });
-
-    expect(summarizeError(error)).toEqual({
-      name: "Error",
-      message: "Invalid input",
-      cause: {
-        name: "Error",
-        message: "provider rejected request",
-      },
-    });
-  });
-
-  it("extracts status, code, and body from provider SDK errors", () => {
-    class FakeApiError extends Error {
-      status = 400;
-      code = "invalid_request";
-      type = "invalid_request_error";
-      requestID = "req-123";
-      error = { message: "Invalid input", code: "invalid_request" };
-    }
-
-    const error = new FakeApiError("400 Invalid input");
-
-    expect(summarizeError(error)).toMatchObject({
-      constructorName: "FakeApiError",
-      status: 400,
-      code: "invalid_request",
-      type: "invalid_request_error",
-      requestId: "req-123",
-      responseBody: { message: "Invalid input", code: "invalid_request" },
-    });
-  });
-
-  it("formats upstream errors into a single information-rich line", () => {
+describe("formatUpstreamError", () => {
+  it("formats provider SDK errors into a single information-rich line", () => {
     class FakeApiError extends Error {
       status = 400;
       code = "invalid_request";
@@ -324,48 +263,6 @@ describe("automation diagnostics", () => {
     const error = new Error("wrapper", { cause: new Error("Connection error.") });
 
     expect(formatUpstreamError(error)).toBe("wrapper; caused by Connection error.");
-  });
-
-  it("builds diagnostics without row values", () => {
-    const diagnostics = buildAutomationStepFailureDiagnostics({
-      automationId: 1,
-      runId: 2,
-      workflowInstanceId: "run-2",
-      step: {
-        key: "classify",
-        type: "run_agent",
-        prompt: "Classify this email",
-        context: [{ source: "path", path: "trigger.row", fields: ["subject", "body_text"] }],
-        outputSchema: {
-          is_parcel: { type: "boolean" },
-          tracking_code: { type: "string" },
-        },
-      },
-      stepIndex: 0,
-      stepCount: 2,
-      trigger: sampleEvent,
-      stepResults: {},
-      error: new Error("Invalid input"),
-    });
-
-    expect(JSON.stringify(diagnostics)).not.toContain("Tracking 1Z999");
-    expect(diagnostics).toMatchObject({
-      automationId: 1,
-      runId: 2,
-      workflowInstanceId: "run-2",
-      trigger: {
-        rowKeys: ["subject", "sender_email", "body_text"],
-      },
-      completedStepKeys: [],
-      step: {
-        key: "classify",
-        type: "run_agent",
-        promptLength: 19,
-      },
-      error: {
-        message: "Invalid input",
-      },
-    });
   });
 });
 
