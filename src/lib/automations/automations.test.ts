@@ -6,6 +6,7 @@ import { evaluateStepCondition } from "./conditions.ts";
 import { matchesFilter } from "./filters.ts";
 import {
   buildAutomationStepFailureDiagnostics,
+  formatUpstreamError,
   summarizeError,
   summarizeOutputSchema,
 } from "./diagnostics.ts";
@@ -276,14 +277,53 @@ describe("automation diagnostics", () => {
     expect(summarizeError(error)).toEqual({
       name: "Error",
       message: "Invalid input",
-      code: undefined,
       cause: {
         name: "Error",
         message: "provider rejected request",
-        code: undefined,
-        cause: undefined,
       },
     });
+  });
+
+  it("extracts status, code, and body from provider SDK errors", () => {
+    class FakeApiError extends Error {
+      status = 400;
+      code = "invalid_request";
+      type = "invalid_request_error";
+      requestID = "req-123";
+      error = { message: "Invalid input", code: "invalid_request" };
+    }
+
+    const error = new FakeApiError("400 Invalid input");
+
+    expect(summarizeError(error)).toMatchObject({
+      constructorName: "FakeApiError",
+      status: 400,
+      code: "invalid_request",
+      type: "invalid_request_error",
+      requestId: "req-123",
+      responseBody: { message: "Invalid input", code: "invalid_request" },
+    });
+  });
+
+  it("formats upstream errors into a single information-rich line", () => {
+    class FakeApiError extends Error {
+      status = 400;
+      code = "invalid_request";
+    }
+
+    const error = new FakeApiError("Invalid input");
+
+    const formatted = formatUpstreamError(error);
+    expect(formatted).toContain("Invalid input");
+    expect(formatted).toContain("FakeApiError");
+    expect(formatted).toContain("status 400");
+    expect(formatted).toContain("code invalid_request");
+  });
+
+  it("renders the cause chain when present", () => {
+    const error = new Error("wrapper", { cause: new Error("Connection error.") });
+
+    expect(formatUpstreamError(error)).toBe("wrapper; caused by Connection error.");
   });
 
   it("builds diagnostics without row values", () => {
