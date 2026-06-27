@@ -9,6 +9,7 @@ import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
 import ReasoningPanel from "#/components/ReasoningPanel.tsx";
 import ToolApprovalCard from "#/components/tool-approval/ToolApprovalCard.tsx";
+import ToolCallCard from "#/components/tool-approval/ToolCallCard.tsx";
 import { chatOptions, type ChatMessage } from "#/lib/ai/chat-options.ts";
 import {
   getAssistantActivityPhase,
@@ -77,7 +78,7 @@ function messageHasVisibleContent(message: ChatMessage, context: MessageVisibili
     }
 
     if (part.type === "tool-call") {
-      return part.state === "approval-requested" && part.approval != null;
+      return true;
     }
 
     return false;
@@ -90,7 +91,8 @@ function estimateMessageSize(message: ChatMessage, context: MessageVisibilityCon
   }
 
   const imageCount = message.parts.filter((part) => part.type === "image").length;
-  let size = 72 + imageCount * 220;
+  const toolCallCount = message.parts.filter((part) => part.type === "tool-call").length;
+  let size = 72 + imageCount * 220 + toolCallCount * 22;
 
   if (message.role === "assistant") {
     const snapshot = getAssistantActivitySnapshot(message);
@@ -102,7 +104,7 @@ function estimateMessageSize(message: ChatMessage, context: MessageVisibilityCon
         status: context.status,
       })
     ) {
-      size += 28 + snapshot.toolCalls.length * 16;
+      size += 28;
       if (snapshot.hasThinking) {
         size += 48;
       }
@@ -201,17 +203,15 @@ function ChatMessageRow({
         }
 
         if (part.type === "tool-call") {
-          const needsApproval = part.state === "approval-requested" && part.approval != null;
-
-          if (!needsApproval) {
-            return null;
+          if (
+            part.state === "approval-requested" &&
+            part.approval != null &&
+            isApprovalToolCall(part)
+          ) {
+            return <ToolApprovalCard key={part.id} part={part} onApprove={onToolApproval} />;
           }
 
-          if (!isApprovalToolCall(part)) {
-            return null;
-          }
-
-          return <ToolApprovalCard key={part.id} part={part} onApprove={onToolApproval} />;
+          return <ToolCallCard key={part.id} part={part} />;
         }
 
         return null;

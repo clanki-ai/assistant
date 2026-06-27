@@ -2,7 +2,6 @@ import { ChevronDown } from "lucide-react";
 
 import ThinkingIndicator from "#/components/ThinkingIndicator.tsx";
 import {
-  formatToolLabel,
   getReasoningStatusLabel,
   type AssistantActivityPhase,
   type AssistantActivitySnapshot,
@@ -57,8 +56,6 @@ export default function ReasoningPanel({
             ) : (
               <p className="m-0">{statusLabel}</p>
             )}
-
-            {snapshot.hasToolActivity ? <ToolActivityList snapshot={snapshot} /> : null}
           </div>
         ) : (
           <button
@@ -76,37 +73,5 @@ export default function ReasoningPanel({
         )}
       </div>
     </section>
-  );
-}
-
-type ToolActivityListProps = {
-  snapshot: AssistantActivitySnapshot;
-};
-
-function ToolActivityList({ snapshot }: ToolActivityListProps) {
-  if (!snapshot.hasToolActivity) {
-    return null;
-  }
-
-  return (
-    <ul className="m-0 list-none space-y-1 p-0">
-      {snapshot.toolCalls.map((toolCall) => {
-        const isActive = toolCall.state !== "complete";
-
-        return (
-          <li key={toolCall.id} className="flex items-center gap-2">
-            <span
-              className={cn(
-                "size-1 shrink-0 rounded-full",
-                isActive ? "animate-pulse bg-muted-foreground/80" : "bg-muted-foreground/40",
-              )}
-              aria-hidden
-            />
-            <span className="min-w-0 truncate">{formatToolLabel(toolCall.name)}</span>
-            {isActive ? <span className="shrink-0 text-muted-foreground/80">· running</span> : null}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

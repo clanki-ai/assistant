@@ -99,7 +99,7 @@ export function shouldShowAssistantActivity(args: {
     return false;
   }
 
-  if (snapshot.hasThinking || snapshot.hasToolActivity) {
+  if (snapshot.hasThinking) {
     return true;
   }
 
