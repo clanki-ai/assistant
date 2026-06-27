@@ -1,7 +1,9 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 
 import { jsonRecordSchema, parseUnknown } from "#/lib/zod/json.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
+import { buildAutomationStepFailureDiagnostics } from "./diagnostics.ts";
 import { executeAutomationStep } from "./executor.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
 import {
@@ -48,6 +50,13 @@ function parseStepResultPayload(value: string): Record<string, unknown> {
   return parseUnknown(jsonRecordSchema, parsed, "Invalid step result payload");
 }
 
+function formatStepFailureMessage(stepKey: string, stepType: string, error: unknown): string {
+  const message = error instanceof Error ? error.message : "Automation step failed";
+  const prefix = `automation step "${stepKey}" (${stepType}) failed`;
+
+  return message.startsWith(prefix) ? message : `${prefix}: ${message}`;
+}
+
 export class AutomationRunWorkflow extends WorkflowEntrypoint<
   CloudflareEnv,
   AutomationWorkflowParams
@@ -89,34 +98,57 @@ export class AutomationRunWorkflow extends WorkflowEntrypoint<
 
       const stepResults = toStepResults(run.stepResults);
 
-      for (const automationStep of run.definitionSnapshot.steps) {
+      for (const [stepIndex, automationStep] of run.definitionSnapshot.steps.entries()) {
         if (automationStep.key in stepResults) {
           continue;
         }
 
-        const outputPayload = await step.do(`automation-step:${automationStep.key}`, async () => {
-          const freshRun = await getAutomationRunById(runId);
-          const persistedResults = toStepResults(freshRun?.stepResults ?? null);
-          if (automationStep.key in persistedResults) {
-            const persistedOutput = persistedResults[automationStep.key];
-            if (!isRecord(persistedOutput)) {
-              throw new Error(`Persisted step result for "${automationStep.key}" is invalid`);
+        let outputPayload: string;
+        try {
+          outputPayload = await step.do(`automation-step:${automationStep.key}`, async () => {
+            const freshRun = await getAutomationRunById(runId);
+            const persistedResults = toStepResults(freshRun?.stepResults ?? null);
+            if (automationStep.key in persistedResults) {
+              const persistedOutput = persistedResults[automationStep.key];
+              if (!isRecord(persistedOutput)) {
+                throw new Error(`Persisted step result for "${automationStep.key}" is invalid`);
+              }
+              return stringifyJson(persistedOutput);
             }
-            return stringifyJson(persistedOutput);
-          }
 
-          const context = buildRunContext(run.triggerSnapshot, {
-            ...stepResults,
-            ...persistedResults,
+            const context = buildRunContext(run.triggerSnapshot, {
+              ...stepResults,
+              ...persistedResults,
+            });
+
+            const result = await executeAutomationStep(automationStep, context, {
+              userId: automation.userId,
+              automationRunId: runId,
+            });
+
+            return stringifyJson(result);
+          });
+        } catch (error) {
+          const diagnostics = buildAutomationStepFailureDiagnostics({
+            automationId: automation.id,
+            runId,
+            workflowInstanceId: run.workflowInstanceId,
+            step: automationStep,
+            stepIndex,
+            stepCount: run.definitionSnapshot.steps.length,
+            trigger: run.triggerSnapshot,
+            stepResults,
+            error,
           });
 
-          const result = await executeAutomationStep(automationStep, context, {
-            userId: automation.userId,
-            automationRunId: runId,
-          });
-
-          return stringifyJson(result);
-        });
+          captureUnexpectedError(error, diagnostics);
+          throw new Error(
+            formatStepFailureMessage(automationStep.key, automationStep.type, error),
+            {
+              cause: error,
+            },
+          );
+        }
 
         stepResults[automationStep.key] = parseStepResultPayload(outputPayload);
 
