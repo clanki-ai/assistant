@@ -28,12 +28,10 @@ type PrefetchQueryOptions<TData> = {
 };
 
 /**
- * Warm the query cache for a collection-backed route.
+ * Warm the query cache for a collection-backed route without blocking navigation.
  *
- * The data routes render inside `ClientOnly`, so the server never paints the
- * real UI — it only renders the loading fallback. Fetching during SSR would
- * also fail because the REST helpers use relative URLs, so prefetching is a
- * client-only optimization that primes the cache before client navigation.
+ * Collection explore routes use `preload: false` and non-blocking loaders so the
+ * shell navigates instantly and boneyard skeletons render while collections sync.
  */
 export async function prefetchQuery<TData>(options: PrefetchQueryOptions<TData>): Promise<void> {
   if (typeof window === "undefined") {

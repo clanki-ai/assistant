@@ -3,13 +3,20 @@ import { useLiveQuery } from "@tanstack/react-db";
 
 import { ClientCollectionRoute } from "#/components/collection/CollectionPage.tsx";
 import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import {
+  collectionExploreRoute,
+  kickoffCollectionPrefetch,
+} from "#/components/collection/collection-route.ts";
 import { fixtureAutomation } from "#/components/collection/fixtures.ts";
 import { AutomationsIndexView } from "#/components/collection/views.tsx";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 
 export const Route = createFileRoute("/_authenticated/automations/")({
-  loader: () => prefetchAutomations(),
+  ...collectionExploreRoute,
+  loader: () => {
+    kickoffCollectionPrefetch(prefetchAutomations);
+  },
   component: AutomationsIndexRoute,
 });
 

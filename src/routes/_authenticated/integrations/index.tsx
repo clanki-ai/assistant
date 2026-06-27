@@ -10,6 +10,10 @@ import {
 } from "#/components/collection/CollectionPage.tsx";
 import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
 import {
+  collectionExploreRoute,
+  kickoffCollectionPrefetch,
+} from "#/components/collection/collection-route.ts";
+import {
   fixtureGmailIntegration,
   fixtureIntegrationType,
 } from "#/components/collection/fixtures.ts";
@@ -41,8 +45,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/_authenticated/integrations/")({
-  loader: async () => {
-    await Promise.all([prefetchIntegrations(), prefetchIntegrationTypes(), prefetchGmailAuth()]);
+  ...collectionExploreRoute,
+  loader: () => {
+    kickoffCollectionPrefetch(prefetchIntegrations, prefetchIntegrationTypes, prefetchGmailAuth);
   },
   component: IntegrationsRoute,
 });
@@ -105,7 +110,7 @@ function IntegrationsPage() {
   const { data: types, isReady: typesReady } = useLiveQuery((q) =>
     q.from({ type: integrationTypesCollection }),
   );
-  const { data: gmailAuth } = useQuery(gmailAuthQueryOptions());
+  const { data: gmailAuth, isPending: gmailAuthPending } = useQuery(gmailAuthQueryOptions());
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -161,7 +166,8 @@ function IntegrationsPage() {
     });
   };
 
-  const loading = !allCollectionsReady(integrationsReady, typesReady) || !gmailAuth;
+  const loading =
+    !allCollectionsReady(integrationsReady, typesReady) || gmailAuthPending || !gmailAuth;
 
   if (loading) {
     return <IntegrationsSkeleton loading />;

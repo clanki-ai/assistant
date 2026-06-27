@@ -7,6 +7,10 @@ import {
   allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
 import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import {
+  collectionExploreRoute,
+  kickoffCollectionPrefetch,
+} from "#/components/collection/collection-route.ts";
 import { fixtureEntity, fixtureLinks, fixtureRow } from "#/components/collection/fixtures.ts";
 import { EntityRowView } from "#/components/collection/views.tsx";
 import {
@@ -21,8 +25,9 @@ import {
 const entityListBackTo = { to: "/entities" as const, label: "Back to entities" };
 
 export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
-  loader: async ({ params }) => {
-    await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
+  ...collectionExploreRoute,
+  loader: ({ params }) => {
+    kickoffCollectionPrefetch(prefetchEntities, prefetchLinks, () => prefetchRows(params.entity));
   },
   component: EntityRowRoute,
 });

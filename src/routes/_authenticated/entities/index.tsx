@@ -6,6 +6,10 @@ import {
   ClientCollectionRoute,
 } from "#/components/collection/CollectionPage.tsx";
 import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import {
+  collectionExploreRoute,
+  kickoffCollectionPrefetch,
+} from "#/components/collection/collection-route.ts";
 import { fixtureEntities, fixtureLinks } from "#/components/collection/fixtures.ts";
 import { EntitiesIndexView } from "#/components/collection/views.tsx";
 import {
@@ -16,8 +20,9 @@ import {
 } from "#/lib/db/ontology.ts";
 
 export const Route = createFileRoute("/_authenticated/entities/")({
-  loader: async () => {
-    await Promise.all([prefetchEntities(), prefetchLinks()]);
+  ...collectionExploreRoute,
+  loader: () => {
+    kickoffCollectionPrefetch(prefetchEntities, prefetchLinks);
   },
   component: EntitiesIndexRoute,
 });

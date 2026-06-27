@@ -8,6 +8,10 @@ import {
   CollectionExploreStatus,
 } from "#/components/collection/CollectionPage.tsx";
 import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import {
+  collectionExploreRoute,
+  kickoffCollectionPrefetch,
+} from "#/components/collection/collection-route.ts";
 import { fixtureAutomation } from "#/components/collection/fixtures.ts";
 import { AutomationDetailView } from "#/components/collection/views.tsx";
 import { automationsQueryKey } from "#/lib/automations/api.ts";
@@ -21,7 +25,10 @@ import { cn } from "@/lib/utils";
 const automationBackTo = { to: "/automations" as const, label: "Back to automations" };
 
 export const Route = createFileRoute("/_authenticated/automations/$id/")({
-  loader: () => prefetchAutomations(),
+  ...collectionExploreRoute,
+  loader: () => {
+    kickoffCollectionPrefetch(prefetchAutomations);
+  },
   component: AutomationDetailRoute,
 });
 

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { ArrowRight, Database, Mail, RefreshCw, Trash2, Workflow } from "lucide-react";
+import { ArrowRight, Database, Mail, Trash2, Workflow } from "lucide-react";
 
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";

@@ -6,6 +6,10 @@ import {
   CollectionExploreStatus,
 } from "#/components/collection/CollectionPage.tsx";
 import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import {
+  collectionExploreRoute,
+  kickoffCollectionPrefetch,
+} from "#/components/collection/collection-route.ts";
 import { fixtureAutomation, fixtureAutomationRuns } from "#/components/collection/fixtures.ts";
 import { AutomationRunsView } from "#/components/collection/views.tsx";
 import { asOntologyEvent } from "#/lib/automations/display.ts";
@@ -15,12 +19,13 @@ import { automationCollection, prefetchAutomations } from "#/lib/db/automations.
 const automationsBackTo = { to: "/automations" as const, label: "Back to automations" };
 
 export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
-  loader: async ({ params }) => {
+  ...collectionExploreRoute,
+  loader: ({ params }) => {
     const automationId = parseAutomationId(params.id);
-    await Promise.all([
-      prefetchAutomations(),
-      automationId === null ? Promise.resolve() : prefetchAutomationRuns(automationId),
-    ]);
+    kickoffCollectionPrefetch(
+      prefetchAutomations,
+      automationId === null ? () => Promise.resolve() : () => prefetchAutomationRuns(automationId),
+    );
   },
   component: AutomationRunsRoute,
 });
