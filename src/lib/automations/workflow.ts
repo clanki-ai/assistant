@@ -1,4 +1,9 @@
-import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
+import {
+  WorkflowEntrypoint,
+  type WorkflowEvent,
+  type WorkflowStep,
+  type WorkflowStepConfig,
+} from "cloudflare:workers";
 
 import { jsonRecordSchema, parseUnknown } from "#/lib/zod/json.ts";
 
@@ -18,6 +23,13 @@ import type { RunContext } from "./types.ts";
 type AutomationWorkflowParams = {
   runId: number;
 };
+
+const NO_RETRY_STEP_CONFIG = {
+  retries: {
+    limit: 1,
+    delay: 0,
+  },
+} satisfies WorkflowStepConfig;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -55,7 +67,7 @@ export class AutomationRunWorkflow extends WorkflowEntrypoint<
   async run(event: WorkflowEvent<AutomationWorkflowParams>, step: WorkflowStep) {
     const { runId } = event.payload;
 
-    const shouldSkip = await step.do("load run", async () => {
+    const shouldSkip = await step.do("load run", NO_RETRY_STEP_CONFIG, async () => {
       const run = await getAutomationRunById(runId);
       if (!run) {
         throw new Error(`Automation run ${runId} not found`);
@@ -94,44 +106,48 @@ export class AutomationRunWorkflow extends WorkflowEntrypoint<
           continue;
         }
 
-        const outputPayload = await step.do(`automation-step:${automationStep.key}`, async () => {
-          const freshRun = await getAutomationRunById(runId);
-          const persistedResults = toStepResults(freshRun?.stepResults ?? null);
-          if (automationStep.key in persistedResults) {
-            const persistedOutput = persistedResults[automationStep.key];
-            if (!isRecord(persistedOutput)) {
-              throw new Error(`Persisted step result for "${automationStep.key}" is invalid`);
+        const outputPayload = await step.do(
+          `automation-step:${automationStep.key}`,
+          NO_RETRY_STEP_CONFIG,
+          async () => {
+            const freshRun = await getAutomationRunById(runId);
+            const persistedResults = toStepResults(freshRun?.stepResults ?? null);
+            if (automationStep.key in persistedResults) {
+              const persistedOutput = persistedResults[automationStep.key];
+              if (!isRecord(persistedOutput)) {
+                throw new Error(`Persisted step result for "${automationStep.key}" is invalid`);
+              }
+              return stringifyJson(persistedOutput);
             }
-            return stringifyJson(persistedOutput);
-          }
 
-          const context = buildRunContext(run.triggerSnapshot, {
-            ...stepResults,
-            ...persistedResults,
-          });
+            const context = buildRunContext(run.triggerSnapshot, {
+              ...stepResults,
+              ...persistedResults,
+            });
 
-          const result = await executeAutomationStep(automationStep, context, {
-            userId: automation.userId,
-            automationRunId: runId,
-          });
+            const result = await executeAutomationStep(automationStep, context, {
+              userId: automation.userId,
+              automationRunId: runId,
+            });
 
-          return stringifyJson(result);
-        });
+            return stringifyJson(result);
+          },
+        );
 
         stepResults[automationStep.key] = parseStepResultPayload(outputPayload);
 
-        await step.do(`persist-step:${automationStep.key}`, async () => {
+        await step.do(`persist-step:${automationStep.key}`, NO_RETRY_STEP_CONFIG, async () => {
           await persistAutomationRunStepResults(runId, stepResults);
         });
       }
 
-      await step.do("mark success", async () => {
+      await step.do("mark success", NO_RETRY_STEP_CONFIG, async () => {
         await markAutomationRunSuccess(runId, stepResults);
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Automation run failed";
 
-      await step.do("record failure", async () => {
+      await step.do("record failure", NO_RETRY_STEP_CONFIG, async () => {
         await markAutomationRunFailed(runId, message);
       });
 
