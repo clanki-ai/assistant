@@ -3,18 +3,16 @@ import { Power, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { deleteAutomation, updateAutomation } from "#/lib/automations/client.ts";
 import {
   asAutomationDefinition,
   asOntologyEvent,
   formatRunStatusLabel,
-  formatStepDetailLines,
-  formatStepSummary,
-  formatStepTypeLabel,
   formatTriggerSummary,
 } from "#/lib/automations/display.ts";
 import { loadAutomationDetail } from "#/lib/automations/explore.functions.ts";
-import type { AutomationRunStatus, AutomationStep } from "#/lib/automations/types.ts";
+import type { AutomationRunStatus } from "#/lib/automations/types.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -156,40 +154,13 @@ function AutomationDetailPage() {
 
         <section className="space-y-3">
           <h2 className="text-base font-medium">Steps</h2>
-          <ol className="m-0 flex list-none flex-col gap-2 p-0">
-            {automation.definition.steps.map((step, index) => (
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {automation.definition.steps.map((step) => (
               <li key={step.key}>
-                <Card size="sm">
-                  <CardContent className="py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium text-muted-foreground">
-                        {index + 1}.
-                      </span>
-                      <Badge variant="outline">{formatStepTypeLabel(step)}</Badge>
-                      <p className="m-0 text-sm font-medium">{formatStepSummary(step)}</p>
-                    </div>
-                    <p className="m-0 mt-1 font-mono text-xs text-muted-foreground">
-                      Step key: {step.key}
-                    </p>
-                    {step.when ? (
-                      <p className="m-0 mt-1 text-xs text-muted-foreground">
-                        When {step.when.path} {step.when.op}
-                        {step.when.value !== undefined ? ` ${JSON.stringify(step.when.value)}` : ""}
-                      </p>
-                    ) : null}
-                    {step.type !== "run_agent"
-                      ? formatStepDetailLines(step).map((line) => (
-                          <p key={line} className="m-0 mt-1 text-xs text-muted-foreground">
-                            {line}
-                          </p>
-                        ))
-                      : null}
-                    {step.type === "run_agent" ? <RunAgentStepDetails step={step} /> : null}
-                  </CardContent>
-                </Card>
+                <AutomationStepCard step={step} />
               </li>
             ))}
-          </ol>
+          </ul>
         </section>
 
         <section className="space-y-3">
@@ -241,30 +212,6 @@ function AutomationDetailPage() {
         </section>
       </div>
     </ExploreShell>
-  );
-}
-
-function RunAgentStepDetails({ step }: { step: Extract<AutomationStep, { type: "run_agent" }> }) {
-  return (
-    <div className="mt-3 space-y-3">
-      <div className="space-y-1">
-        <p className="m-0 text-xs font-medium text-muted-foreground">Prompt</p>
-        <pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 font-sans text-sm text-muted-foreground">
-          {step.prompt}
-        </pre>
-      </div>
-      {step.outputSchema ? (
-        <div className="space-y-1">
-          <p className="m-0 text-xs font-medium text-muted-foreground">Output schema</p>
-          <pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 font-mono text-xs text-muted-foreground">
-            {JSON.stringify(step.outputSchema, null, 2)}
-          </pre>
-        </div>
-      ) : null}
-      {step.tools && step.tools.length > 0 ? (
-        <p className="m-0 text-xs text-muted-foreground">Tools: {step.tools.join(", ")}</p>
-      ) : null}
-    </div>
   );
 }
 
