@@ -2,7 +2,8 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Workflow } from "lucide-react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
-import { formatTriggerSummary, asAutomationDefinition } from "#/lib/automations/display.ts";
+import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
+import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { loadAutomationsIndex } from "#/lib/automations/explore.functions.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
@@ -76,7 +77,7 @@ function AutomationsIndexPage() {
                   </div>
 
                   <p className="m-0 mt-2 text-sm text-muted-foreground">
-                    {formatTriggerSummary(automation.definition.trigger)}
+                    <TriggerSummary trigger={automation.definition.trigger} />
                   </p>
 
                   <p className="m-0 mt-2 text-xs text-muted-foreground">

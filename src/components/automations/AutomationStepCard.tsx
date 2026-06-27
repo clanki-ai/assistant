@@ -1,7 +1,7 @@
 import { Bot, Filter, Globe, Pencil, Plus, Replace, type LucideIcon } from "lucide-react";
 
+import { StepSummary } from "#/components/automations/StepSummary.tsx";
 import {
-  formatStepSummary,
   formatWhenCondition,
   getStepFieldMappingGroups,
   STEP_VISUAL_STYLES,
@@ -54,7 +54,7 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
             <div className="space-y-1">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <h3 className={cn("m-0 text-sm font-semibold", visual.accentClassName)}>
-                  {formatStepSummary(step)}
+                  <StepSummary step={step} />
                 </h3>
                 <span className="font-mono text-xs text-muted-foreground">{step.key}</span>
               </div>
