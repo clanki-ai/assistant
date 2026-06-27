@@ -112,6 +112,25 @@ export const loadAutomationDetail = createServerFn({ method: "GET" })
       throw notFound();
     }
 
+    return {
+      automation: toAutomationPageRecord(automation),
+    };
+  });
+
+export const loadAutomationRuns = createServerFn({ method: "GET" })
+  .validator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    const automationId = parsePositiveIntFromNumber(data.id);
+    if (automationId === null) {
+      throw notFound();
+    }
+
+    const userId = await requireSessionUserId();
+    const automation = await getAutomationById(automationId, userId);
+    if (!automation) {
+      throw notFound();
+    }
+
     const runs = await listAutomationRuns(automationId);
     return {
       automation: toAutomationPageRecord(automation),

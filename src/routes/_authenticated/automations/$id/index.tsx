@@ -1,32 +1,18 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { Power, Trash2 } from "lucide-react";
+import { History, Power, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
-import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { deleteAutomation, updateAutomation } from "#/lib/automations/client.ts";
-import {
-  asAutomationDefinition,
-  asOntologyEvent,
-  formatRunStatusLabel,
-} from "#/lib/automations/display.ts";
+import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { loadAutomationDetail } from "#/lib/automations/explore.functions.ts";
-import type { AutomationRunStatus } from "#/lib/automations/types.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/automations/$id/")({
   loader: ({ params }) => loadAutomationDetail({ data: { id: params.id } }),
@@ -35,15 +21,11 @@ export const Route = createFileRoute("/_authenticated/automations/$id/")({
 
 function AutomationDetailPage() {
   const router = useRouter();
-  const { automation: automationPage, runs: runPages } = Route.useLoaderData();
+  const { automation: automationPage } = Route.useLoaderData();
   const automation = {
     ...automationPage,
     definition: asAutomationDefinition(automationPage.definition),
   };
-  const runs = runPages.map((run) => ({
-    ...run,
-    triggerSnapshot: asOntologyEvent(run.triggerSnapshot),
-  }));
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,12 +66,9 @@ function AutomationDetailPage() {
     <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
       <div className="space-y-6">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
-              {automation.name}
-            </h1>
-            <EnabledBadge enabled={automation.enabled} />
-          </div>
+          <h1 className="m-0 font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
+            {automation.name}
+          </h1>
           {automation.description ? (
             <p className="m-0 text-sm text-muted-foreground">{automation.description}</p>
           ) : null}
@@ -108,14 +87,23 @@ function AutomationDetailPage() {
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant={automation.enabled ? "default" : "outline"}
             size="sm"
             disabled={isBusy}
             onClick={handleToggleEnabled}
+            className={cn(!automation.enabled && "text-muted-foreground")}
           >
             <Power className="size-4" aria-hidden />
-            {busyAction === "toggle" ? "Saving…" : automation.enabled ? "Disable" : "Enable"}
+            {busyAction === "toggle" ? "Saving…" : automation.enabled ? "Enabled" : "Disabled"}
           </Button>
+          <Link
+            to="/automations/$id/runs"
+            params={{ id: String(automation.id) }}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            <History className="size-4" aria-hidden />
+            Recent runs
+          </Link>
           <Button
             type="button"
             variant="destructive"
@@ -165,79 +153,7 @@ function AutomationDetailPage() {
             ))}
           </ul>
         </section>
-
-        <section className="space-y-3">
-          <h2 className="text-base font-medium">Recent runs</h2>
-          {runs.length === 0 ? (
-            <Card>
-              <CardContent className="py-6 text-sm text-muted-foreground">
-                No runs yet. Runs appear when a matching row event triggers this automation.
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Started</TableHead>
-                      <TableHead>Finished</TableHead>
-                      <TableHead>Trigger row</TableHead>
-                      <TableHead>Error</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {runs.map((run) => (
-                      <TableRow key={run.id}>
-                        <TableCell>
-                          <RunStatusBadge status={run.status} />
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">
-                          {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">
-                          {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          <span className="inline-flex flex-wrap items-center gap-1.5">
-                            <OntologyEntityButton name={run.triggerSnapshot.entity} />
-                            <span className="font-mono text-muted-foreground">
-                              #{run.triggerSnapshot.rowId}
-                            </span>
-                          </span>
-                        </TableCell>
-                        <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
-                          {run.error ?? "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </Card>
-          )}
-        </section>
       </div>
     </ExploreShell>
   );
-}
-
-function EnabledBadge({ enabled }: { enabled: boolean }) {
-  return (
-    <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "Enabled" : "Disabled"}</Badge>
-  );
-}
-
-function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
-  const variant =
-    status === "success"
-      ? "default"
-      : status === "failed"
-        ? "destructive"
-        : status === "running" || status === "pending"
-          ? "secondary"
-          : "outline";
-
-  return <Badge variant={variant}>{formatRunStatusLabel(status)}</Badge>;
 }
