@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/react";
 import { getFeedback, getReplay } from "@sentry/react";
 
 let activeDialog: { open: () => void; close: () => void; removeFromDom: () => void } | null = null;
-let pendingAssociatedEventId: string | null = null;
+let pendingReportContext: ReturnType<typeof getReportContext> | null = null;
 
 function getReportContext() {
   return {
@@ -12,23 +12,38 @@ function getReportContext() {
   };
 }
 
+type FeedbackEvent = {
+  contexts: {
+    feedback?: Record<string, unknown>;
+    report?: Record<string, unknown>;
+    [key: string]: unknown;
+  };
+};
+
+export function enrichReportIssueFeedback(
+  feedbackEvent: FeedbackEvent,
+  reportContext: ReturnType<typeof getReportContext>,
+): void {
+  const feedbackContext = feedbackEvent.contexts.feedback;
+
+  feedbackEvent.contexts = {
+    ...feedbackEvent.contexts,
+    feedback: {
+      ...feedbackContext,
+      source: "report-issue",
+    },
+    report: reportContext,
+  };
+}
+
 export function registerReportIssueHooks(): void {
   Sentry.getClient()?.on("beforeSendFeedback", (feedbackEvent) => {
-    if (!pendingAssociatedEventId) {
+    if (!pendingReportContext) {
       return;
     }
 
-    const feedbackContext = feedbackEvent.contexts.feedback;
-
-    feedbackEvent.contexts = {
-      ...feedbackEvent.contexts,
-      feedback: {
-        ...feedbackContext,
-        associated_event_id: pendingAssociatedEventId,
-        source: "report-issue",
-      },
-    };
-    pendingAssociatedEventId = null;
+    enrichReportIssueFeedback(feedbackEvent, pendingReportContext);
+    pendingReportContext = null;
   });
 }
 
@@ -44,14 +59,7 @@ export async function openReportIssueDialog(): Promise<void> {
   }
 
   getReplay()?.start();
-
-  pendingAssociatedEventId = Sentry.captureMessage("User reported an issue", {
-    level: "info",
-    tags: { source: "report-issue" },
-    contexts: {
-      report: getReportContext(),
-    },
-  });
+  pendingReportContext = getReportContext();
 
   activeDialog?.removeFromDom();
 
