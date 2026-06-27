@@ -8,7 +8,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function getTemplatePathValue(context: RunContext, path: string): unknown {
+export function getRunContextValue(context: RunContext, path: string): unknown {
   const segments = path.split(".").filter(Boolean);
   let current: unknown = context;
 
@@ -29,12 +29,12 @@ function resolveTemplateValue(context: RunContext, raw: string): unknown {
   }
 
   const path = trimmed.slice(2, -2).trim();
-  return getTemplatePathValue(context, path);
+  return getRunContextValue(context, path);
 }
 
 export function resolveTemplateString(context: RunContext, template: string): string {
   return template.replace(TEMPLATE_PATTERN, (_match, path: string) => {
-    const value = getTemplatePathValue(context, path.trim());
+    const value = getRunContextValue(context, path.trim());
     if (value === null || value === undefined) {
       return "";
     }

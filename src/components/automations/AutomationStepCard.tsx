@@ -2,6 +2,7 @@ import { Bot, Filter, Globe, Pencil, Plus, Replace, type LucideIcon } from "luci
 
 import { StepSummary } from "#/components/automations/StepSummary.tsx";
 import {
+  formatAgentContextSummary,
   formatWhenCondition,
   getStepFieldMappingGroups,
   STEP_VISUAL_STYLES,
@@ -158,6 +159,14 @@ function RunAgentStepDetails({ step }: { step: Extract<AutomationStep, { type: "
       ) : null}
       {step.tools && step.tools.length > 0 ? (
         <p className="m-0 text-xs text-muted-foreground">Tools: {step.tools.join(", ")}</p>
+      ) : null}
+      {formatAgentContextSummary(step.context) ? (
+        <div className="space-y-1">
+          <p className="m-0 text-xs font-medium text-muted-foreground">Context</p>
+          <p className="m-0 text-xs text-muted-foreground">
+            {formatAgentContextSummary(step.context)}
+          </p>
+        </div>
       ) : null}
     </div>
   );

@@ -52,7 +52,7 @@ Write (requires user approval in the UI):
 
 ### Automations
 
-Automations react to row.created, row.updated, or row.deleted on an entity. They can classify data with run_agent, write rows, or call webhooks. Use create_automation when the user wants recurring behavior on new or changed data (e.g. "when an email arrives, extract tracking and save a parcel row"). Step values can reference the trigger row or earlier step outputs via {{trigger.rowId}}, {{trigger.row.column}}, and {{steps.stepKey.field}}. Cannot target integration-managed entities (email, person) in insert/update/upsert steps.
+Automations react to row.created, row.updated, or row.deleted on an entity. They can classify data with run_agent, write rows, or call webhooks. Use create_automation when the user wants recurring behavior on new or changed data (e.g. "when an email arrives, extract tracking and save a parcel row"). Step values can reference the trigger row or earlier step outputs via {{trigger.rowId}}, {{trigger.row.column}}, and {{steps.stepKey.field}}. run_agent steps use an explicit context array to choose which ontology data is injected into the prompt — never dump the full trigger row by default. Cannot target integration-managed entities (email, person) in insert/update/upsert steps.
 
 ### What you cannot do
 

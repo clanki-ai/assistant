@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { evaluateStepCondition } from "./conditions.ts";
 import { matchesFilter } from "./filters.ts";
@@ -10,7 +11,7 @@ import {
   formatWhenCondition,
   getStepFieldMappingGroups,
 } from "./display.ts";
-import { parseAgentOutput } from "./output-schema.ts";
+import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
 import { automationStepSchema, type OntologyEvent, type RunContext } from "./types.ts";
 import { validateAutomationDefinition } from "./validation.ts";
@@ -194,7 +195,13 @@ describe("runAgentStepSchema", () => {
             key: "classify",
             type: "run_agent",
             prompt: "Classify this email",
-            includeTriggerRow: true,
+            context: [
+              {
+                source: "path",
+                path: "trigger.row",
+                fields: ["subject", "sender_email", "body_text"],
+              },
+            ],
             outputSchema: {
               is_parcel: { type: "boolean" },
               tracking_code: { type: "string" },
@@ -213,6 +220,66 @@ describe("runAgentStepSchema", () => {
         prompt: "Classify this email",
       }),
     ).toThrow(/outputSchema and\/or tools/);
+  });
+});
+
+describe("toStructuredOutputJsonSchema", () => {
+  it("wraps shorthand schemas for Workers AI strict structured output", () => {
+    expect(
+      toStructuredOutputJsonSchema({
+        is_parcel: { type: "boolean" },
+        tracking_code: { type: "string" },
+      }),
+    ).toEqual({
+      type: "object",
+      properties: {
+        is_parcel: { type: "boolean" },
+        tracking_code: { type: "string" },
+      },
+      required: ["is_parcel", "tracking_code"],
+      additionalProperties: false,
+    });
+  });
+});
+
+describe("buildAgentContextPrompt", () => {
+  const context: RunContext = {
+    trigger: {
+      ...sampleEvent,
+      row: {
+        ...sampleEvent.row,
+        body_html: "<p>ignored</p>",
+        body_text: "x".repeat(9_000),
+      },
+    },
+    steps: {
+      classify: { is_parcel: true, tracking_code: "1Z999" },
+    },
+  };
+
+  it("builds path-based sections with field selection and defaults", async () => {
+    const prompt = await buildAgentContextPrompt(context, [
+      {
+        source: "path",
+        path: "trigger.row",
+        fields: ["subject", "body_text"],
+      },
+      {
+        source: "path",
+        path: "steps.classify",
+      },
+    ]);
+
+    expect(prompt).toContain("## trigger.row");
+    expect(prompt).toContain('"subject": "Parcel update"');
+    expect(prompt).toContain(`${"x".repeat(8_000)}…`);
+    expect(prompt).not.toContain("body_html");
+    expect(prompt).toContain("## steps.classify");
+    expect(prompt).toContain('"tracking_code": "1Z999"');
+  });
+
+  it("returns an empty string when no context items are configured", async () => {
+    await expect(buildAgentContextPrompt(context, [])).resolves.toBe("");
   });
 });
 

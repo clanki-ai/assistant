@@ -70,6 +70,19 @@ export function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>):
   return z.object(shape).strict();
 }
 
+export function toStructuredOutputJsonSchema(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  const { properties, required } = resolvePropertyEntries(schema);
+
+  return {
+    type: "object",
+    properties,
+    required,
+    additionalProperties: false,
+  };
+}
+
 export function parseAgentOutput(
   output: unknown,
   schema: Record<string, unknown>,
