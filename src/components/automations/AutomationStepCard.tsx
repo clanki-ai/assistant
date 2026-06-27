@@ -38,8 +38,8 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
 
   return (
     <Card size="sm">
-      <CardContent className="py-4">
-        <div className="flex gap-3">
+      <CardContent className="space-y-3 py-4">
+        <div className="flex items-start gap-3">
           <div
             className={cn(
               "flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-inset",
@@ -50,42 +50,40 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
             <Icon className="size-4" />
           </div>
 
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <h3 className={cn("m-0 text-sm font-semibold", visual.accentClassName)}>
-                  <StepSummary step={step} />
-                </h3>
-                <span className="font-mono text-xs text-muted-foreground">{step.key}</span>
-              </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <h3 className={cn("m-0 text-sm font-semibold", visual.accentClassName)}>
+                <StepSummary step={step} />
+              </h3>
+              <span className="font-mono text-xs text-muted-foreground">{step.key}</span>
             </div>
-
-            {step.when ? <WhenCondition condition={step.when} /> : null}
-
-            {step.type === "run_agent" ? <RunAgentStepDetails step={step} /> : null}
-
-            {step.type === "update_row" ? (
-              <p className="m-0 text-xs text-muted-foreground">
-                Row id{" "}
-                <span className="font-mono text-foreground">
-                  {typeof step.rowId === "number" ? step.rowId : step.rowId}
-                </span>
-              </p>
-            ) : null}
-
-            {fieldGroups.length > 0 ? (
-              <div className="space-y-3">
-                {fieldGroups.map((group) => (
-                  <FieldMappingTable key={group.title} group={group} />
-                ))}
-              </div>
-            ) : null}
-
-            {step.type === "webhook" ? (
-              <p className="m-0 break-all font-mono text-xs text-muted-foreground">{step.url}</p>
-            ) : null}
           </div>
         </div>
+
+        {step.when ? <WhenCondition condition={step.when} /> : null}
+
+        {step.type === "run_agent" ? <RunAgentStepDetails step={step} /> : null}
+
+        {step.type === "update_row" ? (
+          <p className="m-0 text-xs text-muted-foreground">
+            Row id{" "}
+            <span className="font-mono text-foreground">
+              {typeof step.rowId === "number" ? step.rowId : step.rowId}
+            </span>
+          </p>
+        ) : null}
+
+        {fieldGroups.length > 0 ? (
+          <div className="space-y-3">
+            {fieldGroups.map((group) => (
+              <FieldMappingTable key={group.title} group={group} />
+            ))}
+          </div>
+        ) : null}
+
+        {step.type === "webhook" ? (
+          <p className="m-0 break-all font-mono text-xs text-muted-foreground">{step.url}</p>
+        ) : null}
       </CardContent>
     </Card>
   );
