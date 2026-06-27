@@ -18,6 +18,7 @@ export const APP_NAV: AppNavItem[] = [
   { to: "/", label: "Chat" },
   { to: "/entities", label: "Entities" },
   { to: "/integrations", label: "Integrations" },
+  { to: "/automations", label: "Automations" },
 ];
 
 type AppHeaderProps = {

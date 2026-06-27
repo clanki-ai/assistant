@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { jsonRecordSchema } from "#/lib/zod/json.ts";
 import { identifierSchema, rowValueSchema } from "#/lib/ontology/types.ts";
 
 export const automationTriggerTypeSchema = z.enum(["row.created", "row.updated", "row.deleted"]);
@@ -31,7 +32,7 @@ export const filterSchema = z.object({
 export const stepConditionSchema = z.object({
   path: z.string().min(1),
   op: z.enum(["eq", "neq", "truthy", "falsy"]).default("eq"),
-  value: z.unknown().optional(),
+  value: rowValueSchema.optional(),
 });
 
 const automationStepBaseSchema = z.object({
@@ -46,7 +47,7 @@ export const runAgentStepSchema = automationStepBaseSchema
     type: z.literal("run_agent"),
     prompt: z.string().min(1),
     includeTriggerRow: z.boolean().optional().default(true),
-    outputSchema: z.record(z.string(), z.unknown()).optional(),
+    outputSchema: jsonRecordSchema.optional(),
     tools: z.array(z.string().min(1)).optional(),
     maxIterations: z.number().int().positive().max(20).optional(),
   })
@@ -207,8 +208,8 @@ export const ontologyEventSchema = z.object({
   type: automationTriggerTypeSchema,
   entity: identifierSchema,
   rowId: z.number().int().positive(),
-  row: z.record(z.string(), z.unknown()),
-  previousRow: z.record(z.string(), z.unknown()).optional(),
+  row: jsonRecordSchema,
+  previousRow: jsonRecordSchema.optional(),
   external: z
     .object({
       integrationId: z.number().int().positive(),
@@ -224,3 +225,14 @@ export type RunContext = {
   trigger: OntologyEvent;
   steps: Record<string, unknown>;
 };
+
+export const automationRecordSchema = z.object({
+  id: z.number(),
+  userId: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  enabled: z.boolean(),
+  definition: automationDefinitionSchema,
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
