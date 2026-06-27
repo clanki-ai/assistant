@@ -13,12 +13,6 @@ export function createIntegration(input: {
   });
 }
 
-export function refreshIntegration(id: number) {
-  return apiRequest(`/api/integrations/${id}/refresh`, integrationRecordSchema, {
-    method: "POST",
-  });
-}
-
 export function syncIntegrationNow(id: number) {
   return apiRequest(`/api/integrations/${id}/sync`, integrationSyncRunRecordSchema, {
     method: "POST",

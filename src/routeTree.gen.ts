@@ -29,7 +29,6 @@ import { Route as AuthenticatedAutomationsIdIndexRouteImport } from './routes/_a
 import { Route as ApiIntegrationsGmailPushRouteImport } from './routes/api/integrations/gmail/push'
 import { Route as ApiIntegrationsIdSyncRouteImport } from './routes/api/integrations/$id/sync'
 import { Route as ApiIntegrationsIdRunsRouteImport } from './routes/api/integrations/$id/runs'
-import { Route as ApiIntegrationsIdRefreshRouteImport } from './routes/api/integrations/$id/refresh'
 import { Route as ApiEntitiesEntityRowsRouteImport } from './routes/api/entities/$entity/rows'
 import { Route as ApiAutomationsIdRunsRouteImport } from './routes/api/automations/$id/runs'
 import { Route as AuthenticatedEntitiesEntityRowIdRouteImport } from './routes/_authenticated/entities/$entity/$rowId'
@@ -141,12 +140,6 @@ const ApiIntegrationsIdRunsRoute = ApiIntegrationsIdRunsRouteImport.update({
   path: '/runs',
   getParentRoute: () => ApiIntegrationsIdRoute,
 } as any)
-const ApiIntegrationsIdRefreshRoute =
-  ApiIntegrationsIdRefreshRouteImport.update({
-    id: '/refresh',
-    path: '/refresh',
-    getParentRoute: () => ApiIntegrationsIdRoute,
-  } as any)
 const ApiEntitiesEntityRowsRoute = ApiEntitiesEntityRowsRouteImport.update({
   id: '/$entity/rows',
   path: '/$entity/rows',
@@ -195,7 +188,6 @@ export interface FileRoutesByFullPath {
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
-  '/api/integrations/$id/refresh': typeof ApiIntegrationsIdRefreshRoute
   '/api/integrations/$id/runs': typeof ApiIntegrationsIdRunsRoute
   '/api/integrations/$id/sync': typeof ApiIntegrationsIdSyncRoute
   '/api/integrations/gmail/push': typeof ApiIntegrationsGmailPushRoute
@@ -222,7 +214,6 @@ export interface FileRoutesByTo {
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
-  '/api/integrations/$id/refresh': typeof ApiIntegrationsIdRefreshRoute
   '/api/integrations/$id/runs': typeof ApiIntegrationsIdRunsRoute
   '/api/integrations/$id/sync': typeof ApiIntegrationsIdSyncRoute
   '/api/integrations/gmail/push': typeof ApiIntegrationsGmailPushRoute
@@ -251,7 +242,6 @@ export interface FileRoutesById {
   '/_authenticated/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
-  '/api/integrations/$id/refresh': typeof ApiIntegrationsIdRefreshRoute
   '/api/integrations/$id/runs': typeof ApiIntegrationsIdRunsRoute
   '/api/integrations/$id/sync': typeof ApiIntegrationsIdSyncRoute
   '/api/integrations/gmail/push': typeof ApiIntegrationsGmailPushRoute
@@ -280,7 +270,6 @@ export interface FileRouteTypes {
     | '/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
     | '/api/entities/$entity/rows'
-    | '/api/integrations/$id/refresh'
     | '/api/integrations/$id/runs'
     | '/api/integrations/$id/sync'
     | '/api/integrations/gmail/push'
@@ -307,7 +296,6 @@ export interface FileRouteTypes {
     | '/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
     | '/api/entities/$entity/rows'
-    | '/api/integrations/$id/refresh'
     | '/api/integrations/$id/runs'
     | '/api/integrations/$id/sync'
     | '/api/integrations/gmail/push'
@@ -335,7 +323,6 @@ export interface FileRouteTypes {
     | '/_authenticated/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
     | '/api/entities/$entity/rows'
-    | '/api/integrations/$id/refresh'
     | '/api/integrations/$id/runs'
     | '/api/integrations/$id/sync'
     | '/api/integrations/gmail/push'
@@ -497,13 +484,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsIdRunsRouteImport
       parentRoute: typeof ApiIntegrationsIdRoute
     }
-    '/api/integrations/$id/refresh': {
-      id: '/api/integrations/$id/refresh'
-      path: '/refresh'
-      fullPath: '/api/integrations/$id/refresh'
-      preLoaderRoute: typeof ApiIntegrationsIdRefreshRouteImport
-      parentRoute: typeof ApiIntegrationsIdRoute
-    }
     '/api/entities/$entity/rows': {
       id: '/api/entities/$entity/rows'
       path: '/$entity/rows'
@@ -617,13 +597,11 @@ const ApiEntitiesRouteWithChildren = ApiEntitiesRoute._addFileChildren(
 )
 
 interface ApiIntegrationsIdRouteChildren {
-  ApiIntegrationsIdRefreshRoute: typeof ApiIntegrationsIdRefreshRoute
   ApiIntegrationsIdRunsRoute: typeof ApiIntegrationsIdRunsRoute
   ApiIntegrationsIdSyncRoute: typeof ApiIntegrationsIdSyncRoute
 }
 
 const ApiIntegrationsIdRouteChildren: ApiIntegrationsIdRouteChildren = {
-  ApiIntegrationsIdRefreshRoute: ApiIntegrationsIdRefreshRoute,
   ApiIntegrationsIdRunsRoute: ApiIntegrationsIdRunsRoute,
   ApiIntegrationsIdSyncRoute: ApiIntegrationsIdSyncRoute,
 }

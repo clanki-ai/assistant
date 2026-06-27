@@ -26,7 +26,6 @@ import { gmailAuthQueryOptions } from "#/lib/integrations/api.ts";
 import {
   createIntegration,
   deleteIntegration,
-  refreshIntegration,
   syncIntegrationNow,
 } from "#/lib/integrations/client.ts";
 import { GMAIL_READONLY_SCOPE } from "#/lib/integrations/gmail/scopes.ts";
@@ -135,20 +134,6 @@ function IntegrationsPage() {
         displayName: "Gmail",
       });
       await refreshIntegrations();
-    });
-  };
-
-  const handleRefresh = (id: number) => {
-    void runAction("refresh", async () => {
-      const updated = await refreshIntegration(id);
-      await refreshIntegrations();
-      if (!updated.lastSyncAt) {
-        setNotice(
-          updated.lastSyncError ?? "Status refreshed. Use Sync now to import your recent emails.",
-        );
-      } else {
-        setNotice(`Last synced ${formatEntityDate(updated.lastSyncAt)}.`);
-      }
     });
   };
 
@@ -261,8 +246,8 @@ function IntegrationsPage() {
             {phase === "connected" && gmailIntegration ? (
               <ConnectedGmailIntegration
                 integration={gmailIntegration}
+                currentContractVersion={gmailType?.contractVersion}
                 busyAction={busyAction}
-                onRefresh={() => handleRefresh(gmailIntegration.id)}
                 onSync={() => handleSync(gmailIntegration.id)}
                 onDelete={() => handleDelete(gmailIntegration.id)}
               />
@@ -271,8 +256,8 @@ function IntegrationsPage() {
             {needsReconnect && gmailIntegration ? (
               <ConnectedGmailIntegration
                 integration={gmailIntegration}
+                currentContractVersion={gmailType?.contractVersion}
                 busyAction={busyAction}
-                onRefresh={() => handleRefresh(gmailIntegration.id)}
                 onSync={() => handleSync(gmailIntegration.id)}
                 onDelete={() => handleDelete(gmailIntegration.id)}
                 showReconnectHint
@@ -287,23 +272,30 @@ function IntegrationsPage() {
 
 type ConnectedGmailIntegrationProps = {
   integration: IntegrationRecord;
+  currentContractVersion?: number;
   busyAction: string | null;
-  onRefresh: () => void;
   onSync: () => void;
   onDelete: () => void;
   showReconnectHint?: boolean;
 };
 
+function isPushWatchInactive(watchExpiration: Date | null): boolean {
+  return !watchExpiration || watchExpiration.getTime() <= Date.now();
+}
+
 function ConnectedGmailIntegration({
   integration,
+  currentContractVersion,
   busyAction,
-  onRefresh,
   onSync,
   onDelete,
   showReconnectHint = false,
 }: ConnectedGmailIntegrationProps) {
   const isBusy = busyAction !== null;
   const needsInitialSync = !integration.lastSyncAt && !showReconnectHint;
+  const pushWatchInactive = isPushWatchInactive(integration.watchExpiration);
+  const contractVersionOutdated =
+    currentContractVersion !== undefined && integration.contractVersion < currentContractVersion;
 
   return (
     <>
@@ -313,12 +305,16 @@ function ConnectedGmailIntegration({
             ? formatEntityDate(integration.lastSyncAt)
             : "Waiting for first sync"}
         </MetaItem>
-        <MetaItem label="Push watch">
-          {integration.watchExpiration
-            ? `Active until ${formatEntityDate(integration.watchExpiration)}`
-            : "Not active"}
-        </MetaItem>
-        <MetaItem label="Contract version">{integration.contractVersion}</MetaItem>
+        {pushWatchInactive ? (
+          <MetaItem label="Real-time sync">
+            {integration.watchExpiration
+              ? `Inactive since ${formatEntityDate(integration.watchExpiration)}`
+              : "Not active"}
+          </MetaItem>
+        ) : null}
+        {contractVersionOutdated ? (
+          <MetaItem label="Schema update">Will apply on the next sync</MetaItem>
+        ) : null}
       </dl>
 
       {showReconnectHint ? (
@@ -347,11 +343,6 @@ function ConnectedGmailIntegration({
             {busyAction === "sync" ? "Syncing…" : "Sync now"}
           </Button>
         ) : null}
-
-        <Button type="button" onClick={onRefresh} disabled={isBusy} size="sm" variant="outline">
-          <RefreshCw className="size-4" aria-hidden />
-          {busyAction === "refresh" ? "Refreshing…" : "Refresh status"}
-        </Button>
 
         <Button type="button" onClick={onDelete} disabled={isBusy} size="sm" variant="destructive">
           <Trash2 className="size-4" aria-hidden />
