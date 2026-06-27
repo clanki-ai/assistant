@@ -6,7 +6,3 @@ export class AutomationError extends AppError {
     this.name = "AutomationError";
   }
 }
-
-export function isAutomationError(error: unknown): error is AutomationError {
-  return error instanceof AutomationError;
-}
