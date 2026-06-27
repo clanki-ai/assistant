@@ -1,4 +1,6 @@
-import type { ChatClientState, ToolCallState, UIMessage } from "@tanstack/ai-client";
+import type { ChatClientState, ToolCallState } from "@tanstack/ai-client";
+
+import type { ChatMessage } from "#/lib/ai/chat-options.ts";
 
 export type AssistantToolCallSummary = {
   id: string;
@@ -26,7 +28,7 @@ export function isActiveToolCallState(state: ToolCallState) {
   return state !== "complete";
 }
 
-export function getAssistantActivitySnapshot(message: UIMessage): AssistantActivitySnapshot {
+export function getAssistantActivitySnapshot(message: ChatMessage): AssistantActivitySnapshot {
   const thinkingContent = message.parts
     .filter((part) => part.type === "thinking")
     .map((part) => part.content.trim())
@@ -86,7 +88,7 @@ export function getAssistantActivityPhase(args: {
 }
 
 export function shouldShowAssistantActivity(args: {
-  message: UIMessage;
+  message: ChatMessage;
   snapshot: AssistantActivitySnapshot;
   isLiveTurn: boolean;
   status: ChatClientState;

@@ -151,20 +151,3 @@ export const deleteAutomationDef = toolDefinition({
   outputSchema: deleteAutomationOutputSchema,
   needsApproval: true,
 });
-
-export const ontologyToolDefinitions = [
-  listEntitiesDef,
-  createEntityDef,
-  updateEntityDef,
-  listLinksDef,
-  createLinkDef,
-  insertRowsDef,
-  listRowsDef,
-  updateRowDef,
-  deleteRowDef,
-  listAutomationsDef,
-  getAutomationDef,
-  createAutomationDef,
-  updateAutomationDef,
-  deleteAutomationDef,
-] as const;

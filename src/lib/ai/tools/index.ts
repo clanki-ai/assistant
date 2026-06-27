@@ -13,7 +13,6 @@ export {
   updateAutomationDef,
   updateEntityDef,
   updateRowDef,
-  ontologyToolDefinitions,
 } from "./definitions.ts";
 export { createOntologyServerTools } from "./server.ts";
 

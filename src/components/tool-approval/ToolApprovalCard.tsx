@@ -1,8 +1,9 @@
+import type { ApprovalToolCallPart } from "#/lib/ai/chat-tools.ts";
 import {
   formatApprovalPayload,
   getToolApprovalDescription,
   getToolApprovalTitle,
-  parseToolApprovalDetails,
+  toolApprovalDetailsFromPart,
 } from "#/lib/ai/tool-approval/index.ts";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,23 +21,19 @@ import CreateLinkApprovalDetailsView from "./CreateLinkApprovalDetails.tsx";
 import ModifyEntityApprovalDetailsView from "./ModifyEntityApprovalDetails.tsx";
 
 type ToolApprovalCardProps = {
-  toolName: string;
-  input: unknown;
-  approvalId: string;
+  part: ApprovalToolCallPart;
   onApprove: (args: { id: string; approved: boolean }) => void;
   className?: string;
 };
 
-export default function ToolApprovalCard({
-  toolName,
-  input,
-  approvalId,
-  onApprove,
-  className,
-}: ToolApprovalCardProps) {
-  const details = parseToolApprovalDetails(toolName, input);
-  const title = getToolApprovalTitle(toolName, details);
+export default function ToolApprovalCard({ part, onApprove, className }: ToolApprovalCardProps) {
+  const details = toolApprovalDetailsFromPart(part);
+  const title = getToolApprovalTitle(part.name, details);
   const description = getToolApprovalDescription(details);
+  const approvalId = part.approval?.id;
+  if (!approvalId) {
+    return null;
+  }
 
   return (
     <Card className={cn("w-full max-w-[90%]", className)}>
@@ -58,9 +55,17 @@ export default function ToolApprovalCard({
           <CreateLinkApprovalDetailsView details={details} />
         ) : null}
 
-        {details.kind === "fallback" && input ? (
+        {details.kind === "create_automation" ||
+        details.kind === "update_automation" ||
+        details.kind === "delete_automation" ? (
           <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-            {formatApprovalPayload(input)}
+            {formatApprovalPayload(details.input)}
+          </pre>
+        ) : null}
+
+        {details.kind === "fallback" && part.input ? (
+          <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
+            {formatApprovalPayload(part.input)}
           </pre>
         ) : null}
       </CardContent>

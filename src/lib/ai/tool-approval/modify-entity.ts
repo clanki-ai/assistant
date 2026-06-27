@@ -1,6 +1,21 @@
 import { updateEntitySchema } from "#/lib/ontology/types.ts";
 
+import type { ModifyEntityToolInput } from "./input-types.ts";
 import type { ModifyEntityApprovalDetails } from "./types.ts";
+
+export function modifyEntityApprovalDetailsFromInput(
+  input: ModifyEntityToolInput,
+): ModifyEntityApprovalDetails {
+  return {
+    kind: "modify_entity",
+    name: input.name,
+    addColumns: input.addColumns.map((column) => ({
+      name: column.name,
+      type: column.type,
+      required: column.required ?? false,
+    })),
+  };
+}
 
 export function parseModifyEntityApprovalDetails(
   input: unknown,
@@ -10,11 +25,7 @@ export function parseModifyEntityApprovalDetails(
     return null;
   }
 
-  return {
-    kind: "modify_entity",
-    name: parsed.data.name,
-    addColumns: parsed.data.addColumns,
-  };
+  return modifyEntityApprovalDetailsFromInput(parsed.data);
 }
 
 export function getModifyEntityApprovalTitle(details: ModifyEntityApprovalDetails) {
