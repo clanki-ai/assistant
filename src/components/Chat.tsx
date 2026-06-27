@@ -13,7 +13,12 @@ import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
 import ReasoningPanel from "#/components/ReasoningPanel.tsx";
-import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
+import {
+  abandonChatPersistenceDraft,
+  chatPersistence,
+  flushChatPersistence,
+  setChatPersistenceStreaming,
+} from "#/lib/ai/chat-persistence.ts";
 import {
   getAssistantActivityPhase,
   getAssistantActivitySnapshot,
@@ -43,6 +48,9 @@ const chatOptions = createChatClientOptions({
   connection: fetchServerSentEvents("/api/chat"),
   tools: clientTools(...ontologyToolDefinitions),
   persistence: chatPersistence,
+  onFinish: () => {
+    flushChatPersistence(CHAT_ID);
+  },
 });
 
 type PendingImageAttachment = {
@@ -288,6 +296,16 @@ export default function Chat() {
 
   const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear } =
     useChat(chatOptions);
+
+  useEffect(() => {
+    setChatPersistenceStreaming(status === "submitted" || status === "streaming");
+  }, [status]);
+
+  useEffect(() => {
+    return () => {
+      abandonChatPersistenceDraft();
+    };
+  }, []);
 
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
 
