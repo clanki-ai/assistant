@@ -1,8 +1,9 @@
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Mail, PlugZap, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
@@ -17,9 +18,8 @@ import { GMAIL_READONLY_SCOPE } from "#/lib/integrations/gmail/scopes.ts";
 import type { IntegrationRecord, IntegrationStatus } from "#/lib/integrations/types.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/integrations/")({
   loader: () => loadIntegrationsPage(),
@@ -305,13 +305,7 @@ function ConnectedGmailIntegration({
           {busyAction === "delete" ? "Removing…" : "Remove"}
         </Button>
 
-        <Link
-          to="/entities/$entity"
-          params={{ entity: "email" }}
-          className={cn(buttonVariants({ size: "sm" }), "inline-flex")}
-        >
-          View email rows
-        </Link>
+        <OntologyEntityButton name="email" size="sm" />
       </div>
     </>
   );
