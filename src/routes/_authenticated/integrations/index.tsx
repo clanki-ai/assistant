@@ -1,4 +1,6 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { useLiveQuery } from "@tanstack/react-db";
+import { useQuery } from "@tanstack/react-query";
 import { Mail, PlugZap, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -6,14 +8,22 @@ import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
 import { authClient } from "#/lib/auth-client.ts";
+import {
+  integrationTypesCollection,
+  integrationsCollection,
+  prefetchGmailAuth,
+  prefetchIntegrationTypes,
+  prefetchIntegrations,
+  refreshIntegrations,
+} from "#/lib/db/integrations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
+import { gmailAuthQueryOptions } from "#/lib/integrations/api.ts";
 import {
   createIntegration,
   deleteIntegration,
   refreshIntegration,
   syncIntegrationNow,
 } from "#/lib/integrations/client.ts";
-import { loadIntegrationsPage } from "#/lib/integrations/explore.functions.ts";
 import { GMAIL_READONLY_SCOPE } from "#/lib/integrations/gmail/scopes.ts";
 import type { IntegrationRecord, IntegrationStatus } from "#/lib/integrations/types.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,9 +32,46 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/_authenticated/integrations/")({
-  loader: () => loadIntegrationsPage(),
-  component: IntegrationsPage,
+  loader: async () => {
+    await Promise.all([prefetchIntegrations(), prefetchIntegrationTypes(), prefetchGmailAuth()]);
+  },
+  component: IntegrationsRoute,
 });
+
+function IntegrationsRoute() {
+  return (
+    <ClientOnly fallback={<IntegrationsFallback />}>
+      <IntegrationsPage />
+    </ClientOnly>
+  );
+}
+
+function IntegrationsHeader() {
+  return (
+    <div className="space-y-2">
+      <h1 className="font-heading text-2xl font-semibold tracking-tight">Integrations</h1>
+      <p className="m-0 text-sm text-muted-foreground">
+        Connect Gmail and keep email rows up to date via Gmail push notifications. New mail triggers
+        a background sync instead of polling on a fixed schedule.
+      </p>
+    </div>
+  );
+}
+
+function IntegrationsFallback() {
+  return (
+    <ExploreShell>
+      <div className="space-y-6">
+        <IntegrationsHeader />
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            Loading integrations…
+          </CardContent>
+        </Card>
+      </div>
+    </ExploreShell>
+  );
+}
 
 type GmailSetupPhase = "authorize" | "create" | "connected";
 
@@ -45,24 +92,19 @@ function getGmailSetupPhase(
 }
 
 function IntegrationsPage() {
-  const router = useRouter();
-  const { integrations, types, gmailAuth } = Route.useLoaderData();
-  const gmailIntegration = integrations.at(0);
-  const gmailType = types.at(0);
-  const needsReconnect = gmailAuth.hasGmailScope && !gmailAuth.tokenHealthy;
-  const phase = getGmailSetupPhase(
-    gmailAuth.hasGmailScope,
-    Boolean(gmailIntegration),
-    gmailAuth.tokenHealthy,
+  const { data: integrations, isReady: integrationsReady } = useLiveQuery((q) =>
+    q
+      .from({ integration: integrationsCollection })
+      .orderBy(({ integration }) => integration.id, "asc"),
   );
+  const { data: types, isReady: typesReady } = useLiveQuery((q) =>
+    q.from({ type: integrationTypesCollection }),
+  );
+  const { data: gmailAuth } = useQuery(gmailAuthQueryOptions());
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  const reload = async () => {
-    await router.invalidate();
-  };
 
   const runAction = async (actionKey: string, action: () => Promise<void>) => {
     setBusyAction(actionKey);
@@ -94,14 +136,14 @@ function IntegrationsPage() {
         type: "gmail",
         displayName: "Gmail",
       });
-      await reload();
+      await refreshIntegrations();
     });
   };
 
   const handleRefresh = (id: number) => {
     void runAction("refresh", async () => {
       const updated = await refreshIntegration(id);
-      await reload();
+      await refreshIntegrations();
       if (!updated.lastSyncAt) {
         setNotice(
           updated.lastSyncError ?? "Status refreshed. Use Sync now to import your recent emails.",
@@ -115,7 +157,7 @@ function IntegrationsPage() {
   const handleSync = (id: number) => {
     void runAction("sync", async () => {
       const run = await syncIntegrationNow(id);
-      await reload();
+      await refreshIntegrations();
       const { inserted, updated } = run.stats;
       setNotice(`Imported ${inserted + updated} emails (${inserted} new, ${updated} updated).`);
     });
@@ -124,20 +166,27 @@ function IntegrationsPage() {
   const handleDelete = (id: number) => {
     void runAction("delete", async () => {
       await deleteIntegration(id);
-      await reload();
+      await refreshIntegrations();
     });
   };
+
+  if (!integrationsReady || !typesReady || !gmailAuth) {
+    return <IntegrationsFallback />;
+  }
+
+  const gmailIntegration = integrations.at(0);
+  const gmailType = types.at(0);
+  const needsReconnect = gmailAuth.hasGmailScope && !gmailAuth.tokenHealthy;
+  const phase = getGmailSetupPhase(
+    gmailAuth.hasGmailScope,
+    Boolean(gmailIntegration),
+    gmailAuth.tokenHealthy,
+  );
 
   return (
     <ExploreShell>
       <div className="space-y-6">
-        <div className="space-y-2">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Integrations</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Connect Gmail and keep email rows up to date via Gmail push notifications. New mail
-            triggers a background sync instead of polling on a fixed schedule.
-          </p>
-        </div>
+        <IntegrationsHeader />
 
         {error ? (
           <Alert variant="destructive">

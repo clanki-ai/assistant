@@ -32,6 +32,6 @@ describe("PUBLIC_SERVER_FN_NAMES", () => {
     expect(PUBLIC_SERVER_FN_NAMES.has("resolveAuthenticatedGuard")).toBe(true);
     expect(PUBLIC_SERVER_FN_NAMES.has("ensureDevUser")).toBe(true);
     expect(PUBLIC_SERVER_FN_NAMES.has("getDevSignInAvailability")).toBe(true);
-    expect(PUBLIC_SERVER_FN_NAMES.has("loadEntitiesIndex")).toBe(false);
+    expect(PUBLIC_SERVER_FN_NAMES.has("loadGmailAuth")).toBe(false);
   });
 });

@@ -1,6 +1,15 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
+import {
+  entitiesCollection,
+  getRowsCollection,
+  linksCollection,
+  prefetchEntities,
+  prefetchLinks,
+  prefetchRows,
+} from "#/lib/db/ontology.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import {
   formatCellValue,
@@ -8,7 +17,6 @@ import {
   getEntityListColumns,
   getRowPrimaryLabel,
 } from "#/lib/entities/display.ts";
-import { loadEntityDetail } from "#/lib/entities/explore.functions.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -20,17 +28,79 @@ import {
 } from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/entities/$entity/")({
-  loader: ({ params }) => loadEntityDetail({ data: { entity: params.entity } }),
-  component: EntityDetailPage,
+  loader: async ({ params }) => {
+    await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
+  },
+  component: EntityDetailRoute,
 });
 
+function EntityDetailRoute() {
+  return (
+    <ClientOnly fallback={<EntityDetailFallback />}>
+      <EntityDetailPage />
+    </ClientOnly>
+  );
+}
+
+function EntityDetailFallback() {
+  return (
+    <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          Loading entity…
+        </CardContent>
+      </Card>
+    </ExploreShell>
+  );
+}
+
 function EntityDetailPage() {
-  const { entity, rows, entityLinks } = Route.useLoaderData();
+  const { entity: entityName } = Route.useParams();
+  const rowsCollection = getRowsCollection(entityName);
+
+  const { data: entityPage, isReady: entityReady } = useLiveQuery(
+    (q) =>
+      q
+        .from({ entity: entitiesCollection })
+        .where(({ entity }) => eq(entity.name, entityName))
+        .findOne(),
+    [entityName],
+  );
+  const { data: rows, isReady: rowsReady } = useLiveQuery(
+    (q) => q.from({ row: rowsCollection }).orderBy(({ row }) => row.id, "desc"),
+    [rowsCollection],
+  );
+  const { data: links, isReady: linksReady } = useLiveQuery((q) =>
+    q.from({ link: linksCollection }),
+  );
+
+  if (!entityPage) {
+    if (!entityReady) {
+      return <EntityDetailFallback />;
+    }
+
+    return (
+      <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            Entity not found.
+          </CardContent>
+        </Card>
+      </ExploreShell>
+    );
+  }
+
+  const entity = entityPage;
+  const entityLinks = links.filter(
+    (link) => link.source === entity.name || link.target === entity.name,
+  );
+
   const userColumns = entity.columns.filter((column) => column.name !== "id");
   const displayColumns = getEntityListColumns(entity.columns).filter(
     (column) => !column.name.endsWith("_id"),
   );
   const tableColumns = getEntityListColumns(entity.columns);
+  const isLoadingRows = !rowsReady || !linksReady;
 
   return (
     <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
@@ -123,7 +193,13 @@ function EntityDetailPage() {
             <span className="text-xs text-muted-foreground">Showing up to {rows.length}</span>
           </div>
 
-          {rows.length === 0 ? (
+          {isLoadingRows ? (
+            <Card>
+              <CardContent className="py-6">
+                <p className="m-0 text-sm text-muted-foreground">Loading rows…</p>
+              </CardContent>
+            </Card>
+          ) : rows.length === 0 ? (
             <Card>
               <CardContent className="py-6">
                 <p className="m-0 text-sm text-muted-foreground">No rows yet for this entity.</p>
