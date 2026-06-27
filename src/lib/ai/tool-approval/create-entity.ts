@@ -1,6 +1,21 @@
 import { createEntitySchema } from "#/lib/ontology/types.ts";
 
+import type { CreateEntityToolInput } from "./input-types.ts";
 import type { CreateEntityApprovalDetails } from "./types.ts";
+
+export function createEntityApprovalDetailsFromInput(
+  input: CreateEntityToolInput,
+): CreateEntityApprovalDetails {
+  return {
+    kind: "create_entity",
+    name: input.name,
+    columns: (input.columns ?? []).map((column) => ({
+      name: column.name,
+      type: column.type,
+      required: column.required ?? false,
+    })),
+  };
+}
 
 export function parseCreateEntityApprovalDetails(
   input: unknown,
@@ -10,11 +25,7 @@ export function parseCreateEntityApprovalDetails(
     return null;
   }
 
-  return {
-    kind: "create_entity",
-    name: parsed.data.name,
-    columns: parsed.data.columns,
-  };
+  return createEntityApprovalDetailsFromInput(parsed.data);
 }
 
 export function getCreateEntityApprovalTitle(details: CreateEntityApprovalDetails) {

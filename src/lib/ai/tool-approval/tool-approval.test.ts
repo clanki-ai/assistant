@@ -1,10 +1,78 @@
 import { describe, expect, it } from "vitest";
 
+import type { ApprovalToolCallPart } from "#/lib/ai/chat-tools.ts";
+
 import {
   getToolApprovalDescription,
   getToolApprovalTitle,
   parseToolApprovalDetails,
+  toolApprovalDetailsFromPart,
 } from "./index.ts";
+
+function createEntityApprovalPart(
+  input: NonNullable<Extract<ApprovalToolCallPart, { name: "create_entity" }>["input"]>,
+): ApprovalToolCallPart {
+  return {
+    type: "tool-call",
+    id: "tool-approval",
+    name: "create_entity",
+    arguments: JSON.stringify(input),
+    input,
+    state: "approval-requested",
+    approval: {
+      id: "approval-1",
+      needsApproval: true,
+    },
+  };
+}
+
+describe("toolApprovalDetailsFromPart", () => {
+  it("maps typed create_entity input without re-parsing", () => {
+    const part = createEntityApprovalPart({
+      name: "project",
+      columns: [{ name: "title", type: "text", required: true }],
+    });
+
+    expect(toolApprovalDetailsFromPart(part)).toEqual({
+      kind: "create_entity",
+      name: "project",
+      columns: [{ name: "title", type: "text", required: true }],
+    });
+  });
+
+  it("maps typed create_automation input", () => {
+    const part: ApprovalToolCallPart = {
+      type: "tool-call",
+      id: "tool-approval",
+      name: "create_automation",
+      arguments: "{}",
+      input: {
+        name: "classify email",
+        enabled: true,
+        definition: {
+          version: 1,
+          trigger: { type: "row.created", entity: "email" },
+          steps: [{ key: "classify", type: "run_agent", prompt: "Extract labels" }],
+        },
+      },
+      state: "approval-requested",
+      approval: {
+        id: "approval-1",
+        needsApproval: true,
+      },
+    };
+
+    const details = toolApprovalDetailsFromPart(part);
+    expect(details.kind).toBe("create_automation");
+    if (details.kind !== "create_automation") {
+      throw new Error("Expected create_automation details");
+    }
+
+    expect(details.name).toBe("classify email");
+    expect(details.triggerEntity).toBe("email");
+    expect(details.stepCount).toBe(1);
+  });
+});
 
 describe("parseToolApprovalDetails", () => {
   it("parses create_entity input", () => {
@@ -61,6 +129,33 @@ describe("parseToolApprovalDetails", () => {
     expect(parseToolApprovalDetails("create_entity", { name: "Bad-Name" })).toEqual({
       kind: "fallback",
     });
+  });
+
+  it("parses create_automation input", () => {
+    const details = parseToolApprovalDetails("create_automation", {
+      name: "classify email",
+      enabled: true,
+      definition: {
+        version: 1,
+        trigger: { type: "row.created", entity: "email" },
+        steps: [
+          {
+            key: "classify",
+            type: "run_agent",
+            prompt: "Extract labels",
+            outputSchema: { type: "object", properties: { label: { type: "string" } } },
+          },
+        ],
+      },
+    });
+
+    expect(details.kind).toBe("create_automation");
+    if (details.kind !== "create_automation") {
+      throw new Error("Expected create_automation details");
+    }
+
+    expect(details.triggerEntity).toBe("email");
+    expect(details.stepCount).toBe(1);
   });
 });
 

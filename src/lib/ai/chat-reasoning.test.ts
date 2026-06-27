@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { UIMessage } from "@tanstack/ai-client";
+import type { ChatMessage } from "#/lib/ai/chat-options.ts";
 
 import {
   formatToolLabel,
@@ -10,7 +10,7 @@ import {
   shouldShowAssistantActivity,
 } from "#/lib/ai/chat-reasoning.ts";
 
-function assistantMessage(parts: UIMessage["parts"]): UIMessage {
+function assistantMessage(parts: ChatMessage["parts"]): ChatMessage {
   return {
     id: "assistant-1",
     role: "assistant",
@@ -34,7 +34,7 @@ describe("chat-reasoning", () => {
         {
           type: "tool-call",
           id: "tool-0",
-          name: "describe_schema",
+          name: "list_links",
           arguments: "{}",
           state: "complete",
         },

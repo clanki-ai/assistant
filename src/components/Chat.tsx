@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  clientTools,
-  createChatClientOptions,
-  type ChatClientState,
-  type UIMessage,
-} from "@tanstack/ai-client";
+import { type ChatClientState } from "@tanstack/ai-client";
 import type { ContentPart } from "@tanstack/ai/client";
-import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
+import { useChat } from "@tanstack/ai-react";
 import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
 import ReasoningPanel from "#/components/ReasoningPanel.tsx";
 import ToolApprovalCard from "#/components/tool-approval/ToolApprovalCard.tsx";
-import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
+import { chatOptions, type ChatMessage } from "#/lib/ai/chat-options.ts";
 import {
   getAssistantActivityPhase,
   getAssistantActivitySnapshot,
@@ -28,22 +23,14 @@ import {
   MAX_CHAT_IMAGES_PER_MESSAGE,
   readImageFileAsContentPart,
 } from "#/lib/ai/chat-images.ts";
-import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
+import { isApprovalToolCall } from "#/lib/ai/chat-tools.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const CHAT_ID = "ontology";
 const SCROLL_END_THRESHOLD = 80;
 
 const messageBubbleClassName = "max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed";
-
-const chatOptions = createChatClientOptions({
-  id: CHAT_ID,
-  connection: fetchServerSentEvents("/api/chat"),
-  tools: clientTools(...ontologyToolDefinitions),
-  persistence: chatPersistence,
-});
 
 type PendingImageAttachment = {
   id: string;
@@ -57,7 +44,7 @@ type MessageVisibilityContext = {
   status: ChatClientState;
 };
 
-function isLiveAssistantTurn(message: UIMessage, context: MessageVisibilityContext) {
+function isLiveAssistantTurn(message: ChatMessage, context: MessageVisibilityContext) {
   return (
     message.role === "assistant" &&
     context.index === context.messageCount - 1 &&
@@ -65,7 +52,7 @@ function isLiveAssistantTurn(message: UIMessage, context: MessageVisibilityConte
   );
 }
 
-function messageHasVisibleContent(message: UIMessage, context: MessageVisibilityContext) {
+function messageHasVisibleContent(message: ChatMessage, context: MessageVisibilityContext) {
   if (message.role === "assistant") {
     const snapshot = getAssistantActivitySnapshot(message);
     if (
@@ -97,7 +84,7 @@ function messageHasVisibleContent(message: UIMessage, context: MessageVisibility
   });
 }
 
-function estimateMessageSize(message: UIMessage, context: MessageVisibilityContext) {
+function estimateMessageSize(message: ChatMessage, context: MessageVisibilityContext) {
   if (!messageHasVisibleContent(message, context)) {
     return 0;
   }
@@ -126,7 +113,7 @@ function estimateMessageSize(message: UIMessage, context: MessageVisibilityConte
 }
 
 type ChatMessageRowProps = {
-  message: UIMessage;
+  message: ChatMessage;
   status: ChatClientState;
   isLiveTurn: boolean;
   reasoningExpanded: boolean;
@@ -220,15 +207,11 @@ function ChatMessageRow({
             return null;
           }
 
-          return (
-            <ToolApprovalCard
-              key={part.id}
-              toolName={part.name}
-              input={part.input as unknown}
-              approvalId={part.approval!.id}
-              onApprove={onToolApproval}
-            />
-          );
+          if (!isApprovalToolCall(part)) {
+            return null;
+          }
+
+          return <ToolApprovalCard key={part.id} part={part} onApprove={onToolApproval} />;
         }
 
         return null;

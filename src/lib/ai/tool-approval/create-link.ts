@@ -1,7 +1,21 @@
 import { linkColumnName } from "#/lib/ontology/ddl.ts";
 import { createLinkSchema } from "#/lib/ontology/types.ts";
 
+import type { CreateLinkToolInput } from "./input-types.ts";
 import type { CreateLinkApprovalDetails } from "./types.ts";
+
+export function createLinkApprovalDetailsFromInput(
+  input: CreateLinkToolInput,
+): CreateLinkApprovalDetails {
+  return {
+    kind: "create_link",
+    source: input.source,
+    target: input.target,
+    linkName: input.linkName,
+    columnName: linkColumnName(input.linkName),
+    required: input.required ?? false,
+  };
+}
 
 export function parseCreateLinkApprovalDetails(input: unknown): CreateLinkApprovalDetails | null {
   const parsed = createLinkSchema.safeParse(input);
@@ -9,14 +23,7 @@ export function parseCreateLinkApprovalDetails(input: unknown): CreateLinkApprov
     return null;
   }
 
-  return {
-    kind: "create_link",
-    source: parsed.data.source,
-    target: parsed.data.target,
-    linkName: parsed.data.linkName,
-    columnName: linkColumnName(parsed.data.linkName),
-    required: parsed.data.required,
-  };
+  return createLinkApprovalDetailsFromInput(parsed.data);
 }
 
 export function getCreateLinkApprovalTitle(details: CreateLinkApprovalDetails) {
