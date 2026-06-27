@@ -133,14 +133,34 @@ export const createAutomationSchema = z.object({
   definition: automationDefinitionSchema,
 });
 
-export const updateAutomationSchema = z
-  .object({
-    name: z.string().trim().min(1).max(120).optional(),
-    description: z.string().trim().max(2000).nullable().optional(),
-    enabled: z.boolean().optional(),
-    definition: automationDefinitionSchema.optional(),
+const updateAutomationFieldsSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  enabled: z.boolean().optional(),
+  definition: automationDefinitionSchema.optional(),
+});
+
+export const updateAutomationSchema = updateAutomationFieldsSchema.refine(
+  (value) => Object.keys(value).length > 0,
+  "At least one field is required",
+);
+
+export const automationIdSchema = z.object({
+  id: z.number().int().positive(),
+});
+
+export const updateAutomationToolSchema = updateAutomationFieldsSchema
+  .extend({
+    id: z.number().int().positive(),
   })
-  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
+  .refine(
+    (value) =>
+      value.name !== undefined ||
+      value.description !== undefined ||
+      value.enabled !== undefined ||
+      value.definition !== undefined,
+    "At least one field besides id is required",
+  );
 
 export const automationRunStatusSchema = z.enum([
   "pending",

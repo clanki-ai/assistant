@@ -1,6 +1,10 @@
 import { toolDefinition } from "@tanstack/ai";
 
-import { createAutomationSchema } from "#/lib/automations/types.ts";
+import {
+  automationIdSchema,
+  createAutomationSchema,
+  updateAutomationToolSchema,
+} from "#/lib/automations/types.ts";
 import {
   createEntitySchema,
   createLinkSchema,
@@ -15,11 +19,15 @@ import {
   createAutomationOutputSchema,
   createEntityOutputSchema,
   createLinkOutputSchema,
+  deleteAutomationOutputSchema,
   deleteRowOutputSchema,
+  getAutomationOutputSchema,
   insertRowsOutputSchema,
+  listAutomationsOutputSchema,
   listEntitiesOutputSchema,
   listLinksOutputSchema,
   listRowsOutputSchema,
+  updateAutomationOutputSchema,
   updateEntityOutputSchema,
   updateRowOutputSchema,
 } from "./schemas.ts";
@@ -96,6 +104,20 @@ export const deleteRowDef = toolDefinition({
   outputSchema: deleteRowOutputSchema,
 });
 
+export const listAutomationsDef = toolDefinition({
+  name: "list_automations",
+  description: "List the names of all automations owned by the signed-in user.",
+  outputSchema: listAutomationsOutputSchema,
+});
+
+export const getAutomationDef = toolDefinition({
+  name: "get_automation",
+  description:
+    "Get the full definition of an automation by id, including trigger, steps, enabled state, and metadata.",
+  inputSchema: automationIdSchema,
+  outputSchema: getAutomationOutputSchema,
+});
+
 export const createAutomationDef = toolDefinition({
   name: "create_automation",
   description: `Create an event-driven automation that runs when ontology rows change.
@@ -113,6 +135,23 @@ Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...]
   needsApproval: true,
 });
 
+export const updateAutomationDef = toolDefinition({
+  name: "update_automation",
+  description:
+    "Update an existing automation by id. Provide only the fields to change: name, description, enabled, and/or definition (trigger + steps).",
+  inputSchema: updateAutomationToolSchema,
+  outputSchema: updateAutomationOutputSchema,
+  needsApproval: true,
+});
+
+export const deleteAutomationDef = toolDefinition({
+  name: "delete_automation",
+  description: "Permanently delete an automation by id.",
+  inputSchema: automationIdSchema,
+  outputSchema: deleteAutomationOutputSchema,
+  needsApproval: true,
+});
+
 export const ontologyToolDefinitions = [
   listEntitiesDef,
   createEntityDef,
@@ -123,5 +162,9 @@ export const ontologyToolDefinitions = [
   listRowsDef,
   updateRowDef,
   deleteRowDef,
+  listAutomationsDef,
+  getAutomationDef,
   createAutomationDef,
+  updateAutomationDef,
+  deleteAutomationDef,
 ] as const;

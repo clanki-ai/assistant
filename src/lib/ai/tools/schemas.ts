@@ -70,4 +70,22 @@ export const automationSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const automationNameSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+});
+
+export const listAutomationsOutputSchema = apiDataResponseSchema(z.array(automationNameSchema));
+
+export const getAutomationOutputSchema = apiDataResponseSchema(automationSchema);
+
 export const createAutomationOutputSchema = apiDataResponseSchema(automationSchema);
+
+export const updateAutomationOutputSchema = apiDataResponseSchema(automationSchema);
+
+export const deleteAutomationOutputSchema = apiDataResponseSchema(
+  z.object({
+    id: z.number(),
+    deleted: z.literal(true),
+  }),
+);
