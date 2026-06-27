@@ -1,14 +1,28 @@
 import { createWorkersAiChat } from "@cloudflare/tanstack-ai/adapters/workers-ai";
 import { env } from "cloudflare:workers";
 
-import { DEFAULT_CHAT_MODEL, type ChatModelId } from "./models.ts";
+import {
+  AUTOMATION_MODEL,
+  CHAT_MODEL,
+  type AutomationModelId,
+  type ChatModelId,
+} from "./models.ts";
 
-export { DEFAULT_CHAT_MODEL, type ChatModelId } from "./models.ts";
+export {
+  AUTOMATION_MODEL,
+  CHAT_MODEL,
+  type AutomationModelId,
+  type ChatModelId,
+} from "./models.ts";
 
 export function getAi() {
   return env.AI;
 }
 
-export function createChatAdapter(model: ChatModelId = DEFAULT_CHAT_MODEL) {
+export function createChatAdapter(model: ChatModelId = CHAT_MODEL) {
+  return createWorkersAiChat(model, { binding: getAi() });
+}
+
+export function createAutomationAdapter(model: AutomationModelId = AUTOMATION_MODEL) {
   return createWorkersAiChat(model, { binding: getAi() });
 }
