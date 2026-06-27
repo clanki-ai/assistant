@@ -140,6 +140,26 @@ export function formatStepTypeLabel(step: AutomationStep): string {
   return STEP_TYPE_LABELS[step.type];
 }
 
+export function formatAgentContextSummary(
+  context: Extract<AutomationStep, { type: "run_agent" }>["context"],
+): string | null {
+  if (context.length === 0) {
+    return null;
+  }
+
+  return context
+    .map((item) => {
+      if (item.source === "path") {
+        const fields = item.fields?.length ? ` [${item.fields.join(", ")}]` : "";
+        return `${item.label ?? item.path}${fields}`;
+      }
+
+      const fields = item.fields?.length ? ` [${item.fields.join(", ")}]` : "";
+      return `${item.label ?? `${item.entity}#${item.rowId}`}${fields}`;
+    })
+    .join("; ");
+}
+
 export function formatStepSummary(step: AutomationStep): string {
   switch (step.type) {
     case "run_agent":

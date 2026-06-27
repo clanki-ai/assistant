@@ -42,11 +42,35 @@ const automationStepBaseSchema = z.object({
   when: stepConditionSchema.optional(),
 });
 
+const agentContextFieldSelectionSchema = z.object({
+  fields: z.array(z.string().min(1)).optional(),
+  exclude: z.array(z.string().min(1)).optional(),
+  label: z.string().min(1).optional(),
+});
+
+export const agentContextItemSchema = z.discriminatedUnion("source", [
+  agentContextFieldSelectionSchema.extend({
+    source: z.literal("path"),
+    path: z
+      .string()
+      .min(1)
+      .regex(
+        /^(trigger(\.[a-zA-Z0-9_]+)*|steps\.[a-z][a-z0-9_-]*(\.[a-zA-Z0-9_]+)*)$/,
+        "Path must start with trigger. or steps.<stepKey>",
+      ),
+  }),
+  agentContextFieldSelectionSchema.extend({
+    source: z.literal("entity_row"),
+    entity: identifierSchema,
+    rowId: z.union([z.number().int().positive(), z.string().min(1)]),
+  }),
+]);
+
 export const runAgentStepSchema = automationStepBaseSchema
   .extend({
     type: z.literal("run_agent"),
     prompt: z.string().min(1),
-    includeTriggerRow: z.boolean().optional().default(true),
+    context: z.array(agentContextItemSchema).default([]),
     outputSchema: jsonRecordSchema.optional(),
     tools: z.array(z.string().min(1)).optional(),
     maxIterations: z.number().int().positive().max(20).optional(),
@@ -130,6 +154,7 @@ export type AutomationTriggerType = z.infer<typeof automationTriggerTypeSchema>;
 export type FilterClause = z.infer<typeof filterClauseSchema>;
 export type FilterDSL = z.infer<typeof filterSchema>;
 export type StepCondition = z.infer<typeof stepConditionSchema>;
+export type AgentContextItem = z.infer<typeof agentContextItemSchema>;
 export type AutomationStep = z.infer<typeof automationStepSchema>;
 export type AutomationDefinition = z.infer<typeof automationDefinitionSchema>;
 export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;

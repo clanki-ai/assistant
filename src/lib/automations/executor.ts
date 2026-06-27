@@ -1,45 +1,16 @@
-import { env } from "cloudflare:workers";
+import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
 
+import { createChatAdapter } from "#/lib/ai/index.ts";
 import { DEFAULT_CHAT_MODEL } from "#/lib/ai/models.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 
+import { buildAgentContextPrompt } from "./context.ts";
 import { evaluateStepCondition } from "./conditions.ts";
-import { parseAgentOutput } from "./output-schema.ts";
+import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
 import type { AutomationStep, RunContext } from "./types.ts";
 import { withRowWriteContextAsync } from "./write-context.ts";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function extractJsonObject(text: string): Record<string, unknown> {
-  const trimmed = text.trim();
-  const withoutFence = trimmed
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/, "")
-    .trim();
-
-  const parsed: unknown = JSON.parse(withoutFence);
-  if (!isRecord(parsed)) {
-    throw new Error("AI response was not a JSON object");
-  }
-
-  return parsed;
-}
-
-function readAiResponseText(response: unknown): string {
-  if (typeof response === "string") {
-    return response;
-  }
-
-  if (isRecord(response) && typeof response.response === "string") {
-    return response.response;
-  }
-
-  return JSON.stringify(response);
-}
 
 async function runStructuredAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
@@ -50,31 +21,32 @@ async function runStructuredAgent(
     throw new Error(`run_agent step "${step.key}" requires outputSchema for structured extraction`);
   }
 
-  const rowSummary = step.includeTriggerRow ? JSON.stringify(context.trigger.row, null, 2) : "{}";
+  const contextBlock = await buildAgentContextPrompt(context, step.context);
 
-  const prompt = `${step.prompt}
+  const prompt = contextBlock
+    ? `${step.prompt}
 
-Trigger entity: ${context.trigger.entity}
-Trigger row:
-${rowSummary}
+${contextBlock}`
+    : step.prompt;
 
-Respond with a single JSON object matching this shape:
-${JSON.stringify(outputSchema, null, 2)}`;
+  const adapter = createChatAdapter();
 
-  const response = await env.AI.run(DEFAULT_CHAT_MODEL, {
-    messages: [
-      {
-        role: "system",
-        content: "You extract structured data. Reply with valid JSON only, no markdown.",
+  try {
+    const result = await adapter.structuredOutput({
+      outputSchema: toStructuredOutputJsonSchema(outputSchema),
+      chatOptions: {
+        model: DEFAULT_CHAT_MODEL,
+        messages: [{ role: "user", content: prompt }],
+        systemPrompts: ["You extract structured data from trigger events."],
+        logger: resolveDebugOption(undefined),
       },
-      { role: "user", content: prompt },
-    ],
-  });
+    });
 
-  const text = readAiResponseText(response);
-  const parsed = extractJsonObject(text);
-
-  return parseAgentOutput(parsed, outputSchema);
+    return parseAgentOutput(result.data, outputSchema);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Workers AI structured output failed";
+    throw new Error(`run_agent step "${step.key}" failed: ${message}`, { cause: error });
+  }
 }
 
 async function runAgent(
