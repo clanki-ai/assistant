@@ -11,6 +11,10 @@ import ReasoningPanel from "#/components/ReasoningPanel.tsx";
 import ToolApprovalCard from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { chatOptions, type ChatMessage } from "#/lib/ai/chat-options.ts";
 import {
+  abandonChatPersistenceDraft,
+  setChatPersistenceStreaming,
+} from "#/lib/ai/chat-persistence.ts";
+import {
   getAssistantActivityPhase,
   getAssistantActivitySnapshot,
   shouldShowAssistantActivity,
@@ -235,6 +239,16 @@ export default function Chat() {
 
   const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear } =
     useChat(chatOptions);
+
+  useEffect(() => {
+    setChatPersistenceStreaming(status === "submitted" || status === "streaming");
+  }, [status]);
+
+  useEffect(() => {
+    return () => {
+      abandonChatPersistenceDraft();
+    };
+  }, []);
 
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
 
