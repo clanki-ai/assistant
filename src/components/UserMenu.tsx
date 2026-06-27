@@ -1,9 +1,10 @@
-import { LogOut } from "lucide-react";
+import { Bug, LogOut } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 
 import { ThemeMenuItems, useThemeMode } from "#/components/ThemeToggle.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { clearClientAuthHint } from "#/lib/hint-cookies.ts";
+import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +73,15 @@ export default function UserMenu({ user: routeUser }: UserMenuProps) {
         </div>
         <DropdownMenuSeparator />
         <ThemeMenuItems mode={mode} setMode={setMode} />
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => {
+            void openReportIssueDialog();
+          }}
+        >
+          <Bug aria-hidden />
+          Report issue
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
