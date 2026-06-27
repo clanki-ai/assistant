@@ -1,6 +1,11 @@
-import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
+import {
+  ClientCollectionRoute,
+  CollectionExploreStatus,
+  allCollectionsReady,
+} from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import {
   entitiesCollection,
@@ -27,6 +32,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+const entityListBackTo = { to: "/entities" as const, label: "Back to entities" };
+
 export const Route = createFileRoute("/_authenticated/entities/$entity/")({
   loader: async ({ params }) => {
     await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
@@ -36,21 +43,11 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/")({
 
 function EntityDetailRoute() {
   return (
-    <ClientOnly fallback={<EntityDetailFallback />}>
+    <ClientCollectionRoute
+      fallback={<CollectionExploreStatus backTo={entityListBackTo} message="Loading entity…" />}
+    >
       <EntityDetailPage />
-    </ClientOnly>
-  );
-}
-
-function EntityDetailFallback() {
-  return (
-    <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
-      <Card>
-        <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          Loading entity…
-        </CardContent>
-      </Card>
-    </ExploreShell>
+    </ClientCollectionRoute>
   );
 }
 
@@ -75,18 +72,11 @@ function EntityDetailPage() {
   );
 
   if (!entityPage) {
-    if (!entityReady) {
-      return <EntityDetailFallback />;
-    }
-
     return (
-      <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Entity not found.
-          </CardContent>
-        </Card>
-      </ExploreShell>
+      <CollectionExploreStatus
+        backTo={entityListBackTo}
+        message={entityReady ? "Entity not found." : "Loading entity…"}
+      />
     );
   }
 
@@ -100,10 +90,10 @@ function EntityDetailPage() {
     (column) => !column.name.endsWith("_id"),
   );
   const tableColumns = getEntityListColumns(entity.columns);
-  const isLoadingRows = !rowsReady || !linksReady;
+  const isLoadingRows = !allCollectionsReady(rowsReady, linksReady);
 
   return (
-    <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
+    <ExploreShell backTo={entityListBackTo}>
       <div className="space-y-6">
         <div className="space-y-2">
           <p className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">Entity</p>

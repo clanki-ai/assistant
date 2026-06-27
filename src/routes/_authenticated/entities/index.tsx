@@ -1,7 +1,12 @@
-import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowRight, Database } from "lucide-react";
 
+import {
+  allCollectionsReady,
+  ClientCollectionRoute,
+  CollectionExploreStatus,
+} from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import {
   entitiesCollection,
@@ -22,14 +27,6 @@ export const Route = createFileRoute("/_authenticated/entities/")({
   component: EntitiesIndexRoute,
 });
 
-function EntitiesIndexRoute() {
-  return (
-    <ClientOnly fallback={<EntitiesIndexFallback />}>
-      <EntitiesIndexPage />
-    </ClientOnly>
-  );
-}
-
 function EntitiesIndexHeader() {
   return (
     <div className="space-y-2">
@@ -41,18 +38,15 @@ function EntitiesIndexHeader() {
   );
 }
 
-function EntitiesIndexFallback() {
+function EntitiesIndexRoute() {
   return (
-    <ExploreShell>
-      <div className="space-y-5">
-        <EntitiesIndexHeader />
-        <Card>
-          <div className="px-5 py-8 text-center text-sm text-muted-foreground">
-            Loading entities…
-          </div>
-        </Card>
-      </div>
-    </ExploreShell>
+    <ClientCollectionRoute
+      fallback={
+        <CollectionExploreStatus header={<EntitiesIndexHeader />} message="Loading entities…" />
+      }
+    >
+      <EntitiesIndexPage />
+    </ClientCollectionRoute>
   );
 }
 
@@ -74,8 +68,8 @@ function EntitiesIndexPage() {
     }
   }
 
-  if (!entitiesReady || !linksReady) {
-    return <EntitiesIndexFallback />;
+  if (!allCollectionsReady(entitiesReady, linksReady)) {
+    return <CollectionExploreStatus header={<EntitiesIndexHeader />} message="Loading entities…" />;
   }
 
   return (
