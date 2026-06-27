@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess, runApiHandler } from "#/lib/api/response.ts";
 import { refreshIntegrationStatus, getIntegrationById } from "#/lib/integrations/integrations.ts";
@@ -26,10 +28,10 @@ export const Route = createFileRoute("/api/integrations/$id/refresh")({
               try {
                 await setupGmailWatch(id, userId);
               } catch (error) {
-                console.error(
-                  `Gmail watch setup failed during refresh for integration ${id}:`,
-                  error,
-                );
+                captureUnexpectedError(error, {
+                  source: "gmail_watch_setup_refresh",
+                  integrationId: id,
+                });
               }
             }
 
@@ -37,10 +39,10 @@ export const Route = createFileRoute("/api/integrations/$id/refresh")({
               try {
                 await syncIntegration(id, userId);
               } catch (error) {
-                console.error(
-                  `Gmail bootstrap sync failed during refresh for integration ${id}:`,
-                  error,
-                );
+                captureUnexpectedError(error, {
+                  source: "gmail_bootstrap_sync_refresh",
+                  integrationId: id,
+                });
               }
             }
           }

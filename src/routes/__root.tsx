@@ -6,6 +6,7 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 import { getDocumentThemeClass } from "#/lib/document-theme.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
 import NotFoundPage from "#/components/NotFoundPage.tsx";
+import SentryErrorBoundary from "#/components/SentryErrorBoundary.tsx";
 import appCss from "../styles.css?url";
 
 const SentryClient = lazy(() => import("#/components/SentryClient.tsx"));
@@ -51,10 +52,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="font-sans antialiased [overflow-wrap:anywhere]">
-        <Suspense fallback={null}>
-          <SentryClient />
-        </Suspense>
-        {children}
+        <SentryErrorBoundary>
+          <Suspense fallback={null}>
+            <SentryClient />
+          </Suspense>
+          {children}
+        </SentryErrorBoundary>
         <TanStackDevtools
           config={{
             position: "bottom-right",

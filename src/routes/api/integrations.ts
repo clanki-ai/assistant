@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+
 import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
 import {
   createIntegration,
@@ -30,7 +32,10 @@ export const Route = createFileRoute("/api/integrations")({
             try {
               await setupGmailWatch(integration.id, userId);
             } catch (error) {
-              console.error(`Gmail watch setup failed for integration ${integration.id}:`, error);
+              captureUnexpectedError(error, {
+                source: "gmail_watch_setup",
+                integrationId: integration.id,
+              });
             }
 
             await syncIntegration(integration.id, userId);

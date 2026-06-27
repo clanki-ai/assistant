@@ -1,4 +1,5 @@
 import { isAppError } from "#/lib/errors.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 export type OntologyToolError = {
   error: {
@@ -22,7 +23,7 @@ export async function runOntologyTool<T>(fn: () => Promise<T>): Promise<Ontology
       return { error: { code: error.code, message: error.message } };
     }
 
-    console.error(error);
+    captureUnexpectedError(error, { source: "ontology_tool" });
     return {
       error: {
         code: "internal_error",
