@@ -1,0 +1,33 @@
+name: D1 Migrations
+
+# Applies pending D1 migrations to production after merges to main.
+# Cloudflare Workers Builds deploys the Worker separately; keep its deploy
+# command in sync via `bun run deploy:workers` so migrations run before upload.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: d1-migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Apply remote D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun run db:migrate:remote

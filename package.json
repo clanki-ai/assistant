@@ -21,7 +21,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply primary --local",
     "db:migrate:remote": "wrangler d1 migrations apply primary --remote",
-    "deploy": "bun run build && wrangler deploy",
+    "deploy": "bun run db:migrate:remote && bun run build && wrangler deploy",
+    "deploy:workers": "bun run db:migrate:remote && wrangler versions upload",
     "knip": "knip"
   },
   "dependencies": {
