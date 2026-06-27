@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   clientTools,
   createChatClientOptions,
@@ -7,7 +8,7 @@ import {
 } from "@tanstack/ai-client";
 import type { ContentPart } from "@tanstack/ai/client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
@@ -33,16 +34,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Message, MessageContent } from "@/components/ui/message";
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from "@/components/ui/message-scroller";
 
 const CHAT_ID = "ontology";
+const SCROLL_END_THRESHOLD = 80;
 
 const chatOptions = createChatClientOptions({
   id: CHAT_ID,
@@ -105,6 +99,34 @@ function messageHasVisibleContent(message: UIMessage, context: MessageVisibility
 
     return false;
   });
+}
+
+function estimateMessageSize(message: UIMessage, context: MessageVisibilityContext) {
+  if (!messageHasVisibleContent(message, context)) {
+    return 0;
+  }
+
+  const imageCount = message.parts.filter((part) => part.type === "image").length;
+  let size = 72 + imageCount * 220;
+
+  if (message.role === "assistant") {
+    const snapshot = getAssistantActivitySnapshot(message);
+    if (
+      shouldShowAssistantActivity({
+        message,
+        snapshot,
+        isLiveTurn: isLiveAssistantTurn(message, context),
+        status: context.status,
+      })
+    ) {
+      size += 28 + snapshot.toolCalls.length * 16;
+      if (snapshot.hasThinking) {
+        size += 48;
+      }
+    }
+  }
+
+  return size;
 }
 
 type ChatMessageRowProps = {
@@ -251,9 +273,11 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const [pendingImages, setPendingImages] = useState<Array<PendingImageAttachment>>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [didInitialScroll, setDidInitialScroll] = useState(false);
   const [reasoningExpandedByMessageId, setReasoningExpandedByMessageId] = useState<
     Record<string, boolean>
   >({});
+  const parentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImagesRef = useRef(pendingImages);
   pendingImagesRef.current = pendingImages;
@@ -262,7 +286,37 @@ export default function Chat() {
     useChat(chatOptions);
 
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
-  const isBusy = status === "submitted" || status === "streaming";
+
+  const getMessageVisibilityContext = useCallback(
+    (index: number): MessageVisibilityContext => ({
+      index,
+      messageCount: messages.length,
+      status,
+    }),
+    [messages.length, status],
+  );
+
+  const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
+
+  const estimateSize = useCallback(
+    (index: number) => estimateMessageSize(messages[index], getMessageVisibilityContext(index)),
+    [getMessageVisibilityContext, messages],
+  );
+
+  const virtualizer = useVirtualizer({
+    count: messages.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize,
+    getItemKey,
+    anchorTo: "end",
+    followOnAppend: true,
+    scrollEndThreshold: SCROLL_END_THRESHOLD,
+    overscan: 6,
+    directDomUpdates: true,
+  });
+
+  const virtualItems = virtualizer.getVirtualItems();
+  const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
 
   useEffect(() => {
     return () => {
@@ -271,6 +325,13 @@ export default function Chat() {
       }
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (didInitialScroll || messages.length === 0) return;
+
+    virtualizer.scrollToEnd();
+    setDidInitialScroll(true);
+  }, [didInitialScroll, messages.length, virtualizer]);
 
   const removePendingImage = (id: string) => {
     setPendingImages((current) => {
@@ -363,64 +424,81 @@ export default function Chat() {
       <AppHeader />
 
       <div className="relative min-h-0 flex-1">
-        <MessageScrollerProvider autoScroll>
-          <MessageScroller className="h-full">
-            <MessageScrollerViewport>
-              <MessageScrollerContent
-                aria-busy={isBusy}
-                className="mx-auto max-w-2xl gap-4 px-4 py-6"
+        <div ref={parentRef} className="h-full overflow-y-auto">
+          <div className="mx-auto max-w-2xl px-4 py-6">
+            {messages.length === 0 ? (
+              <p className="m-0 text-center text-sm text-muted-foreground">
+                Ask about the schema, request new entities and links, or attach an image.
+              </p>
+            ) : (
+              <div
+                ref={virtualizer.containerRef}
+                className="relative w-full"
+                style={{ height: `${virtualizer.getTotalSize()}px` }}
               >
-                {messages.length === 0 ? (
-                  <p className="m-0 text-center text-sm text-muted-foreground">
-                    Ask about the schema, request new entities and links, or attach an image.
-                  </p>
-                ) : (
-                  messages.map((message, index) => {
-                    const visibilityContext: MessageVisibilityContext = {
-                      index,
-                      messageCount: messages.length,
-                      status,
-                    };
+                {virtualItems.map((virtualItem) => {
+                  const message = messages[virtualItem.index];
+                  const visibilityContext = getMessageVisibilityContext(virtualItem.index);
 
-                    if (!messageHasVisibleContent(message, visibilityContext)) {
-                      return null;
-                    }
-
-                    const isLiveTurn = isLiveAssistantTurn(message, visibilityContext);
-                    const defaultReasoningExpanded = false;
-
+                  if (!messageHasVisibleContent(message, visibilityContext)) {
                     return (
-                      <MessageScrollerItem
-                        key={message.id}
-                        messageId={message.id}
-                        scrollAnchor={message.role === "user"}
-                      >
-                        <ChatMessageRow
-                          message={message}
-                          status={status}
-                          isLiveTurn={isLiveTurn}
-                          reasoningExpanded={
-                            reasoningExpandedByMessageId[message.id] ?? defaultReasoningExpanded
-                          }
-                          onReasoningExpandedChange={(expanded) => {
-                            setReasoningExpandedByMessageId((current) => ({
-                              ...current,
-                              [message.id]: expanded,
-                            }));
-                          }}
-                          onToolApproval={(args) => {
-                            void addToolApprovalResponse(args);
-                          }}
-                        />
-                      </MessageScrollerItem>
+                      <div
+                        key={virtualItem.key}
+                        ref={virtualizer.measureElement}
+                        data-index={virtualItem.index}
+                        className="absolute top-0 left-0 w-full"
+                        aria-hidden
+                      />
                     );
-                  })
-                )}
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-            <MessageScrollerButton />
-          </MessageScroller>
-        </MessageScrollerProvider>
+                  }
+
+                  const isLiveTurn = isLiveAssistantTurn(message, visibilityContext);
+                  const defaultReasoningExpanded = false;
+
+                  return (
+                    <div
+                      key={virtualItem.key}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualItem.index}
+                      className="absolute top-0 left-0 w-full pb-4"
+                    >
+                      <ChatMessageRow
+                        message={message}
+                        status={status}
+                        isLiveTurn={isLiveTurn}
+                        reasoningExpanded={
+                          reasoningExpandedByMessageId[message.id] ?? defaultReasoningExpanded
+                        }
+                        onReasoningExpandedChange={(expanded) => {
+                          setReasoningExpandedByMessageId((current) => ({
+                            ...current,
+                            [message.id]: expanded,
+                          }));
+                        }}
+                        onToolApproval={(args) => {
+                          void addToolApprovalResponse(args);
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {!isAtEnd && messages.length > 0 ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-md"
+            onClick={() => virtualizer.scrollToEnd()}
+          >
+            <ArrowDown className="size-4" aria-hidden />
+            Latest
+          </Button>
+        ) : null}
       </div>
 
       {error ? (

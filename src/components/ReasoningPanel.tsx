@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LoaderCircle } from "lucide-react";
 
 import ThinkingIndicator from "#/components/ThinkingIndicator.tsx";
 import {
@@ -7,7 +7,7 @@ import {
   type AssistantActivityPhase,
   type AssistantActivitySnapshot,
 } from "#/lib/ai/chat-reasoning.ts";
-import { Marker, MarkerContent } from "@/components/ui/marker";
+import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
 import { cn } from "@/lib/utils";
 
 type ReasoningPanelProps = {
@@ -27,14 +27,14 @@ export default function ReasoningPanel({
 }: ReasoningPanelProps) {
   const statusLabel = getReasoningStatusLabel(phase);
   const showThinkingAnimation = phase === "thinking" && !snapshot.hasThinking;
+  const hasLiveStatus = showThinkingAnimation || phase === "planning";
 
   return (
-    <Marker
-      role={showThinkingAnimation ? "status" : undefined}
+    <section
       className={cn("w-full max-w-[90%] text-xs leading-relaxed text-muted-foreground", className)}
       aria-label="Assistant reasoning"
     >
-      <div className="flex w-full items-start gap-1">
+      <div className="flex items-start gap-1">
         <button
           type="button"
           className="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground/70 transition-colors hover:text-muted-foreground"
@@ -55,11 +55,9 @@ export default function ReasoningPanel({
                 {snapshot.thinkingContent}
               </pre>
             ) : showThinkingAnimation ? (
-              <MarkerContent>
-                <ThinkingIndicator className="m-0 text-xs" />
-              </MarkerContent>
+              <ThinkingStatusMarker />
             ) : (
-              <MarkerContent>{statusLabel}</MarkerContent>
+              <StatusMarker label={statusLabel} live={hasLiveStatus} />
             )}
 
             {snapshot.hasToolActivity ? <ToolActivityList snapshot={snapshot} /> : null}
@@ -72,15 +70,33 @@ export default function ReasoningPanel({
             onClick={() => onExpandedChange(true)}
           >
             {showThinkingAnimation ? (
-              <MarkerContent>
-                <ThinkingIndicator className="m-0 text-xs" />
-              </MarkerContent>
+              <ThinkingStatusMarker />
+            ) : snapshot.hasToolActivity && !snapshot.hasThinking ? (
+              <ToolActivitySummary snapshot={snapshot} phase={phase} />
             ) : (
-              <MarkerContent>{statusLabel}</MarkerContent>
+              <StatusMarker label={statusLabel} live={hasLiveStatus} />
             )}
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+function ThinkingStatusMarker() {
+  return (
+    <Marker role="status">
+      <MarkerContent>
+        <ThinkingIndicator className="m-0 text-xs" />
+      </MarkerContent>
+    </Marker>
+  );
+}
+
+function StatusMarker({ label, live }: { label: string; live: boolean }) {
+  return (
+    <Marker role={live ? "status" : undefined}>
+      <MarkerContent>{label}</MarkerContent>
     </Marker>
   );
 }
@@ -95,24 +111,55 @@ function ToolActivityList({ snapshot }: ToolActivityListProps) {
   }
 
   return (
-    <ul className="m-0 list-none space-y-1 p-0">
-      {snapshot.toolCalls.map((toolCall) => {
-        const isActive = toolCall.state !== "complete";
+    <div className="space-y-1">
+      {snapshot.toolCalls.map((toolCall) => (
+        <ToolCallMarker key={toolCall.id} toolCall={toolCall} />
+      ))}
+    </div>
+  );
+}
 
-        return (
-          <li key={toolCall.id} className="flex items-center gap-2">
-            <span
-              className={cn(
-                "size-1 shrink-0 rounded-full",
-                isActive ? "animate-pulse bg-muted-foreground/80" : "bg-muted-foreground/40",
-              )}
-              aria-hidden
-            />
-            <span className="min-w-0 truncate">{formatToolLabel(toolCall.name)}</span>
-            {isActive ? <span className="shrink-0 text-muted-foreground/80">· running</span> : null}
-          </li>
-        );
-      })}
-    </ul>
+type ToolCallMarkerProps = {
+  toolCall: AssistantActivitySnapshot["toolCalls"][number];
+};
+
+function ToolCallMarker({ toolCall }: ToolCallMarkerProps) {
+  const isActive = toolCall.state !== "complete";
+
+  return (
+    <Marker role={isActive ? "status" : undefined}>
+      <MarkerIcon>
+        {isActive ? (
+          <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" aria-hidden />
+        ) : (
+          <span className="size-1.5 rounded-full bg-muted-foreground/40" aria-hidden />
+        )}
+      </MarkerIcon>
+      <MarkerContent>
+        <span className="min-w-0 truncate">{formatToolLabel(toolCall.name)}</span>
+        {isActive ? <span className="text-muted-foreground/80"> · running</span> : null}
+      </MarkerContent>
+    </Marker>
+  );
+}
+
+type ToolActivitySummaryProps = {
+  snapshot: AssistantActivitySnapshot;
+  phase: AssistantActivityPhase;
+};
+
+function ToolActivitySummary({ snapshot, phase }: ToolActivitySummaryProps) {
+  const toolCall = snapshot.activeToolCalls[0] ?? snapshot.toolCalls[0];
+  const label = `${getReasoningStatusLabel(phase)} · ${formatToolLabel(toolCall.name)}`;
+
+  return (
+    <Marker role={phase === "planning" ? "status" : undefined}>
+      {phase === "planning" ? (
+        <MarkerIcon>
+          <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" aria-hidden />
+        </MarkerIcon>
+      ) : null}
+      <MarkerContent>{label}</MarkerContent>
+    </Marker>
   );
 }
