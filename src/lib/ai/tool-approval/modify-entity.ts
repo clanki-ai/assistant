@@ -9,11 +9,14 @@ export function modifyEntityApprovalDetailsFromInput(
   return {
     kind: "modify_entity",
     name: input.name,
-    addColumns: input.addColumns.map((column) => ({
+    description: input.description,
+    addColumns: (input.addColumns ?? []).map((column) => ({
       name: column.name,
       type: column.type,
       required: column.required ?? false,
+      description: column.description,
     })),
+    setColumnDescriptions: input.setColumnDescriptions ?? [],
   };
 }
 
@@ -29,9 +32,13 @@ export function parseModifyEntityApprovalDetails(
 }
 
 export function getModifyEntityApprovalTitle(details: ModifyEntityApprovalDetails) {
-  return `Add columns to “${details.name}”?`;
+  if (details.addColumns.length > 0) {
+    return `Add columns to “${details.name}”?`;
+  }
+
+  return `Update “${details.name}”?`;
 }
 
 export function getModifyEntityApprovalDescription() {
-  return "Adds new columns to an existing entity table.";
+  return "Updates an existing entity's columns and documentation.";
 }

@@ -1,4 +1,4 @@
-import type { EntityColumn } from "#/lib/ontology/types.ts";
+import type { ColumnDescription, EntityColumn } from "#/lib/ontology/types.ts";
 
 import type {
   CreateAutomationToolInput,
@@ -9,13 +9,16 @@ import type {
 export type CreateEntityApprovalDetails = {
   kind: "create_entity";
   name: string;
+  description?: string;
   columns: Array<EntityColumn>;
 };
 
 export type ModifyEntityApprovalDetails = {
   kind: "modify_entity";
   name: string;
+  description?: string | null;
   addColumns: Array<EntityColumn>;
+  setColumnDescriptions: Array<ColumnDescription>;
 };
 
 export type CreateLinkApprovalDetails = {

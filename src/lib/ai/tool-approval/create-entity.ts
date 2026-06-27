@@ -9,10 +9,12 @@ export function createEntityApprovalDetailsFromInput(
   return {
     kind: "create_entity",
     name: input.name,
+    description: input.description,
     columns: (input.columns ?? []).map((column) => ({
       name: column.name,
       type: column.type,
       required: column.required ?? false,
+      description: column.description,
     })),
   };
 }

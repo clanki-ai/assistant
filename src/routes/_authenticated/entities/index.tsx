@@ -59,6 +59,12 @@ function EntitiesIndexPage() {
                       <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     </div>
 
+                    {entity.description ? (
+                      <p className="m-0 mt-1.5 text-sm text-muted-foreground">
+                        {entity.description}
+                      </p>
+                    ) : null}
+
                     {userColumns.length > 0 ? (
                       <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0">
                         {userColumns.map((column) => (

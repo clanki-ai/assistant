@@ -7,12 +7,31 @@ import { user } from "./auth-schema.ts";
 export const ontologyEntities = sqliteTable("ontology_entities", {
   id: int().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
+  description: text(),
   managedBy: text("managed_by"),
   contractVersion: int("contract_version"),
   createdAt: int("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+export const ontologyEntityColumns = sqliteTable(
+  "ontology_entity_columns",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    entityId: int("entity_id")
+      .notNull()
+      .references(() => ontologyEntities.id, { onDelete: "cascade" }),
+    columnName: text("column_name").notNull(),
+    description: text(),
+    createdAt: int("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("ontology_entity_columns_entity_column").on(table.entityId, table.columnName),
+  ],
+);
 
 export const ontologyLinks = sqliteTable(
   "ontology_links",

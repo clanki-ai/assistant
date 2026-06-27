@@ -35,14 +35,14 @@ import {
 export const listEntitiesDef = toolDefinition({
   name: "list_entities",
   description:
-    "List all ontology entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
+    "List all ontology entities (dynamic SQLite tables) registered in the schema, including each entity's description and its column definitions (with column descriptions when set).",
   outputSchema: listEntitiesOutputSchema,
 });
 
 export const createEntityDef = toolDefinition({
   name: "create_entity",
   description:
-    "Create a new ontology entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
+    "Create a new ontology entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean. Provide an optional entity-level `description` and an optional `description` on each column to document what the entity and its fields are for.",
   inputSchema: createEntitySchema,
   outputSchema: createEntityOutputSchema,
   needsApproval: true,
@@ -51,7 +51,7 @@ export const createEntityDef = toolDefinition({
 export const updateEntityDef = toolDefinition({
   name: "modify_entity",
   description:
-    "Add columns to an existing ontology entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
+    "Modify an existing ontology entity. Supports adding optional columns (`addColumns`, each may include a `description`), setting or clearing the entity `description` (pass null to clear), and documenting existing columns via `setColumnDescriptions` (each entry has `name` and `description`, where null clears it). Renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
   inputSchema: updateEntitySchema,
   outputSchema: updateEntityOutputSchema,
   needsApproval: true,

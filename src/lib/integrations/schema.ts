@@ -4,11 +4,25 @@ import { getDb } from "#/db/index.ts";
 
 import type { IntegrationContract } from "./contracts/types.ts";
 import { AppError } from "#/lib/errors.ts";
-import { createEntity, getEntityByName, markEntityManagedBy } from "#/lib/ontology/entities.ts";
+import {
+  createEntity,
+  getEntityByName,
+  markEntityManagedBy,
+  setEntityMetadata,
+} from "#/lib/ontology/entities.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { getEntityColumns } from "#/lib/ontology/introspect.ts";
 import { buildAddColumnSql } from "#/lib/ontology/ddl.ts";
+import type { ColumnDescription } from "#/lib/ontology/types.ts";
 import { findMissingContractColumns } from "./schema-validation.ts";
+
+function contractColumnDescriptions(
+  entity: IntegrationContract["entities"][number],
+): ColumnDescription[] {
+  return entity.columns
+    .filter((column) => column.description !== undefined)
+    .map((column) => ({ name: column.name, description: column.description ?? null }));
+}
 
 async function ensureContractEntity(
   contract: IntegrationContract,
@@ -18,7 +32,7 @@ async function ensureContractEntity(
 
   if (!existing) {
     await createEntity(
-      { name: entity.name, columns: entity.columns },
+      { name: entity.name, description: entity.description, columns: entity.columns },
       { managedBy: contract.type, contractVersion: contract.version },
     );
     return;
@@ -43,6 +57,11 @@ async function ensureContractEntity(
     const [first, ...rest] = statements;
     await db.batch([first, ...rest]);
   }
+
+  await setEntityMetadata(entity.name, {
+    description: entity.description ?? null,
+    columns: contractColumnDescriptions(entity),
+  });
 
   if (!existing.managedBy) {
     await markEntityManagedBy(entity.name, contract.type, contract.version);

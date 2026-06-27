@@ -9,6 +9,7 @@ export type IntegrationLinkRule = {
 
 export type IntegrationContractEntity = {
   name: string;
+  description?: string;
   columns: EntityColumn[];
 };
 

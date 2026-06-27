@@ -15,10 +15,19 @@ export { identifierSchema };
 
 export const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
 
+export const DESCRIPTION_MAX_LENGTH = 500;
+
+export const descriptionSchema = z
+  .string()
+  .trim()
+  .min(1, "Description cannot be empty")
+  .max(DESCRIPTION_MAX_LENGTH, `Description must be ${DESCRIPTION_MAX_LENGTH} characters or fewer`);
+
 export const entityColumnSchema = z.object({
   name: identifierSchema,
   type: columnTypeSchema,
   required: z.boolean().optional().default(false),
+  description: descriptionSchema.optional(),
 });
 
 export const createEntitySchema = z.object({
@@ -26,15 +35,30 @@ export const createEntitySchema = z.object({
     (name) => !isIntegrationReservedEntityName(name),
     "Entity name is reserved for integrations",
   ),
+  description: descriptionSchema.optional(),
   columns: z.array(entityColumnSchema).default([]),
+});
+
+export const columnDescriptionSchema = z.object({
+  name: identifierSchema,
+  description: descriptionSchema.nullable(),
 });
 
 export const updateEntitySchema = z
   .object({
     name: identifierSchema,
-    addColumns: z.array(entityColumnSchema).min(1, "At least one column is required"),
+    description: descriptionSchema.nullish(),
+    addColumns: z.array(entityColumnSchema).optional(),
+    setColumnDescriptions: z.array(columnDescriptionSchema).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (input) =>
+      input.description !== undefined ||
+      (input.addColumns !== undefined && input.addColumns.length > 0) ||
+      (input.setColumnDescriptions !== undefined && input.setColumnDescriptions.length > 0),
+    "Provide a description, columns to add, or column descriptions to update",
+  );
 
 export const createLinkSchema = z.object({
   source: identifierSchema,
@@ -101,6 +125,7 @@ export const listRowsQuerySchema = z.object({
 
 export type ColumnType = z.infer<typeof columnTypeSchema>;
 export type EntityColumn = z.infer<typeof entityColumnSchema>;
+export type ColumnDescription = z.infer<typeof columnDescriptionSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;

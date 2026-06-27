@@ -14,11 +14,13 @@ export const entityColumnSchema = z.object({
   name: z.string(),
   type: columnTypeSchema,
   required: z.boolean(),
+  description: z.string().nullish(),
 });
 
 export const entitySchema = z.object({
   id: z.number(),
   name: z.string(),
+  description: z.string().nullable(),
   createdAt: z.string(),
   columns: z.array(entityColumnSchema),
 });

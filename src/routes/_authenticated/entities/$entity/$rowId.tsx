@@ -42,9 +42,16 @@ function EntityRowPage() {
                 <div key={column.name}>
                   {index > 0 ? <Separator /> : null}
                   <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <ColumnTypeIcon type={column.type} />
-                      <p className="m-0 text-sm font-medium">{column.name}</p>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <ColumnTypeIcon type={column.type} />
+                        <p className="m-0 text-sm font-medium">{column.name}</p>
+                      </div>
+                      {column.description ? (
+                        <p className="m-0 pl-[1.625rem] text-xs text-muted-foreground">
+                          {column.description}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">

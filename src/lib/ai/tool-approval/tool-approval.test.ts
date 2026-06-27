@@ -104,6 +104,23 @@ describe("parseToolApprovalDetails", () => {
       kind: "modify_entity",
       name: "project",
       addColumns: [{ name: "status", type: "text", required: false }],
+      setColumnDescriptions: [],
+    });
+  });
+
+  it("parses modify_entity input with descriptions", () => {
+    const details = parseToolApprovalDetails("modify_entity", {
+      name: "project",
+      description: "Tracks delivery projects",
+      setColumnDescriptions: [{ name: "status", description: "Current lifecycle status" }],
+    });
+
+    expect(details).toEqual({
+      kind: "modify_entity",
+      name: "project",
+      description: "Tracks delivery projects",
+      addColumns: [],
+      setColumnDescriptions: [{ name: "status", description: "Current lifecycle status" }],
     });
   });
 
