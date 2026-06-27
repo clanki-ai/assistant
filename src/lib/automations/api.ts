@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
 
+import { loadAutomations } from "./explore.functions.ts";
 import {
   automationRecordSchema,
   updateAutomationSchema,
@@ -21,7 +22,7 @@ export function automationsQueryOptions() {
 }
 
 export function fetchAutomations() {
-  return apiRequest("/api/automations", z.array(automationRecordSchema));
+  return loadAutomations().then((records) => z.array(automationRecordSchema).parse(records));
 }
 
 export function patchAutomation(id: number, input: UpdateAutomationInput) {
