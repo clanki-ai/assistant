@@ -1,5 +1,6 @@
 import { toolDefinition } from "@tanstack/ai";
 
+import { createAutomationSchema } from "#/lib/automations/types.ts";
 import {
   createEntitySchema,
   createLinkSchema,
@@ -11,6 +12,7 @@ import {
 } from "#/lib/ontology/types.ts";
 
 import {
+  createAutomationOutputSchema,
   createEntityOutputSchema,
   createLinkOutputSchema,
   deleteRowOutputSchema,
@@ -94,6 +96,23 @@ export const deleteRowDef = toolDefinition({
   outputSchema: deleteRowOutputSchema,
 });
 
+export const createAutomationDef = toolDefinition({
+  name: "create_automation",
+  description: `Create an event-driven automation that runs when ontology rows change.
+
+Trigger types: row.created, row.updated, row.deleted on a specific entity. Optional filter.all clauses use field/op/value (eq, neq, contains, starts_with, ends_with, gt, gte, lt, lte, is_null, is_not_null).
+
+Step types (each needs a unique lowercase key):
+- run_agent — LLM step with prompt; requires outputSchema and/or tools. Use includeTriggerRow to pass the triggering row.
+- insert_row / update_row / upsert_row — write to user-managed entities only (not email or person). Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
+- webhook — POST/PUT/PATCH to a URL.
+
+Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...] }.`,
+  inputSchema: createAutomationSchema,
+  outputSchema: createAutomationOutputSchema,
+  needsApproval: true,
+});
+
 export const ontologyToolDefinitions = [
   listEntitiesDef,
   createEntityDef,
@@ -104,4 +123,5 @@ export const ontologyToolDefinitions = [
   listRowsDef,
   updateRowDef,
   deleteRowDef,
+  createAutomationDef,
 ] as const;

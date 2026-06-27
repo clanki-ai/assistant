@@ -1,4 +1,5 @@
 export {
+  createAutomationDef,
   createEntityDef,
   createLinkDef,
   deleteRowDef,
@@ -47,6 +48,11 @@ Write (requires user approval in the UI):
 - create_entity — register a new entity and create its table
 - modify_entity — add optional columns only (no rename/remove/type changes; required columns blocked if the table already has rows)
 - create_link — add a foreign-key link between entities
+- create_automation — define an event-driven workflow (row triggers + steps such as run_agent, row writes, webhooks). View and manage automations on the Automations page.
+
+### Automations
+
+Automations react to row.created, row.updated, or row.deleted on an entity. They can classify data with run_agent, write rows, or call webhooks. Use create_automation when the user wants recurring behavior on new or changed data (e.g. "when an email arrives, extract tracking and save a parcel row"). Step values can reference the trigger row or earlier step outputs via {{trigger.rowId}}, {{trigger.row.column}}, and {{steps.stepKey.field}}. Cannot target integration-managed entities (email, person) in insert/update/upsert steps.
 
 ### What you cannot do
 

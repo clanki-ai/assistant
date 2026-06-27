@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { automationDefinitionSchema } from "#/lib/automations/types.ts";
 import { columnTypeSchema } from "#/lib/ontology/types.ts";
 
 export const toolErrorBodySchema = z.object({
@@ -57,3 +58,16 @@ export const listRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
 export const updateRowOutputSchema = apiDataResponseSchema(rowSchema);
 
 export const deleteRowOutputSchema = apiDataResponseSchema(rowSchema);
+
+export const automationSchema = z.object({
+  id: z.number(),
+  userId: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  enabled: z.boolean(),
+  definition: automationDefinitionSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const createAutomationOutputSchema = apiDataResponseSchema(automationSchema);
