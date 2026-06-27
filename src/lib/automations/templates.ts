@@ -2,7 +2,17 @@ import type { RowValues } from "#/lib/ontology/types.ts";
 
 import type { RunContext } from "./types.ts";
 
-const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
+export const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
+
+export function extractTemplatePaths(value: string): string[] {
+  const paths: string[] = [];
+
+  for (const match of value.matchAll(TEMPLATE_PATTERN)) {
+    paths.push(match[1].trim());
+  }
+
+  return paths;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

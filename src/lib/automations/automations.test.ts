@@ -167,6 +167,39 @@ describe("resolveRowValues", () => {
 });
 
 describe("validateAutomationDefinition", () => {
+  const classifyStep = {
+    key: "classify",
+    type: "run_agent" as const,
+    prompt: "Classify this email",
+    context: [
+      {
+        source: "path" as const,
+        path: "trigger.row",
+        fields: ["subject", "sender_email", "body_text"],
+      },
+    ],
+    outputSchema: {
+      is_parcel: { type: "boolean" },
+      tracking_code: { type: "string" },
+    },
+  };
+
+  const validDefinition = {
+    version: 1 as const,
+    trigger: { type: "row.created" as const, entity: "email" },
+    steps: [
+      classifyStep,
+      {
+        key: "sync_parcel",
+        type: "upsert_row" as const,
+        entity: "parcel",
+        when: { path: "steps.classify.is_parcel", op: "truthy" as const },
+        matchOn: { tracking_code: "{{steps.classify.tracking_code}}" },
+        values: { delivery_status: "in_transit" },
+      },
+    ],
+  };
+
   it("rejects reserved entity targets", () => {
     expect(() =>
       validateAutomationDefinition({
@@ -182,6 +215,130 @@ describe("validateAutomationDefinition", () => {
         ],
       }),
     ).toThrow(/reserved/i);
+  });
+
+  it("accepts valid step and trigger references", () => {
+    expect(() => validateAutomationDefinition(validDefinition)).not.toThrow();
+  });
+
+  it("rejects unknown step keys", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        ...validDefinition,
+        steps: [
+          classifyStep,
+          {
+            key: "sync_parcel",
+            type: "upsert_row",
+            entity: "parcel",
+            matchOn: { tracking_code: "{{steps.missing.tracking_code}}" },
+            values: { delivery_status: "in_transit" },
+          },
+        ],
+      }),
+    ).toThrow(/Unknown step key "missing"/);
+  });
+
+  it("rejects forward references to later steps", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        ...validDefinition,
+        steps: [
+          {
+            key: "sync_parcel",
+            type: "upsert_row",
+            entity: "parcel",
+            matchOn: { tracking_code: "{{steps.classify.tracking_code}}" },
+            values: { delivery_status: "in_transit" },
+          },
+          classifyStep,
+        ],
+      }),
+    ).toThrow(/referenced before it runs/);
+  });
+
+  it("rejects unknown run_agent output fields", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        ...validDefinition,
+        steps: [
+          classifyStep,
+          {
+            key: "sync_parcel",
+            type: "upsert_row",
+            entity: "parcel",
+            matchOn: { tracking_code: "{{steps.classify.unknown_field}}" },
+            values: { delivery_status: "in_transit" },
+          },
+        ],
+      }),
+    ).toThrow(/Unknown output field "unknown_field"/);
+  });
+
+  it("rejects invalid trigger paths", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        ...validDefinition,
+        steps: [
+          classifyStep,
+          {
+            key: "sync_parcel",
+            type: "insert_row",
+            entity: "parcel",
+            values: { source_email_id: "{{trigger.missing}}" },
+          },
+        ],
+      }),
+    ).toThrow(/Unknown trigger field "missing"/);
+  });
+
+  it("accepts row mutation row.id references from prior steps", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        version: 1,
+        trigger: { type: "row.created", entity: "email" },
+        steps: [
+          classifyStep,
+          {
+            key: "create_parcel",
+            type: "insert_row",
+            entity: "parcel",
+            values: { tracking_code: "{{steps.classify.tracking_code}}" },
+          },
+          {
+            key: "link_parcel",
+            type: "update_row",
+            entity: "parcel",
+            rowId: "{{steps.create_parcel.row.id}}",
+            values: { delivery_status: "linked" },
+          },
+        ],
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects invalid row mutation meta fields", () => {
+    expect(() =>
+      validateAutomationDefinition({
+        version: 1,
+        trigger: { type: "row.created", entity: "email" },
+        steps: [
+          {
+            key: "create_parcel",
+            type: "insert_row",
+            entity: "parcel",
+            values: { tracking_code: "1Z999" },
+          },
+          {
+            key: "link_parcel",
+            type: "update_row",
+            entity: "parcel",
+            rowId: "{{steps.create_parcel.updated}}",
+            values: { delivery_status: "linked" },
+          },
+        ],
+      }),
+    ).toThrow(/Unknown output field "updated"/);
   });
 });
 

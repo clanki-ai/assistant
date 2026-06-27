@@ -1,6 +1,7 @@
 import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
 
 import { AutomationError } from "./errors.ts";
+import { validateAutomationReferences } from "./reference-validation.ts";
 import type { AutomationDefinition, AutomationStep } from "./types.ts";
 
 function collectActionEntities(steps: AutomationStep[]): string[] {
@@ -34,4 +35,6 @@ export function validateAutomationDefinition(definition: AutomationDefinition): 
       );
     }
   }
+
+  validateAutomationReferences(definition);
 }
