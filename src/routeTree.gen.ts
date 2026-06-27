@@ -33,6 +33,7 @@ import { Route as ApiIntegrationsIdRefreshRouteImport } from './routes/api/integ
 import { Route as ApiEntitiesEntityRowsRouteImport } from './routes/api/entities/$entity/rows'
 import { Route as ApiAutomationsIdRunsRouteImport } from './routes/api/automations/$id/runs'
 import { Route as AuthenticatedEntitiesEntityRowIdRouteImport } from './routes/_authenticated/entities/$entity/$rowId'
+import { Route as AuthenticatedAutomationsIdRunsRouteImport } from './routes/_authenticated/automations/$id/runs'
 import { Route as ApiEntitiesEntityRowsRowIdRouteImport } from './routes/api/entities/$entity/rows/$rowId'
 
 const LoginRoute = LoginRouteImport.update({
@@ -162,6 +163,12 @@ const AuthenticatedEntitiesEntityRowIdRoute =
     path: '/entities/$entity/$rowId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAutomationsIdRunsRoute =
+  AuthenticatedAutomationsIdRunsRouteImport.update({
+    id: '/automations/$id/runs',
+    path: '/automations/$id/runs',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const ApiEntitiesEntityRowsRowIdRoute =
   ApiEntitiesEntityRowsRowIdRouteImport.update({
     id: '/$rowId',
@@ -184,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/integrations/': typeof AuthenticatedIntegrationsIndexRoute
+  '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
@@ -210,6 +218,7 @@ export interface FileRoutesByTo {
   '/automations': typeof AuthenticatedAutomationsIndexRoute
   '/entities': typeof AuthenticatedEntitiesIndexRoute
   '/integrations': typeof AuthenticatedIntegrationsIndexRoute
+  '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
@@ -238,6 +247,7 @@ export interface FileRoutesById {
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/_authenticated/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/_authenticated/integrations/': typeof AuthenticatedIntegrationsIndexRoute
+  '/_authenticated/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/_authenticated/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
   '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/automations/'
     | '/entities/'
     | '/integrations/'
+    | '/automations/$id/runs'
     | '/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
     | '/api/entities/$entity/rows'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/automations'
     | '/entities'
     | '/integrations'
+    | '/automations/$id/runs'
     | '/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
     | '/api/entities/$entity/rows'
@@ -319,6 +331,7 @@ export interface FileRouteTypes {
     | '/_authenticated/automations/'
     | '/_authenticated/entities/'
     | '/_authenticated/integrations/'
+    | '/_authenticated/automations/$id/runs'
     | '/_authenticated/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
     | '/api/entities/$entity/rows'
@@ -512,6 +525,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEntitiesEntityRowIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/automations/$id/runs': {
+      id: '/_authenticated/automations/$id/runs'
+      path: '/automations/$id/runs'
+      fullPath: '/automations/$id/runs'
+      preLoaderRoute: typeof AuthenticatedAutomationsIdRunsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/api/entities/$entity/rows/$rowId': {
       id: '/api/entities/$entity/rows/$rowId'
       path: '/$rowId'
@@ -527,6 +547,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAutomationsIndexRoute: typeof AuthenticatedAutomationsIndexRoute
   AuthenticatedEntitiesIndexRoute: typeof AuthenticatedEntitiesIndexRoute
   AuthenticatedIntegrationsIndexRoute: typeof AuthenticatedIntegrationsIndexRoute
+  AuthenticatedAutomationsIdRunsRoute: typeof AuthenticatedAutomationsIdRunsRoute
   AuthenticatedEntitiesEntityRowIdRoute: typeof AuthenticatedEntitiesEntityRowIdRoute
   AuthenticatedAutomationsIdIndexRoute: typeof AuthenticatedAutomationsIdIndexRoute
   AuthenticatedEntitiesEntityIndexRoute: typeof AuthenticatedEntitiesEntityIndexRoute
@@ -537,6 +558,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAutomationsIndexRoute: AuthenticatedAutomationsIndexRoute,
   AuthenticatedEntitiesIndexRoute: AuthenticatedEntitiesIndexRoute,
   AuthenticatedIntegrationsIndexRoute: AuthenticatedIntegrationsIndexRoute,
+  AuthenticatedAutomationsIdRunsRoute: AuthenticatedAutomationsIdRunsRoute,
   AuthenticatedEntitiesEntityRowIdRoute: AuthenticatedEntitiesEntityRowIdRoute,
   AuthenticatedAutomationsIdIndexRoute: AuthenticatedAutomationsIdIndexRoute,
   AuthenticatedEntitiesEntityIndexRoute: AuthenticatedEntitiesEntityIndexRoute,

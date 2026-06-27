@@ -51,13 +51,11 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
             <Icon className="size-4" />
           </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <h3 className={cn("m-0 text-sm font-semibold", visual.accentClassName)}>
-                <StepSummary step={step} />
-              </h3>
-              <span className="font-mono text-xs text-muted-foreground">{step.key}</span>
-            </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h3 className={cn("m-0 text-sm font-semibold", visual.accentClassName)}>
+              <StepSummary step={step} />
+            </h3>
+            <p className="m-0 font-mono text-xs text-muted-foreground">{step.key}</p>
           </div>
         </div>
 
