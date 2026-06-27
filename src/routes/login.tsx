@@ -1,9 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
+import DevSignInButton from "#/components/DevSignInButton.tsx";
 import GoogleSignInButton from "#/components/GoogleSignInButton.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
 import { isAllowedPostLoginRedirect } from "#/lib/auth-config.ts";
-import { resolveLoginGuard } from "#/lib/auth.functions.ts";
+import { getDevSignInAvailability, resolveLoginGuard } from "#/lib/auth.functions.ts";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 type LoginSearch = {
@@ -29,11 +31,19 @@ export const Route = createFileRoute("/login")({
       throw redirect({ to: guard.to });
     }
   },
+  loader: async () => {
+    if (!import.meta.env.DEV) {
+      return { available: false, hint: undefined };
+    }
+
+    return getDevSignInAvailability();
+  },
   component: LoginPage,
 });
 
 function LoginPage() {
   const { redirect: redirectTo } = Route.useSearch();
+  const { available: devSignInAvailable, hint: devSignInHint } = Route.useLoaderData();
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -52,8 +62,14 @@ function LoginPage() {
               Continue with Google to access chat and your entity explorer.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <GoogleSignInButton redirectTo={redirectTo} />
+            {devSignInAvailable ? <DevSignInButton redirectTo={redirectTo} /> : null}
+            {devSignInHint ? (
+              <Alert>
+                <AlertDescription>{devSignInHint}</AlertDescription>
+              </Alert>
+            ) : null}
           </CardContent>
         </Card>
       </main>

@@ -5,7 +5,14 @@ import { env } from "cloudflare:workers";
 
 import * as authSchema from "#/db/auth-schema.ts";
 import { getDb } from "#/db/index.ts";
-import { LOCAL_AUTH_URL, PRODUCTION_AUTH_URL, getAuthBaseUrlFromEnv } from "#/lib/auth-config.ts";
+import {
+  CROSS_SUBDOMAIN_COOKIE_DOMAIN,
+  LOCAL_AUTH_URL,
+  PRODUCTION_AUTH_URL,
+  getAuthBaseUrlFromEnv,
+  shouldEnableCrossSubdomainCookies,
+} from "#/lib/auth-config.ts";
+import { isDevAuthEnabled } from "#/lib/dev-auth.ts";
 
 type AuthBindings = {
   BETTER_AUTH_SECRET?: string;
@@ -40,6 +47,9 @@ export function getAuth() {
       provider: "sqlite",
       schema: authSchema,
     }),
+    // Local-only password sign-in so contributors can log in without Google
+    // OAuth credentials. Stripped from production builds via isDevAuthEnabled().
+    ...(isDevAuthEnabled() ? { emailAndPassword: { enabled: true } } : {}),
     socialProviders: {
       google: {
         clientId: config.googleClientId,
@@ -48,12 +58,19 @@ export function getAuth() {
         accessType: "offline",
       },
     },
-    advanced: {
-      crossSubDomainCookies: {
-        enabled: true,
-        domain: "ruud-andriessen.workers.dev",
-      },
-    },
+    // Cross-subdomain cookies are required for preview hosts but break on
+    // localhost (the Domain attribute is rejected), so only enable them when the
+    // auth base URL is an actual workers.dev host.
+    ...(shouldEnableCrossSubdomainCookies(config.baseURL)
+      ? {
+          advanced: {
+            crossSubDomainCookies: {
+              enabled: true,
+              domain: CROSS_SUBDOMAIN_COOKIE_DOMAIN,
+            },
+          },
+        }
+      : {}),
     plugins: [tanstackStartCookies()],
   });
 }

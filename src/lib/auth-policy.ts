@@ -8,6 +8,9 @@ export const PUBLIC_SERVER_FN_NAMES = new Set([
   "getSession",
   "resolveLoginGuard",
   "resolveAuthenticatedGuard",
+  // Dev-only; handlers are stripped from production builds.
+  "ensureDevUser",
+  "getDevSignInAvailability",
 ]);
 
 export function isProtectedApiPath(pathname: string): boolean {

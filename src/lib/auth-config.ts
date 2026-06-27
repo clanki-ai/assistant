@@ -30,6 +30,23 @@ export function isPreviewHostname(hostname: string) {
   return hostname.endsWith(PREVIEW_HOST_SUFFIX) && !isProductionHostname(hostname);
 }
 
+export const CROSS_SUBDOMAIN_COOKIE_DOMAIN = "ruud-andriessen.workers.dev";
+
+/**
+ * Cross-subdomain cookies only make sense on the deployed workers.dev domain
+ * (production + preview hosts share one cookie). On localhost the `Domain`
+ * attribute they add is rejected by the browser, so sessions never persist —
+ * gate the feature off whenever the auth base URL is not a workers.dev host.
+ */
+export function shouldEnableCrossSubdomainCookies(baseUrl: string) {
+  try {
+    const host = new URL(baseUrl).hostname;
+    return isProductionHostname(host) || isPreviewHostname(host);
+  } catch {
+    return false;
+  }
+}
+
 /** Rejects protocol-relative paths (e.g. `//evil.com`) and API paths used as browser redirects. */
 export function isSafeRelativePath(path: string) {
   return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/api/");

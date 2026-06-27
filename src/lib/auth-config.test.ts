@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LOCAL_AUTH_URL,
   PRODUCTION_AUTH_URL,
   getClientAuthBaseUrl,
   isAllowedPostLoginRedirect,
   isPreviewHostname,
   isSafeRelativePath,
   resolveOAuthCallbackUrl,
+  shouldEnableCrossSubdomainCookies,
 } from "#/lib/auth-config.ts";
 
 describe("auth-config", () => {
@@ -42,6 +44,16 @@ describe("auth-config", () => {
     ).toBe(true);
     expect(isAllowedPostLoginRedirect(`${PRODUCTION_AUTH_URL}/`)).toBe(true);
     expect(isAllowedPostLoginRedirect("/entities")).toBe(true);
+  });
+
+  it("enables cross-subdomain cookies only on workers.dev hosts", () => {
+    expect(shouldEnableCrossSubdomainCookies(PRODUCTION_AUTH_URL)).toBe(true);
+    expect(
+      shouldEnableCrossSubdomainCookies("https://cursor-foo-ontology.ruud-andriessen.workers.dev"),
+    ).toBe(true);
+    expect(shouldEnableCrossSubdomainCookies(LOCAL_AUTH_URL)).toBe(false);
+    expect(shouldEnableCrossSubdomainCookies("http://127.0.0.1:3000")).toBe(false);
+    expect(shouldEnableCrossSubdomainCookies("not-a-url")).toBe(false);
   });
 
   it("rejects protocol-relative redirect paths", () => {
