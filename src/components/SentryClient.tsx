@@ -1,10 +1,15 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
 import * as Sentry from "@sentry/react";
-import { tanstackRouterBrowserTracingIntegration } from "@sentry/react";
+import {
+  feedbackIntegration,
+  replayIntegration,
+  tanstackRouterBrowserTracingIntegration,
+} from "@sentry/react";
 
 import { authClient } from "#/lib/auth-client.ts";
 import { getSentryClientOptions } from "#/lib/sentry/config.ts";
+import { registerReportIssueHooks } from "#/lib/sentry/report-issue.ts";
 
 export default function SentryClient() {
   const router = useRouter();
@@ -18,10 +23,28 @@ export default function SentryClient() {
     }
 
     initialized.current = true;
+    const origin = window.location.origin;
+
     Sentry.init({
       ...getSentryClientOptions(),
-      integrations: [tanstackRouterBrowserTracingIntegration(router)],
+      integrations: [
+        tanstackRouterBrowserTracingIntegration(router),
+        replayIntegration({
+          networkDetailAllowUrls: [origin, /\/api\//],
+          networkCaptureBodies: true,
+        }),
+        feedbackIntegration({
+          autoInject: false,
+          colorScheme: "system",
+          showEmail: true,
+          showName: true,
+          isEmailRequired: false,
+          isNameRequired: false,
+          useSentryUser: { email: "email", name: "name" },
+        }),
+      ],
     });
+    registerReportIssueHooks();
   }, [router]);
 
   useEffect(() => {
