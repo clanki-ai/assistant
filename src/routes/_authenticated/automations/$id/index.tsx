@@ -11,7 +11,7 @@ import { loadAutomationDetail } from "#/lib/automations/explore.functions.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/automations/$id/")({
@@ -132,15 +132,6 @@ function AutomationDetailPage() {
               <TriggerSummary trigger={automation.definition.trigger} />
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Link
-              to="/entities/$entity"
-              params={{ entity: automation.definition.trigger.entity }}
-              className="text-sm font-medium underline-offset-4 hover:underline"
-            >
-              View {automation.definition.trigger.entity} rows
-            </Link>
-          </CardContent>
         </Card>
 
         <section className="space-y-3">

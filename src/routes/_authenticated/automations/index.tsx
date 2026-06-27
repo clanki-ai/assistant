@@ -77,7 +77,7 @@ function AutomationsIndexPage() {
                   </div>
 
                   <p className="m-0 mt-2 text-sm text-muted-foreground">
-                    <TriggerSummary trigger={automation.definition.trigger} />
+                    <TriggerSummary trigger={automation.definition.trigger} nestedEntityButton />
                   </p>
 
                   <p className="m-0 mt-2 text-xs text-muted-foreground">
