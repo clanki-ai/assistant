@@ -1,7 +1,10 @@
 import { getRequest } from "@tanstack/react-start/server";
 
+import { createAutomation } from "#/lib/automations/registry.ts";
+import { createAutomationSchema } from "#/lib/automations/types.ts";
 import { withRowWriteContextAsync } from "#/lib/automations/write-context.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
+import { AutomationError } from "#/lib/automations/errors.ts";
 import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { deleteRow, insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
@@ -16,6 +19,7 @@ import {
 } from "#/lib/ontology/types.ts";
 
 import {
+  createAutomationDef,
   createEntityDef,
   createLinkDef,
   deleteRowDef,
@@ -27,7 +31,7 @@ import {
   updateRowDef,
 } from "./definitions.ts";
 import { runOntologyTool } from "./run.ts";
-import { serializeCreatedAt } from "./serialize.ts";
+import { serializeAutomation, serializeCreatedAt } from "./serialize.ts";
 
 async function withChatWriteContext<T>(fn: () => Promise<T>): Promise<T> {
   const session = await getSessionFromRequest(getRequest());
@@ -85,6 +89,22 @@ export function createOntologyServerTools() {
       const parsed = deleteRowSchema.parse(input);
       return runOntologyTool(async () =>
         withChatWriteContext(() => deleteRow(parsed.entity, parsed.rowId)),
+      );
+    }),
+    createAutomationDef.server(async (input) => {
+      const parsed = createAutomationSchema.parse(input);
+      const session = await getSessionFromRequest(getRequest());
+      const userId = session?.user.id;
+      if (!userId) {
+        throw new AutomationError(
+          "You must be signed in to create automations",
+          "unauthorized",
+          401,
+        );
+      }
+
+      return runOntologyTool(async () =>
+        serializeAutomation(await createAutomation(userId, parsed)),
       );
     }),
   ];
