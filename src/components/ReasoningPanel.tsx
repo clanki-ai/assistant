@@ -7,6 +7,7 @@ import {
   type AssistantActivityPhase,
   type AssistantActivitySnapshot,
 } from "#/lib/ai/chat-reasoning.ts";
+import { Marker, MarkerContent } from "@/components/ui/marker";
 import { cn } from "@/lib/utils";
 
 type ReasoningPanelProps = {
@@ -28,11 +29,12 @@ export default function ReasoningPanel({
   const showThinkingAnimation = phase === "thinking" && !snapshot.hasThinking;
 
   return (
-    <section
+    <Marker
+      role={showThinkingAnimation ? "status" : undefined}
       className={cn("w-full max-w-[90%] text-xs leading-relaxed text-muted-foreground", className)}
       aria-label="Assistant reasoning"
     >
-      <div className="flex items-start gap-1">
+      <div className="flex w-full items-start gap-1">
         <button
           type="button"
           className="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground/70 transition-colors hover:text-muted-foreground"
@@ -53,9 +55,11 @@ export default function ReasoningPanel({
                 {snapshot.thinkingContent}
               </pre>
             ) : showThinkingAnimation ? (
-              <ThinkingIndicator className="m-0 text-xs" />
+              <MarkerContent>
+                <ThinkingIndicator className="m-0 text-xs" />
+              </MarkerContent>
             ) : (
-              <p className="m-0">{statusLabel}</p>
+              <MarkerContent>{statusLabel}</MarkerContent>
             )}
 
             {snapshot.hasToolActivity ? <ToolActivityList snapshot={snapshot} /> : null}
@@ -68,14 +72,16 @@ export default function ReasoningPanel({
             onClick={() => onExpandedChange(true)}
           >
             {showThinkingAnimation ? (
-              <ThinkingIndicator className="m-0 text-xs" />
+              <MarkerContent>
+                <ThinkingIndicator className="m-0 text-xs" />
+              </MarkerContent>
             ) : (
-              <span>{statusLabel}</span>
+              <MarkerContent>{statusLabel}</MarkerContent>
             )}
           </button>
         )}
       </div>
-    </section>
+    </Marker>
   );
 }
 

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useEffect, useRef, useState } from "react";
 import {
   clientTools,
   createChatClientOptions,
@@ -8,7 +7,7 @@ import {
 } from "@tanstack/ai-client";
 import type { ContentPart } from "@tanstack/ai/client";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
+import { ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
@@ -29,14 +28,21 @@ import {
 } from "#/lib/ai/chat-images.ts";
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Message, MessageContent } from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 
 const CHAT_ID = "ontology";
-const SCROLL_END_THRESHOLD = 80;
-
-const messageBubbleClassName = "max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed";
 
 const chatOptions = createChatClientOptions({
   id: CHAT_ID,
@@ -101,34 +107,6 @@ function messageHasVisibleContent(message: UIMessage, context: MessageVisibility
   });
 }
 
-function estimateMessageSize(message: UIMessage, context: MessageVisibilityContext) {
-  if (!messageHasVisibleContent(message, context)) {
-    return 0;
-  }
-
-  const imageCount = message.parts.filter((part) => part.type === "image").length;
-  let size = 72 + imageCount * 220;
-
-  if (message.role === "assistant") {
-    const snapshot = getAssistantActivitySnapshot(message);
-    if (
-      shouldShowAssistantActivity({
-        message,
-        snapshot,
-        isLiveTurn: isLiveAssistantTurn(message, context),
-        status: context.status,
-      })
-    ) {
-      size += 28 + snapshot.toolCalls.length * 16;
-      if (snapshot.hasThinking) {
-        size += 48;
-      }
-    }
-  }
-
-  return size;
-}
-
 type ChatMessageRowProps = {
   message: UIMessage;
   status: ChatClientState;
@@ -146,6 +124,7 @@ function ChatMessageRow({
   onReasoningExpandedChange,
   onToolApproval,
 }: ChatMessageRowProps) {
+  const isUser = message.role === "user";
   const activitySnapshot = getAssistantActivitySnapshot(message);
   const showActivity =
     message.role === "assistant" &&
@@ -162,114 +141,109 @@ function ChatMessageRow({
   });
 
   return (
-    <article
-      className={`flex flex-col gap-1 ${message.role === "user" ? "items-end" : "items-start"}`}
-    >
-      {showActivity ? (
-        <ReasoningPanel
-          snapshot={activitySnapshot}
-          phase={activityPhase}
-          expanded={reasoningExpanded}
-          onExpandedChange={onReasoningExpandedChange}
-        />
-      ) : null}
+    <Message align={isUser ? "end" : "start"}>
+      <MessageContent>
+        {showActivity ? (
+          <ReasoningPanel
+            snapshot={activitySnapshot}
+            phase={activityPhase}
+            expanded={reasoningExpanded}
+            onExpandedChange={onReasoningExpandedChange}
+          />
+        ) : null}
 
-      {message.parts.map((part, index) => {
-        if (part.type === "thinking" || part.type === "tool-result") {
+        {message.parts.map((part, index) => {
+          if (part.type === "thinking" || part.type === "tool-result") {
+            return null;
+          }
+
+          if (part.type === "text") {
+            if (!part.content.trim()) {
+              return null;
+            }
+
+            return (
+              <Bubble key={index} variant={isUser ? "default" : "ghost"}>
+                <BubbleContent>
+                  <MarkdownContent content={part.content} variant={isUser ? "user" : "assistant"} />
+                </BubbleContent>
+              </Bubble>
+            );
+          }
+
+          if (part.type === "image" && isImagePart(part)) {
+            return (
+              <div
+                key={index}
+                className={`overflow-hidden rounded-2xl border ${
+                  isUser ? "border-primary/20" : "border-border"
+                }`}
+              >
+                <img
+                  src={imagePartToSrc(part)}
+                  alt="Uploaded image"
+                  className="max-h-80 max-w-full object-contain"
+                />
+              </div>
+            );
+          }
+
+          if (part.type === "tool-call") {
+            const needsApproval = part.state === "approval-requested" && part.approval != null;
+
+            if (!needsApproval) {
+              return null;
+            }
+
+            return (
+              <Card key={part.id} className="w-full max-w-[90%]">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">
+                    Approve {part.name.replaceAll("_", " ")}?
+                  </CardTitle>
+                </CardHeader>
+                {part.input ? (
+                  <CardContent className="pt-0">
+                    <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
+                      {formatPayload(part.input)}
+                    </pre>
+                  </CardContent>
+                ) : null}
+                <CardFooter className="gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      onToolApproval({
+                        id: part.approval!.id,
+                        approved: true,
+                      });
+                    }}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      onToolApproval({
+                        id: part.approval!.id,
+                        approved: false,
+                      });
+                    }}
+                  >
+                    Deny
+                  </Button>
+                </CardFooter>
+              </Card>
+            );
+          }
+
           return null;
-        }
-
-        if (part.type === "text") {
-          if (!part.content.trim()) {
-            return null;
-          }
-
-          const isUser = message.role === "user";
-
-          return (
-            <div
-              key={index}
-              className={`${messageBubbleClassName} ${
-                isUser ? "bg-primary text-primary-foreground" : "text-foreground"
-              }`}
-            >
-              <MarkdownContent content={part.content} variant={isUser ? "user" : "assistant"} />
-            </div>
-          );
-        }
-
-        if (part.type === "image" && isImagePart(part)) {
-          const isUser = message.role === "user";
-
-          return (
-            <div
-              key={index}
-              className={`overflow-hidden rounded-2xl border ${
-                isUser ? "border-primary/20" : "border-border"
-              }`}
-            >
-              <img
-                src={imagePartToSrc(part)}
-                alt="Uploaded image"
-                className="max-h-80 max-w-full object-contain"
-              />
-            </div>
-          );
-        }
-
-        if (part.type === "tool-call") {
-          const needsApproval = part.state === "approval-requested" && part.approval != null;
-
-          if (!needsApproval) {
-            return null;
-          }
-
-          return (
-            <Card key={part.id} className="w-full max-w-[90%]">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Approve {part.name.replaceAll("_", " ")}?</CardTitle>
-              </CardHeader>
-              {part.input ? (
-                <CardContent className="pt-0">
-                  <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-                    {formatPayload(part.input)}
-                  </pre>
-                </CardContent>
-              ) : null}
-              <CardFooter className="gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    onToolApproval({
-                      id: part.approval!.id,
-                      approved: true,
-                    });
-                  }}
-                >
-                  Approve
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    onToolApproval({
-                      id: part.approval!.id,
-                      approved: false,
-                    });
-                  }}
-                >
-                  Deny
-                </Button>
-              </CardFooter>
-            </Card>
-          );
-        }
-
-        return null;
-      })}
-    </article>
+        })}
+      </MessageContent>
+    </Message>
   );
 }
 
@@ -277,11 +251,9 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const [pendingImages, setPendingImages] = useState<Array<PendingImageAttachment>>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
-  const [didInitialScroll, setDidInitialScroll] = useState(false);
   const [reasoningExpandedByMessageId, setReasoningExpandedByMessageId] = useState<
     Record<string, boolean>
   >({});
-  const parentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImagesRef = useRef(pendingImages);
   pendingImagesRef.current = pendingImages;
@@ -290,37 +262,7 @@ export default function Chat() {
     useChat(chatOptions);
 
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
-
-  const getMessageVisibilityContext = useCallback(
-    (index: number): MessageVisibilityContext => ({
-      index,
-      messageCount: messages.length,
-      status,
-    }),
-    [messages.length, status],
-  );
-
-  const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
-
-  const estimateSize = useCallback(
-    (index: number) => estimateMessageSize(messages[index], getMessageVisibilityContext(index)),
-    [getMessageVisibilityContext, messages],
-  );
-
-  const virtualizer = useVirtualizer({
-    count: messages.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize,
-    getItemKey,
-    anchorTo: "end",
-    followOnAppend: true,
-    scrollEndThreshold: SCROLL_END_THRESHOLD,
-    overscan: 6,
-    directDomUpdates: true,
-  });
-
-  const virtualItems = virtualizer.getVirtualItems();
-  const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
+  const isBusy = status === "submitted" || status === "streaming";
 
   useEffect(() => {
     return () => {
@@ -329,13 +271,6 @@ export default function Chat() {
       }
     };
   }, []);
-
-  useLayoutEffect(() => {
-    if (didInitialScroll || messages.length === 0) return;
-
-    virtualizer.scrollToEnd();
-    setDidInitialScroll(true);
-  }, [didInitialScroll, messages.length, virtualizer]);
 
   const removePendingImage = (id: string) => {
     setPendingImages((current) => {
@@ -428,81 +363,64 @@ export default function Chat() {
       <AppHeader />
 
       <div className="relative min-h-0 flex-1">
-        <div ref={parentRef} className="h-full overflow-y-auto">
-          <div className="mx-auto max-w-2xl px-4 py-6">
-            {messages.length === 0 ? (
-              <p className="m-0 text-center text-sm text-muted-foreground">
-                Ask about the schema, request new entities and links, or attach an image.
-              </p>
-            ) : (
-              <div
-                ref={virtualizer.containerRef}
-                className="relative w-full"
-                style={{ height: `${virtualizer.getTotalSize()}px` }}
+        <MessageScrollerProvider autoScroll>
+          <MessageScroller className="h-full">
+            <MessageScrollerViewport>
+              <MessageScrollerContent
+                aria-busy={isBusy}
+                className="mx-auto max-w-2xl gap-4 px-4 py-6"
               >
-                {virtualItems.map((virtualItem) => {
-                  const message = messages[virtualItem.index];
-                  const visibilityContext = getMessageVisibilityContext(virtualItem.index);
+                {messages.length === 0 ? (
+                  <p className="m-0 text-center text-sm text-muted-foreground">
+                    Ask about the schema, request new entities and links, or attach an image.
+                  </p>
+                ) : (
+                  messages.map((message, index) => {
+                    const visibilityContext: MessageVisibilityContext = {
+                      index,
+                      messageCount: messages.length,
+                      status,
+                    };
 
-                  if (!messageHasVisibleContent(message, visibilityContext)) {
+                    if (!messageHasVisibleContent(message, visibilityContext)) {
+                      return null;
+                    }
+
+                    const isLiveTurn = isLiveAssistantTurn(message, visibilityContext);
+                    const defaultReasoningExpanded = false;
+
                     return (
-                      <div
-                        key={virtualItem.key}
-                        ref={virtualizer.measureElement}
-                        data-index={virtualItem.index}
-                        className="absolute top-0 left-0 w-full"
-                        aria-hidden
-                      />
+                      <MessageScrollerItem
+                        key={message.id}
+                        messageId={message.id}
+                        scrollAnchor={message.role === "user"}
+                      >
+                        <ChatMessageRow
+                          message={message}
+                          status={status}
+                          isLiveTurn={isLiveTurn}
+                          reasoningExpanded={
+                            reasoningExpandedByMessageId[message.id] ?? defaultReasoningExpanded
+                          }
+                          onReasoningExpandedChange={(expanded) => {
+                            setReasoningExpandedByMessageId((current) => ({
+                              ...current,
+                              [message.id]: expanded,
+                            }));
+                          }}
+                          onToolApproval={(args) => {
+                            void addToolApprovalResponse(args);
+                          }}
+                        />
+                      </MessageScrollerItem>
                     );
-                  }
-
-                  const isLiveTurn = isLiveAssistantTurn(message, visibilityContext);
-                  const defaultReasoningExpanded = false;
-
-                  return (
-                    <div
-                      key={virtualItem.key}
-                      ref={virtualizer.measureElement}
-                      data-index={virtualItem.index}
-                      className="absolute top-0 left-0 w-full pb-4"
-                    >
-                      <ChatMessageRow
-                        message={message}
-                        status={status}
-                        isLiveTurn={isLiveTurn}
-                        reasoningExpanded={
-                          reasoningExpandedByMessageId[message.id] ?? defaultReasoningExpanded
-                        }
-                        onReasoningExpandedChange={(expanded) => {
-                          setReasoningExpandedByMessageId((current) => ({
-                            ...current,
-                            [message.id]: expanded,
-                          }));
-                        }}
-                        onToolApproval={(args) => {
-                          void addToolApprovalResponse(args);
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {!isAtEnd && messages.length > 0 ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-md"
-            onClick={() => virtualizer.scrollToEnd()}
-          >
-            <ArrowDown className="size-4" aria-hidden />
-            Latest
-          </Button>
-        ) : null}
+                  })
+                )}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        </MessageScrollerProvider>
       </div>
 
       {error ? (
