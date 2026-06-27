@@ -1,28 +1,16 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import {
   ClientCollectionRoute,
   CollectionExploreStatus,
-  CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
-import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
-import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
+import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import { fixtureAutomation, fixtureAutomationRuns } from "#/components/collection/fixtures.ts";
+import { AutomationRunsView } from "#/components/collection/views.tsx";
+import { asOntologyEvent } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
-import type { AutomationRunStatus } from "#/lib/automations/types.ts";
-import { formatEntityDate } from "#/lib/entities/display.ts";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 const automationsBackTo = { to: "/automations" as const, label: "Back to automations" };
 
@@ -45,11 +33,32 @@ function parseAutomationId(raw: string) {
   return id;
 }
 
+function AutomationRunsSkeleton({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children?: React.ReactNode;
+}) {
+  const fixtureRuns = fixtureAutomationRuns.map((run) => ({
+    ...run,
+    triggerSnapshot: asOntologyEvent(run.triggerSnapshot),
+  }));
+
+  return (
+    <CollectionSkeleton
+      name="automation-runs"
+      loading={loading}
+      fixture={<AutomationRunsView automation={fixtureAutomation} runs={fixtureRuns} />}
+    >
+      {children}
+    </CollectionSkeleton>
+  );
+}
+
 function AutomationRunsRoute() {
   return (
-    <ClientCollectionRoute
-      fallback={<CollectionExploreStatus backTo={automationsBackTo} message="Loading runs…" />}
-    >
+    <ClientCollectionRoute fallback={<AutomationRunsSkeleton loading />}>
       <AutomationRunsPage />
     </ClientCollectionRoute>
   );
@@ -74,12 +83,11 @@ function AutomationRunsPage() {
   );
 
   if (!automation) {
-    return (
-      <CollectionExploreStatus
-        backTo={automationsBackTo}
-        message={automationReady ? "Automation not found." : "Loading runs…"}
-      />
-    );
+    if (!automationReady) {
+      return <AutomationRunsSkeleton loading />;
+    }
+
+    return <CollectionExploreStatus backTo={automationsBackTo} message="Automation not found." />;
   }
 
   const runs = runPages.map((run) => ({
@@ -88,93 +96,8 @@ function AutomationRunsPage() {
   }));
 
   return (
-    <ExploreShell
-      backTo={{
-        to: "/automations/$id",
-        params: { id: String(automation.id) },
-        label: `Back to ${automation.name}`,
-      }}
-    >
-      <div className="space-y-5">
-        <div className="space-y-1">
-          <h1 className="m-0 font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
-            Recent runs
-          </h1>
-          <p className="m-0 text-sm text-muted-foreground">{automation.name}</p>
-        </div>
-
-        {!runsReady ? (
-          <CollectionStatusCard message="Loading runs…" />
-        ) : runs.length === 0 ? (
-          <Card>
-            <CardContent className="py-6 text-sm text-muted-foreground">
-              No runs yet. Runs appear when a matching row event triggers this automation.
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Started</TableHead>
-                    <TableHead>Finished</TableHead>
-                    <TableHead>Trigger row</TableHead>
-                    <TableHead>Error</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {runs.map((run) => (
-                    <TableRow key={run.id}>
-                      <TableCell>
-                        <RunStatusBadge status={run.status} />
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <span className="inline-flex flex-wrap items-center gap-1.5">
-                          <OntologyEntityButton name={run.triggerSnapshot.entity} />
-                          <Link
-                            to="/entities/$entity/$rowId"
-                            params={{
-                              entity: run.triggerSnapshot.entity,
-                              rowId: String(run.triggerSnapshot.rowId),
-                            }}
-                            className="font-mono text-muted-foreground underline-offset-4 hover:underline"
-                          >
-                            #{run.triggerSnapshot.rowId}
-                          </Link>
-                        </span>
-                      </TableCell>
-                      <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
-                        {run.error ?? "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
-        )}
-      </div>
-    </ExploreShell>
+    <AutomationRunsSkeleton loading={!runsReady}>
+      <AutomationRunsView automation={automation} runs={runs} />
+    </AutomationRunsSkeleton>
   );
-}
-
-function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
-  const variant =
-    status === "success"
-      ? "default"
-      : status === "failed"
-        ? "destructive"
-        : status === "running" || status === "pending"
-          ? "secondary"
-          : "outline";
-
-  return <Badge variant={variant}>{formatRunStatusLabel(status)}</Badge>;
 }

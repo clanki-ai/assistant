@@ -22,7 +22,8 @@
     "db:migrate": "wrangler d1 migrations apply primary --local",
     "db:migrate:remote": "wrangler d1 migrations apply primary --remote",
     "deploy": "bun run build && wrangler deploy",
-    "knip": "knip"
+    "knip": "knip",
+    "bones:build": "boneyard-js build http://localhost:3000/bones"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -46,6 +47,7 @@
     "@tanstack/react-start": "latest",
     "@tanstack/react-virtual": "^3.14.3",
     "better-auth": "^1.6.20",
+    "boneyard-js": "^1.8.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-kit": "^0.31.10",

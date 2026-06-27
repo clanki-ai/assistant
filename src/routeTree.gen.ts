@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as BonesRouteImport } from './routes/bones'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as ApiLinksRouteImport } from './routes/api/links'
@@ -38,6 +39,11 @@ import { Route as ApiEntitiesEntityRowsRowIdRouteImport } from './routes/api/ent
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BonesRoute = BonesRouteImport.update({
+  id: '/bones',
+  path: '/bones',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -171,6 +177,7 @@ const ApiEntitiesEntityRowsRowIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/bones': typeof BonesRoute
   '/login': typeof LoginRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRoutesByTo {
+  '/bones': typeof BonesRoute
   '/login': typeof LoginRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -224,6 +232,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/bones': typeof BonesRoute
   '/login': typeof LoginRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/bones'
     | '/login'
     | '/api/automations'
     | '/api/chat'
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/api/entities/$entity/rows/$rowId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/bones'
     | '/login'
     | '/api/automations'
     | '/api/chat'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/bones'
     | '/login'
     | '/api/automations'
     | '/api/chat'
@@ -333,6 +345,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  BonesRoute: typeof BonesRoute
   LoginRoute: typeof LoginRoute
   ApiAutomationsRoute: typeof ApiAutomationsRouteWithChildren
   ApiChatRoute: typeof ApiChatRoute
@@ -349,6 +362,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bones': {
+      id: '/bones'
+      path: '/bones'
+      fullPath: '/bones'
+      preLoaderRoute: typeof BonesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -627,6 +647,7 @@ const ApiIntegrationsRouteWithChildren = ApiIntegrationsRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  BonesRoute: BonesRoute,
   LoginRoute: LoginRoute,
   ApiAutomationsRoute: ApiAutomationsRouteWithChildren,
   ApiChatRoute: ApiChatRoute,

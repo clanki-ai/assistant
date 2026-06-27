@@ -6,9 +6,14 @@ import { useState } from "react";
 
 import {
   ClientCollectionRoute,
-  CollectionExploreStatus,
   allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
+import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import {
+  fixtureGmailIntegration,
+  fixtureIntegrationType,
+} from "#/components/collection/fixtures.ts";
+import { IntegrationsHeader, IntegrationsView } from "#/components/collection/views.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
@@ -42,33 +47,36 @@ export const Route = createFileRoute("/_authenticated/integrations/")({
   component: IntegrationsRoute,
 });
 
-function IntegrationsRoute() {
+type GmailSetupPhase = "authorize" | "create" | "connected";
+
+function IntegrationsSkeleton({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children?: React.ReactNode;
+}) {
   return (
-    <ClientCollectionRoute
-      fallback={
-        <CollectionExploreStatus
-          header={<IntegrationsHeader />}
-          message="Loading integrations…"
-          className="space-y-6"
+    <CollectionSkeleton
+      name="integrations-index"
+      loading={loading}
+      fixture={
+        <IntegrationsView
+          integration={fixtureGmailIntegration}
+          integrationType={fixtureIntegrationType}
         />
       }
     >
-      <IntegrationsPage />
-    </ClientCollectionRoute>
+      {children}
+    </CollectionSkeleton>
   );
 }
 
-type GmailSetupPhase = "authorize" | "create" | "connected";
-
-function IntegrationsHeader() {
+function IntegrationsRoute() {
   return (
-    <div className="space-y-2">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Integrations</h1>
-      <p className="m-0 text-sm text-muted-foreground">
-        Connect Gmail and keep email rows up to date via Gmail push notifications. New mail triggers
-        a background sync instead of polling on a fixed schedule.
-      </p>
-    </div>
+    <ClientCollectionRoute fallback={<IntegrationsSkeleton loading />}>
+      <IntegrationsPage />
+    </ClientCollectionRoute>
   );
 }
 
@@ -153,14 +161,10 @@ function IntegrationsPage() {
     });
   };
 
-  if (!allCollectionsReady(integrationsReady, typesReady) || !gmailAuth) {
-    return (
-      <CollectionExploreStatus
-        header={<IntegrationsHeader />}
-        message="Loading integrations…"
-        className="space-y-6"
-      />
-    );
+  const loading = !allCollectionsReady(integrationsReady, typesReady) || !gmailAuth;
+
+  if (loading) {
+    return <IntegrationsSkeleton loading />;
   }
 
   const gmailIntegration = integrations.at(0);
@@ -173,100 +177,102 @@ function IntegrationsPage() {
   );
 
   return (
-    <ExploreShell>
-      <div className="space-y-6">
-        <IntegrationsHeader />
+    <IntegrationsSkeleton loading={false}>
+      <ExploreShell>
+        <div className="space-y-6">
+          <IntegrationsHeader />
 
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
 
-        {notice ? (
-          <Alert>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
-        ) : null}
+          {notice ? (
+            <Alert>
+              <AlertDescription>{notice}</AlertDescription>
+            </Alert>
+          ) : null}
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-start gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-                <Mail className="size-5" aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>{gmailType?.displayName ?? "Gmail"}</CardTitle>
-                  {phase === "connected" && gmailIntegration ? (
-                    <StatusBadge status={gmailIntegration.status} />
-                  ) : null}
+          <Card>
+            <CardHeader>
+              <div className="flex items-start gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+                  <Mail className="size-5" aria-hidden />
                 </div>
-                <CardDescription>
-                  {phase === "authorize"
-                    ? needsReconnect
-                      ? "Google access expired. Reconnect to resume Gmail sync."
-                      : "Grant read-only Gmail access to your Google account."
-                    : phase === "create"
-                      ? "Gmail is authorized. Add the integration to register email and person entities."
-                      : (gmailType?.description ??
-                        "Import email messages and contacts into the ontology.")}
-                </CardDescription>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle>{gmailType?.displayName ?? "Gmail"}</CardTitle>
+                    {phase === "connected" && gmailIntegration ? (
+                      <StatusBadge status={gmailIntegration.status} />
+                    ) : null}
+                  </div>
+                  <CardDescription>
+                    {phase === "authorize"
+                      ? needsReconnect
+                        ? "Google access expired. Reconnect to resume Gmail sync."
+                        : "Grant read-only Gmail access to your Google account."
+                      : phase === "create"
+                        ? "Gmail is authorized. Add the integration to register email and person entities."
+                        : (gmailType?.description ??
+                          "Import email messages and contacts into the ontology.")}
+                  </CardDescription>
+                </div>
               </div>
-            </div>
-          </CardHeader>
+            </CardHeader>
 
-          <CardContent className="space-y-4">
-            {phase === "authorize" ? (
-              <>
-                {needsReconnect && gmailAuth.tokenError ? (
-                  <Alert variant="destructive">
-                    <AlertDescription>{gmailAuth.tokenError}</AlertDescription>
-                  </Alert>
-                ) : null}
-                <Button type="button" onClick={handleConnectGmail} disabled={busyAction !== null}>
-                  <PlugZap className="size-4" aria-hidden />
-                  {busyAction === "connect-gmail"
-                    ? "Redirecting…"
-                    : needsReconnect
-                      ? "Reconnect Google"
-                      : gmailAuth.hasGoogleAccount
-                        ? "Grant Gmail access"
-                        : "Connect Google account"}
+            <CardContent className="space-y-4">
+              {phase === "authorize" ? (
+                <>
+                  {needsReconnect && gmailAuth.tokenError ? (
+                    <Alert variant="destructive">
+                      <AlertDescription>{gmailAuth.tokenError}</AlertDescription>
+                    </Alert>
+                  ) : null}
+                  <Button type="button" onClick={handleConnectGmail} disabled={busyAction !== null}>
+                    <PlugZap className="size-4" aria-hidden />
+                    {busyAction === "connect-gmail"
+                      ? "Redirecting…"
+                      : needsReconnect
+                        ? "Reconnect Google"
+                        : gmailAuth.hasGoogleAccount
+                          ? "Grant Gmail access"
+                          : "Connect Google account"}
+                  </Button>
+                </>
+              ) : null}
+
+              {phase === "create" ? (
+                <Button type="button" onClick={handleCreateGmail} disabled={busyAction !== null}>
+                  {busyAction === "create-gmail" ? "Creating…" : "Add Gmail integration"}
                 </Button>
-              </>
-            ) : null}
+              ) : null}
 
-            {phase === "create" ? (
-              <Button type="button" onClick={handleCreateGmail} disabled={busyAction !== null}>
-                {busyAction === "create-gmail" ? "Creating…" : "Add Gmail integration"}
-              </Button>
-            ) : null}
+              {phase === "connected" && gmailIntegration ? (
+                <ConnectedGmailIntegration
+                  integration={gmailIntegration}
+                  currentContractVersion={gmailType?.contractVersion}
+                  busyAction={busyAction}
+                  onSync={() => handleSync(gmailIntegration.id)}
+                  onDelete={() => handleDelete(gmailIntegration.id)}
+                />
+              ) : null}
 
-            {phase === "connected" && gmailIntegration ? (
-              <ConnectedGmailIntegration
-                integration={gmailIntegration}
-                currentContractVersion={gmailType?.contractVersion}
-                busyAction={busyAction}
-                onSync={() => handleSync(gmailIntegration.id)}
-                onDelete={() => handleDelete(gmailIntegration.id)}
-              />
-            ) : null}
-
-            {needsReconnect && gmailIntegration ? (
-              <ConnectedGmailIntegration
-                integration={gmailIntegration}
-                currentContractVersion={gmailType?.contractVersion}
-                busyAction={busyAction}
-                onSync={() => handleSync(gmailIntegration.id)}
-                onDelete={() => handleDelete(gmailIntegration.id)}
-                showReconnectHint
-              />
-            ) : null}
-          </CardContent>
-        </Card>
-      </div>
-    </ExploreShell>
+              {needsReconnect && gmailIntegration ? (
+                <ConnectedGmailIntegration
+                  integration={gmailIntegration}
+                  currentContractVersion={gmailType?.contractVersion}
+                  busyAction={busyAction}
+                  onSync={() => handleSync(gmailIntegration.id)}
+                  onDelete={() => handleDelete(gmailIntegration.id)}
+                  showReconnectHint
+                />
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
+      </ExploreShell>
+    </IntegrationsSkeleton>
   );
 }
 

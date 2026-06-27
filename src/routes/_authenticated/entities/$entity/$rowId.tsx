@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import {
@@ -6,7 +6,9 @@ import {
   CollectionExploreStatus,
   allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
+import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import { fixtureEntity, fixtureLinks, fixtureRow } from "#/components/collection/fixtures.ts";
+import { EntityRowView } from "#/components/collection/views.tsx";
 import {
   entitiesCollection,
   getRowsCollection,
@@ -15,10 +17,6 @@ import {
   prefetchLinks,
   prefetchRows,
 } from "#/lib/db/ontology.ts";
-import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
-import { formatCellValue } from "#/lib/entities/display.ts";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 
 const entityListBackTo = { to: "/entities" as const, label: "Back to entities" };
 
@@ -29,11 +27,27 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")(
   component: EntityRowRoute,
 });
 
+function EntityRowSkeleton({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <CollectionSkeleton
+      name="entity-row"
+      loading={loading}
+      fixture={<EntityRowView entity={fixtureEntity} row={fixtureRow} links={fixtureLinks} />}
+    >
+      {children}
+    </CollectionSkeleton>
+  );
+}
+
 function EntityRowRoute() {
   return (
-    <ClientCollectionRoute
-      fallback={<CollectionExploreStatus backTo={entityListBackTo} message="Loading row…" />}
-    >
+    <ClientCollectionRoute fallback={<EntityRowSkeleton loading />}>
       <EntityRowPage />
     </ClientCollectionRoute>
   );
@@ -72,81 +86,19 @@ function EntityRowPage() {
     q.from({ link: linksCollection }),
   );
 
-  const backTo = entityListBackTo;
+  const ready = allCollectionsReady(entityReady, rowReady, linksReady);
 
   if (!entity || !row) {
-    return (
-      <CollectionExploreStatus
-        backTo={backTo}
-        message={
-          allCollectionsReady(entityReady, rowReady, linksReady) ? "Row not found." : "Loading row…"
-        }
-      />
-    );
+    if (!ready) {
+      return <EntityRowSkeleton loading />;
+    }
+
+    return <CollectionExploreStatus backTo={entityListBackTo} message="Row not found." />;
   }
 
-  const outgoingLinks = links.filter((link) => link.source === entity.name);
-  const linkByColumn = new Map(outgoingLinks.map((link) => [link.columnName, link]));
-
   return (
-    <ExploreShell
-      backTo={{
-        to: "/entities/$entity",
-        params: { entity: entity.name },
-        label: `Back to ${entity.name}`,
-      }}
-    >
-      <div className="space-y-5">
-        <div className="space-y-1">
-          <p className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">Row</p>
-          <h1 className="font-heading text-[clamp(1.35rem,4.5vw,2rem)] font-semibold tracking-tight">
-            {entity.name} #{row.id}
-          </h1>
-        </div>
-
-        <Card>
-          <CardContent className="p-0">
-            {entity.columns.map((column, index) => {
-              const value = row[column.name];
-              const link = linkByColumn.get(column.name);
-
-              return (
-                <div key={column.name}>
-                  {index > 0 ? <Separator /> : null}
-                  <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <ColumnTypeIcon type={column.type} />
-                      <p className="m-0 text-sm font-medium">{column.name}</p>
-                    </div>
-
-                    <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">
-                      {link?.target && value != null ? (
-                        <Link
-                          to="/entities/$entity/$rowId"
-                          params={{ entity: link.target, rowId: String(value) }}
-                          className="break-all font-medium"
-                        >
-                          {formatCellValue(value)}
-                          <span className="font-normal text-muted-foreground">
-                            {" "}
-                            → {link.target}
-                          </span>
-                        </Link>
-                      ) : column.name === "body_text" || column.name === "body_html" ? (
-                        <pre className="m-0 max-h-96 overflow-auto whitespace-pre-wrap break-words text-left font-sans">
-                          {formatCellValue(value)}
-                        </pre>
-                      ) : (
-                        <span className="break-all">{formatCellValue(value)}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      </div>
-    </ExploreShell>
+    <EntityRowSkeleton loading={false}>
+      <EntityRowView entity={entity} row={row} links={links} />
+    </EntityRowSkeleton>
   );
 }

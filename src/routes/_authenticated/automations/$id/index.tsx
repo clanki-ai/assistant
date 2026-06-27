@@ -7,17 +7,15 @@ import {
   ClientCollectionRoute,
   CollectionExploreStatus,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
-import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
-import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
+import { CollectionSkeleton } from "#/components/collection/CollectionSkeleton.tsx";
+import { fixtureAutomation } from "#/components/collection/fixtures.ts";
+import { AutomationDetailView } from "#/components/collection/views.tsx";
 import { automationsQueryKey } from "#/lib/automations/api.ts";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
-import { formatEntityDate } from "#/lib/entities/display.ts";
 import { getQueryClient } from "#/lib/query-client.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 const automationBackTo = { to: "/automations" as const, label: "Back to automations" };
@@ -27,11 +25,27 @@ export const Route = createFileRoute("/_authenticated/automations/$id/")({
   component: AutomationDetailRoute,
 });
 
+function AutomationDetailSkeleton({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <CollectionSkeleton
+      name="automation-detail"
+      loading={loading}
+      fixture={<AutomationDetailView automation={fixtureAutomation} backTo={automationBackTo} />}
+    >
+      {children}
+    </CollectionSkeleton>
+  );
+}
+
 function AutomationDetailRoute() {
   return (
-    <ClientCollectionRoute
-      fallback={<CollectionExploreStatus backTo={automationBackTo} message="Loading automation…" />}
-    >
+    <ClientCollectionRoute fallback={<AutomationDetailSkeleton loading />}>
       <AutomationDetailPage />
     </ClientCollectionRoute>
   );
@@ -108,12 +122,11 @@ function AutomationDetailPage() {
   const isBusy = busyAction !== null;
 
   if (!automationPage) {
-    return (
-      <CollectionExploreStatus
-        backTo={automationBackTo}
-        message={isReady ? "Automation not found." : "Loading automation…"}
-      />
-    );
+    if (!isReady) {
+      return <AutomationDetailSkeleton loading />;
+    }
+
+    return <CollectionExploreStatus backTo={automationBackTo} message="Automation not found." />;
   }
 
   const automation = {
@@ -122,88 +135,60 @@ function AutomationDetailPage() {
   };
 
   return (
-    <ExploreShell backTo={automationBackTo}>
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <h1 className="m-0 font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
-            {automation.name}
-          </h1>
-          {automation.description ? (
-            <p className="m-0 text-sm text-muted-foreground">{automation.description}</p>
-          ) : null}
-          <p className="m-0 text-xs text-muted-foreground">
-            Created {formatEntityDate(automation.createdAt)} · Updated{" "}
-            {formatEntityDate(automation.updatedAt)}
-          </p>
-        </div>
-
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant={automation.enabled ? "default" : "outline"}
-            size="sm"
-            disabled={isBusy}
-            onClick={handleToggleEnabled}
-            className={cn(!automation.enabled && "text-muted-foreground")}
-          >
-            <Power className="size-4" aria-hidden />
-            {automation.enabled ? "Enabled" : "Disabled"}
-          </Button>
-          <Link
-            to="/automations/$id/runs"
-            params={{ id: String(automation.id) }}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <History className="size-4" aria-hidden />
-            Recent runs
-          </Link>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={isBusy}
-            onClick={handleDelete}
-          >
-            <Trash2 className="size-4" aria-hidden />
-            {busyAction === "delete" ? "Deleting…" : "Delete"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isBusy}
-            onClick={() => void refreshAutomations()}
-          >
-            Refresh
-          </Button>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Trigger</CardTitle>
-            <CardDescription>
-              <TriggerSummary trigger={automation.definition.trigger} />
-            </CardDescription>
-          </CardHeader>
-        </Card>
-
-        <section className="space-y-3">
-          <h2 className="text-base font-medium">Steps</h2>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {automation.definition.steps.map((step) => (
-              <li key={step.key}>
-                <AutomationStepCard step={step} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-    </ExploreShell>
+    <AutomationDetailSkeleton loading={false}>
+      <AutomationDetailView
+        automation={automation}
+        backTo={automationBackTo}
+        notice={
+          error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null
+        }
+        toolbar={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant={automation.enabled ? "default" : "outline"}
+              size="sm"
+              disabled={isBusy}
+              onClick={handleToggleEnabled}
+              className={cn(!automation.enabled && "text-muted-foreground")}
+            >
+              <Power className="size-4" aria-hidden />
+              {automation.enabled ? "Enabled" : "Disabled"}
+            </Button>
+            <Link
+              to="/automations/$id/runs"
+              params={{ id: String(automation.id) }}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <History className="size-4" aria-hidden />
+              Recent runs
+            </Link>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isBusy}
+              onClick={handleDelete}
+            >
+              <Trash2 className="size-4" aria-hidden />
+              {busyAction === "delete" ? "Deleting…" : "Delete"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => void refreshAutomations()}
+            >
+              Refresh
+            </Button>
+          </div>
+        }
+      />
+    </AutomationDetailSkeleton>
   );
 }
