@@ -1,37 +1,74 @@
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { History, Power, Trash2 } from "lucide-react";
+import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
-import { deleteAutomation, updateAutomation } from "#/lib/automations/client.ts";
+import { automationsQueryKey } from "#/lib/automations/api.ts";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
-import { loadAutomationDetail } from "#/lib/automations/explore.functions.ts";
+import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
+import { getQueryClient } from "#/lib/query-client.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/automations/$id/")({
-  loader: ({ params }) => loadAutomationDetail({ data: { id: params.id } }),
-  component: AutomationDetailPage,
+  loader: () => prefetchAutomations(),
+  component: AutomationDetailRoute,
 });
+
+function AutomationDetailRoute() {
+  return (
+    <ClientOnly fallback={<AutomationDetailFallback />}>
+      <AutomationDetailPage />
+    </ClientOnly>
+  );
+}
+
+function AutomationDetailFallback() {
+  return (
+    <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          Loading automation…
+        </CardContent>
+      </Card>
+    </ExploreShell>
+  );
+}
+
+function parseAutomationId(raw: string) {
+  const id = Number.parseInt(raw, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    return null;
+  }
+  return id;
+}
+
+async function refreshAutomations() {
+  await getQueryClient().invalidateQueries({ queryKey: automationsQueryKey });
+}
 
 function AutomationDetailPage() {
   const router = useRouter();
-  const { automation: automationPage } = Route.useLoaderData();
-  const automation = {
-    ...automationPage,
-    definition: asAutomationDefinition(automationPage.definition),
-  };
+  const { id: idParam } = Route.useParams();
+  const automationId = parseAutomationId(idParam);
+
+  const { data: automationPage, isReady } = useLiveQuery(
+    (q) =>
+      q
+        .from({ automation: automationCollection })
+        .where(({ automation }) => eq(automation.id, automationId ?? -1))
+        .findOne(),
+    [automationId],
+  );
+
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const reload = async () => {
-    await router.invalidate();
-  };
 
   const runAction = async (actionKey: string, action: () => Promise<void>) => {
     setBusyAction(actionKey);
@@ -47,20 +84,61 @@ function AutomationDetailPage() {
   };
 
   const handleToggleEnabled = () => {
-    void runAction("toggle", async () => {
-      await updateAutomation(automation.id, { enabled: !automation.enabled });
-      await reload();
+    if (!automationPage) {
+      return;
+    }
+
+    setError(null);
+    const tx = automationCollection.update(automationPage.id, (draft) => {
+      draft.enabled = !draft.enabled;
+    });
+    void tx.isPersisted.promise.catch((actionError) => {
+      setError(actionError instanceof Error ? actionError.message : "Something went wrong");
     });
   };
 
   const handleDelete = () => {
+    if (!automationPage) {
+      return;
+    }
+
     void runAction("delete", async () => {
-      await deleteAutomation(automation.id);
+      const tx = automationCollection.delete(automationPage.id);
+      await tx.isPersisted.promise;
       await router.navigate({ to: "/automations" });
     });
   };
 
   const isBusy = busyAction !== null;
+
+  if (!automationPage) {
+    if (!isReady) {
+      return (
+        <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
+          <Card>
+            <CardContent className="py-8 text-center text-sm text-muted-foreground">
+              Loading automation…
+            </CardContent>
+          </Card>
+        </ExploreShell>
+      );
+    }
+
+    return (
+      <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            Automation not found.
+          </CardContent>
+        </Card>
+      </ExploreShell>
+    );
+  }
+
+  const automation = {
+    ...automationPage,
+    definition: asAutomationDefinition(automationPage.definition),
+  };
 
   return (
     <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
@@ -94,7 +172,7 @@ function AutomationDetailPage() {
             className={cn(!automation.enabled && "text-muted-foreground")}
           >
             <Power className="size-4" aria-hidden />
-            {busyAction === "toggle" ? "Saving…" : automation.enabled ? "Enabled" : "Disabled"}
+            {automation.enabled ? "Enabled" : "Disabled"}
           </Button>
           <Link
             to="/automations/$id/runs"
@@ -119,7 +197,7 @@ function AutomationDetailPage() {
             variant="outline"
             size="sm"
             disabled={isBusy}
-            onClick={() => void reload()}
+            onClick={() => void refreshAutomations()}
           >
             Refresh
           </Button>

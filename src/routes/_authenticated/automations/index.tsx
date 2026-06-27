@@ -1,10 +1,11 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowRight, Workflow } from "lucide-react";
 
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
-import { loadAutomationsIndex } from "#/lib/automations/explore.functions.ts";
+import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,12 +13,51 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/automations/")({
-  loader: () => loadAutomationsIndex(),
-  component: AutomationsIndexPage,
+  loader: () => prefetchAutomations(),
+  component: AutomationsIndexRoute,
 });
 
+function AutomationsIndexRoute() {
+  return (
+    <ClientOnly fallback={<AutomationsIndexFallback />}>
+      <AutomationsIndexPage />
+    </ClientOnly>
+  );
+}
+
+function AutomationsIndexFallback() {
+  return (
+    <ExploreShell>
+      <div className="space-y-5">
+        <AutomationsIndexHeader />
+        <Card>
+          <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+            Loading automations…
+          </div>
+        </Card>
+      </div>
+    </ExploreShell>
+  );
+}
+
+function AutomationsIndexHeader() {
+  return (
+    <div className="space-y-2">
+      <h1 className="font-heading text-2xl font-semibold tracking-tight">Automations</h1>
+      <p className="m-0 text-sm text-muted-foreground">
+        Event-driven workflows that react to ontology row changes with agents, row actions, and
+        webhooks.
+      </p>
+    </div>
+  );
+}
+
 function AutomationsIndexPage() {
-  const { automations: automationPages } = Route.useLoaderData();
+  const { data: automationPages, isReady } = useLiveQuery((q) =>
+    q
+      .from({ automation: automationCollection })
+      .orderBy(({ automation }) => automation.updatedAt, "desc"),
+  );
   const automations = automationPages.map((automation) => ({
     ...automation,
     definition: asAutomationDefinition(automation.definition),
@@ -26,15 +66,15 @@ function AutomationsIndexPage() {
   return (
     <ExploreShell>
       <div className="space-y-5">
-        <div className="space-y-2">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Automations</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Event-driven workflows that react to ontology row changes with agents, row actions, and
-            webhooks.
-          </p>
-        </div>
+        <AutomationsIndexHeader />
 
-        {automations.length === 0 ? (
+        {!isReady ? (
+          <Card>
+            <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+              Loading automations…
+            </div>
+          </Card>
+        ) : automations.length === 0 ? (
           <Card>
             <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
               <Workflow className="size-8 text-muted-foreground" aria-hidden />

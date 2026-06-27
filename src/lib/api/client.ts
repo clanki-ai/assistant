@@ -1,14 +1,8 @@
-import { z } from "zod";
+import type { z } from "zod";
 
 import { apiFailureSchema, apiSuccessSchema } from "#/lib/api/schemas.ts";
 
-import {
-  automationRecordSchema,
-  updateAutomationSchema,
-  type UpdateAutomationInput,
-} from "./types.ts";
-
-async function readApiResponse<T>(response: Response, dataSchema: z.ZodType<T>): Promise<T> {
+export async function readApiResponse<T>(response: Response, dataSchema: z.ZodType<T>): Promise<T> {
   const body: unknown = await response.json();
   const failure = apiFailureSchema.safeParse(body);
   if (failure.success) {
@@ -23,7 +17,7 @@ async function readApiResponse<T>(response: Response, dataSchema: z.ZodType<T>):
   return success.data.data;
 }
 
-async function apiRequest<T>(
+export async function apiRequest<T>(
   path: string,
   dataSchema: z.ZodType<T>,
   init?: RequestInit,
@@ -40,18 +34,4 @@ async function apiRequest<T>(
   });
 
   return readApiResponse(response, dataSchema);
-}
-
-export function updateAutomation(id: number, input: UpdateAutomationInput) {
-  const parsed = updateAutomationSchema.parse(input);
-  return apiRequest(`/api/automations/${id}`, automationRecordSchema, {
-    method: "PATCH",
-    body: JSON.stringify(parsed),
-  });
-}
-
-export function deleteAutomation(id: number) {
-  return apiRequest(`/api/automations/${id}`, z.object({ deleted: z.literal(true) }), {
-    method: "DELETE",
-  });
 }
