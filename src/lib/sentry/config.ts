@@ -3,18 +3,24 @@ export const SENTRY_DSN =
 
 export const SENTRY_TRACES_SAMPLE_RATE = 0.05;
 
-export function getSentryClientOptions() {
+const SENTRY_ENVIRONMENT = import.meta.env.PROD ? "production" : "development";
+
+const SENTRY_RELEASE = import.meta.env.VITE_SENTRY_RELEASE?.trim() ?? undefined;
+
+function getSentrySharedOptions() {
   return {
     dsn: SENTRY_DSN,
     tracesSampleRate: SENTRY_TRACES_SAMPLE_RATE,
     enableLogs: true,
+    environment: SENTRY_ENVIRONMENT,
+    ...(SENTRY_RELEASE ? { release: SENTRY_RELEASE } : {}),
   };
 }
 
+export function getSentryClientOptions() {
+  return getSentrySharedOptions();
+}
+
 export function getSentryServerOptions() {
-  return {
-    dsn: SENTRY_DSN,
-    tracesSampleRate: SENTRY_TRACES_SAMPLE_RATE,
-    enableLogs: true,
-  };
+  return getSentrySharedOptions();
 }

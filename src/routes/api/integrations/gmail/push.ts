@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+
 import {
   decodeGmailPushNotification,
   parsePubSubPushBody,
@@ -43,10 +45,10 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
           });
           return new Response(null, { status: 204 });
         } catch (error) {
-          console.error("Gmail push enqueue failed", {
+          captureUnexpectedError(error, {
+            source: "gmail_push_enqueue",
             emailAddress: notification.emailAddress,
             historyId: notification.historyId,
-            error,
           });
 
           return new Response("Enqueue failed", { status: 500 });

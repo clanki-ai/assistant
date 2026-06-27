@@ -7,6 +7,7 @@ import { deleteRowByExternalKey, findExternalRowId, upsertRow } from "#/lib/onto
 import { requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
 import { AppError, isAppError } from "#/lib/errors.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
 import { hasRunningSyncRun, recoverStaleSyncRuns } from "./sync-runs.ts";
 import { shouldBootstrapGmailSync } from "./sync-policy.ts";
@@ -82,7 +83,10 @@ export async function handleGmailPushNotification(notification: {
       };
     }
 
-    console.error(`Push sync failed for integration ${integration.id}:`, error);
+    captureUnexpectedError(error, {
+      source: "gmail_push_sync",
+      integrationId: integration.id,
+    });
     throw error;
   }
 }

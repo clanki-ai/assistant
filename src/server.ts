@@ -4,7 +4,10 @@ import handler from "@tanstack/react-start/server-entry";
 import { gmailSyncMessageSchema } from "#/lib/integrations/gmail/queue.ts";
 import { renewExpiringGmailWatches } from "#/lib/integrations/gmail/watch.ts";
 import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { getSentryServerOptions } from "#/lib/sentry/config.ts";
+
+const GMAIL_SYNC_MAX_RETRIES = 5;
 
 async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
   for (const message of batch.messages) {
@@ -25,12 +28,21 @@ async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
       });
       message.ack();
     } catch (error) {
-      console.error("Gmail sync message failed; will retry", {
+      const context = {
         emailAddress: parsed.data.emailAddress,
         historyId: parsed.data.historyId,
         attempts: message.attempts,
-        error,
-      });
+      };
+
+      if (message.attempts >= GMAIL_SYNC_MAX_RETRIES) {
+        captureUnexpectedError(error, {
+          ...context,
+          source: "gmail_sync_queue",
+        });
+      } else {
+        console.error("Gmail sync message failed; will retry", { ...context, error });
+      }
+
       message.retry();
     }
   }
@@ -40,8 +52,8 @@ export default Sentry.withSentry(() => getSentryServerOptions(), {
   fetch(request, _env, _ctx) {
     return handler.fetch(request);
   },
-  async scheduled(_controller: ScheduledController, _env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(renewExpiringGmailWatches());
+  async scheduled(_controller: ScheduledController, _env: Env, _ctx: ExecutionContext) {
+    await renewExpiringGmailWatches();
   },
   async queue(batch: MessageBatch, _env: Env, _ctx: ExecutionContext) {
     await consumeGmailSyncBatch(batch);

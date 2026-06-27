@@ -1,5 +1,7 @@
 import { eq } from "drizzle-orm";
 
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
 
@@ -92,7 +94,10 @@ export async function renewExpiringGmailWatches(): Promise<WatchRenewalSummary> 
       await renewGmailWatch(integration.id, integration.userId);
       summary.renewed += 1;
     } catch (error) {
-      console.error(`Gmail watch renewal failed for integration ${integration.id}:`, error);
+      captureUnexpectedError(error, {
+        source: "gmail_watch_renewal",
+        integrationId: integration.id,
+      });
       summary.failed += 1;
     }
   }

@@ -2,6 +2,7 @@ import { json } from "@tanstack/react-start";
 import type { z } from "zod";
 
 import { AppError, isAppError } from "#/lib/errors.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 export function apiSuccess<T>(data: T, status = 200) {
   return json({ data }, { status });
@@ -83,6 +84,6 @@ export function handleApiError(error: unknown) {
     return apiError(error.code, error.message, error.status);
   }
 
-  console.error(error);
+  captureUnexpectedError(error);
   return apiError("internal_error", "An unexpected error occurred", 500);
 }
