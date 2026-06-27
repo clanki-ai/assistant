@@ -291,6 +291,12 @@ bun run db:migrate
 
 With `CLOUDFLARE_VITE_FORCE_LOCAL=true`, ontology APIs (`/api/entities`, rows, links) use this local database. The **Workers AI** binding still calls Cloudflare remotely; chat (`/api/chat`) needs `bunx wrangler login` or `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`.
 
+### Signing in locally (no Google OAuth)
+
+In dev mode the `/login` page shows a **"Dev sign-in (local only)"** button when the D1 binding is local. It signs in via email/password and needs no `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. It provisions a fixed dev user (`dev@local.test`) on first use, so it only works after `bun run db:migrate` has applied the auth schema to local D1.
+
+Because `wrangler.jsonc` sets `"remote": true` on the D1 binding, you must start dev with `CLOUDFLARE_VITE_FORCE_LOCAL=true` (see above) or the button is hidden and `ensureDevUser` refuses to run — otherwise provisioning would write into remote production D1. The button, its server functions, and the email/password provider are gated by `import.meta.env.DEV` (plus localhost and local-D1 runtime checks) and are dead-code-eliminated from production builds (`bun run build` / `bun run preview`). Google OAuth remains the only sign-in method in production.
+
 ### Verification commands
 
 Same commands as [Pre-commit checks](#pre-commit-checks) — run them before every commit and before opening or updating a PR. See `package.json` and `.github/workflows/ci.yml`.
