@@ -13,6 +13,7 @@ import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
 import ReasoningPanel from "#/components/ReasoningPanel.tsx";
+import ToolApprovalCard from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { chatPersistence } from "#/lib/ai/chat-persistence.ts";
 import {
   getAssistantActivityPhase,
@@ -30,7 +31,6 @@ import {
 import { ontologyToolDefinitions } from "#/lib/ai/tools/definitions.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 const CHAT_ID = "ontology";
@@ -50,10 +50,6 @@ type PendingImageAttachment = {
   previewUrl: string;
   part: ContentPart;
 };
-
-function formatPayload(value: unknown) {
-  return JSON.stringify(value, null, 2);
-}
 
 type MessageVisibilityContext = {
   index: number;
@@ -225,45 +221,13 @@ function ChatMessageRow({
           }
 
           return (
-            <Card key={part.id} className="w-full max-w-[90%]">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Approve {part.name.replaceAll("_", " ")}?</CardTitle>
-              </CardHeader>
-              {part.input ? (
-                <CardContent className="pt-0">
-                  <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-                    {formatPayload(part.input)}
-                  </pre>
-                </CardContent>
-              ) : null}
-              <CardFooter className="gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    onToolApproval({
-                      id: part.approval!.id,
-                      approved: true,
-                    });
-                  }}
-                >
-                  Approve
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    onToolApproval({
-                      id: part.approval!.id,
-                      approved: false,
-                    });
-                  }}
-                >
-                  Deny
-                </Button>
-              </CardFooter>
-            </Card>
+            <ToolApprovalCard
+              key={part.id}
+              toolName={part.name}
+              input={part.input as unknown}
+              approvalId={part.approval!.id}
+              onApprove={onToolApproval}
+            />
           );
         }
 
