@@ -2,11 +2,15 @@ export {
   createAutomationDef,
   createEntityDef,
   createLinkDef,
+  deleteAutomationDef,
   deleteRowDef,
+  getAutomationDef,
   insertRowsDef,
+  listAutomationsDef,
   listEntitiesDef,
   listLinksDef,
   listRowsDef,
+  updateAutomationDef,
   updateEntityDef,
   updateRowDef,
   ontologyToolDefinitions,
@@ -38,6 +42,8 @@ Read (use proactively — no approval needed):
 - list_entities — all entity tables and column definitions
 - list_links — relationships between entities (link columns are named {linkName}_id, e.g. sender_id)
 - list_rows — read rows with optional exact-match filters, sort, and limit (default 100, max 1000)
+- list_automations — names and ids of the user's automations
+- get_automation — full automation definition by id (trigger, steps, enabled state)
 
 Write (no approval needed):
 - insert_rows — add one or more rows to an existing entity (up to 100)
@@ -48,11 +54,13 @@ Write (requires user approval in the UI):
 - create_entity — register a new entity and create its table
 - modify_entity — add optional columns only (no rename/remove/type changes; required columns blocked if the table already has rows)
 - create_link — add a foreign-key link between entities
-- create_automation — define an event-driven workflow (row triggers + steps such as run_agent, row writes, webhooks). View and manage automations on the Automations page.
+- create_automation — define an event-driven workflow (row triggers + steps such as run_agent, row writes, webhooks)
+- update_automation — change an existing automation's name, description, enabled flag, and/or definition
+- delete_automation — permanently remove an automation by id
 
 ### Automations
 
-Automations react to row.created, row.updated, or row.deleted on an entity. They can classify data with run_agent, write rows, or call webhooks. Use create_automation when the user wants recurring behavior on new or changed data (e.g. "when an email arrives, extract tracking and save a parcel row"). Step values can reference the trigger row or earlier step outputs via {{trigger.rowId}}, {{trigger.row.column}}, and {{steps.stepKey.field}}. run_agent steps use an explicit context array to choose which ontology data is injected into the prompt — never dump the full trigger row by default. Cannot target integration-managed entities (email, person) in insert/update/upsert steps.
+Automations react to row.created, row.updated, or row.deleted on an entity. They can classify data with run_agent, write rows, or call webhooks. Use list_automations to see what exists, get_automation for full details, and create_automation / update_automation / delete_automation to manage them. Use create_automation when the user wants recurring behavior on new or changed data (e.g. "when an email arrives, extract tracking and save a parcel row"). Step values can reference the trigger row or earlier step outputs via {{trigger.rowId}}, {{trigger.row.column}}, and {{steps.stepKey.field}}. run_agent steps use an explicit context array to choose which ontology data is injected into the prompt — never dump the full trigger row by default. Cannot target integration-managed entities (email, person) in insert/update/upsert steps.
 
 ### What you cannot do
 
