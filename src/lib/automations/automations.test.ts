@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { evaluateStepCondition } from "./conditions.ts";
 import { matchesFilter } from "./filters.ts";
+import { formatStepDetailLines, formatStepSummary, formatStepTypeLabel } from "./display.ts";
 import { parseAgentOutput } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
 import { automationStepSchema, type OntologyEvent, type RunContext } from "./types.ts";
@@ -21,6 +22,41 @@ const sampleEvent: OntologyEvent = {
   source: { type: "integration", userId: "user-1", integrationId: 2 },
   occurredAt: new Date().toISOString(),
 };
+
+describe("formatStepSummary", () => {
+  it("labels row mutations with operation type and entity", () => {
+    expect(
+      formatStepSummary({
+        key: "create_parcel",
+        type: "insert_row",
+        entity: "parcel",
+        values: { tracking_code: "{{steps.classify.tracking_code}}" },
+      }),
+    ).toBe("Insert row → parcel");
+
+    expect(
+      formatStepSummary({
+        key: "sync_parcel",
+        type: "upsert_row",
+        entity: "parcel",
+        matchOn: { tracking_code: "{{steps.classify.tracking_code}}" },
+        values: { delivery_status: "{{steps.classify.delivery_status}}" },
+      }),
+    ).toBe("Upsert row → parcel");
+  });
+
+  it("exposes operation type separately from step key", () => {
+    const step = {
+      key: "create_parcel",
+      type: "insert_row" as const,
+      entity: "parcel",
+      values: { tracking_code: "1Z999" },
+    };
+
+    expect(formatStepTypeLabel(step)).toBe("Insert row");
+    expect(formatStepDetailLines(step)).toEqual(['Values: tracking_code = "1Z999"']);
+  });
+});
 
 describe("matchesFilter", () => {
   it("matches when all clauses pass", () => {

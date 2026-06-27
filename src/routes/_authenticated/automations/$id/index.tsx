@@ -8,7 +8,9 @@ import {
   asAutomationDefinition,
   asOntologyEvent,
   formatRunStatusLabel,
+  formatStepDetailLines,
   formatStepSummary,
+  formatStepTypeLabel,
   formatTriggerSummary,
 } from "#/lib/automations/display.ts";
 import { loadAutomationDetail } from "#/lib/automations/explore.functions.ts";
@@ -159,18 +161,29 @@ function AutomationDetailPage() {
               <li key={step.key}>
                 <Card size="sm">
                   <CardContent className="py-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="m-0 text-sm font-medium">
-                        {index + 1}. {formatStepSummary(step)}
-                      </p>
-                      <span className="font-mono text-xs text-muted-foreground">{step.key}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {index + 1}.
+                      </span>
+                      <Badge variant="outline">{formatStepTypeLabel(step)}</Badge>
+                      <p className="m-0 text-sm font-medium">{formatStepSummary(step)}</p>
                     </div>
+                    <p className="m-0 mt-1 font-mono text-xs text-muted-foreground">
+                      Step key: {step.key}
+                    </p>
                     {step.when ? (
                       <p className="m-0 mt-1 text-xs text-muted-foreground">
                         When {step.when.path} {step.when.op}
                         {step.when.value !== undefined ? ` ${JSON.stringify(step.when.value)}` : ""}
                       </p>
                     ) : null}
+                    {step.type !== "run_agent"
+                      ? formatStepDetailLines(step).map((line) => (
+                          <p key={line} className="m-0 mt-1 text-xs text-muted-foreground">
+                            {line}
+                          </p>
+                        ))
+                      : null}
                     {step.type === "run_agent" ? <RunAgentStepDetails step={step} /> : null}
                   </CardContent>
                 </Card>
