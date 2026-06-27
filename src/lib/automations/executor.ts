@@ -6,6 +6,7 @@ import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { evaluateStepCondition } from "./conditions.ts";
+import { formatUpstreamError } from "./diagnostics.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
@@ -44,8 +45,9 @@ ${contextBlock}`
 
     return parseAgentOutput(result.data, outputSchema);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Workers AI structured output failed";
-    throw new Error(`run_agent step "${step.key}" failed: ${message}`, { cause: error });
+    throw new Error(`run_agent step "${step.key}" failed: ${formatUpstreamError(error)}`, {
+      cause: error,
+    });
   }
 }
 
