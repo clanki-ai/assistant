@@ -6,7 +6,7 @@ import {
   automationRunsQueryOptions,
   automationRunsStaleTimeMs,
 } from "#/lib/automations/api.ts";
-import { getQueryClient } from "#/lib/query-client.ts";
+import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
 const automationRunsCollections = new Map<
   number,
@@ -37,7 +37,7 @@ export function getAutomationRunsCollection(automationId: number) {
 
 export async function prefetchAutomationRuns(automationId: number) {
   try {
-    await getQueryClient().ensureQueryData(automationRunsQueryOptions(automationId));
+    await prefetchQuery(automationRunsQueryOptions(automationId));
   } catch {
     // The automation may not exist or be accessible; the page resolves this from
     // the automations collection and renders a not-found state.

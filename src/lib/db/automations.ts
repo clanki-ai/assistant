@@ -8,7 +8,7 @@ import {
   removeAutomation,
 } from "#/lib/automations/api.ts";
 import { automationRecordSchema, updateAutomationSchema } from "#/lib/automations/types.ts";
-import { getQueryClient } from "#/lib/query-client.ts";
+import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
 export const automationCollection = createCollection(
   queryCollectionOptions({
@@ -38,5 +38,5 @@ export const automationCollection = createCollection(
 );
 
 export async function prefetchAutomations() {
-  await getQueryClient().ensureQueryData(automationsQueryOptions());
+  await prefetchQuery(automationsQueryOptions());
 }
