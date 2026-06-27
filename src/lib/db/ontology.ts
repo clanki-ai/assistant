@@ -12,7 +12,7 @@ import {
   rowsQueryOptions,
   rowsStaleTimeMs,
 } from "#/lib/entities/api.ts";
-import { getQueryClient } from "#/lib/query-client.ts";
+import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
 export const entitiesCollection = createCollection(
   queryCollectionOptions({
@@ -61,13 +61,13 @@ export function getRowsCollection(entity: string) {
 }
 
 export async function prefetchEntities() {
-  await getQueryClient().ensureQueryData(entitiesQueryOptions());
+  await prefetchQuery(entitiesQueryOptions());
 }
 
 export async function prefetchLinks() {
-  await getQueryClient().ensureQueryData(linksQueryOptions());
+  await prefetchQuery(linksQueryOptions());
 }
 
 export async function prefetchRows(entity: string) {
-  await getQueryClient().ensureQueryData(rowsQueryOptions(entity));
+  await prefetchQuery(rowsQueryOptions(entity));
 }

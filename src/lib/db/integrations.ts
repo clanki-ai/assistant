@@ -12,7 +12,7 @@ import {
   integrationsStaleTimeMs,
 } from "#/lib/integrations/api.ts";
 import { integrationRecordSchema } from "#/lib/integrations/types.ts";
-import { getQueryClient } from "#/lib/query-client.ts";
+import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
 export const integrationsCollection = createCollection(
   queryCollectionOptions({
@@ -37,15 +37,15 @@ export const integrationTypesCollection = createCollection(
 );
 
 export async function prefetchIntegrations() {
-  await getQueryClient().ensureQueryData(integrationsQueryOptions());
+  await prefetchQuery(integrationsQueryOptions());
 }
 
 export async function prefetchIntegrationTypes() {
-  await getQueryClient().ensureQueryData(integrationTypesQueryOptions());
+  await prefetchQuery(integrationTypesQueryOptions());
 }
 
 export async function prefetchGmailAuth() {
-  await getQueryClient().ensureQueryData(gmailAuthQueryOptions());
+  await prefetchQuery(gmailAuthQueryOptions());
 }
 
 /** Re-fetch integration state after a mutation with server-side side effects. */
