@@ -8,6 +8,7 @@ import {
 } from "@sentry/react";
 
 import { authClient } from "#/lib/auth-client.ts";
+import { beforeSend } from "#/lib/sentry/before-send.ts";
 import { getSentryClientOptions } from "#/lib/sentry/config.ts";
 import { registerReportIssueHooks } from "#/lib/sentry/report-issue.ts";
 
@@ -27,6 +28,7 @@ export default function SentryClient() {
 
     Sentry.init({
       ...getSentryClientOptions(),
+      beforeSend,
       integrations: [
         tanstackRouterBrowserTracingIntegration(router),
         replayIntegration({
