@@ -1,7 +1,12 @@
-import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowRight, Workflow } from "lucide-react";
 
+import {
+  ClientCollectionRoute,
+  CollectionExploreStatus,
+  CollectionStatusCard,
+} from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
@@ -17,29 +22,6 @@ export const Route = createFileRoute("/_authenticated/automations/")({
   component: AutomationsIndexRoute,
 });
 
-function AutomationsIndexRoute() {
-  return (
-    <ClientOnly fallback={<AutomationsIndexFallback />}>
-      <AutomationsIndexPage />
-    </ClientOnly>
-  );
-}
-
-function AutomationsIndexFallback() {
-  return (
-    <ExploreShell>
-      <div className="space-y-5">
-        <AutomationsIndexHeader />
-        <Card>
-          <div className="px-5 py-8 text-center text-sm text-muted-foreground">
-            Loading automations…
-          </div>
-        </Card>
-      </div>
-    </ExploreShell>
-  );
-}
-
 function AutomationsIndexHeader() {
   return (
     <div className="space-y-2">
@@ -49,6 +31,21 @@ function AutomationsIndexHeader() {
         webhooks.
       </p>
     </div>
+  );
+}
+
+function AutomationsIndexRoute() {
+  return (
+    <ClientCollectionRoute
+      fallback={
+        <CollectionExploreStatus
+          header={<AutomationsIndexHeader />}
+          message="Loading automations…"
+        />
+      }
+    >
+      <AutomationsIndexPage />
+    </ClientCollectionRoute>
   );
 }
 
@@ -69,11 +66,7 @@ function AutomationsIndexPage() {
         <AutomationsIndexHeader />
 
         {!isReady ? (
-          <Card>
-            <div className="px-5 py-8 text-center text-sm text-muted-foreground">
-              Loading automations…
-            </div>
-          </Card>
+          <CollectionStatusCard message="Loading automations…" />
         ) : automations.length === 0 ? (
           <Card>
             <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">

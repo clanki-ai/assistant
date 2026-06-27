@@ -1,9 +1,14 @@
-import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
 import { Mail, PlugZap, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import {
+  ClientCollectionRoute,
+  CollectionExploreStatus,
+  allCollectionsReady,
+} from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
@@ -40,11 +45,21 @@ export const Route = createFileRoute("/_authenticated/integrations/")({
 
 function IntegrationsRoute() {
   return (
-    <ClientOnly fallback={<IntegrationsFallback />}>
+    <ClientCollectionRoute
+      fallback={
+        <CollectionExploreStatus
+          header={<IntegrationsHeader />}
+          message="Loading integrations…"
+          className="space-y-6"
+        />
+      }
+    >
       <IntegrationsPage />
-    </ClientOnly>
+    </ClientCollectionRoute>
   );
 }
+
+type GmailSetupPhase = "authorize" | "create" | "connected";
 
 function IntegrationsHeader() {
   return (
@@ -57,23 +72,6 @@ function IntegrationsHeader() {
     </div>
   );
 }
-
-function IntegrationsFallback() {
-  return (
-    <ExploreShell>
-      <div className="space-y-6">
-        <IntegrationsHeader />
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Loading integrations…
-          </CardContent>
-        </Card>
-      </div>
-    </ExploreShell>
-  );
-}
-
-type GmailSetupPhase = "authorize" | "create" | "connected";
 
 function getGmailSetupPhase(
   hasGmailScope: boolean,
@@ -170,8 +168,14 @@ function IntegrationsPage() {
     });
   };
 
-  if (!integrationsReady || !typesReady || !gmailAuth) {
-    return <IntegrationsFallback />;
+  if (!allCollectionsReady(integrationsReady, typesReady) || !gmailAuth) {
+    return (
+      <CollectionExploreStatus
+        header={<IntegrationsHeader />}
+        message="Loading integrations…"
+        className="space-y-6"
+      />
+    );
   }
 
   const gmailIntegration = integrations.at(0);

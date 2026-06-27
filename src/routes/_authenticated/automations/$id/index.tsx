@@ -1,8 +1,12 @@
-import { ClientOnly, Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { History, Power, Trash2 } from "lucide-react";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
+import {
+  ClientCollectionRoute,
+  CollectionExploreStatus,
+} from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
@@ -13,8 +17,10 @@ import { formatEntityDate } from "#/lib/entities/display.ts";
 import { getQueryClient } from "#/lib/query-client.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+const automationBackTo = { to: "/automations" as const, label: "Back to automations" };
 
 export const Route = createFileRoute("/_authenticated/automations/$id/")({
   loader: () => prefetchAutomations(),
@@ -23,21 +29,11 @@ export const Route = createFileRoute("/_authenticated/automations/$id/")({
 
 function AutomationDetailRoute() {
   return (
-    <ClientOnly fallback={<AutomationDetailFallback />}>
+    <ClientCollectionRoute
+      fallback={<CollectionExploreStatus backTo={automationBackTo} message="Loading automation…" />}
+    >
       <AutomationDetailPage />
-    </ClientOnly>
-  );
-}
-
-function AutomationDetailFallback() {
-  return (
-    <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
-      <Card>
-        <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          Loading automation…
-        </CardContent>
-      </Card>
-    </ExploreShell>
+    </ClientCollectionRoute>
   );
 }
 
@@ -112,26 +108,11 @@ function AutomationDetailPage() {
   const isBusy = busyAction !== null;
 
   if (!automationPage) {
-    if (!isReady) {
-      return (
-        <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
-          <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              Loading automation…
-            </CardContent>
-          </Card>
-        </ExploreShell>
-      );
-    }
-
     return (
-      <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Automation not found.
-          </CardContent>
-        </Card>
-      </ExploreShell>
+      <CollectionExploreStatus
+        backTo={automationBackTo}
+        message={isReady ? "Automation not found." : "Loading automation…"}
+      />
     );
   }
 
@@ -141,7 +122,7 @@ function AutomationDetailPage() {
   };
 
   return (
-    <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
+    <ExploreShell backTo={automationBackTo}>
       <div className="space-y-6">
         <div className="space-y-2">
           <h1 className="m-0 font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">

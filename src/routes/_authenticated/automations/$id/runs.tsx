@@ -1,6 +1,11 @@
-import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
+import {
+  ClientCollectionRoute,
+  CollectionExploreStatus,
+  CollectionStatusCard,
+} from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
@@ -18,6 +23,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
+const automationsBackTo = { to: "/automations" as const, label: "Back to automations" };
 
 export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   loader: async ({ params }) => {
@@ -40,21 +47,11 @@ function parseAutomationId(raw: string) {
 
 function AutomationRunsRoute() {
   return (
-    <ClientOnly fallback={<AutomationRunsFallback />}>
+    <ClientCollectionRoute
+      fallback={<CollectionExploreStatus backTo={automationsBackTo} message="Loading runs…" />}
+    >
       <AutomationRunsPage />
-    </ClientOnly>
-  );
-}
-
-function AutomationRunsFallback() {
-  return (
-    <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
-      <Card>
-        <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          Loading runs…
-        </CardContent>
-      </Card>
-    </ExploreShell>
+    </ClientCollectionRoute>
   );
 }
 
@@ -77,18 +74,11 @@ function AutomationRunsPage() {
   );
 
   if (!automation) {
-    if (!automationReady) {
-      return <AutomationRunsFallback />;
-    }
-
     return (
-      <ExploreShell backTo={{ to: "/automations", label: "Back to automations" }}>
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Automation not found.
-          </CardContent>
-        </Card>
-      </ExploreShell>
+      <CollectionExploreStatus
+        backTo={automationsBackTo}
+        message={automationReady ? "Automation not found." : "Loading runs…"}
+      />
     );
   }
 
@@ -114,9 +104,7 @@ function AutomationRunsPage() {
         </div>
 
         {!runsReady ? (
-          <Card>
-            <CardContent className="py-6 text-sm text-muted-foreground">Loading runs…</CardContent>
-          </Card>
+          <CollectionStatusCard message="Loading runs…" />
         ) : runs.length === 0 ? (
           <Card>
             <CardContent className="py-6 text-sm text-muted-foreground">

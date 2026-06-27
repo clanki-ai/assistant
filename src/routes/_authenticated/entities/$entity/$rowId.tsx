@@ -1,6 +1,11 @@
-import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
+import {
+  ClientCollectionRoute,
+  CollectionExploreStatus,
+  allCollectionsReady,
+} from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import {
   entitiesCollection,
@@ -15,6 +20,8 @@ import { formatCellValue } from "#/lib/entities/display.ts";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
+const entityListBackTo = { to: "/entities" as const, label: "Back to entities" };
+
 export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
   loader: async ({ params }) => {
     await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
@@ -24,21 +31,11 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")(
 
 function EntityRowRoute() {
   return (
-    <ClientOnly fallback={<EntityRowFallback />}>
+    <ClientCollectionRoute
+      fallback={<CollectionExploreStatus backTo={entityListBackTo} message="Loading row…" />}
+    >
       <EntityRowPage />
-    </ClientOnly>
-  );
-}
-
-function EntityRowFallback() {
-  return (
-    <ExploreShell backTo={{ to: "/entities", label: "Back to entities" }}>
-      <Card>
-        <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          Loading row…
-        </CardContent>
-      </Card>
-    </ExploreShell>
+    </ClientCollectionRoute>
   );
 }
 
@@ -75,21 +72,16 @@ function EntityRowPage() {
     q.from({ link: linksCollection }),
   );
 
-  const backTo = { to: "/entities" as const, label: "Back to entities" };
+  const backTo = entityListBackTo;
 
   if (!entity || !row) {
-    if (!entityReady || !rowReady || !linksReady) {
-      return <EntityRowFallback />;
-    }
-
     return (
-      <ExploreShell backTo={backTo}>
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Row not found.
-          </CardContent>
-        </Card>
-      </ExploreShell>
+      <CollectionExploreStatus
+        backTo={backTo}
+        message={
+          allCollectionsReady(entityReady, rowReady, linksReady) ? "Row not found." : "Loading row…"
+        }
+      />
     );
   }
 
