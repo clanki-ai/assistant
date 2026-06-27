@@ -2,7 +2,6 @@ import * as Sentry from "@sentry/react";
 import { getFeedback, getReplay } from "@sentry/react";
 
 let activeDialog: { open: () => void; close: () => void; removeFromDom: () => void } | null = null;
-let pendingAssociatedEventId: string | null = null;
 
 function getReportContext() {
   return {
@@ -14,27 +13,22 @@ function getReportContext() {
 
 export function registerReportIssueHooks(): void {
   Sentry.getClient()?.on("beforeSendFeedback", (feedbackEvent) => {
-    if (!pendingAssociatedEventId) {
-      return;
-    }
-
     const feedbackContext = feedbackEvent.contexts.feedback;
 
     feedbackEvent.contexts = {
       ...feedbackEvent.contexts,
       feedback: {
         ...feedbackContext,
-        associated_event_id: pendingAssociatedEventId,
         source: "report-issue",
       },
+      report: getReportContext(),
     };
-    pendingAssociatedEventId = null;
   });
 }
 
 /**
  * Opens Sentry's feedback form after starting session replay so the report
- * can include recent network activity and a performance trace.
+ * can include recent network activity from the active replay session.
  */
 export async function openReportIssueDialog(): Promise<void> {
   const feedback = getFeedback();
@@ -44,14 +38,6 @@ export async function openReportIssueDialog(): Promise<void> {
   }
 
   getReplay()?.start();
-
-  pendingAssociatedEventId = Sentry.captureMessage("User reported an issue", {
-    level: "info",
-    tags: { source: "report-issue" },
-    contexts: {
-      report: getReportContext(),
-    },
-  });
 
   activeDialog?.removeFromDom();
 
