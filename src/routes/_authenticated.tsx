@@ -3,6 +3,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { getSession, resolveAuthenticatedGuard } from "#/lib/auth.functions.ts";
 import AuthSessionGuard from "#/components/AuthSessionGuard.tsx";
 import HintCookieSync from "#/components/HintCookieSync.tsx";
+import QueryProvider from "#/components/QueryProvider.tsx";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ location }) => {
@@ -26,9 +27,11 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   return (
-    <AuthSessionGuard>
-      <HintCookieSync />
-      <Outlet />
-    </AuthSessionGuard>
+    <QueryProvider>
+      <AuthSessionGuard>
+        <HintCookieSync />
+        <Outlet />
+      </AuthSessionGuard>
+    </QueryProvider>
   );
 }

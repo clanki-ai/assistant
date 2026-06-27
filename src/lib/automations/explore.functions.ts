@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getAuth } from "#/lib/auth.ts";
 import { parsePositiveIntFromNumber } from "#/lib/api/params.ts";
 
-import { getAutomationById, listAutomations } from "./registry.ts";
+import { getAutomationById } from "./registry.ts";
 import { listAutomationRuns } from "./runs.ts";
 import type { AutomationRecord, AutomationRunRecord } from "./types.ts";
 
@@ -89,33 +89,6 @@ function toAutomationRunPageRecord(run: AutomationRunRecord): AutomationRunPageR
     finishedAt: run.finishedAt,
   };
 }
-
-export const loadAutomationsIndex = createServerFn({ method: "GET" }).handler(async () => {
-  const userId = await requireSessionUserId();
-  const automations = await listAutomations(userId);
-  return {
-    automations: automations.map(toAutomationPageRecord),
-  };
-});
-
-export const loadAutomationDetail = createServerFn({ method: "GET" })
-  .validator((data: { id: string }) => data)
-  .handler(async ({ data }) => {
-    const automationId = parsePositiveIntFromNumber(data.id);
-    if (automationId === null) {
-      throw notFound();
-    }
-
-    const userId = await requireSessionUserId();
-    const automation = await getAutomationById(automationId, userId);
-    if (!automation) {
-      throw notFound();
-    }
-
-    return {
-      automation: toAutomationPageRecord(automation),
-    };
-  });
 
 export const loadAutomationRuns = createServerFn({ method: "GET" })
   .validator((data: { id: string }) => data)
