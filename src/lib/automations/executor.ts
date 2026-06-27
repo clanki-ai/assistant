@@ -1,7 +1,7 @@
 import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
 
-import { createChatAdapter } from "#/lib/ai/index.ts";
-import { DEFAULT_CHAT_MODEL } from "#/lib/ai/models.ts";
+import { createAutomationAdapter } from "#/lib/ai/index.ts";
+import { AUTOMATION_MODEL } from "#/lib/ai/models.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 
 import { buildAgentContextPrompt } from "./context.ts";
@@ -30,13 +30,13 @@ async function runStructuredAgent(
 ${contextBlock}`
     : step.prompt;
 
-  const adapter = createChatAdapter();
+  const adapter = createAutomationAdapter();
 
   try {
     const result = await adapter.structuredOutput({
       outputSchema: toStructuredOutputJsonSchema(outputSchema),
       chatOptions: {
-        model: DEFAULT_CHAT_MODEL,
+        model: AUTOMATION_MODEL,
         messages: [{ role: "user", content: prompt }],
         systemPrompts: ["You extract structured data from trigger events."],
         logger: resolveDebugOption(undefined),
