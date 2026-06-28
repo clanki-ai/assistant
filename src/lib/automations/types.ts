@@ -97,7 +97,12 @@ export const updateRowStepSchema = automationStepBaseSchema.extend({
 export const upsertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("upsert_row"),
   entity: identifierSchema,
-  matchOn: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  matchOn: z
+    .record(z.string(), z.union([z.string(), rowValueSchema]))
+    .refine(
+      (matchOn) => Object.keys(matchOn).length > 0,
+      "upsert_row requires at least one matchOn field",
+    ),
   values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
 });
 

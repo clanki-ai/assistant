@@ -164,6 +164,19 @@ describe("resolveRowValues", () => {
       delivery_status: "in_transit",
     });
   });
+
+  it("omits fields when template paths resolve to undefined", () => {
+    const context: RunContext = {
+      trigger: sampleEvent,
+      steps: {},
+    };
+
+    expect(
+      resolveRowValues(context, {
+        tracking_code: "{{steps.classify.tracking_code}}",
+      }),
+    ).toEqual({});
+  });
 });
 
 describe("validateAutomationDefinition", () => {
@@ -182,6 +195,18 @@ describe("validateAutomationDefinition", () => {
         ],
       }),
     ).toThrow(/reserved/i);
+  });
+
+  it("rejects upsert_row steps with empty matchOn", () => {
+    expect(() =>
+      automationStepSchema.parse({
+        key: "sync_parcel",
+        type: "upsert_row",
+        entity: "parcel",
+        matchOn: {},
+        values: { delivery_status: "in_transit" },
+      }),
+    ).toThrow(/matchOn/i);
   });
 });
 

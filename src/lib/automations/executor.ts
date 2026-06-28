@@ -127,6 +127,12 @@ async function runUpsertRow(
   automationRunId: number,
 ): Promise<Record<string, unknown>> {
   const matchOn = resolveRowValues(context, step.matchOn);
+  if (Object.keys(matchOn).length === 0) {
+    throw new Error(
+      `upsert_row step "${step.key}" matchOn resolved to no fields; refusing to match without criteria`,
+    );
+  }
+
   const values = resolveRowValues(context, { ...matchOn, ...step.values });
 
   const existing = await listRows(step.entity, { filters: matchOn, limit: 1 });
