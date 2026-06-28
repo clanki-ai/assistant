@@ -24,15 +24,26 @@ export function isTransientSyncFailure(error: unknown): boolean {
   return true;
 }
 
+function matchesSyncAlreadyRunningMessage(message: string): boolean {
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes("integration_sync_runs_one_running") ||
+    normalized.includes("unique constraint failed") ||
+    normalized.includes("sqlite_constraint")
+  );
+}
+
 export function isSyncAlreadyRunningError(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false;
+  let current: unknown = error;
+  const seen = new Set<unknown>();
+
+  while (current instanceof Error && !seen.has(current)) {
+    seen.add(current);
+    if (matchesSyncAlreadyRunningMessage(current.message)) {
+      return true;
+    }
+    current = current.cause;
   }
 
-  const message = error.message.toLowerCase();
-  return (
-    message.includes("integration_sync_runs_one_running") ||
-    message.includes("unique constraint failed") ||
-    message.includes("sqlite_constraint")
-  );
+  return false;
 }

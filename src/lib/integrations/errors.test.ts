@@ -62,6 +62,18 @@ describe("isSyncAlreadyRunningError", () => {
     ).toBe(true);
   });
 
+  it("detects drizzle-wrapped D1 unique constraint failures", () => {
+    const constraintError = new Error(
+      "D1_ERROR: UNIQUE constraint failed: integration_sync_runs.integration_id: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_UNIQUE)",
+    );
+    const drizzleError = new Error(
+      'Failed query: insert into "integration_sync_runs" ("id", "integration_id", "status") values (null, ?, ?, null)',
+      { cause: constraintError },
+    );
+
+    expect(isSyncAlreadyRunningError(drizzleError)).toBe(true);
+  });
+
   it("returns false for unrelated errors", () => {
     expect(isSyncAlreadyRunningError(new Error("Gmail request failed with status 503"))).toBe(
       false,
