@@ -41,8 +41,7 @@ export default function UserMenu({ user: routeUser }: UserMenuProps) {
   const handleSignOut = async () => {
     clearClientAuthHint();
     await authClient.signOut();
-    await router.invalidate();
-    await router.navigate({ to: "/login" });
+    await router.navigate({ to: "/login", replace: true });
   };
 
   const initials = user.name.charAt(0).toUpperCase() || "?";
