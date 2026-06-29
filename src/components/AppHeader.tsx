@@ -17,6 +17,7 @@ export type AppNavItem = {
 export const APP_NAV: AppNavItem[] = [
   { to: "/", label: "Chat" },
   { to: "/entities", label: "Entities" },
+  { to: "/graph", label: "Graph" },
   { to: "/integrations", label: "Integrations" },
   { to: "/automations", label: "Automations" },
 ];

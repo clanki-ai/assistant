@@ -17,6 +17,7 @@ import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiAutomationsRouteImport } from './routes/api/automations'
+import { Route as AuthenticatedGraphRouteImport } from './routes/_authenticated/graph'
 import { Route as AuthenticatedIntegrationsIndexRouteImport } from './routes/_authenticated/integrations/index'
 import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
@@ -73,6 +74,11 @@ const ApiAutomationsRoute = ApiAutomationsRouteImport.update({
   id: '/api/automations',
   path: '/api/automations',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedGraphRoute = AuthenticatedGraphRouteImport.update({
+  id: '/graph',
+  path: '/graph',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedIntegrationsIndexRoute =
   AuthenticatedIntegrationsIndexRouteImport.update({
@@ -172,6 +178,7 @@ const ApiEntitiesEntityRowsRowIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/login': typeof LoginRoute
+  '/graph': typeof AuthenticatedGraphRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
@@ -197,6 +204,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/graph': typeof AuthenticatedGraphRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authenticated/graph': typeof AuthenticatedGraphRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/graph'
     | '/api/automations'
     | '/api/chat'
     | '/api/entities'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
+    | '/graph'
     | '/api/automations'
     | '/api/chat'
     | '/api/entities'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/login'
+    | '/_authenticated/graph'
     | '/api/automations'
     | '/api/chat'
     | '/api/entities'
@@ -399,6 +411,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/automations'
       preLoaderRoute: typeof ApiAutomationsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/graph': {
+      id: '/_authenticated/graph'
+      path: '/graph'
+      fullPath: '/graph'
+      preLoaderRoute: typeof AuthenticatedGraphRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/integrations/': {
       id: '/_authenticated/integrations/'
@@ -523,6 +542,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedGraphRoute: typeof AuthenticatedGraphRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAutomationsIndexRoute: typeof AuthenticatedAutomationsIndexRoute
   AuthenticatedEntitiesIndexRoute: typeof AuthenticatedEntitiesIndexRoute
@@ -534,6 +554,7 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedGraphRoute: AuthenticatedGraphRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAutomationsIndexRoute: AuthenticatedAutomationsIndexRoute,
   AuthenticatedEntitiesIndexRoute: AuthenticatedEntitiesIndexRoute,

@@ -7,6 +7,7 @@ import { getDocumentThemeClass } from "#/lib/document-theme.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
 import NotFoundPage from "#/components/NotFoundPage.tsx";
 import SentryErrorBoundary from "#/components/SentryErrorBoundary.tsx";
+import reactFlowCss from "@xyflow/react/dist/style.css?url";
 import appCss from "../styles.css?url";
 
 const SentryClient = lazy(() => import("#/components/SentryClient.tsx"));
@@ -48,6 +49,10 @@ export const Route = createRootRoute({
       },
     ],
     links: [
+      {
+        rel: "stylesheet",
+        href: reactFlowCss,
+      },
       {
         rel: "stylesheet",
         href: appCss,
