@@ -13,7 +13,8 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   build: {
-    sourcemap: true,
+    // Generate maps for Sentry upload without exposing sourceMappingURL in bundles.
+    sourcemap: "hidden",
   },
   plugins: [
     devtools(),
@@ -28,6 +29,9 @@ const config = defineConfig({
       authToken: process.env.SENTRY_AUTH_TOKEN,
       org: "clanki",
       project: "clanki-ontology",
+      sourcemaps: {
+        filesToDeleteAfterUpload: ["./dist/**/*.map"],
+      },
     }),
     VitePWA({
       registerType: "autoUpdate",
