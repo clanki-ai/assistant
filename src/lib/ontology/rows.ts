@@ -303,6 +303,11 @@ export async function listRowsFromQuery(
   return listRowRecords(entityName, normalized);
 }
 
+export async function getRow(entityName: string, rowId: number): Promise<RowRecord | undefined> {
+  await requireEntityByName(entityName);
+  return getRowRecord(entityName, rowId);
+}
+
 export async function insertRows(
   entityName: string,
   rows: RowValues[],

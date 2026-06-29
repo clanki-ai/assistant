@@ -8,6 +8,7 @@ import {
   linkRecordSchema,
   linksQueryOptions,
   linksStaleTimeMs,
+  rowQueryOptions,
   rowRecordSchema,
   rowsQueryOptions,
   rowsStaleTimeMs,
@@ -70,4 +71,8 @@ export async function prefetchLinks() {
 
 export async function prefetchRows(entity: string) {
   await prefetchQuery(rowsQueryOptions(entity));
+}
+
+export async function prefetchRow(entity: string, rowId: number) {
+  await prefetchQuery(rowQueryOptions(entity, rowId));
 }
