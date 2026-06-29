@@ -8,9 +8,13 @@ import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
+  build: {
+    sourcemap: true,
+  },
   plugins: [
     devtools(),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
@@ -19,6 +23,11 @@ const config = defineConfig({
     viteReact(),
     babel({
       presets: [reactCompilerPreset()],
+    }),
+    sentryVitePlugin({
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      org: "clanki",
+      project: "clanki-ontology",
     }),
     VitePWA({
       registerType: "autoUpdate",
