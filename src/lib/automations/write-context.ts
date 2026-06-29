@@ -1,8 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import type { UpsertExternalKey } from "#/lib/ontology/rows.ts";
 
 import type { OntologyEventSource } from "./types.ts";
+
+export type SessionRowWriteSourceType = Extract<
+  OntologyEventSource,
+  { type: "api" | "chat"; userId: string }
+>["type"];
 
 export type RowWriteContext = {
   source: OntologyEventSource;
@@ -20,6 +26,19 @@ export async function withRowWriteContextAsync<T>(
   fn: () => Promise<T>,
 ): Promise<T> {
   return rowWriteContextStorage.run(context, fn);
+}
+
+export async function withOptionalSessionRowWriteContext<T>(
+  request: Request,
+  sourceType: SessionRowWriteSourceType,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const session = await getSessionFromRequest(request);
+  if (!session?.user.id) {
+    return fn();
+  }
+
+  return withRowWriteContextAsync({ source: { type: sourceType, userId: session.user.id } }, fn);
 }
 
 export function mergeRowWriteContext(patch: Partial<RowWriteContext>): RowWriteContext {

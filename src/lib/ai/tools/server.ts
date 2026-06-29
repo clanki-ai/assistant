@@ -12,7 +12,7 @@ import {
   createAutomationSchema,
   updateAutomationToolSchema,
 } from "#/lib/automations/types.ts";
-import { withRowWriteContextAsync } from "#/lib/automations/write-context.ts";
+import { withOptionalSessionRowWriteContext } from "#/lib/automations/write-context.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { AutomationError } from "#/lib/automations/errors.ts";
 import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
@@ -46,15 +46,6 @@ import {
 } from "./definitions.ts";
 import { runOntologyTool } from "./run.ts";
 import { serializeAutomation, serializeCreatedAt } from "./serialize.ts";
-
-async function withChatWriteContext<T>(fn: () => Promise<T>): Promise<T> {
-  const session = await getSessionFromRequest(getRequest());
-  if (!session?.user.id) {
-    return fn();
-  }
-
-  return withRowWriteContextAsync({ source: { type: "chat", userId: session.user.id } }, fn);
-}
 
 async function requireChatUserId(): Promise<string> {
   const session = await getSessionFromRequest(getRequest());
@@ -95,7 +86,9 @@ export function createOntologyServerTools() {
     insertRowsDef.server(async (input) => {
       const parsed = insertRowsSchema.parse(input);
       return runOntologyTool(async () =>
-        withChatWriteContext(() => insertRows(parsed.entity, parsed.rows)),
+        withOptionalSessionRowWriteContext(getRequest(), "chat", () =>
+          insertRows(parsed.entity, parsed.rows),
+        ),
       );
     }),
     listRowsDef.server(async (input) => {
@@ -106,13 +99,17 @@ export function createOntologyServerTools() {
     updateRowDef.server(async (input) => {
       const parsed = updateRowSchema.parse(input);
       return runOntologyTool(async () =>
-        withChatWriteContext(() => updateRow(parsed.entity, parsed.rowId, parsed.values)),
+        withOptionalSessionRowWriteContext(getRequest(), "chat", () =>
+          updateRow(parsed.entity, parsed.rowId, parsed.values),
+        ),
       );
     }),
     deleteRowDef.server(async (input) => {
       const parsed = deleteRowSchema.parse(input);
       return runOntologyTool(async () =>
-        withChatWriteContext(() => deleteRow(parsed.entity, parsed.rowId)),
+        withOptionalSessionRowWriteContext(getRequest(), "chat", () =>
+          deleteRow(parsed.entity, parsed.rowId),
+        ),
       );
     }),
     listAutomationsDef.server(async () => {
