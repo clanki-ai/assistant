@@ -94,17 +94,22 @@ function estimateMessageSize(message: ChatMessage, context: MessageVisibilityCon
 
   if (message.role === "assistant") {
     const snapshot = getAssistantActivitySnapshot(message);
+    const isLive = isLiveAssistantTurn(message, context);
     if (
       shouldShowAssistantActivity({
         message,
         snapshot,
-        isLiveTurn: isLiveAssistantTurn(message, context),
+        isLiveTurn: isLive,
         status: context.status,
       })
     ) {
-      size += 28 + snapshot.toolCalls.length * 16;
-      if (snapshot.hasThinking) {
-        size += 48;
+      if (isLive) {
+        size += 28 + snapshot.toolCalls.length * 16;
+        if (snapshot.hasThinking) {
+          size += 48;
+        }
+      } else {
+        size += 24;
       }
     }
   }
@@ -404,7 +409,8 @@ export default function Chat() {
                   }
 
                   const isLiveTurn = isLiveAssistantTurn(message, visibilityContext);
-                  const defaultReasoningExpanded = false;
+                  const reasoningExpanded =
+                    isLiveTurn || (reasoningExpandedByMessageId[message.id] ?? false);
 
                   return (
                     <div
@@ -417,10 +423,12 @@ export default function Chat() {
                         message={message}
                         status={status}
                         isLiveTurn={isLiveTurn}
-                        reasoningExpanded={
-                          reasoningExpandedByMessageId[message.id] ?? defaultReasoningExpanded
-                        }
+                        reasoningExpanded={reasoningExpanded}
                         onReasoningExpandedChange={(expanded) => {
+                          if (isLiveTurn) {
+                            return;
+                          }
+
                           setReasoningExpandedByMessageId((current) => ({
                             ...current,
                             [message.id]: expanded,

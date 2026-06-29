@@ -7,6 +7,7 @@ import {
   getAssistantActivityPhase,
   getAssistantActivitySnapshot,
   getReasoningStatusLabel,
+  getReasoningSummaryLabel,
   shouldShowAssistantActivity,
 } from "#/lib/ai/chat-reasoning.ts";
 
@@ -105,5 +106,55 @@ describe("chat-reasoning", () => {
         status: "submitted",
       }),
     ).toBe("thinking");
+  });
+
+  it("formats collapsed summary labels for completed turns", () => {
+    expect(
+      getReasoningSummaryLabel(
+        getAssistantActivitySnapshot(
+          assistantMessage([{ type: "thinking", content: "Done reasoning" }]),
+        ),
+      ),
+    ).toBe("Reasoned");
+
+    expect(
+      getReasoningSummaryLabel(
+        getAssistantActivitySnapshot(
+          assistantMessage([
+            {
+              type: "tool-call",
+              id: "tool-1",
+              name: "list_entities",
+              arguments: "{}",
+              state: "complete",
+            },
+          ]),
+        ),
+      ),
+    ).toBe("1 tool call");
+
+    expect(
+      getReasoningSummaryLabel(
+        getAssistantActivitySnapshot(
+          assistantMessage([
+            { type: "thinking", content: "Need data" },
+            {
+              type: "tool-call",
+              id: "tool-1",
+              name: "list_entities",
+              arguments: "{}",
+              state: "complete",
+            },
+            {
+              type: "tool-call",
+              id: "tool-2",
+              name: "list_links",
+              arguments: "{}",
+              state: "complete",
+            },
+          ]),
+        ),
+      ),
+    ).toBe("Reasoned, 2 tool calls");
   });
 });

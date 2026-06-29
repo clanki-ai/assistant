@@ -122,3 +122,22 @@ export function getReasoningStatusLabel(phase: AssistantActivityPhase) {
       return "Reasoning";
   }
 }
+
+export function getReasoningSummaryLabel(snapshot: AssistantActivitySnapshot) {
+  const parts: string[] = [];
+
+  if (snapshot.hasThinking) {
+    parts.push("Reasoned");
+  }
+
+  const toolCount = snapshot.toolCalls.length;
+  if (toolCount > 0) {
+    parts.push(toolCount === 1 ? "1 tool call" : `${toolCount} tool calls`);
+  }
+
+  if (parts.length === 0) {
+    return "Reasoned";
+  }
+
+  return parts.join(", ");
+}

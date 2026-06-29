@@ -4,6 +4,7 @@ import ThinkingIndicator from "#/components/ThinkingIndicator.tsx";
 import {
   formatToolLabel,
   getReasoningStatusLabel,
+  getReasoningSummaryLabel,
   type AssistantActivityPhase,
   type AssistantActivitySnapshot,
 } from "#/lib/ai/chat-reasoning.ts";
@@ -25,7 +26,9 @@ export default function ReasoningPanel({
   className,
 }: ReasoningPanelProps) {
   const statusLabel = getReasoningStatusLabel(phase);
+  const summaryLabel = getReasoningSummaryLabel(snapshot);
   const showThinkingAnimation = phase === "thinking" && !snapshot.hasThinking;
+  const collapsedLabel = phase === "complete" ? summaryLabel : statusLabel;
 
   return (
     <section
@@ -70,7 +73,7 @@ export default function ReasoningPanel({
             {showThinkingAnimation ? (
               <ThinkingIndicator className="m-0 text-xs" />
             ) : (
-              <span>{statusLabel}</span>
+              <span>{collapsedLabel}</span>
             )}
           </button>
         )}
