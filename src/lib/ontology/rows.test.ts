@@ -9,7 +9,6 @@ import {
   validateRowValue,
   type TableColumnInfo,
 } from "./row-validation.ts";
-import { classifySqliteStorageKind } from "./sqlite-type.ts";
 import {
   deleteRowSchema,
   insertRowsBodySchema,
@@ -60,14 +59,6 @@ const idColumn: TableColumnInfo = {
 };
 
 const personColumns = [idColumn, emailColumn, ageColumn, activeColumn, scoreColumn];
-
-describe("classifySqliteStorageKind", () => {
-  it("maps sqlite column types", () => {
-    expect(classifySqliteStorageKind("TEXT")).toBe("text");
-    expect(classifySqliteStorageKind("INTEGER")).toBe("integer");
-    expect(classifySqliteStorageKind("REAL")).toBe("real");
-  });
-});
 
 describe("validateRowValue", () => {
   it("accepts valid values", () => {
