@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isProtectedApiPath, PUBLIC_SERVER_FN_NAMES } from "#/lib/auth-policy.ts";
+import { isProtectedApiPath } from "#/lib/auth-policy.ts";
 
 describe("isProtectedApiPath", () => {
   it("protects ontology API routes", () => {
@@ -22,16 +22,5 @@ describe("isProtectedApiPath", () => {
     expect(isProtectedApiPath("/")).toBe(false);
     expect(isProtectedApiPath("/login")).toBe(false);
     expect(isProtectedApiPath("/entities")).toBe(false);
-  });
-});
-
-describe("PUBLIC_SERVER_FN_NAMES", () => {
-  it("keeps auth guard helpers public", () => {
-    expect(PUBLIC_SERVER_FN_NAMES.has("getSession")).toBe(true);
-    expect(PUBLIC_SERVER_FN_NAMES.has("resolveLoginGuard")).toBe(true);
-    expect(PUBLIC_SERVER_FN_NAMES.has("resolveAuthenticatedGuard")).toBe(true);
-    expect(PUBLIC_SERVER_FN_NAMES.has("ensureDevUser")).toBe(true);
-    expect(PUBLIC_SERVER_FN_NAMES.has("getDevSignInAvailability")).toBe(true);
-    expect(PUBLIC_SERVER_FN_NAMES.has("loadGmailAuth")).toBe(false);
   });
 });

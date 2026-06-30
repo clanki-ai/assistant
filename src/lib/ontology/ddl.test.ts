@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildAddColumnSql,
-  buildAddForeignKeyColumnSql,
-  buildCreateTableSql,
-  linkColumnName,
-} from "./ddl.ts";
+import { buildAddColumnSql, buildAddForeignKeyColumnSql, buildCreateTableSql } from "./ddl.ts";
 
 describe("ontology ddl", () => {
   it("builds create table sql with default id column", () => {
@@ -28,9 +23,5 @@ describe("ontology ddl", () => {
     expect(buildAddForeignKeyColumnSql("person", "company_id", "company", false)).toBe(
       'ALTER TABLE "person" ADD COLUMN "company_id" INTEGER REFERENCES "company"("id")',
     );
-  });
-
-  it("derives link column names", () => {
-    expect(linkColumnName("employer")).toBe("employer_id");
   });
 });

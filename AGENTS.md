@@ -154,6 +154,20 @@ bun run db:migrate:remote  # apply migrations to remote D1
 
 Load `@tanstack/start-client-core#start-core` and `@tanstack/start-client-core#start-core/deployment` before changing hosting, SSR, or server/client boundaries.
 
+### Testing
+
+Write tests for **observable behavior** — validation rules, security gates, error mapping, parsing edge cases, and business-logic branches that would break user-facing contracts if wrong.
+
+Do **not** add tests that:
+
+- Assert an export, constant, or type exists (`toBeDefined`, `typeof x === "function"`, or assigning a value and reading it back)
+- Exercise TypeScript narrowing or generic inference at runtime (`chat-tools.test.ts`-style “typing” tests — `tsc` already covers this)
+- Mirror hardcoded config or registry contents (e.g. “reserved names equals `['email', 'person']`”, or membership in a `Set` of function names)
+- Cover trivial pass-through helpers (`return isDev`, `return !cursorBefore`, `${name}_id`) with no non-obvious logic
+- Duplicate the same mapping or classification in multiple test files — keep one canonical test per behavior
+
+Prefer testing through public APIs and user-visible outcomes. Skip tests for private helpers unless they encode security-critical or easy-to-regress logic that is not covered elsewhere.
+
 ## Git workflow
 
 When syncing feature branches with `main` or resolving merge conflicts, **always use rebase** — never merge `main` into the feature branch.

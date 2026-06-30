@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { isDevAuthEnabled, isDevSignInAllowed } from "#/lib/dev-auth.ts";
+import { isDevSignInAllowed } from "#/lib/dev-auth.ts";
 
 describe("dev-auth", () => {
-  it("reflects the dev flag", () => {
-    expect(isDevAuthEnabled(true)).toBe(true);
-    expect(isDevAuthEnabled(false)).toBe(false);
-  });
-
   it("only allows dev sign-in on local hostnames with local D1 in dev mode", () => {
     expect(isDevSignInAllowed(true, "localhost", true)).toBe(true);
     expect(isDevSignInAllowed(true, "127.0.0.1", true)).toBe(true);

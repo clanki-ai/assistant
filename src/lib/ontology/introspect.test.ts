@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { tableInfoRowToEntityColumn, tableInfoRowToTableColumnInfo } from "./introspect.ts";
-import { sqliteTypeToColumnType } from "./sqlite-type.ts";
 
 describe("ontology introspect", () => {
-  it("maps sqlite types to ontology column types", () => {
-    expect(sqliteTypeToColumnType("TEXT")).toBe("text");
-    expect(sqliteTypeToColumnType("INTEGER")).toBe("integer");
-    expect(sqliteTypeToColumnType("REAL")).toBe("real");
-    expect(sqliteTypeToColumnType("BOOLEAN")).toBe("boolean");
-    expect(sqliteTypeToColumnType("")).toBe("text");
-  });
-
   it("maps pragma table_info rows to entity columns", () => {
     expect(
       tableInfoRowToEntityColumn({
