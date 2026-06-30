@@ -8,6 +8,7 @@ import {
 } from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
+import { parsePositiveIntParam } from "#/lib/api/params.ts";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
@@ -38,11 +39,7 @@ export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
 });
 
 function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
+  return parsePositiveIntParam(raw);
 }
 
 function AutomationRunsRoute() {
