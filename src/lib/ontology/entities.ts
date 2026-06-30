@@ -8,7 +8,7 @@ import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-nam
 import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
 import { AppError } from "#/lib/errors.ts";
 import { getEntityColumns } from "./introspect.ts";
-import type { CreateEntityInput, EntityColumn, UpdateEntityInput } from "./types.ts";
+import type { CreateEntityInput, EntityRecord, UpdateEntityInput } from "./types.ts";
 
 type TableCountRow = {
   count: number;
@@ -23,21 +23,12 @@ async function getTableRowCount(tableName: string): Promise<number> {
   return rows.at(0)?.count ?? 0;
 }
 
-export type EntityWithColumns = {
-  id: number;
-  name: string;
-  managedBy: string | null;
-  contractVersion: number | null;
-  createdAt: Date;
-  columns: EntityColumn[];
-};
-
 export type CreateEntityOptions = {
   managedBy?: string;
   contractVersion?: number;
 };
 
-export async function listEntities(): Promise<EntityWithColumns[]> {
+export async function listEntities(): Promise<EntityRecord[]> {
   const db = getDb();
   const entities = await db.select().from(ontologyEntities).orderBy(asc(ontologyEntities.name));
 
@@ -69,7 +60,7 @@ export async function requireEntityByName(name: string) {
   return entity;
 }
 
-export async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
+export async function getEntityWithColumns(name: string): Promise<EntityRecord | null> {
   const entity = await getEntityByName(name);
   if (!entity) {
     return null;

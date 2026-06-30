@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { automationDefinitionSchema } from "#/lib/automations/types.ts";
-import { columnTypeSchema } from "#/lib/ontology/types.ts";
+import { entityRecordSchema, linkRecordSchema, rowValueSchema } from "#/lib/ontology/types.ts";
 
 export const toolErrorBodySchema = z.object({
   error: z.object({
@@ -10,27 +10,9 @@ export const toolErrorBodySchema = z.object({
   }),
 });
 
-export const entityColumnSchema = z.object({
-  name: z.string(),
-  type: columnTypeSchema,
-  required: z.boolean(),
-});
-
-export const entitySchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  createdAt: z.string(),
-  columns: z.array(entityColumnSchema),
-});
-
-export const linkSchema = z.object({
-  id: z.number(),
-  source: z.string().nullable(),
-  target: z.string().nullable(),
-  linkName: z.string(),
-  columnName: z.string(),
-  createdAt: z.string(),
-});
+export const entitySchema = entityRecordSchema.extend({ createdAt: z.string() });
+export const linkSchema = linkRecordSchema.extend({ createdAt: z.string() });
+export const rowSchema = z.record(z.string(), rowValueSchema);
 
 export function apiDataResponseSchema<T extends z.ZodType>(dataSchema: T) {
   return z.union([z.object({ data: dataSchema }), toolErrorBodySchema]);
@@ -45,11 +27,6 @@ export const updateEntityOutputSchema = apiDataResponseSchema(entitySchema);
 export const listLinksOutputSchema = apiDataResponseSchema(z.array(linkSchema));
 
 export const createLinkOutputSchema = apiDataResponseSchema(linkSchema);
-
-export const rowSchema = z.record(
-  z.string(),
-  z.union([z.string(), z.number(), z.boolean(), z.null()]),
-);
 
 export const insertRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
 
