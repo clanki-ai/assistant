@@ -10,6 +10,7 @@ import {
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
+import { parsePositiveIntParam } from "#/lib/api/params.ts";
 import { automationsQueryKey } from "#/lib/automations/api.ts";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
@@ -38,11 +39,7 @@ function AutomationDetailRoute() {
 }
 
 function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
+  return parsePositiveIntParam(raw);
 }
 
 async function refreshAutomations() {
