@@ -1,8 +1,6 @@
-import type { RunContext, StepCondition } from "./types.ts";
+import { isRecord } from "#/lib/zod/records.ts";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import type { RunContext, StepCondition } from "./types.ts";
 
 function getPathValue(context: RunContext, path: string): unknown {
   const segments = path.split(".").filter(Boolean);

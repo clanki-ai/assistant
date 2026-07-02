@@ -1,3 +1,5 @@
+import { isRecord } from "#/lib/zod/records.ts";
+
 import { getRunContextValue, resolveTemplateString } from "./templates.ts";
 import type { AgentContextItem, RunContext } from "./types.ts";
 
@@ -6,10 +8,6 @@ const DEFAULT_MAX_FIELD_LENGTH = 8_000;
 
 const RUN_CONTEXT_PATH_PATTERN =
   /^(trigger(\.[a-zA-Z0-9_]+)*|steps\.[a-z][a-z0-9_-]*(\.[a-zA-Z0-9_]+)*)$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function selectRecordFields(
   record: Record<string, unknown>,

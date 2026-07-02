@@ -1,10 +1,7 @@
 import { z } from "zod";
 
 import { parseUnknown, jsonRecordSchema } from "#/lib/zod/json.ts";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "#/lib/zod/records.ts";
 
 function propertySchemaFromJsonSchema(property: unknown): z.ZodTypeAny {
   if (!isRecord(property)) {

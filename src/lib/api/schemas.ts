@@ -12,3 +12,7 @@ export function apiSuccessSchema<T extends z.ZodType>(dataSchema: T) {
     data: dataSchema,
   });
 }
+
+export function apiDataResponseSchema<T extends z.ZodType>(dataSchema: T) {
+  return z.union([apiSuccessSchema(dataSchema), apiFailureSchema]);
+}

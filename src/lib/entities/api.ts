@@ -1,27 +1,9 @@
 import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
-import { entityColumnSchema, rowValueSchema } from "#/lib/ontology/types.ts";
+import { entityRecordSchema, linkRecordSchema, rowRecordSchema } from "#/lib/ontology/records.ts";
 
-export const entityRecordSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  managedBy: z.string().nullable(),
-  contractVersion: z.number().nullable(),
-  createdAt: z.coerce.date(),
-  columns: z.array(entityColumnSchema),
-});
-
-export const linkRecordSchema = z.object({
-  id: z.number(),
-  source: z.string().nullable(),
-  target: z.string().nullable(),
-  linkName: z.string(),
-  columnName: z.string(),
-  createdAt: z.coerce.date(),
-});
-
-export const rowRecordSchema = z.object({ id: z.number() }).catchall(rowValueSchema);
+export { entityRecordSchema, linkRecordSchema, rowRecordSchema } from "#/lib/ontology/records.ts";
 
 export const entitiesStaleTimeMs = 30_000;
 export const linksStaleTimeMs = 30_000;

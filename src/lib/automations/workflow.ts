@@ -1,5 +1,6 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 
+import { isRecord } from "#/lib/zod/records.ts";
 import { jsonRecordSchema, parseUnknown } from "#/lib/zod/json.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
@@ -19,10 +20,6 @@ import type { RunContext } from "./types.ts";
 type AutomationWorkflowParams = {
   runId: number;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function toStepResults(value: Record<string, unknown> | null): Record<string, unknown> {
   return value ? { ...value } : {};

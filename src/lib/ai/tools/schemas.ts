@@ -1,74 +1,43 @@
 import { z } from "zod";
 
-import { automationDefinitionSchema } from "#/lib/automations/types.ts";
-import { columnTypeSchema } from "#/lib/ontology/types.ts";
+import { apiDataResponseSchema } from "#/lib/api/schemas.ts";
+import { automationRecordSchema } from "#/lib/automations/types.ts";
+import {
+  entityRecordSchema,
+  linkRecordSchema,
+  rowToolRecordSchema,
+} from "#/lib/ontology/records.ts";
 
-export const toolErrorBodySchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-  }),
-});
-
-export const entityColumnSchema = z.object({
-  name: z.string(),
-  type: columnTypeSchema,
-  required: z.boolean(),
-});
-
-export const entitySchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  createdAt: z.string(),
-  columns: z.array(entityColumnSchema),
-});
-
-export const linkSchema = z.object({
-  id: z.number(),
-  source: z.string().nullable(),
-  target: z.string().nullable(),
-  linkName: z.string(),
-  columnName: z.string(),
+const entityToolRecordSchema = entityRecordSchema.extend({
   createdAt: z.string(),
 });
 
-export function apiDataResponseSchema<T extends z.ZodType>(dataSchema: T) {
-  return z.union([z.object({ data: dataSchema }), toolErrorBodySchema]);
-}
+const linkToolRecordSchema = linkRecordSchema.extend({
+  createdAt: z.string(),
+});
 
-export const listEntitiesOutputSchema = apiDataResponseSchema(z.array(entitySchema));
-
-export const createEntityOutputSchema = apiDataResponseSchema(entitySchema);
-
-export const updateEntityOutputSchema = apiDataResponseSchema(entitySchema);
-
-export const listLinksOutputSchema = apiDataResponseSchema(z.array(linkSchema));
-
-export const createLinkOutputSchema = apiDataResponseSchema(linkSchema);
-
-export const rowSchema = z.record(
-  z.string(),
-  z.union([z.string(), z.number(), z.boolean(), z.null()]),
-);
-
-export const insertRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
-
-export const listRowsOutputSchema = apiDataResponseSchema(z.array(rowSchema));
-
-export const updateRowOutputSchema = apiDataResponseSchema(rowSchema);
-
-export const deleteRowOutputSchema = apiDataResponseSchema(rowSchema);
-
-export const automationSchema = z.object({
-  id: z.number(),
-  userId: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  enabled: z.boolean(),
-  definition: automationDefinitionSchema,
+const automationToolRecordSchema = automationRecordSchema.extend({
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+
+export const listEntitiesOutputSchema = apiDataResponseSchema(z.array(entityToolRecordSchema));
+
+export const createEntityOutputSchema = apiDataResponseSchema(entityToolRecordSchema);
+
+export const updateEntityOutputSchema = apiDataResponseSchema(entityToolRecordSchema);
+
+export const listLinksOutputSchema = apiDataResponseSchema(z.array(linkToolRecordSchema));
+
+export const createLinkOutputSchema = apiDataResponseSchema(linkToolRecordSchema);
+
+export const insertRowsOutputSchema = apiDataResponseSchema(z.array(rowToolRecordSchema));
+
+export const listRowsOutputSchema = apiDataResponseSchema(z.array(rowToolRecordSchema));
+
+export const updateRowOutputSchema = apiDataResponseSchema(rowToolRecordSchema);
+
+export const deleteRowOutputSchema = apiDataResponseSchema(rowToolRecordSchema);
 
 export const automationNameSchema = z.object({
   id: z.number(),
@@ -77,11 +46,11 @@ export const automationNameSchema = z.object({
 
 export const listAutomationsOutputSchema = apiDataResponseSchema(z.array(automationNameSchema));
 
-export const getAutomationOutputSchema = apiDataResponseSchema(automationSchema);
+export const getAutomationOutputSchema = apiDataResponseSchema(automationToolRecordSchema);
 
-export const createAutomationOutputSchema = apiDataResponseSchema(automationSchema);
+export const createAutomationOutputSchema = apiDataResponseSchema(automationToolRecordSchema);
 
-export const updateAutomationOutputSchema = apiDataResponseSchema(automationSchema);
+export const updateAutomationOutputSchema = apiDataResponseSchema(automationToolRecordSchema);
 
 export const deleteAutomationOutputSchema = apiDataResponseSchema(
   z.object({

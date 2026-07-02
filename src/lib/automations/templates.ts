@@ -1,3 +1,4 @@
+import { isRecord } from "#/lib/zod/records.ts";
 import type { RowValues } from "#/lib/ontology/types.ts";
 
 import type { RunContext } from "./types.ts";
@@ -12,10 +13,6 @@ export function extractTemplatePaths(value: string): string[] {
   }
 
   return paths;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function getRunContextValue(context: RunContext, path: string): unknown {

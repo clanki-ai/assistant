@@ -281,3 +281,17 @@ export const automationRecordSchema = z.object({
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
+
+export const automationRunRecordSchema = z.object({
+  id: z.number(),
+  automationId: z.number(),
+  eventId: z.string(),
+  workflowInstanceId: z.string().nullable(),
+  status: automationRunStatusSchema,
+  definitionSnapshot: z.unknown(),
+  triggerSnapshot: z.unknown(),
+  stepResults: z.unknown(),
+  error: z.string().nullable(),
+  startedAt: z.coerce.date().nullable(),
+  finishedAt: z.coerce.date().nullable(),
+});

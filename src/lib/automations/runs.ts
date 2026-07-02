@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { automationRuns } from "#/db/schema.ts";
 import { parseUnknown } from "#/lib/zod/json.ts";
+import { isRecord } from "#/lib/zod/records.ts";
 
 import type {
   AutomationDefinition,
@@ -26,10 +27,6 @@ function parseDefinitionSnapshot(value: string): AutomationDefinition {
 function parseTriggerSnapshot(value: string): OntologyEvent {
   const parsed: unknown = JSON.parse(value);
   return parseUnknown(ontologyEventSchema, parsed, "Invalid trigger snapshot");
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function parseStepResults(value: string | null): Record<string, unknown> | null {
