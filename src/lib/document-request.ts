@@ -33,6 +33,8 @@ export function isProtectedAppPath(pathname: string): boolean {
     pathname === "/entities" ||
     pathname.startsWith("/entities/") ||
     pathname === "/integrations" ||
-    pathname.startsWith("/integrations/")
+    pathname.startsWith("/integrations/") ||
+    pathname === "/automations" ||
+    pathname.startsWith("/automations/")
   );
 }

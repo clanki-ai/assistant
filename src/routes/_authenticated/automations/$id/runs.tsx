@@ -8,6 +8,7 @@ import {
 } from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
+import { parsePositiveIntParam } from "#/lib/api/params.ts";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
@@ -28,7 +29,7 @@ const automationsBackTo = { to: "/automations" as const, label: "Back to automat
 
 export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   loader: async ({ params }) => {
-    const automationId = parseAutomationId(params.id);
+    const automationId = parsePositiveIntParam(params.id);
     await Promise.all([
       prefetchAutomations(),
       automationId === null ? Promise.resolve() : prefetchAutomationRuns(automationId),
@@ -36,14 +37,6 @@ export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   },
   component: AutomationRunsRoute,
 });
-
-function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
-}
 
 function AutomationRunsRoute() {
   return (
@@ -57,7 +50,7 @@ function AutomationRunsRoute() {
 
 function AutomationRunsPage() {
   const { id: idParam } = Route.useParams();
-  const automationId = parseAutomationId(idParam);
+  const automationId = parsePositiveIntParam(idParam);
   const runsCollection = getAutomationRunsCollection(automationId ?? -1);
 
   const { data: automation, isReady: automationReady } = useLiveQuery(
