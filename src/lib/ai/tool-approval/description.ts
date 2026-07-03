@@ -1,25 +1,20 @@
-import { getCreateAutomationApprovalDescription } from "./create-automation.ts";
-import { getCreateEntityApprovalDescription } from "./create-entity.ts";
-import { getCreateLinkApprovalDescription } from "./create-link.ts";
-import { getDeleteAutomationApprovalDescription } from "./delete-automation.ts";
-import { getModifyEntityApprovalDescription } from "./modify-entity.ts";
-import { getUpdateAutomationApprovalDescription } from "./update-automation.ts";
+import { toolApprovalModules } from "./modules.ts";
 import type { ToolApprovalDetails } from "./types.ts";
 
 export function getToolApprovalDescription(details: ToolApprovalDetails) {
   switch (details.kind) {
     case "create_entity":
-      return getCreateEntityApprovalDescription();
+      return toolApprovalModules.create_entity.description(details);
     case "modify_entity":
-      return getModifyEntityApprovalDescription();
+      return toolApprovalModules.modify_entity.description(details);
     case "create_link":
-      return getCreateLinkApprovalDescription(details);
+      return toolApprovalModules.create_link.description(details);
     case "create_automation":
-      return getCreateAutomationApprovalDescription(details);
+      return toolApprovalModules.create_automation.description(details);
     case "update_automation":
-      return getUpdateAutomationApprovalDescription(details);
+      return toolApprovalModules.update_automation.description(details);
     case "delete_automation":
-      return getDeleteAutomationApprovalDescription();
+      return toolApprovalModules.delete_automation.description(details);
     default:
       return null;
   }

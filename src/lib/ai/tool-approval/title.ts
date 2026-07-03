@@ -1,25 +1,20 @@
-import { getCreateAutomationApprovalTitle } from "./create-automation.ts";
-import { getCreateEntityApprovalTitle } from "./create-entity.ts";
-import { getCreateLinkApprovalTitle } from "./create-link.ts";
-import { getDeleteAutomationApprovalTitle } from "./delete-automation.ts";
-import { getModifyEntityApprovalTitle } from "./modify-entity.ts";
-import { getUpdateAutomationApprovalTitle } from "./update-automation.ts";
+import { toolApprovalModules } from "./modules.ts";
 import type { ToolApprovalDetails } from "./types.ts";
 
 export function getToolApprovalTitle(toolName: string, details: ToolApprovalDetails) {
   switch (details.kind) {
     case "create_entity":
-      return getCreateEntityApprovalTitle(details);
+      return toolApprovalModules.create_entity.title(details);
     case "modify_entity":
-      return getModifyEntityApprovalTitle(details);
+      return toolApprovalModules.modify_entity.title(details);
     case "create_link":
-      return getCreateLinkApprovalTitle(details);
+      return toolApprovalModules.create_link.title(details);
     case "create_automation":
-      return getCreateAutomationApprovalTitle(details);
+      return toolApprovalModules.create_automation.title(details);
     case "update_automation":
-      return getUpdateAutomationApprovalTitle(details);
+      return toolApprovalModules.update_automation.title(details);
     case "delete_automation":
-      return getDeleteAutomationApprovalTitle(details);
+      return toolApprovalModules.delete_automation.title(details);
     default:
       return `Approve ${toolName.replaceAll("_", " ")}?`;
   }
