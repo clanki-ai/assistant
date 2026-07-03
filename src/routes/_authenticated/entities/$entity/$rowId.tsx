@@ -1,20 +1,20 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
+import { useQuery } from "@tanstack/react-query";
 
 import {
   ClientCollectionRoute,
   CollectionExploreStatus,
-  allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import {
   entitiesCollection,
-  getRowsCollection,
   linksCollection,
   prefetchEntities,
   prefetchLinks,
-  prefetchRows,
+  prefetchRow,
 } from "#/lib/db/ontology.ts";
+import { rowQueryOptions } from "#/lib/entities/api.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatCellValue } from "#/lib/entities/display.ts";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,7 +24,12 @@ const entityListBackTo = { to: "/entities" as const, label: "Back to entities" }
 
 export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
   loader: async ({ params }) => {
-    await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
+    const rowId = parseRowId(params.rowId);
+    await Promise.all([
+      prefetchEntities(),
+      prefetchLinks(),
+      rowId === null ? Promise.resolve() : prefetchRow(params.entity, rowId),
+    ]);
   },
   component: EntityRowRoute,
 });
@@ -50,7 +55,6 @@ function parseRowId(raw: string) {
 function EntityRowPage() {
   const { entity: entityName, rowId: rowIdParam } = Route.useParams();
   const rowId = parseRowId(rowIdParam);
-  const rowsCollection = getRowsCollection(entityName);
 
   const { data: entity, isReady: entityReady } = useLiveQuery(
     (q) =>
@@ -60,29 +64,29 @@ function EntityRowPage() {
         .findOne(),
     [entityName],
   );
-  const { data: row, isReady: rowReady } = useLiveQuery(
-    (q) =>
-      q
-        .from({ record: rowsCollection })
-        .where(({ record }) => eq(record.id, rowId ?? -1))
-        .findOne(),
-    [rowsCollection, rowId],
+  const {
+    data: row,
+    isPending: rowPending,
+    isError: rowError,
+  } = useQuery(
+    rowId === null
+      ? { ...rowQueryOptions(entityName, -1), enabled: false }
+      : rowQueryOptions(entityName, rowId),
   );
-  const { data: links, isReady: linksReady } = useLiveQuery((q) =>
-    q.from({ link: linksCollection }),
-  );
+  const { data: links } = useLiveQuery((q) => q.from({ link: linksCollection }));
 
   const backTo = entityListBackTo;
 
-  if (!entity || !row) {
-    return (
-      <CollectionExploreStatus
-        backTo={backTo}
-        message={
-          allCollectionsReady(entityReady, rowReady, linksReady) ? "Row not found." : "Loading row…"
-        }
-      />
-    );
+  if (rowId === null) {
+    return <CollectionExploreStatus backTo={backTo} message="Row not found." />;
+  }
+
+  if (!entityReady || rowPending) {
+    return <CollectionExploreStatus backTo={backTo} message="Loading row…" />;
+  }
+
+  if (!entity || !row || rowError) {
+    return <CollectionExploreStatus backTo={backTo} message="Row not found." />;
   }
 
   const outgoingLinks = links.filter((link) => link.source === entity.name);

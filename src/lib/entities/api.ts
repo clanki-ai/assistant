@@ -37,6 +37,10 @@ export function rowsQueryKey(entity: string) {
   return ["rows", entity] as const;
 }
 
+export function rowQueryKey(entity: string, rowId: number) {
+  return ["rows", entity, rowId] as const;
+}
+
 export function entitiesQueryOptions() {
   return {
     queryKey: entitiesQueryKey,
@@ -79,4 +83,16 @@ export function fetchRows(entity: string) {
     `/api/entities/${encodeURIComponent(entity)}/rows?${params.toString()}`,
     z.array(rowRecordSchema),
   );
+}
+
+export function rowQueryOptions(entity: string, rowId: number) {
+  return {
+    queryKey: rowQueryKey(entity, rowId),
+    queryFn: () => fetchRow(entity, rowId),
+    staleTime: rowsStaleTimeMs,
+  };
+}
+
+export function fetchRow(entity: string, rowId: number) {
+  return apiRequest(`/api/entities/${encodeURIComponent(entity)}/rows/${rowId}`, rowRecordSchema);
 }

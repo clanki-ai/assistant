@@ -281,6 +281,17 @@ async function listRowRecords(
   return db.all<RowRecord>(query);
 }
 
+export async function getRow(entityName: string, rowId: number): Promise<RowRecord> {
+  await requireEntityByName(entityName);
+
+  const row = await getRowRecord(entityName, rowId);
+  if (!row) {
+    throw new AppError(`Row with id ${rowId} not found`, "row_not_found", 404);
+  }
+
+  return row;
+}
+
 export async function listRows(entityName: string, options: ListRowsOptions = {}) {
   await requireEntityByName(entityName);
 
