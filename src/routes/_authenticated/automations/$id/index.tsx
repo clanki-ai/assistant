@@ -18,6 +18,7 @@ import { getQueryClient } from "#/lib/query-client.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { parsePositiveIntParam } from "#/lib/api/params.ts";
 import { cn } from "@/lib/utils";
 
 const automationBackTo = { to: "/automations" as const, label: "Back to automations" };
@@ -38,11 +39,7 @@ function AutomationDetailRoute() {
 }
 
 function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
+  return parsePositiveIntParam(raw);
 }
 
 async function refreshAutomations() {

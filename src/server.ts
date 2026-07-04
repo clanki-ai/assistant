@@ -42,11 +42,11 @@ async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
           ...context,
           source: "gmail_sync_queue",
         });
+        message.ack();
       } else {
         console.error("Gmail sync message failed; will retry", { ...context, error });
+        message.retry();
       }
-
-      message.retry();
     }
   }
 }
