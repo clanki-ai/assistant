@@ -1,11 +1,6 @@
 import type { ApprovalToolCallPart } from "#/lib/ai/chat-tools.ts";
 
-import { createAutomationApprovalDetailsFromInput } from "./create-automation.ts";
-import { createEntityApprovalDetailsFromInput } from "./create-entity.ts";
-import { createLinkApprovalDetailsFromInput } from "./create-link.ts";
-import { deleteAutomationApprovalDetailsFromInput } from "./delete-automation.ts";
-import { modifyEntityApprovalDetailsFromInput } from "./modify-entity.ts";
-import { updateAutomationApprovalDetailsFromInput } from "./update-automation.ts";
+import { approvalHandlers } from "./registry.ts";
 import type { ToolApprovalDetails } from "./types.ts";
 
 function assertNever(value: never): never {
@@ -19,17 +14,17 @@ export function toolApprovalDetailsFromPart(part: ApprovalToolCallPart): ToolApp
 
   switch (part.name) {
     case "create_entity":
-      return createEntityApprovalDetailsFromInput(part.input);
+      return approvalHandlers.create_entity.toDetails(part.input);
     case "modify_entity":
-      return modifyEntityApprovalDetailsFromInput(part.input);
+      return approvalHandlers.modify_entity.toDetails(part.input);
     case "create_link":
-      return createLinkApprovalDetailsFromInput(part.input);
+      return approvalHandlers.create_link.toDetails(part.input);
     case "create_automation":
-      return createAutomationApprovalDetailsFromInput(part.input);
+      return approvalHandlers.create_automation.toDetails(part.input);
     case "update_automation":
-      return updateAutomationApprovalDetailsFromInput(part.input);
+      return approvalHandlers.update_automation.toDetails(part.input);
     case "delete_automation":
-      return deleteAutomationApprovalDetailsFromInput(part.input);
+      return approvalHandlers.delete_automation.toDetails(part.input);
     default:
       return assertNever(part);
   }
