@@ -10,6 +10,7 @@ import { ensureIntegrationSchema } from "./schema.ts";
 import { AppError, isAppError } from "#/lib/errors.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
+import { finalizeSyncRun, markSyncRunFailed } from "./sync-run-lifecycle.ts";
 import { hasRunningSyncRun, recoverStaleSyncRuns } from "./sync-runs.ts";
 import { shouldBootstrapGmailSync } from "./sync-policy.ts";
 import {
@@ -423,16 +424,12 @@ export async function syncIntegration(
     const finishedAt = new Date();
     const status = result.stats.errors > 0 ? "partial" : "success";
 
-    const completedRuns = await db
-      .update(integrationSyncRuns)
-      .set({
-        status,
-        finishedAt,
-        stats: stringifyJson(result.stats),
-        cursorAfter: result.cursorAfter,
-      })
-      .where(eq(integrationSyncRuns.id, run.id))
-      .returning();
+    const completed = await finalizeSyncRun(run.id, {
+      status,
+      finishedAt,
+      stats: stringifyJson(result.stats),
+      cursorAfter: result.cursorAfter,
+    });
 
     await db
       .update(integrations)
@@ -443,24 +440,12 @@ export async function syncIntegration(
       })
       .where(eq(integrations.id, integrationId));
 
-    const completed = completedRuns.at(0);
-    if (!completed) {
-      throw new AppError("Sync run could not be completed", "internal_error", 500);
-    }
-
     return toSyncRunRecord(completed);
   } catch (error) {
     const finishedAt = new Date();
     const message = error instanceof Error ? error.message : "Sync failed";
 
-    await db
-      .update(integrationSyncRuns)
-      .set({
-        status: "failed",
-        finishedAt,
-        stats: stringifyJson(emptyStats()),
-      })
-      .where(eq(integrationSyncRuns.id, run.id));
+    await markSyncRunFailed(run.id, finishedAt, stringifyJson(emptyStats()));
 
     const keepBackgroundRetry =
       (options.scheduled === true || options.push === true) && isTransientSyncFailure(error);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AppError } from "#/lib/errors.ts";
-import { isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
+import { isD1TransientError, isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
 
 describe("isTransientSyncFailure", () => {
   it("treats Gmail 5xx fetch errors as transient", () => {
@@ -74,9 +74,46 @@ describe("isSyncAlreadyRunningError", () => {
     expect(isSyncAlreadyRunningError(drizzleError)).toBe(true);
   });
 
+  it("detects drizzle-wrapped D1 unique constraint failures on sync run completion", () => {
+    const constraintError = new Error(
+      "D1_ERROR: UNIQUE constraint failed: integration_sync_runs.integration_id: integration_sync_runs_one_running",
+    );
+    const drizzleError = new Error(
+      'Failed query: update "integration_sync_runs" set "status" = ?, "finished_at" = ?, "stats" = ?, "cursor_after" = ? where "integration_sync_runs"."id" = ? returning "id"',
+      { cause: constraintError },
+    );
+
+    expect(isSyncAlreadyRunningError(drizzleError)).toBe(true);
+  });
+
   it("returns false for unrelated errors", () => {
     expect(isSyncAlreadyRunningError(new Error("Gmail request failed with status 503"))).toBe(
       false,
     );
+  });
+});
+
+describe("isD1TransientError", () => {
+  it("detects SQLITE_BUSY in the error cause chain", () => {
+    const cause = new Error("D1_ERROR: SQLITE_BUSY: database is locked");
+    const drizzleError = new Error(
+      'Failed query: update "integration_sync_runs" set "status" = ? where "integration_sync_runs"."id" = ?',
+      { cause },
+    );
+
+    expect(isD1TransientError(drizzleError)).toBe(true);
+  });
+
+  it("does not treat unique constraint failures as transient", () => {
+    const cause = new Error(
+      "D1_ERROR: UNIQUE constraint failed: integration_sync_runs.integration_id: integration_sync_runs_one_running",
+    );
+    const drizzleError = new Error("Failed query: update ...", { cause });
+
+    expect(isD1TransientError(drizzleError)).toBe(false);
+  });
+
+  it("returns false for unrelated errors", () => {
+    expect(isD1TransientError(new Error("Gmail request failed with status 503"))).toBe(false);
   });
 });

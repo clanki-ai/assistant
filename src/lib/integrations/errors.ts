@@ -33,6 +33,20 @@ function matchesSyncAlreadyRunningMessage(message: string): boolean {
   );
 }
 
+function matchesD1TransientMessage(message: string): boolean {
+  const normalized = message.toLowerCase();
+
+  if (matchesSyncAlreadyRunningMessage(message)) {
+    return false;
+  }
+
+  return (
+    normalized.includes("sqlite_busy") ||
+    normalized.includes("database is locked") ||
+    normalized.includes("currently processing")
+  );
+}
+
 export function isSyncAlreadyRunningError(error: unknown): boolean {
   let current: unknown = error;
   const seen = new Set<unknown>();
@@ -40,6 +54,21 @@ export function isSyncAlreadyRunningError(error: unknown): boolean {
   while (current instanceof Error && !seen.has(current)) {
     seen.add(current);
     if (matchesSyncAlreadyRunningMessage(current.message)) {
+      return true;
+    }
+    current = current.cause;
+  }
+
+  return false;
+}
+
+export function isD1TransientError(error: unknown): boolean {
+  let current: unknown = error;
+  const seen = new Set<unknown>();
+
+  while (current instanceof Error && !seen.has(current)) {
+    seen.add(current);
+    if (matchesD1TransientMessage(current.message)) {
       return true;
     }
     current = current.cause;
