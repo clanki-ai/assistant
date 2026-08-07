@@ -1,6 +1,11 @@
 import { isAppError } from "#/lib/errors.ts";
 
-const PERMANENT_SYNC_FAILURE_CODES = new Set(["integration_not_connected", "gmail_not_authorized"]);
+const PERMANENT_SYNC_FAILURE_CODES = new Set([
+  "integration_not_connected",
+  "gmail_not_authorized",
+  "gmail_not_configured",
+  "gmail_api_error",
+]);
 
 export function isTransientSyncFailure(error: unknown): boolean {
   if (isAppError(error)) {

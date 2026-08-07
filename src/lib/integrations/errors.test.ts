@@ -43,6 +43,22 @@ describe("isTransientSyncFailure", () => {
       ),
     ).toBe(false);
   });
+
+  it("treats Gmail watch misconfiguration as permanent", () => {
+    expect(
+      isTransientSyncFailure(
+        new AppError(
+          "Gmail push notifications are misconfigured. Verify the Pub/Sub topic and permissions.",
+          "gmail_not_configured",
+          500,
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it("treats permanent Gmail API client errors as non-transient", () => {
+    expect(isTransientSyncFailure(new AppError("Bad request", "gmail_api_error", 400))).toBe(false);
+  });
 });
 
 describe("isSyncAlreadyRunningError", () => {

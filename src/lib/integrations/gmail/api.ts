@@ -1,5 +1,6 @@
 import { parseUnknown } from "#/lib/zod/json.ts";
 
+import { appErrorFromGmailApiResponse, gmailApiErrorPayloadSchema } from "./api-error.ts";
 import { extractGmailMessageBodies } from "./body.ts";
 import {
   gmailHistoryListResponseSchema,
@@ -103,6 +104,20 @@ export function collectGmailHistoryChanges(
   };
 }
 
+async function readGmailApiErrorPayload(response: Response) {
+  try {
+    const body: unknown = await response.json();
+    const parsed = gmailApiErrorPayloadSchema.safeParse(body);
+    if (parsed.success) {
+      return parsed.data;
+    }
+  } catch {
+    // Gmail may return a non-JSON error body.
+  }
+
+  return {};
+}
+
 async function gmailFetch(accessToken: string, path: string, init?: RequestInit): Promise<unknown> {
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
@@ -113,7 +128,8 @@ async function gmailFetch(accessToken: string, path: string, init?: RequestInit)
   });
 
   if (!response.ok) {
-    throw new Error(`Gmail request failed with status ${response.status}`);
+    const payload = await readGmailApiErrorPayload(response);
+    throw appErrorFromGmailApiResponse(response.status, path, payload);
   }
 
   return response.json();
