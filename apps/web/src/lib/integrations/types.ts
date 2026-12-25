@@ -50,12 +50,21 @@ export const integrationSyncRunRecordSchema = z.object({
   cursorAfter: z.string().nullable(),
 });
 
+export const gmailAuthStateSchema = z.object({
+  hasGoogleAccount: z.boolean(),
+  hasGmailScope: z.boolean(),
+  tokenHealthy: z.boolean(),
+  tokenError: z.string().nullable(),
+});
+
 export type IntegrationStatus = z.infer<typeof integrationStatusSchema>;
 export type IntegrationType = z.infer<typeof integrationTypeSchema>;
 export type CreateIntegrationInput = z.infer<typeof createIntegrationSchema>;
 export type SyncStats = z.infer<typeof syncStatsSchema>;
 export type IntegrationRecord = z.infer<typeof integrationRecordSchema>;
 export type IntegrationSyncRunRecord = z.infer<typeof integrationSyncRunRecordSchema>;
+
+export type GmailAuthState = z.infer<typeof gmailAuthStateSchema>;
 
 export type IntegrationTypeInfo = {
   type: IntegrationType;
