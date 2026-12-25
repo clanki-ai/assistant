@@ -228,6 +228,37 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
     }
   });
 
+  if (mode === "start") {
+    await step("only the page's own scripts and images load, also on an error page", async () => {
+      const response = await page.goto("/entities");
+      // Sentry records in such a worker.
+      await page.evaluate(`new Promise((resolve, reject) => {
+        const worker = new Worker(URL.createObjectURL(new Blob(["postMessage(1)"])));
+        worker.onmessage = resolve;
+        worker.onerror = reject;
+      }).then(() => undefined)`);
+      // The app's icon, an uploaded image, and the same one before it is sent.
+      await page.evaluate(`(async () => {
+        const icon = await (await fetch("/logo192.png")).blob();
+        const data = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(icon);
+        });
+        for (const src of ["/logo192.png", data, URL.createObjectURL(icon)]) {
+          await Object.assign(new Image(), { src }).decode();
+        }
+      })()`);
+      const missing = await api.get("/nope", { headers: { accept: "text/html" } });
+      assert.equal(missing.status(), 404);
+      for (const headers of [response?.headers(), missing.headers()]) {
+        const policy = headers?.["content-security-policy"] ?? "";
+        assert.match(policy, /script-src 'self' 'nonce-[^']+';/);
+        assert.match(policy, /img-src 'self' data: blob:;/);
+      }
+    });
+  }
+
   await step("the browser console shows no errors", () => {
     assert.deepEqual(problems, []);
     return Promise.resolve();

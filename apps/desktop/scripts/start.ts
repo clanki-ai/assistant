@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { fork, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -43,7 +43,8 @@ async function startDevServer(): Promise<string> {
   const origin = getOrigin(port);
 
   // Vite allows one development server per checkout. This one runs next to `pnpm dev`.
-  const server = spawn(process.execPath, [...devServer.command, "--bypass-lock"], {
+  const host = join(appDirectory, "src/server-host.ts");
+  const server = fork(host, [...devServer.command, "--bypass-lock"], {
     cwd: devServer.cwd,
     env: { ...process.env, ...serverEnvironment(home, port) },
     stdio: "inherit",
@@ -75,11 +76,11 @@ process.on("SIGINT", stopChildren);
 process.on("SIGTERM", stopChildren);
 
 const devServerUrl = useDevServer ? await startDevServer() : undefined;
-const electron = spawn(getElectronPath(), [appDirectory, ...options], {
+const electron = spawn(getElectronPath(hidden), [appDirectory, ...options], {
   env: {
     ...process.env,
     ...(devServerUrl ? { CLANKI_DESKTOP_DEV_SERVER: devServerUrl } : {}),
-    ...(hidden ? { CLANKI_DESKTOP_HIDDEN: "1" } : {}),
+    ...(hidden ? { CLANKI_DESKTOP_HIDDEN: "1", CLANKI_DESKTOP_LAUNCHER: String(process.pid) } : {}),
   },
   stdio: "inherit",
 });

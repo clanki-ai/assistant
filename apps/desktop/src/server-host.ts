@@ -1,8 +1,9 @@
 import { pathToFileURL } from "node:url";
 
 /**
- * Runs the server in a child process of the desktop app. The channel to the app doubles as a
- * lifeline: when the app closes it, or dies in any way, the server shuts down as if it was asked to.
+ * Runs a server in a child process: `server-host.ts <script> [arguments]`. The channel to the parent
+ * doubles as a lifeline: when the parent closes it, or dies in any way, the server shuts down as if
+ * it was asked to.
  */
 process.once("disconnect", () => {
   if (!process.emit("SIGTERM", "SIGTERM")) {
@@ -10,7 +11,9 @@ process.once("disconnect", () => {
   }
 });
 
-const [, , entry] = process.argv;
+// The script finds its own arguments where it expects them.
+process.argv.splice(1, 1);
+const [, entry] = process.argv;
 if (!entry) {
   throw new Error("Missing the path of the server");
 }

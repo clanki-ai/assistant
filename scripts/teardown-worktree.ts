@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readlinkSync, realpathSync, rmSync } from "node:fs";
-import { basename, dirname, join, sep } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import { isServerOf } from "./worktree-server.ts";
 
 /**
  * Stops the servers of a git worktree and deletes what `pnpm install` and `pnpm build` can
@@ -10,11 +12,6 @@ import { setTimeout as sleep } from "node:timers/promises";
  * the worktree itself is removed.
  */
 const REBUILDABLE = new Set(["node_modules", "dist", ".tanstack", ".vitest"]);
-/** The app's own servers and test runs. Not the portless proxy, which all worktrees share. */
-const SERVER_COMMAND =
-  /^\S*node .*(?:portless\/dist\/cli\.js run |vite-plus\/\S+ (?:dev|preview|test)\b|bin\/start\.mjs)/;
-/** The desktop app, which stops its own server. Not its helper processes, which end with it. */
-const DESKTOP_COMMAND = /\/electron\/dist\/\S*[Ee]lectron (?!Helper).*apps\/desktop\b/;
 const STOP_TIMEOUT_MS = 8_000;
 
 const worktree = realpathSync(dirname(import.meta.dirname));
@@ -33,18 +30,15 @@ function workingDirectory(pid: number): string | null {
   }
 }
 
-/** Servers started in this worktree, whichever branch or port they use. */
+/** Servers of this worktree, whichever branch or port they use. */
 function findServers(): number[] {
   return run("ps", ["-axo", "pid=,args="])
     .split("\n")
     .flatMap((line) => {
       const [, pid, command] = /^\s*(\d+) (.*)$/.exec(line) ?? [];
-      if (!pid || !command || !(SERVER_COMMAND.test(command) || DESKTOP_COMMAND.test(command))) {
-        return [];
-      }
-      const directory = workingDirectory(Number(pid));
-      const isHere = directory === worktree || directory?.startsWith(worktree + sep) === true;
-      return isHere ? [Number(pid)] : [];
+      const isServer =
+        pid && command && isServerOf(worktree, command, () => workingDirectory(Number(pid)));
+      return isServer ? [Number(pid)] : [];
     });
 }
 

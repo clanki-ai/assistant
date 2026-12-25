@@ -77,6 +77,7 @@ Stop the server when you are done.
 ### In the desktop app
 
 Nothing below shows a window, and each worktree or `CLANKI_HOME` is a separate copy of the app.
+A hidden app quits when the script that started it is gone.
 
 ```bash
 pnpm --filter @clanki/desktop verify   # builds, creates an account and data, saves screenshots
