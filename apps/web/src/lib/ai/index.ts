@@ -53,11 +53,11 @@ export async function getModelOption(
   return model ? { model } : {};
 }
 
-const PERMANENT_ERRORS: ReadonlyArray<AiErrorCode> = [
+const PERMANENT_ERRORS: ReadonlySet<AiErrorCode> = new Set([
   "sign-in-required",
   "unavailable",
   "containment",
-];
+]);
 
 export const generateStructured: GenerateStructured = async (options) => {
   const name = await requireChosenProvider();
@@ -65,7 +65,7 @@ export const generateStructured: GenerateStructured = async (options) => {
   try {
     return await getProvider(name).generate({ ...options, ...model });
   } catch (error) {
-    if (error instanceof AiError && PERMANENT_ERRORS.includes(error.code)) {
+    if (error instanceof AiError && PERMANENT_ERRORS.has(error.code)) {
       throw new AiPermanentError(error.message, { cause: error });
     }
     captureUnexpectedError(error, { source: "ai_step", provider: name });

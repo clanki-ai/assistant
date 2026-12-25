@@ -174,7 +174,7 @@ describe("sessions", () => {
 
   it("and links are stored without what opens them", async () => {
     const link = await createLink();
-    const token = /=([^;]+)/.exec(await exchange({ link: await createLink() }))?.[1] ?? "";
+    const token = /[=]([^;]+)/.exec(await exchange({ link: await createLink() }))?.[1] ?? "";
     const stored = JSON.stringify([
       await database.db.select().from(oneTimeLinks),
       await database.db.select().from(sessions),

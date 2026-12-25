@@ -24,10 +24,12 @@ const holder = globalThis as typeof globalThis & {
   clankiSignIns?: Map<ProviderName, SignIn>;
   clankiSignInOutcomes?: Map<ProviderName, string | null>;
 };
+holder.clankiSignIns ??= new Map();
+holder.clankiSignInOutcomes ??= new Map();
 /** The sign-ins that wait for the user. */
-const signIns = (holder.clankiSignIns ??= new Map<ProviderName, SignIn>());
+const signIns = holder.clankiSignIns;
 /** Why the last one failed, or null. A sign-in can be over before the page asks how it went. */
-const outcomes = (holder.clankiSignInOutcomes ??= new Map<ProviderName, string | null>());
+const outcomes = holder.clankiSignInOutcomes;
 
 export type SignInStep = { url: string; needsCode: boolean };
 

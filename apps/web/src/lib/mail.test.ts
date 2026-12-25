@@ -101,10 +101,11 @@ beforeEach(async () => {
   onError.mockImplementation((...parts) => {
     output += inspect(parts, { depth: 10 });
   });
+  const record = (...parts: unknown[]) => {
+    output += parts.map((part) => inspect(part, { depth: 10 })).join(" ");
+  };
   for (const method of ["error", "warn", "info", "log", "debug"] as const) {
-    vi.spyOn(console, method).mockImplementation((...parts: unknown[]) => {
-      output += parts.map((part) => inspect(part, { depth: 10 })).join(" ");
-    });
+    vi.spyOn(console, method).mockImplementation(record);
   }
   server = await startFakeGmail();
   database = await openTestDatabase();
@@ -713,18 +714,21 @@ it("refuses a new password when no login would be left to use it", async () => {
   expect(countCommands("AUTHENTICATE")).toBe(2);
 });
 
+const expectNoClients = () => expect(server.countClients()).toBe(0);
+const expectWatchedOrLimited = async () => {
+  const { data } = await getIntegration();
+  const { lastSyncError } = z.object({ lastSyncError: z.string().nullable() }).parse(data);
+  expect(server.isWatched() || lastSyncError?.includes("very often")).toBe(true);
+};
+
 it("counts the logins of a server that keeps restarting", async () => {
   await connect();
   await untilConnected();
   for (let count = 0; count < 4; count += 1) {
     await stop();
-    await until(() => expect(server.countClients()).toBe(0));
+    await until(expectNoClients);
     await start({ logins: createLoginLimit({ automatic: 2 }) });
-    await until(async () => {
-      const { data } = await getIntegration();
-      const { lastSyncError } = z.object({ lastSyncError: z.string().nullable() }).parse(data);
-      expect(server.isWatched() || lastSyncError?.includes("very often")).toBe(true);
-    });
+    await until(expectWatchedOrLimited);
   }
   expect(countCommands("AUTHENTICATE")).toBe(4);
 });

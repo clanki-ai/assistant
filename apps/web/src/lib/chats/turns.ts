@@ -48,8 +48,10 @@ const holder = globalThis as typeof globalThis & {
   /** Chats that are about to get a turn, or to disappear. */
   clankiBusyChats?: Set<string>;
 };
-const turns = (holder.clankiTurns ??= new Map<string, Turn>());
-const busyChats = (holder.clankiBusyChats ??= new Set<string>());
+holder.clankiTurns ??= new Map();
+holder.clankiBusyChats ??= new Set();
+const turns = holder.clankiTurns;
+const busyChats = holder.clankiBusyChats;
 
 /** Each one is a program of the vendor that runs on this machine. */
 const MAX_TURNS = 5;

@@ -304,6 +304,7 @@ async function checkErrorPage(): Promise<void> {
     const response = await page.goto(back);
     assert.match(response?.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-/);
     await page.getByRole("heading", { name: "Clanki could not show this page" }).waitFor();
+    // oxlint-disable-next-line unicorn/prefer-dom-node-text-content -- Playwright's, for only the text people can see
     const text = await page.locator("body").innerText();
     assert.doesNotMatch(text, /no such table|SQL|\bat /, "the page shows no internals");
     assert.match(readFileSync(logFile, "utf8"), /no such table/, "the log has the reason");

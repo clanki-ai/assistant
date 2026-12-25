@@ -260,7 +260,7 @@ describe("server", () => {
   });
 
   it("answers a failed look at the session like any error, and logs it without the session", async () => {
-    const id = /=([\w-]{22})\./.exec(cookie)?.[1] ?? "";
+    const id = /[=]([\w-]{22})\./.exec(cookie)?.[1] ?? "";
     expect(id).not.toBe("");
     const database = createClient({ url: `file:${join(directory, "data/clanki.db")}` });
     await database.execute("ALTER TABLE sessions RENAME TO gone");
