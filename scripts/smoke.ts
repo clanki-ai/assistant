@@ -117,22 +117,14 @@ async function step(name: string, action: () => Promise<unknown>) {
   }
 }
 
-async function submitAccountForm(page: Page, button: string) {
+async function submitAccountForm(page: Page, name: string) {
+  // Enabled once the page's scripts run. Before that, Vite may still reload the page and empty it.
+  const button = page.getByRole("button", { name, disabled: false });
+  await button.waitFor();
   await page.getByLabel("Email").fill(ACCOUNT.email);
   await page.getByLabel("Password").fill(ACCOUNT.password);
-  await page.getByRole("button", { name: button }).click();
+  await button.click();
   await page.waitForURL((url) => url.pathname === "/entities");
-}
-
-/** Only works once the page's scripts have run. Until then, clicking does nothing. */
-async function openMenu(page: Page, button: RegExp) {
-  const menu = page.getByRole("menu");
-  const deadline = Date.now() + STEP_TIMEOUT_MS;
-  while (!(await menu.isVisible())) {
-    assert.ok(Date.now() < deadline, "the page never became interactive");
-    await page.getByRole("button", { name: button }).click();
-    await menu.waitFor({ timeout: 1_000 }).catch(() => undefined);
-  }
 }
 
 async function useApp(page: Page, origin: string, mode: Mode, problems: string[]) {
@@ -155,17 +147,19 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
     assert.equal(page.url(), `${origin}/login?redirect=%2Fentities`);
   });
 
-  await step("the browser code loads and runs", async () => {
-    await openMenu(page, /^Theme/);
+  await step("the form creates the account", async () => {
+    await submitAccountForm(page, "Create account");
+  });
+
+  await step("the settings change the theme", async () => {
+    await page.goto("/entities?settings=appearance");
+    await page.getByRole("button", { name: /^Theme/ }).click();
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
     await page.locator("html[data-theme=dark]").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("menu").waitFor({ state: "hidden" });
-  });
-
-  await step("the form creates the account", async () => {
-    await page.getByLabel("Name").fill("Agent");
-    await submitAccountForm(page, "Create account");
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
   });
 
   await step("signing out closes the API", async () => {
@@ -178,8 +172,6 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
 
   await step("the form signs in again", async () => {
     await page.goto("/login?redirect=%2Fentities");
-    await openMenu(page, /^Theme/);
-    await page.keyboard.press("Escape");
     await submitAccountForm(page, "Sign in");
   });
 

@@ -2,57 +2,55 @@ import { useState } from "react";
 
 import { resolvePostLoginPath } from "#/lib/auth-config.ts";
 import { authClient } from "#/lib/auth-client.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 type GoogleSignInButtonProps = {
   redirectTo?: string;
+  onStart: () => void;
+  onError: () => void;
 };
 
-export default function GoogleSignInButton({ redirectTo }: GoogleSignInButtonProps) {
+export default function GoogleSignInButton({
+  redirectTo,
+  onStart,
+  onError,
+}: GoogleSignInButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSignIn = async () => {
     setIsLoading(true);
-    setError(null);
+    onStart();
 
     try {
-      const { error: requestError } = await authClient.signIn.social({
+      const { error } = await authClient.signIn.social({
         provider: "google",
         callbackURL: resolvePostLoginPath(redirectTo),
         errorCallbackURL: "/login",
       });
-      if (requestError) {
-        throw new Error(requestError.message ?? "Sign in failed");
+      if (!error) {
+        return;
       }
-    } catch (signInError) {
-      setError(signInError instanceof Error ? signInError.message : "Sign in failed");
-      setIsLoading(false);
+    } catch {
+      // Handled below, like an error in the response.
     }
+    onError();
+    setIsLoading(false);
   };
 
   return (
-    <div className="space-y-3">
-      <Button
-        type="button"
-        onClick={() => {
-          void handleSignIn();
-        }}
-        disabled={isLoading}
-        className="w-full"
-        variant="outline"
-      >
-        <GoogleMark />
-        {isLoading ? "Redirecting…" : "Continue with Google"}
-      </Button>
-
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-    </div>
+    <Button
+      type="button"
+      onClick={() => {
+        void handleSignIn();
+      }}
+      disabled={isLoading}
+      size="lg"
+      className="w-full"
+      variant="outline"
+    >
+      <GoogleMark />
+      {isLoading ? "Redirecting…" : "Continue with Google"}
+    </Button>
   );
 }
 

@@ -1,108 +1,176 @@
-import { useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
+import { useHydrated } from "@tanstack/react-router";
 
+import GoogleSignInButton from "#/components/GoogleSignInButton.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { resolvePostLoginPath } from "#/lib/auth-config.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 const MIN_PASSWORD_LENGTH = 8;
+const ERROR_ID = "login-error";
+
+type Field = "email" | "password";
+/** Messages fit on the one line that the form keeps free for them, also in a narrow window. */
+type FormError = { message: string; field?: Field };
 
 type EmailPasswordFormProps = {
   mode: "sign-in" | "create-account";
+  google: boolean;
   redirectTo?: string;
 };
 
-export default function EmailPasswordForm({ mode, redirectTo }: EmailPasswordFormProps) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function checkInput(email: HTMLInputElement, password: HTMLInputElement, isCreating: boolean) {
+  if (!email.value) {
+    return { message: "Enter your email address.", field: "email" } as const;
+  }
+  if (!email.validity.valid) {
+    return { message: "That is not an email address.", field: "email" } as const;
+  }
+  if (!password.value) {
+    return { message: "Enter a password.", field: "password" } as const;
+  }
+  if (isCreating && password.value.length < MIN_PASSWORD_LENGTH) {
+    return {
+      message: `Use at least ${MIN_PASSWORD_LENGTH} characters.`,
+      field: "password",
+    } as const;
+  }
+  return null;
+}
+
+function describeAuthError({ code, status }: { code?: string; status: number }): FormError {
+  switch (code) {
+    case "INVALID_EMAIL_OR_PASSWORD":
+      return { message: "Wrong email or password.", field: "password" };
+    case "INVALID_EMAIL":
+      return { message: "That is not an email address.", field: "email" };
+    case "PASSWORD_TOO_LONG":
+      return { message: "That password is too long.", field: "password" };
+    case "SIGN_UP_CLOSED":
+      return { message: "Clanki already has an account." };
+    default:
+      return {
+        message:
+          status === 429 ? "Too many attempts. Wait a moment." : "Something went wrong. Try again.",
+      };
+  }
+}
+
+export default function EmailPasswordForm({ mode, google, redirectTo }: EmailPasswordFormProps) {
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<FormError | null>(null);
+  const isHydrated = useHydrated();
   const isCreating = mode === "create-account";
+
+  const showError = (formError: FormError) => {
+    setError(formError);
+    setIsPending(false);
+    if (formError.field) {
+      (formError.field === "email" ? emailRef : passwordRef).current?.select();
+    }
+  };
 
   const handleSubmit = async (event: SyntheticEvent) => {
     event.preventDefault();
-    setIsLoading(true);
-    setError(null);
+    if (!emailRef.current || !passwordRef.current) {
+      return;
+    }
+    const inputError = checkInput(emailRef.current, passwordRef.current, isCreating);
+    if (inputError) {
+      showError(inputError);
+      return;
+    }
 
+    const email = emailRef.current.value;
+    const password = passwordRef.current.value;
+    setIsPending(true);
+    setError(null);
     try {
       const { error: authError } = isCreating
-        ? await authClient.signUp.email({ name, email, password })
+        ? // Better Auth requires a name, but the app shows none.
+          await authClient.signUp.email({ name: "", email, password })
         : await authClient.signIn.email({ email, password });
 
       if (authError) {
-        throw new Error(authError.message ?? "Sign in failed");
+        showError(describeAuthError(authError));
+        return;
       }
 
       // Full navigation so SSR + auth middleware pick up the fresh session cookie.
       window.location.assign(resolvePostLoginPath(redirectTo));
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Sign in failed");
-      setIsLoading(false);
+    } catch {
+      showError({ message: "Cannot reach Clanki. Try again." });
     }
   };
+
+  const getFieldProps = (field: Field) => ({
+    id: field,
+    name: field,
+    type: field,
+    required: true,
+    className: "h-9 px-3",
+    "aria-invalid": error?.field === field || undefined,
+    "aria-describedby": error?.field === field ? ERROR_ID : undefined,
+    onChange: () => setError(null),
+  });
 
   return (
     <form
       // Keeps the password out of the URL if the form is submitted before the page has loaded.
       method="post"
-      className="space-y-3"
+      noValidate
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
     >
-      {isCreating ? (
-        <label className="block space-y-1 text-sm font-medium">
-          <span>Name</span>
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input {...getFieldProps("email")} ref={emailRef} autoComplete="email" autoFocus />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
           <Input
-            name="name"
-            autoComplete="name"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+            {...getFieldProps("password")}
+            ref={passwordRef}
+            autoComplete={isCreating ? "new-password" : "current-password"}
           />
-        </label>
-      ) : null}
-      <label className="block space-y-1 text-sm font-medium">
-        <span>Email</span>
-        <Input
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </label>
-      <label className="block space-y-1 text-sm font-medium">
-        <span>Password</span>
-        <Input
-          name="password"
-          type="password"
-          autoComplete={isCreating ? "new-password" : "current-password"}
-          minLength={isCreating ? MIN_PASSWORD_LENGTH : undefined}
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </label>
+        </div>
+      </div>
 
-      <Button type="submit" disabled={isLoading} className="w-full">
-        {isCreating
-          ? isLoading
-            ? "Creating account…"
-            : "Create account"
-          : isLoading
-            ? "Signing in…"
-            : "Sign in"}
-      </Button>
+      {/* Always there, so that nothing moves when it gets a message. */}
+      <p id={ERROR_ID} role="alert" className="my-2 h-5 text-sm text-destructive">
+        {error?.message}
+      </p>
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      <div className="space-y-3">
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!isHydrated || isPending}
+          className={cn("w-full", !isPending && "disabled:opacity-100")}
+        >
+          {isCreating
+            ? isPending
+              ? "Creating account…"
+              : "Create account"
+            : isPending
+              ? "Signing in…"
+              : "Sign in"}
+        </Button>
+        {google ? (
+          <GoogleSignInButton
+            redirectTo={redirectTo}
+            onStart={() => setError(null)}
+            onError={() => showError({ message: "Cannot sign in with Google. Try again." })}
+          />
+        ) : null}
+      </div>
     </form>
   );
 }
