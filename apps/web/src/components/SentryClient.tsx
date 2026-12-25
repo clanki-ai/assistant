@@ -7,8 +7,8 @@ import {
   tanstackRouterBrowserTracingIntegration,
 } from "@sentry/react";
 
+import { withoutQueries } from "#/lib/sentry/addresses.ts";
 import { getSentryClientOptions } from "#/lib/sentry/config.ts";
-import { removeLinkTokens } from "#/lib/sentry/link-token.ts";
 import { registerReportIssueHooks } from "#/lib/sentry/report-issue.ts";
 
 export default function SentryClient() {
@@ -21,21 +21,15 @@ export default function SentryClient() {
     }
 
     initialized.current = true;
-    const origin = window.location.origin;
 
-    // Errors, traces and what goes with a replay. Breadcrumbs also go into the replay itself.
-    Sentry.addEventProcessor(removeLinkTokens);
     Sentry.init({
-      beforeBreadcrumb: removeLinkTokens,
       ...getSentryClientOptions(),
+      transport: withoutQueries(Sentry.makeFetchTransport),
       integrations: [
         tanstackRouterBrowserTracingIntegration(router),
-        replayIntegration({
-          networkDetailAllowUrls: [origin, /\/api\//],
-          networkDetailDenyUrls: [/\/api\/session/],
-          networkCaptureBodies: true,
-          beforeAddRecordingEvent: removeLinkTokens,
-        }),
+        // Of requests it records only address, status and size. Their bodies carry keys, codes and mail.
+        // Not compressed, because the transport has to read it.
+        replayIntegration({ useCompression: false }),
         feedbackIntegration({
           autoInject: false,
           colorScheme: "system",

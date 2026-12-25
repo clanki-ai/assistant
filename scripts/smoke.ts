@@ -365,12 +365,6 @@ async function useApp(
   if (mode === "start") {
     await step("only the page's own scripts and images load, also on an error page", async () => {
       const response = await page.goto("/entities");
-      // Sentry records in such a worker.
-      await page.evaluate(`new Promise((resolve, reject) => {
-        const worker = new Worker(URL.createObjectURL(new Blob(["postMessage(1)"])));
-        worker.onmessage = resolve;
-        worker.onerror = reject;
-      }).then(() => undefined)`);
       // The app's icon, an uploaded image, and the same one before it is sent.
       await page.evaluate(`(async () => {
         const icon = await (await fetch("/logo192.png")).blob();
@@ -400,6 +394,42 @@ async function useApp(
   });
 }
 
+/** Stands in for Sentry, and keeps what it gets as text. */
+async function startReportListener() {
+  const reports: string[] = [];
+  const server = createServer((request, response) => {
+    const add = (chunks: Buffer[]) => {
+      reports.push(Buffer.concat(chunks).toString());
+      response.setHeader("access-control-allow-origin", "*").end("{}");
+    };
+    // Leaving a page cuts off what it was sending.
+    request.toArray().then(add, () => response.destroy());
+  });
+  return { reports, server, dsn: `http://public@127.0.0.1:${await listen(server)}/1` };
+}
+
+async function checkReports(page: Page, reports: string[]) {
+  await page.goto("/entities?settings=providers");
+  await page.getByRole("group", { name: "Grok" }).waitFor();
+  const isReported = (text: string) => reports.some((report) => report.includes(text));
+  // The page itself, so that the recording is about this request.
+  await page.evaluate(`fetch("/api/ai-provider/grok/sign-in-code?in-the-query", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: "typed-in-secret" }),
+  }).then(() => setTimeout(() => { throw new Error("smoke error"); }))`);
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  while (!isReported("smoke error") || !isReported("resource.fetch")) {
+    assert.ok(Date.now() < deadline, "no recording arrived");
+    await sleep(100);
+  }
+  assert.ok(isReported("sign-in-code"), "the recording does not mention the request");
+  assert.ok(!isReported("in-the-query"), "a report has the query of the request");
+  assert.ok(isReported('"href":"http'), "the recording does not have the address of the page");
+  assert.ok(!isReported("settings=providers"), "a report has the query of the page");
+  assert.ok(!isReported("typed-in-secret"), "the recording has the body of the request");
+}
+
 async function smoke(mode: Mode) {
   console.info(mode === "dev" ? "pnpm dev" : "pnpm build && pnpm start");
   if (mode === "start") {
@@ -413,9 +443,12 @@ async function smoke(mode: Mode) {
   const port = await findFreePort();
   const origin = `http://127.0.0.1:${port}`;
   // Vite allows one development server per checkout. This one runs next to a developer's own.
+  const listener = await startReportListener();
   const server = run(mode === "dev" ? ["dev", "--bypass-lock"] : ["start"], {
     PORT: String(port),
     DATA_DIR: join(home, mode),
+    // The browser gets this at build time, so only the development server passes it on.
+    ...(mode === "dev" ? { VITE_SENTRY_DSN: listener.dsn } : {}),
   });
   const problems: string[] = [];
   const browser = await chromium.launch({ channel: "chrome" });
@@ -436,6 +469,11 @@ async function smoke(mode: Mode) {
     const page = await browser.newPage({ baseURL: origin });
     page.setDefaultTimeout(STEP_TIMEOUT_MS);
     await useApp(page, origin, mode, problems, () => createLink(mode));
+    if (mode === "dev") {
+      await step("an error report has no bodies or queries of requests", () =>
+        checkReports(page, listener.reports),
+      );
+    }
     await (mode === "dev"
       ? step("the server stops when asked", () => stop(server.child))
       : step("the server keeps its port until it has stopped", () =>
@@ -447,6 +485,7 @@ async function smoke(mode: Mode) {
     throw error;
   } finally {
     await browser.close();
+    listener.server.close();
     if (running.has(server.child)) {
       signal(server.child, "SIGKILL");
     }

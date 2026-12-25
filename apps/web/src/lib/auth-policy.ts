@@ -30,14 +30,6 @@ function toPlainPath(pathname: string): string | null {
   return /[%\\]|\/\//.test(pathname) ? null : pathname.toLowerCase().replace(/\/$/, "");
 }
 
-/** Requests for these carry what opens Clanki, so nothing may report them. */
-export function isAccessPath(pathname: string): boolean {
-  return decodeFully(pathname)
-    .replaceAll(/[/\\]+/g, "/")
-    .toLowerCase()
-    .includes(SESSION_API_PATH);
-}
-
 /** Every API path needs a session except the one above. */
 export function isProtectedApiPath(pathname: string): boolean {
   return isApiPath(pathname) && toPlainPath(pathname) !== SESSION_API_PATH;

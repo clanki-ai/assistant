@@ -21,8 +21,6 @@ export function withPagePolicy(response: Response, nonce: string | null): Respon
   const policy = [
     "frame-ancestors 'none'",
     `script-src 'self' 'nonce-${nonce}'`,
-    // Sentry compresses its recordings in one.
-    "worker-src 'self' blob:",
     "img-src 'self' data: blob:",
     "object-src 'none'",
     "base-uri 'none'",

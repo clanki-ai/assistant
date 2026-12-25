@@ -20,7 +20,6 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  // No `worker-src`: only Sentry needs workers from `blob:`, and it cannot connect from here.
   "connect-src 'self'",
   "object-src 'none'",
   "frame-src 'none'",
