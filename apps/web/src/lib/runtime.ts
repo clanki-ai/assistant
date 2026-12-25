@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { getConfig } from "#/config/index.ts";
+import { carryOverDatabase } from "#/db/carry-over.ts";
 import { closeDatabase, initDatabase } from "#/db/index.ts";
 import { lockDataDirectory } from "#/db/lock.ts";
 import { createJobRunner, handleJob, type JobRunner, type Schedule } from "#/jobs/index.ts";
@@ -51,6 +52,8 @@ async function start(migrationsFolder: string): Promise<void> {
   initServerSentry(config.sentry);
 
   holder.ontologyDataLock ??= await lockDataDirectory(config.dataDir);
+  // The name from before the product was called Clanki.
+  await carryOverDatabase(join(config.dataDir, "ontology.db"), config.databaseFile);
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
 
   if (holder.ontologyJobRunner) {

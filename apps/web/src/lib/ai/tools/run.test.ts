@@ -15,7 +15,7 @@ describe("runOntologyTool", () => {
 
   it("does not show the model the details of an unexpected error", async () => {
     const result = runOntologyTool(async () => {
-      throw new Error("SQLITE_IOERR: /home/ada/.data/ontology.db");
+      throw new Error("SQLITE_IOERR: /home/ada/.data/clanki.db");
     });
 
     await expect(result).rejects.toThrow(/^An unexpected error occurred$/);

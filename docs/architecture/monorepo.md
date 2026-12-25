@@ -115,7 +115,7 @@ Later and separately: offline caching and mobile.
 - **Provider sessions are our own small interface:** start, send, stream events, approve or deny a tool, stop. There is one adapter per vendor, on the SDK's own approval callbacks.
 - **Clanki's home is `~/.clanki`,** or `CLANKI_HOME`:
   - `providers/<vendor>/`: AI sign-ins, shared by all checkouts and installed apps
-  - `data/`: the database and auth secret of the web server, desktop and `npx clanki`
+  - `data/`: the database, `clanki.db`, and auth secret of the web server, desktop and `npx clanki`. A database with its old name, `ontology.db`, is renamed at the start
   - `logs/`
 - **Every checkout uses `~/.clanki`** too. Git worktrees, where agents work, get their own `CLANKI_HOME` in `.env` from `scripts/setup-worktree.ts`; the app does not know about worktrees.
 - **One server per data folder.** A lock enforces it, so `npx clanki` and desktop cannot run at the same time on the same data.

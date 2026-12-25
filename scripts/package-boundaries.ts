@@ -60,7 +60,7 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/chats/", "server"],
   ["lib/integration-settings.ts", "server"],
   ["lib/request-guard.ts", "server"],
-  ["lib/runtime.ts", "server"],
+  ["lib/runtime.", "server"],
   ["lib/script-policy.", "server"],
   ["lib/sentry/", "server"],
   ["routes/api", "server"],
