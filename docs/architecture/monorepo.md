@@ -90,7 +90,7 @@ No integration has its own trigger yet: Gmail writes rows, and automations react
 
 ## Remaining steps
 
-One pull request or more per step, and the app works after each. Every step must pass `pnpm check`, `pnpm build` and the [smoke test](#smoke-test).
+One pull request or more per step, and the app works after each. Every step must pass `pnpm check` and the [smoke test](#smoke-test).
 
 1. **Fix the imports above, in place.** No file changes package yet. Also verify: a row still starts its automation, whether it is written by the API, chat, another automation or a Gmail sync.
 2. **Replace the server functions** in `auth.functions.ts` and `explore.functions.ts` with API endpoints and the auth client. Pass the user ID to the chat tools instead of calling `getRequest()`. Also verify: new endpoints refuse requests without a session, except those listed in `auth-policy.ts`.
@@ -152,15 +152,6 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 
 ## Smoke test
 
-Run this in a headless browser before every pull request that touches the server, the build or the package layout. Do it once against `pnpm dev` and once against `pnpm build && pnpm start`, each with an empty `DATA_DIR`. [AGENTS.md](../../AGENTS.md#run-and-verify-your-change) shows how to start the app and drive a browser.
+`pnpm smoke` must pass before every pull request; CI runs it too. It uses the app in headless Chrome as a new user would, against `pnpm dev` and against `pnpm build && pnpm start`. The steps are in [`scripts/smoke.ts`](../../scripts/smoke.ts). Change them there when a step of this plan changes what they rely on.
 
-1. Open `/entities` signed out. It redirects to `/login?redirect=%2Fentities`.
-2. Create the account in the form. You land on `/entities`.
-3. Sign out. `GET /api/entities` returns 401. Sign in again through the form.
-4. Create an entity: `POST /api/entities` with `{"name":"order","columns":[{"name":"title","type":"text"}]}`.
-5. Start a small HTTP server that records requests, and point an automation at it: `POST /api/automations` with `{"name":"On order","enabled":true,"definition":{"version":1,"trigger":{"type":"row.created","entity":"order"},"steps":[{"key":"notify","type":"webhook","method":"POST","url":"http://127.0.0.1:<port>/"}]}}`.
-6. Add a row: `POST /api/entities/order/rows` with `{"rows":[{"title":"hello"}]}`. The webhook arrives within seconds, and `/entities/order` shows the row.
-7. The console shows no errors except the 401s of step 3.
-8. A request with an unknown `Host` gets 421, and a `POST` with a foreign `Origin` gets 403. In development, `/@fs/<checkout>/.env.example` gets 403.
-
-Turning this into a script in the repository would be a good first task.
+It does not go through portless, so check a change to that by hand, as [AGENTS.md](../../AGENTS.md#run-and-verify-your-change) shows.
