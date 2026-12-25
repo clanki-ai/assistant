@@ -43,7 +43,7 @@ function resolveTemplateValue(context: RunContext, raw: string): unknown {
 }
 
 export function resolveTemplateString(context: RunContext, template: string): string {
-  return template.replace(TEMPLATE_PATTERN, (_match, path: string) => {
+  return template.replaceAll(TEMPLATE_PATTERN, (_match, path: string) => {
     const value = getRunContextValue(context, path.trim());
     if (value === null || value === undefined) {
       return "";

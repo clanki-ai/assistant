@@ -41,7 +41,7 @@ export const ADDRESS = "ada@example.com";
 /** As Google shows it. */
 export const KEY = "abcd efgh ijkl mnop";
 
-const FOLDERS = { all: "\\All", trash: "\\Trash", spam: "\\Junk" };
+const FOLDERS = { all: String.raw`\All`, trash: String.raw`\Trash`, spam: String.raw`\Junk` };
 export type FolderName = keyof typeof FOLDERS;
 
 const CAPABILITIES =
@@ -83,7 +83,7 @@ function describeMessage({ parts, structure }: FakeMessage): string {
   }
   return parts.length === 1
     ? describePart(parts[0])
-    : `(${parts.map(describePart).join("")} "MIXED" ("BOUNDARY" "b") NIL NIL)`;
+    : `(${parts.map((part) => describePart(part)).join("")} "MIXED" ("BOUNDARY" "b") NIL NIL)`;
 }
 
 /** The message as it was sent, for as far as the tests need it. */

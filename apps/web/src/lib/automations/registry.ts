@@ -40,7 +40,7 @@ export async function listAutomations(userId: string): Promise<AutomationRecord[
     .where(eq(automations.userId, userId))
     .orderBy(asc(automations.createdAt));
 
-  return rows.map(toAutomationRecord);
+  return rows.map((row) => toAutomationRecord(row));
 }
 
 export async function getAutomationById(
@@ -117,10 +117,10 @@ export async function updateAutomation(
   const rows = await db
     .update(automations)
     .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
-      ...(input.definition !== undefined ? { definition: JSON.stringify(input.definition) } : {}),
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.description === undefined ? {} : { description: input.description }),
+      ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+      ...(input.definition === undefined ? {} : { definition: JSON.stringify(input.definition) }),
       updatedAt: new Date(),
     })
     .where(and(eq(automations.id, id), eq(automations.userId, userId)))
@@ -158,7 +158,7 @@ export async function listEnabledAutomationsForTrigger(
     .where(and(eq(automations.userId, userId), eq(automations.enabled, true)));
 
   return rows
-    .map(toAutomationRecord)
+    .map((row) => toAutomationRecord(row))
     .filter(
       (automation) =>
         automation.definition.trigger.entity === entity &&

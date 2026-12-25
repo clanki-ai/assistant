@@ -143,9 +143,9 @@ export async function syncMailbox(options: SyncMailboxOptions): Promise<number |
     try {
       await session.saveBytes();
       await run.finish("failed", null);
-    } catch (other) {
+    } catch (error_) {
       // Often for the same reason. The next run closes this one.
-      options.onError(other, { source: "mail_sync", integrationId });
+      options.onError(error_, { source: "mail_sync", integrationId });
     }
     throw error;
   }

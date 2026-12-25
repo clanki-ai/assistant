@@ -2,7 +2,7 @@
  * The only file that names the vendor's package. Grok Build used to be called
  * Cursor, and its SDK is still published under that name.
  */
-import { Agent, Cursor } from "@cursor/sdk";
+import { Cursor } from "@cursor/sdk";
 
 export type {
   AgentOptions,
@@ -13,12 +13,12 @@ export type {
   SDKModel,
 } from "@cursor/sdk";
 export {
+  Agent,
   AuthenticationError,
   emptyFs,
   FileCredentialStore,
   JsonlLocalAgentStore,
 } from "@cursor/sdk";
-export { Agent };
 export const { auth, models } = Cursor;
 
 /** Moves the SDK's own files out of the user's home. It takes this only from the environment. */

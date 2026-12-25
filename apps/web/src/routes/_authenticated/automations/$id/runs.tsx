@@ -103,63 +103,65 @@ function AutomationRunsPage() {
           <p className="m-0 text-sm text-muted-foreground">{automation.name}</p>
         </div>
 
-        {!runsReady ? (
-          <CollectionStatusCard message="Loading runs…" />
-        ) : runs.length === 0 ? (
-          <Card>
-            <CardContent className="py-6 text-sm text-muted-foreground">
-              No runs yet. Runs appear when a matching row event triggers this automation.
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Started</TableHead>
-                    <TableHead>Finished</TableHead>
-                    <TableHead>Trigger row</TableHead>
-                    <TableHead>Error</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {runs.map((run) => (
-                    <TableRow key={run.id}>
-                      <TableCell>
-                        <RunStatusBadge status={run.status} />
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <span className="inline-flex flex-wrap items-center gap-1.5">
-                          <EntityButton name={run.triggerSnapshot.entity} />
-                          <Link
-                            to="/entities/$entity/$rowId"
-                            params={{
-                              entity: run.triggerSnapshot.entity,
-                              rowId: String(run.triggerSnapshot.rowId),
-                            }}
-                            className="font-mono text-muted-foreground underline-offset-4 hover:underline"
-                          >
-                            #{run.triggerSnapshot.rowId}
-                          </Link>
-                        </span>
-                      </TableCell>
-                      <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
-                        {run.error ?? "—"}
-                      </TableCell>
+        {runsReady ? (
+          runs.length === 0 ? (
+            <Card>
+              <CardContent className="py-6 text-sm text-muted-foreground">
+                No runs yet. Runs appear when a matching row event triggers this automation.
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Started</TableHead>
+                      <TableHead>Finished</TableHead>
+                      <TableHead>Trigger row</TableHead>
+                      <TableHead>Error</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {runs.map((run) => (
+                      <TableRow key={run.id}>
+                        <TableCell>
+                          <RunStatusBadge status={run.status} />
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">
+                          {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">
+                          {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            <EntityButton name={run.triggerSnapshot.entity} />
+                            <Link
+                              to="/entities/$entity/$rowId"
+                              params={{
+                                entity: run.triggerSnapshot.entity,
+                                rowId: String(run.triggerSnapshot.rowId),
+                              }}
+                              className="font-mono text-muted-foreground underline-offset-4 hover:underline"
+                            >
+                              #{run.triggerSnapshot.rowId}
+                            </Link>
+                          </span>
+                        </TableCell>
+                        <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
+                          {run.error ?? "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          )
+        ) : (
+          <CollectionStatusCard message="Loading runs…" />
         )}
       </div>
     </Page>

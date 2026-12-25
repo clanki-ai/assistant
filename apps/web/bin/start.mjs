@@ -53,7 +53,7 @@ const server = serve({
 });
 const httpServer = server.node?.server;
 if (!(httpServer instanceof Server)) {
-  throw new Error("The server does not use HTTP/1.1.");
+  throw new TypeError("The server does not use HTTP/1.1.");
 }
 const { refuse, drain } = createDrain(httpServer);
 

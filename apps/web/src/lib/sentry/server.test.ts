@@ -110,7 +110,7 @@ it("reports and logs a failed statement without its values", async () => {
   const value = randomUUID();
   // A new error each time, because an error that was reported has no values any more.
   const fail = (): Promise<unknown> =>
-    db.run(sql`INSERT INTO missing VALUES (${value})`).catch((thrown: unknown) => thrown);
+    db.run(sql`INSERT INTO missing VALUES (${value})`).catch((error: unknown) => error);
   captureUnexpectedError(await fail());
   captureUnexpectedError(new Error("Outer", { cause: await fail() }));
   captureUnexpectedError(new Error("With details"), { error: await fail(), all: [await fail()] });

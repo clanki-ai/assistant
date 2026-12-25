@@ -73,7 +73,7 @@ describe.skipIf(!claude)("Claude", () => {
 
   describeSessions({
     createProvider,
-    script: (...steps) => api.script(...steps.map(toAnswer)),
+    script: (...steps) => api.script(...steps.map((step) => toAnswer(step))),
     scriptAnswer: (input) =>
       api.script(
         { type: "tool_use", id: "answer", name: "StructuredOutput", input },

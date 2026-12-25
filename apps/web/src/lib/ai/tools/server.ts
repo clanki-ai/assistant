@@ -62,7 +62,7 @@ export function createAgentTools(userId: string): AgentTool[] {
       description:
         "List all entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
       inputSchema: noInputSchema,
-      run: async () => (await listEntities()).map(serializeCreatedAt),
+      run: async () => (await listEntities()).map((item) => serializeCreatedAt(item)),
     }),
     defineTool({
       name: "create_entity",
@@ -84,7 +84,7 @@ export function createAgentTools(userId: string): AgentTool[] {
       name: "list_links",
       description: "List all links (foreign-key relationships between entities).",
       inputSchema: noInputSchema,
-      run: async () => (await listLinks()).map(serializeCreatedAt),
+      run: async () => (await listLinks()).map((item) => serializeCreatedAt(item)),
     }),
     defineTool({
       name: "create_link",

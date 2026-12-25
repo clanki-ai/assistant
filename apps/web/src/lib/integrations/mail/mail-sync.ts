@@ -256,7 +256,7 @@ export function createMailSync({
       cancelConnecting();
       await lastChange;
       clearTimeout(eraseTimer);
-      await Promise.all([...live.keys()].map(close));
+      await Promise.all([...live.keys()].map((id) => close(id)));
     },
 
     /**

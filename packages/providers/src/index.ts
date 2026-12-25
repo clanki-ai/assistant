@@ -39,7 +39,7 @@ const PROVIDERS = {
 
 export type ProviderName = keyof typeof PROVIDERS;
 
-export const PROVIDER_NAMES = Object.keys(PROVIDERS).filter(isProviderName);
+export const PROVIDER_NAMES = Object.keys(PROVIDERS).filter((name) => isProviderName(name));
 
 export function isProviderName(name: string): name is ProviderName {
   return Object.hasOwn(PROVIDERS, name);

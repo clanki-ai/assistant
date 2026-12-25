@@ -52,7 +52,7 @@ function withLengthColumns(client: Client): Client {
       typeof statement === "string" ? await execute(statement, args) : await execute(statement),
     );
   client.batch = async (statements, mode) =>
-    (await batch(statements, mode)).map(exposeLengthColumn);
+    (await batch(statements, mode)).map((result) => exposeLengthColumn(result));
   return client;
 }
 

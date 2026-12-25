@@ -20,7 +20,7 @@ export function TriggerSummary({
       {formatTriggerLabel(trigger.type)} in{" "}
       <EntityButton name={trigger.entity} nested={nestedEntityButton} />
       {filters && filters.length > 0 ? (
-        <> when {filters.map(formatFilterClause).join(" and ")}</>
+        <> when {filters.map((filter) => formatFilterClause(filter)).join(" and ")}</>
       ) : null}
     </span>
   );

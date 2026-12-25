@@ -109,12 +109,14 @@ function findMessages(integrationId: number, ...conditions: SQL[]): Promise<Trac
 const isPresent = (message: TrackedMessage): message is PresentMessage => message.uid !== null;
 
 export async function listTrackedMessages(integrationId: number): Promise<PresentMessage[]> {
-  return (await findMessages(integrationId)).filter(isPresent);
+  return (await findMessages(integrationId)).filter((message) => isPresent(message));
 }
 
 /** Those that could not be read, the one that waited longest first. */
 export async function listFailedMessages(integrationId: number): Promise<PresentMessage[]> {
-  return (await findMessages(integrationId, isNotNull(imapMessages.failedAt))).filter(isPresent);
+  return (await findMessages(integrationId, isNotNull(imapMessages.failedAt))).filter((message) =>
+    isPresent(message),
+  );
 }
 
 /** Messages that are no longer among all mail, but were still in the bin or in spam. */

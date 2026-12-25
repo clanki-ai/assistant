@@ -92,7 +92,11 @@ function send(
   });
 }
 
-const encodePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+const encodePath = (path: string) =>
+  path
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/");
 
 const waitUntilUp = () =>
   vi.waitFor(async () => expect((await send("GET", "/api/entities")).status).toBe(401), {
@@ -218,9 +222,9 @@ describe("server", () => {
       Promise.all(Array.from({ length: 20 }, (_, i) => createEntity(`busy_${i}`, {}))),
     ]);
 
-    expect(rows.map(({ status }) => status)).toStrictEqual(Array(20).fill(201));
+    expect(rows.map(({ status }) => status)).toStrictEqual(Array.from({ length: 20 }, () => 201));
     const opened = await Promise.all(links.map((link) => openSession(link, {})));
-    expect(opened.map(({ status }) => status)).toStrictEqual(Array(4).fill(204));
+    expect(opened.map(({ status }) => status)).toStrictEqual(Array.from({ length: 4 }, () => 204));
   });
 
   it("accepts writes from its own pages and from clients that are not browsers", async () => {

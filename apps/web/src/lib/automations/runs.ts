@@ -62,7 +62,7 @@ export async function listAutomationRuns(automationId: number): Promise<Automati
     .where(eq(automationRuns.automationId, automationId))
     .orderBy(asc(automationRuns.startedAt));
 
-  return rows.map(toAutomationRunRecord);
+  return rows.map((row) => toAutomationRunRecord(row));
 }
 
 export async function findAutomationRun({

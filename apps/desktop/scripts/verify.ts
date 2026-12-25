@@ -386,7 +386,10 @@ async function checkLinks(): Promise<void> {
   await page.keyboard.up("Enter");
   await waitFor(() => getOpened().length > 1, "Enter opens a link");
   await page.waitForTimeout(500);
-  assert.deepEqual(getOpened(), Array(2).fill("Not opened: https://example.com/first"));
+  assert.deepEqual(
+    getOpened(),
+    Array.from({ length: 2 }, () => "Not opened: https://example.com/first"),
+  );
   assert.equal(app.windows().length, 1, "no window was added");
 }
 

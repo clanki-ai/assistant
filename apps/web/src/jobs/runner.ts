@@ -202,8 +202,8 @@ export function createJobRunner({
         await handlerByName.get(job.type)?.run(payload, context);
       }
       await complete(job);
-    } catch (thrown) {
-      const error = toError(thrown);
+    } catch (error_) {
+      const error = toError(error_);
 
       if (controller.signal.aborted) {
         await release(job, { attempts: attempts - 1 });

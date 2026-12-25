@@ -30,7 +30,7 @@ export function getAssistantActivity(message: ChatMessage): AssistantActivity | 
   if (message.status !== "running") {
     return hasActivity ? { thinking, toolCalls, phase: "complete" } : null;
   }
-  if (toolCalls.some(isActiveToolCall)) {
+  if (toolCalls.some((part) => isActiveToolCall(part))) {
     return { thinking, toolCalls, phase: "planning" };
   }
   return { thinking, toolCalls, phase: thinking || toolCalls.length === 0 ? "thinking" : "idle" };

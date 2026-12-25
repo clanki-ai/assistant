@@ -16,9 +16,9 @@ const BRANCH = "pr-screenshots";
 const MAX_BYTES = 5 * 1024 * 1024;
 /** How each type of file starts, read as latin1. */
 const SIGNATURES: Record<string, RegExp> = {
-  ".png": /^\x89PNG\r\n/,
-  ".jpg": /^\xff\xd8\xff/,
-  ".jpeg": /^\xff\xd8\xff/,
+  ".png": /^\u0089PNG\r\n/,
+  ".jpg": /^\u00FF\u00D8\u00FF/,
+  ".jpeg": /^\u00FF\u00D8\u00FF/,
   ".gif": /^GIF8[79]a/,
   ".webp": /^RIFF[^]{4}WEBP/,
 };
@@ -93,9 +93,13 @@ function toMarkdown(before: Images, after: Images, baseUrl: string): string {
     { title: "After", images: after },
   ].filter(({ images }) => images.size > 0);
   const rows = [...new Set([...after.keys(), ...before.keys()])].map((label) => {
-    const name = label.replaceAll(/[\\`*_[\]<>|]/g, "\\$&");
+    const name = label.replaceAll(/[\\`*_[\]<>|]/g, String.raw`\$&`);
     const cells = columns.map(({ title, images }) => {
-      const path = images.get(label)?.split("/").map(encodeURIComponent).join("/");
+      const path = images
+        .get(label)
+        ?.split("/")
+        .map((part) => encodeURIComponent(part))
+        .join("/");
       return path ? `![${name}, ${title.toLowerCase()}](${baseUrl}/${path}?raw=true)` : "";
     });
     return [name, ...cells];

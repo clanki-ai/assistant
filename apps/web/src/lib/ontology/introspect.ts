@@ -46,7 +46,7 @@ export async function getEntityColumns(
   tableName: string,
 ): Promise<EntityColumn[]> {
   const rows = await readTableInfo(db, tableName);
-  return rows.map(tableInfoRowToEntityColumn);
+  return rows.map((row) => tableInfoRowToEntityColumn(row));
 }
 
 export async function getTableColumns(
@@ -54,5 +54,5 @@ export async function getTableColumns(
   tableName: string,
 ): Promise<TableColumnInfo[]> {
   const rows = await readTableInfo(db, tableName);
-  return rows.map(tableInfoRowToTableColumnInfo);
+  return rows.map((row) => tableInfoRowToTableColumnInfo(row));
 }
