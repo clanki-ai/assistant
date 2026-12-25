@@ -102,9 +102,6 @@ export async function launchThroughScript(...options: string[]) {
 
 /** Fills in the form that an empty data directory shows. */
 export async function createAccount(page: Page): Promise<void> {
-  // The form works once the page's scripts have run, which nothing on the page shows.
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Name").fill("Agent");
   await page.getByLabel("Email").fill("agent@local.test");
   await page.getByLabel("Password").fill("agent-password");
   await page.getByRole("button", { name: "Create account" }).click();

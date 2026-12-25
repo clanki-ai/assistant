@@ -27,8 +27,7 @@ function AutomationsIndexHeader() {
     <div className="space-y-2">
       <h1 className="font-heading text-2xl font-semibold tracking-tight">Automations</h1>
       <p className="m-0 text-sm text-muted-foreground">
-        Event-driven workflows that react to ontology row changes with agents, row actions, and
-        webhooks.
+        Event-driven workflows that react to row changes with agents, row actions, and webhooks.
       </p>
     </div>
   );

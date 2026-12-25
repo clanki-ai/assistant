@@ -170,8 +170,7 @@ export default function IntegrationsSection() {
                     : "Grant read-only Gmail access to your Google account."
                   : phase === "create"
                     ? "Gmail is authorized. Add the integration to register email and person entities."
-                    : (gmailType?.description ??
-                      "Import email messages and contacts into the ontology.")}
+                    : (gmailType?.description ?? "Import email messages and contacts into Clanki.")}
               </CardDescription>
             </div>
           </div>

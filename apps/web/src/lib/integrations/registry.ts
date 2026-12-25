@@ -6,7 +6,7 @@ const integrationTypeInfo: Record<IntegrationType, Omit<IntegrationTypeInfo, "co
   gmail: {
     type: "gmail",
     displayName: "Gmail",
-    description: "Import email messages and contacts into the ontology.",
+    description: "Import email messages and contacts into Clanki.",
     requiresAuth: true,
   },
 };
