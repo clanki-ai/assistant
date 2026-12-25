@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { loadCheckoutHome } from "@clanki/home";
+
 import { parseEnvironment } from "../src/environment.ts";
 import { loadOrPickPort } from "../src/port.ts";
 import { getOrigin, serverEnvironment } from "../src/server.ts";
@@ -17,11 +19,24 @@ const options = new Set(process.argv.slice(2));
 const useDevServer = options.delete("--dev-server");
 const hidden = options.delete("--hidden");
 
+loadCheckoutHome();
+const { home, profile } = readEnvironment();
+console.info(`Clanki home: ${home}`);
+
 const DEV_SERVER_TIMEOUT_MS = 60_000;
 const children: ChildProcess[] = [];
 
+function readEnvironment() {
+  try {
+    const env = hidden ? { ...process.env, CLANKI_DESKTOP_HIDDEN: "1" } : process.env;
+    return parseEnvironment(env, false);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    return process.exit(1);
+  }
+}
+
 async function startDevServer(): Promise<string> {
-  const { home, profile } = parseEnvironment(process.env, false);
   const profileDirectory = profile ?? home;
   mkdirSync(profileDirectory, { recursive: true, mode: 0o700 });
   const port = await loadOrPickPort(join(profileDirectory, "server-port"));

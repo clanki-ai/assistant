@@ -20,21 +20,21 @@ every account would see all data, so sign-up closes after the first.
 ### As a desktop app
 
 ```bash
-CLANKI_HOME=~/.clanki pnpm --filter @clanki/desktop start
+pnpm desktop
 ```
 
-This opens Clanki in its own window and runs the server for as long as the app is open. Data, logs and
-an optional `.env` with settings are kept in `CLANKI_HOME`; without it, in `.data/desktop` of the
-checkout. There is no installer yet.
+This opens Clanki in its own window and runs the server for as long as the app is open. It uses the
+same data as `pnpm start`, and reads settings from `~/.clanki/.env`. There is no installer yet.
 
 ## Data
 
-The database and the generated auth secret live in `.data` (set `DATA_DIR` to change that).
+Everything lives in `~/.clanki`, whichever checkout you start (set `CLANKI_HOME` to change that). The
+database and the generated auth secret are in its `data` folder (or in `DATA_DIR`).
 Pending migrations are applied at startup. To back up, stop the server and copy the directory. To
 start over, stop the server and delete it.
 
-Only one server can use a data directory at a time. Do not delete `server.lock` while it runs: a
-second server could then start on the same data.
+Only one server can use a data directory at a time, so quit the desktop app before `pnpm start`. Do
+not delete `server.lock` while it runs: a second server could then start on the same data.
 
 ## Settings
 
@@ -73,7 +73,9 @@ pnpm dev
 
 This serves the app with hot reload at https://clanki.localhost, through
 [portless](https://portless.sh). In a git worktree the branch comes first, such as
-`https://my-branch.clanki.localhost`, so several checkouts can run at once, each with its own `.data`.
+`https://my-branch.clanki.localhost`, so several checkouts can run at once. Each needs its own data:
+worktrees made by T3 Code get their own `CLANKI_HOME` in `.env` from `scripts/setup-worktree.ts`; set it
+yourself in others.
 
 The first run asks for your password: portless listens on port 443 and adds a certificate authority
 to your system so that browsers accept its certificates. To do without it, run `PORTLESS=0 pnpm dev`

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.358",
+    "@clanki/home": "workspace:*",
     "@cursor/sdk": "1.7.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "zod": "^4.4.3"

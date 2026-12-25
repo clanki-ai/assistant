@@ -23,6 +23,7 @@ apps/
   server/         HTTP API, auth, chat, startup, and the `npx clanki` entry
   desktop/        Electron shell around the server
 packages/
+  home/           where Clanki stores things: `~/.clanki` or `CLANKI_HOME`
   contracts/      Zod schemas and types shared by client and server
   db/             Drizzle schema, migrations, opening and locking the database
   ontology/       the data model: entities, links, rows, validation, core types
@@ -37,15 +38,16 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 | Package        | May import                                           |
 | -------------- | ---------------------------------------------------- |
+| `home`         | nothing of ours                                      |
 | `contracts`    | nothing of ours                                      |
 | `db`           | `contracts`                                          |
 | `ontology`     | `db`, `contracts`                                    |
 | `engine`       | `ontology`, `db`, `contracts`, types of `providers`  |
 | `integrations` | `engine`, `ontology`, `db`, `contracts`              |
-| `providers`    | `contracts`                                          |
+| `providers`    | `home`, `contracts`                                  |
 | `apps/server`  | all packages                                         |
 | `apps/web`     | `contracts`; it reaches the server only through HTTP |
-| `apps/desktop` | no package; it starts the server as a process        |
+| `apps/desktop` | `home`; it starts the server as a process            |
 
 - Rows publish change events and the engine subscribes. `ontology` never knows about automations.
 - The engine gets its AI provider as an argument. Integrations register job handlers and triggers with the engine, which never imports them.
@@ -95,7 +97,7 @@ One pull request or more per step, and the app works after each. Every step must
 5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again, and a Gmail push is still refused without a token.
 6. **Use `packages/providers`** when it lands. It replaces TanStack AI on the server and `lib/ai/providers`. Chats move from the browser's storage to the database in this step. Also verify: a tool that needs approval never runs before it is approved.
 7. **Create `apps/server` and drop TanStack Start.** First put all API handlers behind one `createApp()` that Start calls, as a separate pull request. Then let the new server call it and serve the web build. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
-8. **Settle on `~/.clanki`** for installed apps, as described below.
+8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.
 9. **Package for `npx clanki`.** Bundle the server with `vp pack`. Keep libSQL and the Grok SDK outside the bundle, because they find their binaries on disk, and leave source maps out. Also verify in CI: the packed file installs in an empty folder and starts.
 
 Later and separately: offline caching and mobile.
@@ -107,9 +109,9 @@ Later and separately: offline caching and mobile.
 - **Provider sessions are our own small interface:** start, send, stream events, approve or deny a tool, stop. There is one adapter per vendor, on the SDK's own approval callbacks.
 - **Clanki's home is `~/.clanki`,** or `CLANKI_HOME`:
   - `providers/<vendor>/`: AI sign-ins, shared by all checkouts and installed apps
-  - `data/`: the database and auth secret of an installed app (`npx clanki` and desktop)
+  - `data/`: the database and auth secret of the web server, desktop and `npx clanki`
   - `logs/`
-- **Development checkouts keep `.data`** in the checkout. The `npx` entry and the desktop app point `DATA_DIR` at `~/.clanki/data`; the default in the configuration does not change.
+- **Every checkout uses `~/.clanki`** too. Git worktrees, where agents work, get their own `CLANKI_HOME` in `.env` from `scripts/setup-worktree.ts`; the app does not know about worktrees.
 - **One server per data folder.** A lock enforces it, so `npx clanki` and desktop cannot run at the same time on the same data.
 
 Still to check: whether Anthropic's terms allow personal subscriptions in other apps.
@@ -134,7 +136,7 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 
 ### Running
 
-- `.env` and `.data` are found in the folder you run from, so run from the root. `node apps/web/bin/start.mjs` works from any folder, but pass an absolute `DATA_DIR` then.
+- `.env` is found in the folder you run from, so run from the root. Only `CLANKI_HOME` is also taken from the root `.env` elsewhere, by `loadCheckoutHome()`.
 - portless passes its address in `PORTLESS_URL`, and the request check trusts exactly that. Behind it the server sees `http:`, so redirects must be paths, not full addresses.
 - In a worktree, the address starts with the last part of the branch name. Get it with `pnpm --silent portless get clanki`.
 - Sign-in cookies have the `__Secure-` prefix behind portless, and not on plain localhost.

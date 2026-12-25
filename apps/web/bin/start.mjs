@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { loadCheckoutHome } from "@clanki/home";
 import { serve } from "srvx";
 import { staticMiddleware } from "srvx/static";
 
@@ -12,6 +13,7 @@ const HTTP_CLOSE_GRACE_MS = 2_000;
 if (existsSync(".env")) {
   process.loadEnvFile(".env");
 }
+loadCheckoutHome();
 
 const entry = fromRoot("dist/server/server.js");
 if (!existsSync(entry)) {

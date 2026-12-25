@@ -6,6 +6,8 @@
     "dev": "portless run vp dev apps/web",
     "build": "pnpm -r build",
     "start": "node apps/web/bin/start.mjs",
+    "desktop": "pnpm --filter @clanki/desktop start",
+    "desktop:dev": "pnpm --filter @clanki/desktop dev",
     "check": "vp check && pnpm knip && pnpm test",
     "fix": "vp check --fix",
     "knip": "knip",

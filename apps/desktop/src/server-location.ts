@@ -15,6 +15,3 @@ export const devServer = {
   command: [join(web, "node_modules/vite-plus/bin/vp"), "dev"],
   cwd: web,
 };
-
-/** The Clanki home of a checkout, so that nothing run from source touches `~/.clanki`. */
-export const checkoutHome = join(repository, ".data/desktop");

@@ -1,5 +1,6 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
+import { getClankiHome } from "@clanki/home";
 import { z } from "zod";
 
 import { loadOrCreateSecret } from "./secret.ts";
@@ -22,7 +23,7 @@ const envSchema = z.object({
   PORT: optionalText
     .transform((value) => (value === undefined ? 3000 : Number(value)))
     .pipe(z.number().int().min(1).max(65_535)),
-  DATA_DIR: optionalText.pipe(z.string().default(".data")),
+  DATA_DIR: optionalText,
   TRUSTED_ORIGINS: optionalText.transform(splitList).pipe(z.array(httpUrl)),
   TRUST_PROXY: optionalText
     .transform((value) => (value === "loopback" ? value : splitList(value)))
@@ -77,7 +78,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   }
 
   const values = parsed.data;
-  const dataDir = resolve(values.DATA_DIR);
+  const dataDir = values.DATA_DIR ? resolve(values.DATA_DIR) : join(getClankiHome(env), "data");
   const localOrigin = `http://localhost:${values.PORT}`;
   const baseUrl = values.BETTER_AUTH_URL ?? values.PORTLESS_URL ?? localOrigin;
 

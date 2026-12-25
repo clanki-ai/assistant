@@ -73,6 +73,10 @@ export default defineConfig({
     ],
   },
   test: {
-    projects: ["apps/*", "packages/*"],
+    projects: [
+      "apps/*",
+      "packages/*",
+      { test: { name: "scripts", include: ["scripts/*.test.ts"] } },
+    ],
   },
 });

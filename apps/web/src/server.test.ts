@@ -215,7 +215,7 @@ describe("server", () => {
   it("lets only one process use the data directory, until that process dies", async () => {
     const second = startServer(await findFreePort());
     await vi.waitFor(() => expect(second.exitCode).toBe(1), { timeout: 20_000 });
-    expect(second.output).toContain("Clanki is already running");
+    expect(second.output).toContain("Another Clanki");
     expect((await send("GET", "/api/entities", { headers: { cookie } })).status).toBe(200);
 
     children[0].kill("SIGKILL");

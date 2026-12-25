@@ -1,7 +1,6 @@
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
-import { checkoutHome } from "./server-location.ts";
+import { getClankiHome } from "@clanki/home";
 
 type Environment = {
   /** Holds `.env`, `data/` and `logs/`. */
@@ -22,14 +21,20 @@ type Variables = Record<string, string | undefined>;
  * - `CLANKI_DESKTOP_HIDDEN=1` keeps it off the screen.
  * - `CLANKI_DESKTOP_DEV_SERVER` is set by `scripts/start.ts`. A packaged app ignores it, because
  *   the page it shows is trusted.
+ *
+ * Only agents and CI run it hidden. They must not use the owner's `~/.clanki`, the default, so a
+ * hidden app needs `CLANKI_HOME`.
  */
 export function parseEnvironment(env: Variables, isPackaged: boolean): Environment {
-  const customHome = env.CLANKI_HOME?.trim();
-  const isolatedHome = customHome ? resolve(customHome) : isPackaged ? null : checkoutHome;
+  const hasOwnHome = Boolean(env.CLANKI_HOME?.trim());
+  if (env.CLANKI_DESKTOP_HIDDEN === "1" && !hasOwnHome) {
+    throw new Error("A hidden app needs its own data. Set CLANKI_HOME to a temporary folder.");
+  }
+  const home = getClankiHome(env);
 
   return {
-    home: isolatedHome ?? join(homedir(), ".clanki"),
-    profile: isolatedHome && join(isolatedHome, "desktop-profile"),
+    home,
+    profile: hasOwnHome || !isPackaged ? join(home, "desktop-profile") : null,
     hidden: env.CLANKI_DESKTOP_HIDDEN === "1",
     devServerUrl: isPackaged ? null : (env.CLANKI_DESKTOP_DEV_SERVER ?? null),
   };

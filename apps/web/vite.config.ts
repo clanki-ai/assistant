@@ -17,6 +17,8 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 
+import { loadCheckoutHome } from "@clanki/home";
+
 import { parseConfig } from "./src/config/index.ts";
 import type * as ServerEntryModule from "./src/server.ts";
 
@@ -30,13 +32,16 @@ if (existsSync(envFile)) {
   process.loadEnvFile(envFile);
 }
 
-const { host, port, dataDir } = parseConfig(process.env);
+loadCheckoutHome();
+
+// Vitest loads this file too. It only needs the path here, so the check that tests set a home can wait.
+const { host, port, dataDir } = parseConfig({ ...process.env, VITEST: undefined });
 const uploadSourcemaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
 /**
  * Files the development server must never send. It answers for everything in the
- * project before the app checks a session, and the data directory is in there by
- * default, so that each checkout has its own data at the path production uses.
+ * project before the app checks a session, and in a git worktree the data directory
+ * is in there.
  */
 const privateFiles = [
   // Setting `server.fs.deny` replaces Vite's own list, so this repeats it.

@@ -65,16 +65,17 @@ const destinations: Array<[path: string, name: string]> = [
   ["", "web"],
 ];
 
-const packages = ["contracts", "db", "ontology", "engine", "integrations", "providers"];
+const packages = ["home", "contracts", "db", "ontology", "engine", "integrations", "providers"];
 
 /** What each package may import besides itself. */
 const allowed: Partial<Record<string, string[]>> = {
+  home: [],
   contracts: [],
   db: ["contracts"],
   ontology: ["db", "contracts"],
   engine: ["ontology", "db", "contracts"],
   integrations: ["engine", "ontology", "db", "contracts"],
-  providers: ["contracts"],
+  providers: ["home", "contracts"],
   server: packages,
   web: ["contracts", "start"],
   start: [...packages, "server", "web"],
