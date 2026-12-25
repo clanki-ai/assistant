@@ -56,6 +56,7 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/ai/tools/", "server"],
   ["lib/api/", "server"],
   ["lib/auth", "server"],
+  ["lib/error-page.", "server"],
   ["lib/integration-settings.ts", "server"],
   ["lib/request-guard.ts", "server"],
   ["lib/runtime.ts", "server"],

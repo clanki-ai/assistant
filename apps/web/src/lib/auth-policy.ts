@@ -27,7 +27,7 @@ function decodeFully(path: string): string {
 }
 
 /** The router ignores case and surplus slashes and decodes the path, so every such variant counts. */
-function isApiPath(pathname: string): boolean {
+export function isApiPath(pathname: string): boolean {
   const path = decodeFully(pathname)
     .replaceAll(/[/\\]+/g, "/")
     .toLowerCase();

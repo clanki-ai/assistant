@@ -1,6 +1,7 @@
-import handler from "@tanstack/react-start/server-entry";
+import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
 import { getConfig } from "#/config/index.ts";
+import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
 import { rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
 import { startRuntime } from "#/lib/runtime.ts";
 import { setScriptNonce, withScriptPolicy } from "#/lib/script-policy.ts";
@@ -9,6 +10,32 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 // Used by `bin/start.mjs` and the dev server plugin in `vite.config.ts`.
 export { getConfig } from "#/config/index.ts";
 export { startRuntime, stopRuntime } from "#/lib/runtime.ts";
+
+const handlePage = createStartHandler((context) => {
+  // The router keeps these to itself.
+  for (const match of context.router.state.matches) {
+    if (match.status === "error") {
+      captureUnexpectedError(match.error, { source: "page", route: match.routeId });
+    }
+  }
+  return defaultStreamHandler(context);
+});
+
+/** Answers a request. A page that fails becomes one that people can read. */
+async function respond(request: Request): Promise<Response> {
+  const isPage = wantsPage(request);
+  try {
+    await startRuntime();
+    const response = await handlePage(request);
+    return isPage && response.status >= 500 ? createErrorPage(getConfig().logFile) : response;
+  } catch (error) {
+    if (!isPage) {
+      throw error;
+    }
+    captureUnexpectedError(error, { source: "request" });
+    return createErrorPage(getConfig().logFile);
+  }
+}
 
 export default {
   async fetch(request: Request): Promise<Response> {
@@ -19,9 +46,8 @@ export default {
       }
       setClientIp(request);
 
-      await startRuntime();
       const nonce = setScriptNonce(request);
-      const response = await handler.fetch(request);
+      const response = await respond(request);
       // Vite adds inline scripts of its own in development.
       return import.meta.env.DEV ? response : withScriptPolicy(response, nonce);
     } catch (error) {

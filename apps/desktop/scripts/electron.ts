@@ -9,22 +9,33 @@ export const appDirectory = join(import.meta.dirname, "..");
 /** Path of the Electron program. The first call after an install downloads it. */
 export function getElectronPath(hidden: boolean): string {
   const path = String(createRequire(import.meta.url)("electron"));
-  return hidden && process.platform === "darwin" ? getBackgroundCopy(path) : path;
+  return process.platform === "darwin" ? getNamedCopy(path, hidden) : path;
 }
 
 /**
- * macOS puts an app in the Dock before any of its code runs, unless its bundle says otherwise. So
- * hidden runs use a copy that does. It takes no space, because the file system shares the contents.
+ * macOS takes the name of an app from its bundle, and puts it in the Dock before any of its code
+ * runs, unless the bundle says otherwise. So the app runs from a copy with our name, and hidden runs
+ * from a second one. They take no space, because the file system shares the contents. The program
+ * itself must stay `Electron`, or Electron takes the app for a packaged one.
  */
-export function getBackgroundCopy(path: string): string {
+export function getNamedCopy(path: string, hidden: boolean): string {
   const bundle = dirname(dirname(dirname(path)));
-  const copy = join(dirname(bundle), "Background.app");
+  const copy = join(dirname(bundle), hidden ? "Clanki-hidden.app" : "Clanki.app");
   if (!existsSync(copy)) {
     // Gets its name when it is complete. Another run may be first, and then its copy is used.
     const draft = `${copy}.${process.pid}`;
     execFileSync("cp", ["-cR", bundle, draft]);
-    const info = join(draft, "Contents/Info.plist");
-    execFileSync("/usr/bin/plutil", ["-replace", "LSUIElement", "-bool", "true", info]);
+    const set = (key: string, type: string, value: string) =>
+      execFileSync("/usr/bin/plutil", [
+        "-replace",
+        key,
+        type,
+        value,
+        join(draft, "Contents/Info.plist"),
+      ]);
+    set("CFBundleName", "-string", "Clanki");
+    set("CFBundleDisplayName", "-string", "Clanki");
+    set("LSUIElement", "-bool", String(hidden));
     try {
       renameSync(draft, copy);
     } catch (error) {

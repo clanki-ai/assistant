@@ -50,7 +50,12 @@ export async function startServer({ home, port, logFile }: ServerOptions): Promi
   const child = fork(host, [serverEntry], {
     // The server reads `.env` from here.
     cwd: home,
-    env: { ...process.env, ...serverEnvironment(home, port), ELECTRON_RUN_AS_NODE: "1" },
+    env: {
+      ...process.env,
+      ...serverEnvironment(home, port),
+      LOG_FILE: logFile,
+      ELECTRON_RUN_AS_NODE: "1",
+    },
     // Its own process group, so that Ctrl+C reaches only the app, which then stops the server.
     detached: process.platform !== "win32",
     stdio: ["ignore", log, log, "ipc"],

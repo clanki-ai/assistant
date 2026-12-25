@@ -115,6 +115,12 @@ async function start(): Promise<void> {
   openWindow();
 }
 
+app.setAboutPanelOptions({
+  applicationName: "Clanki",
+  // From source, Electron takes its own version for the app's.
+  applicationVersion: app.isPackaged ? app.getVersion() : "from source",
+  version: `Electron ${process.versions.electron}`,
+});
 mkdirSync(home, { recursive: true, mode: 0o700 });
 if (profile) {
   mkdirSync(profile, { recursive: true, mode: 0o700 });

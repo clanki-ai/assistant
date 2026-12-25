@@ -19,14 +19,14 @@ it.runIf(process.platform === "darwin")(
     const program = join(contents, "MacOS/Electron");
     writeFileSync(program, "");
 
-    const script = `import { getBackgroundCopy } from ${JSON.stringify(join(import.meta.dirname, "electron.ts"))};
-    console.log(getBackgroundCopy(${JSON.stringify(program)}));`;
+    const script = `import { getNamedCopy } from ${JSON.stringify(join(import.meta.dirname, "electron.ts"))};
+    console.log(getNamedCopy(${JSON.stringify(program)}, true));`;
     const runs = Array.from({ length: 6 }, () =>
       promisify(execFile)(process.execPath, ["--input-type=module", "--eval", script]),
     );
 
     const paths = (await Promise.all(runs)).map(({ stdout }) => stdout.trim());
-    expect(new Set(paths)).toEqual(new Set([program.replace("Electron.app", "Background.app")]));
-    expect(readdirSync(directory).toSorted()).toEqual(["Background.app", "Electron.app"]);
+    expect(new Set(paths)).toEqual(new Set([program.replace("Electron.app", "Clanki-hidden.app")]));
+    expect(readdirSync(directory).toSorted()).toEqual(["Clanki-hidden.app", "Electron.app"]);
   },
 );
