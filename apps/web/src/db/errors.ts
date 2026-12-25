@@ -17,7 +17,9 @@ export function removeStatementValues(thing: unknown, seen = new Set<unknown>())
   seen.add(thing);
 
   if (!(thing instanceof Error)) {
-    Object.values(thing).forEach((part) => removeStatementValues(part, seen));
+    for (const part of Object.values(thing)) {
+      removeStatementValues(part, seen);
+    }
     return;
   }
 

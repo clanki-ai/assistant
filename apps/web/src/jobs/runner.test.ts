@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { inspect } from "node:util";
 
 import { sql } from "drizzle-orm";
@@ -108,9 +109,9 @@ describe("job runner", () => {
   it("stores and logs a failed statement without its values", async () => {
     await enqueueJob(db, greet, { name: "Ada" });
     await startRunner(async () => {
-      await db.run(sql`INSERT INTO missing VALUES (${"in-the-row"})`).catch((error: Error) => {
+      await db.run(sql`INSERT INTO missing VALUES (${"in-the-row"})`).catch((error: unknown) => {
         // As a step of an automation does.
-        throw new Error(`The step failed: ${error.message}`, { cause: error });
+        throw new Error(`The step failed: ${String(error)}`, { cause: error });
       });
     });
 
@@ -167,7 +168,7 @@ describe("job runner", () => {
   });
 
   it("does not start a job twice while it outlasts its lease", async () => {
-    const run = vi.fn<Handler>(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    const run = vi.fn<Handler>(() => sleep(200));
     await enqueueJob(db, greet, { name: "Ada" });
     await startRunner(run, { leaseMs: 60 });
     const second = createJobRunner({
@@ -211,7 +212,7 @@ describe("job runner", () => {
     };
 
     await startRunner(async () => {}, { schedules: [schedule] });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await sleep(30);
     expect(run).not.toHaveBeenCalled();
     await runner?.stop(0);
 

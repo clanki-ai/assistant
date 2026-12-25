@@ -88,7 +88,7 @@ function AutomationDetailPage() {
     const tx = automationCollection.update(automationPage.id, (draft) => {
       draft.enabled = !draft.enabled;
     });
-    void tx.isPersisted.promise.catch((actionError) => {
+    void tx.isPersisted.promise.catch((actionError: unknown) => {
       setError(actionError instanceof Error ? actionError.message : "Something went wrong");
     });
   };

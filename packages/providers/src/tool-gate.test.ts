@@ -54,7 +54,9 @@ describe("ToolGate", () => {
         },
       ],
       store,
-      emit: (event) => events.push(event),
+      emit: (event) => {
+        events.push(event);
+      },
       signal,
       block: (error: AiError) => controller.abort(error),
       stopLimitMs: 100,

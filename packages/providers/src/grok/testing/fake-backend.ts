@@ -76,7 +76,9 @@ function loadProtocol() {
 
 async function readBody(request: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  request.on("data", (chunk: Buffer) => chunks.push(chunk));
+  request.on("data", (chunk: Buffer) => {
+    chunks.push(chunk);
+  });
   await once(request, "end");
   return Buffer.concat(chunks);
 }
@@ -91,7 +93,7 @@ function envelope(flags: number, data: Uint8Array): Buffer {
 /** One run, seen from the backend. Messages are the protocol's own, as JSON. */
 export class BackendRun {
   readonly received: Json[] = [];
-  private wake = Promise.withResolvers<void>();
+  private wake: PromiseWithResolvers<void> = Promise.withResolvers();
 
   readonly headers: IncomingMessage["headers"];
   /** Settles when the SDK hangs up. */
@@ -170,7 +172,7 @@ export class BackendRun {
   receive(message: Json) {
     this.received.push(message);
     this.wake.resolve();
-    this.wake = Promise.withResolvers<void>();
+    this.wake = Promise.withResolvers();
   }
 }
 

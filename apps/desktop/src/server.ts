@@ -107,7 +107,9 @@ async function stopServer(child: ChildProcess, exited: Promise<void>): Promise<v
   if (child.connected) {
     child.disconnect();
   }
-  const timeout = setTimeout(() => child.kill("SIGKILL"), STOP_TIMEOUT_MS);
+  const timeout = setTimeout(() => {
+    child.kill("SIGKILL");
+  }, STOP_TIMEOUT_MS);
   await exited;
   clearTimeout(timeout);
 }

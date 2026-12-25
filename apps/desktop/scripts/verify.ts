@@ -134,7 +134,9 @@ async function checkQuit(): Promise<void> {
     }, `http://127.0.0.1:${port}/connect`);
     const quittingProcess = quitting.process();
     let output = "";
-    quittingProcess.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    quittingProcess.stdout?.on("data", (chunk: Buffer) => {
+      output += chunk.toString();
+    });
     quittingProcess.kill("SIGTERM");
     await waitFor(() => output.includes("The window "), "the app says what the window reached");
     assert.match(output, /The window is cut off/);
@@ -156,7 +158,11 @@ async function takePort(
     received.push(`${request.method} ${request.url}`);
     response.writeHead(401).end();
   });
-  impostor.on("error", () => setTimeout(() => impostor.listen(port, "127.0.0.1"), 1));
+  impostor.on("error", () => {
+    setTimeout(() => {
+      impostor.listen(port, "127.0.0.1");
+    }, 1);
+  });
   try {
     await desktop.page.evaluate(() => {
       setInterval(() => void fetch("/api/session").catch(() => undefined), 5);
@@ -171,7 +177,9 @@ async function takePort(
     );
     assert.ok(server, "the app has a server");
     // Not `once`, which would fail at the first error.
-    const listening = new Promise<void>((resolve) => impostor.once("listening", resolve));
+    const listening = new Promise<void>((resolve) => {
+      impostor.once("listening", resolve);
+    });
     impostor.listen(port, "127.0.0.1");
     await end(desktop.app, server, port);
     await listening;
@@ -341,7 +349,10 @@ function getOpened(): string[] {
 async function checkLinks(): Promise<void> {
   if (visible) {
     await app.evaluate(({ shell }) => {
-      shell.openExternal = (url) => Promise.resolve(console.info(`Not opened: ${url}`));
+      shell.openExternal = (url) => {
+        console.info(`Not opened: ${url}`);
+        return Promise.resolve();
+      };
     });
   }
   // Longer than a click counts.
@@ -382,7 +393,9 @@ async function checkLinks(): Promise<void> {
 /** WebRTC has its own way to the network, which no rule for requests applies to. */
 async function checkWebRtc(): Promise<void> {
   const received: string[] = [];
-  const udp = createSocket("udp4", () => received.push("udp"));
+  const udp = createSocket("udp4", () => {
+    received.push("udp");
+  });
   const tcp = createServer((socket) => {
     received.push("tcp");
     socket.destroy();

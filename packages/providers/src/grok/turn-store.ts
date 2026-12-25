@@ -62,8 +62,8 @@ export class TurnStore {
       }
       const running = operation(input);
       this.pending.add(running);
-      const done = () => this.pending.delete(running);
-      running.then(done, done);
+      const forget = () => this.pending.delete(running);
+      running.then(forget, forget);
       return running;
     };
   }

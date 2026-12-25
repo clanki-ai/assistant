@@ -188,7 +188,9 @@ export function createMailSync({
             .values({ integrationId: id, address, credentialId: credential.id }),
         ];
     // Also when this fails, because then the previous key still works.
-    const resume = () => live.set(id, keepMailbox(id, settings, "user"));
+    const resume = () => {
+      live.set(id, keepMailbox(id, settings, "user"));
+    };
     await db
       .batch([
         credential.insert,

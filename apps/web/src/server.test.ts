@@ -54,9 +54,15 @@ function startServer(serverPort: number) {
   children.push(child);
 
   const result = { child, output: "", exitCode: undefined as number | null | undefined };
-  child.stdout.on("data", (chunk: Buffer) => (result.output += chunk.toString()));
-  child.stderr.on("data", (chunk: Buffer) => (result.output += chunk.toString()));
-  child.on("exit", (code) => (result.exitCode = code));
+  child.stdout.on("data", (chunk: Buffer) => {
+    result.output += chunk.toString();
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    result.output += chunk.toString();
+  });
+  child.on("exit", (code) => {
+    result.exitCode = code;
+  });
   return result;
 }
 
@@ -69,7 +75,9 @@ function send(
   return new Promise((resolve, reject) => {
     httpRequest({ host: "127.0.0.1", port, method, path, headers }, (response) => {
       let text = "";
-      response.on("data", (chunk: Buffer) => (text += chunk.toString()));
+      response.on("data", (chunk: Buffer) => {
+        text += chunk.toString();
+      });
       response.on("end", () =>
         resolve({
           status: response.statusCode ?? 0,
@@ -92,9 +100,12 @@ const waitUntilUp = () =>
     interval: 100,
   });
 
+// oxlint-disable-next-line typescript/strict-void-return -- `execFile` has its own promise version
+const run = promisify(execFile);
+
 /** What `pnpm clanki link` prints while the server runs. */
 async function getLink(): Promise<string> {
-  const { stdout } = await promisify(execFile)(process.execPath, ["scripts/clanki.ts", "link"], {
+  const { stdout } = await run(process.execPath, ["scripts/clanki.ts", "link"], {
     cwd: project,
     env: { PATH: process.env.PATH, DATA_DIR: join(directory, "data") },
   });

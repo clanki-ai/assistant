@@ -11,6 +11,7 @@ import { AiError, toAiError } from "../errors.ts";
 import type { ProviderStatus } from "../status.ts";
 import type { SignInOptions } from "../types.ts";
 
+// oxlint-disable-next-line typescript/strict-void-return -- `execFile` has its own promise version
 const run = promisify(execFile);
 
 /**
@@ -188,7 +189,9 @@ export async function signInToClaude(
   let killTimer: NodeJS.Timeout | undefined;
   const end = () => {
     child.kill();
-    killTimer ??= setTimeout(() => child.kill("SIGKILL"), EXIT_LIMIT_MS);
+    killTimer ??= setTimeout(() => {
+      child.kill("SIGKILL");
+    }, EXIT_LIMIT_MS);
   };
   signal?.addEventListener("abort", end, { once: true });
   if (signal?.aborted) {
