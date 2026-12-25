@@ -44,11 +44,13 @@ export function validateListRowsOptions(
   const columnByName = new Map(columns.map((column) => [column.name, column]));
   const filters = options.filters ?? {};
 
-  for (const key of Object.keys(filters)) {
-    if (!columnByName.has(key)) {
-      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
+  const filteredColumns = Object.entries(filters).map(([name, value]) => {
+    const column = columnByName.get(name);
+    if (!column) {
+      throw new AppError(`Unknown column "${name}"`, "unknown_column", 400);
     }
-  }
+    return { column, value };
+  });
 
   const sortColumn = options.sort ?? "id";
   if (!columnByName.has(sortColumn)) {
@@ -56,8 +58,8 @@ export function validateListRowsOptions(
   }
 
   const normalizedFilters: RowRecord = {};
-  for (const [columnName, value] of Object.entries(filters)) {
-    normalizedFilters[columnName] = validateRowValue(columnByName.get(columnName)!, value);
+  for (const { column, value } of filteredColumns) {
+    normalizedFilters[column.name] = validateRowValue(column, value);
   }
 
   return {

@@ -1,15 +1,14 @@
-import { json } from "@tanstack/react-start";
 import type { z } from "zod";
 
 import { AppError, isAppError } from "#/lib/errors.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-export function apiSuccess<T>(data: T, status = 200) {
-  return json({ data }, { status });
+export function apiSuccess(data: unknown, status = 200) {
+  return Response.json({ data }, { status });
 }
 
 export function apiError(code: string, message: string, status: number) {
-  return json({ error: { code, message } }, { status });
+  return Response.json({ error: { code, message } }, { status });
 }
 
 /** Reads no more than `maxBytes`. */

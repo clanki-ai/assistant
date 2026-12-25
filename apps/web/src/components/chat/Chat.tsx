@@ -303,7 +303,7 @@ export default function Chat({ chatId }: { chatId?: string }) {
     }
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = (event: React.SubmitEvent) => {
     event.preventDefault();
     if (!canSend) {
       return;
