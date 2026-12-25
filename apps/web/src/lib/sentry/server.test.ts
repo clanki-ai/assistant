@@ -1,0 +1,83 @@
+import { once } from "node:events";
+import { createServer, type Server } from "node:http";
+import { inspect } from "node:util";
+import { gunzipSync } from "node:zlib";
+
+import { close } from "@sentry/node";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
+
+import { captureUnexpectedError } from "./capture.ts";
+import { flushServerSentry, initServerSentry } from "./server.ts";
+
+let received: string;
+let sentry: Server;
+let app: Server;
+
+async function listen(server: Server): Promise<number> {
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  return z.object({ port: z.number() }).parse(server.address()).port;
+}
+
+/** Once, because closing Sentry does not make room for another. */
+beforeAll(async () => {
+  sentry = createServer((request, response) => {
+    void request.toArray().then((chunks: Buffer[]) => {
+      const body = Buffer.concat(chunks);
+      const isZipped = request.headers["content-encoding"] === "gzip";
+      received += (isZipped ? gunzipSync(body) : body).toString();
+      response.end("{}");
+    });
+  });
+  initServerSentry({ dsn: `http://public@127.0.0.1:${await listen(sentry)}/1` });
+});
+afterAll(async () => {
+  await close();
+  sentry.close();
+});
+
+beforeEach(() => {
+  received = "";
+  vi.spyOn(console, "error").mockImplementation((...parts: unknown[]) => {
+    received += inspect(parts);
+  });
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  // Like the real one, an app that reads the request and then fails.
+  app = createServer((request, response) => {
+    void request.toArray().then(() => {
+      captureUnexpectedError(new Error("it failed"));
+      response.end();
+    });
+  });
+});
+afterEach(() => {
+  app.close();
+  vi.restoreAllMocks();
+});
+
+it("reports an error without what came with the request or was logged", async () => {
+  console.info("Sign in at http://localhost/connect#in-the-console");
+  await fetch(`http://127.0.0.1:${await listen(app)}/api/x?token=in-the-query`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: "session=in-a-cookie" },
+    body: JSON.stringify({ password: "in-the-body", key: "also-in-the-body" }),
+  });
+  await flushServerSentry();
+
+  expect(received).toContain("it failed");
+  expect(received).toContain('/api/x"');
+  expect(received).not.toMatch(/in-(?:the|a)-/);
+});
+
+it("reports only the origin of a request to elsewhere, whose path can be a password", async () => {
+  await fetch(`http://127.0.0.1:${await listen(app)}/hook/in-the-path?token=in-the-query`);
+  captureUnexpectedError(new Error("after the webhook"));
+  await flushServerSentry();
+
+  const reported = /"breadcrumbs":\[(.*?)\]/.exec(
+    received.split("after the webhook").at(-1) ?? "",
+  )?.[1];
+  expect(reported).toMatch(/"url":"http:\/\/127\.0\.0\.1:\d+"/);
+  expect(reported).toContain('"status_code":200');
+  expect(reported).not.toContain("in-the-");
+});

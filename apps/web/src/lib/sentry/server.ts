@@ -1,6 +1,12 @@
 import * as Sentry from "@sentry/node";
+import { z } from "zod";
 
-import { withoutAccess } from "./access.ts";
+/** What is kept of a request that this server made. */
+const requestSchema = z.object({
+  url: z.string(),
+  "http.method": z.unknown(),
+  status_code: z.unknown(),
+});
 
 /** Without a DSN nothing is initialised, and capturing errors only logs them. */
 export function initServerSentry({ dsn, release }: { dsn?: string; release?: string }): void {
@@ -9,10 +15,28 @@ export function initServerSentry({ dsn, release }: { dsn?: string; release?: str
   }
 
   Sentry.init({
-    beforeSend: withoutAccess,
     dsn,
     release,
     environment: import.meta.env.PROD ? "production" : "development",
+    // Requests carry passwords, keys and sign-in links, which by default all go along with an error.
+    integrations: [Sentry.httpIntegration({ maxIncomingRequestBodySize: "none" })],
+    beforeSend: (event) => {
+      const { method, url } = event.request ?? {};
+      return { ...event, request: { method, url: url?.replace(/[?#].*/s, "") } };
+    },
+    beforeBreadcrumb: (breadcrumb) => {
+      // The console shows the link that signs in, and may quote mail.
+      if (breadcrumb.category === "console") {
+        return null;
+      }
+      const request = requestSchema.safeParse(breadcrumb.data);
+      if (!request.success) {
+        return breadcrumb;
+      }
+      // The path of a webhook is often its password.
+      const { url, ...data } = request.data;
+      return { ...breadcrumb, data: { ...data, url: URL.parse(url)?.origin } };
+    },
   });
 }
 

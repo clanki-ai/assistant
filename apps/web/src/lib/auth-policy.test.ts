@@ -23,6 +23,7 @@ describe("isProtectedApiPath", () => {
     "/api\\entities",
     "/api",
     "/api/authentication",
+    "/api%2Fsession",
     "/api/session/more",
     "/api/sessions",
     "/api/auth/callback/google",
