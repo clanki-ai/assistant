@@ -282,7 +282,7 @@ async function writeNewRows(
   );
 
   return writeWithEvents(
-    sql`INSERT INTO ${sql.raw(quoteIdentifier(entityName))} (${sql.raw(columnNames.map(quoteIdentifier).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
+    sql`INSERT INTO ${sql.raw(quoteIdentifier(entityName))} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
     newRows.map((row) => createRowEvent("row.created", entityName, row, externalKey)),
     externalKey
       ? newRows.map(({ id }) =>

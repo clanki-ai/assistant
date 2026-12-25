@@ -109,7 +109,7 @@ export async function loadChat({ id, title }: Pick<ChatRow, "id" | "title">): Pr
         role: row.role,
         status: row.status,
         error: row.error === null ? null : { code: row.errorCode ?? "failed", message: row.error },
-        parts: row.status === "running" ? parts : parts.map(closeToolCall),
+        parts: row.status === "running" ? parts : parts.map((part) => closeToolCall(part)),
       };
     }),
   };

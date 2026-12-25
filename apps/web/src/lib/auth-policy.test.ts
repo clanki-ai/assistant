@@ -20,7 +20,7 @@ describe("isProtectedApiPath", () => {
     "/%61pi/entities",
     "/%2561pi/entities",
     "/api%2Fentities",
-    "/api\\entities",
+    String.raw`/api\entities`,
     "/api",
     "/api/authentication",
     "/api%2Fsession",

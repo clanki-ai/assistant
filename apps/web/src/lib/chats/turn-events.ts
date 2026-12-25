@@ -41,7 +41,7 @@ export function applyTurnEvent(message: ChatMessage, event: TurnEvent): ChatMess
         ...message,
         status: event.status,
         error: event.error,
-        parts: parts.map(closeToolCall),
+        parts: parts.map((part) => closeToolCall(part)),
       };
   }
 }

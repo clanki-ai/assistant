@@ -31,10 +31,10 @@ export function getUpdateAutomationApprovalTitle(details: UpdateAutomationApprov
 
 export function getUpdateAutomationApprovalDescription(details: UpdateAutomationApprovalDetails) {
   const fields = [
-    details.input.name !== undefined ? "name" : null,
-    details.input.description !== undefined ? "description" : null,
-    details.input.enabled !== undefined ? "enabled" : null,
-    details.input.definition !== undefined ? "definition" : null,
+    details.input.name === undefined ? null : "name",
+    details.input.description === undefined ? null : "description",
+    details.input.enabled === undefined ? null : "enabled",
+    details.input.definition === undefined ? null : "definition",
   ].filter((field): field is string => field !== null);
 
   if (fields.length === 0) {

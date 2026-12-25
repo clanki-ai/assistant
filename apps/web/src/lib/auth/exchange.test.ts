@@ -117,7 +117,7 @@ it("slows down after 10 failures in a minute, but never refuses what is correct"
     Array.from({ length: 12 }, () => exchange({ link: "x" })),
   );
   expect(attempts).toMatchObject(
-    [...Array<number>(10).fill(401), 429, 429].map((status) => ({ reason: { status } })),
+    [...Array.from({ length: 10 }, () => 401), 429, 429].map((status) => ({ reason: { status } })),
   );
 
   await expect(exchange({ link })).resolves.toBeTruthy();

@@ -218,7 +218,7 @@ it("imports the newest mail with all its fields, and then is connected", async (
     },
   ]);
   // Neither attachment was downloaded.
-  expect(server.commands.join()).not.toMatch(/BODY\.PEEK\[[34]\]/);
+  expect(server.commands.join(",")).not.toMatch(/BODY\.PEEK\[[34]\]/);
 });
 
 const countStored = async () => {

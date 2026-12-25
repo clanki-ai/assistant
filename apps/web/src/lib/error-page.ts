@@ -10,7 +10,7 @@ const STYLE = `
 `;
 
 function escapeHtml(text: string): string {
-  return text.replaceAll(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+  return text.replaceAll(/[&<>"']/g, (character) => `&#${character.codePointAt(0)};`);
 }
 
 /** Whether a person is waiting for a page, and not a script for data. */

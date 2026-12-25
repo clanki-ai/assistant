@@ -36,6 +36,7 @@ export function useChat(chatId: string | undefined) {
 
   useEffect(() => {
     if (!chatId || !isRunning) {
+      // oxlint-disable-next-line unicorn/no-useless-undefined -- the other path returns a function
       return undefined;
     }
     const { queryKey } = chatQueryOptions(chatId);

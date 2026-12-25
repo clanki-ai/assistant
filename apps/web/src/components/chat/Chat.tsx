@@ -258,7 +258,7 @@ export default function Chat({ chatId }: { chatId?: string }) {
   };
 
   const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []);
+    const files = [...(event.target.files ?? [])];
     event.target.value = "";
 
     if (files.length === 0) {

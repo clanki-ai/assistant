@@ -39,9 +39,9 @@ function applyThemeMode(mode: ThemeMode) {
   document.documentElement.classList.add(resolved);
 
   if (mode === "auto") {
-    document.documentElement.removeAttribute("data-theme");
+    delete document.documentElement.dataset.theme;
   } else {
-    document.documentElement.setAttribute("data-theme", mode);
+    document.documentElement.dataset.theme = mode;
   }
 
   document.documentElement.style.colorScheme = resolved;
@@ -62,6 +62,7 @@ export function useThemeMode() {
 
   useEffect(() => {
     if (mode !== "auto") {
+      // oxlint-disable-next-line unicorn/no-useless-undefined -- the other path returns a function
       return undefined;
     }
 

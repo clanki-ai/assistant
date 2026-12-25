@@ -127,7 +127,7 @@ export class ToolGuard {
     try {
       json = JSON.parse(new TextDecoder().decode(data));
     } catch {
-      if (data[0] === "{".charCodeAt(0) || data[0] === "[".charCodeAt(0)) {
+      if (data[0] === "{".codePointAt(0) || data[0] === "[".codePointAt(0)) {
         this.block("unreadable message");
       }
       return [];

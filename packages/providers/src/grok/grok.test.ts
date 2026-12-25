@@ -2,7 +2,6 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -135,7 +134,7 @@ async function attempt(args: Record<string, unknown>) {
 }
 
 describe("Grok sandbox", () => {
-  const thisFile = fileURLToPath(import.meta.url);
+  const thisFile = import.meta.filename;
 
   it.each(["shellArgs", "shellStreamArgs", "backgroundShellSpawnArgs"])(
     "refuses a shell command (%s)",
@@ -185,7 +184,7 @@ describe("Grok sandbox", () => {
     expect(allowedTools().filter((name) => !name.includes("mcp"))).toStrictEqual([]);
 
     await runGrok({ tools: [] });
-    expect(allowedTools().join()).toBe("");
+    expect(allowedTools().join(",")).toBe("");
   });
 });
 

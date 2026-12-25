@@ -84,6 +84,7 @@ async function findModel(apiKey: string, sdk: GrokSdk, requested?: string) {
 const jsonObjectSchema = z.record(z.string(), z.json());
 
 function toJsonObject(value: Record<string, unknown>) {
+  // oxlint-disable-next-line unicorn/prefer-structured-clone -- keeps only what JSON can hold
   return jsonObjectSchema.parse(JSON.parse(JSON.stringify(value)));
 }
 

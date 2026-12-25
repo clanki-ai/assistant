@@ -456,9 +456,13 @@ describe("chats", () => {
       ]);
 
     signedInUser.mockReturnValue(undefined);
-    expect((await attempts()).map(({ status }) => status)).toStrictEqual(Array(6).fill(401));
+    expect((await attempts()).map(({ status }) => status)).toStrictEqual(
+      Array.from({ length: 6 }).fill(401),
+    );
     signedInUser.mockReturnValue("user-2");
-    expect((await attempts()).map(({ status }) => status)).toStrictEqual(Array(6).fill(404));
+    expect((await attempts()).map(({ status }) => status)).toStrictEqual(
+      Array.from({ length: 6 }).fill(404),
+    );
     expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 });

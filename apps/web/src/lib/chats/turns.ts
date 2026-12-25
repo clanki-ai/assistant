@@ -375,5 +375,5 @@ export async function deleteChat(chatId: string, userId: string): Promise<void> 
 
 /** For the end of the server. */
 export async function stopAllChats(): Promise<void> {
-  await Promise.all([...turns.values()].map(stopTurn));
+  await Promise.all([...turns.values()].map((turn) => stopTurn(turn)));
 }

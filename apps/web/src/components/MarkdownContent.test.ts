@@ -10,7 +10,7 @@ const render = (content: string) =>
 it.each([
   "![r](https://tracker.invalid/pixel.png?q=1)",
   "![r](//tracker.invalid/pixel.png?q=1)",
-  "![r](/\\tracker.invalid/pixel.png?q=1)",
+  String.raw`![r](/\tracker.invalid/pixel.png?q=1)`,
   "![r][x]\n\n[x]: https://tracker.invalid/pixel.png?q=1",
   "[![r](https://tracker.invalid/pixel.png?q=1)](https://example.com)",
   "![r](/api/auth/callback?to=https://tracker.invalid/)",

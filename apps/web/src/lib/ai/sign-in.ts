@@ -123,7 +123,7 @@ export async function cancelSignIn(name: ProviderName): Promise<void> {
 }
 
 export async function cancelAllSignIns(): Promise<void> {
-  await Promise.all([...signIns.keys()].map(cancelSignIn));
+  await Promise.all([...signIns.keys()].map((name) => cancelSignIn(name)));
 }
 
 /** Only our own words: the text of other errors can hold anything. */

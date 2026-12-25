@@ -47,7 +47,7 @@ type ServerOptions = { home: string; port: number; logFile: string };
  */
 export async function startServer({ home, port, logFile }: ServerOptions): Promise<Server> {
   const log = openLog(logFile);
-  const host = fileURLToPath(new URL("./server-host.ts", import.meta.url));
+  const host = fileURLToPath(new URL("server-host.ts", import.meta.url));
   const child = fork(host, [serverEntry], {
     // The server reads `.env` from here.
     cwd: home,

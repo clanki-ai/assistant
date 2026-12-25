@@ -111,7 +111,7 @@ function toFieldMappings(
 }
 
 export function formatWhenCondition(when: StepCondition): string {
-  const valuePart = when.value !== undefined ? ` ${JSON.stringify(when.value)}` : "";
+  const valuePart = when.value === undefined ? "" : ` ${JSON.stringify(when.value)}`;
   return `${when.path} ${when.op}${valuePart}`;
 }
 

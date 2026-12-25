@@ -166,7 +166,7 @@ export async function connectMail(options: ConnectMailOptions) {
     })
     .finally(() => clearTimeout(timer));
   const findFolder = (use: string) => folders.find(({ specialUse }) => specialUse === use)?.path;
-  const allMail = findFolder("\\All");
+  const allMail = findFolder(String.raw`\All`);
   if (allMail === undefined || !client.capabilities.has("X-GM-EXT-1")) {
     close();
     throw new MailError({
@@ -267,7 +267,7 @@ export async function connectMail(options: ConnectMailOptions) {
      * Ends with all mail open again.
      */
     async listDiscardedIds(): Promise<Set<string> | null> {
-      const discarded = [findFolder("\\Trash"), findFolder("\\Junk")];
+      const discarded = [findFolder(String.raw`\Trash`), findFolder(String.raw`\Junk`)];
       const ids = new Set<string>();
       for (const folder of discarded) {
         if (folder === undefined) {
