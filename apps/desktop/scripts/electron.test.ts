@@ -1,0 +1,32 @@
+import { execFile } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
+import { expect, it } from "vite-plus/test";
+
+it.runIf(process.platform === "darwin")(
+  "copies the app once for runs that start together",
+  async () => {
+    const directory = mkdtempSync(join(tmpdir(), "clanki-bundle-"));
+    const contents = join(directory, "Electron.app/Contents");
+    mkdirSync(join(contents, "MacOS"), { recursive: true });
+    cpSync(
+      "/System/Library/CoreServices/Finder.app/Contents/Info.plist",
+      join(contents, "Info.plist"),
+    );
+    const program = join(contents, "MacOS/Electron");
+    writeFileSync(program, "");
+
+    const script = `import { getBackgroundCopy } from ${JSON.stringify(join(import.meta.dirname, "electron.ts"))};
+    console.log(getBackgroundCopy(${JSON.stringify(program)}));`;
+    const runs = Array.from({ length: 6 }, () =>
+      promisify(execFile)(process.execPath, ["--input-type=module", "--eval", script]),
+    );
+
+    const paths = (await Promise.all(runs)).map(({ stdout }) => stdout.trim());
+    expect(new Set(paths)).toEqual(new Set([program.replace("Electron.app", "Background.app")]));
+    expect(readdirSync(directory).toSorted()).toEqual(["Background.app", "Electron.app"]);
+  },
+);

@@ -17,6 +17,7 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/document-", "start"],
   ["lib/gmail-auth.functions.ts", "start"],
   ["lib/hint-cookies.server.ts", "start"],
+  ["lib/script-nonce.ts", "start"],
 
   ["lib/automations/api.ts", "web"],
   ["lib/automations/display.", "web"],
@@ -58,6 +59,7 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/integration-settings.ts", "server"],
   ["lib/request-guard.ts", "server"],
   ["lib/runtime.ts", "server"],
+  ["lib/script-policy.", "server"],
   ["lib/sentry/", "server"],
   ["routes/api", "server"],
   ["server.", "server"],

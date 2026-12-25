@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Scripts, createRootRoute, useRouter } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 
@@ -68,6 +68,7 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   const themeClass = getDocumentThemeClass();
+  const nonce = useRouter().options.ssr?.nonce;
 
   return (
     <html
@@ -77,7 +78,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       style={themeClass ? { colorScheme: themeClass } : undefined}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body className="font-sans antialiased [overflow-wrap:anywhere]">

@@ -9,17 +9,18 @@ const EXTERNAL_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
 const LOCAL_PROTOCOLS = new Set(["data:", "blob:", "devtools:"]);
 
 /**
- * Applied when the server sends no policy of its own. Without remote images and connections, mail
- * cannot report that it was read, nor can text in it make the assistant's answer leak data.
+ * Applied on top of the server's own policy. Without remote images and connections, mail cannot
+ * report that it was read, nor can text in it make the assistant's answer leak data.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  // The server puts scripts with per-request content in the page, so there is no fixed hash. Remove
-  // 'unsafe-inline' once the page is a static file, or the server sends a policy with a nonce.
+  // The built server's policy refuses inline scripts without its nonce, which is not known here.
+  // The development server sends no policy and needs them.
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
+  // No `worker-src`: only Sentry needs workers from `blob:`, and it cannot connect from here.
   "connect-src 'self'",
   "object-src 'none'",
   "frame-src 'none'",
@@ -56,8 +57,8 @@ export function toExternalUrl(url: string, appOrigin: string): string | null {
 export function withContentSecurityPolicy(
   headers: Record<string, string[]> = {},
 ): Record<string, string[]> {
-  const hasPolicy = Object.keys(headers).some(
-    (name) => name.toLowerCase() === "content-security-policy",
-  );
-  return hasPolicy ? headers : { ...headers, "Content-Security-Policy": [CONTENT_SECURITY_POLICY] };
+  const name =
+    Object.keys(headers).find((key) => key.toLowerCase() === "content-security-policy") ??
+    "Content-Security-Policy";
+  return { ...headers, [name]: [...(headers[name] ?? []), CONTENT_SECURITY_POLICY] };
 }

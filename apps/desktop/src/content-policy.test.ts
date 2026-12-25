@@ -69,9 +69,15 @@ describe("toExternalUrl", () => {
 });
 
 describe("withContentSecurityPolicy", () => {
-  it("leaves a policy from the server alone, whatever its spelling", () => {
-    const headers = { "content-security-policy": ["default-src 'none'"] };
-    expect(withContentSecurityPolicy(headers)).toEqual(headers);
+  it("applies next to a policy from the server, whatever its spelling", () => {
+    expect(withContentSecurityPolicy({ "content-security-policy": ["script-src 'none'"] })).toEqual(
+      {
+        "content-security-policy": [
+          "script-src 'none'",
+          expect.stringContaining("default-src 'self'"),
+        ],
+      },
+    );
   });
 
   it("adds one next to the other headers", () => {

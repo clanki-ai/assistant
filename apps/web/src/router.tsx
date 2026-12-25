@@ -1,11 +1,13 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
 import NotFoundPage from "#/components/NotFoundPage.tsx";
+import { getScriptNonce } from "#/lib/script-nonce.ts";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
+    ssr: { nonce: getScriptNonce() },
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,

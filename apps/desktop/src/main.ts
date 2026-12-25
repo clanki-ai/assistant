@@ -4,10 +4,16 @@ import { join } from "node:path";
 import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
 
 import { parseEnvironment } from "./environment.ts";
+import { stayHidden } from "./hidden.ts";
+import { getMenuTemplate } from "./menu.ts";
 import { loadOrPickPort } from "./port.ts";
-import { secureNavigation, secureSession, webPreferences } from "./security.ts";
+import { blockNameLookups, secureNavigation, secureSession, webPreferences } from "./security.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
 
+// Before anything can fail, also reading the environment.
+if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
+  stayHidden(app);
+}
 const { home, profile, hidden, devServerUrl } = parseEnvironment(process.env, app.isPackaged);
 const logFile = join(home, "logs", "desktop-server.log");
 
@@ -97,21 +103,14 @@ async function startOwnServer(): Promise<string> {
 }
 
 async function start(): Promise<void> {
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      { role: process.platform === "darwin" ? "appMenu" : "fileMenu" },
-      { role: "editMenu" },
-      { role: "viewMenu" },
-      { role: "windowMenu" },
-    ]),
-  );
+  Menu.setApplicationMenu(Menu.buildFromTemplate(getMenuTemplate(app.isPackaged)));
   try {
     origin = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
+    await secureSession(session.defaultSession, origin);
   } catch (error) {
     await fail("Clanki could not start", error instanceof Error ? error.message : String(error));
     return;
   }
-  secureSession(session.defaultSession, origin);
   secureNavigation(app, origin, openExternal);
   openWindow();
 }
@@ -122,9 +121,7 @@ if (profile) {
   app.setPath("userData", profile);
 }
 app.enableSandbox();
-if (hidden) {
-  app.dock?.hide();
-}
+blockNameLookups(app);
 
 // The lock belongs to the profile, so copies with their own home run next to each other.
 if (app.requestSingleInstanceLock()) {

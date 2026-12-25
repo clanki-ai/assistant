@@ -1,10 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { _electron, type ElectronApplication, type Page } from "playwright-core";
+import { _electron, chromium, type ElectronApplication, type Page } from "playwright-core";
 
+import { findFreePort } from "../src/port.ts";
 import { appDirectory, getElectronPath } from "./electron.ts";
 
 export type Desktop = {
@@ -26,12 +27,13 @@ export async function launchDesktop({
 } = {}): Promise<Desktop> {
   const { CLANKI_DESKTOP_DEV_SERVER: _unused, ...env } = process.env;
   const app = await _electron.launch({
-    executablePath: getElectronPath(),
+    executablePath: getElectronPath(!visible),
     args: [appDirectory],
     env: {
       ...env,
       CLANKI_HOME: home,
       CLANKI_DESKTOP_HIDDEN: visible ? "" : "1",
+      CLANKI_DESKTOP_LAUNCHER: String(process.pid),
       AI_PROVIDER: "",
       GOOGLE_CLIENT_ID: "",
       SENTRY_DSN: "",
@@ -52,10 +54,50 @@ export async function launchDesktop({
 
 /** Starts the app again for a home where it runs already. Fails unless the second one quits. */
 export function launchAgain(home: string, visible: boolean): void {
-  execFileSync(getElectronPath(), [appDirectory], {
+  execFileSync(getElectronPath(!visible), [appDirectory], {
     env: { ...process.env, CLANKI_HOME: home, CLANKI_DESKTOP_HIDDEN: visible ? "" : "1" },
     timeout: 20_000,
   });
+}
+
+/** Starts a hidden app that should give up by itself, and returns how it ended. */
+export function launchUntilExit(env: Record<string, string>) {
+  return spawnSync(getElectronPath(true), [appDirectory], {
+    env: { ...process.env, CLANKI_DESKTOP_HIDDEN: "1", ...env },
+    encoding: "utf8",
+    timeout: 20_000,
+    killSignal: "SIGKILL",
+  });
+}
+
+/** Starts a hidden app through `start.ts`, which can then be killed. */
+export async function launchThroughScript(...options: string[]) {
+  const home = mkdtempSync(join(tmpdir(), "clanki-desktop-"));
+  const port = await findFreePort();
+  const script = join(appDirectory, "scripts/start.ts");
+  const args = [script, "--hidden", `--remote-debugging-port=${port}`, ...options];
+  const launcher = spawn(process.execPath, args, {
+    env: { ...process.env, CLANKI_HOME: home },
+    stdio: "ignore",
+  });
+  /** The process ID of the app, from the lock on its profile, or null when it is not running. */
+  const getAppPid = (): number | null => {
+    try {
+      const pid = Number(
+        readlinkSync(join(home, "desktop-profile/SingletonLock")).split("-").at(-1),
+      );
+      process.kill(pid, 0);
+      return pid;
+    } catch {
+      return null;
+    }
+  };
+  /** Undefined until the app shows it. */
+  const findPage = async (): Promise<Page | undefined> => {
+    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null);
+    return browser?.contexts()[0]?.pages()[0];
+  };
+  return { launcher, getAppPid, findPage };
 }
 
 /** Fills in the form that an empty data directory shows. */

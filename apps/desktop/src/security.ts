@@ -1,4 +1,4 @@
-import type { App, Session, WebPreferences } from "electron";
+import type { App, InputEvent, Session, WebPreferences } from "electron";
 
 import {
   isAllowedRequest,
@@ -27,8 +27,25 @@ export const webPreferences: WebPreferences = {
   spellcheck: process.platform === "darwin",
 };
 
-/** Limits what pages can load and ask for. Call it before the first page is loaded. */
-export function secureSession(session: Session, appOrigin: string): void {
+/** Nothing listens here, and only an administrator could change that. */
+const DEAD_PROXY = "http://127.0.0.1:1";
+/** How long after a click a link may leave the app. */
+const CLICK_LIFETIME_MS = 1_000;
+
+/** Lets the page look up no names, which would tell a DNS server. Call it before the app is ready. */
+export function blockNameLookups(app: App): void {
+  // The server and the user's browser are other processes, which this does not affect.
+  app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND , EXCLUDE 127.0.0.1");
+}
+
+/** Limits what pages can load and ask for. Await it before the first page is loaded. */
+export async function secureSession(session: Session, appOrigin: string): Promise<void> {
+  // `webRequest` does not see everything, such as WebRTC over TCP. This leads all of it nowhere.
+  // `<-loopback>` removes the exception that Chromium makes for this machine.
+  await session.setProxy({
+    proxyRules: DEAD_PROXY,
+    proxyBypassRules: `<-loopback>;${new URL(appOrigin).host}`,
+  });
   session.webRequest.onBeforeRequest(({ url }, callback) => {
     callback({ cancel: !isAllowedRequest(url, appOrigin) });
   });
@@ -43,7 +60,25 @@ export function secureSession(session: Session, appOrigin: string): void {
   session.on("will-download", (event) => event.preventDefault());
 }
 
-/** Keeps every page on the app's address. Other links go to `openExternal`, in no new window. */
+/** Holding a key down does not count again. Electron passes these details, although its types leave them out. */
+function canOpenLink(input: InputEvent): boolean {
+  switch (input.type) {
+    case "mouseUp":
+      return !("button" in input && input.button === "right");
+    case "keyDown":
+    case "rawKeyDown":
+      return (
+        "key" in input && input.key === "Enter" && "isAutoRepeat" in input && !input.isAutoRepeat
+      );
+    default:
+      return input.type === "gestureTap";
+  }
+}
+
+/**
+ * Keeps every page on the app's address. Other links go to `openExternal`, in no new window. Each
+ * click or press of Enter opens at most one, so a script alone cannot send data out in one.
+ */
 export function secureNavigation(
   app: App,
   appOrigin: string,
@@ -61,10 +96,24 @@ export function secureNavigation(
     contents.on("will-redirect", stayInApp);
     contents.on("will-attach-webview", (event) => event.preventDefault());
 
+    // No UDP. TCP goes to the proxy above.
+    contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+
+    // Only real input causes these events. The page cannot fake them.
+    let clickedAt = -Infinity;
+    contents.on("input-event", (_event, input) => {
+      if (canOpenLink(input)) {
+        clickedAt = performance.now();
+      }
+    });
+
     contents.setWindowOpenHandler(({ url }) => {
       const externalUrl = toExternalUrl(url, appOrigin);
-      if (externalUrl) {
+      if (externalUrl && performance.now() - clickedAt < CLICK_LIFETIME_MS) {
+        clickedAt = -Infinity;
         openExternal(externalUrl);
+      } else {
+        console.warn(`Blocked opening ${url}`);
       }
       return { action: "deny" };
     });

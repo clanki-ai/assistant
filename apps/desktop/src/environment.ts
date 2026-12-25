@@ -18,7 +18,7 @@ type Variables = Record<string, string | undefined>;
 /**
  * Reads the variables that select a separate copy of the app:
  * - `CLANKI_HOME` moves everything it stores, including the profile, so copies share nothing.
- * - `CLANKI_DESKTOP_HIDDEN=1` keeps it off the screen.
+ * - `CLANKI_DESKTOP_HIDDEN=1` keeps it off the screen. `hidden.ts` reads `CLANKI_DESKTOP_LAUNCHER`.
  * - `CLANKI_DESKTOP_DEV_SERVER` is set by `scripts/start.ts`. A packaged app ignores it, because
  *   the page it shows is trusted.
  *

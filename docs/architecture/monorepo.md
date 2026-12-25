@@ -100,6 +100,10 @@ One pull request or more per step, and the app works after each. Every step must
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.
 9. **Package for `npx clanki`.** Bundle the server with `vp pack`. Keep libSQL and the Grok SDK outside the bundle, because they find their binaries on disk, and leave source maps out. Also verify in CI: the packed file installs in an empty folder and starts.
 
+   Decide two things before the first desktop installer:
+   - **Where its profile goes.** `productName: "Clanki"` puts it in `~/Library/Application Support/Clanki`, which an unrelated app already uses on the owner's machine. The installed app needs a path of its own.
+   - **How it starts the server.** The child process needs Electron's `RunAsNode` fuse, which hardened builds turn off. Either keep the fuse on, or start the server with `utilityProcess`.
+
 Later and separately: offline caching and mobile.
 
 ## Decisions
