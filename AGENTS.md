@@ -6,9 +6,9 @@ that can edit them, and automations that react to changes. It is being rebuilt a
 
 ## Stack and commands
 
-TanStack Start and Router (React 19), Tailwind CSS 4, SQLite through libSQL and Drizzle, Better
-Auth, TanStack AI, Zod. pnpm is the package manager and also downloads the Node version set in
-`package.json`.
+Vite+ (`vp`: Vite, Vitest, Oxlint and Oxfmt, all set up in `vite.config.ts`), TanStack Start and
+Router (React 19), Tailwind CSS 4, SQLite through libSQL and Drizzle, Better Auth, TanStack AI, Zod.
+pnpm is the package manager and also downloads the Node version set in `package.json`.
 
 ```bash
 pnpm install
@@ -22,7 +22,7 @@ pnpm generate-routes   # update src/routeTree.gen.ts when no dev server is runni
 Run these before every commit and push, and fix what fails:
 
 ```bash
-pnpm check   # typecheck, lint, format check, knip, test
+pnpm check   # vp check (format, lint, types), knip, test; `pnpm fix` corrects what it can
 pnpm build
 ```
 

@@ -3,7 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AgentRunInput } from "../agent-turn.ts";
 import { AiContainmentError } from "../types.ts";
@@ -50,6 +50,9 @@ function runGrok(input: Partial<AgentRunInput> = {}) {
     ...input,
   });
 }
+
+const allowedTools = () =>
+  String(backend.started.at(-1)?.headers["x-cursor-agent-allowed-tools"]).split(",");
 
 /** Has the backend ask for something on this machine, as if the agent called a built-in tool. */
 async function attempt(args: Record<string, unknown>) {
@@ -108,9 +111,6 @@ describe("Grok sandbox", () => {
 
   it("offers the model no built-in tools", async () => {
     script = async () => {};
-    const allowedTools = () =>
-      String(backend.started.at(-1)?.headers["x-cursor-agent-allowed-tools"]).split(",");
-
     await runGrok();
     expect(allowedTools()).toContain("mcp_tool_call");
     expect(allowedTools().filter((name) => !name.includes("mcp"))).toEqual([]);
@@ -125,15 +125,16 @@ function savedCall(toolName: string, args: Record<string, unknown> = {}) {
   return { type: "tool-call", toolCallId: `saved-${toolName}`, toolName, args };
 }
 
-describe("Grok tool guard", () => {
-  const runWithSaved = (...content: Array<Record<string, unknown>>) => {
-    script = async (run) => {
-      run.saveModelMessage(content);
-      run.update({ toolRequestsListed: { callCount: content.length } });
-    };
-    return runGrok();
+/** Runs Grok while the backend saves a message with this content. */
+function runWithSaved(...content: Array<Record<string, unknown>>) {
+  script = async (run) => {
+    run.saveModelMessage(content);
+    run.update({ toolRequestsListed: { callCount: content.length } });
   };
+  return runGrok();
+}
 
+describe("Grok tool guard", () => {
   it("lets the model look up and call the app's tools", async () => {
     await expect(
       runWithSaved(

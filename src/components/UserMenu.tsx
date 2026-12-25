@@ -29,7 +29,7 @@ type UserMenuProps = {
 export default function UserMenu({ user: routeUser }: UserMenuProps) {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
-  const { mode, setMode } = useThemeMode();
+  const mode = useThemeMode();
   const user = session?.user ?? routeUser;
 
   if (!user) {
@@ -73,7 +73,7 @@ export default function UserMenu({ user: routeUser }: UserMenuProps) {
           <p className="m-0 truncate text-xs text-muted-foreground">{user.email}</p>
         </div>
         <DropdownMenuSeparator />
-        <ThemeMenuItems mode={mode} setMode={setMode} />
+        <ThemeMenuItems mode={mode} />
         <DropdownMenuSeparator />
         {SENTRY_CLIENT_DSN ? (
           <>

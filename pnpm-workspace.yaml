@@ -1,6 +1,12 @@
-# TanStack's query packages must share one core.
+# Vite+ ships its own Vite, which every plugin must use too.
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
+
 overrides:
+  # TanStack's query packages must share one core.
   "@tanstack/query-core": 5.101.2
+  vite@*: "catalog:"
 
 # Install scripts that may run. pnpm refuses the ones not listed here.
 allowBuilds:

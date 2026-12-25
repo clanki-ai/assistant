@@ -1,5 +1,5 @@
 import { requestHandler } from "@tanstack/react-start/server";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { AgentAdapter } from "#/lib/ai/providers/agent-adapter.ts";

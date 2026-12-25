@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { join, relative } from "node:path";
 
 import { resolveConfig } from "vite";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 // Inside the project, where the development server would serve it, and with a name
 // that means something else when read as a glob.
@@ -25,7 +25,9 @@ function findFreePort(): Promise<number> {
 }
 
 function startServer(serverPort: number) {
-  const child = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "dev"], {
+  // Vite allows one development server per checkout. These run next to a developer's own.
+  const command = ["node_modules/vite-plus/bin/vp", "dev", "--bypass-lock"];
+  const child = spawn(process.execPath, command, {
     env: {
       PATH: process.env.PATH,
       PORT: String(serverPort),
@@ -83,6 +85,12 @@ const signUp = (from: string) =>
   send("POST", "/api/auth/sign-up/email", {
     headers: { "content-type": "application/json", origin: from },
     body: JSON.stringify({ name: "Ada", email: "ada@local.test", password: "correct-horse" }),
+  });
+
+const createEntity = (name: string, headers: OutgoingHttpHeaders) =>
+  send("POST", "/api/entities", {
+    headers: { cookie, "content-type": "text/plain", ...headers },
+    body: JSON.stringify({ name }),
   });
 
 beforeAll(async () => {
@@ -145,19 +153,13 @@ describe("server", () => {
   });
 
   it("accepts writes from its own pages and from clients that are not browsers", async () => {
-    const create = (name: string, headers: OutgoingHttpHeaders) =>
-      send("POST", "/api/entities", {
-        headers: { cookie, "content-type": "text/plain", ...headers },
-        body: JSON.stringify({ name }),
-      });
-
     expect((await signUp("http://evil.example")).body).toBe("Untrusted origin");
-    expect((await create("a", { origin: "http://localhost:1" })).status).toBe(403);
-    expect((await create("a", { origin: "null" })).status).toBe(403);
-    expect((await create("a", { "sec-fetch-site": "cross-site" })).status).toBe(403);
-    expect((await create("a", { "sec-fetch-site": "same-site" })).status).toBe(403);
-    expect((await create("a", { origin })).status).toBe(201);
-    expect((await create("b", {})).status).toBe(201);
+    expect((await createEntity("a", { origin: "http://localhost:1" })).status).toBe(403);
+    expect((await createEntity("a", { origin: "null" })).status).toBe(403);
+    expect((await createEntity("a", { "sec-fetch-site": "cross-site" })).status).toBe(403);
+    expect((await createEntity("a", { "sec-fetch-site": "same-site" })).status).toBe(403);
+    expect((await createEntity("a", { origin })).status).toBe(201);
+    expect((await createEntity("b", {})).status).toBe(201);
   });
 
   describe("in development", () => {
