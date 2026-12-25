@@ -1,16 +1,9 @@
 node_modules
-.DS_Store
 dist
-dist-ssr
-*.local
-.env
 .data
-.nitro
 .tanstack
-.output
-.vinxi
-__unconfig*
-todos.json
-
-# Sentry Config File
+.env
+*.local
+.DS_Store
+# Written by the Sentry setup wizard
 .env.sentry-build-plugin

@@ -15,7 +15,7 @@ export default function NotFoundPage() {
         </p>
         <h1 className="m-0 font-heading text-3xl">Page not found</h1>
         <p className="m-0 max-w-md text-sm text-muted-foreground">
-          This URL does not match any route in ontology.
+          There is nothing at this address.
         </p>
         <Button render={<Link to="/" />}>Go to chat</Button>
       </main>

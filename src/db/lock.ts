@@ -28,7 +28,7 @@ export async function lockDataDirectory(directory: string): Promise<() => void> 
     client.close();
     if (error instanceof LibsqlError && error.code.startsWith("SQLITE_BUSY")) {
       throw new Error(
-        `Ontology is already running with the data in ${directory}. Stop it first, or set DATA_DIR to use another directory.`,
+        `Clanki is already running with the data in ${directory}. Stop it first, or set DATA_DIR to use another directory.`,
         { cause: error },
       );
     }

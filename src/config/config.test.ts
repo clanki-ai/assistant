@@ -45,6 +45,21 @@ describe("parseConfig", () => {
     ]);
   });
 
+  it("trusts the address portless serves it under, also next to a custom one", () => {
+    const portless = "https://my-branch.clanki.localhost";
+
+    expect(parseConfig({ PORT: "4321", PORTLESS_URL: portless }).auth).toMatchObject({
+      baseUrl: portless,
+      trustedOrigins: [portless, "http://localhost:4321", "http://127.0.0.1:4321"],
+    });
+    const custom = parseConfig({
+      PORTLESS_URL: portless,
+      BETTER_AUTH_URL: "https://app.example.com",
+    }).auth;
+    expect(custom.baseUrl).toBe("https://app.example.com");
+    expect(custom.trustedOrigins).toContain(portless);
+  });
+
   it("believes forwarded headers only from the configured proxies", () => {
     expect(parseConfig({}).trustProxy).toEqual([]);
     expect(parseConfig({ TRUST_PROXY: "loopback" }).trustProxy).toBe("loopback");

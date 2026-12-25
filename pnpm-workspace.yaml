@@ -1,0 +1,12 @@
+# TanStack's query packages must share one core.
+overrides:
+  "@tanstack/query-core": 5.101.2
+
+# Install scripts that may run. pnpm refuses the ones not listed here.
+allowBuilds:
+  "@google/genai": false
+  "@openrouter/sdk": false
+  "@sentry/cli": true
+  esbuild: true
+  lightningcss: true
+  protobufjs: false

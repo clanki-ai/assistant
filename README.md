@@ -1,23 +1,21 @@
-# Ontology
+# Clanki
 
-A workspace for your own data: define entities and links, edit rows, chat with an assistant that
-can work on them, and automate what happens when rows change. It runs on your machine and keeps
+A personal assistant for your own data: define entities and links, edit rows, chat with an assistant
+that can work on them, and automate what happens when rows change. It runs on your machine and keeps
 everything in one SQLite file.
 
 ## Run it
 
-You need [Bun](https://bun.sh) to install and build, and Node 22.12 or newer to run.
+You need [pnpm](https://pnpm.io/installation) 11 or newer. It downloads the right Node version itself.
 
 ```bash
-bun install
-bun run build
-bun run start
+pnpm install
+pnpm build
+pnpm start
 ```
 
 Open http://localhost:3000 and create an account with an email and password. It is the only one:
 every account would see all data, so sign-up closes after the first.
-
-For development, `bun run dev` starts a server with hot reload on the same address and data.
 
 ## Data
 
@@ -44,4 +42,16 @@ webhook can be called twice.
 
 ## Development
 
-See [AGENTS.md](AGENTS.md) for the architecture, commands and conventions.
+```bash
+pnpm dev
+```
+
+This serves the app with hot reload at https://clanki.localhost, through
+[portless](https://portless.sh). In a git worktree the branch comes first, such as
+`https://my-branch.clanki.localhost`, so several checkouts can run at once, each with its own `.data`.
+
+The first run asks for your password: portless listens on port 443 and adds a certificate authority
+to your system so that browsers accept its certificates. To do without it, run `PORTLESS=0 pnpm dev`
+and open http://localhost:3000. If the address does not load, run `pnpm portless doctor`.
+
+See [AGENTS.md](AGENTS.md) for the architecture and conventions.

@@ -535,7 +535,7 @@ export default function Chat() {
               type="text"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Message ontology…"
+              placeholder="Message Clanki…"
               disabled={isLoading}
               className="flex-1"
             />
