@@ -66,9 +66,34 @@ deletes `node_modules` and builds, but keeps `.data`. `pnpm` commands install ag
 Stop the server when you are done. Check changes to `bin/`, `src/server.ts` or the build with
 `pnpm build && PORT=3100 DATA_DIR=$(mktemp -d) pnpm start` too.
 
+### In the desktop app
+
+Nothing below shows a window, and each worktree or `CLANKI_HOME` is a separate copy of the app.
+
+```bash
+pnpm --filter @clanki/desktop verify   # builds, creates an account and data, saves screenshots
+```
+
+To check your own change, write a script like `apps/desktop/scripts/verify.ts` with the helpers in
+`harness.ts`. To look around by hand, start the app with a debugging port and connect to it:
+
+```bash
+export CLANKI_HOME=$(mktemp -d)        # default: .data/desktop in the worktree
+pnpm --filter @clanki/desktop start --hidden --remote-debugging-port=9333 &   # the built app
+pnpm --filter @clanki/desktop dev --hidden --remote-debugging-port=9333 &     # or with hot reload
+pnpm dlx agent-browser --cdp 9333 snapshot -i
+```
+
+Its server logs to `$CLANKI_HOME/logs`, or to the terminal with `dev`. Without a screen, as in CI,
+put `xvfb-run -a` in front.
+
 ## Architecture
 
 Read the [monorepo plan](docs/architecture/monorepo.md) before moving code or adding a package.
+
+`apps/desktop` is an Electron shell that starts the server as a child process and shows it in a
+window. Only its `src/server-location.ts` knows where the server is. The window shows untrusted mail:
+its restrictions are in `src/security.ts` and `src/content-policy.ts`, and it has no preload or IPC.
 
 The app is one package, `apps/web` (`@clanki/web`), which will be split into `apps/*` and
 `packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` and

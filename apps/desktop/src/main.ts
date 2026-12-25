@@ -1,0 +1,150 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+
+import { parseEnvironment } from "./environment.ts";
+import { loadOrPickPort } from "./port.ts";
+import { secureNavigation, secureSession, webPreferences } from "./security.ts";
+import { readLastLines, startServer, type Server } from "./server.ts";
+
+const { home, profile, hidden, devServerUrl } = parseEnvironment(process.env, app.isPackaged);
+const logFile = join(home, "logs", "desktop-server.log");
+
+let window: BrowserWindow | undefined;
+let server: Server | undefined;
+let origin: string | undefined;
+let quitting = false;
+
+function openWindow(): void {
+  if (!origin) {
+    return; // Still starting.
+  }
+  if (window) {
+    if (!hidden) {
+      if (window.isMinimized()) {
+        window.restore();
+      }
+      window.show();
+      window.focus();
+    }
+    return;
+  }
+
+  window = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 360,
+    minHeight: 480,
+    title: "Clanki",
+    show: false,
+    autoHideMenuBar: true,
+    // Without offscreen rendering, Linux does not draw a hidden window and screenshots of it hang.
+    webPreferences: { ...webPreferences, offscreen: hidden },
+  });
+  if (!hidden) {
+    window.once("ready-to-show", () => window?.show());
+  }
+  window.once("closed", () => {
+    window = undefined;
+  });
+  window.loadURL(origin).catch((error: unknown) => console.error(error));
+}
+
+function openExternal(url: string): void {
+  if (hidden) {
+    console.info(`Not opened: ${url}`);
+    return;
+  }
+  shell.openExternal(url).catch((error: unknown) => console.error(error));
+}
+
+/** Says what went wrong and where to read more, then quits. */
+async function fail(message: string, reason: string): Promise<void> {
+  const detail = `${reason}\n\nLog: ${logFile}`;
+  console.error(`${message}\n\n${detail}`);
+
+  if (!hidden) {
+    const { response } = await dialog.showMessageBox({
+      type: "error",
+      message,
+      detail,
+      buttons: ["Quit", "Show log"],
+    });
+    if (response === 1) {
+      shell.showItemInFolder(logFile);
+    }
+  }
+  quitting = true;
+  await server?.stop();
+  app.exit(1);
+}
+
+/** Returns the address to show. */
+async function startOwnServer(): Promise<string> {
+  const port = await loadOrPickPort(join(app.getPath("userData"), "server-port"));
+  const started = await startServer({ home, port, logFile });
+  server = started;
+  void started.exited.then(() => {
+    if (!quitting) {
+      void fail(
+        "Clanki stopped unexpectedly",
+        `Start it again to continue. The last thing its server reported:\n\n${readLastLines(logFile)}`,
+      );
+    }
+  });
+  return started.origin;
+}
+
+async function start(): Promise<void> {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: process.platform === "darwin" ? "appMenu" : "fileMenu" },
+      { role: "editMenu" },
+      { role: "viewMenu" },
+      { role: "windowMenu" },
+    ]),
+  );
+  try {
+    origin = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
+  } catch (error) {
+    await fail("Clanki could not start", error instanceof Error ? error.message : String(error));
+    return;
+  }
+  secureSession(session.defaultSession, origin);
+  secureNavigation(app, origin, openExternal);
+  openWindow();
+}
+
+mkdirSync(home, { recursive: true, mode: 0o700 });
+if (profile) {
+  mkdirSync(profile, { recursive: true, mode: 0o700 });
+  app.setPath("userData", profile);
+}
+app.enableSandbox();
+if (hidden) {
+  app.dock?.hide();
+}
+
+// The lock belongs to the profile, so copies with their own home run next to each other.
+if (app.requestSingleInstanceLock()) {
+  app.on("second-instance", openWindow);
+  app.on("activate", openWindow);
+  app.on("window-all-closed", () => {
+    // On macOS an app keeps running without windows, and so do the automations.
+    if (process.platform !== "darwin") {
+      app.quit();
+    }
+  });
+  app.on("will-quit", (event) => {
+    if (server && !quitting) {
+      quitting = true;
+      event.preventDefault();
+      void server.stop().then(() => app.exit(0));
+    }
+  });
+  // Not awaited: Electron gets ready only after this file has run.
+  void app.whenReady().then(start);
+} else {
+  app.quit();
+}

@@ -17,6 +17,16 @@ pnpm start
 Open http://localhost:3000 and create an account with an email and password. It is the only one:
 every account would see all data, so sign-up closes after the first.
 
+### As a desktop app
+
+```bash
+CLANKI_HOME=~/.clanki pnpm --filter @clanki/desktop start
+```
+
+This opens Clanki in its own window and runs the server for as long as the app is open. Data, logs and
+an optional `.env` with settings are kept in `CLANKI_HOME`; without it, in `.data/desktop` of the
+checkout. There is no installer yet.
+
 ## Data
 
 The database and the generated auth secret live in `.data` (set `DATA_DIR` to change that).

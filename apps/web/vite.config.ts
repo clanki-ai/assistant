@@ -46,6 +46,8 @@ const privateFiles = [
   ".npmrc",
   ".yarnrc.yml",
   "**/.git/**",
+  // Also what the desktop app and other data directories keep there.
+  "**/.data/**",
   `${normalizePath(dataDir).replaceAll(/[\\$^*+?.()[\]{}|!@]/g, String.raw`\$&`)}/**`,
 ];
 
