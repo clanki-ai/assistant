@@ -22,8 +22,8 @@ export type ApiRequest = z.infer<typeof requestSchema>;
 
 /** Stands in for Anthropic's API, so the real Claude Code can run without an account. */
 export async function startFakeApi() {
-  let answers: Array<ApiAnswer> = [];
-  let requests: Array<ApiRequest> = [];
+  let answers: ApiAnswer[] = [];
+  let requests: ApiRequest[] = [];
   let status = 200;
   let connections = 0;
 
@@ -104,7 +104,7 @@ export async function startFakeApi() {
   return {
     url: `http://127.0.0.1:${port}`,
     /** Sets the next answers, one for each time the model is called. */
-    script(...next: Array<ApiAnswer>) {
+    script(...next: ApiAnswer[]) {
       answers = next;
       requests = [];
       status = 200;

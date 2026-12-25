@@ -50,7 +50,7 @@ async function deleteTranscripts(directory: string, sessionId: string): Promise<
 }
 
 /** Finds a model by id or alias, with its default settings. The first Grok model when left out. */
-export function selectModel(models: Array<SDKModel>, requested?: string): ModelSelection {
+export function selectModel(models: SDKModel[], requested?: string): ModelSelection {
   const model = requested
     ? models.find(({ id, aliases }) => id === requested || aliases?.includes(requested))
     : models.find(({ id }) => id.startsWith("grok"));
@@ -88,7 +88,7 @@ function toJsonObject(value: Record<string, unknown>) {
 }
 
 function createCustomTools(
-  tools: ReadonlyArray<AgentTool>,
+  tools: readonly AgentTool[],
   gate: ToolGate,
 ): Record<string, SDKCustomTool> {
   return Object.fromEntries(

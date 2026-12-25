@@ -88,7 +88,7 @@ const STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
   cancelled: "cancelled",
 };
 
-function ToolActivityList({ toolCalls }: { toolCalls: Array<ToolCallPart> }) {
+function ToolActivityList({ toolCalls }: { toolCalls: ToolCallPart[] }) {
   return (
     <ul className="m-0 list-none space-y-1 p-0">
       {toolCalls.map((call) => {

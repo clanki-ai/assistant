@@ -120,7 +120,7 @@ export class ToolGuard {
    * never starts with a bracket, so such data has to be a message we can read.
    * Gives the ids of the calls in the message.
    */
-  private checkSaved(data: Uint8Array): Array<string> {
+  private checkSaved(data: Uint8Array): string[] {
     let json: unknown;
     try {
       json = JSON.parse(new TextDecoder().decode(data));
@@ -143,7 +143,7 @@ export class ToolGuard {
       return [];
     }
 
-    const calls: Array<string> = [];
+    const calls: string[] = [];
     for (const part of message.content) {
       if (message.role !== "assistant") {
         // These are the input of the model, which has other types, such as images.
@@ -159,7 +159,7 @@ export class ToolGuard {
     return calls;
   }
 
-  private checkCall(part: unknown): Array<string> {
+  private checkCall(part: unknown): string[] {
     const call = toolCallSchema.safeParse(part).data;
     if (!call) {
       this.block("unknown tool");

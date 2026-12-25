@@ -12,12 +12,12 @@ type MessageClass = {
   fromJson(json: unknown): Message;
   fromBinary(bytes: Uint8Array): Message;
   /** The fields, headed by the message name. */
-  $(): Array<unknown>;
+  $(): unknown[];
 };
 /** What Node's own loader uses to run a CommonJS file. */
 type CommonJsModule = {
   exports: unknown;
-  paths: Array<string>;
+  paths: string[];
   _compile(source: string, file: string): void;
 };
 
@@ -75,7 +75,7 @@ function loadProtocol() {
 }
 
 async function readBody(request: IncomingMessage): Promise<Buffer> {
-  const chunks: Array<Buffer> = [];
+  const chunks: Buffer[] = [];
   request.on("data", (chunk: Buffer) => chunks.push(chunk));
   await once(request, "end");
   return Buffer.concat(chunks);
@@ -90,7 +90,7 @@ function envelope(flags: number, data: Uint8Array): Buffer {
 
 /** One run, seen from the backend. Messages are the protocol's own, as JSON. */
 export class BackendRun {
-  readonly received: Array<Json> = [];
+  readonly received: Json[] = [];
   private wake = Promise.withResolvers<void>();
 
   readonly headers: IncomingMessage["headers"];
@@ -109,7 +109,7 @@ export class BackendRun {
   }
 
   /** Has the SDK save a message of the model, as the backend does for every step. */
-  saveModelMessage(content: Array<Json>) {
+  saveModelMessage(content: Json[]) {
     this.save(JSON.stringify({ id: "1", role: "assistant", content }));
   }
 
@@ -178,7 +178,7 @@ export class BackendRun {
 export async function startFakeBackend(script: (run: BackendRun) => Promise<void>) {
   const protocol = loadProtocol();
   const runs = new Map<string, PromiseWithResolvers<BackendRun>>();
-  const started: Array<BackendRun> = [];
+  const started: BackendRun[] = [];
   let connections = 0;
   let refusing = false;
 

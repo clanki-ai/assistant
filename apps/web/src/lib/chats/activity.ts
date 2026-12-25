@@ -4,7 +4,7 @@ type AssistantActivityPhase = "idle" | "thinking" | "planning" | "complete";
 
 export type AssistantActivity = {
   thinking: string;
-  toolCalls: Array<ToolCallPart>;
+  toolCalls: ToolCallPart[];
   phase: AssistantActivityPhase;
 };
 

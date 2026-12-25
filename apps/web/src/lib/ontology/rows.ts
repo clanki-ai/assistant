@@ -157,7 +157,7 @@ function oneAtATime<T>(write: () => Promise<T>): Promise<T> {
 async function writeWithEvents(
   write: SQL,
   events: OntologyEvent[],
-  statements: BatchItem<"sqlite">[] = [],
+  statements: Array<BatchItem<"sqlite">> = [],
 ): Promise<RowRecord[]> {
   const db = getDb();
   const [rows] = await db.batch([

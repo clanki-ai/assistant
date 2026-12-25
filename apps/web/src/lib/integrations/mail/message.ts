@@ -97,7 +97,7 @@ export type EmailRow = ReturnType<typeof makeRow>;
 
 export async function toEmailRow(
   { header, receivedAt }: Pick<MailMessage, "header" | "receivedAt">,
-  parts: { chosen: TextPart; content: Buffer }[],
+  parts: Array<{ chosen: TextPart; content: Buffer }>,
 ): Promise<EmailRow> {
   const headers = await PostalMime.parse(Buffer.concat([header, Buffer.from("\r\n\r\n")]), LIMITS);
   let bodyText: string | null = null;

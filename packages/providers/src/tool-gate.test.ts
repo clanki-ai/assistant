@@ -33,7 +33,7 @@ class SlowStore extends MemoryToolCallStore {
 // never make, but could after an update or a trick by the model.
 describe("ToolGate", () => {
   let store: MemoryToolCallStore;
-  let events: Array<SessionEvent>;
+  let events: SessionEvent[];
   let gate: ToolGate;
   let controller: AbortController;
   const deleteRow = vi.fn<AgentTool["execute"]>();

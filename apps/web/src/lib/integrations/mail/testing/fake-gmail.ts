@@ -24,7 +24,11 @@ export type FakeMessage = {
   /** Instead of what `header` and `parts` make together. */
   source?: string;
 };
-type Folder = { uidValidity: number; nextUid: number; messages: (FakeMessage & { uid: number })[] };
+type Folder = {
+  uidValidity: number;
+  nextUid: number;
+  messages: Array<FakeMessage & { uid: number }>;
+};
 type Client = {
   socket: TLSSocket;
   folder: Folder | null;
@@ -180,7 +184,7 @@ export async function startFakeGmail() {
       if (!inRange(range, byUid ? message.uid : index + 1, last)) {
         continue;
       }
-      const pieces: (string | Buffer)[] = [
+      const pieces: Array<string | Buffer> = [
         `* ${index + 1} FETCH (UID ${message.uid} X-GM-MSGID ${BigInt(`0x${message.id}`)}`,
       ];
       if (items.includes("INTERNALDATE")) {

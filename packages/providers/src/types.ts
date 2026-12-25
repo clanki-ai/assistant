@@ -27,7 +27,7 @@ export type AgentTool = {
 
 export type SessionOptions = {
   systemPrompt: string;
-  tools: ReadonlyArray<AgentTool>;
+  tools: readonly AgentTool[];
   /** Remembers every call, so that none runs twice, also after a restart. */
   toolCalls: ToolCallStore;
   /** A model id of `models()`. The vendor's default when left out. */
@@ -101,7 +101,7 @@ export interface AiProvider {
   status(): Promise<ProviderStatus>;
   signIn(options: SignInOptions): Promise<void>;
   signOut(): Promise<void>;
-  models(): Promise<Array<ProviderModel>>;
+  models(): Promise<ProviderModel[]>;
   openSession(options: SessionOptions): AgentSession;
   /** Removes what is kept of a conversation. Its session must not be running. */
   deleteSession(id: string): Promise<void>;

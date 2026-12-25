@@ -75,7 +75,7 @@ export async function replaceProgress(
   changes: MailboxChanges,
   messages: TrackedMessage[],
 ): Promise<void> {
-  const statements: BatchItem<"sqlite">[] = insertMessages(integrationId, messages);
+  const statements: Array<BatchItem<"sqlite">> = insertMessages(integrationId, messages);
   await getDb().batch([
     getDb().delete(imapMessages).where(eq(imapMessages.integrationId, integrationId)),
     updateMailbox(integrationId, changes),

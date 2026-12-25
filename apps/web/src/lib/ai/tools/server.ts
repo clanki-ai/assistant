@@ -52,7 +52,7 @@ function defineTool<Schema extends z.ZodObject>(definition: {
 }
 
 /** Everything the assistant can do, on behalf of this user. */
-export function createAgentTools(userId: string): Array<AgentTool> {
+export function createAgentTools(userId: string): AgentTool[] {
   const writeRows = <T>(write: () => Promise<T>) =>
     withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
 

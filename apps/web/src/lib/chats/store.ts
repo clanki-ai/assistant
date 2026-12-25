@@ -68,7 +68,7 @@ export async function findChatRow(chatId: string, userId: string): Promise<ChatR
   return row;
 }
 
-export async function listChatRows(userId: string): Promise<Array<ChatRow>> {
+export async function listChatRows(userId: string): Promise<ChatRow[]> {
   return getDb()
     .select()
     .from(chats)
@@ -95,7 +95,7 @@ export async function loadChat({ id, title }: Pick<ChatRow, "id" | "title">): Pr
       const parts = z
         .array(storedPartSchema)
         .parse(parseJson(row.parts))
-        .flatMap((part): Array<ChatPart> => {
+        .flatMap((part): ChatPart[] => {
           if (part.type !== "tool-call") {
             return [part];
           }
@@ -115,7 +115,7 @@ export async function loadChat({ id, title }: Pick<ChatRow, "id" | "title">): Pr
   };
 }
 
-function toStoredParts(parts: ReadonlyArray<ChatPart>): string {
+function toStoredParts(parts: readonly ChatPart[]): string {
   // Leaves out what the other tables hold.
   return JSON.stringify(parts.map((part): StoredPart => storedPartSchema.parse(part)));
 }
@@ -133,7 +133,7 @@ export async function saveUserMessage(
     mimeType,
     data: Buffer.from(data, "base64"),
   }));
-  const parts: Array<ChatPart> = [
+  const parts: ChatPart[] = [
     ...storedImages.map(({ id }) => ({ type: "image" as const, id })),
     ...(text ? [{ type: "text" as const, text }] : []),
   ];

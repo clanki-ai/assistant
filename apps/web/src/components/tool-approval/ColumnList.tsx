@@ -2,7 +2,7 @@ import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import type { EntityColumn } from "#/lib/ontology/types.ts";
 
 type ColumnListProps = {
-  columns: Array<EntityColumn>;
+  columns: EntityColumn[];
 };
 
 export default function ColumnList({ columns }: ColumnListProps) {

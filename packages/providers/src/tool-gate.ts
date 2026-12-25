@@ -53,7 +53,7 @@ export class ToolGate {
     stopLimitMs?: number;
   };
 
-  constructor(options: ToolGate["options"] & { tools: ReadonlyArray<AgentTool> }) {
+  constructor(options: ToolGate["options"] & { tools: readonly AgentTool[] }) {
     this.options = options;
     this.tools = new Map(options.tools.map((tool) => [tool.name, tool]));
   }

@@ -17,7 +17,7 @@ function getEventUserId(source: OntologyEventSource): string | null {
 }
 
 /** Builds a run, and the job that executes it, for every automation the event triggers. */
-async function startMatchingAutomations(event: OntologyEvent): Promise<BatchItem<"sqlite">[]> {
+async function startMatchingAutomations(event: OntologyEvent): Promise<Array<BatchItem<"sqlite">>> {
   const userId = getEventUserId(event.source);
   if (!userId) {
     return [];

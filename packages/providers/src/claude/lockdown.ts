@@ -61,7 +61,7 @@ export class ClaudeGuard {
   private readonly block: (error: AiError) => void;
 
   constructor(options: {
-    appTools: ReadonlyArray<string>;
+    appTools: readonly string[];
     structuredOutput?: boolean;
     block: (error: AiError) => void;
   }) {

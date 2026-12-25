@@ -89,7 +89,7 @@ export async function findAutomationRun({
 export function automationRunStatements(
   automation: AutomationRecord,
   event: OntologyEvent,
-): BatchItem<"sqlite">[] {
+): Array<BatchItem<"sqlite">> {
   const db = getDb();
   const jobId = `${automationRunJob.name}:${automation.id}:${event.id}`;
 

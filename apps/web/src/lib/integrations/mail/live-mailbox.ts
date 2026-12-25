@@ -92,7 +92,7 @@ export function keepMailbox(
   let isThorough = true;
   let lastSync: Promise<unknown> = Promise.resolve();
   let endPause: (() => void) | undefined;
-  let waiting: ((connection: MailConnection | null) => void)[] = [];
+  let waiting: Array<(connection: MailConnection | null) => void> = [];
 
   const getBackoff = (count: number) =>
     Math.min(timing.firstRetryMs * 4 ** (count - 1), timing.maxRetryMs);
