@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
+import { loadGmailAuth } from "#/lib/gmail-auth.functions.ts";
 
-import { loadGmailAuth } from "./explore.functions.ts";
 import { integrationRecordSchema, integrationTypeSchema } from "./types.ts";
 
 export const integrationTypeInfoSchema = z.object({

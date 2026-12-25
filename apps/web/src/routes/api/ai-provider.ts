@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { getConfig } from "#/config/index.ts";
 import { createAiProvider } from "#/lib/ai/providers/index.ts";
-import type { AiProviderInfo } from "#/lib/api/ai-provider.ts";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
+import type { AiProviderInfo } from "#/lib/api/schemas.ts";
 
 export const Route = createFileRoute("/api/ai-provider")({
   server: {

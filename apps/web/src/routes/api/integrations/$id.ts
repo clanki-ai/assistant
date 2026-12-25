@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireUserId } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiError, apiSuccess, runApiHandler } from "#/lib/api/response.ts";
+import { getIntegrationSettings } from "#/lib/integration-settings.ts";
 import { deleteIntegration, getIntegrationById } from "#/lib/integrations/integrations.ts";
-import { requireUserId } from "#/lib/integrations/session.ts";
 
 export const Route = createFileRoute("/api/integrations/$id")({
   server: {
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/api/integrations/$id")({
         runApiHandler(async () => {
           const userId = await requireUserId(request);
           const id = requirePositiveIntParam(params.id, "integration id");
-          const integration = await deleteIntegration(id, userId);
+          const integration = await deleteIntegration(id, userId, getIntegrationSettings());
           return apiSuccess(integration);
         }),
     },

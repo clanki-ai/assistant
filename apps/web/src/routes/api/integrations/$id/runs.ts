@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireUserId } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess, runApiHandler } from "#/lib/api/response.ts";
-import { requireUserId } from "#/lib/integrations/session.ts";
 import { listIntegrationSyncRuns } from "#/lib/integrations/sync.ts";
 
 export const Route = createFileRoute("/api/integrations/$id/runs")({

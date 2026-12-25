@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { aiProviderQueryOptions, type AiProviderInfo } from "#/lib/api/ai-provider.ts";
+import { aiProviderQueryOptions } from "#/lib/api/ai-provider.ts";
+import type { AiProviderInfo } from "#/lib/api/schemas.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";

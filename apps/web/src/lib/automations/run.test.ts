@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ReportError } from "#/lib/errors.ts";
+import { AI_NOT_CONFIGURED, AppError, type ReportError } from "#/lib/errors.ts";
 import { createEntity } from "#/lib/ontology/entities.ts";
 import { insertRows } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
@@ -62,6 +62,10 @@ function webhookStep(key: string): AutomationStep {
   return { key, type: "webhook", method: "POST", url: `${webhookOrigin}/${key}` };
 }
 
+const noProvider = () => {
+  throw new AppError("No AI provider is configured", AI_NOT_CONFIGURED, 503);
+};
+
 const context = () => ({
   signal: new AbortController().signal,
   checkpoint: vi.fn<() => Promise<void>>(async () => {}),
@@ -72,12 +76,14 @@ describe("executeAutomationRun", () => {
     const { job, loadRun } = await triggerRun([webhookStep("first"), webhookStep("second")]);
 
     failSecond = true;
-    await expect(executeAutomationRun(job, context())).rejects.toThrow(/"second".*status 500/);
+    await expect(executeAutomationRun(job, context(), noProvider)).rejects.toThrow(
+      /"second".*status 500/,
+    );
     expect(await loadRun()).toMatchObject({ status: "running", stepResults: { first: {} } });
 
     failSecond = false;
-    await executeAutomationRun(job, context());
-    await executeAutomationRun(job, context());
+    await executeAutomationRun(job, context(), noProvider);
+    await executeAutomationRun(job, context(), noProvider);
 
     expect(hits).toEqual(["/first", "/second", "/second"]);
     expect(await loadRun()).toMatchObject({ status: "success", error: null });
@@ -96,7 +102,7 @@ describe("executeAutomationRun", () => {
       { key: "ask", type: "run_agent", prompt: "Hi", context: [], outputSchema: { a: "string" } },
     ]);
 
-    const failure = executeAutomationRun(job, context());
+    const failure = executeAutomationRun(job, context(), noProvider);
 
     await expect(failure).rejects.toBeInstanceOf(NonRetryableJobError);
     await expect(failure).rejects.toThrow(/No AI provider is configured/);

@@ -1,7 +1,7 @@
 import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
 
-import { createAutomationAdapter } from "#/lib/ai/index.ts";
-import { AiPermanentError } from "#/lib/ai/providers/types.ts";
+import type { AiTextAdapter } from "#/lib/ai/providers/types.ts";
+import { AiPermanentError } from "#/lib/errors.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
@@ -13,10 +13,18 @@ import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
 import type { AutomationStep, RunContext } from "./types.ts";
 
+type StepOptions = {
+  userId: string;
+  automationRunId: number;
+  signal: AbortSignal;
+  /** Creates the model for one `run_agent` step. */
+  createAiAdapter: () => AiTextAdapter;
+};
+
 async function runStructuredAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
-  signal: AbortSignal,
+  { signal, createAiAdapter }: StepOptions,
 ): Promise<Record<string, unknown>> {
   const outputSchema = step.outputSchema;
   if (!outputSchema) {
@@ -31,7 +39,7 @@ async function runStructuredAgent(
 ${contextBlock}`
     : step.prompt;
 
-  const adapter = createAutomationAdapter();
+  const adapter = createAiAdapter();
 
   try {
     const result = await adapter.structuredOutput({
@@ -59,7 +67,7 @@ ${contextBlock}`
 async function runAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
-  signal: AbortSignal,
+  options: StepOptions,
 ): Promise<Record<string, unknown>> {
   const hasTools = step.tools !== undefined && step.tools.length > 0;
   const hasOutputSchema = step.outputSchema !== undefined;
@@ -71,7 +79,7 @@ async function runAgent(
   }
 
   if (hasOutputSchema) {
-    return runStructuredAgent(step, context, signal);
+    return runStructuredAgent(step, context, options);
   }
 
   throw new Error(`run_agent step "${step.key}" requires outputSchema and/or tools`);
@@ -196,7 +204,7 @@ async function runWebhook(
 export async function executeAutomationStep(
   step: AutomationStep,
   context: RunContext,
-  options: { userId: string; automationRunId: number; signal: AbortSignal },
+  options: StepOptions,
 ): Promise<Record<string, unknown>> {
   if (!evaluateStepCondition(step.when, context)) {
     return { skipped: true };
@@ -204,7 +212,7 @@ export async function executeAutomationStep(
 
   switch (step.type) {
     case "run_agent":
-      return runAgent(step, context, options.signal);
+      return runAgent(step, context, options);
     case "insert_row":
       return runInsertRow(step, context, options.userId, options.automationRunId);
     case "update_row":

@@ -1,16 +1,17 @@
 import { and, eq } from "drizzle-orm";
 
-import { getConfig } from "#/config/index.ts";
 import { account } from "#/db/auth-schema.ts";
 import { getDb } from "#/db/index.ts";
 
 import { AppError } from "#/lib/errors.ts";
 import { parseUnknownOrNull } from "#/lib/zod/json.ts";
+import type { IntegrationSettings } from "../settings.ts";
 import { googleTokenErrorSchema, googleTokenResponseSchema } from "./schemas.ts";
 import { accountHasGmailScope } from "./scopes.ts";
 import { integrationErrorFromGoogleTokenRefresh } from "./token-refresh.ts";
 
 type GoogleAccountRow = typeof account.$inferSelect;
+type GoogleSettings = Pick<IntegrationSettings, "google">;
 
 export async function getUserGoogleAccount(userId: string): Promise<GoogleAccountRow | null> {
   const db = getDb();
@@ -32,8 +33,10 @@ export async function getConnectedGoogleAccount(userId: string): Promise<GoogleA
   return googleAccount;
 }
 
-async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promise<string> {
-  const { google } = getConfig();
+async function refreshGoogleAccessToken(
+  googleAccount: GoogleAccountRow,
+  { google }: GoogleSettings,
+): Promise<string> {
   if (!google) {
     throw new AppError("Google OAuth is not configured on the server", "gmail_not_configured", 500);
   }
@@ -93,7 +96,10 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
 
 export type GoogleTokenHealth = { ok: true } | { ok: false; message: string; code: string };
 
-export async function probeGoogleTokenHealth(userId: string): Promise<GoogleTokenHealth> {
+export async function probeGoogleTokenHealth(
+  userId: string,
+  settings: GoogleSettings,
+): Promise<GoogleTokenHealth> {
   const googleAccount = await getConnectedGoogleAccount(userId);
   if (!googleAccount) {
     return {
@@ -104,7 +110,7 @@ export async function probeGoogleTokenHealth(userId: string): Promise<GoogleToke
   }
 
   try {
-    await getGoogleAccessToken(userId);
+    await getGoogleAccessToken(userId, settings);
     return { ok: true };
   } catch (error) {
     if (error instanceof AppError) {
@@ -115,7 +121,10 @@ export async function probeGoogleTokenHealth(userId: string): Promise<GoogleToke
   }
 }
 
-export async function getGoogleAccessToken(userId: string): Promise<string> {
+export async function getGoogleAccessToken(
+  userId: string,
+  settings: GoogleSettings,
+): Promise<string> {
   const googleAccount = await getConnectedGoogleAccount(userId);
   if (!googleAccount) {
     throw new AppError(
@@ -132,5 +141,5 @@ export async function getGoogleAccessToken(userId: string): Promise<string> {
     return googleAccount.accessToken;
   }
 
-  return refreshGoogleAccessToken(googleAccount);
+  return refreshGoogleAccessToken(googleAccount, settings);
 }

@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
-
+import { getIntegrationSettings } from "#/lib/integration-settings.ts";
 import {
   decodeGmailPushNotification,
   parsePubSubPushBody,
@@ -13,7 +12,8 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!verifyGmailPushToken(request)) {
+        const settings = getIntegrationSettings();
+        if (!verifyGmailPushToken(request, settings)) {
           return new Response("Unauthorized", { status: 401 });
         }
 
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
           });
           return new Response(null, { status: 204 });
         } catch (error) {
-          captureUnexpectedError(error, {
+          settings.onError(error, {
             source: "gmail_push_enqueue",
             emailAddress: notification.emailAddress,
             historyId: notification.historyId,
