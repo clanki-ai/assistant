@@ -2,8 +2,9 @@ packages:
   - "apps/*"
   - "packages/*"
 
-# Vite+ ships its own Vite, which every plugin must use too.
 catalog:
+  typescript: ^7.1.2
+  # Vite+ ships its own Vite, which every plugin must use too.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
   vite-plus: 1.12.0
 
