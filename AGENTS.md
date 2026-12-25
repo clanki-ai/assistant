@@ -6,7 +6,7 @@ that can edit them, and automations that react to changes. It is being rebuilt a
 
 ## Stack and commands
 
-Vite+ (`vp`: Vite, Vitest, Oxlint and Oxfmt, all set up in `vite.config.ts`), TanStack Start and
+Vite+ (`vp`: Vite, Vitest, Oxlint and Oxfmt, set up in the root `vite.config.ts`), TanStack Start and
 Router (React 19), Tailwind CSS 4, SQLite through libSQL and Drizzle, Better Auth, TanStack AI, Zod.
 pnpm is the package manager and also downloads the Node version set in `package.json`.
 
@@ -15,8 +15,8 @@ pnpm install
 pnpm dev               # https://clanki.localhost, or https://<branch>.clanki.localhost in a worktree
 PORTLESS=0 pnpm dev    # http://localhost:3000, without the portless proxy
 pnpm build && pnpm start
-pnpm db:generate       # write a SQL migration to drizzle/ after changing src/db/schema.ts
-pnpm generate-routes   # update src/routeTree.gen.ts when no dev server is running
+pnpm db:generate       # write a SQL migration after changing the schema
+pnpm generate-routes   # update routeTree.gen.ts when no dev server is running
 ```
 
 Run these before every commit and push, and fix what fails:
@@ -67,6 +67,10 @@ Stop the server when you are done. Check changes to `bin/`, `src/server.ts` or t
 `pnpm build && PORT=3100 DATA_DIR=$(mktemp -d) pnpm start` too.
 
 ## Architecture
+
+The app is one package, `apps/web` (`@clanki/web`), which will be split into `apps/*` and
+`packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` and
+`.data` are found there. Paths below are inside `apps/web`.
 
 - `src/server.ts` handles requests. `src/lib/runtime.ts` opens the database, applies migrations and
   starts jobs. `bin/start.mjs` runs both in production, `vite.config.ts` in development.
