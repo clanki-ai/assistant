@@ -13,6 +13,7 @@
     "smoke": "node scripts/smoke.ts",
     "generate-routes": "pnpm --filter @clanki/web generate-routes",
     "db:generate": "pnpm --filter @clanki/web db:generate",
+    "pr-screenshots": "node scripts/pr-screenshots.ts",
     "ai:sign-in": "node apps/web/scripts/ai.ts sign-in",
     "ai:sign-out": "node apps/web/scripts/ai.ts sign-out",
     "ai:status": "node apps/web/scripts/ai.ts status"
