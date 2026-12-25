@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import { createContext, type ReactNode, useContext } from "react";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 type MarkdownContentProps = {
@@ -7,11 +7,36 @@ type MarkdownContentProps = {
   variant: "assistant" | "user";
 };
 
+const InsideLink = createContext(false);
+
 function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
+      <InsideLink value={true}>{children}</InsideLink>
     </a>
+  );
+}
+
+/** Images that are in the page already, or in a chat. */
+const LOCAL_IMAGE = /^(?:data:image\/|blob:|\/api\/chats\/[\w-]+\/images\/[\w-]+$)/;
+
+/**
+ * Loading an image tells its server the address, without a click. A mail that the assistant read
+ * could have it write an address with the user's data in it, so other images are only a link.
+ */
+function MarkdownImage({ src, alt }: { src?: unknown; alt?: string }) {
+  const isInsideLink = useContext(InsideLink);
+  if (typeof src !== "string") {
+    return alt;
+  }
+  if (LOCAL_IMAGE.test(src)) {
+    return <img src={src} alt={alt} />;
+  }
+  const label = alt ? `${alt} (${src})` : src;
+  return isInsideLink ? (
+    label
+  ) : (
+    <MarkdownLink href={defaultUrlTransform(src)}>{label}</MarkdownLink>
   );
 }
 
@@ -30,8 +55,11 @@ export default function MarkdownContent({ content, variant }: MarkdownContentPro
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        // The default removes `data:` images. `MarkdownImage` checks every image itself.
+        urlTransform={(url, key) => (key === "src" ? url : defaultUrlTransform(url))}
         components={{
           a: MarkdownLink,
+          img: MarkdownImage,
           pre: MarkdownPre,
         }}
       >
