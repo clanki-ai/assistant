@@ -3,10 +3,10 @@ import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowRight, Database } from "lucide-react";
 
 import {
-  allCollectionsReady,
   ClientCollectionRoute,
   CollectionStatusPage,
 } from "#/components/collection/CollectionPage.tsx";
+import { allCollectionsReady } from "#/components/collection/collections-ready.ts";
 import { Page } from "#/components/Page.tsx";
 import {
   entitiesCollection,

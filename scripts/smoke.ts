@@ -191,7 +191,7 @@ async function createLink(mode: Mode): Promise<string> {
   return link;
 }
 
-async function useApp(
+async function tryApp(
   page: Page,
   origin: string,
   mode: Mode,
@@ -495,7 +495,7 @@ async function smoke(mode: Mode) {
         await sleep(100);
       }
     });
-    await useApp(page, origin, mode, problems, () => createLink(mode));
+    await tryApp(page, origin, mode, problems, () => createLink(mode));
     if (mode === "dev") {
       await step("an error report has no bodies or queries of requests", () =>
         checkReports(page, listener.reports),
