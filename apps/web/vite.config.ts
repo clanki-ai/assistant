@@ -85,6 +85,9 @@ const config = defineConfig({
   },
   envDir: repository,
   resolve: { tsconfigPaths: true },
+  // Vite sometimes finds these only after the first page was sent. It then prepares them again, which
+  // reloads that page or gives it a second React.
+  optimizeDeps: { include: ["better-auth/cookies", "better-auth/react"] },
   // The auth origin contains the port, so do not silently move to another one.
   server: { host, port, strictPort: true, fs: { deny: privateFiles } },
   build: {
