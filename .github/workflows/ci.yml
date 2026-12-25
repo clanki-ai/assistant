@@ -25,6 +25,11 @@ jobs:
           cache: true
 
       - run: pnpm install --frozen-lockfile
+      # packages/providers tests what the real program lets an agent do. npm runs outside the
+      # repository, which only accepts pnpm. Same patch number as the SDK in its package.json.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.358
+        working-directory: ${{ runner.temp }}
+
       - run: pnpm vp check
       - run: pnpm knip
       - run: pnpm test

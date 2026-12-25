@@ -123,7 +123,14 @@ its restrictions are in `src/security.ts` and `src/content-policy.ts`, and it ha
 
 The app is one package, `apps/web` (`@clanki/web`), which will be split into `apps/*` and
 `packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` and
-`.data` are found there. Paths below are inside `apps/web`.
+`.data` are found there.
+
+`packages/providers` (`@clanki/providers`) runs chats and automation steps on a vendor's own agent
+(Claude, Grok), with only our tools. The app does not use it yet. Its `README.md` says which files
+keep the agent in; its tests must still prove that after an SDK upgrade. They need `claude`
+installed. State that belongs to the user, not a checkout, goes in `getClankiHome()` (`~/.clanki`).
+
+Paths below are inside `apps/web`.
 
 - `src/routes/_authenticated.tsx` is the app shell: `AppSidebar` next to the page. Settings are a
   dialog over any page (`?settings=<section>`); add a section to `src/components/settings/sections.ts`.

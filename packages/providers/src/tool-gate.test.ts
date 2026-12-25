@@ -1,0 +1,275 @@
+import { setTimeout } from "node:timers/promises";
+
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
+
+import type { AiError } from "./errors.ts";
+import { MemoryToolCallStore } from "./tool-calls.ts";
+import { ToolGate } from "./tool-gate.ts";
+import type { AgentTool, SessionEvent } from "./types.ts";
+
+const call = (id: string | undefined, rowId: unknown = "row-1", name = "delete_row") => ({
+  id,
+  name,
+  args: { id: rowId },
+});
+
+/** Takes a while, like a database. */
+class SlowStore extends MemoryToolCallStore {
+  override async add(...args: Parameters<MemoryToolCallStore["add"]>) {
+    const added = await super.add(...args);
+    await setTimeout(20);
+    return added;
+  }
+
+  override async move(...args: Parameters<MemoryToolCallStore["move"]>) {
+    const moved = await super.move(...args);
+    await setTimeout(20);
+    return moved;
+  }
+}
+
+// The vendors' tests cover the normal course. These are the calls that a vendor's program should
+// never make, but could after an update or a trick by the model.
+describe("ToolGate", () => {
+  let store: MemoryToolCallStore;
+  let events: Array<SessionEvent>;
+  let gate: ToolGate;
+  let controller: AbortController;
+  const deleteRow = vi.fn<AgentTool["execute"]>();
+
+  const createGate = () => {
+    controller = new AbortController();
+    const { signal } = controller;
+    return new ToolGate({
+      vendor: "Test",
+      sessionId: "session",
+      tools: [
+        {
+          name: "delete_row",
+          description: "Deletes a row",
+          inputSchema: z.object({ id: z.string() }),
+          needsApproval: true,
+          execute: deleteRow,
+        },
+      ],
+      store,
+      emit: (event) => events.push(event),
+      signal,
+      block: (error: AiError) => controller.abort(error),
+      stopLimitMs: 100,
+    });
+  };
+  const runApproved = async (id: string) => {
+    const running = gate.run(call(id));
+    await vi.waitFor(() => gate.decide(id, true));
+    return running;
+  };
+
+  const stop = () => {
+    controller.abort();
+    return gate.close();
+  };
+  const states = () => [...store.calls.values()].map(({ state }) => state);
+  const outcomes = () =>
+    events.flatMap((event) => (event.type === "tool-finished" ? [event.outcome] : []));
+
+  beforeEach(() => {
+    store = new MemoryToolCallStore();
+    events = [];
+    deleteRow.mockReset().mockResolvedValue(null);
+    gate = createGate();
+  });
+
+  it("asks the user even when the vendor's program did not", async () => {
+    const running = gate.run(call("call-1"));
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    expect(deleteRow).not.toHaveBeenCalled();
+
+    await gate.decide("call-1", true);
+
+    expect(await running).toEqual({ text: "null", isError: false });
+  });
+
+  it("ends the turn when an approved call arrives with other input", async () => {
+    const allowed = gate.authorize(call("call-1"));
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    await gate.decide("call-1", true);
+    expect(await allowed).toEqual({ allowed: true });
+
+    await expect(gate.run(call("call-1", "row-2"))).rejects.toMatchObject({ code: "containment" });
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(deleteRow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["without an id", call(undefined)],
+    ["of an unknown tool", call("call-1", "row-1", "Bash")],
+  ])("ends the turn for a call %s", async (_, vendorCall) => {
+    await expect(gate.run(vendorCall)).rejects.toMatchObject({ code: "containment" });
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(events).toEqual([]);
+  });
+
+  it("runs a call once when it arrives twice", async () => {
+    const both = Promise.all([gate.run(call("call-1")), gate.run(call("call-1"))]);
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    await gate.decide("call-1", true);
+
+    expect((await both).filter(({ isError }) => !isError)).toHaveLength(1);
+    expect(deleteRow).toHaveBeenCalledOnce();
+  });
+
+  it("does not run an approved call again after a restart", async () => {
+    await runApproved("call-1");
+
+    gate = createGate();
+
+    expect(await gate.run(call("call-1"))).toMatchObject({ isError: true });
+    await expect(gate.decide("call-1", true)).rejects.toMatchObject({ code: "approval-refused" });
+    expect(deleteRow).toHaveBeenCalledOnce();
+  });
+
+  it("runs what the user saw, whatever happens to the event", async () => {
+    const running = gate.run(call("call-1"));
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    const { input } = z.object({ input: z.custom<{ id: string }>() }).parse(events[0]);
+    input.id = "row-2";
+    await gate.decide("call-1", true);
+    await running;
+
+    expect(deleteRow).toHaveBeenCalledExactlyOnceWith({ id: "row-1" }, expect.anything());
+    expect([...store.calls.values()]).toMatchObject([{ input: { id: "row-1" } }]);
+  });
+
+  describe("when the turn ends", () => {
+    it("refuses new calls without a trace", async () => {
+      await stop();
+
+      await expect(gate.run(call("call-1"))).rejects.toThrow("aborted");
+      expect(states()).toEqual([]);
+    });
+
+    it("does not show a call that was still being saved", async () => {
+      store = new SlowStore();
+      gate = createGate();
+      const running = Promise.allSettled([gate.run(call("call-1"))]);
+
+      await stop();
+
+      expect(await running).toMatchObject([{ status: "rejected" }]);
+      expect(events).toEqual([]);
+      expect(states()).toEqual(["cancelled"]);
+    });
+
+    it("does not tell the model that the user declined", async () => {
+      const running = Promise.allSettled([gate.run(call("call-1"))]);
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+
+      await stop();
+
+      expect(await running).toMatchObject([{ status: "rejected" }]);
+      expect(outcomes()).toEqual(["cancelled"]);
+    });
+
+    it.each([
+      ["the user stops", () => controller.abort()],
+      [
+        "the model uses a foreign tool",
+        () => void gate.run(call("call-2", "row-1", "Bash")).catch(() => {}),
+      ],
+    ])("does not start an approved tool when %s at that moment", async (_, end) => {
+      const move = store.move.bind(store);
+      vi.spyOn(store, "move").mockImplementation(async (key, from, to, result) => {
+        const moved = await move(key, from, to, result);
+        if (to === "running") {
+          end();
+        }
+        return moved;
+      });
+      const running = Promise.allSettled([gate.run(call("call-1"))]);
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+      await gate.decide("call-1", true);
+      await vi.waitFor(() => expect(controller.signal.aborted).toBe(true));
+      await gate.close();
+
+      expect(await running).toMatchObject([{ status: "rejected" }]);
+      expect(deleteRow).not.toHaveBeenCalled();
+      expect(states()).toEqual(["cancelled"]);
+      expect(outcomes()).toEqual(["cancelled"]);
+    });
+
+    it("refuses an approval that comes at that moment", async () => {
+      store = new SlowStore();
+      gate = createGate();
+      const running = Promise.allSettled([gate.run(call("call-1"))]);
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+
+      const decided = Promise.allSettled([gate.decide("call-1", true)]);
+      await stop();
+
+      expect(await decided).toMatchObject([{ reason: { code: "approval-refused" } }]);
+      expect(await running).toMatchObject([{ status: "rejected" }]);
+      expect(states()).toEqual(["cancelled"]);
+      expect(outcomes()).toEqual(["cancelled"]);
+    });
+
+    it("refuses an answer that comes after it", async () => {
+      const running = Promise.allSettled([gate.run(call("call-1"))]);
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+
+      controller.abort();
+      await expect(gate.decide("call-1", false)).rejects.toMatchObject({
+        code: "approval-refused",
+      });
+      await gate.close();
+
+      await running;
+      expect(outcomes()).toEqual(["cancelled"]);
+    });
+
+    it("waits for a tool that is running", async () => {
+      deleteRow.mockImplementationOnce(() => setTimeout(30, "deleted"));
+      const running = runApproved("call-1");
+      await vi.waitFor(() => expect(deleteRow).toHaveBeenCalled());
+
+      await stop();
+
+      expect(states()).toEqual(["finished"]);
+      expect(outcomes()).toEqual(["finished"]);
+      expect((await running).text).toBe('"deleted"');
+    });
+
+    it("reports a tool that does not stop in time, and does not wait longer", async () => {
+      const tool = Promise.withResolvers<unknown>();
+      deleteRow.mockReturnValueOnce(tool.promise);
+      const running = runApproved("call-1");
+      await vi.waitFor(() => expect(deleteRow).toHaveBeenCalled());
+
+      await stop();
+      expect(outcomes()).toEqual(["failed"]);
+      expect(JSON.stringify(events.at(-1))).toContain("may still take effect");
+
+      tool.resolve(null);
+      await running;
+      expect(outcomes()).toEqual(["failed"]);
+    });
+  });
+
+  it("does not bother the user with input that the tool cannot take", async () => {
+    const result = await gate.run(call("call-1", 7));
+
+    expect(result).toMatchObject({ isError: true });
+    expect(result.text).toContain("Invalid input");
+    expect(events).toEqual([]);
+  });
+
+  it("tells the model when a tool failed or its result was cut off", async () => {
+    deleteRow.mockRejectedValueOnce(new Error("Row not found"));
+    deleteRow.mockResolvedValueOnce("x".repeat(50_000));
+    expect(await runApproved("call-1")).toEqual({ text: "Row not found", isError: true });
+    expect((await runApproved("call-2")).text).toMatch(/x\n\[Result cut off here/);
+  });
+});

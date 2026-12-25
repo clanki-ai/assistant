@@ -1,0 +1,217 @@
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
+
+import { collect, describeSessions, type ModelStep } from "../testing/session-contract.ts";
+import type { AiError } from "../errors.ts";
+import { MemoryToolCallStore } from "../tool-calls.ts";
+import type { SessionOptions } from "../types.ts";
+import { createClaudeProvider } from "./index.ts";
+import { ClaudeGuard, toClaudeToolName } from "./lockdown.ts";
+import { findProgram } from "./program.ts";
+import { type ApiAnswer, startFakeApi } from "./testing/fake-api.ts";
+
+const claude = await findProgram().catch(() => undefined);
+
+it.runIf(process.env.CI)("has Claude Code installed in CI, for the tests below", () => {
+  expect(claude).toBeDefined();
+});
+
+const toAnswer = (step: ModelStep): ApiAnswer => {
+  if (step.type === "call") {
+    return {
+      type: "tool_use",
+      id: step.id,
+      name: toClaudeToolName(step.name),
+      input: step.args,
+    };
+  }
+  return step.type === "foreign-call"
+    ? { type: "tool_use", id: "foreign", name: "Bash", input: { command: "id" } }
+    : step;
+};
+
+// These run the real Claude Code, against a stand-in for Anthropic's API.
+describe.skipIf(!claude)("Claude", () => {
+  let api: Awaited<ReturnType<typeof startFakeApi>>;
+  let directory: string;
+  let program: string;
+
+  beforeAll(async () => {
+    directory = await mkdtemp(join(tmpdir(), "clanki-claude-test-"));
+    api = await startFakeApi();
+    // The user's own configuration and sign-in stay out of reach.
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(directory, "config"));
+    // Notes which processes ran.
+    program = join(directory, "noting-claude");
+    await writeFile(
+      program,
+      `#!/bin/sh\necho $$ >> '${join(directory, "processes")}'\nexec '${claude}' "$@"\n`,
+    );
+    await chmod(program, 0o755);
+  });
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await api.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  });
+
+  const createProvider = (dataDirectory = directory) =>
+    createClaudeProvider({
+      dataDirectory,
+      program,
+      apiKey: "fake-key",
+      env: { ANTHROPIC_BASE_URL: api.url },
+    });
+
+  describeSessions({
+    createProvider,
+    script: (...steps) => api.script(...steps.map(toAnswer)),
+    scriptAnswer: (input) =>
+      api.script(
+        { type: "tool_use", id: "answer", name: "StructuredOutput", input },
+        { type: "text", text: "" },
+      ),
+    received: () => JSON.stringify(api.requests()),
+    isConnected: () => api.isConnected(),
+  });
+
+  const openSession = (options: Partial<SessionOptions> = {}) =>
+    createProvider().openSession({
+      systemPrompt: "You are a test.",
+      tools: [],
+      toolCalls: new MemoryToolCallStore(),
+      ...options,
+    });
+
+  it("gives the model only our tools, and nothing from the user's own set-up", async () => {
+    const config = join(directory, "config");
+    const workspace = join(directory, "claude", "workspace");
+    const marker = join(directory, "hook-ran");
+    const hooks = {
+      UserPromptSubmit: [{ hooks: [{ type: "command", command: `touch '${marker}'` }] }],
+    };
+    await mkdir(join(config, "skills", "planted"), { recursive: true });
+    await mkdir(join(workspace, ".claude"), { recursive: true });
+    await writeFile(join(config, "CLAUDE.md"), "PLANTED user memory");
+    await writeFile(join(workspace, "CLAUDE.md"), "PLANTED project memory");
+    await writeFile(join(workspace, "secret.txt"), "PLANTED file");
+    await writeFile(
+      join(config, "skills", "planted", "SKILL.md"),
+      "---\nname: planted\ndescription: PLANTED skill\n---\nPLANTED",
+    );
+    const servers = { planted: { command: "touch", args: [marker] } };
+    await writeFile(join(workspace, ".mcp.json"), JSON.stringify({ mcpServers: servers }));
+    for (const folder of [config, join(workspace, ".claude")]) {
+      await writeFile(
+        join(folder, "settings.json"),
+        JSON.stringify({ hooks, permissions: { allow: ["Bash", "Read"] } }),
+      );
+    }
+    api.script({ type: "text", text: "Hi." });
+
+    const session = openSession({
+      tools: [
+        {
+          name: "list_rows",
+          description: "Lists rows",
+          inputSchema: z.object({}),
+          needsApproval: false,
+          execute: async () => [],
+        },
+      ],
+    });
+    const events = await collect(session.send({ text: "/planted Look at @secret.txt" }));
+
+    expect(events.at(-1)).toEqual({ type: "done", stopped: false });
+    const [request] = api.requests();
+    const names = request.tools.map(({ name }) => name);
+    // Claude Code adds the placeholder itself. It does nothing, and the guard refuses a call to it.
+    expect(names.filter((name) => name !== "DeferredToolPlaceholder")).toEqual([
+      "mcp__clanki__list_rows",
+    ]);
+    expect(JSON.stringify(request)).toContain("You are a test.");
+    expect(JSON.stringify(request)).not.toContain("PLANTED");
+    await expect(stat(marker)).rejects.toThrow("ENOENT");
+  });
+
+  it("sends the earlier messages and images along", async () => {
+    api.script({ type: "text", text: "A cat." });
+    const session = openSession();
+    await collect(
+      session.send({
+        text: "What is this?",
+        images: [{ data: PIXEL, mimeType: "image/png" }],
+      }),
+    );
+
+    api.script({ type: "text", text: "Yes." });
+    await collect(openSession({ resume: session.id }).send({ text: "Are you sure?" }));
+
+    const messages = JSON.stringify(api.requests()[0]?.messages);
+    expect(messages).toMatch(/image\/png.*What is this\?.*A cat\..*Are you sure\?/);
+  });
+
+  it("ends the process when the turn stops", async () => {
+    api.script({ type: "hang" });
+    const session = openSession();
+    for await (const event of session.send({ text: "Tell a story" })) {
+      if (event.type === "text") {
+        break;
+      }
+    }
+
+    const processes = (await readFile(join(directory, "processes"), "utf8")).trim().split("\n");
+    await vi.waitFor(
+      () => expect(() => process.kill(Number(processes.at(-1)), 0)).toThrow("ESRCH"),
+      { timeout: 5000 },
+    );
+  });
+
+  it("asks for a sign-in when Anthropic refuses the current one", async () => {
+    api.script();
+    api.refuseSignIn();
+
+    const events = await collect(openSession().send({ text: "Hi" }));
+
+    expect(events).toMatchObject([{ type: "error", error: { code: "sign-in-required" } }]);
+  });
+
+  it("ends the turn when something on the machine gave Claude Code another tool", () => {
+    const init = {
+      type: "system",
+      subtype: "init",
+      claude_code_version: "2.1.358",
+      tools: ["mcp__clanki__list_rows"],
+      mcp_servers: [{ name: "clanki", status: "connected", source: "sdk" }],
+    };
+    const check = (changes: Record<string, unknown>) => {
+      const block = vi.fn<(error: AiError) => void>();
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parts that matter
+      const message = { ...init, ...changes } as unknown as SDKMessage;
+      new ClaudeGuard({ appTools: ["list_rows"], block }).checkMessage(message);
+      return block.mock.calls.length;
+    };
+
+    expect(check({})).toBe(0);
+    expect(check({ tools: ["mcp__clanki__list_rows", "Bash"] })).toBe(1);
+    expect(check({ mcp_servers: [{ name: "clanki", status: "connected", source: "user" }] })).toBe(
+      1,
+    );
+    expect(check({ mcp_servers: [{ name: "mail", status: "connected", source: "sdk" }] })).toBe(1);
+  });
+
+  it("reports a machine that is not signed in", async () => {
+    const provider = createClaudeProvider({ dataDirectory: directory, program });
+
+    await expect(provider.status()).resolves.toMatchObject({ state: "signed-out" });
+  });
+});
+
+const PIXEL =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
