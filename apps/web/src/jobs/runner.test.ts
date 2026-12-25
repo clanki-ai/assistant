@@ -1,3 +1,6 @@
+import { inspect } from "node:util";
+
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -24,8 +27,10 @@ const greet: JobType<{ name: string }> = {
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let db: Database;
 let runner: JobRunner | undefined;
+const onError = vi.fn<(error: unknown) => void>();
 
 beforeEach(async () => {
+  onError.mockClear();
   database = await openTestDatabase();
   db = database.db;
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -47,7 +52,7 @@ async function startRunner(
     db,
     handlers: [handleJob(greet, { run, onFailed: options.onFailed })],
     schedules: options.schedules,
-    onError: () => {},
+    onError,
     maxAttempts: 3,
     pollIntervalMs: 5,
     retryDelayMs: 10,
@@ -100,6 +105,24 @@ describe("job runner", () => {
       expect(await storedJobs()).toMatchObject([{ status: "failed", lastError: "no key" }]),
     );
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores and logs a failed statement without its values", async () => {
+    await enqueueJob(db, greet, { name: "Ada" });
+    await startRunner(async () => {
+      await db.run(sql`INSERT INTO missing VALUES (${"in-the-row"})`).catch((error: Error) => {
+        // As a step of an automation does.
+        throw new Error(`The step failed: ${error.message}`, { cause: error });
+      });
+    });
+
+    await vi.waitFor(async () => expect(await storedJobs()).toMatchObject([{ status: "failed" }]));
+    const written = inspect(
+      [await storedJobs(), vi.mocked(console.warn).mock.calls, onError.mock.calls],
+      { depth: 10, showHidden: true },
+    );
+    expect(written).toContain("INSERT INTO missing");
+    expect(written).not.toContain("in-the-row");
   });
 
   it("gives every checkpoint its own set of attempts", async () => {
