@@ -1,4 +1,4 @@
-import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
+import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { formatFilterClause, formatTriggerLabel } from "#/lib/automations/display.ts";
 import type { AutomationDefinition } from "#/lib/automations/types.ts";
 
@@ -18,7 +18,7 @@ export function TriggerSummary({
   return (
     <span className={className}>
       {formatTriggerLabel(trigger.type)} in{" "}
-      <OntologyEntityButton name={trigger.entity} nested={nestedEntityButton} />
+      <EntityButton name={trigger.entity} nested={nestedEntityButton} />
       {filters && filters.length > 0 ? (
         <> when {filters.map(formatFilterClause).join(" and ")}</>
       ) : null}

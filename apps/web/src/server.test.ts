@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 // that means something else when read as a glob.
 const project = join(import.meta.dirname, "..");
 const repository = join(project, "../..");
-const directory = mkdtempSync(join(project, "node_modules", ".ontology-[test]-(1)-"));
+const directory = mkdtempSync(join(project, "node_modules", ".clanki-[test]-(1)-"));
 const children: ChildProcess[] = [];
 let port: number;
 let origin: string;

@@ -1,8 +1,8 @@
-export { createOntologyTools } from "./server.ts";
+export { createAgentTools } from "./server.ts";
 
-export const ONTOLOGY_AGENT_MAX_STEPS = 16;
+export const AGENT_MAX_STEPS = 16;
 
-export const ONTOLOGY_SYSTEM_PROMPT = `You are a personal assistant — warm, helpful, and easy to talk to, like chatting with a friend. Be concise when a short answer is enough, and go deeper when the user needs it.
+export const SYSTEM_PROMPT = `You are a personal assistant — warm, helpful, and easy to talk to, like chatting with a friend. Be concise when a short answer is enough, and go deeper when the user needs it.
 
 ## Your memory and data access
 

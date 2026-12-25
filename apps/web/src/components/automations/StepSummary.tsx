@@ -1,4 +1,4 @@
-import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
+import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { formatStepTypeLabel } from "#/lib/automations/display.ts";
 import type { AutomationStep } from "#/lib/automations/types.ts";
 
@@ -14,19 +14,19 @@ export function StepSummary({ step, className }: StepSummaryProps) {
     case "insert_row":
       return (
         <span className={className}>
-          Insert row into <OntologyEntityButton name={step.entity} />
+          Insert row into <EntityButton name={step.entity} />
         </span>
       );
     case "update_row":
       return (
         <span className={className}>
-          Update row in <OntologyEntityButton name={step.entity} />
+          Update row in <EntityButton name={step.entity} />
         </span>
       );
     case "upsert_row":
       return (
         <span className={className}>
-          Upsert row in <OntologyEntityButton name={step.entity} />
+          Upsert row in <EntityButton name={step.entity} />
         </span>
       );
     case "webhook":

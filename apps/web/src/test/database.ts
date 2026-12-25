@@ -7,7 +7,7 @@ import { closeDatabase, initDatabase, type Database } from "#/db/index.ts";
 
 /** Opens a migrated database in a temporary directory, the way the server does at startup. */
 export async function openTestDatabase() {
-  const directory = mkdtempSync(join(tmpdir(), "ontology-test-"));
+  const directory = mkdtempSync(join(tmpdir(), "clanki-test-"));
   const options = {
     file: join(directory, "test.db"),
     migrationsFolder: join(import.meta.dirname, "../../drizzle"),

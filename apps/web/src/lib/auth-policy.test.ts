@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { isProtectedApiPath } from "#/lib/auth-policy.ts";
 
 describe("isProtectedApiPath", () => {
-  it("protects ontology API routes", () => {
+  it("protects the API routes of the app", () => {
     expect(isProtectedApiPath("/api/entities")).toBe(true);
     expect(isProtectedApiPath("/api/chat")).toBe(true);
     expect(isProtectedApiPath("/api/links")).toBe(true);

@@ -7,7 +7,7 @@ import {
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
 import Page from "#/components/Page.tsx";
-import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
+import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
@@ -138,7 +138,7 @@ function AutomationRunsPage() {
                       </TableCell>
                       <TableCell className="text-sm">
                         <span className="inline-flex flex-wrap items-center gap-1.5">
-                          <OntologyEntityButton name={run.triggerSnapshot.entity} />
+                          <EntityButton name={run.triggerSnapshot.entity} />
                           <Link
                             to="/entities/$entity/$rowId"
                             params={{

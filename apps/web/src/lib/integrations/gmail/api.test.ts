@@ -46,7 +46,7 @@ describe("collectGmailHistoryChanges", () => {
 });
 
 describe("mapGmailMessageToEmailRow", () => {
-  it("maps gmail metadata into ontology email values", () => {
+  it("maps gmail metadata into email values", () => {
     const mapped = mapGmailMessageToEmailRow({
       id: "msg-1",
       threadId: "thread-1",
