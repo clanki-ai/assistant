@@ -34,6 +34,7 @@ function startServer(serverPort: number) {
       HOST: "",
       BETTER_AUTH_URL: "",
       TRUSTED_ORIGINS: "",
+      PORTLESS_URL: "https://my-branch.clanki.localhost",
       GMAIL_PUSH_VERIFICATION_TOKEN: "",
     },
   });
@@ -51,7 +52,7 @@ function send(
   method: string,
   path: string,
   { headers = {}, body }: { headers?: OutgoingHttpHeaders; body?: string } = {},
-): Promise<{ status: number; body: string; cookies: string[] }> {
+): Promise<{ status: number; body: string; cookies: string[]; location?: string }> {
   return new Promise((resolve, reject) => {
     httpRequest({ host: "127.0.0.1", port, method, path, headers }, (response) => {
       let text = "";
@@ -61,6 +62,7 @@ function send(
           status: response.statusCode ?? 0,
           body: text,
           cookies: response.headers["set-cookie"] ?? [],
+          location: response.headers.location,
         }),
       );
     })
@@ -122,12 +124,23 @@ describe("server", () => {
     expect((await send("POST", "/API/chat", { body: "{}" })).status).toBe(401);
   });
 
+  it("sends page visits without a session to the login page, whatever scheme a proxy uses", async () => {
+    const page = await send("GET", "/entities?sort=name", { headers: { accept: "text/html" } });
+
+    expect(page.status).toBe(302);
+    expect(page.location).toBe("/login?redirect=%2Fentities%3Fsort%3Dname");
+  });
+
   it("refuses requests for a host it does not know", async () => {
     // An address, because the development server itself already refuses unknown names.
     const headers = { cookie, host: `192.0.2.1:${port}` };
 
     expect((await send("GET", "/api/entities", { headers })).status).toBe(421);
     expect((await send("GET", "/login", { headers })).status).toBe(421);
+    // Vite itself lets every `.localhost` name through.
+    const get = (host: string) => send("GET", "/api/entities", { headers: { cookie, host } });
+    expect((await get("other-branch.clanki.localhost")).status).toBe(421);
+    expect((await get("my-branch.clanki.localhost")).status).toBe(200);
     expect((await send("GET", "/api/entities", { headers: { cookie } })).status).toBe(200);
   });
 
@@ -192,7 +205,7 @@ describe("server", () => {
   it("lets only one process use the data directory, until that process dies", async () => {
     const second = startServer(await findFreePort());
     await vi.waitFor(() => expect(second.exitCode).toBe(1), { timeout: 20_000 });
-    expect(second.output).toContain("Ontology is already running");
+    expect(second.output).toContain("Clanki is already running");
     expect((await send("GET", "/api/entities", { headers: { cookie } })).status).toBe(200);
 
     children[0].kill("SIGKILL");

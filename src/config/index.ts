@@ -28,6 +28,8 @@ const envSchema = z.object({
     .transform((value) => (value === "loopback" ? value : splitList(value)))
     .pipe(z.union([z.literal("loopback"), z.array(z.union([z.ipv4(), z.ipv6()]))])),
   BETTER_AUTH_URL: optionalText.pipe(httpUrl.optional()),
+  // Set by portless, which serves the development server under this address.
+  PORTLESS_URL: optionalText.pipe(httpUrl.optional()),
   BETTER_AUTH_SECRET: optionalText,
   GOOGLE_CLIENT_ID: optionalText,
   GOOGLE_CLIENT_SECRET: optionalText,
@@ -77,7 +79,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   const values = parsed.data;
   const dataDir = resolve(values.DATA_DIR);
   const localOrigin = `http://localhost:${values.PORT}`;
-  const baseUrl = values.BETTER_AUTH_URL ?? localOrigin;
+  const baseUrl = values.BETTER_AUTH_URL ?? values.PORTLESS_URL ?? localOrigin;
 
   return {
     host: values.HOST,
@@ -90,6 +92,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
       trustedOrigins: [
         ...new Set([
           new URL(baseUrl).origin,
+          ...(values.PORTLESS_URL ? [new URL(values.PORTLESS_URL).origin] : []),
           localOrigin,
           `http://127.0.0.1:${values.PORT}`,
           ...values.TRUSTED_ORIGINS.map((origin) => new URL(origin).origin),

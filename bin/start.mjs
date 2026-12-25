@@ -15,7 +15,7 @@ if (existsSync(".env")) {
 
 const entry = fromRoot("dist/server/server.js");
 if (!existsSync(entry)) {
-  console.error("No build found. Run `bun run build` first.");
+  console.error("No build found. Run `pnpm build` first.");
   process.exit(1);
 }
 
@@ -47,7 +47,7 @@ await server.ready().catch(async (error) => {
   await stopRuntime();
   exitWithError(error);
 });
-console.info(`Ontology is running at ${auth.baseUrl} (data in ${dataDir})`);
+console.info(`Clanki is running at ${auth.baseUrl} (data in ${dataDir})`);
 
 let stopping = false;
 async function shutdown() {

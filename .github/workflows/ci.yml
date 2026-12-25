@@ -9,35 +9,25 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      # The pnpm version comes from `packageManager` in package.json. pnpm then downloads
+      # the Node version from `devEngines` and runs every script with it.
+      - uses: pnpm/action-setup@v6
         with:
-          bun-version: latest
+          cache: true
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Lint
-        run: bun run lint
-
-      - name: Format check
-        run: bun run format:check
-
-      - name: Knip
-        run: bun run knip
-
-      - name: Test
-        run: bun run test
-
-      - name: Build
-        run: bun run build
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm knip
+      - run: pnpm test
+      - run: pnpm build

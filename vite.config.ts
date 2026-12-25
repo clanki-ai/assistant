@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 
 import { defineConfig, isRunnableDevEnvironment, normalizePath, type Plugin } from "vite";
 import { devtools } from "@tanstack/devtools-vite";
-import { VitePWA } from "vite-plugin-pwa";
 
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 
@@ -43,7 +42,7 @@ const privateFiles = [
 /** Applies migrations and starts background jobs with the dev server, not at the first request. */
 function startServerRuntime(): Plugin {
   return {
-    name: "ontology:start-server-runtime",
+    name: "clanki:start-server-runtime",
     apply: "serve",
     configureServer(server) {
       server.httpServer?.once("listening", () => {
@@ -89,45 +88,6 @@ const config = defineConfig({
         },
       }),
     startServerRuntime(),
-    VitePWA({
-      registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "apple-touch-icon.png", "robots.txt"],
-      manifest: {
-        name: "Ontology",
-        short_name: "Ontology",
-        description: "Ontology workspace",
-        start_url: "/",
-        scope: "/",
-        display: "standalone",
-        theme_color: "#ffffff",
-        background_color: "#ffffff",
-        icons: [
-          {
-            src: "logo192.png",
-            sizes: "192x192",
-            type: "image/png",
-          },
-          {
-            src: "logo512.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-          {
-            src: "logo512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
-      },
-      workbox: {
-        navigateFallback: null,
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-      },
-      devOptions: {
-        enabled: true,
-      },
-    }),
   ],
 });
 

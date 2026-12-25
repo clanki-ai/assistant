@@ -25,11 +25,11 @@ export const Route = createRootRoute({
           "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
       },
       {
-        title: "Ontology",
+        title: "Clanki",
       },
       {
         name: "description",
-        content: "Ontology workspace",
+        content: "A personal assistant that works on your own data",
       },
       {
         name: "theme-color",
@@ -45,7 +45,7 @@ export const Route = createRootRoute({
       },
       {
         name: "apple-mobile-web-app-title",
-        content: "Ontology",
+        content: "Clanki",
       },
     ],
     links: [
@@ -56,6 +56,10 @@ export const Route = createRootRoute({
       {
         rel: "apple-touch-icon",
         href: "/apple-touch-icon.png",
+      },
+      {
+        rel: "manifest",
+        href: "/manifest.webmanifest",
       },
     ],
   }),
