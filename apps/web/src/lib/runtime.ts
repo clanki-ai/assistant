@@ -42,8 +42,8 @@ const gmailWatchRenewal: Schedule = {
  * module version and keep its claim on the data directory.
  */
 const holder = globalThis as typeof globalThis & {
-  ontologyJobRunner?: JobRunner;
-  ontologyDataLock?: () => void;
+  clankiJobRunner?: JobRunner;
+  clankiDataLock?: () => void;
 };
 let started: Promise<void> | undefined;
 
@@ -51,13 +51,13 @@ async function start(migrationsFolder: string): Promise<void> {
   const config = getConfig();
   initServerSentry(config.sentry);
 
-  holder.ontologyDataLock ??= await lockDataDirectory(config.dataDir);
+  holder.clankiDataLock ??= await lockDataDirectory(config.dataDir);
   // The name from before the product was called Clanki.
   await carryOverDatabase(join(config.dataDir, "ontology.db"), config.databaseFile);
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
 
-  if (holder.ontologyJobRunner) {
-    await holder.ontologyJobRunner.stop(0);
+  if (holder.clankiJobRunner) {
+    await holder.clankiJobRunner.stop(0);
   } else {
     await failInterruptedSyncRuns();
     await endInterruptedAnswers();
@@ -82,7 +82,7 @@ async function start(migrationsFolder: string): Promise<void> {
     schedules: [gmailWatchRenewal],
     onError: captureUnexpectedError,
   });
-  holder.ontologyJobRunner = runner;
+  holder.clankiJobRunner = runner;
   await runner.start();
 }
 
@@ -99,11 +99,11 @@ export function startRuntime(
 
 /** Lets running jobs finish or hands them back for the next start, and stops the assistant. */
 export async function stopRuntime(): Promise<void> {
-  await Promise.all([holder.ontologyJobRunner?.stop(), stopAllChats(), cancelAllSignIns()]);
-  holder.ontologyJobRunner = undefined;
+  await Promise.all([holder.clankiJobRunner?.stop(), stopAllChats(), cancelAllSignIns()]);
+  holder.clankiJobRunner = undefined;
   await flushServerSentry();
   closeDatabase();
-  holder.ontologyDataLock?.();
-  holder.ontologyDataLock = undefined;
+  holder.clankiDataLock?.();
+  holder.clankiDataLock = undefined;
   started = undefined;
 }

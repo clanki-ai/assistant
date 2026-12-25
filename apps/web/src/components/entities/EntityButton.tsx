@@ -3,7 +3,7 @@ import { Database } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-type OntologyEntityButtonProps = {
+type EntityButtonProps = {
   name: string;
   className?: string;
   size?: "xs" | "sm";
@@ -18,12 +18,7 @@ const buttonClassName = (size: "xs" | "sm", className?: string) =>
     className,
   );
 
-export function OntologyEntityButton({
-  name,
-  className,
-  size = "xs",
-  nested = false,
-}: OntologyEntityButtonProps) {
+export function EntityButton({ name, className, size = "xs", nested = false }: EntityButtonProps) {
   const router = useRouter();
   const content = (
     <>

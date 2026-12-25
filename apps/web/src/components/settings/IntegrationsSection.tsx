@@ -7,7 +7,7 @@ import {
   CollectionStatusCard,
   allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
-import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
+import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import {
   integrationTypesCollection,
@@ -308,7 +308,7 @@ function ConnectedGmailIntegration({
           {busyAction === "delete" ? "Removing…" : "Remove"}
         </Button>
 
-        <OntologyEntityButton name="email" size="sm" />
+        <EntityButton name="email" size="sm" />
       </div>
     </>
   );

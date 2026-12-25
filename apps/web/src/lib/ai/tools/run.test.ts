@@ -2,11 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { AppError } from "#/lib/errors.ts";
 
-import { runOntologyTool } from "./run.ts";
+import { runAgentTool } from "./run.ts";
 
-describe("runOntologyTool", () => {
+describe("runAgentTool", () => {
   it("lets the model see why the app refused something", async () => {
-    const result = runOntologyTool(async () => {
+    const result = runAgentTool(async () => {
       throw new AppError("Entity already exists", "entity_exists", 409);
     });
 
@@ -14,7 +14,7 @@ describe("runOntologyTool", () => {
   });
 
   it("does not show the model the details of an unexpected error", async () => {
-    const result = runOntologyTool(async () => {
+    const result = runAgentTool(async () => {
       throw new Error("SQLITE_IOERR: /home/ada/.data/clanki.db");
     });
 

@@ -28,7 +28,7 @@ import {
 } from "#/lib/ontology/types.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
-import { runOntologyTool } from "./run.ts";
+import { runAgentTool } from "./run.ts";
 import { serializeAutomation, serializeCreatedAt } from "./serialize.ts";
 
 const noInputSchema = z.object({});
@@ -46,13 +46,13 @@ function defineTool<Schema extends z.ZodObject>(definition: {
     needsApproval,
     execute: async (input) => {
       const parsed = tool.inputSchema.parse(input);
-      return runOntologyTool(() => run(parsed));
+      return runAgentTool(() => run(parsed));
     },
   };
 }
 
 /** Everything the assistant can do, on behalf of this user. */
-export function createOntologyTools(userId: string): Array<AgentTool> {
+export function createAgentTools(userId: string): Array<AgentTool> {
   const writeRows = <T>(write: () => Promise<T>) =>
     withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
 

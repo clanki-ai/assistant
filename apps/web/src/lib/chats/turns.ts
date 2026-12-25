@@ -6,11 +6,7 @@ import {
   requireChosenProvider,
   requireProviderName,
 } from "#/lib/ai/index.ts";
-import {
-  createOntologyTools,
-  ONTOLOGY_AGENT_MAX_STEPS,
-  ONTOLOGY_SYSTEM_PROMPT,
-} from "#/lib/ai/tools/index.ts";
+import { createAgentTools, AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
 import { AppError } from "#/lib/errors.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
@@ -193,10 +189,10 @@ async function startTurn({
   const session = getProvider(providerName).openSession({
     id: chat.id,
     mustExist: chat.isSaved,
-    systemPrompt: ONTOLOGY_SYSTEM_PROMPT,
-    tools: createOntologyTools(chat.userId),
+    systemPrompt: SYSTEM_PROMPT,
+    tools: createAgentTools(chat.userId),
     toolCalls: chatToolCallStore,
-    maxSteps: ONTOLOGY_AGENT_MAX_STEPS,
+    maxSteps: AGENT_MAX_STEPS,
     ...(await getModelOption(providerName, "chat")),
   });
   const id = await saveUserMessage(values, message);

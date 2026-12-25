@@ -80,7 +80,7 @@ describe("parseConfig", () => {
 });
 
 describe("resolveAuthSecret", () => {
-  const directory = mkdtempSync(join(tmpdir(), "ontology-secret-"));
+  const directory = mkdtempSync(join(tmpdir(), "clanki-secret-"));
   afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
   it("generates a private secret once and keeps using it", () => {

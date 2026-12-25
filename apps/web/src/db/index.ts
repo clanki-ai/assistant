@@ -6,18 +6,18 @@ export type { Database } from "./client.ts";
  * The connection lives on `globalThis` because the dev server re-evaluates
  * modules on every change, while the database should stay open.
  */
-const holder = globalThis as typeof globalThis & { ontologyDatabase?: Promise<Database> };
+const holder = globalThis as typeof globalThis & { clankiDatabase?: Promise<Database> };
 let current: Database | undefined;
 
 /** Opens the database once per process. Must finish before `getDb()` is used. */
 export async function initDatabase(options: OpenDatabaseOptions): Promise<Database> {
-  holder.ontologyDatabase ??= openDatabase(options);
+  holder.clankiDatabase ??= openDatabase(options);
 
   try {
-    current = await holder.ontologyDatabase;
+    current = await holder.clankiDatabase;
     return current;
   } catch (error) {
-    holder.ontologyDatabase = undefined;
+    holder.clankiDatabase = undefined;
     throw error;
   }
 }
@@ -32,5 +32,5 @@ export function getDb(): Database {
 export function closeDatabase(): void {
   current?.$client.close();
   current = undefined;
-  holder.ontologyDatabase = undefined;
+  holder.clankiDatabase = undefined;
 }
