@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/react";
 import { getFeedback, getReplay } from "@sentry/react";
+import { log } from "#/lib/log.ts";
 
 let activeDialog: { open: () => void; close: () => void; removeFromDom: () => void } | null = null;
 
@@ -33,7 +34,7 @@ export function registerReportIssueHooks(): void {
 export async function openReportIssueDialog(): Promise<void> {
   const feedback = getFeedback();
   if (!feedback) {
-    console.warn("Sentry feedback is not configured");
+    log.warn("Sentry feedback is not configured");
     return;
   }
 

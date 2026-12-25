@@ -6,6 +6,7 @@ import {
   toExternalUrl,
   withContentSecurityPolicy,
 } from "./content-policy.ts";
+import { log } from "./log.ts";
 
 /**
  * Every security setting of the window is in this file, and the rules for addresses are in
@@ -90,7 +91,7 @@ export function secureNavigation(
   const stayInApp = (event: { url: string; preventDefault: () => void }) => {
     if (!isAppUrl(event.url, appOrigin)) {
       event.preventDefault();
-      console.warn(`Blocked navigation to ${event.url}`);
+      log.warn(`Blocked navigation to ${event.url}`);
     }
   };
 
@@ -116,7 +117,7 @@ export function secureNavigation(
         clickedAt = -Infinity;
         openExternal(externalUrl);
       } else {
-        console.warn(`Blocked opening ${url}`);
+        log.warn(`Blocked opening ${url}`);
       }
       return { action: "deny" };
     });

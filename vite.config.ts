@@ -58,6 +58,7 @@ export default defineConfig({
       "eslint/logical-assignment-operators": "error",
       "eslint/new-cap": ["error", { capIsNew: false }],
       "eslint/no-alert": "error",
+      "eslint/no-console": "error",
       "eslint/no-div-regex": "error",
       "eslint/no-empty": "error",
       "eslint/no-empty-function": ["error", { allow: ["arrowFunctions"] }],
@@ -315,6 +316,10 @@ export default defineConfig({
           "node/no-process-env": "off",
           "unicorn/no-process-exit": "off",
         },
+      },
+      {
+        files: ["apps/desktop/src/log.ts", "apps/web/src/lib/log.ts"],
+        rules: { "eslint/no-console": "off" },
       },
       {
         // These read or set the environment of a process they start or are.

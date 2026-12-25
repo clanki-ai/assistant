@@ -21,6 +21,7 @@ import { failInterruptedSyncRuns } from "#/lib/integrations/sync-runs.ts";
 import { getMail, startMail, stopMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
+import { log } from "#/lib/log.ts";
 
 /**
  * Kept on `globalThis` so a dev-server reload can stop the runner of the previous
@@ -37,7 +38,7 @@ async function start(migrationsFolder: string): Promise<void> {
   initServerSentry(config.sentry);
 
   for (const warning of config.warnings) {
-    console.warn(warning);
+    log.warn(warning);
   }
 
   ensurePrivateDirectory(config.dataDir);

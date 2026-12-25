@@ -16,6 +16,7 @@ import {
 } from "./security.ts";
 import { keepAccess } from "./access.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
+import { log } from "./log.ts";
 
 // Before anything can fail, also reading the environment.
 if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
@@ -68,16 +69,16 @@ function openWindow(): void {
 
 function showStartPage(): void {
   if (origin) {
-    window?.loadURL(origin).catch((error: unknown) => console.error(error));
+    window?.loadURL(origin).catch((error: unknown) => log.error(error));
   }
 }
 
 function openExternal(url: string): void {
   if (hidden) {
-    console.info(`Not opened: ${url}`);
+    log.info(`Not opened: ${url}`);
     return;
   }
-  shell.openExternal(url).catch((error: unknown) => console.error(error));
+  shell.openExternal(url).catch((error: unknown) => log.error(error));
 }
 
 /** Says what went wrong and where to read more, then quits. */
@@ -87,7 +88,7 @@ async function fail(message: string, reason: string): Promise<void> {
   }
   failing = true;
   const detail = `${reason}\n\nLog: ${logFile}`;
-  console.error(`${message}\n\n${detail}`);
+  log.error(`${message}\n\n${detail}`);
 
   if (!hidden) {
     const { response } = await dialog.showMessageBox({

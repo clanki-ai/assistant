@@ -12,6 +12,7 @@ import {
   type JobHandler,
   type Schedule,
 } from "./types.ts";
+import { log } from "#/lib/log.ts";
 
 const FAILED_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RETRY_DELAY_MS = 60 * 60 * 1000;
@@ -72,7 +73,7 @@ export function createJobRunner({
   db,
   handlers,
   schedules = [],
-  onError = (error, context) => console.error(error, context),
+  onError = (error, context) => log.error(error, context),
   concurrency = 8,
   maxAttempts = 6,
   pollIntervalMs = 1_000,
@@ -215,7 +216,7 @@ export function createJobRunner({
         return;
       }
 
-      console.warn(`Job "${job.type}" failed; will retry`, {
+      log.warn(`Job "${job.type}" failed; will retry`, {
         jobId: job.id,
         attempts,
         error: error.message,
