@@ -35,7 +35,7 @@ const STATUS_BADGES = {
   error: { label: "Needs attention", variant: "destructive" },
 } as const;
 
-export default function IntegrationsSection() {
+export function IntegrationsSection() {
   const { data: integrations, isReady } = useLiveQuery((q) =>
     q.from({ integration: integrationsCollection }),
   );

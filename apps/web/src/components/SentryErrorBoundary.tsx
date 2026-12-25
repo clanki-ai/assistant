@@ -20,6 +20,6 @@ function SentryErrorFallback() {
   );
 }
 
-export default function SentryErrorBoundary({ children }: { children: ReactNode }) {
+export function SentryErrorBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary fallback={<SentryErrorFallback />}>{children}</ErrorBoundary>;
 }

@@ -5,7 +5,7 @@ type ThinkingIndicatorProps = {
   className?: string;
 };
 
-export default function ThinkingIndicator({ className }: ThinkingIndicatorProps) {
+export function ThinkingIndicator({ className }: ThinkingIndicatorProps) {
   return (
     <p role="status" aria-live="polite" className={className}>
       <span className="thinking-indicator" aria-hidden>

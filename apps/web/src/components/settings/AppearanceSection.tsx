@@ -1,7 +1,7 @@
-import ThemeToggle from "#/components/ThemeToggle.tsx";
+import { ThemeToggle } from "#/components/ThemeToggle.tsx";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
-export default function AppearanceSection() {
+export function AppearanceSection() {
   return (
     <Item variant="outline">
       <ItemContent>

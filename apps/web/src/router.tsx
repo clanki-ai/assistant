@@ -1,7 +1,7 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
-import NeutralScreen from "#/components/NeutralScreen.tsx";
-import NotFoundPage from "#/components/NotFoundPage.tsx";
+import { NeutralScreen } from "#/components/NeutralScreen.tsx";
+import { NotFoundPage } from "#/components/NotFoundPage.tsx";
 import { getScriptNonce } from "#/lib/script-nonce.ts";
 import { routeTree } from "./routeTree.gen";
 

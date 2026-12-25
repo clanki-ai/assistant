@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 
-import ThinkingIndicator from "#/components/chat/ThinkingIndicator.tsx";
+import { ThinkingIndicator } from "#/components/chat/ThinkingIndicator.tsx";
 import {
   type AssistantActivity,
   formatToolLabel,
@@ -17,7 +17,7 @@ type ReasoningPanelProps = {
   className?: string;
 };
 
-export default function ReasoningPanel({
+export function ReasoningPanel({
   activity: { thinking, toolCalls, phase },
   expanded,
   onExpandedChange,

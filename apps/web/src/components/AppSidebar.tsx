@@ -1,7 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { Bug, Database, Settings, SquarePen, Workflow } from "lucide-react";
 
-import ChatList from "#/components/chat/ChatList.tsx";
+import { ChatList } from "#/components/chat/ChatList.tsx";
 import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import {
@@ -23,7 +23,7 @@ const PAGES = [
   { to: "/automations", label: "Automations", icon: Workflow },
 ] as const;
 
-export default function AppSidebar() {
+export function AppSidebar() {
   const { setOpenMobile } = useSidebar();
   const pathname = useLocation({ select: (location) => location.pathname });
   const closeSheet = () => setOpenMobile(false);

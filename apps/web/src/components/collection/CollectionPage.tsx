@@ -1,7 +1,7 @@
 import { ClientOnly } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import Page from "#/components/Page.tsx";
+import { Page } from "#/components/Page.tsx";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 

@@ -17,7 +17,7 @@ import {
 
 const route = getRouteApi("/_authenticated");
 
-export default function AccountSection() {
+export function AccountSection() {
   const { session } = route.useRouteContext();
   const [error, setError] = useState<string | null>(null);
 

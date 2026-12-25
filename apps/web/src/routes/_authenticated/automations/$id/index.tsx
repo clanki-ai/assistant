@@ -7,7 +7,7 @@ import {
   ClientCollectionRoute,
   CollectionStatusPage,
 } from "#/components/collection/CollectionPage.tsx";
-import Page from "#/components/Page.tsx";
+import { Page } from "#/components/Page.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { automationsQueryKey } from "#/lib/automations/api.ts";

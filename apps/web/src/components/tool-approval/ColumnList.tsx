@@ -5,7 +5,7 @@ type ColumnListProps = {
   columns: EntityColumn[];
 };
 
-export default function ColumnList({ columns }: ColumnListProps) {
+export function ColumnList({ columns }: ColumnListProps) {
   return (
     <ul className="m-0 list-none space-y-1.5 p-0">
       {columns.map((column) => (

@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-export default function ProvidersSection() {
+export function ProvidersSection() {
   // Checked each time the section opens, and never by itself after that.
   const { data, error, isFetching, refetch } = useQuery({
     ...aiProvidersQueryOptions,

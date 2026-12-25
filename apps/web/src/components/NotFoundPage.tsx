@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 
-import ThemeToggle from "#/components/ThemeToggle.tsx";
+import { ThemeToggle } from "#/components/ThemeToggle.tsx";
 import { Button } from "@/components/ui/button";
 
-export default function NotFoundPage() {
+export function NotFoundPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-background" data-testid="not-found-page">
       <header className="flex items-center justify-end px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">

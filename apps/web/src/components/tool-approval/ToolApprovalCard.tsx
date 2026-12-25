@@ -16,9 +16,9 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-import CreateEntityApprovalDetailsView from "./CreateEntityApprovalDetails.tsx";
-import CreateLinkApprovalDetailsView from "./CreateLinkApprovalDetails.tsx";
-import ModifyEntityApprovalDetailsView from "./ModifyEntityApprovalDetails.tsx";
+import { CreateEntityApprovalDetailsView } from "./CreateEntityApprovalDetails.tsx";
+import { CreateLinkApprovalDetailsView } from "./CreateLinkApprovalDetails.tsx";
+import { ModifyEntityApprovalDetailsView } from "./ModifyEntityApprovalDetails.tsx";
 
 type ToolApprovalCardProps = {
   call: ToolCallPart;
@@ -27,12 +27,7 @@ type ToolApprovalCardProps = {
   className?: string;
 };
 
-export default function ToolApprovalCard({
-  call,
-  disabled,
-  onDecide,
-  className,
-}: ToolApprovalCardProps) {
+export function ToolApprovalCard({ call, disabled, onDecide, className }: ToolApprovalCardProps) {
   const details = parseToolApprovalDetails(call.name, call.input);
   const title = getToolApprovalTitle(call.name, details);
   const description = getToolApprovalDescription(details);

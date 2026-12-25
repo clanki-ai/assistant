@@ -6,7 +6,7 @@ import {
   CollectionStatusPage,
   allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
-import Page from "#/components/Page.tsx";
+import { Page } from "#/components/Page.tsx";
 import {
   entitiesCollection,
   getRowsCollection,

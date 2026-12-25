@@ -11,7 +11,7 @@ import { withoutQueries } from "#/lib/sentry/addresses.ts";
 import { getSentryClientOptions } from "#/lib/sentry/config.ts";
 import { registerReportIssueHooks } from "#/lib/sentry/report-issue.ts";
 
-export default function SentryClient() {
+export function SentryClient() {
   const router = useRouter();
   const initialized = useRef(false);
 
