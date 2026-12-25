@@ -2,6 +2,7 @@ import { captureException } from "@sentry/node";
 
 import { removeStatementValues } from "#/db/errors.ts";
 import { isAppError } from "#/lib/errors.ts";
+import { log } from "#/lib/log.ts";
 
 export function captureUnexpectedError(error: unknown, context?: Record<string, unknown>): void {
   if (isAppError(error)) {
@@ -10,9 +11,9 @@ export function captureUnexpectedError(error: unknown, context?: Record<string, 
 
   removeStatementValues([error, context]);
   if (context) {
-    console.error(error, context);
+    log.error(error, context);
   } else {
-    console.error(error);
+    log.error(error);
   }
 
   captureException(error, context ? { extra: context } : undefined);

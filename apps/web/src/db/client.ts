@@ -13,6 +13,8 @@ import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { z } from "zod";
 
+import { log } from "#/lib/log.ts";
+
 import { ensurePrivateDatabaseFile } from "./private-file.ts";
 import * as schema from "./schema.ts";
 
@@ -166,7 +168,7 @@ async function eraseRemovedAccounts(client: Client): Promise<void> {
       await client.execute(`PRAGMA user_version = ${ERASED_VERSION}`);
     }
   } catch (error) {
-    console.warn(
+    log.warn(
       "Could not erase what is left of the removed accounts from the database. The next start tries again.",
       error,
     );

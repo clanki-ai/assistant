@@ -1,5 +1,7 @@
 import type { App } from "electron";
 
+import { log } from "./log.ts";
+
 /**
  * Keeps a copy that a script started off the screen, and ends it when that script is gone, even
  * killed: nobody would notice an invisible app that keeps running. Call it before anything can fail.
@@ -11,7 +13,7 @@ export function stayHidden(app: App): void {
 
   // Otherwise Electron shows a dialog.
   const exit = (error: unknown) => {
-    console.error(error);
+    log.error(error);
     app.exit(1);
   };
   process.on("uncaughtException", exit);

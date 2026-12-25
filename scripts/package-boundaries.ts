@@ -36,6 +36,7 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/chats/turn-events.ts", "contracts"],
   ["lib/chats/types.ts", "contracts"],
   ["lib/errors.ts", "contracts"],
+  ["lib/log.ts", "contracts"],
   ["lib/integrations/mail/provider.ts", "contracts"],
   ["lib/integrations/mail/types.ts", "contracts"],
   ["lib/integrations/types.ts", "contracts"],

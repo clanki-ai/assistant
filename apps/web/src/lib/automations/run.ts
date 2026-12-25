@@ -13,6 +13,7 @@ import {
   persistAutomationRunStepResults,
 } from "./runs.ts";
 import type { AutomationStep } from "./types.ts";
+import { log } from "#/lib/log.ts";
 
 function toStepError(step: AutomationStep, error: unknown): Error {
   const message = error instanceof Error ? error.message : "Automation step failed";
@@ -38,7 +39,7 @@ export async function executeAutomationRun(
   const automation = await getAutomationByIdForExecution(job.automationId);
   if (!run || !automation) {
     // Deleting an automation deletes its runs, so there is nothing left to do.
-    console.info("Skipping run of a deleted automation", job);
+    log.info("Skipping run of a deleted automation", job);
     return;
   }
 
