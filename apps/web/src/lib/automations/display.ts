@@ -131,15 +131,6 @@ export function getStepFieldMappingGroups(step: AutomationStep): StepFieldMappin
   }
 }
 
-function formatValueMap(values: Record<string, string | boolean | number | null>): string {
-  const entries = Object.entries(values);
-  if (entries.length === 0) {
-    return "—";
-  }
-
-  return entries.map(([field, value]) => `${field} = ${JSON.stringify(value)}`).join(", ");
-}
-
 export function formatStepTypeLabel(step: AutomationStep): string {
   return STEP_TYPE_LABELS[step.type];
 }
@@ -162,52 +153,6 @@ export function formatAgentContextSummary(
       return `${item.label ?? `${item.entity}#${item.rowId}`}${fields}`;
     })
     .join("; ");
-}
-
-export function formatStepSummary(step: AutomationStep): string {
-  switch (step.type) {
-    case "run_agent":
-      return formatStepTypeLabel(step);
-    case "insert_row":
-    case "update_row":
-    case "upsert_row":
-      return `${formatStepTypeLabel(step)} → ${step.entity}`;
-    case "webhook":
-      return `${formatStepTypeLabel(step)} (${step.method})`;
-    default: {
-      const unreachable: never = step;
-      return unreachable;
-    }
-  }
-}
-
-export function formatStepDetailLines(step: AutomationStep): string[] {
-  switch (step.type) {
-    case "run_agent":
-      return step.tools && step.tools.length > 0
-        ? [`Tools: ${step.tools.join(", ")}`]
-        : step.outputSchema
-          ? [`Output: ${Object.keys(step.outputSchema).join(", ")}`]
-          : [];
-    case "insert_row":
-      return [`Values: ${formatValueMap(step.values)}`];
-    case "update_row":
-      return [
-        `Row id: ${typeof step.rowId === "number" ? step.rowId : step.rowId}`,
-        `Values: ${formatValueMap(step.values)}`,
-      ];
-    case "upsert_row":
-      return [
-        `Match on: ${formatValueMap(step.matchOn)}`,
-        `Values: ${formatValueMap(step.values)}`,
-      ];
-    case "webhook":
-      return [`URL: ${step.url}`];
-    default: {
-      const unreachable: never = step;
-      return unreachable;
-    }
-  }
 }
 
 export function formatRunStatusLabel(status: AutomationRunStatus): string {

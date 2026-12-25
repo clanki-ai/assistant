@@ -6,21 +6,17 @@ export const THEME_HINT_COOKIE = "ontology_theme";
 export const themeModeSchema = z.enum(["light", "dark", "auto"]);
 export type ThemeMode = z.infer<typeof themeModeSchema>;
 
-const authHintUserSchema = z.object({
-  name: z.string(),
-  email: z.string(),
-  image: z.string().optional(),
-});
+export type AuthHintUser = {
+  name: string;
+  email: string;
+  image?: string | undefined;
+};
 
-export const authHintSchema = z.object({
-  v: z.literal(1),
-  signedIn: z.literal(true),
-  user: authHintUserSchema,
-});
-
-export type AuthHint = z.infer<typeof authHintSchema>;
-
-export type AuthHintUser = z.infer<typeof authHintUserSchema>;
+type AuthHint = {
+  v: 1;
+  signedIn: true;
+  user: AuthHintUser;
+};
 
 export function parseThemeHint(value: string | undefined | null): ThemeMode | null {
   if (!value) {
@@ -29,19 +25,6 @@ export function parseThemeHint(value: string | undefined | null): ThemeMode | nu
 
   const parsed = themeModeSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
-}
-
-export function parseAuthHint(value: string | undefined | null): AuthHint | null {
-  if (!value) {
-    return null;
-  }
-
-  try {
-    const parsed = authHintSchema.safeParse(JSON.parse(value));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
 }
 
 export function serializeAuthHint(user: AuthHintUser): string {
