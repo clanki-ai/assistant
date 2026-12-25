@@ -16,3 +16,6 @@ allowBuilds:
   esbuild: true
   lightningcss: true
   protobufjs: false
+
+# Installs first when dependencies are missing or changed, such as after a rebase.
+verifyDepsBeforeRun: install
