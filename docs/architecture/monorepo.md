@@ -32,6 +32,8 @@ packages/
   providers/      AI vendors: sign-in, models and agent sessions
 ```
 
+The product is called Clanki. The word "ontology", its old name, is only for the data model: this package, and the `ontology_` tables, whose prefix also keeps their names apart from those of entities.
+
 Packages are named `@clanki/*`. They export TypeScript source and have no build step of their own.
 
 ### Who may import whom
