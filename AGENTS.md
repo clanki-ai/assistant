@@ -87,6 +87,29 @@ pnpm dlx agent-browser --cdp 9333 snapshot -i
 Its server logs to `$CLANKI_HOME/logs`, or to the terminal with `dev`. Without a screen, as in CI,
 put `xvfb-run -a` in front.
 
+### Screenshots in the pull request
+
+A pull request that changes what the user sees shows it before and after in its description, at the
+same size and in the same state, and in light and dark when the theme matters. A new screen has only
+an "after". Use the test account and made-up data, never real personal data.
+
+Take "after" from your branch and "before" from a second worktree of `origin/main`, each with its own
+`DATA_DIR` or `CLANKI_HOME`, with `agent-browser` as above:
+
+```bash
+git worktree add --detach "$tmp/main" origin/main   # then `pnpm install` and `pnpm dev` in it
+ab set viewport 1280 800 && ab set media light && ab screenshot "$tmp/after.png"
+```
+
+Then publish them from your branch and paste the table it prints into the description:
+
+```bash
+pnpm --silent pr-screenshots --before "Login, light=$tmp/before.png" --after "Login, light=$tmp/after.png"
+```
+
+Repeat both options for more rows. The images go to the `pr-screenshots` branch, which is never
+merged or deleted.
+
 ## Architecture
 
 Read the [monorepo plan](docs/architecture/monorepo.md) before moving code or adding a package.
