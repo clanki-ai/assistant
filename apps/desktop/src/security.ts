@@ -119,3 +119,11 @@ export function secureNavigation(
     });
   });
 }
+
+/**
+ * Ends all requests of the window. Once the server has stopped, another program can take its port
+ * and would receive the session with every request.
+ */
+export function cutOff(session: Session): void {
+  session.webRequest.onBeforeRequest((_request, callback) => callback({ cancel: true }));
+}

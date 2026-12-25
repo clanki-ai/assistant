@@ -1,9 +1,32 @@
-import { isWebhookPath } from "#/lib/auth-policy.ts";
+import type { AppConfig } from "#/config/index.ts";
+import { isApiPath, isWebhookPath } from "#/lib/auth-policy.ts";
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Carries the socket address to Better Auth's rate limiter. Always set or removed by the server. */
 export const CLIENT_IP_HEADER = "x-clanki-client-ip";
+
+/**
+ * Leads `localhost` to the address of this server, without a session or a cookie. A browser that uses
+ * that name can reach another program on `[::1]` the next time, and would send it the cookie.
+ */
+export function redirectFromLocalhost(
+  request: Request,
+  { auth, port }: Pick<AppConfig, "auth" | "port">,
+): Response | null {
+  const url = new URL(request.url);
+  if (url.hostname !== "localhost" || Number(url.port || 80) !== port) {
+    return null;
+  }
+  const { origin } = new URL(auth.baseUrl);
+  if (!READ_ONLY_METHODS.has(request.method) || isApiPath(url.pathname)) {
+    return new Response(`Use ${origin} instead of localhost.`, { status: 421 });
+  }
+  return new Response(null, {
+    status: 307,
+    headers: { location: `${origin}${url.pathname}${url.search}` },
+  });
+}
 
 /**
  * Refuses requests that another website could have caused:

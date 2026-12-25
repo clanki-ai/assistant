@@ -2,6 +2,8 @@
 const WEBHOOK_API_PATHS = new Set(["/api/integrations/gmail/push"]);
 /** What the login page shows depends on this. It only tells whether an account and Google exist. */
 const SIGN_IN_OPTIONS_API_PATH = "/api/sign-in-options";
+/** Opens, shows and ends sessions, so it checks them itself. */
+const SESSION_API_PATH = "/api/session";
 /** Handled entirely by Better Auth, which checks sessions itself. */
 const AUTH_API_PREFIX = "/api/auth/";
 
@@ -45,6 +47,7 @@ export function isProtectedApiPath(pathname: string): boolean {
   const isPublic =
     isWebhookPath(pathname) ||
     path === SIGN_IN_OPTIONS_API_PATH ||
+    path === SESSION_API_PATH ||
     path?.startsWith(AUTH_API_PREFIX) === true;
   return isApiPath(pathname) && !isPublic;
 }

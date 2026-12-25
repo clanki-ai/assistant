@@ -1,0 +1,43 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { getConfig, getLocalSecret } from "#/config/index.ts";
+import { getDb } from "#/db/index.ts";
+import { apiError, apiSuccess, runApiHandler } from "#/lib/api/response.ts";
+import { getSessionFromRequest } from "#/lib/auth-session.ts";
+import { formatSessionCookie } from "#/lib/auth/cookie.ts";
+import { exchangeForSession } from "#/lib/auth/exchange.ts";
+import { createFailureLimiter } from "#/lib/auth/limiter.ts";
+import { deleteSession } from "#/lib/auth/sessions.ts";
+
+const limiter = createFailureLimiter();
+
+/** Works without a session, because it opens one. See `auth-policy.ts`. */
+export const Route = createFileRoute("/api/session")({
+  server: {
+    handlers: {
+      GET: ({ request }) =>
+        runApiHandler(async () => {
+          const session = await getSessionFromRequest(request);
+          return session
+            ? apiSuccess({ kind: session.kind, createdAt: session.createdAt })
+            : apiError("unauthorized", "This browser has no access yet", 401);
+        }),
+      POST: ({ request }) =>
+        runApiHandler(async () => {
+          const { auth } = getConfig();
+          const options = { db: getDb(), auth, getLocalSecret, limiter };
+          const cookie = await exchangeForSession(request, options);
+          return new Response(null, { status: 204, headers: { "set-cookie": cookie } });
+        }),
+      DELETE: ({ request }) =>
+        runApiHandler(async () => {
+          const session = await getSessionFromRequest(request);
+          if (session) {
+            await deleteSession(getDb(), session.id);
+          }
+          const cookie = formatSessionCookie(request, getConfig().auth.trustedOrigins, null);
+          return new Response(null, { status: 204, headers: { "set-cookie": cookie } });
+        }),
+    },
+  },
+});

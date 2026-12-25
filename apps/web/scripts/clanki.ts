@@ -1,0 +1,47 @@
+import { existsSync } from "node:fs";
+
+import { loadCheckoutHome } from "@clanki/home";
+
+import { getConfig } from "../src/config/index.ts";
+import { connectDatabase } from "../src/db/client.ts";
+import { isDataDirectoryInUse } from "../src/db/lock.ts";
+import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
+import { createOneTimeLink } from "../src/lib/auth/links.ts";
+
+/**
+ * `clanki.ts link` prints a link that opens the running Clanki in a browser. It puts the link in the
+ * database itself, which takes the same right as reading the local secret. Sending that secret to
+ * the server's port could give it to another program that listens there.
+ */
+async function main() {
+  if (process.argv.at(2) !== "link" || process.argv.length !== 3) {
+    throw new Error("Usage: pnpm clanki link");
+  }
+  if (existsSync(".env")) {
+    process.loadEnvFile(".env");
+  }
+  loadCheckoutHome();
+
+  const { dataDir, databaseFile } = getConfig();
+  const address = readServerAddress(dataDir);
+  if (!address || !existsSync(databaseFile)) {
+    throw new Error(`No Clanki has run with the data in ${dataDir}. Start it first.`);
+  }
+  // Another program may listen on the address meanwhile, and could use the link once Clanki is back.
+  if (!(await isDataDirectoryInUse(dataDir))) {
+    throw new Error(`Clanki is not running with the data in ${dataDir}. Start it first.`);
+  }
+  const db = await connectDatabase(databaseFile);
+  try {
+    const link = await createOneTimeLink(db, address);
+    // Only the link when another program reads it.
+    process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link}\n`);
+  } finally {
+    db.$client.close();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as ApiSignInOptionsRouteImport } from './routes/api/sign-in-options'
+import { Route as ApiSessionsRouteImport } from './routes/api/sessions'
+import { Route as ApiSessionRouteImport } from './routes/api/session'
 import { Route as ApiLinksRouteImport } from './routes/api/links'
 import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
@@ -53,6 +56,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -65,6 +73,16 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
 const ApiSignInOptionsRoute = ApiSignInOptionsRouteImport.update({
   id: '/api/sign-in-options',
   path: '/api/sign-in-options',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSessionsRoute = ApiSessionsRouteImport.update({
+  id: '/api/sessions',
+  path: '/api/sessions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSessionRoute = ApiSessionRouteImport.update({
+  id: '/api/session',
+  path: '/api/session',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLinksRoute = ApiLinksRouteImport.update({
@@ -256,6 +274,7 @@ const ApiChatsChatIdImagesImageIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/connect': typeof ConnectRoute
   '/login': typeof LoginRoute
   '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
   '/api/automations': typeof ApiAutomationsRouteWithChildren
@@ -263,6 +282,8 @@ export interface FileRoutesByFullPath {
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/integrations': typeof ApiIntegrationsRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/api/session': typeof ApiSessionRoute
+  '/api/sessions': typeof ApiSessionsRoute
   '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -294,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRoutesByTo {
+  '/connect': typeof ConnectRoute
   '/login': typeof LoginRoute
   '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
   '/api/automations': typeof ApiAutomationsRouteWithChildren
@@ -301,6 +323,8 @@ export interface FileRoutesByTo {
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/integrations': typeof ApiIntegrationsRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/api/session': typeof ApiSessionRoute
+  '/api/sessions': typeof ApiSessionsRoute
   '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/': typeof AuthenticatedIndexRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
@@ -335,6 +359,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/connect': typeof ConnectRoute
   '/login': typeof LoginRoute
   '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
   '/api/automations': typeof ApiAutomationsRouteWithChildren
@@ -342,6 +367,8 @@ export interface FileRoutesById {
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/integrations': typeof ApiIntegrationsRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/api/session': typeof ApiSessionRoute
+  '/api/sessions': typeof ApiSessionsRoute
   '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
@@ -377,6 +404,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/connect'
     | '/login'
     | '/api/ai-provider'
     | '/api/automations'
@@ -384,6 +412,8 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/integrations'
     | '/api/links'
+    | '/api/session'
+    | '/api/sessions'
     | '/api/sign-in-options'
     | '/chats/$chatId'
     | '/api/auth/$'
@@ -415,6 +445,7 @@ export interface FileRouteTypes {
     | '/api/entities/$entity/rows/$rowId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/connect'
     | '/login'
     | '/api/ai-provider'
     | '/api/automations'
@@ -422,6 +453,8 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/integrations'
     | '/api/links'
+    | '/api/session'
+    | '/api/sessions'
     | '/api/sign-in-options'
     | '/'
     | '/chats/$chatId'
@@ -455,6 +488,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/connect'
     | '/login'
     | '/api/ai-provider'
     | '/api/automations'
@@ -462,6 +496,8 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/integrations'
     | '/api/links'
+    | '/api/session'
+    | '/api/sessions'
     | '/api/sign-in-options'
     | '/_authenticated/'
     | '/_authenticated/chats/$chatId'
@@ -496,6 +532,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  ConnectRoute: typeof ConnectRoute
   LoginRoute: typeof LoginRoute
   ApiAiProviderRoute: typeof ApiAiProviderRouteWithChildren
   ApiAutomationsRoute: typeof ApiAutomationsRouteWithChildren
@@ -503,6 +540,8 @@ export interface RootRouteChildren {
   ApiEntitiesRoute: typeof ApiEntitiesRouteWithChildren
   ApiIntegrationsRoute: typeof ApiIntegrationsRouteWithChildren
   ApiLinksRoute: typeof ApiLinksRoute
+  ApiSessionRoute: typeof ApiSessionRoute
+  ApiSessionsRoute: typeof ApiSessionsRoute
   ApiSignInOptionsRoute: typeof ApiSignInOptionsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
@@ -514,6 +553,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -535,6 +581,20 @@ declare module '@tanstack/react-router' {
       path: '/api/sign-in-options'
       fullPath: '/api/sign-in-options'
       preLoaderRoute: typeof ApiSignInOptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sessions': {
+      id: '/api/sessions'
+      path: '/api/sessions'
+      fullPath: '/api/sessions'
+      preLoaderRoute: typeof ApiSessionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/session': {
+      id: '/api/session'
+      path: '/api/session'
+      fullPath: '/api/session'
+      preLoaderRoute: typeof ApiSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/links': {
@@ -935,6 +995,7 @@ const ApiIntegrationsRouteWithChildren = ApiIntegrationsRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  ConnectRoute: ConnectRoute,
   LoginRoute: LoginRoute,
   ApiAiProviderRoute: ApiAiProviderRouteWithChildren,
   ApiAutomationsRoute: ApiAutomationsRouteWithChildren,
@@ -942,6 +1003,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEntitiesRoute: ApiEntitiesRouteWithChildren,
   ApiIntegrationsRoute: ApiIntegrationsRouteWithChildren,
   ApiLinksRoute: ApiLinksRoute,
+  ApiSessionRoute: ApiSessionRoute,
+  ApiSessionsRoute: ApiSessionsRoute,
   ApiSignInOptionsRoute: ApiSignInOptionsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }

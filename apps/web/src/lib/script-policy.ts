@@ -11,13 +11,15 @@ export function setScriptNonce(request: Request): string {
 
 /**
  * Lets only the scripts of this page run, not one that untrusted text brings into it. An image from
- * elsewhere could send out data in its address.
+ * elsewhere could send out data in its address. No other page may show this one in a frame, where it
+ * could steer what the user clicks. Without a nonce, only that last rule applies.
  */
-export function withScriptPolicy(response: Response, nonce: string): Response {
+export function withPagePolicy(response: Response, nonce: string | null): Response {
   if (!response.headers.get("content-type")?.startsWith("text/html")) {
     return response;
   }
   const policy = [
+    "frame-ancestors 'none'",
     `script-src 'self' 'nonce-${nonce}'`,
     // Sentry compresses its recordings in one.
     "worker-src 'self' blob:",
@@ -26,7 +28,10 @@ export function withScriptPolicy(response: Response, nonce: string): Response {
     "base-uri 'none'",
   ];
   const headers = new Headers(response.headers);
-  headers.set("Content-Security-Policy", policy.join("; "));
+  headers.set("X-Frame-Options", "DENY");
+  if (nonce !== null) {
+    headers.set("Content-Security-Policy", policy.join("; "));
+  }
   const { status, statusText } = response;
   return new Response(response.body, { status, statusText, headers });
 }

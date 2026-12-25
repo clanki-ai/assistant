@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { Server } from "node:http";
 import { join } from "node:path";
 
 import {
@@ -20,6 +21,7 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { loadCheckoutHome } from "@clanki/home";
 
 import { parseConfig } from "./src/config/index.ts";
+import { claimLoopback } from "./src/lib/http-server.ts";
 import type * as ServerEntryModule from "./src/server.ts";
 
 type ServerEntry = typeof ServerEntryModule;
@@ -62,14 +64,22 @@ function startServerRuntime(): Plugin {
     name: "clanki:start-server-runtime",
     apply: "serve",
     configureServer(server) {
-      server.httpServer?.once("listening", () => {
+      const { httpServer } = server;
+      httpServer?.once("listening", () => {
         const { ssr } = server.environments;
         if (!isRunnableDevEnvironment(ssr)) {
           return;
         }
         ssr.runner
           .import<ServerEntry>("/src/server.ts")
-          .then((entry) => entry.startRuntime())
+          .then(async (entry) => {
+            // It is never HTTP/2, which needs a certificate in this file.
+            if (httpServer instanceof Server) {
+              await claimLoopback(httpServer, { host, port });
+            }
+            await entry.startRuntime();
+            await entry.printWayIn();
+          })
           .catch((error: unknown) => {
             server.config.logger.error(String(error));
             process.exit(1);
@@ -95,7 +105,9 @@ const config = defineConfig({
     sourcemap: uploadSourcemaps ? "hidden" : false,
   },
   plugins: lazyPlugins(() => [
-    devtools(),
+    // Its copy of the log between server and browser goes to `localhost`, where another program can
+    // listen, and to anyone who asks the server for it.
+    devtools({ consolePiping: { enabled: false } }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),

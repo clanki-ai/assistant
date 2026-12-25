@@ -7,7 +7,14 @@ import { parseEnvironment } from "./environment.ts";
 import { stayHidden } from "./hidden.ts";
 import { getMenuTemplate } from "./menu.ts";
 import { loadOrPickPort } from "./port.ts";
-import { blockNameLookups, secureNavigation, secureSession, webPreferences } from "./security.ts";
+import {
+  blockNameLookups,
+  cutOff,
+  secureNavigation,
+  secureSession,
+  webPreferences,
+} from "./security.ts";
+import { keepAccess } from "./access.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
 
 // Before anything can fail, also reading the environment.
@@ -21,6 +28,7 @@ let window: BrowserWindow | undefined;
 let server: Server | undefined;
 let origin: string | undefined;
 let quitting = false;
+let failing = false;
 
 function openWindow(): void {
   if (!origin) {
@@ -54,7 +62,13 @@ function openWindow(): void {
   window.once("closed", () => {
     window = undefined;
   });
-  window.loadURL(origin).catch((error: unknown) => console.error(error));
+  showStartPage();
+}
+
+function showStartPage(): void {
+  if (origin) {
+    window?.loadURL(origin).catch((error: unknown) => console.error(error));
+  }
 }
 
 function openExternal(url: string): void {
@@ -67,6 +81,10 @@ function openExternal(url: string): void {
 
 /** Says what went wrong and where to read more, then quits. */
 async function fail(message: string, reason: string): Promise<void> {
+  if (failing || quitting) {
+    return;
+  }
+  failing = true;
   const detail = `${reason}\n\nLog: ${logFile}`;
   console.error(`${message}\n\n${detail}`);
 
@@ -81,9 +99,15 @@ async function fail(message: string, reason: string): Promise<void> {
       shell.showItemInFolder(logFile);
     }
   }
-  quitting = true;
-  await server?.stop();
+  await quitServer();
   app.exit(1);
+}
+
+/** Ends what the window and the app send first: once the server is gone, its port is anyone's. */
+async function quitServer(): Promise<void> {
+  quitting = true;
+  cutOff(session.defaultSession);
+  await server?.stop();
 }
 
 /** Returns the address to show. */
@@ -92,6 +116,7 @@ async function startOwnServer(): Promise<string> {
   const started = await startServer({ home, port, logFile });
   server = started;
   void started.exited.then(() => {
+    cutOff(session.defaultSession);
     if (!quitting) {
       void fail(
         "Clanki stopped unexpectedly",
@@ -107,6 +132,14 @@ async function start(): Promise<void> {
   try {
     origin = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
     await secureSession(session.defaultSession, origin);
+    await keepAccess({
+      session: session.defaultSession,
+      origin,
+      home,
+      isServerRunning: () => !quitting && (server?.isRunning() ?? devServerUrl !== null),
+      onRenewed: showStartPage,
+      onFailed: (reason) => void fail("Clanki could not open your data", reason),
+    });
   } catch (error) {
     await fail("Clanki could not start", error instanceof Error ? error.message : String(error));
     return;
@@ -141,9 +174,8 @@ if (app.requestSingleInstanceLock()) {
   });
   app.on("will-quit", (event) => {
     if (server && !quitting) {
-      quitting = true;
       event.preventDefault();
-      void server.stop().then(() => app.exit(0));
+      void quitServer().then(() => app.exit(0));
     }
   });
   // Not awaited: Electron gets ready only after this file has run.

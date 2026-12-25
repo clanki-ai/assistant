@@ -1,9 +1,9 @@
 import { join, resolve } from "node:path";
 
-import { getClankiHome } from "@clanki/home";
+import { getClankiHome, LOCAL_SECRET_FILE } from "@clanki/home";
 import { z } from "zod";
 
-import { loadOrCreateSecret } from "./secret.ts";
+import { loadOrCreateSecret, replaceSecret } from "./secret.ts";
 
 /** Unset and blank variables mean the same thing, so `FOO=` in `.env` is harmless. */
 const optionalText = z
@@ -12,14 +12,51 @@ const optionalText = z
   .transform((value) => (value === "" ? undefined : value))
   .optional();
 
-const httpUrl = z.url({ protocol: /^https?$/ });
+/** Whether a host name, as `URL` writes it, is `localhost` or ends with it. */
+function isLocalhost(hostname: string): boolean {
+  return /^(.+\.)?localhost\.?$/.test(hostname);
+}
+
+/**
+ * Not `http://localhost`: browsers try `[::1]` first for that name, where another program can listen
+ * and would then get the links and cookies meant for this server. With HTTPS, such as that of
+ * portless, the other program has no certificate for the name.
+ */
+const httpUrl = z.url({ protocol: /^https?$/ }).refine(
+  (url) => {
+    const parsed = URL.parse(url);
+    return parsed?.protocol !== "http:" || !isLocalhost(parsed.hostname);
+  },
+  { error: "Write 127.0.0.1 instead of localhost, which can lead to another program" },
+);
+
+/** The address in the one spelling that `URL` gives it, so that `0` is `0.0.0.0` and `::0` is `::`. */
+const listenHost = z.string().transform((value, context) => {
+  const url = URL.parse(`http://${value.includes(":") ? `[${value}]` : value}`);
+  if (!url || url.host === "" || url.href !== `http://${url.host}/`) {
+    context.addIssue({ code: "custom", message: "Not an address to listen on" });
+    return z.NEVER;
+  }
+  return isLocalhost(url.hostname) ? "127.0.0.1" : url.hostname.replaceAll(/[[\]]/g, "");
+});
+
+/** Whether a server on `host` listens on every address of this machine. */
+export function isEveryAddress(host: string): boolean {
+  return ["0.0.0.0", "::", "::ffff:0:0"].includes(host);
+}
+
+/** The address of a server that listens on `host`. */
+function getLocalOrigin(host: string, port: number): string {
+  const name = host.includes(":") ? `[${host}]` : host;
+  return new URL(`http://${isEveryAddress(host) ? "127.0.0.1" : name}:${port}`).origin;
+}
 
 function splitList(value: string | undefined): string[] {
   return (value ?? "").split(",").flatMap((entry) => entry.trim() || []);
 }
 
 const envSchema = z.object({
-  HOST: optionalText.pipe(z.string().default("127.0.0.1")),
+  HOST: optionalText.transform((value) => value ?? "127.0.0.1").pipe(listenHost),
   PORT: optionalText
     .transform((value) => (value === undefined ? 3000 : Number(value)))
     .pipe(z.number().int().min(1).max(65_535)),
@@ -77,7 +114,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   const values = parsed.data;
   const clankiHome = getClankiHome(env);
   const dataDir = values.DATA_DIR ? resolve(values.DATA_DIR) : join(clankiHome, "data");
-  const localOrigin = `http://localhost:${values.PORT}`;
+  const localOrigin = getLocalOrigin(values.HOST, values.PORT);
   const baseUrl = values.BETTER_AUTH_URL ?? values.PORTLESS_URL ?? localOrigin;
 
   return {
@@ -123,4 +160,14 @@ export function getConfig(): AppConfig {
 
 export function resolveAuthSecret(config: AppConfig): string {
   return config.auth.secret ?? loadOrCreateSecret(resolve(config.dataDir, "auth-secret"));
+}
+
+/** Opens a session for whoever can read the data folder. The desktop app uses it. */
+export function getLocalSecret(config: AppConfig = getConfig()): string {
+  return loadOrCreateSecret(resolve(config.dataDir, LOCAL_SECRET_FILE));
+}
+
+/** Makes the secret worthless to whoever has it. The desktop app reads the new one when it needs it. */
+export function replaceLocalSecret(config: AppConfig = getConfig()): void {
+  replaceSecret(resolve(config.dataDir, LOCAL_SECRET_FILE));
 }

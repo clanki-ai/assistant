@@ -50,6 +50,8 @@ async function startDevServer(): Promise<string> {
     stdio: "inherit",
   });
   children.push(server);
+  // Another program could take its port, and would then get the session of the window.
+  server.once("exit", stopChildren);
 
   const deadline = Date.now() + DEV_SERVER_TIMEOUT_MS;
   while (Date.now() < deadline && server.exitCode === null) {

@@ -35,7 +35,7 @@ Start a server with an empty database on a free port, create the only account in
 which also signs in, and look at a page:
 
 ```bash
-export CLANKI_HOME=$(mktemp -d) PORT=4310; url=http://localhost:$PORT
+export CLANKI_HOME=$(mktemp -d) PORT=4310; url=http://127.0.0.1:$PORT
 PORTLESS=0 pnpm dev & pid=$!
 curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused "$url/login"
 ab() { pnpm --silent dlx agent-browser --session "clanki-$PORT" "$@"; }

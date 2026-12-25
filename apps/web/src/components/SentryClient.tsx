@@ -31,6 +31,7 @@ export default function SentryClient() {
         tanstackRouterBrowserTracingIntegration(router),
         replayIntegration({
           networkDetailAllowUrls: [origin, /\/api\//],
+          networkDetailDenyUrls: [/\/api\/session/],
           networkCaptureBodies: true,
         }),
         feedbackIntegration({

@@ -38,7 +38,7 @@ vi.mock("@clanki/providers", async (importOriginal) => {
 vi.mock("#/lib/auth-session.ts", () => ({
   getSessionFromRequest: async () => {
     const id = signedInUser();
-    return id ? { user: { id } } : null;
+    return id ? { userId: id } : null;
   },
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");

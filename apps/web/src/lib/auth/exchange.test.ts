@@ -1,0 +1,188 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { oneTimeLinks, sessions } from "#/db/auth-schema.ts";
+import { createTestUser, openTestDatabase } from "#/test/database.ts";
+
+import { readSessionCookie } from "./cookie.ts";
+import { exchangeForSession } from "./exchange.ts";
+import { createFailureLimiter } from "./limiter.ts";
+import { createOneTimeLink } from "./links.ts";
+import { deleteAllSessions, findSession } from "./sessions.ts";
+
+const LOCAL = "http://127.0.0.1:3000";
+const PUBLIC = "https://clanki.example";
+const TUNNEL = "https://tunnel.example";
+const SECRET = "the-local-secret";
+const auth = { baseUrl: PUBLIC, trustedOrigins: [PUBLIC, LOCAL, TUNNEL], secret: undefined };
+
+let database: Awaited<ReturnType<typeof openTestDatabase>>;
+let limiter: ReturnType<typeof createFailureLimiter>;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  database = await openTestDatabase();
+  await createTestUser(database.db);
+  limiter = createFailureLimiter();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  database.dispose();
+});
+
+type Options = { origin?: string; headers?: Record<string, string> };
+
+function exchange(body: unknown, { origin = LOCAL, headers = {} }: Options = {}): Promise<string> {
+  const request = new Request(`${origin}/api/session`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+  return exchangeForSession(request, {
+    db: database.db,
+    auth,
+    getLocalSecret: () => SECRET,
+    limiter,
+  });
+}
+
+async function createLink(): Promise<string> {
+  return new URL(await createOneTimeLink(database.db, PUBLIC)).hash.slice(1);
+}
+
+/** The session that a later request with this cookie has. */
+function openSession(setCookie: string, origin = LOCAL) {
+  const cookie = setCookie.split(";")[0];
+  const request = new Request(origin, { headers: { cookie } });
+  return findSession(database.db, readSessionCookie(request, auth.trustedOrigins) ?? "");
+}
+
+const passDays = (days: number) => vi.setSystemTime(Date.now() + days * 24 * 60 * 60 * 1000);
+
+describe("one-time links", () => {
+  it("open one session, also when used several times at once", async () => {
+    const link = await createLink();
+    const results = await Promise.allSettled([1, 2, 3].map(() => exchange({ link })));
+
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    await expect(exchange({ link })).rejects.toMatchObject({ status: 401 });
+    expect(await database.db.$count(sessions)).toBe(1);
+  });
+
+  it("stop working after 10 minutes", async () => {
+    const link = await createLink();
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+
+    await expect(exchange({ link })).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("are not used up by a wrong guess", async () => {
+    const link = await createLink();
+    const wrong = `${link.slice(0, -1)}${link.endsWith("A") ? "B" : "A"}`;
+
+    await expect(exchange({ link: wrong })).rejects.toMatchObject({ status: 401 });
+    await expect(exchange({ link })).resolves.toContain("clanki_session");
+  });
+});
+
+describe("the local secret", () => {
+  it("opens a desktop session", async () => {
+    expect(await openSession(await exchange({ secret: SECRET }))).toMatchObject({
+      kind: "desktop",
+      userId: "user-1",
+    });
+    await expect(exchange({ secret: "wrong" })).rejects.toMatchObject({ status: 401 });
+  });
+
+  it.each<[string, Options]>([
+    ["a page of this app", { headers: { origin: LOCAL } }],
+    ["a browser", { headers: { "sec-fetch-site": "none" } }],
+    ["an address that was only added as trusted", { origin: TUNNEL }],
+  ])("is refused from %s", async (_name, options) => {
+    await expect(exchange({ secret: SECRET }, options)).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+it.each<[string, unknown, Options, number]>([
+  ["a form", { secret: SECRET }, { headers: { "content-type": "text/plain" } }, 415],
+  ["both credentials", { secret: SECRET, link: "a" }, {}, 400],
+  ["broken JSON", "{", {}, 400],
+  ["a large body", { link: "a".repeat(2_000) }, {}, 413],
+])("refuses %s", async (_name, body, options, status) => {
+  await expect(exchange(body, options)).rejects.toMatchObject({ status });
+});
+
+it("slows down after 10 failures in a minute, but never refuses what is correct", async () => {
+  const link = await createLink();
+  const attempts = await Promise.allSettled(
+    Array.from({ length: 12 }, () => exchange({ link: "x" })),
+  );
+  expect(attempts).toMatchObject(
+    [...Array<number>(10).fill(401), 429, 429].map((status) => ({ reason: { status } })),
+  );
+
+  await expect(exchange({ link })).resolves.toBeTruthy();
+  await expect(exchange({ secret: "x" })).rejects.toMatchObject({ status: 401 });
+  await expect(exchange({ link })).rejects.toMatchObject({ status: 429 });
+  vi.setSystemTime(Date.now() + 60_000);
+  await expect(exchange({ link })).rejects.toMatchObject({ status: 401 });
+});
+
+describe("sessions", () => {
+  it("last while they are used, and end after 30 days without", async () => {
+    const cookie = await exchange({ link: await createLink() });
+    passDays(29);
+    expect(await openSession(cookie)).not.toBeNull();
+    passDays(29);
+    expect(await openSession(cookie)).not.toBeNull();
+    passDays(30);
+    expect(await openSession(cookie)).toBeNull();
+  });
+
+  it("replace the one the browser had", async () => {
+    const first = await exchange({ link: await createLink() });
+    const headers = { cookie: first.split(";")[0] };
+    const second = await exchange({ link: await createLink() }, { headers });
+
+    expect(await openSession(first)).toBeNull();
+    expect(await openSession(second)).toMatchObject({ kind: "browser" });
+  });
+
+  it("can all be ended at once, with the links that were not used yet", async () => {
+    const cookies = [
+      await exchange({ secret: SECRET }),
+      await exchange({ link: await createLink() }),
+    ];
+    const link = await createLink();
+    await deleteAllSessions(database.db);
+
+    expect(await Promise.all(cookies.map((cookie) => openSession(cookie)))).toEqual([null, null]);
+    await expect(exchange({ link })).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("get a cookie that scripts and other sites cannot use", async () => {
+    const plain = await exchange({ link: await createLink() });
+    expect(plain).toMatch(/^clanki_session_3000=.+; Path=\/; .*HttpOnly; SameSite=Lax$/);
+
+    // Behind a proxy that ends HTTPS, the request itself says `http:`.
+    const secure = await exchange(
+      { link: await createLink() },
+      { origin: "http://clanki.example" },
+    );
+    expect(secure).toMatch(/^__Host-clanki_session=.+; Path=\/; .*HttpOnly; SameSite=Lax; Secure$/);
+    expect(await openSession(secure, PUBLIC)).not.toBeNull();
+  });
+
+  it("and links are stored without what opens them", async () => {
+    const link = await createLink();
+    const token = /=([^;]+)/.exec(await exchange({ link: await createLink() }))?.[1] ?? "";
+    const stored = JSON.stringify([
+      await database.db.select().from(oneTimeLinks),
+      await database.db.select().from(sessions),
+    ]);
+
+    for (const secret of [link, token].map((text) => text.split(".")[1])) {
+      expect(secret).toHaveLength(43);
+      expect(stored).not.toContain(secret);
+    }
+  });
+});

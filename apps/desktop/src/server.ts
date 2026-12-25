@@ -15,6 +15,7 @@ export type Server = {
   origin: string;
   /** Resolves when the process ends, whether or not that was asked for. */
   exited: Promise<void>;
+  isRunning: () => boolean;
   stop: () => Promise<void>;
 };
 
@@ -66,6 +67,7 @@ export async function startServer({ home, port, logFile }: ServerOptions): Promi
     child.once("exit", () => resolve());
     child.once("error", () => resolve());
   });
+  const isRunning = () => child.exitCode === null && child.signalCode === null;
   const stop = () => stopServer(child, exited);
 
   try {
@@ -74,7 +76,7 @@ export async function startServer({ home, port, logFile }: ServerOptions): Promi
     await stop();
     throw error;
   }
-  return { origin: getOrigin(port), exited, stop };
+  return { origin: getOrigin(port), exited, isRunning, stop };
 }
 
 function waitUntilReady(child: ChildProcess, logFile: string): Promise<void> {

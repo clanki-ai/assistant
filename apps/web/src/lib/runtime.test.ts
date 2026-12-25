@@ -1,4 +1,7 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdtempSync,
@@ -14,6 +17,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { lockDataDirectory } from "#/db/lock.ts";
+import { createOneTimeLink, redeemLink } from "#/lib/auth/links.ts";
 
 const migrations = join(import.meta.dirname, "../../drizzle");
 let directory: string;
@@ -102,3 +106,42 @@ it("leaves the old database alone while another process uses the folder", async 
     release();
   }
 });
+
+it("starts while `clanki link` checks whether a server is running", async () => {
+  const check = spawn(process.execPath, [
+    "--eval",
+    `const { DatabaseSync } = require("node:sqlite");
+    new DatabaseSync(process.argv[1]).exec("BEGIN IMMEDIATE");
+    console.log("claimed");
+    setTimeout(() => process.exit(), 300);`,
+    join(directory, "data/server.lock"),
+  ]);
+  await once(check.stdout, "data");
+
+  const { listNotes } = await start("data");
+  expect(await listNotes()).toEqual([{ text: "first" }]);
+});
+
+it("makes links worthless that were created before it started", async () => {
+  const address = "http://127.0.0.1:3000";
+  await start("data");
+  const { getDb } = await import("#/db/index.ts");
+  const link = await createOneTimeLink(getDb(), address);
+  await stop?.();
+
+  await start("data");
+  const { getDb: getDbAgain } = await import("#/db/index.ts");
+  const redeem = async (url: string) => redeemLink(getDbAgain(), new URL(url).hash.slice(1));
+  expect(await redeem(link)).toBe(false);
+  expect(await redeem(await createOneTimeLink(getDbAgain(), address))).toBe(true);
+});
+
+it.each([0o770, 0o702])(
+  "refuses a data folder that others can change, with mode %o",
+  async (mode) => {
+    chmodSync(join(directory, "data"), mode);
+
+    await expect(start("data")).rejects.toThrow(/chmod go-w.*DATA_DIR/);
+    expect(listDatabases()).toContain("ontology.db");
+  },
+);

@@ -16,7 +16,7 @@ vi.mock("@clanki/providers", async (importOriginal) => ({
   createProvider: (name: ProviderName) => providers(name),
 }));
 vi.mock("#/lib/auth-session.ts", () => ({
-  getSessionFromRequest: async () => ({ user: { id: "user-1" } }),
+  getSessionFromRequest: async () => ({ userId: "user-1" }),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 

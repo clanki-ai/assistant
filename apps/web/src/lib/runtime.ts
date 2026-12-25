@@ -1,12 +1,15 @@
 import { join } from "node:path";
 
-import { getConfig } from "#/config/index.ts";
+import { getConfig, getLocalSecret } from "#/config/index.ts";
 import { carryOverDatabase } from "#/db/carry-over.ts";
 import { closeDatabase, initDatabase } from "#/db/index.ts";
 import { lockDataDirectory } from "#/db/lock.ts";
+import { ensurePrivateDirectory } from "#/db/private-file.ts";
 import { createJobRunner, handleJob, type JobRunner, type Schedule } from "#/jobs/index.ts";
 import { generateStructured } from "#/lib/ai/index.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
+import { saveServerAddress } from "#/lib/auth/address.ts";
+import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
 import { automationRunJob } from "#/lib/automations/job.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "#/lib/automations/run.ts";
@@ -51,14 +54,19 @@ async function start(migrationsFolder: string): Promise<void> {
   const config = getConfig();
   initServerSentry(config.sentry);
 
+  ensurePrivateDirectory(config.dataDir);
   holder.clankiDataLock ??= await lockDataDirectory(config.dataDir);
+  // Creates it, or refuses to start when others could have read it.
+  getLocalSecret(config);
   // The name from before the product was called Clanki.
   await carryOverDatabase(join(config.dataDir, "ontology.db"), config.databaseFile);
+  saveServerAddress(config);
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
 
   if (holder.clankiJobRunner) {
     await holder.clankiJobRunner.stop(0);
   } else {
+    await deleteUnusedLinks(db);
     await failInterruptedSyncRuns();
     await endInterruptedAnswers();
   }
