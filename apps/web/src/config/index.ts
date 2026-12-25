@@ -24,6 +24,7 @@ const envSchema = z.object({
     .transform((value) => (value === undefined ? 3000 : Number(value)))
     .pipe(z.number().int().min(1).max(65_535)),
   DATA_DIR: optionalText,
+  LOG_FILE: optionalText,
   TRUSTED_ORIGINS: optionalText.transform(splitList).pipe(z.array(httpUrl)),
   TRUST_PROXY: optionalText
     .transform((value) => (value === "loopback" ? value : splitList(value)))
@@ -50,6 +51,8 @@ export type AppConfig = {
   trustProxy: "loopback" | string[];
   dataDir: string;
   databaseFile: string;
+  /** Where the output of this server goes, if whoever started it said so. Error pages name it. */
+  logFile: string | undefined;
   auth: {
     baseUrl: string;
     /** Origins under which this server may be reached. Requests for or from others are refused. */
@@ -88,6 +91,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     trustProxy: values.TRUST_PROXY,
     dataDir,
     databaseFile: resolve(dataDir, "ontology.db"),
+    logFile: values.LOG_FILE,
     auth: {
       baseUrl,
       trustedOrigins: [

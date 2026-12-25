@@ -4,7 +4,7 @@ import { isServerOf } from "./worktree-server.ts";
 
 const WORKTREE = "/worktrees/fix";
 const ELECTRON = "node_modules/.pnpm/electron@45.8.2/node_modules/electron/dist";
-const MAC_APP = `${ELECTRON}/Background.app/Contents/MacOS/Electron`;
+const MAC_APP = `${ELECTRON}/Clanki.app/Contents/MacOS/Electron`;
 const isServer = (command: string, directory: string | null = "/tmp") =>
   isServerOf(WORKTREE, command, () => directory);
 

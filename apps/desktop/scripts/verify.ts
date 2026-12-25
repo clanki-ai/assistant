@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Page } from "playwright-core";
@@ -71,6 +73,8 @@ try {
   await page.getByRole("cell", { name: "Out for delivery" }).waitFor();
   screenshots.push(await screenshot("2-row"));
 
+  await checkName();
+  await checkErrorPage(origin);
   await checkLinks();
   await checkWebRtc();
   await checkNameLookups();
@@ -183,6 +187,50 @@ async function checkRestrictions(origin: string): Promise<void> {
   await page.waitForTimeout(500);
   assert.ok(await page.getByRole("cell", { name: "Out for delivery" }).isVisible());
   assert.equal(new URL(page.url()).origin, origin, "the page stays on the app's address");
+}
+
+/** What the system calls the app. It takes that from other places than the window's title. */
+async function checkName(): Promise<void> {
+  const { name, packaged, title } = await app.evaluate(({ app: electron, BrowserWindow }) => ({
+    name: electron.name,
+    packaged: electron.isPackaged,
+    title: BrowserWindow.getAllWindows()[0]?.getTitle(),
+  }));
+  assert.deepEqual({ name, packaged, title }, { name: "Clanki", packaged: false, title: "Clanki" });
+  if (process.platform === "darwin") {
+    const pid = `#${app.process().pid}`;
+    const info = execFileSync("/usr/bin/lsappinfo", ["info", "-only", "name", pid]);
+    assert.match(String(info), /"Clanki"/, "macOS calls the app Clanki");
+  }
+}
+
+/** Breaks the server for a moment. The page must say so in words, and recover. */
+async function checkErrorPage(origin: string): Promise<void> {
+  const back = page.url();
+  const logFile = join(home, "logs/desktop-server.log");
+  const database = new DatabaseSync(join(home, "data/ontology.db"));
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  database.exec("PRAGMA legacy_alter_table = ON; ALTER TABLE user RENAME TO user_away");
+  try {
+    const response = await page.goto(`${origin}/login`);
+    assert.equal(response?.status(), 500);
+    assert.match(response.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-/);
+    await page.getByRole("heading", { name: "Clanki could not start this page" }).waitFor();
+    const text = await page.locator("body").innerText();
+    assert.ok(text.includes(logFile), "the page says where the log is");
+    assert.doesNotMatch(text, /no such table|SQL|\bat /, "the page shows no internals");
+    assert.match(readFileSync(logFile, "utf8"), /no such table/, "the log has the reason");
+    await screenshot("3-error");
+  } finally {
+    database.exec("ALTER TABLE user_away RENAME TO user");
+    database.close();
+  }
+  await page.getByRole("link", { name: "Try again" }).click();
+  await page.getByLabel("Password").waitFor();
+  await page.context().addCookies(cookies);
+  await page.goto(back);
+  await page.getByRole("cell", { name: "Out for delivery" }).waitFor();
 }
 
 /** Links that would have reached the browser. */
