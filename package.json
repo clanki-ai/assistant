@@ -10,7 +10,7 @@
     "desktop:dev": "pnpm --filter @clanki/desktop dev",
     "check": "vp check && pnpm knip && pnpm test",
     "fix": "vp check --fix",
-    "knip": "knip",
+    "knip": "knip --no-config-hints && knip --production",
     "test": "vp test run",
     "smoke": "node scripts/smoke.ts",
     "generate-routes": "pnpm --filter @clanki/web generate-routes",

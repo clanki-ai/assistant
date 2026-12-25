@@ -24,6 +24,7 @@ Run these before every commit and push, and fix what fails:
 
 ```bash
 pnpm check   # vp check (format, lint, types), knip, test; `pnpm fix` corrects what it can
+             # knip runs twice: the second run ignores tests, so it finds code that only tests use
 pnpm smoke   # uses the app in headless Chrome: `pnpm dev`, then `pnpm build && pnpm start`
 ```
 
