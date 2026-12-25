@@ -1,5 +1,6 @@
 import { NonRetryableJobError, type JobContext } from "#/jobs/index.ts";
 import { AI_NOT_CONFIGURED } from "#/lib/ai/index.ts";
+import { AiPermanentError } from "#/lib/ai/providers/types.ts";
 import { isAppError } from "#/lib/errors.ts";
 
 import { executeAutomationStep } from "./executor.ts";
@@ -20,7 +21,8 @@ function toStepError(step: AutomationStep, error: unknown): Error {
   const prefix = `automation step "${step.key}" (${step.type}) failed`;
   const fullMessage = message.startsWith(prefix) ? message : `${prefix}: ${message}`;
 
-  return isAppError(error) && error.code === AI_NOT_CONFIGURED
+  return error instanceof AiPermanentError ||
+    (isAppError(error) && error.code === AI_NOT_CONFIGURED)
     ? new NonRetryableJobError(fullMessage, { cause: error })
     : new Error(fullMessage, { cause: error });
 }

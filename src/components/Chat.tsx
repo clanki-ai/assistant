@@ -3,7 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { type ChatClientState } from "@tanstack/ai-client";
 import type { ContentPart } from "@tanstack/ai/client";
 import { useChat } from "@tanstack/ai-react";
-import { ArrowDown, ArrowUp, ImagePlus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Square, Trash2, X } from "lucide-react";
 
 import AppHeader from "#/components/AppHeader.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
@@ -233,7 +233,7 @@ export default function Chat() {
   const pendingImagesRef = useRef(pendingImages);
   pendingImagesRef.current = pendingImages;
 
-  const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear } =
+  const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear, stop } =
     useChat(chatOptions);
 
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
@@ -539,9 +539,15 @@ export default function Chat() {
               disabled={isLoading}
               className="flex-1"
             />
-            <Button type="submit" size="icon" disabled={!canSend} aria-label="Send message">
-              <ArrowUp className="size-4" aria-hidden />
-            </Button>
+            {isLoading ? (
+              <Button type="button" size="icon" onClick={stop} aria-label="Stop" title="Stop">
+                <Square className="size-3.5 fill-current" aria-hidden />
+              </Button>
+            ) : (
+              <Button type="submit" size="icon" disabled={!canSend} aria-label="Send message">
+                <ArrowUp className="size-4" aria-hidden />
+              </Button>
+            )}
           </div>
         </div>
       </form>

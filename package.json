@@ -18,10 +18,14 @@
     "knip": "knip",
     "test": "vitest run",
     "generate-routes": "tsr generate",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "ai:sign-in": "node scripts/ai.ts sign-in",
+    "ai:sign-out": "node scripts/ai.ts sign-out",
+    "ai:status": "node scripts/ai.ts status"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@cursor/sdk": "1.7.0",
     "@fontsource-variable/nunito-sans": "^5.2.7",
     "@fontsource-variable/roboto": "^5.2.10",
     "@libsql/client": "^0.18.0",

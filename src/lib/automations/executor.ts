@@ -1,6 +1,7 @@
 import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
 
 import { createAutomationAdapter } from "#/lib/ai/index.ts";
+import { AiPermanentError } from "#/lib/ai/providers/types.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 
 import { buildAgentContextPrompt } from "./context.ts";
@@ -15,6 +16,7 @@ import { withRowWriteContextAsync } from "./write-context.ts";
 async function runStructuredAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
+  signal: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const outputSchema = step.outputSchema;
   if (!outputSchema) {
@@ -39,11 +41,15 @@ ${contextBlock}`
         messages: [{ role: "user", content: prompt }],
         systemPrompts: ["You extract structured data from trigger events."],
         logger: resolveDebugOption(undefined),
+        request: { signal },
       },
     });
 
     return parseAgentOutput(result.data, outputSchema);
   } catch (error) {
+    if (error instanceof AiPermanentError) {
+      throw error;
+    }
     throw new Error(`run_agent step "${step.key}" failed: ${formatUpstreamError(error)}`, {
       cause: error,
     });
@@ -53,6 +59,7 @@ ${contextBlock}`
 async function runAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
+  signal: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const hasTools = step.tools !== undefined && step.tools.length > 0;
   const hasOutputSchema = step.outputSchema !== undefined;
@@ -64,7 +71,7 @@ async function runAgent(
   }
 
   if (hasOutputSchema) {
-    return runStructuredAgent(step, context);
+    return runStructuredAgent(step, context, signal);
   }
 
   throw new Error(`run_agent step "${step.key}" requires outputSchema and/or tools`);
@@ -197,7 +204,7 @@ export async function executeAutomationStep(
 
   switch (step.type) {
     case "run_agent":
-      return runAgent(step, context);
+      return runAgent(step, context, options.signal);
     case "insert_row":
       return runInsertRow(step, context, options.userId, options.automationRunId);
     case "update_row":

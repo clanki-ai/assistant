@@ -78,8 +78,13 @@ Stop the server when you are done. Check changes to `bin/`, `src/server.ts` or t
 - `src/lib/automations/`: writing a row stores a run and its job in one batch. Each step's result is
   saved, so a resumed run skips finished steps.
 - `src/lib/ai/index.ts` returns the model adapters of the provider in `AI_PROVIDER`.
-- `src/config`, `src/db`, `src/jobs` and `src/lib/ai/index.ts` will become packages: keep TanStack
-  Start imports out of them.
+- `src/lib/ai/providers/` runs a vendor's agent on the user's own sign-in, as a plain model that has
+  only our tools: `chat()` runs those and asks for approval. After an SDK upgrade, `grok/grok.test.ts`
+  must still prove that. `grok/tool-guard.ts` ends a run that uses any other tool.
+- `src/lib/ai/tool-call-log.ts` records the calls of the model, because the browser posts the whole
+  chat history. Only recorded calls run, once and with the recorded arguments.
+- `src/config`, `src/db`, `src/jobs`, `src/lib/ai/index.ts` and `src/lib/ai/providers` will become
+  packages: keep TanStack Start imports out of them.
 
 ## Conventions
 

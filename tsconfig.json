@@ -9,8 +9,10 @@
       "#/*": ["./src/*"],
       "@/*": ["./src/*"]
     },
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "node"],
+    // Node runs scripts/ directly, and only strips types.
+    "erasableSyntaxOnly": true,
     "allowJs": true,
     "checkJs": true,
 

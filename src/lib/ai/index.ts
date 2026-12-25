@@ -1,24 +1,13 @@
-import type { AnyTextAdapter } from "@tanstack/ai";
-
 import { getConfig } from "#/config/index.ts";
+import { AI_PROVIDER_NAMES, createAiProvider } from "#/lib/ai/providers/index.ts";
+import type { AiProvider, AiTextAdapter } from "#/lib/ai/providers/types.ts";
 import { AppError } from "#/lib/errors.ts";
 
 export const AI_NOT_CONFIGURED = "ai_not_configured";
 
-/** Any TanStack AI text adapter, with the model it was created for. */
-export type AiTextAdapter = Omit<AnyTextAdapter, "model"> & { model: string };
-
-export type AiProvider = {
-  /** Used when the config names no model. */
-  defaultModels: { chat: string; automation: string };
-  createTextAdapter: (model: string) => AiTextAdapter;
-};
-
-/** Providers selectable with `AI_PROVIDER`, by name. */
-const AI_PROVIDERS = new Map<string, AiProvider>();
-
 function requireProvider(): AiProvider {
-  const { provider: name } = getConfig().ai;
+  const { ai, dataDir } = getConfig();
+  const name = ai.provider;
   if (!name) {
     throw new AppError(
       "No AI provider is configured. Set AI_PROVIDER to use chat and AI automation steps.",
@@ -27,10 +16,10 @@ function requireProvider(): AiProvider {
     );
   }
 
-  const provider = AI_PROVIDERS.get(name);
+  const provider = createAiProvider(name, { dataDirectory: dataDir });
   if (!provider) {
     throw new AppError(
-      `No AI provider is configured: AI_PROVIDER is set to "${name}", which this version does not support.`,
+      `No AI provider is configured: AI_PROVIDER is set to "${name}", which this version does not support. Choose from: ${AI_PROVIDER_NAMES.join(", ")}.`,
       AI_NOT_CONFIGURED,
       503,
     );

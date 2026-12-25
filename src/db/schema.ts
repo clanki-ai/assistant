@@ -2,7 +2,7 @@ export * from "./auth-schema.ts";
 export * from "#/jobs/schema.ts";
 
 import { sql } from "drizzle-orm";
-import { int, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, int, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { user } from "./auth-schema.ts";
 
@@ -143,4 +143,25 @@ export const automationRuns = sqliteTable(
   (table) => [
     uniqueIndex("automation_runs_automation_event_unique").on(table.automationId, table.eventId),
   ],
+);
+
+/** The tool calls the assistant made in chat. Each one may run once. */
+export const chatToolCalls = sqliteTable(
+  "chat_tool_calls",
+  {
+    id: text().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toolName: text("tool_name").notNull(),
+    arguments: text().notNull(),
+    status: text({ enum: ["issued", "running", "done", "denied"] })
+      .notNull()
+      .default("issued"),
+    result: text(),
+    createdAt: int("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("chat_tool_calls_created_at").on(table.createdAt)],
 );
