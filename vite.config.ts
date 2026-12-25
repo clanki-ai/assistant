@@ -50,6 +50,15 @@ export default defineConfig({
           vitest: true,
         },
       },
+      {
+        // Written by the shadcn CLI, which overwrites changes made here.
+        files: ["apps/web/src/components/ui/**", "apps/web/src/hooks/use-mobile.ts"],
+        rules: {
+          "eslint/no-shadow": "off",
+          "react/set-state-in-effect": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
     ],
     jsPlugins: [
       {

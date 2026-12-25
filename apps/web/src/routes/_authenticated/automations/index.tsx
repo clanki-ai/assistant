@@ -4,10 +4,10 @@ import { ArrowRight, Workflow } from "lucide-react";
 
 import {
   ClientCollectionRoute,
-  CollectionExploreStatus,
+  CollectionStatusPage,
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
+import Page from "#/components/Page.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
@@ -38,10 +38,7 @@ function AutomationsIndexRoute() {
   return (
     <ClientCollectionRoute
       fallback={
-        <CollectionExploreStatus
-          header={<AutomationsIndexHeader />}
-          message="Loading automations…"
-        />
+        <CollectionStatusPage header={<AutomationsIndexHeader />} message="Loading automations…" />
       }
     >
       <AutomationsIndexPage />
@@ -61,7 +58,7 @@ function AutomationsIndexPage() {
   }));
 
   return (
-    <ExploreShell>
+    <Page>
       <div className="space-y-5">
         <AutomationsIndexHeader />
 
@@ -124,7 +121,7 @@ function AutomationsIndexPage() {
           </ul>
         )}
       </div>
-    </ExploreShell>
+    </Page>
   );
 }
 

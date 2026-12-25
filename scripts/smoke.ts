@@ -170,8 +170,8 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
 
   await step("signing out closes the API", async () => {
     assert.equal((await api.get("/api/entities")).status(), 200);
-    await openMenu(page, /^Account menu/);
-    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL((url) => url.pathname === "/login");
     assert.equal((await api.get("/api/entities")).status(), 401);
   });

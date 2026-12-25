@@ -2,14 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type ChatClientState } from "@tanstack/ai-client";
 import type { ContentPart } from "@tanstack/ai/client";
-import { useChat } from "@tanstack/ai-react";
-import { ArrowDown, ArrowUp, ImagePlus, Square, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Square, X } from "lucide-react";
 
-import AppHeader from "#/components/AppHeader.tsx";
+import { getChatTitle, useChatSession } from "#/components/ChatSession.tsx";
 import MarkdownContent from "#/components/MarkdownContent.tsx";
+import { PageBar } from "#/components/Page.tsx";
 import ReasoningPanel from "#/components/ReasoningPanel.tsx";
 import ToolApprovalCard from "#/components/tool-approval/ToolApprovalCard.tsx";
-import { chatOptions, type ChatMessage } from "#/lib/ai/chat-options.ts";
+import type { ChatMessage } from "#/lib/ai/chat-options.ts";
 import {
   getAssistantActivityPhase,
   getAssistantActivitySnapshot,
@@ -233,8 +233,8 @@ export default function Chat() {
   const pendingImagesRef = useRef(pendingImages);
   pendingImagesRef.current = pendingImages;
 
-  const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, clear, stop } =
-    useChat(chatOptions);
+  const { messages, sendMessage, isLoading, status, error, addToolApprovalResponse, stop } =
+    useChatSession();
 
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isLoading;
 
@@ -372,8 +372,10 @@ export default function Chat() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-background">
-      <AppHeader />
+    <div className="flex h-dvh flex-col">
+      <PageBar>
+        <h1 className="m-0 truncate text-sm font-medium">{getChatTitle(messages) ?? "New chat"}</h1>
+      </PageBar>
 
       <div className="relative min-h-0 flex-1">
         <div ref={parentRef} className="h-full overflow-y-auto">
@@ -510,17 +512,6 @@ export default function Chat() {
                 void handleImageSelection(event);
               }}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={clear}
-              disabled={messages.length === 0 || isLoading}
-              aria-label="Clear conversation"
-              title="Clear conversation"
-            >
-              <Trash2 className="size-4" aria-hidden />
-            </Button>
             <Button
               type="button"
               variant="ghost"

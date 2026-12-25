@@ -3,7 +3,8 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { writeClientThemeHint } from "#/lib/hint-cookies.ts";
 import type { ThemeMode } from "#/lib/ui-hints.ts";
-import { Button } from "@/components/ui/button";
+import type { VariantProps } from "class-variance-authority";
+import { Button, type buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,7 +79,7 @@ export function useThemeMode() {
   return mode;
 }
 
-export function ThemeMenuItems({ mode }: { mode: ThemeMode }) {
+function ThemeMenuItems({ mode }: { mode: ThemeMode }) {
   return (
     <DropdownMenuRadioGroup value={mode} onValueChange={setThemeMode}>
       <DropdownMenuLabel>Theme</DropdownMenuLabel>
@@ -102,14 +103,18 @@ function themeModeLabel(mode: ThemeMode) {
   return mode === "auto" ? "System" : mode === "dark" ? "Dark" : "Light";
 }
 
-export default function ThemeToggle() {
+export default function ThemeToggle({
+  variant = "ghost",
+}: Pick<VariantProps<typeof buttonVariants>, "variant">) {
   const mode = useThemeMode();
   const label = `Theme: ${themeModeLabel(mode)}. Open theme menu.`;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button type="button" variant="ghost" size="sm" aria-label={label} title={label} />}
+        render={
+          <Button type="button" variant={variant} size="sm" aria-label={label} title={label} />
+        }
       >
         {themeModeLabel(mode)}
       </DropdownMenuTrigger>

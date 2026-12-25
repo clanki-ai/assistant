@@ -33,3 +33,7 @@ export function clearAuthHintCookie() {
     httpOnly: false,
   });
 }
+
+export function readServerSidebarOpen(): boolean {
+  return getCookie("sidebar_state") !== "false";
+}

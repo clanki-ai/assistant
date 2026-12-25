@@ -31,7 +31,6 @@ describe("document-request", () => {
     expect(isProtectedAppPath("/")).toBe(true);
     expect(isProtectedAppPath("/entities")).toBe(true);
     expect(isProtectedAppPath("/entities/person")).toBe(true);
-    expect(isProtectedAppPath("/integrations")).toBe(true);
     expect(isLoginPath("/login")).toBe(true);
     expect(isProtectedAppPath("/login")).toBe(false);
     expect(isProtectedAppPath("/api/entities")).toBe(false);

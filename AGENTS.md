@@ -102,6 +102,8 @@ The app is one package, `apps/web` (`@clanki/web`), which will be split into `ap
 `packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` and
 `.data` are found there. Paths below are inside `apps/web`.
 
+- `src/routes/_authenticated.tsx` is the app shell: `AppSidebar` next to the page. Settings are a
+  dialog over any page (`?settings=<section>`); add a section to `src/components/settings/sections.ts`.
 - `src/server.ts` handles requests. `src/lib/runtime.ts` opens the database, applies migrations and
   starts jobs. `bin/start.mjs` runs both in production, `vite.config.ts` in development.
 - `src/config/` parses the environment. Read settings with `getConfig()`, never `process.env`, and

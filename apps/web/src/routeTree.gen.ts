@@ -17,7 +17,7 @@ import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiAutomationsRouteImport } from './routes/api/automations'
-import { Route as AuthenticatedIntegrationsIndexRouteImport } from './routes/_authenticated/integrations/index'
+import { Route as ApiAiProviderRouteImport } from './routes/api/ai-provider'
 import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
 import { Route as ApiIntegrationsTypesRouteImport } from './routes/api/integrations/types'
@@ -74,12 +74,11 @@ const ApiAutomationsRoute = ApiAutomationsRouteImport.update({
   path: '/api/automations',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedIntegrationsIndexRoute =
-  AuthenticatedIntegrationsIndexRouteImport.update({
-    id: '/integrations/',
-    path: '/integrations/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
+const ApiAiProviderRoute = ApiAiProviderRouteImport.update({
+  id: '/api/ai-provider',
+  path: '/api/ai-provider',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedEntitiesIndexRoute =
   AuthenticatedEntitiesIndexRouteImport.update({
     id: '/entities/',
@@ -172,6 +171,7 @@ const ApiEntitiesEntityRowsRowIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/login': typeof LoginRoute
+  '/api/ai-provider': typeof ApiAiProviderRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
@@ -183,7 +183,6 @@ export interface FileRoutesByFullPath {
   '/api/integrations/types': typeof ApiIntegrationsTypesRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/entities/': typeof AuthenticatedEntitiesIndexRoute
-  '/integrations/': typeof AuthenticatedIntegrationsIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
@@ -197,6 +196,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/api/ai-provider': typeof ApiAiProviderRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
@@ -209,7 +209,6 @@ export interface FileRoutesByTo {
   '/api/integrations/types': typeof ApiIntegrationsTypesRoute
   '/automations': typeof AuthenticatedAutomationsIndexRoute
   '/entities': typeof AuthenticatedEntitiesIndexRoute
-  '/integrations': typeof AuthenticatedIntegrationsIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
@@ -225,6 +224,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
+  '/api/ai-provider': typeof ApiAiProviderRoute
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/entities': typeof ApiEntitiesRouteWithChildren
@@ -237,7 +237,6 @@ export interface FileRoutesById {
   '/api/integrations/types': typeof ApiIntegrationsTypesRoute
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/_authenticated/entities/': typeof AuthenticatedEntitiesIndexRoute
-  '/_authenticated/integrations/': typeof AuthenticatedIntegrationsIndexRoute
   '/_authenticated/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/_authenticated/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
   '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
@@ -254,6 +253,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/api/ai-provider'
     | '/api/automations'
     | '/api/chat'
     | '/api/entities'
@@ -265,7 +265,6 @@ export interface FileRouteTypes {
     | '/api/integrations/types'
     | '/automations/'
     | '/entities/'
-    | '/integrations/'
     | '/automations/$id/runs'
     | '/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
@@ -279,6 +278,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
+    | '/api/ai-provider'
     | '/api/automations'
     | '/api/chat'
     | '/api/entities'
@@ -291,7 +291,6 @@ export interface FileRouteTypes {
     | '/api/integrations/types'
     | '/automations'
     | '/entities'
-    | '/integrations'
     | '/automations/$id/runs'
     | '/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
@@ -306,6 +305,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/login'
+    | '/api/ai-provider'
     | '/api/automations'
     | '/api/chat'
     | '/api/entities'
@@ -318,7 +318,6 @@ export interface FileRouteTypes {
     | '/api/integrations/types'
     | '/_authenticated/automations/'
     | '/_authenticated/entities/'
-    | '/_authenticated/integrations/'
     | '/_authenticated/automations/$id/runs'
     | '/_authenticated/entities/$entity/$rowId'
     | '/api/automations/$id/runs'
@@ -334,6 +333,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
+  ApiAiProviderRoute: typeof ApiAiProviderRoute
   ApiAutomationsRoute: typeof ApiAutomationsRouteWithChildren
   ApiChatRoute: typeof ApiChatRoute
   ApiEntitiesRoute: typeof ApiEntitiesRouteWithChildren
@@ -400,12 +400,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAutomationsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/integrations/': {
-      id: '/_authenticated/integrations/'
-      path: '/integrations'
-      fullPath: '/integrations/'
-      preLoaderRoute: typeof AuthenticatedIntegrationsIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/api/ai-provider': {
+      id: '/api/ai-provider'
+      path: '/api/ai-provider'
+      fullPath: '/api/ai-provider'
+      preLoaderRoute: typeof ApiAiProviderRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/entities/': {
       id: '/_authenticated/entities/'
@@ -526,7 +526,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAutomationsIndexRoute: typeof AuthenticatedAutomationsIndexRoute
   AuthenticatedEntitiesIndexRoute: typeof AuthenticatedEntitiesIndexRoute
-  AuthenticatedIntegrationsIndexRoute: typeof AuthenticatedIntegrationsIndexRoute
   AuthenticatedAutomationsIdRunsRoute: typeof AuthenticatedAutomationsIdRunsRoute
   AuthenticatedEntitiesEntityRowIdRoute: typeof AuthenticatedEntitiesEntityRowIdRoute
   AuthenticatedAutomationsIdIndexRoute: typeof AuthenticatedAutomationsIdIndexRoute
@@ -537,7 +536,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAutomationsIndexRoute: AuthenticatedAutomationsIndexRoute,
   AuthenticatedEntitiesIndexRoute: AuthenticatedEntitiesIndexRoute,
-  AuthenticatedIntegrationsIndexRoute: AuthenticatedIntegrationsIndexRoute,
   AuthenticatedAutomationsIdRunsRoute: AuthenticatedAutomationsIdRunsRoute,
   AuthenticatedEntitiesEntityRowIdRoute: AuthenticatedEntitiesEntityRowIdRoute,
   AuthenticatedAutomationsIdIndexRoute: AuthenticatedAutomationsIdIndexRoute,
@@ -628,6 +626,7 @@ const ApiIntegrationsRouteWithChildren = ApiIntegrationsRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
+  ApiAiProviderRoute: ApiAiProviderRoute,
   ApiAutomationsRoute: ApiAutomationsRouteWithChildren,
   ApiChatRoute: ApiChatRoute,
   ApiEntitiesRoute: ApiEntitiesRouteWithChildren,
