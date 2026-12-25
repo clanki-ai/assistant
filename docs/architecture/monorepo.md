@@ -6,7 +6,7 @@ Clanki is greenfield: breaking changes are fine, and no old data or behavior has
 
 ## Where we are
 
-Done: pnpm, Node 24, portless, Vite+, `t3.json`, and the whole app moved to `apps/web`. It still runs on TanStack Start, which serves both the pages and the API.
+Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, and imports that follow the planned packages. It still runs on TanStack Start, which serves both the pages and the API.
 
 Being built in other threads:
 
@@ -55,25 +55,26 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 Paths are inside `apps/web/src`.
 
-| Code                                                                                                                                                                | Goes to        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme and UI hints, all `api.ts` clients, `auth-client.ts`, `lib/ai/chat-*.ts`, `lib/ai/tool-approval` | stays in `web` |
-| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/ai/tools/definitions.ts`, and the `types.ts` files that both sides use                               | `contracts`    |
-| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                               | `db`           |
-| `lib/ontology`                                                                                                                                                      | `ontology`     |
-| `lib/automations`, the runner and queue in `jobs/`                                                                                                                  | `engine`       |
-| `lib/integrations`, without `session.ts`, `client.ts`, `api.ts` and `explore.functions.ts`                                                                          | `integrations` |
-| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, `lib/ai/tools/server.ts`, `lib/ai/tool-call-log.ts`, `config/`, `lib/runtime.ts`, `../bin`                     | `server`       |
+| Code                                                                                                                                                                                                                  | Goes to        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme and UI hints, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/ai/chat-*.ts`, `lib/ai/tool-approval`                         | stays in `web` |
+| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/ai/tools/definitions.ts` and `schemas.ts`, `lib/auth-config.ts`, `gmail/scopes.ts`, and the `types.ts` files of ontology, automations and integrations | `contracts`    |
+| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                                                 | `db`           |
+| `lib/ontology`                                                                                                                                                                                                        | `ontology`     |
+| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                                                    | `engine`       |
+| `lib/integrations`, without `client.ts`, `api.ts` and `gmail/scopes.ts`                                                                                                                                               | `integrations` |
+| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai/tools`, `lib/ai/index.ts`, `lib/ai/tool-call-log.ts`, `config/`, `lib/integration-settings.ts`, `lib/runtime.ts`, `../bin`                   | `server`       |
 
-## Imports that break these rules today
+## How today's code keeps to these rules
 
-| Import                                                                               | Fix                                                                                                                      |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `integrations/gmail/watch` → `integrations/integrations`, through `await import()`   | Move the query for watches that need renewal to its own file                                                             |
-| `automations/executor` and `automations/run` → `ai/index`                            | Pass the provider in. `run` also checks for `AiPermanentError`, a class of the providers: move that error to `contracts` |
-| `integrations/session` and `integrations/explore.functions` → `auth-session`, `auth` | Move both to the server                                                                                                  |
-| `integrations/sync` and `gmail/watch` → `sentry/capture`                             | Pass an error callback in                                                                                                |
-| `gmail/credentials`, `gmail/watch` and `gmail/push` → `config`                       | Pass the Google and push settings in                                                                                     |
+The lint rule in `scripts/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too. When a step moves files, remove their lines from the rule.
+
+A few server files exist only for TanStack Start, such as `*.functions.ts` and the middleware. The rule calls them `start` and lets pages and server meet there. Steps 2 and 7 remove them.
+
+- **Integrations** take an `IntegrationSettings` argument with the Google and push settings and the error callback. The server builds it in `lib/integration-settings.ts`.
+- **The engine** gets a function that creates the AI adapter as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
+- **Core type names** are in `ontology/types.ts`. An integration contract can only use those names.
+- **`lib/runtime.ts`** connects these at startup.
 
 No integration has its own trigger yet: Gmail writes rows, and automations react to those.
 
@@ -87,8 +88,8 @@ Automations do not react to rows that an automation wrote.
 
 One pull request or more per step, and the app works after each. Every step must pass `pnpm check` and the [smoke test](#smoke-test).
 
-1. **Fix the imports above, in place.** No file changes package yet. Also verify: a row still starts its automation, whether it is written by the API, chat or a Gmail sync.
-2. **Replace the server functions** in `auth.functions.ts` and `explore.functions.ts` with API endpoints and the auth client. Pass the user ID to the chat tools instead of calling `getRequest()`. Also verify: new endpoints refuse requests without a session, except those listed in `auth-policy.ts`.
+1. ~~**Make imports follow the rules, in place.**~~ Done.
+2. **Replace the server functions** in `auth.functions.ts` and `gmail-auth.functions.ts` with API endpoints and the auth client. Pass the user ID to the chat tools instead of calling `getRequest()`. Also verify: new endpoints refuse requests without a session, except those listed in `auth-policy.ts`.
 3. **Extract `contracts`.** Also verify: no server code ends up in the browser build.
 4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.
 5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again, and a Gmail push is still refused without a token.

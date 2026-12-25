@@ -136,8 +136,8 @@ Paths below are inside `apps/web`.
   dialog over any page (`?settings=<section>`); add a section to `src/components/settings/sections.ts`.
 - `src/server.ts` handles requests. `src/lib/runtime.ts` opens the database, applies migrations and
   starts jobs. `bin/start.mjs` runs both in production, `vite.config.ts` in development.
-- `src/config/` parses the environment. Read settings with `getConfig()`, never `process.env`, and
-  document them in `.env.example`.
+- `src/config/` parses the environment. Server code reads settings with `getConfig()`, never
+  `process.env`. Document them in `.env.example`.
 - `src/lib/request-guard.ts` refuses unknown hosts and writes from other origins.
   `src/lib/auth-policy.ts` lists the only API paths that work without a session. New handlers also
   check it themselves with `runAuthenticatedApiHandler()`.
@@ -155,8 +155,9 @@ Paths below are inside `apps/web`.
   must still prove that. `grok/tool-guard.ts` ends a run that uses any other tool.
 - `src/lib/ai/tool-call-log.ts` records the calls of the model, because the browser posts the whole
   chat history. Only recorded calls run, once and with the recorded arguments.
-- `src/config`, `src/db`, `src/jobs`, `src/lib/ai/index.ts` and `src/lib/ai/providers` will become
-  packages: keep TanStack Start imports out of them.
+- Parts of `src` will become packages, and may already only import what those packages may: see
+  `docs/architecture/monorepo.md`. `scripts/package-boundaries.ts` checks it as a lint rule. Code for
+  packages gets settings, the AI provider and an error callback as arguments.
 
 ## Conventions
 
