@@ -1,5 +1,3 @@
-import { updateAutomationToolSchema } from "#/lib/automations/types.ts";
-
 import type { UpdateAutomationToolInput } from "./input-types.ts";
 import type { UpdateAutomationApprovalDetails } from "./types.ts";
 
@@ -11,17 +9,6 @@ export function updateAutomationApprovalDetailsFromInput(
     id: input.id,
     input,
   };
-}
-
-export function parseUpdateAutomationApprovalDetails(
-  input: unknown,
-): UpdateAutomationApprovalDetails | null {
-  const parsed = updateAutomationToolSchema.safeParse(input);
-  if (!parsed.success) {
-    return null;
-  }
-
-  return updateAutomationApprovalDetailsFromInput(parsed.data);
 }
 
 export function getUpdateAutomationApprovalTitle(details: UpdateAutomationApprovalDetails) {

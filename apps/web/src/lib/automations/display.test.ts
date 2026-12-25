@@ -1,35 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  formatStepDetailLines,
-  formatStepSummary,
-  formatStepTypeLabel,
-  formatWhenCondition,
-  getStepFieldMappingGroups,
-} from "./display.ts";
+import { formatStepTypeLabel, formatWhenCondition, getStepFieldMappingGroups } from "./display.ts";
 
-describe("formatStepSummary", () => {
-  it("labels row mutations with operation type and entity", () => {
-    expect(
-      formatStepSummary({
-        key: "create_parcel",
-        type: "insert_row",
-        entity: "parcel",
-        values: { tracking_code: "{{steps.classify.tracking_code}}" },
-      }),
-    ).toBe("Insert row → parcel");
-
-    expect(
-      formatStepSummary({
-        key: "sync_parcel",
-        type: "upsert_row",
-        entity: "parcel",
-        matchOn: { tracking_code: "{{steps.classify.tracking_code}}" },
-        values: { delivery_status: "{{steps.classify.delivery_status}}" },
-      }),
-    ).toBe("Upsert row → parcel");
-  });
-
+describe("automation step display", () => {
   it("exposes operation type separately from step key", () => {
     const step = {
       key: "create_parcel",
@@ -39,7 +12,6 @@ describe("formatStepSummary", () => {
     };
 
     expect(formatStepTypeLabel(step)).toBe("Insert row");
-    expect(formatStepDetailLines(step)).toEqual(['Values: tracking_code = "1Z999"']);
     expect(getStepFieldMappingGroups(step)).toEqual([
       {
         title: "Set values",

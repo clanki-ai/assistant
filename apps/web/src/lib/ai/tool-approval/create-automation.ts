@@ -1,5 +1,3 @@
-import { createAutomationSchema } from "#/lib/automations/types.ts";
-
 import type { CreateAutomationToolInput } from "./input-types.ts";
 import type { CreateAutomationApprovalDetails } from "./types.ts";
 
@@ -15,17 +13,6 @@ export function createAutomationApprovalDetailsFromInput(
     stepCount: input.definition.steps.length,
     input,
   };
-}
-
-export function parseCreateAutomationApprovalDetails(
-  input: unknown,
-): CreateAutomationApprovalDetails | null {
-  const parsed = createAutomationSchema.safeParse(input);
-  if (!parsed.success) {
-    return null;
-  }
-
-  return createAutomationApprovalDetailsFromInput(parsed.data);
 }
 
 export function getCreateAutomationApprovalTitle(details: CreateAutomationApprovalDetails) {
