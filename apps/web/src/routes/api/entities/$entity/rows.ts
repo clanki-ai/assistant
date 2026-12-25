@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody, parseApiQuery } from "#/lib/api/response.ts";
-import { withOptionalSessionRowWriteContext } from "#/lib/automations/write-context.ts";
 import { insertRows, listRowsFromQuery } from "#/lib/ontology/rows.ts";
 import { insertRowsBodySchema, listRowsQuerySchema } from "#/lib/ontology/types.ts";
+import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
 export const Route = createFileRoute("/api/entities/$entity/rows")({
   server: {
@@ -21,9 +21,9 @@ export const Route = createFileRoute("/api/entities/$entity/rows")({
           return apiSuccess(rows);
         }),
       POST: async ({ request, params }) =>
-        runAuthenticatedApiHandler(request, async () => {
+        runAuthenticatedApiHandler(request, async (userId) => {
           const body = await parseApiBody(request, insertRowsBodySchema);
-          const rows = await withOptionalSessionRowWriteContext(request, "api", () =>
+          const rows = await withRowWriteContextAsync({ source: { type: "api", userId } }, () =>
             insertRows(params.entity, body.rows),
           );
           return apiSuccess(rows, 201);

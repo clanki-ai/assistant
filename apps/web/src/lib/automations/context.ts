@@ -1,3 +1,5 @@
+import { listRows } from "#/lib/ontology/rows.ts";
+
 import { getRunContextValue, resolveTemplateString } from "./templates.ts";
 import type { AgentContextItem, RunContext } from "./types.ts";
 
@@ -66,7 +68,6 @@ async function resolveEntityRowContextValue(
     throw new Error(`Invalid row id for context entity_row "${item.entity}"`);
   }
 
-  const { listRows } = await import("#/lib/ontology/rows.ts");
   const rows = await listRows(item.entity, { filters: { id: rowIdSource }, limit: 1 });
   const row = rows.at(0);
   if (!row) {

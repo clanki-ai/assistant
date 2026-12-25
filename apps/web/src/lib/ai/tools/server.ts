@@ -12,7 +12,6 @@ import {
   createAutomationSchema,
   updateAutomationToolSchema,
 } from "#/lib/automations/types.ts";
-import { withOptionalSessionRowWriteContext } from "#/lib/automations/write-context.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { AutomationError } from "#/lib/automations/errors.ts";
 import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
@@ -27,6 +26,7 @@ import {
   updateEntitySchema,
   updateRowSchema,
 } from "#/lib/ontology/types.ts";
+import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
 import {
   createAutomationDef,
@@ -51,10 +51,15 @@ async function requireChatUserId(): Promise<string> {
   const session = await getSessionFromRequest(getRequest());
   const userId = session?.user.id;
   if (!userId) {
-    throw new AutomationError("You must be signed in to manage automations", "unauthorized", 401);
+    throw new AutomationError("You must be signed in to use this tool", "unauthorized", 401);
   }
 
   return userId;
+}
+
+async function writeRowsAsChatUser<T>(write: () => Promise<T>): Promise<T> {
+  const userId = await requireChatUserId();
+  return withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
 }
 
 export function createOntologyServerTools() {
@@ -86,9 +91,7 @@ export function createOntologyServerTools() {
     insertRowsDef.server(async (input) => {
       const parsed = insertRowsSchema.parse(input);
       return runOntologyTool(async () =>
-        withOptionalSessionRowWriteContext(getRequest(), "chat", () =>
-          insertRows(parsed.entity, parsed.rows),
-        ),
+        writeRowsAsChatUser(() => insertRows(parsed.entity, parsed.rows)),
       );
     }),
     listRowsDef.server(async (input) => {
@@ -99,17 +102,13 @@ export function createOntologyServerTools() {
     updateRowDef.server(async (input) => {
       const parsed = updateRowSchema.parse(input);
       return runOntologyTool(async () =>
-        withOptionalSessionRowWriteContext(getRequest(), "chat", () =>
-          updateRow(parsed.entity, parsed.rowId, parsed.values),
-        ),
+        writeRowsAsChatUser(() => updateRow(parsed.entity, parsed.rowId, parsed.values)),
       );
     }),
     deleteRowDef.server(async (input) => {
       const parsed = deleteRowSchema.parse(input);
       return runOntologyTool(async () =>
-        withOptionalSessionRowWriteContext(getRequest(), "chat", () =>
-          deleteRow(parsed.entity, parsed.rowId),
-        ),
+        writeRowsAsChatUser(() => deleteRow(parsed.entity, parsed.rowId)),
       );
     }),
     listAutomationsDef.server(async () => {

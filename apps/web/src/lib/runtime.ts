@@ -4,6 +4,7 @@ import { getConfig } from "#/config/index.ts";
 import { closeDatabase, initDatabase } from "#/db/index.ts";
 import { lockDataDirectory } from "#/db/lock.ts";
 import { createJobRunner, handleJob, type JobRunner, type Schedule } from "#/jobs/index.ts";
+import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
 import { automationRunJob } from "#/lib/automations/job.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "#/lib/automations/run.ts";
 import { gmailSyncJob } from "#/lib/integrations/gmail/sync-job.ts";
@@ -52,6 +53,8 @@ async function start(migrationsFolder: string): Promise<void> {
   } else {
     await failInterruptedSyncRuns();
   }
+
+  subscribeAutomationsToRowEvents(captureUnexpectedError);
 
   const runner = createJobRunner({
     db,

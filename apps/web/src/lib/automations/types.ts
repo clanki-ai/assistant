@@ -1,9 +1,12 @@
 import { z } from "zod";
 
 import { jsonRecordSchema } from "#/lib/zod/json.ts";
-import { identifierSchema, rowValueSchema } from "#/lib/ontology/types.ts";
-
-export const automationTriggerTypeSchema = z.enum(["row.created", "row.updated", "row.deleted"]);
+import {
+  identifierSchema,
+  ontologyEventTypeSchema,
+  rowValueSchema,
+  type OntologyEvent,
+} from "#/lib/ontology/types.ts";
 
 export const filterOpSchema = z.enum([
   "eq",
@@ -119,7 +122,7 @@ export const automationStepSchema = z.discriminatedUnion("type", [
 export const automationDefinitionSchema = z.object({
   version: z.literal(1),
   trigger: z.object({
-    type: automationTriggerTypeSchema,
+    type: ontologyEventTypeSchema,
     entity: identifierSchema,
     filter: filterSchema.optional(),
   }),
@@ -170,7 +173,6 @@ export const automationRunStatusSchema = z.enum([
   "skipped",
 ]);
 
-export type AutomationTriggerType = z.infer<typeof automationTriggerTypeSchema>;
 export type FilterClause = z.infer<typeof filterClauseSchema>;
 export type FilterDSL = z.infer<typeof filterSchema>;
 export type StepCondition = z.infer<typeof stepConditionSchema>;
@@ -205,66 +207,6 @@ export type AutomationRunRecord = {
   startedAt: Date | null;
   finishedAt: Date | null;
 };
-
-export type OntologyEventExternal = {
-  integrationId: number;
-  externalKind: string;
-  externalId: string;
-};
-
-export type OntologyEventSource =
-  | { type: "api"; userId: string }
-  | { type: "chat"; userId: string }
-  | { type: "integration"; userId: string; integrationId: number; syncRunId?: number }
-  | { type: "automation"; userId: string; automationRunId: number }
-  | { type: "system" };
-
-export type OntologyEvent = {
-  id: string;
-  type: AutomationTriggerType;
-  entity: string;
-  rowId: number;
-  row: Record<string, unknown>;
-  previousRow?: Record<string, unknown>;
-  external?: OntologyEventExternal;
-  source: OntologyEventSource;
-  occurredAt: string;
-};
-
-export const ontologyEventSourceSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("api"), userId: z.string() }),
-  z.object({ type: z.literal("chat"), userId: z.string() }),
-  z.object({
-    type: z.literal("integration"),
-    userId: z.string(),
-    integrationId: z.number().int().positive(),
-    syncRunId: z.number().int().positive().optional(),
-  }),
-  z.object({
-    type: z.literal("automation"),
-    userId: z.string(),
-    automationRunId: z.number().int().positive(),
-  }),
-  z.object({ type: z.literal("system") }),
-]);
-
-export const ontologyEventSchema = z.object({
-  id: z.string().min(1),
-  type: automationTriggerTypeSchema,
-  entity: identifierSchema,
-  rowId: z.number().int().positive(),
-  row: jsonRecordSchema,
-  previousRow: jsonRecordSchema.optional(),
-  external: z
-    .object({
-      integrationId: z.number().int().positive(),
-      externalKind: z.string().min(1),
-      externalId: z.string().min(1),
-    })
-    .optional(),
-  source: ontologyEventSourceSchema,
-  occurredAt: z.string().min(1),
-});
 
 export type RunContext = {
   trigger: OntologyEvent;

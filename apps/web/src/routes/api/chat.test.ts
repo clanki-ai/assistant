@@ -3,6 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { AgentAdapter } from "#/lib/ai/providers/agent-adapter.ts";
+import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
+import { createAutomation } from "#/lib/automations/registry.ts";
+import { listAutomationRuns } from "#/lib/automations/runs.ts";
+import type { ReportError } from "#/lib/errors.ts";
 import { createEntity, listEntities } from "#/lib/ontology/entities.ts";
 import { listRows } from "#/lib/ontology/rows.ts";
 import { createTestUser, openTestDatabase } from "#/test/database.ts";
@@ -208,4 +212,23 @@ it("runs a call once when two requests arrive together", async () => {
 
   expect(await entityNames()).toEqual(["books", "groceries"]);
   expect(await countGroceries()).toBe(1);
+});
+
+it("starts automations for rows the assistant writes", async () => {
+  subscribeAutomationsToRowEvents(vi.fn<ReportError>());
+  const automation = await createAutomation("user-1", {
+    name: "On groceries",
+    enabled: true,
+    definition: {
+      version: 1,
+      trigger: { type: "row.created", entity: "groceries" },
+      steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
+    },
+  });
+
+  await letModelCall(insertMilk);
+
+  expect(await listAutomationRuns(automation.id)).toMatchObject([
+    { triggerSnapshot: { source: { type: "chat", userId: "user-1" }, row: { item: "milk" } } },
+  ]);
 });

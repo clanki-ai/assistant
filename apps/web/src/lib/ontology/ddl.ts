@@ -1,7 +1,5 @@
 import type { ColumnType, EntityColumn } from "./types.ts";
 
-export const IDENTIFIER_REGEX = /^[a-z][a-z0-9_]*$/;
-
 export function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
@@ -63,8 +61,4 @@ export function buildAddForeignKeyColumnSql(
   ];
 
   return `ALTER TABLE ${quoteIdentifier(sourceTable)} ADD COLUMN ${parts.join(" ")}`;
-}
-
-export function linkColumnName(linkName: string): string {
-  return `${linkName}_id`;
 }

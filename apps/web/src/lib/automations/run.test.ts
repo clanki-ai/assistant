@@ -2,16 +2,18 @@ import { createServer } from "node:http";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { ReportError } from "#/lib/errors.ts";
 import { createEntity } from "#/lib/ontology/entities.ts";
 import { insertRows } from "#/lib/ontology/rows.ts";
+import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 import { NonRetryableJobError } from "#/jobs/index.ts";
 import { createTestUser, openTestDatabase } from "#/test/database.ts";
 
+import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
 import { listAutomationRuns } from "./runs.ts";
 import type { AutomationStep } from "./types.ts";
-import { withRowWriteContextAsync } from "./write-context.ts";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let userId: string;
@@ -30,6 +32,7 @@ beforeEach(async () => {
   failSecond = false;
   database = await openTestDatabase();
   userId = await createTestUser(database.db);
+  subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   await createEntity({ name: "order", columns: [] });
   await new Promise<void>((resolve) => webhooks.listen(0, "127.0.0.1", resolve));
   const address = webhooks.address();

@@ -1,15 +1,19 @@
+import {
+  ontologyEventSchema,
+  type OntologyEvent,
+  type OntologyEventType,
+} from "#/lib/ontology/types.ts";
+
 import type {
   AutomationDefinition,
   AutomationRunStatus,
   AutomationStep,
-  AutomationTriggerType,
   FilterClause,
-  OntologyEvent,
   StepCondition,
 } from "./types.ts";
-import { automationDefinitionSchema, ontologyEventSchema } from "./types.ts";
+import { automationDefinitionSchema } from "./types.ts";
 
-const TRIGGER_LABELS: Record<AutomationTriggerType, string> = {
+const TRIGGER_LABELS: Record<OntologyEventType, string> = {
   "row.created": "Row created",
   "row.updated": "Row updated",
   "row.deleted": "Row deleted",
@@ -23,7 +27,7 @@ export function asOntologyEvent(value: unknown): OntologyEvent {
   return ontologyEventSchema.parse(value);
 }
 
-export function formatTriggerLabel(type: AutomationTriggerType): string {
+export function formatTriggerLabel(type: OntologyEventType): string {
   return TRIGGER_LABELS[type];
 }
 

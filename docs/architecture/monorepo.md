@@ -13,7 +13,7 @@ Being built in other threads:
 - `packages/providers`: agent sessions for Grok and Claude.
 - `apps/desktop`: an Electron app that starts the built server as a child process.
 
-The core types of `ontology` (Person, Message, Parcel and so on) are designed in a document on the local branch `design/core-types`, which is not pushed yet.
+The core types of `ontology` (Person, Message, Parcel and so on) are [designed](../design/core-types.md) but not built.
 
 ## Target layout
 
@@ -60,39 +60,34 @@ Paths are inside `apps/web/src`.
 | `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme and UI hints, all `api.ts` clients, `auth-client.ts`, `lib/ai/chat-*.ts`, `lib/ai/tool-approval` | stays in `web` |
 | `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/ai/tools/definitions.ts`, and the `types.ts` files that both sides use                               | `contracts`    |
 | `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                               | `db`           |
-| `lib/ontology`, the write context and row events of `lib/automations`                                                                                               | `ontology`     |
-| the rest of `lib/automations`, the runner and queue in `jobs/`                                                                                                      | `engine`       |
+| `lib/ontology`                                                                                                                                                      | `ontology`     |
+| `lib/automations`, the runner and queue in `jobs/`                                                                                                                  | `engine`       |
 | `lib/integrations`, without `session.ts`, `client.ts`, `api.ts` and `explore.functions.ts`                                                                          | `integrations` |
 | `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, `lib/ai/tools/server.ts`, `lib/ai/tool-call-log.ts`, `config/`, `lib/runtime.ts`, `../bin`                     | `server`       |
 
 ## Imports that break these rules today
 
-The first four are cycles between files. Oxlint does not report them, because part of each goes through a type import or `await import()`.
-
-| Import                                                                               | Fix                                                                                                                                          |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ontology/rows` → `automations/events` and `automations/write-context`               | Move the write context and the event types to `ontology`. Rows publish; the engine subscribes at startup and starts the matching automations |
-| `automations/context` → `ontology/rows`, through `await import()`                    | Import it normally once the line above is done                                                                                               |
-| `integrations/gmail/watch` → `integrations/integrations`, through `await import()`   | Move the query for watches that need renewal to its own file                                                                                 |
-| `ontology/entities` and `ontology/types` → `integrations/reserved-names`             | The reserved names become the names of the core types, which `ontology` defines itself. Until those exist, pass the names in at startup      |
-| `automations/validation` → `integrations/reserved-names`                             | Ask `ontology`                                                                                                                               |
-| `automations/serialize` → `integrations/serialize`                                   | Move the JSON helpers to `contracts`                                                                                                         |
-| `automations/executor` and `automations/run` → `ai/index`                            | Pass the provider in. `run` also checks for `AiPermanentError`, a class of the providers: move that error to `contracts`                     |
-| `automations/write-context` → `auth-session`                                         | Keep the session lookup in the server; `ontology` takes a user ID                                                                            |
-| `integrations/session` and `integrations/explore.functions` → `auth-session`, `auth` | Move both to the server                                                                                                                      |
-| `automations/events`, `integrations/sync` and `gmail/watch` → `sentry/capture`       | Pass an error callback in                                                                                                                    |
-| `gmail/credentials`, `gmail/watch` and `gmail/push` → `config`                       | Pass the Google and push settings in                                                                                                         |
-| `db/client.test.ts` → `ontology`                                                     | Move those cases to `ontology`                                                                                                               |
+| Import                                                                               | Fix                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `integrations/gmail/watch` → `integrations/integrations`, through `await import()`   | Move the query for watches that need renewal to its own file                                                             |
+| `automations/executor` and `automations/run` → `ai/index`                            | Pass the provider in. `run` also checks for `AiPermanentError`, a class of the providers: move that error to `contracts` |
+| `integrations/session` and `integrations/explore.functions` → `auth-session`, `auth` | Move both to the server                                                                                                  |
+| `integrations/sync` and `gmail/watch` → `sentry/capture`                             | Pass an error callback in                                                                                                |
+| `gmail/credentials`, `gmail/watch` and `gmail/push` → `config`                       | Pass the Google and push settings in                                                                                     |
 
 No integration has its own trigger yet: Gmail writes rows, and automations react to those.
 
-**Known gap:** a row is saved first, and its automation run and job right after it. A crash in between loses the trigger. Let subscribers add their statements to the batch that writes the row. Keep this in mind when designing the publish function, even if it is fixed in its own pull request.
+### Row events
+
+`subscribeToRowEvents()` in `ontology/events.ts` takes a function that gets each event just before its row is written, and returns statements for the same batch. So a row, its external id, its automation runs and their jobs are saved together or not at all. To give events the complete row, `ontology/rows.ts` works out the row, including its id, before writing it. Row writes therefore run one at a time.
+
+Automations do not react to rows that an automation wrote.
 
 ## Remaining steps
 
 One pull request or more per step, and the app works after each. Every step must pass `pnpm check` and the [smoke test](#smoke-test).
 
-1. **Fix the imports above, in place.** No file changes package yet. Also verify: a row still starts its automation, whether it is written by the API, chat, another automation or a Gmail sync.
+1. **Fix the imports above, in place.** No file changes package yet. Also verify: a row still starts its automation, whether it is written by the API, chat or a Gmail sync.
 2. **Replace the server functions** in `auth.functions.ts` and `explore.functions.ts` with API endpoints and the auth client. Pass the user ID to the chat tools instead of calling `getRequest()`. Also verify: new endpoints refuse requests without a session, except those listed in `auth-policy.ts`.
 3. **Extract `contracts`.** Also verify: no server code ends up in the browser build.
 4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.

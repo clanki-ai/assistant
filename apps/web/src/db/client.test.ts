@@ -1,14 +1,12 @@
 import { chmodSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { user } from "#/db/auth-schema.ts";
+import { getDb } from "#/db/index.ts";
 import { automations } from "#/db/schema.ts";
-import { createEntity } from "#/lib/ontology/entities.ts";
-import { createLink } from "#/lib/ontology/links.ts";
-import { deleteRow, insertRows, listRows } from "#/lib/ontology/rows.ts";
 import { createTestUser, openTestDatabase } from "#/test/database.ts";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
@@ -20,62 +18,26 @@ afterEach(() => database.dispose());
 
 describe("local database", () => {
   it("keeps data when the server starts again", async () => {
-    await createEntity({
-      name: "book",
-      columns: [{ name: "title", type: "text", required: true }],
-    });
-    await insertRows("book", [{ title: "Dune" }]);
+    const userId = await createTestUser(database.db);
 
     await database.reopen();
 
-    expect(await listRows("book")).toEqual([{ id: 1, title: "Dune" }]);
+    expect(await getDb().select().from(user)).toMatchObject([{ id: userId }]);
   });
 
   it("returns values of a column named length", async () => {
-    await createEntity({
-      name: "film",
-      columns: [
-        { name: "title", type: "text", required: true },
-        { name: "length", type: "integer", required: false },
-      ],
-    });
+    await database.db.run(sql`CREATE TABLE film (title TEXT, length INTEGER)`);
+    const film = { title: "Alien", length: 117 };
 
-    expect(await insertRows("film", [{ title: "Alien", length: 117 }])).toEqual([
-      { id: 1, title: "Alien", length: 117 },
+    expect(
+      await database.db.all(sql`INSERT INTO film VALUES (${film.title}, 117) RETURNING *`),
+    ).toEqual([film]);
+    const [, rows] = await database.db.batch([
+      database.db.run(sql`DELETE FROM film WHERE length = 1`),
+      database.db.all(sql`SELECT * FROM film`),
     ]);
-    expect(await listRows("film")).toEqual([{ id: 1, title: "Alien", length: 117 }]);
+    expect(rows).toEqual([film]);
   });
-
-  it("inserts several rows without values", async () => {
-    await createEntity({ name: "tick", columns: [] });
-
-    expect(await insertRows("tick", [{}, {}, {}])).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
-  });
-
-  it("rejects dangling links and protects linked rows", async () => {
-    await createEntity({ name: "author", columns: [] });
-    await createEntity({ name: "book", columns: [] });
-    await createLink({ source: "book", target: "author", linkName: "written_by", required: false });
-    const [author] = await insertRows("author", [{}]);
-
-    await expect(insertRows("book", [{ written_by_id: 99 }])).rejects.toMatchObject({
-      code: "foreign_key_not_found",
-    });
-    await insertRows("book", [{ written_by_id: Number(author.id) }]);
-    await expect(deleteRow("author", Number(author.id))).rejects.toMatchObject({
-      code: "row_referenced",
-    });
-  });
-
-  it.each(["user", "jobs", "ontology_entities", "sqlite_stats"])(
-    "does not let an entity take the internal table name %s",
-    async (name) => {
-      await expect(createEntity({ name, columns: [] })).rejects.toMatchObject({
-        code: "reserved_entity",
-        status: 400,
-      });
-    },
-  );
 
   it("keeps its files private, also when they were created readable", async () => {
     const modes = () =>

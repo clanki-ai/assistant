@@ -4,10 +4,10 @@ import { sql } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
-import { buildAddForeignKeyColumnSql, linkColumnName } from "./ddl.ts";
+import { buildAddForeignKeyColumnSql } from "./ddl.ts";
 import { AppError } from "#/lib/errors.ts";
 import { getEntityByName } from "./entities.ts";
-import type { CreateLinkInput } from "./types.ts";
+import { linkColumnName, type CreateLinkInput } from "./types.ts";
 
 export type OutboundForeignKey = {
   columnName: string;

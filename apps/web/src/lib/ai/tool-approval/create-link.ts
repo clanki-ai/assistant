@@ -1,5 +1,4 @@
-import { linkColumnName } from "#/lib/ontology/ddl.ts";
-import { createLinkSchema } from "#/lib/ontology/types.ts";
+import { createLinkSchema, linkColumnName } from "#/lib/ontology/types.ts";
 
 import type { CreateLinkToolInput } from "./input-types.ts";
 import type { CreateLinkApprovalDetails } from "./types.ts";
