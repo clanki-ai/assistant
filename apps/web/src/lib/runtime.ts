@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { join } from "node:path";
 
 import { getConfig } from "#/config/index.ts";
 import { closeDatabase, initDatabase } from "#/db/index.ts";
@@ -75,7 +75,9 @@ async function start(migrationsFolder: string): Promise<void> {
 }
 
 /** Opens the database, applies migrations and starts background jobs. Later calls share the first. */
-export function startRuntime(migrationsFolder = resolve("drizzle")): Promise<void> {
+export function startRuntime(
+  migrationsFolder = join(import.meta.dirname, "../../drizzle"),
+): Promise<void> {
   started ??= start(migrationsFolder).catch((error: unknown) => {
     started = undefined;
     throw error;

@@ -1,0 +1,108 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  defineConfig,
+  isRunnableDevEnvironment,
+  normalizePath,
+  type Plugin,
+  lazyPlugins,
+} from "vite-plus";
+import { devtools } from "@tanstack/devtools-vite";
+
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+
+import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
+
+import { parseConfig } from "./src/config/index.ts";
+import type * as ServerEntryModule from "./src/server.ts";
+
+type ServerEntry = typeof ServerEntryModule;
+
+// Settings and data belong to the checkout, not to this package.
+const repository = join(import.meta.dirname, "../..");
+const envFile = join(repository, ".env");
+// Vite only exposes `.env` to browser code; the server reads `process.env`.
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+}
+
+const { host, port, dataDir } = parseConfig(process.env);
+const uploadSourcemaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
+/**
+ * Files the development server must never send. It answers for everything in the
+ * project before the app checks a session, and the data directory is in there by
+ * default, so that each checkout has its own data at the path production uses.
+ */
+const privateFiles = [
+  // Setting `server.fs.deny` replaces Vite's own list, so this repeats it.
+  ".env",
+  ".env.*",
+  "*.{crt,pem,key,p12,pfx,cer,der}",
+  ".npmrc",
+  ".yarnrc.yml",
+  "**/.git/**",
+  `${normalizePath(dataDir).replaceAll(/[\\$^*+?.()[\]{}|!@]/g, String.raw`\$&`)}/**`,
+];
+
+/** Applies migrations and starts background jobs with the dev server, not at the first request. */
+function startServerRuntime(): Plugin {
+  return {
+    name: "clanki:start-server-runtime",
+    apply: "serve",
+    configureServer(server) {
+      server.httpServer?.once("listening", () => {
+        const { ssr } = server.environments;
+        if (!isRunnableDevEnvironment(ssr)) {
+          return;
+        }
+        ssr.runner
+          .import<ServerEntry>("/src/server.ts")
+          .then((entry) => entry.startRuntime())
+          .catch((error: unknown) => {
+            server.config.logger.error(String(error));
+            process.exit(1);
+          });
+      });
+    },
+  };
+}
+
+const config = defineConfig({
+  test: {
+    include: ["src/**/*.test.ts"],
+  },
+  envDir: repository,
+  resolve: { tsconfigPaths: true },
+  // The auth origin contains the port, so do not silently move to another one.
+  server: { host, port, strictPort: true, fs: { deny: privateFiles } },
+  build: {
+    // Generate maps for Sentry upload without exposing sourceMappingURL in bundles.
+    sourcemap: uploadSourcemaps ? "hidden" : false,
+  },
+  plugins: lazyPlugins(() => [
+    devtools(),
+    tailwindcss(),
+    tanstackStart(),
+    viteReact(),
+    babel({
+      presets: [reactCompilerPreset()],
+    }),
+    uploadSourcemaps &&
+      sentryVitePlugin({
+        authToken: process.env.SENTRY_AUTH_TOKEN,
+        org: process.env.SENTRY_ORG,
+        project: process.env.SENTRY_PROJECT,
+        sourcemaps: {
+          filesToDeleteAfterUpload: [join(import.meta.dirname, "dist/**/*.map")],
+        },
+      }),
+    startServerRuntime(),
+  ]),
+});
+
+export default config;

@@ -1,7 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/start.ts", "src/server.ts", "scripts/clean-worktree.ts"],
-  "ignore": ["src/components/ui/**"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/clean-worktree.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/start.ts", "src/server.ts"],
+      "ignore": ["src/components/ui/**"]
+    }
+  },
   "ignoreExportsUsedInFile": true,
   "tags": ["-lintignore"]
 }

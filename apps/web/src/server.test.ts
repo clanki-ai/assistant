@@ -9,7 +9,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 // Inside the project, where the development server would serve it, and with a name
 // that means something else when read as a glob.
-const directory = mkdtempSync(join(process.cwd(), "node_modules", ".ontology-[test]-(1)-"));
+const project = join(import.meta.dirname, "..");
+const repository = join(project, "../..");
+const directory = mkdtempSync(join(project, "node_modules", ".ontology-[test]-(1)-"));
 const children: ChildProcess[] = [];
 let port: number;
 let origin: string;
@@ -28,6 +30,7 @@ function startServer(serverPort: number) {
   // Vite allows one development server per checkout. These run next to a developer's own.
   const command = ["node_modules/vite-plus/bin/vp", "dev", "--bypass-lock"];
   const child = spawn(process.execPath, command, {
+    cwd: project,
     env: {
       PATH: process.env.PATH,
       PORT: String(serverPort),
@@ -163,7 +166,6 @@ describe("server", () => {
   });
 
   describe("in development", () => {
-    const project = process.cwd();
     const data = join(directory, "data");
 
     it.each(["", "?raw", "?url", "?import", "?import&raw", "?inline", "?url&inline"])(
@@ -175,7 +177,7 @@ describe("server", () => {
           `/@fs${encodePath(join(data, name))}`,
         ]);
 
-        for (const path of [...paths, "/.env.example", `/@fs${encodePath(project)}/.env.example`]) {
+        for (const path of [...paths, `/@fs${encodePath(repository)}/.env.example`]) {
           const { status, body } = await send("GET", path + query);
           expect({ path, status }).toEqual({ path, status: 403 });
           expect(body).not.toContain(secret);
@@ -186,7 +188,7 @@ describe("server", () => {
     );
 
     it("keeps refusing everything Vite refuses by default", async () => {
-      const ours = await resolveConfig({ logLevel: "silent" }, "serve");
+      const ours = await resolveConfig({ root: project, logLevel: "silent" }, "serve");
       const defaults = await resolveConfig({ configFile: false, logLevel: "silent" }, "serve");
 
       expect(ours.server.fs.deny).toEqual(expect.arrayContaining(defaults.server.fs.deny));
