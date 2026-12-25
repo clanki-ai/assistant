@@ -54,6 +54,7 @@ app.on("console", (message) => messages.push(message.text()));
 try {
   const origin = new URL(page.url()).origin;
   console.info(`Started at ${origin} (stored in ${home})`);
+  await page.getByRole("button", { name: "Create account" }).waitFor();
   const screenshots = [await screenshot("1-empty")];
 
   await createAccount(page);
@@ -214,11 +215,9 @@ async function checkErrorPage(origin: string): Promise<void> {
   database.exec("PRAGMA legacy_alter_table = ON; ALTER TABLE user RENAME TO user_away");
   try {
     const response = await page.goto(`${origin}/login`);
-    assert.equal(response?.status(), 500);
-    assert.match(response.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-/);
-    await page.getByRole("heading", { name: "Clanki could not start this page" }).waitFor();
+    assert.match(response?.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-/);
+    await page.getByRole("heading", { name: "Clanki could not show this page" }).waitFor();
     const text = await page.locator("body").innerText();
-    assert.ok(text.includes(logFile), "the page says where the log is");
     assert.doesNotMatch(text, /no such table|SQL|\bat /, "the page shows no internals");
     assert.match(readFileSync(logFile, "utf8"), /no such table/, "the log has the reason");
     await screenshot("3-error");
@@ -226,7 +225,7 @@ async function checkErrorPage(origin: string): Promise<void> {
     database.exec("ALTER TABLE user_away RENAME TO user");
     database.close();
   }
-  await page.getByRole("link", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await page.getByLabel("Password").waitFor();
   await page.context().addCookies(cookies);
   await page.goto(back);

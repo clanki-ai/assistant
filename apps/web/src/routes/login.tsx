@@ -2,8 +2,8 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import EmailPasswordForm from "#/components/EmailPasswordForm.tsx";
 import { useThemeMode } from "#/components/ThemeToggle.tsx";
-import { isSafeRelativePath } from "#/lib/auth-config.ts";
-import { getSignInOptions, resolveLoginGuard } from "#/lib/auth.functions.ts";
+import { fetchSession, fetchSignInOptions } from "#/lib/auth-client.ts";
+import { isSafeRelativePath, resolvePostLoginPath } from "#/lib/auth-config.ts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 type LoginSearch = {
@@ -18,17 +18,11 @@ export const Route = createFileRoute("/login")({
     };
   },
   beforeLoad: async ({ search }) => {
-    const guard = await resolveLoginGuard({ data: { redirect: search.redirect } });
-
-    if (guard.action === "redirect") {
-      if ("href" in guard) {
-        throw redirect({ href: guard.href });
-      }
-
-      throw redirect({ to: guard.to });
+    if (await fetchSession()) {
+      throw redirect({ href: resolvePostLoginPath(search.redirect) });
     }
   },
-  loader: () => getSignInOptions(),
+  loader: fetchSignInOptions,
   component: LoginPage,
 });
 

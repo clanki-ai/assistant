@@ -2,7 +2,6 @@ import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 
 import { authClient } from "#/lib/auth-client.ts";
-import { clearClientAuthHint } from "#/lib/hint-cookies.ts";
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
@@ -13,7 +12,6 @@ export default function AccountSection() {
   const router = useRouter();
 
   const handleSignOut = async () => {
-    clearClientAuthHint();
     await authClient.signOut();
     await router.invalidate();
     await router.navigate({ to: "/login" });

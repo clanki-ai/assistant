@@ -6,7 +6,7 @@ Clanki is greenfield: breaking changes are fine, and no old data or behavior has
 
 ## Where we are
 
-Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, and imports that follow the planned packages. It still runs on TanStack Start, which serves both the pages and the API.
+Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, and pages that use only the API. It still runs on TanStack Start, which serves both.
 
 Being built in other threads:
 
@@ -59,7 +59,7 @@ Paths are inside `apps/web/src`.
 
 | Code                                                                                                                                                                                                                     | Goes to        |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme and UI hints, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval`                       | stays in `web` |
+| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval`                                    | stays in `web` |
 | `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, `lib/auth-config.ts`, `gmail/scopes.ts`, and the `types.ts` files of ontology, automations, integrations and chats | `contracts`    |
 | `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                                                    | `db`           |
 | `lib/ontology`                                                                                                                                                                                                           | `ontology`     |
@@ -71,7 +71,9 @@ Paths are inside `apps/web/src`.
 
 The lint rule in `scripts/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too. `@clanki/providers/status`, the shape of a provider's status, counts as `contracts` because the browser reads it. When a step moves files, remove their lines from the rule.
 
-A few server files exist only for TanStack Start, such as `*.functions.ts` and the middleware. The rule calls them `start` and lets pages and server meet there. Steps 2 and 7 remove them.
+`client.tsx`, `start.ts`, `lib/auth-middleware.ts` and `lib/script-nonce.ts` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Step 7 removes them.
+
+Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the login page. That protects nothing: the server checks the session of every API request.
 
 - **Integrations** take an `IntegrationSettings` argument with the Google and push settings and the error callback. The server builds it in `lib/integration-settings.ts`.
 - **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
@@ -91,7 +93,7 @@ Automations do not react to rows that an automation wrote.
 One pull request or more per step, and the app works after each. Every step must pass `pnpm check` and the [smoke test](#smoke-test).
 
 1. ~~**Make imports follow the rules, in place.**~~ Done.
-2. **Replace the server functions** in `auth.functions.ts` and `gmail-auth.functions.ts` with API endpoints and the auth client. Pass the user ID to the chat tools instead of calling `getRequest()`. Also verify: new endpoints refuse requests without a session, except those listed in `auth-policy.ts`.
+2. ~~**Replace the server functions** with API endpoints and the auth client.~~ Done.
 3. **Extract `contracts`.** Also verify: no server code ends up in the browser build.
 4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.
 5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again, and a Gmail push is still refused without a token.

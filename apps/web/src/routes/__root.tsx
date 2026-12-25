@@ -3,7 +3,6 @@ import { HeadContent, Scripts, createRootRoute, useRouter } from "@tanstack/reac
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 
-import { getDocumentThemeClass } from "#/lib/document-theme.ts";
 import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
 import NotFoundPage from "#/components/NotFoundPage.tsx";
@@ -72,16 +71,10 @@ export const Route = createRootRoute({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  const themeClass = getDocumentThemeClass();
   const nonce = useRouter().options.ssr?.nonce;
 
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={themeClass}
-      style={themeClass ? { colorScheme: themeClass } : undefined}
-    >
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />

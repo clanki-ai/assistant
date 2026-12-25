@@ -14,6 +14,14 @@ export function apiSuccessSchema<T extends z.ZodType>(dataSchema: T) {
   });
 }
 
+/** What the login page may offer. */
+export const signInOptionsSchema = z.object({
+  canCreateAccount: z.boolean(),
+  google: z.boolean(),
+});
+
+export type SignInOptions = z.infer<typeof signInOptionsSchema>;
+
 export const signInStepSchema = z.object({ url: z.string(), needsCode: z.boolean() });
 
 export const providerInfoSchema = z.object({

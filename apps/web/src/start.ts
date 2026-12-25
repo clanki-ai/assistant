@@ -1,9 +1,9 @@
 import { createStart } from "@tanstack/react-start";
 
-import { apiAuthRequestMiddleware, authFunctionMiddleware } from "#/lib/auth-middleware.ts";
-import { documentAuthRequestMiddleware } from "#/lib/document-auth-middleware.ts";
+import { apiAuthRequestMiddleware } from "#/lib/auth-middleware.ts";
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [documentAuthRequestMiddleware, apiAuthRequestMiddleware],
-  functionMiddleware: [authFunctionMiddleware],
+  // The server sends an empty page. Pages check the session and load their data in the browser.
+  defaultSsr: false,
+  requestMiddleware: [apiAuthRequestMiddleware],
 }));

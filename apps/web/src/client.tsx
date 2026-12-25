@@ -1,0 +1,26 @@
+import { StrictMode, startTransition } from "react";
+import { RouterProvider } from "@tanstack/react-router";
+import { hydrateStart } from "@tanstack/react-start/client";
+import { hydrateRoot } from "react-dom/client";
+
+// Earlier versions kept the name and email of the user in this cookie, for up to a year.
+document.cookie = "ontology_auth_hint=; Path=/; Max-Age=0; SameSite=Lax";
+
+/**
+ * Loads the first page, including redirects, before React renders. Until then, the browser shows the
+ * loading page that the server sent. The default entry renders at the same time, and then the router
+ * may update components that React is still mounting.
+ */
+const router = await hydrateStart();
+while (router.latestLoadPromise) {
+  await router.latestLoadPromise;
+}
+
+startTransition(() => {
+  hydrateRoot(
+    document,
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  );
+});
