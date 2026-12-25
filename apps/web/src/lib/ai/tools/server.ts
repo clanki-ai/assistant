@@ -60,14 +60,14 @@ export function createOntologyTools(userId: string): Array<AgentTool> {
     defineTool({
       name: "list_entities",
       description:
-        "List all ontology entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
+        "List all entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
       inputSchema: noInputSchema,
       run: async () => (await listEntities()).map(serializeCreatedAt),
     }),
     defineTool({
       name: "create_entity",
       description:
-        "Create a new ontology entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
+        "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
       inputSchema: createEntitySchema,
       needsApproval: true,
       run: async (input) => serializeCreatedAt(await createEntity(input)),
@@ -75,14 +75,14 @@ export function createOntologyTools(userId: string): Array<AgentTool> {
     defineTool({
       name: "modify_entity",
       description:
-        "Add columns to an existing ontology entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
+        "Add columns to an existing entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
       inputSchema: updateEntitySchema,
       needsApproval: true,
       run: async (input) => serializeCreatedAt(await updateEntity(input)),
     }),
     defineTool({
       name: "list_links",
-      description: "List all ontology links (foreign-key relationships between entities).",
+      description: "List all links (foreign-key relationships between entities).",
       inputSchema: noInputSchema,
       run: async () => (await listLinks()).map(serializeCreatedAt),
     }),
@@ -143,12 +143,12 @@ export function createOntologyTools(userId: string): Array<AgentTool> {
     }),
     defineTool({
       name: "create_automation",
-      description: `Create an event-driven automation that runs when ontology rows change.
+      description: `Create an event-driven automation that runs when entity rows change.
 
 Trigger types: row.created, row.updated, row.deleted on a specific entity. Optional filter.all clauses use field/op/value (eq, neq, contains, starts_with, ends_with, gt, gte, lt, lte, is_null, is_not_null).
 
 Step types (each needs a unique lowercase key):
-- run_agent — LLM step with prompt; requires outputSchema and/or tools. Use context to inject ontology data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
+- run_agent — LLM step with prompt; requires outputSchema and/or tools. Use context to inject the user's data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
 - insert_row / update_row / upsert_row — write to user-managed entities only (not email or person). Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
 - webhook — POST/PUT/PATCH to a URL.
 
