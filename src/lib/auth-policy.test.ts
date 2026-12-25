@@ -18,6 +18,22 @@ describe("isProtectedApiPath", () => {
     expect(isProtectedApiPath("/api/integrations/gmail/push")).toBe(false);
   });
 
+  it.each([
+    "/API/entities",
+    "/api//entities",
+    "/api/entities/",
+    "/%61pi/entities",
+    "/%2561pi/entities",
+    "/api%2Fentities",
+    "/api\\entities",
+    "/api",
+    "/api/authentication",
+    "/api/integrations/gmail%2Fpush",
+    "/api/not-a-route",
+  ])("protects %s", (pathname) => {
+    expect(isProtectedApiPath(pathname)).toBe(true);
+  });
+
   it("ignores non-API routes", () => {
     expect(isProtectedApiPath("/")).toBe(false);
     expect(isProtectedApiPath("/login")).toBe(false);

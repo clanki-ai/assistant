@@ -91,6 +91,16 @@ export const pubSubPushBodySchema = z.object({
   subscription: z.string().optional(),
 });
 
+export const googleTokenResponseSchema = z.object({
+  access_token: z.string().min(1),
+  expires_in: z.number().optional(),
+});
+
+export const googleTokenErrorSchema = z.object({
+  error: z.string().optional(),
+  error_description: z.string().optional(),
+});
+
 export type GmailMessage = z.infer<typeof gmailMessageSchema>;
 export type GmailProfile = z.infer<typeof gmailProfileSchema>;
 export type GmailWatchResponse = z.infer<typeof gmailWatchResponseSchema>;

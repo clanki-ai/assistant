@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { ThemeMenuItems, useThemeMode } from "#/components/ThemeToggle.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { clearClientAuthHint } from "#/lib/hint-cookies.ts";
+import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -74,15 +75,19 @@ export default function UserMenu({ user: routeUser }: UserMenuProps) {
         <DropdownMenuSeparator />
         <ThemeMenuItems mode={mode} setMode={setMode} />
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => {
-            void openReportIssueDialog();
-          }}
-        >
-          <Bug aria-hidden />
-          Report issue
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
+        {SENTRY_CLIENT_DSN ? (
+          <>
+            <DropdownMenuItem
+              onClick={() => {
+                void openReportIssueDialog();
+              }}
+            >
+              <Bug aria-hidden />
+              Report issue
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuItem
           variant="destructive"
           onClick={() => {

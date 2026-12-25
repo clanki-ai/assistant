@@ -1,7 +1,6 @@
 import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
 
 import { createAutomationAdapter } from "#/lib/ai/index.ts";
-import { AUTOMATION_MODEL } from "#/lib/ai/models.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 
 import { buildAgentContextPrompt } from "./context.ts";
@@ -36,7 +35,7 @@ ${contextBlock}`
     const result = await adapter.structuredOutput({
       outputSchema: toStructuredOutputJsonSchema(outputSchema),
       chatOptions: {
-        model: AUTOMATION_MODEL,
+        model: adapter.model,
         messages: [{ role: "user", content: prompt }],
         systemPrompts: ["You extract structured data from trigger events."],
         logger: resolveDebugOption(undefined),
@@ -158,9 +157,12 @@ async function runUpsertRow(
   return { row, created: true };
 }
 
+const WEBHOOK_TIMEOUT_MS = 10 * 60 * 1000;
+
 async function runWebhook(
   step: Extract<AutomationStep, { type: "webhook" }>,
   context: RunContext,
+  signal: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const response = await fetch(step.url, {
     method: step.method,
@@ -172,6 +174,7 @@ async function runWebhook(
       trigger: context.trigger,
       steps: context.steps,
     }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(WEBHOOK_TIMEOUT_MS)]),
   });
 
   if (!response.ok) {
@@ -186,7 +189,7 @@ async function runWebhook(
 export async function executeAutomationStep(
   step: AutomationStep,
   context: RunContext,
-  options: { userId: string; automationRunId: number },
+  options: { userId: string; automationRunId: number; signal: AbortSignal },
 ): Promise<Record<string, unknown>> {
   if (!evaluateStepCondition(step.when, context)) {
     return { skipped: true };
@@ -202,7 +205,7 @@ export async function executeAutomationStep(
     case "upsert_row":
       return runUpsertRow(step, context, options.userId, options.automationRunId);
     case "webhook":
-      return runWebhook(step, context);
+      return runWebhook(step, context, options.signal);
     default:
       throw new Error(`Unsupported automation step type`);
   }

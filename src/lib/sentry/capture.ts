@@ -1,4 +1,4 @@
-import { captureException } from "@sentry/cloudflare";
+import { captureException } from "@sentry/node";
 
 import { isAppError } from "#/lib/errors.ts";
 

@@ -4,6 +4,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 
 import { getDocumentThemeClass } from "#/lib/document-theme.ts";
+import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
 import NotFoundPage from "#/components/NotFoundPage.tsx";
 import SentryErrorBoundary from "#/components/SentryErrorBoundary.tsx";
@@ -77,9 +78,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body className="font-sans antialiased [overflow-wrap:anywhere]">
         <SentryErrorBoundary>
-          <Suspense fallback={null}>
-            <SentryClient />
-          </Suspense>
+          {SENTRY_CLIENT_DSN ? (
+            <Suspense fallback={null}>
+              <SentryClient />
+            </Suspense>
+          ) : null}
           {children}
         </SentryErrorBoundary>
         <TanStackDevtools

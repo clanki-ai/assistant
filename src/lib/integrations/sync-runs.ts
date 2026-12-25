@@ -44,6 +44,15 @@ export async function recoverStaleSyncRuns(integrationId: number): Promise<numbe
   return runIds;
 }
 
+/** Syncs run inside this process, so any still marked as running at startup died with the last one. */
+export async function failInterruptedSyncRuns(): Promise<void> {
+  const db = getDb();
+  await db
+    .update(integrationSyncRuns)
+    .set({ status: "failed", finishedAt: new Date() })
+    .where(eq(integrationSyncRuns.status, "running"));
+}
+
 export async function hasRunningSyncRun(integrationId: number): Promise<boolean> {
   const db = getDb();
   const [run] = await db

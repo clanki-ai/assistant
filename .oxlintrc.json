@@ -34,19 +34,8 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": [
-    "dist/**",
-    "node_modules/**",
-    "src/routeTree.gen.ts",
-    "worker-configuration.d.ts"
-  ],
+  "ignorePatterns": ["dist/**", "node_modules/**", "src/routeTree.gen.ts"],
   "overrides": [
-    {
-      "files": ["env.d.ts"],
-      "rules": {
-        "typescript/triple-slash-reference": "off"
-      }
-    },
     {
       "files": ["**/*.{test,spec}.{ts,tsx}"],
       "env": {

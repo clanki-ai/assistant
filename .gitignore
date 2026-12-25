@@ -1,14 +1,12 @@
 node_modules
-worker-configuration.d.ts
 .DS_Store
 dist
 dist-ssr
 *.local
 .env
-.dev.vars
+.data
 .nitro
 .tanstack
-.wrangler
 .output
 .vinxi
 __unconfig*

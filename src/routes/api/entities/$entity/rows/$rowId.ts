@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntFromNumber } from "#/lib/api/params.ts";
-import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
+import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
 import { withOptionalSessionRowWriteContext } from "#/lib/automations/write-context.ts";
 import { deleteRow, updateRow } from "#/lib/ontology/rows.ts";
 import { updateRowBodySchema } from "#/lib/ontology/types.ts";
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/api/entities/$entity/rows/$rowId")({
   server: {
     handlers: {
       PATCH: async ({ request, params }) =>
-        runApiHandler(async () => {
+        runAuthenticatedApiHandler(request, async () => {
           const rowId = requirePositiveIntFromNumber(params.rowId, "row id");
           const body = await parseApiBody(request, updateRowBodySchema);
           const row = await withOptionalSessionRowWriteContext(request, "api", () =>
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/api/entities/$entity/rows/$rowId")({
           return apiSuccess(row);
         }),
       DELETE: async ({ request, params }) =>
-        runApiHandler(async () => {
+        runAuthenticatedApiHandler(request, async () => {
           const rowId = requirePositiveIntFromNumber(params.rowId, "row id");
           const row = await withOptionalSessionRowWriteContext(request, "api", () =>
             deleteRow(params.entity, rowId),

@@ -90,10 +90,9 @@ function renderErrorDiagnostic(summary: ErrorDiagnostic): string {
 
 /**
  * Render an error into a single, information-rich line. Used to enrich thrown
- * error messages, because Cloudflare Workflows serialize errors across the
- * `step.do` boundary and drop non-standard properties (status, code, cause),
- * leaving only `message`. Folding the detail into the message keeps it visible
- * in the run record, invocation logs, and Sentry.
+ * error messages, because only the message of a failed step is stored. Folding the
+ * detail (status, code, cause) into it keeps it visible in the run record, logs,
+ * and Sentry.
  */
 export function formatUpstreamError(error: unknown): string {
   return renderErrorDiagnostic(summarizeError(error));

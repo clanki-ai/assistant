@@ -1,0 +1,101 @@
+import { createServer } from "node:http";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createEntity } from "#/lib/ontology/entities.ts";
+import { insertRows } from "#/lib/ontology/rows.ts";
+import { NonRetryableJobError } from "#/jobs/index.ts";
+import { createTestUser, openTestDatabase } from "#/test/database.ts";
+
+import { createAutomation } from "./registry.ts";
+import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
+import { listAutomationRuns } from "./runs.ts";
+import type { AutomationStep } from "./types.ts";
+import { withRowWriteContextAsync } from "./write-context.ts";
+
+let database: Awaited<ReturnType<typeof openTestDatabase>>;
+let userId: string;
+let hits: string[];
+let failSecond: boolean;
+let webhookOrigin: string;
+
+const webhooks = createServer((request, response) => {
+  hits.push(request.url ?? "");
+  response.statusCode = request.url === "/second" && failSecond ? 500 : 200;
+  response.end("{}");
+});
+
+beforeEach(async () => {
+  hits = [];
+  failSecond = false;
+  database = await openTestDatabase();
+  userId = await createTestUser(database.db);
+  await createEntity({ name: "order", columns: [] });
+  await new Promise<void>((resolve) => webhooks.listen(0, "127.0.0.1", resolve));
+  const address = webhooks.address();
+  webhookOrigin = typeof address === "object" ? `http://127.0.0.1:${address?.port}` : "";
+});
+afterEach(async () => {
+  await new Promise((resolve) => webhooks.close(resolve));
+  database.dispose();
+});
+
+/** Creates an automation, triggers it with a new row, and returns the job of its run. */
+async function triggerRun(steps: AutomationStep[]) {
+  const automation = await createAutomation(userId, {
+    name: "On order",
+    enabled: true,
+    definition: { version: 1, trigger: { type: "row.created", entity: "order" }, steps },
+  });
+  await withRowWriteContextAsync({ source: { type: "api", userId } }, () =>
+    insertRows("order", [{}]),
+  );
+  const [run] = await listAutomationRuns(automation.id);
+  const loadRun = async () => (await listAutomationRuns(automation.id))[0];
+  return { job: { automationId: automation.id, eventId: run.eventId }, loadRun };
+}
+
+function webhookStep(key: string): AutomationStep {
+  return { key, type: "webhook", method: "POST", url: `${webhookOrigin}/${key}` };
+}
+
+const context = () => ({
+  signal: new AbortController().signal,
+  checkpoint: vi.fn<() => Promise<void>>(async () => {}),
+});
+
+describe("executeAutomationRun", () => {
+  it("continues after the last finished step when a run is retried", async () => {
+    const { job, loadRun } = await triggerRun([webhookStep("first"), webhookStep("second")]);
+
+    failSecond = true;
+    await expect(executeAutomationRun(job, context())).rejects.toThrow(/"second".*status 500/);
+    expect(await loadRun()).toMatchObject({ status: "running", stepResults: { first: {} } });
+
+    failSecond = false;
+    await executeAutomationRun(job, context());
+    await executeAutomationRun(job, context());
+
+    expect(hits).toEqual(["/first", "/second", "/second"]);
+    expect(await loadRun()).toMatchObject({ status: "success", error: null });
+  });
+
+  it("records why a run failed", async () => {
+    const { job, loadRun } = await triggerRun([webhookStep("first")]);
+
+    await recordAutomationRunFailure(job, new Error("gave up"));
+
+    expect(await loadRun()).toMatchObject({ status: "failed", error: "gave up" });
+  });
+
+  it("does not retry an AI step when no provider is configured", async () => {
+    const { job } = await triggerRun([
+      { key: "ask", type: "run_agent", prompt: "Hi", context: [], outputSchema: { a: "string" } },
+    ]);
+
+    const failure = executeAutomationRun(job, context());
+
+    await expect(failure).rejects.toBeInstanceOf(NonRetryableJobError);
+    await expect(failure).rejects.toThrow(/No AI provider is configured/);
+  });
+});

@@ -1,0 +1,95 @@
+import { resolve } from "node:path";
+
+import { getConfig } from "#/config/index.ts";
+import { closeDatabase, initDatabase } from "#/db/index.ts";
+import { lockDataDirectory } from "#/db/lock.ts";
+import { createJobRunner, handleJob, type JobRunner, type Schedule } from "#/jobs/index.ts";
+import { automationRunJob } from "#/lib/automations/job.ts";
+import { executeAutomationRun, recordAutomationRunFailure } from "#/lib/automations/run.ts";
+import { gmailSyncJob } from "#/lib/integrations/gmail/sync-job.ts";
+import { renewExpiringGmailWatches } from "#/lib/integrations/gmail/watch.ts";
+import { failInterruptedSyncRuns } from "#/lib/integrations/sync-runs.ts";
+import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
+
+const WATCH_RENEWAL_HOUR_UTC = 6;
+
+const gmailWatchRenewal: Schedule = {
+  name: "gmail-watch-renewal",
+  next: (after) => {
+    const next = new Date(after);
+    next.setUTCHours(WATCH_RENEWAL_HOUR_UTC, 0, 0, 0);
+    if (next <= after) {
+      next.setUTCDate(next.getUTCDate() + 1);
+    }
+    return next;
+  },
+  run: async () => {
+    await renewExpiringGmailWatches();
+  },
+};
+
+/**
+ * Kept on `globalThis` so a dev-server reload can stop the runner of the previous
+ * module version and keep its claim on the data directory.
+ */
+const holder = globalThis as typeof globalThis & {
+  ontologyJobRunner?: JobRunner;
+  ontologyDataLock?: () => void;
+};
+let started: Promise<void> | undefined;
+
+async function start(migrationsFolder: string): Promise<void> {
+  const config = getConfig();
+  initServerSentry(config.sentry);
+
+  holder.ontologyDataLock ??= await lockDataDirectory(config.dataDir);
+  const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
+
+  if (holder.ontologyJobRunner) {
+    await holder.ontologyJobRunner.stop(0);
+  } else {
+    await failInterruptedSyncRuns();
+  }
+
+  const runner = createJobRunner({
+    db,
+    handlers: [
+      handleJob(automationRunJob, {
+        run: executeAutomationRun,
+        onFailed: recordAutomationRunFailure,
+      }),
+      handleJob(gmailSyncJob, {
+        run: async (message) => {
+          const result = await handleGmailPushNotification(message);
+          console.info("Gmail sync job processed", { historyId: message.historyId, result });
+        },
+      }),
+    ],
+    schedules: [gmailWatchRenewal],
+    onError: captureUnexpectedError,
+  });
+  holder.ontologyJobRunner = runner;
+  await runner.start();
+}
+
+/** Opens the database, applies migrations and starts background jobs. Later calls share the first. */
+export function startRuntime(migrationsFolder = resolve("drizzle")): Promise<void> {
+  started ??= start(migrationsFolder).catch((error: unknown) => {
+    started = undefined;
+    throw error;
+  });
+  return started;
+}
+
+/** Lets running jobs finish or hands them back for the next start, then closes the database. */
+export async function stopRuntime(): Promise<void> {
+  await holder.ontologyJobRunner?.stop();
+  holder.ontologyJobRunner = undefined;
+  await flushServerSentry();
+  closeDatabase();
+  holder.ontologyDataLock?.();
+  holder.ontologyDataLock = undefined;
+  started = undefined;
+}

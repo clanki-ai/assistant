@@ -382,7 +382,7 @@ describe("runAgentStepSchema", () => {
 });
 
 describe("toStructuredOutputJsonSchema", () => {
-  it("wraps shorthand schemas for Workers AI strict structured output", () => {
+  it("wraps shorthand schemas for strict structured output", () => {
     expect(
       toStructuredOutputJsonSchema({
         is_parcel: { type: "boolean" },
