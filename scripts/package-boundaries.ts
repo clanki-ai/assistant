@@ -15,7 +15,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/auth-middleware.ts", "start"],
   ["lib/auth.functions.ts", "start"],
   ["lib/document-", "start"],
-  ["lib/gmail-auth.functions.ts", "start"],
   ["lib/hint-cookies.server.ts", "start"],
   ["lib/script-nonce.ts", "start"],
 

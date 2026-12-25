@@ -1,9 +1,8 @@
 import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
-import { loadGmailAuth } from "#/lib/gmail-auth.functions.ts";
 
-import { integrationRecordSchema, integrationTypeSchema } from "./types.ts";
+import { gmailAuthStateSchema, integrationRecordSchema, integrationTypeSchema } from "./types.ts";
 
 export const integrationTypeInfoSchema = z.object({
   type: integrationTypeSchema,
@@ -48,7 +47,11 @@ export function fetchIntegrationTypes() {
 export function gmailAuthQueryOptions() {
   return {
     queryKey: gmailAuthQueryKey,
-    queryFn: () => loadGmailAuth(),
+    queryFn: fetchGmailAuth,
     staleTime: gmailAuthStaleTimeMs,
   };
+}
+
+export function fetchGmailAuth() {
+  return apiRequest("/api/integrations/gmail/auth", gmailAuthStateSchema);
 }

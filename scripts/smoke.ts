@@ -184,6 +184,11 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
     await submitAccountForm(page, "Sign in");
   });
 
+  await step("the settings offer to connect Gmail", async () => {
+    await page.goto("/entities?settings=integrations");
+    await page.getByRole("button", { name: "Connect Google account" }).waitFor();
+  });
+
   await step("a new row reaches the page and a webhook automation", async () => {
     const received: string[] = [];
     const listener = createServer((request, response) => {

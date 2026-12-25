@@ -29,6 +29,7 @@ describe("isProtectedApiPath", () => {
     "/api",
     "/api/authentication",
     "/api/integrations/gmail%2Fpush",
+    "/api/integrations/gmail/auth",
     "/api/not-a-route",
   ])("protects %s", (pathname) => {
     expect(isProtectedApiPath(pathname)).toBe(true);
