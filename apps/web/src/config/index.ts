@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { getClankiHome, LOCAL_SECRET_FILE } from "@clanki/home";
 import { z } from "zod";
 
-import { loadOrCreateSecret, replaceSecret } from "./secret.ts";
+import { loadOrCreateSecret, loadSecret, replaceSecret } from "./secret.ts";
 
 /** Unset and blank variables mean the same thing, so `FOO=` in `.env` is harmless. */
 const optionalText = z
@@ -154,4 +154,18 @@ export function getLocalSecret(config: AppConfig = getConfig()): string {
 /** Makes the secret worthless to whoever has it. The desktop app reads the new one when it needs it. */
 export function replaceLocalSecret(config: AppConfig = getConfig()): void {
   replaceSecret(resolve(config.dataDir, LOCAL_SECRET_FILE));
+}
+
+const CREDENTIAL_KEY_FILE = "credential-key";
+const CREDENTIAL_KEY_ADVICE =
+  "Restore it from a backup, or delete it. Then you only have to enter the app password of Gmail again; your mail and other data stay.";
+
+/** Encrypts the credentials in the database. */
+export function getCredentialSecret(config: AppConfig = getConfig()): string {
+  return loadOrCreateSecret(resolve(config.dataDir, CREDENTIAL_KEY_FILE), CREDENTIAL_KEY_ADVICE);
+}
+
+/** The same, but null when it does not exist. The credentials that need it are then lost. */
+export function findCredentialSecret(config: AppConfig = getConfig()): string | null {
+  return loadSecret(resolve(config.dataDir, CREDENTIAL_KEY_FILE), CREDENTIAL_KEY_ADVICE);
 }

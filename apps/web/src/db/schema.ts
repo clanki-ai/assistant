@@ -46,6 +46,17 @@ export const ontologyLinks = sqliteTable(
   ],
 );
 
+/** Read and written only by the store in `credentials.ts`. `sealed` is encrypted. */
+export const storedCredentials = sqliteTable("stored_credentials", {
+  id: text().primaryKey(),
+  /** What it gives access to. */
+  kind: text().notNull(),
+  sealed: blob({ mode: "buffer" }).notNull(),
+  createdAt: int("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const integrations = sqliteTable(
   "integrations",
   {

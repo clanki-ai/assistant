@@ -38,6 +38,8 @@ same data as `pnpm start`, and reads settings from `~/.clanki/.env`. There is no
 Everything lives in `~/.clanki`, whichever checkout you start (set `CLANKI_HOME` to change that). The
 database and `local-secret` are in its `data` folder (or in `DATA_DIR`).
 Programs that can read `local-secret` can use Clanki, so only your own user may read the file.
+`credential-key` encrypts the keys of connected accounts in the database. Without it, you connect them
+again. Someone who has both files can read those keys, so keep backups private.
 Pending migrations are applied at startup. To back up, stop the server and copy the directory. To
 start over, stop the server and delete it.
 
