@@ -20,7 +20,7 @@ it("removes queries and the token of a one-time link wherever a report has them,
     recorded: JSON.stringify({ name: `${page}?q=me`, size: 1 }),
   };
 
-  expect(removeQueries(report)).toEqual({
+  expect(removeQueries(report)).toStrictEqual({
     message: "Why? Because of #1",
     request: { url: page, headers: { Referer: "http://127.0.0.1:3000/chat" } },
     breadcrumbs: [
@@ -82,8 +82,8 @@ it("cleans whatever is sent, also the recording of the page", async () => {
     ],
   ]);
 
-  expect(sent).toEqual([
-    [[{ type: "event" }, { request: { url: page } }]],
+  expect(sent).toStrictEqual([
+    [[{ type: "event" }, { type: undefined, request: { url: page } }]],
     [
       [event, describeReplay(page)],
       [about, record(page, "/entities")],
@@ -101,5 +101,5 @@ it.each([
   ["failed: 'connect?m=secret'", "failed: 'connect"],
   ["colour #ff00aa, issue owner/name, C#minor", "colour #ff00aa, issue owner/name, C#minor"],
 ])("cleans %j", (text, cleaned) => {
-  expect(removeQueries({ text })).toEqual({ text: cleaned });
+  expect(removeQueries({ text })).toStrictEqual({ text: cleaned });
 });

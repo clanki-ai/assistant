@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { callApi } from "#/test/api.ts";
 import { openTestDatabase } from "#/test/database.ts";
+import { testSession } from "#/test/session.ts";
 
 import { Route as providersRoute } from "./ai-provider.ts";
 import { Route as modelsRoute } from "./ai-provider/$provider/models.ts";
@@ -11,12 +12,12 @@ import { Route as codeRoute } from "./ai-provider/$provider/sign-in-code.ts";
 import { Route as signInRoute } from "./ai-provider/$provider/sign-in.ts";
 
 const providers = vi.fn<(name: ProviderName) => AiProvider>();
-vi.mock("@clanki/providers", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock(import("@clanki/providers"), async (importOriginal) => ({
+  ...(await importOriginal()),
   createProvider: (name: ProviderName) => providers(name),
 }));
-vi.mock("#/lib/auth-session.ts", () => ({
-  getSessionFromRequest: async () => ({ userId: "user-1" }),
+vi.mock(import("#/lib/auth-session.ts"), () => ({
+  getSessionFromRequest: async () => testSession,
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
@@ -58,7 +59,9 @@ it("signs in from the user's browser, with the page and the code of the vendor",
   );
   const step = { url: "https://vendor.example/login", needsCode: true };
 
-  expect(await (await callApi(signInRoute, "POST", { params })).json()).toEqual({ data: step });
+  expect(await (await callApi(signInRoute, "POST", { params })).json()).toStrictEqual({
+    data: step,
+  });
   // Also for a page that was opened again.
   expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
     data: [{ signIn: step }, {}],

@@ -30,7 +30,7 @@ describe("updateEntitySchema", () => {
       addColumns: [{ name: "age", type: "integer" }],
     });
 
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       name: "person",
       addColumns: [{ name: "age", type: "integer", required: false }],
     });

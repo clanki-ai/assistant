@@ -12,7 +12,7 @@ describe("automation step display", () => {
     };
 
     expect(formatStepTypeLabel(step)).toBe("Insert row");
-    expect(getStepFieldMappingGroups(step)).toEqual([
+    expect(getStepFieldMappingGroups(step)).toStrictEqual([
       {
         title: "Set values",
         mappings: [{ field: "tracking_code", value: "1Z999" }],
@@ -31,7 +31,7 @@ describe("automation step display", () => {
     };
 
     expect(formatWhenCondition(step.when)).toBe("steps.classify.is_parcel truthy");
-    expect(getStepFieldMappingGroups(step)).toEqual([
+    expect(getStepFieldMappingGroups(step)).toStrictEqual([
       {
         title: "Match on",
         mappings: [{ field: "tracking_code", value: "{{steps.classify.tracking_code}}" }],

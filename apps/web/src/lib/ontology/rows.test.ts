@@ -83,7 +83,7 @@ describe("validateAndNormalizeRowValues", () => {
         email: "a@b.com",
         age: 30,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       email: "a@b.com",
       age: 30,
     });
@@ -116,7 +116,7 @@ describe("validatePartialRowValues", () => {
       validatePartialRowValues(personColumns, {
         email: "new@example.com",
       }),
-    ).toEqual({
+    ).toStrictEqual({
       email: "new@example.com",
     });
   });
@@ -167,14 +167,14 @@ describe("shouldCheckForeignKey", () => {
 
 describe("insert row schemas", () => {
   it("accepts a rows array with one or more entries", () => {
-    expect(insertRowsBodySchema.parse({ rows: [{ email: "a@b.com" }] })).toEqual({
+    expect(insertRowsBodySchema.parse({ rows: [{ email: "a@b.com" }] })).toStrictEqual({
       rows: [{ email: "a@b.com" }],
     });
     expect(
       insertRowsBodySchema.parse({
         rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
       }),
-    ).toEqual({
+    ).toStrictEqual({
       rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
     });
   });
@@ -207,7 +207,7 @@ describe("insert row schemas", () => {
 
 describe("update row schemas", () => {
   it("accepts partial values for tool and API payloads", () => {
-    expect(updateRowBodySchema.parse({ values: { email: "new@example.com" } })).toEqual({
+    expect(updateRowBodySchema.parse({ values: { email: "new@example.com" } })).toStrictEqual({
       values: { email: "new@example.com" },
     });
     expect(
@@ -216,7 +216,7 @@ describe("update row schemas", () => {
         rowId: 1,
         values: { email: "new@example.com" },
       }),
-    ).toEqual({
+    ).toStrictEqual({
       entity: "people",
       rowId: 1,
       values: { email: "new@example.com" },
@@ -247,7 +247,7 @@ describe("update row schemas", () => {
 
 describe("delete row schema", () => {
   it("accepts entity and row id", () => {
-    expect(deleteRowSchema.parse({ entity: "people", rowId: 42 })).toEqual({
+    expect(deleteRowSchema.parse({ entity: "people", rowId: 42 })).toStrictEqual({
       entity: "people",
       rowId: 42,
     });
@@ -277,7 +277,7 @@ describe("parseListRowsQueryParams", () => {
         order: "desc",
         limit: 25,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       sortColumn: "email",
       order: "DESC",
       limit: 25,

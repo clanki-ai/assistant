@@ -45,6 +45,7 @@ const destinations: Array<[path: string, name: string]> = [
   ["db/", "db"],
   ["jobs/schema.ts", "db"],
   ["test/database.ts", "db"],
+  ["test/session.ts", "server"],
   ["lib/ontology/", "ontology"],
   ["lib/automations/", "engine"],
   ["jobs/", "engine"],

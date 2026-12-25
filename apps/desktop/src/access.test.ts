@@ -91,13 +91,13 @@ it("sends nothing to a program that took the port of a server that stopped", asy
   isServerRunning = false;
   refuse();
   await sleep(100);
-  expect(received).toEqual([]);
+  expect(received).toStrictEqual([]);
 });
 
 it("does not send the secret when the server stops during a renewal", async () => {
   server.once("request", () => (isServerRunning = false));
   refuse();
-  await vi.waitFor(() => expect(received).toEqual(["GET"]));
+  await vi.waitFor(() => expect(received).toStrictEqual(["GET"]));
   await sleep(100);
   expect(countSecrets()).toBe(0);
 });

@@ -13,7 +13,7 @@ describe("ontology introspect", () => {
         dflt_value: null,
         pk: 0,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       name: "email",
       type: "text",
       required: true,
@@ -28,7 +28,7 @@ describe("ontology introspect", () => {
         dflt_value: null,
         pk: 1,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       name: "id",
       type: "integer",
       required: true,
@@ -45,7 +45,7 @@ describe("ontology introspect", () => {
         dflt_value: "0",
         pk: 0,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       name: "score",
       sqlType: "REAL",
       notNull: false,

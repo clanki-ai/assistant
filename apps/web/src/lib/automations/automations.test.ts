@@ -89,7 +89,7 @@ describe("resolveRowValues", () => {
         source_email_id: "{{trigger.rowId}}",
         delivery_status: "in_transit",
       }),
-    ).toEqual({
+    ).toStrictEqual({
       tracking_code: "1Z999",
       source_email_id: 1,
       delivery_status: "in_transit",
@@ -319,7 +319,7 @@ describe("toStructuredOutputJsonSchema", () => {
         is_parcel: { type: "boolean" },
         tracking_code: { type: "string" },
       }),
-    ).toEqual({
+    ).toStrictEqual({
       type: "object",
       properties: {
         is_parcel: { type: "boolean" },
@@ -402,7 +402,7 @@ describe("parseAgentOutput", () => {
   };
 
   it("accepts values that match outputSchema types", () => {
-    expect(parseAgentOutput({ is_parcel: true, tracking_code: "1Z999" }, schema)).toEqual({
+    expect(parseAgentOutput({ is_parcel: true, tracking_code: "1Z999" }, schema)).toStrictEqual({
       is_parcel: true,
       tracking_code: "1Z999",
     });
@@ -417,7 +417,7 @@ describe("parseAgentOutput", () => {
 
 describe("parseWebhookResponseBody", () => {
   it("parses JSON bodies", () => {
-    expect(parseWebhookResponseBody('{"ok":true}')).toEqual({ ok: true });
+    expect(parseWebhookResponseBody('{"ok":true}')).toStrictEqual({ ok: true });
   });
 
   it("returns plain text bodies without throwing", () => {

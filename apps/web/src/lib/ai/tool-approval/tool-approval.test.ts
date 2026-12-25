@@ -16,7 +16,7 @@ describe("parseToolApprovalDetails", () => {
       ],
     });
 
-    expect(details).toEqual({
+    expect(details).toStrictEqual({
       kind: "create_entity",
       name: "project",
       columns: [
@@ -32,7 +32,7 @@ describe("parseToolApprovalDetails", () => {
       addColumns: [{ name: "status", type: "text" }],
     });
 
-    expect(details).toEqual({
+    expect(details).toStrictEqual({
       kind: "modify_entity",
       name: "project",
       addColumns: [{ name: "status", type: "text", required: false }],
@@ -47,7 +47,7 @@ describe("parseToolApprovalDetails", () => {
       required: true,
     });
 
-    expect(details).toEqual({
+    expect(details).toStrictEqual({
       kind: "create_link",
       source: "task",
       target: "project",
@@ -58,7 +58,7 @@ describe("parseToolApprovalDetails", () => {
   });
 
   it("falls back when input is invalid", () => {
-    expect(parseToolApprovalDetails("create_entity", { name: "Bad-Name" })).toEqual({
+    expect(parseToolApprovalDetails("create_entity", { name: "Bad-Name" })).toStrictEqual({
       kind: "fallback",
     });
   });

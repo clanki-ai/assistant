@@ -103,10 +103,10 @@ describe.skipIf(!claude)("Claude", () => {
     } finally {
       await chmod(projects, 0o700);
     }
-    expect(await findTranscripts()).not.toEqual([]);
+    expect(await findTranscripts()).not.toStrictEqual([]);
 
     await moved.deleteSession(session.id);
-    expect(await findTranscripts()).toEqual([]);
+    expect(await findTranscripts()).toStrictEqual([]);
   });
 
   it("gives the model only our tools, and nothing from the user's own set-up", async () => {
@@ -148,11 +148,11 @@ describe.skipIf(!claude)("Claude", () => {
     });
     const events = await collect(session.send({ text: "/planted Look at @secret.txt" }));
 
-    expect(events.at(-1)).toEqual({ type: "done", stopped: false });
+    expect(events.at(-1)).toStrictEqual({ type: "done", stopped: false });
     const [request] = api.requests();
     const names = request.tools.map(({ name }) => name);
     // Claude Code adds the placeholder itself. It does nothing, and the guard refuses a call to it.
-    expect(names.filter((name) => name !== "DeferredToolPlaceholder")).toEqual([
+    expect(names.filter((name) => name !== "DeferredToolPlaceholder")).toStrictEqual([
       "mcp__clanki__list_rows",
     ]);
     expect(JSON.stringify(request)).toContain("You are a test.");

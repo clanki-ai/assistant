@@ -119,7 +119,7 @@ export function describeSessions(vendor: FakeVendor): void {
 
       const events = await runTurn();
 
-      expect(events).toEqual([
+      expect(events).toStrictEqual([
         {
           type: "tool-call",
           id: "call-1",
@@ -141,7 +141,7 @@ export function describeSessions(vendor: FakeVendor): void {
 
       const events = await runTurn(answerWith(true));
 
-      expect(events.map(({ type }) => type)).toEqual([
+      expect(events.map(({ type }) => type)).toStrictEqual([
         "tool-call",
         "tool-running",
         "tool-finished",
@@ -157,7 +157,7 @@ export function describeSessions(vendor: FakeVendor): void {
       const events = await runTurn(answerWith(false));
 
       expect(events).toContainEqual({ type: "tool-finished", id: "call-1", outcome: "denied" });
-      expect(events.at(-1)).toEqual({ type: "done", stopped: false });
+      expect(events.at(-1)).toStrictEqual({ type: "done", stopped: false });
       expect(createRow).not.toHaveBeenCalled();
       expect(vendor.received()).toContain("declined");
     });
@@ -190,7 +190,7 @@ export function describeSessions(vendor: FakeVendor): void {
       for (const name of ["Eggs", "Bacon"]) {
         vendor.script(call("call-1", "create_row", { name }), text("Again."));
         const events = await runTurn(answerWith(true));
-        expect(events.filter(({ type }) => type === "tool-running")).toEqual([]);
+        expect(events.filter(({ type }) => type === "tool-running")).toStrictEqual([]);
       }
 
       expect(createRow).toHaveBeenCalledOnce();
@@ -214,10 +214,10 @@ export function describeSessions(vendor: FakeVendor): void {
         }
       });
 
-      expect(events.at(-1)).toEqual({ type: "done", stopped: true });
+      expect(events.at(-1)).toStrictEqual({ type: "done", stopped: true });
       await vi.waitFor(() => expect(vendor.isConnected()).toBe(false));
       vendor.script(text("Hello again."));
-      expect(await runTurn()).toEqual([
+      expect(await runTurn()).toStrictEqual([
         { type: "text", delta: "Hello again." },
         { type: "done", stopped: false },
       ]);
@@ -232,7 +232,7 @@ export function describeSessions(vendor: FakeVendor): void {
         }
       });
 
-      expect(events.slice(1)).toEqual([
+      expect(events.slice(1)).toStrictEqual([
         { type: "tool-finished", id: "call-1", outcome: "cancelled" },
         { type: "done", stopped: true },
       ]);
@@ -259,7 +259,7 @@ export function describeSessions(vendor: FakeVendor): void {
       });
 
       expect(finishedAtStop).toBe(true);
-      expect(events.slice(2)).toEqual([
+      expect(events.slice(2)).toStrictEqual([
         { type: "tool-finished", id: "call-1", outcome: "finished", result: "null" },
         { type: "done", stopped: true },
       ]);
@@ -272,7 +272,7 @@ export function describeSessions(vendor: FakeVendor): void {
       session = open(session.id);
       vendor.script(text("Still milk."));
 
-      expect((await runTurn()).at(-1)).toEqual({ type: "done", stopped: false });
+      expect((await runTurn()).at(-1)).toStrictEqual({ type: "done", stopped: false });
     });
 
     // Claude's SDK has no summary for some of these, and then says that the session does not exist.
@@ -285,7 +285,7 @@ export function describeSessions(vendor: FakeVendor): void {
 
         session = open(session.id);
         vendor.script(text("Still here."));
-        expect((await runTurn()).at(-1)).toEqual({ type: "done", stopped: false });
+        expect((await runTurn()).at(-1)).toStrictEqual({ type: "done", stopped: false });
 
         await provider.deleteSession(session.id);
         // Also when there is nothing left to delete.
@@ -325,7 +325,7 @@ export function describeSessions(vendor: FakeVendor): void {
         schema: z.toJSONSchema(z.object({ label: z.string() })),
       });
 
-      expect(answer).toEqual({ label: "bill" });
+      expect(answer).toStrictEqual({ label: "bill" });
     });
   });
 }

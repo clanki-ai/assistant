@@ -79,7 +79,7 @@ describe("the claude program", () => {
 
     const { program: _, ...status } = await provider.status();
 
-    expect(status).toEqual({ state: "ready" });
+    expect(status).toStrictEqual({ state: "ready" });
   });
 
   it("signs in by itself: we pass on the page, and the code of the user", async () => {

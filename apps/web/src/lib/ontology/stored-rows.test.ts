@@ -36,7 +36,7 @@ describe("rows in the database", () => {
   it("inserts several rows without values", async () => {
     await createEntity({ name: "tick", columns: [] });
 
-    expect(await insertRows("tick", [{}, {}, {}])).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    expect(await insertRows("tick", [{}, {}, {}])).toStrictEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
   });
 
   it("leaves out optional columns named like a property of every object", async () => {
@@ -45,7 +45,7 @@ describe("rows in the database", () => {
       columns: [{ name: "constructor", type: "text", required: false }],
     });
 
-    expect(await insertRows("car", [{}])).toEqual([{ id: 1, constructor: null }]);
+    expect(await insertRows("car", [{}])).toStrictEqual([{ id: 1, constructor: null }]);
   });
 
   it("does not reuse the id of a deleted row", async () => {
@@ -53,7 +53,7 @@ describe("rows in the database", () => {
     await insertRows("tick", [{}, {}]);
     await deleteRow("tick", 2);
 
-    expect(await insertRows("tick", [{}])).toEqual([{ id: 3 }]);
+    expect(await insertRows("tick", [{}])).toStrictEqual([{ id: 3 }]);
   });
 
   it("gives rows that are inserted at the same time their own ids", async () => {
@@ -102,13 +102,13 @@ describe("row events", () => {
     const stored = await listRows("film");
     await deleteRow("film", 1);
 
-    expect(events.map(({ type, rowId, row }) => ({ type, rowId, row }))).toEqual([
+    expect(events.map(({ type, rowId, row }) => ({ type, rowId, row }))).toStrictEqual([
       { type: "row.created", rowId: 1, row: created[0] },
       { type: "row.created", rowId: 2, row: created[1] },
       { type: "row.updated", rowId: 1, row: updated },
       { type: "row.deleted", rowId: 1, row: stored[0] },
     ]);
-    expect(created[0]).toEqual({ id: 1, title: "Alien", score: 9, seen: 1, notes: null });
+    expect(created[0]).toStrictEqual({ id: 1, title: "Alien", score: 9, seen: 1, notes: null });
   });
 
   it.each<[string, () => Promise<unknown>]>([
@@ -125,7 +125,7 @@ describe("row events", () => {
 
     await expect(write()).rejects.toThrow(/no such table: missing_table/);
 
-    expect(await listRows("film")).toEqual([{ id: 1, title: "Alien" }]);
+    expect(await listRows("film")).toStrictEqual([{ id: 1, title: "Alien" }]);
   });
 
   it("keep a row and its external id together", async () => {
@@ -146,7 +146,7 @@ describe("row events", () => {
     const externalIds = () => database.db.$count(integrationExternalIds);
 
     await upsertRow("film", { title: "Alien" }, key);
-    expect(await upsertRow("film", { title: "Aliens" }, key)).toEqual({
+    expect(await upsertRow("film", { title: "Aliens" }, key)).toStrictEqual({
       row: { id: 1, title: "Aliens" },
       created: false,
     });
@@ -159,7 +159,7 @@ describe("row events", () => {
       /no such table: missing_table/,
     );
 
-    expect(await listRows("film")).toEqual([{ id: 1, title: "Aliens" }]);
+    expect(await listRows("film")).toStrictEqual([{ id: 1, title: "Aliens" }]);
     expect(await externalIds()).toBe(1);
   });
 });

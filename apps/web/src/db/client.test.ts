@@ -32,12 +32,12 @@ describe("local database", () => {
 
     expect(
       await database.db.all(sql`INSERT INTO film VALUES (${film.title}, 117) RETURNING *`),
-    ).toEqual([film]);
+    ).toStrictEqual([film]);
     const [, rows] = await database.db.batch([
       database.db.run(sql`DELETE FROM film WHERE length = 1`),
       database.db.all(sql`SELECT * FROM film`),
     ]);
-    expect(rows).toEqual([film]);
+    expect(rows).toStrictEqual([film]);
   });
 
   it("keeps its files private, also when they were created readable", async () => {
@@ -50,7 +50,7 @@ describe("local database", () => {
     await database.reopen();
 
     expect(modes().map(([name]) => name)).toContain("test.db-wal");
-    expect(modes().filter(([, mode]) => mode !== 0o600)).toEqual([]);
+    expect(modes().filter(([, mode]) => mode !== 0o600)).toStrictEqual([]);
   });
 
   // libSQL reports such writes as done, but does not save them.
@@ -68,8 +68,8 @@ describe("local database", () => {
     const other = createClient({ url: `file:${file}` });
     const { rows } = await other.execute("SELECT title FROM film");
     other.close();
-    expect(rows.map(({ title }) => title)).toEqual(["after", "in a batch"]);
-    expect(await database.db.get(sql`PRAGMA secure_delete`)).toEqual({ secure_delete: 1 });
+    expect(rows.map(({ title }) => title)).toStrictEqual(["after", "in a batch"]);
+    expect(await database.db.get(sql`PRAGMA secure_delete`)).toStrictEqual({ secure_delete: 1 });
   });
 
   it("refuses transactions, which could lose a write after the database was busy", async () => {
@@ -82,6 +82,6 @@ describe("local database", () => {
 
     await database.db.delete(user).where(eq(user.id, userId));
 
-    expect(await database.db.select().from(automations)).toEqual([]);
+    expect(await database.db.select().from(automations)).toStrictEqual([]);
   });
 });
