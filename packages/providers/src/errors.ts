@@ -23,12 +23,14 @@ export class AiError extends Error {
   }
 }
 
+/** The message is for the user, so the text of an unexpected error is only in `cause`, for the log. */
 export function toAiError(error: unknown): AiError {
   if (error instanceof AiError) {
     return error;
   }
-  const message = error instanceof Error ? error.message : String(error);
-  return new AiError("failed", message, { cause: error });
+  return new AiError("failed", "Something went wrong with the AI provider on the server.", {
+    cause: error,
+  });
 }
 
 export function foreignToolError(vendor: string, tool: string): AiError {

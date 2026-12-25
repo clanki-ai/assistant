@@ -1,17 +1,14 @@
 import type { z } from "zod";
 
 import type { AiError } from "./errors.ts";
+import type { ProviderStatus } from "./status.ts";
 import type { ToolCallStore } from "./tool-calls.ts";
-
-export type ProviderStatus =
-  | { state: "ready"; account?: string; expiresAt?: Date }
-  | { state: "signed-out" | "unavailable"; message: string };
 
 export type ProviderModel = { id: string; name: string };
 
 export type SignInOptions = {
   /** Receives the vendor's sign-in page, to open or show to the user. */
-  onUrl: (url: string) => void;
+  onUrl: (url: string) => void | Promise<void>;
   /** Asks the user for the code that the page shows. Not every vendor needs one. */
   readCode: () => Promise<string>;
   signal?: AbortSignal;
@@ -35,8 +32,10 @@ export type SessionOptions = {
   toolCalls: ToolCallStore;
   /** A model id of `models()`. The vendor's default when left out. */
   model?: string;
-  /** Continues the session with this id. */
-  resume?: string;
+  /** A UUID to keep the conversation under. A new one when left out. */
+  id?: string;
+  /** Fails with `session-lost` when the vendor has no such conversation, instead of starting one. */
+  mustExist?: boolean;
   /** Model calls the agent may make for one message. */
   maxSteps?: number;
 };
@@ -64,8 +63,10 @@ export type ToolOutcome = "finished" | "failed" | "denied" | "cancelled";
 
 /** A conversation that the vendor's agent keeps. */
 export interface AgentSession {
-  /** Save this to resume the session later. */
+  /** Save this to open the session again later. */
   readonly id: string;
+  /** Whether the vendor has the conversation. Save this after each turn, for `mustExist`. */
+  readonly isSaved: boolean;
   /**
    * Starts a turn. The events end with `done` or `error`. Leaving the loop early stops the turn.
    * Throws while an earlier turn is running.
@@ -73,7 +74,10 @@ export interface AgentSession {
   send(message: UserMessage): AsyncIterable<SessionEvent>;
   /** Answers a call that waits for approval. Rejects unless this very call is waiting now. */
   decide(callId: string, approved: boolean): Promise<void>;
-  /** Ends the running turn and the vendor's process. The session can go on after it. */
+  /**
+   * Ends the running turn and the vendor's process. The session can go on after it. Waits for a tool
+   * that is running, up to 10 s, and as long again for a store that does not respond.
+   */
   stop(): Promise<void>;
 }
 
@@ -91,11 +95,16 @@ export interface AiProvider {
   readonly displayName: string;
   /** Signing out here also signs the vendor's own program out, for everything on this machine. */
   readonly sharesSignIn: boolean;
+  /** Whether `signIn()` asks for a code from the vendor's page. */
+  readonly needsSignInCode: boolean;
+  /** Whether it can run on this machine and is signed in. */
   status(): Promise<ProviderStatus>;
   signIn(options: SignInOptions): Promise<void>;
   signOut(): Promise<void>;
   models(): Promise<Array<ProviderModel>>;
   openSession(options: SessionOptions): AgentSession;
+  /** Removes what is kept of a conversation. Its session must not be running. */
+  deleteSession(id: string): Promise<void>;
   /** One answer in the shape of `schema`, without tools or a session. Check it before use. */
   generate(options: GenerateOptions): Promise<unknown>;
 }

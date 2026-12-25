@@ -17,6 +17,8 @@ type OpenCall = {
   /** What runs: `args` after validation. */
   input: unknown;
   approval: PromiseWithResolvers<boolean>;
+  /** Set as soon as the tool is done, also when that could not be saved. */
+  result?: ToolResult;
 };
 type Opened = { call: OpenCall } | { refused: string };
 
@@ -47,7 +49,7 @@ export class ToolGate {
     signal: AbortSignal;
     /** Ends the turn with this error. */
     block: (error: AiError) => void;
-    /** How long a turn that ended waits for a tool that ignores its signal. */
+    /** How long a turn that ended waits for a tool that ignores its signal, and for the store. */
     stopLimitMs?: number;
   };
 
@@ -98,8 +100,13 @@ export class ToolGate {
       this.running.add(call);
       this.options.emit({ type: "tool-running", id: call.id });
       const result = await execute(call, this.options.signal);
-      await this.finish(call, "running", result.isError ? "failed" : "finished", result.text);
-      this.running.delete(call);
+      call.result = result;
+      // The tool did its work, so the model must hear that, whatever the store does. close() saves
+      // and reports what stays in `running`.
+      await this.saveResult(call, result).then(
+        () => this.running.delete(call),
+        () => {},
+      );
       return result;
     });
   }
@@ -135,31 +142,53 @@ export class ToolGate {
   async close(): Promise<void> {
     const calls = [...this.unstarted.values()];
     calls.forEach(({ approval }) => approval.resolve(false));
-    const cancelled = await Promise.allSettled(
-      calls.map(
-        async (call) =>
-          (await this.finish(call, "waiting", "cancelled")) ||
-          (await this.finish(call, "ready", "cancelled")),
+    const [cancelled] = await Promise.all([
+      this.settleInTime(
+        calls.map(
+          async (call) =>
+            (await this.finish(call, "waiting", "cancelled")) ||
+            (await this.finish(call, "ready", "cancelled")),
+        ),
+      ),
+      this.settleInTime([...this.busy]),
+    ]);
+
+    const saved = await this.settleInTime(
+      [...this.running].map((call) =>
+        this.saveResult(
+          call,
+          call.result ?? {
+            text: "The tool did not stop in time. It may still take effect.",
+            isError: true,
+          },
+        ),
       ),
     );
 
-    const timeout = new AbortController();
-    await Promise.race([
-      Promise.allSettled(this.busy),
-      setTimeout(this.options.stopLimitMs ?? 10_000, undefined, { signal: timeout.signal }).catch(
-        () => {},
-      ),
-    ]);
-    timeout.abort();
-    for (const call of this.running) {
-      const text = "The tool did not stop in time. It may still take effect.";
-      await this.finish(call, "running", "failed", text);
+    if (!cancelled || !saved) {
+      throw new AiError("failed", "The outcome of a tool call could not be saved in time.");
     }
-
-    const error = cancelled.find((result) => result.status === "rejected");
+    const error = [...cancelled, ...saved].find((result) => result.status === "rejected");
     if (error) {
       throw toAiError(error.reason);
     }
+  }
+
+  /** Nothing when it takes longer than the limit. */
+  private async settleInTime(work: ReadonlyArray<Promise<unknown>>) {
+    const timeout = new AbortController();
+    try {
+      return await Promise.race([
+        Promise.allSettled(work),
+        setTimeout(this.options.stopLimitMs ?? 10_000, undefined, { signal: timeout.signal }),
+      ]);
+    } finally {
+      timeout.abort();
+    }
+  }
+
+  private saveResult(call: OpenCall, { text, isError }: ToolResult) {
+    return this.finish(call, "running", isError ? "failed" : "finished", text);
   }
 
   private hasEnded() {
@@ -245,7 +274,8 @@ export class ToolGate {
       signal.throwIfAborted();
     }
 
-    const call = { id, tool, args, input, approval: Promise.withResolvers<boolean>() };
+    const approval = Promise.withResolvers<boolean>();
+    const call: OpenCall = { id, tool, args, input, approval };
     this.unstarted.set(id, call);
     if (!needsApproval) {
       call.approval.resolve(true);

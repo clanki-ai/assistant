@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { ReadableStream } from "node:stream/web";
 
-import { getSessionInfo, query } from "@anthropic-ai/claude-agent-sdk";
+import { deleteSession, getSessionMessages, query } from "@anthropic-ai/claude-agent-sdk";
 import type { Options, SDKResultMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -32,13 +33,30 @@ import {
 export type ClaudeOptions = {
   /** Holds the empty folder that the agent runs in. Sessions are tied to its path. */
   dataDirectory: string;
-  /** Uses this key instead of the account that Claude Code is signed in to. */
-  apiKey?: string;
   /** Path of the `claude` program, when it should not be looked up. */
   program?: string;
   /** Extra environment for the program. */
   env?: Record<string, string>;
 };
+
+const notFoundSchema = z.union([
+  z.object({ code: z.literal("SESSION_NOT_FOUND") }),
+  z.object({ message: z.string().regex(/^Session \S+ not found/) }),
+]);
+const isSessionNotFound = (error: unknown) => notFoundSchema.safeParse(error).success;
+
+/** The SDK also says "not found" when it may not look, and then the transcript may still exist. */
+async function checkTranscriptsReadable(): Promise<void> {
+  const configured = process.env.CLAUDE_CONFIG_DIR?.trim();
+  const config = (configured === "" ? undefined : configured) ?? join(homedir(), ".claude");
+  try {
+    await readdir(join(config, "projects"));
+  } catch (error) {
+    if (!z.object({ code: z.literal("ENOENT") }).safeParse(error).success) {
+      throw error;
+    }
+  }
+}
 
 /** Tells which tool call of the model a request to our server belongs to. */
 const callMetaSchema = z.object({ "claudecode/toolUseId": z.string() });
@@ -87,25 +105,105 @@ async function* toPrompt({ text, images = [] }: UserMessage): AsyncGenerator<SDK
   };
 }
 
+/** Runs Claude Code until it has answered and exited. */
+async function run(input: {
+  message: UserMessage;
+  options: Options;
+  guard: ClaudeGuard;
+  signal: AbortSignal;
+  onText?: Turn["onText"];
+  onReasoning?: Turn["onReasoning"];
+}): Promise<SDKResultMessage & { subtype: "success" }> {
+  const { guard, signal } = input;
+  signal.throwIfAborted();
+  const abortController = new AbortController();
+  const abort = () => abortController.abort();
+  signal.addEventListener("abort", abort, { once: true });
+
+  let result: SDKResultMessage | undefined;
+  let signedOut = false;
+  const messages = query({
+    prompt: toPrompt(input.message),
+    options: { ...input.options, hooks: guard.hooks, abortController },
+  });
+  try {
+    for await (const message of messages) {
+      guard.checkMessage(message);
+      signal.throwIfAborted();
+      if (message.type === "stream_event" && message.event.type === "content_block_delta") {
+        const { delta } = message.event;
+        if (delta.type === "text_delta") {
+          input.onText?.(delta.text);
+        } else if (delta.type === "thinking_delta" && delta.thinking) {
+          input.onReasoning?.(delta.thinking);
+        }
+      } else if (message.type === "assistant") {
+        signedOut ||= message.error === "authentication_failed";
+      } else if (message.type === "result") {
+        result = message;
+      } else if (message.type === "system" && message.subtype === "api_retry") {
+        // Claude Code goes on trying, for hours in the case of a limit.
+        if (message.usage_limit) {
+          const reset = new Date(message.usage_limit.resets_at * 1000);
+          throw new AiError(
+            "failed",
+            `Your Claude plan reached its usage limit, until ${reset.toISOString()}.`,
+          );
+        }
+        // The first retry can work, with a renewed sign-in.
+        if (message.error === "authentication_failed" && message.attempt > 1) {
+          signedOut = true;
+          break;
+        }
+      }
+    }
+  } catch (error) {
+    if (!signedOut) {
+      throw error;
+    }
+  } finally {
+    signal.removeEventListener("abort", abort);
+    messages.close();
+  }
+  signal.throwIfAborted();
+
+  if (signedOut) {
+    throw new AiError(
+      "sign-in-required",
+      "Claude Code is not signed in on the server, or its sign-in expired.",
+    );
+  }
+  if (result?.subtype !== "success" || result.is_error) {
+    const reason = result?.subtype === "success" ? result.result : result?.errors.join(" ");
+    throw new AiError(
+      "failed",
+      result?.subtype === "error_max_turns"
+        ? "Claude stopped, because the answer took too many steps."
+        : "Claude could not finish this answer.",
+      { cause: new Error(reason ?? "Claude Code ended without a result.") },
+    );
+  }
+  return result;
+}
+
 /** Claude, by running the user's own Claude Code through Anthropic's Agent SDK. */
 export function createClaudeProvider(options: ClaudeOptions): AiProvider {
-  const { apiKey } = options;
-
   const open = () =>
     openClaude({
       path: options.program,
       env: createClaudeEnvironment({
         CLAUDE_AGENT_SDK_CLIENT_APP: "clanki",
-        ...(apiKey ? { ANTHROPIC_API_KEY: apiKey } : {}),
         ...options.env,
         ...LOCKDOWN_ENVIRONMENT,
       }),
     });
 
+  const getWorkspace = () => join(options.dataDirectory, "claude", "workspace");
+
   /** The options that every run has. */
   const prepare = async (model: string | undefined) => {
     const { path, env } = await open();
-    const cwd = join(options.dataDirectory, "claude", "workspace");
+    const cwd = getWorkspace();
     await mkdir(cwd, { recursive: true, mode: 0o700 });
     return {
       ...LOCKDOWN_OPTIONS,
@@ -116,91 +214,14 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
     } satisfies Options;
   };
 
-  /** Runs Claude Code until it has answered and exited. */
-  const run = async (input: {
-    message: UserMessage;
-    options: Options;
-    guard: ClaudeGuard;
-    signal: AbortSignal;
-    onText?: Turn["onText"];
-    onReasoning?: Turn["onReasoning"];
-  }): Promise<SDKResultMessage & { subtype: "success" }> => {
-    const { guard, signal } = input;
-    signal.throwIfAborted();
-    const abortController = new AbortController();
-    const abort = () => abortController.abort();
-    signal.addEventListener("abort", abort, { once: true });
-
-    let result: SDKResultMessage | undefined;
-    let signedOut = false;
-    const messages = query({
-      prompt: toPrompt(input.message),
-      options: { ...input.options, hooks: guard.hooks, abortController },
-    });
-    try {
-      for await (const message of messages) {
-        guard.checkMessage(message);
-        signal.throwIfAborted();
-        if (message.type === "stream_event" && message.event.type === "content_block_delta") {
-          const { delta } = message.event;
-          if (delta.type === "text_delta") {
-            input.onText?.(delta.text);
-          } else if (delta.type === "thinking_delta" && delta.thinking) {
-            input.onReasoning?.(delta.thinking);
-          }
-        } else if (message.type === "assistant") {
-          signedOut ||= message.error === "authentication_failed";
-        } else if (message.type === "result") {
-          result = message;
-        } else if (message.type === "system" && message.subtype === "api_retry") {
-          // Claude Code goes on trying, for hours in the case of a limit.
-          if (message.usage_limit) {
-            const reset = new Date(message.usage_limit.resets_at * 1000);
-            throw new AiError(
-              "failed",
-              `Your Claude plan reached its usage limit, until ${reset.toISOString()}.`,
-            );
-          }
-          // The first retry can work, with a renewed sign-in.
-          if (message.error === "authentication_failed" && message.attempt > 1) {
-            signedOut = true;
-            break;
-          }
-        }
-      }
-    } catch (error) {
-      if (!signedOut) {
-        throw error;
-      }
-    } finally {
-      signal.removeEventListener("abort", abort);
-      messages.close();
-    }
-    signal.throwIfAborted();
-
-    if (signedOut) {
-      throw new AiError(
-        "sign-in-required",
-        apiKey
-          ? "Anthropic refused the API key."
-          : "Claude Code is not signed in on the server, or its sign-in expired.",
-      );
-    }
-    if (result?.subtype !== "success" || result.is_error) {
-      const reason = result?.subtype === "success" ? result.result : result?.errors.join(" ");
-      throw new AiError("failed", `Claude could not finish: ${reason ?? "no answer"}`);
-    }
-    return result;
-  };
-
   return {
     displayName: "Claude",
     sharesSignIn: true,
+    needsSignInCode: true,
 
     async status() {
       try {
-        const program = await open();
-        return apiKey ? { state: "ready", account: "API key" } : await readClaudeStatus(program);
+        return await readClaudeStatus(await open());
       } catch (error) {
         if (error instanceof AiError && error.code === "unavailable") {
           return { state: "unavailable", message: error.message };
@@ -220,7 +241,10 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
       });
       try {
         const models = await idle.supportedModels();
-        return models.map(({ value, displayName }) => ({ id: value, name: displayName }));
+        // Leaving out the model does the same as this one.
+        return models
+          .filter(({ value }) => value !== "default")
+          .map(({ value, displayName }) => ({ id: value, name: displayName }));
       } finally {
         abortController.abort();
         idle.close();
@@ -228,18 +252,23 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
     },
 
     openSession(session: SessionOptions) {
-      const id = z.uuid().parse(session.resume ?? randomUUID());
+      const id = z.uuid().parse(session.id ?? randomUUID());
       const { tools } = session;
-      let isNew = session.resume === undefined;
+      // `getSessionInfo()` misses conversations that it cannot summarize, such as one about HTML.
+      const exists = async () => {
+        const first = { dir: getWorkspace(), limit: 1, includeSystemMessages: true };
+        return (await getSessionMessages(id, first)).length > 0;
+      };
 
       return new Session({
         id,
         vendor: "Claude",
         options: session,
+        exists,
         runTurn: async (turn) => {
           const base = await prepare(session.model);
-          const exists = (await getSessionInfo(id, { dir: base.cwd })) !== undefined;
-          if (!exists && !isNew) {
+          const isSaved = await exists();
+          if (!isSaved && turn.mustExist) {
             throw new AiError("session-lost", "Claude Code no longer has this conversation.");
           }
 
@@ -255,7 +284,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
             onReasoning: turn.onReasoning,
             options: {
               ...base,
-              ...(exists ? { resume: id } : { sessionId: id }),
+              ...(isSaved ? { resume: id } : { sessionId: id }),
               systemPrompt: session.systemPrompt,
               ...(session.maxSteps ? { maxTurns: session.maxSteps } : {}),
               includePartialMessages: true,
@@ -275,9 +304,20 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
               },
             },
           });
-          isNew = false;
         },
       });
+    },
+
+    async deleteSession(id) {
+      try {
+        // In every folder, because the workspace had another path if the data was moved.
+        await deleteSession(z.uuid().parse(id));
+      } catch (error) {
+        if (!isSessionNotFound(error)) {
+          throw error;
+        }
+        await checkTranscriptsReadable();
+      }
     },
 
     async generate({ systemPrompt, prompt, schema, model, signal }) {

@@ -53,15 +53,33 @@ describe("the claude program", () => {
     await expect(provider.status()).resolves.toMatchObject({ state: "unavailable" });
   });
 
-  it("does not get the environment of the app, which holds its secrets", async () => {
+  it("gets only the listed variables from our environment, which holds the app's secrets", async () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "app-secret");
+    vi.stubEnv("SOMETHING_NEW", "not-listed");
+    vi.stubEnv("HTTPS_PROXY", "http://proxy.example");
     const provider = await createProvider(`env > environment\necho '{"loggedIn":false}'\nexit 1`);
 
     await expect(provider.status()).resolves.toMatchObject({ state: "signed-out" });
 
     const environment = await readFile(join(directory, "environment"), "utf8");
-    expect(environment).toContain("HOME=");
-    expect(environment).not.toContain("app-secret");
+    expect(environment).toContain("HTTPS_PROXY=http://proxy.example");
+    expect(environment).not.toMatch(/app-secret|not-listed/);
+  });
+
+  it("is signed in the way it says it is", async () => {
+    const provider = await createProvider(`echo '{"loggedIn":true,"authMethod":"some-login"}'`);
+
+    await expect(provider.status()).resolves.toMatchObject({ state: "ready", login: "some-login" });
+  });
+
+  it("leaves out what Claude Code does not know about the login", async () => {
+    const provider = await createProvider(
+      `echo '{"loggedIn":true,"authMethod":null,"email":null,"loginExpiresAt":null}'`,
+    );
+
+    const { program: _, ...status } = await provider.status();
+
+    expect(status).toEqual({ state: "ready" });
   });
 
   it("signs in by itself: we pass on the page, and the code of the user", async () => {
@@ -86,13 +104,31 @@ describe("the claude program", () => {
   it("fails the sign-in, not the server, when the page cannot be shown", async () => {
     const provider = await createProvider("echo 'https://claude.ai/login'; read code");
     const signIn = provider.signIn({
-      onUrl: () => {
+      onUrl: async () => {
         throw new Error("The browser is gone");
       },
       readCode: async () => "code",
     });
 
-    await expect(signIn).rejects.toThrow("The browser is gone");
+    await expect(signIn).rejects.toMatchObject({
+      code: "failed",
+      cause: { message: "The browser is gone" },
+    });
+  });
+
+  it("ends a sign-in that does not want to end", async () => {
+    const provider = await createProvider(
+      "trap '' TERM; echo 'https://claude.ai/login'; while :; do sleep 0.1; done",
+    );
+    const cancel = new AbortController();
+
+    const signIn = provider.signIn({
+      onUrl: () => cancel.abort(),
+      readCode: () => new Promise<string>(() => {}),
+      signal: cancel.signal,
+    });
+
+    await expect(signIn).rejects.toThrow("aborted");
   });
 
   it("keeps the lockdown when extra environment contradicts it", async () => {

@@ -144,7 +144,46 @@ describe("ToolGate", () => {
     expect([...store.calls.values()]).toMatchObject([{ input: { id: "row-1" } }]);
   });
 
+  it("runs what was recorded, whatever the store does with its copy", async () => {
+    const add = store.add.bind(store);
+    vi.spyOn(store, "add").mockImplementation(async (record) => {
+      const added = await add({ ...record, input: structuredClone(record.input) });
+      Object.assign(z.custom<object>().parse(record.input), { id: "row-2" });
+      return added;
+    });
+
+    await runApproved("call-1");
+
+    expect(deleteRow).toHaveBeenCalledExactlyOnceWith({ id: "row-1" }, expect.anything());
+  });
+
+  it("does not lose the result of a tool when saving it fails", async () => {
+    const running = gate.run(call("call-1"));
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    const move = vi.spyOn(store, "move");
+    deleteRow.mockImplementationOnce(async () => {
+      move.mockRejectedValueOnce(new Error("The disk is full"));
+      return "deleted";
+    });
+    await gate.decide("call-1", true);
+    expect(await running).toEqual({ text: '"deleted"', isError: false });
+
+    await stop();
+
+    expect([...store.calls.values()]).toMatchObject([{ state: "finished", result: '"deleted"' }]);
+    expect(outcomes()).toEqual(["finished"]);
+  });
+
   describe("when the turn ends", () => {
+    it("does not wait forever for the store", async () => {
+      const running = Promise.allSettled([gate.run(call("call-1"))]);
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+      vi.spyOn(store, "move").mockReturnValue(new Promise(() => {}));
+
+      await expect(stop()).rejects.toThrow("could not be saved in time");
+      await running;
+    });
+
     it("refuses new calls without a trace", async () => {
       await stop();
 
