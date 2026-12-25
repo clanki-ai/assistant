@@ -100,7 +100,6 @@ async function main(): Promise<void> {
   const provider = createProvider(name, {
     dataDirectory: join(process.cwd(), ".data"),
     clankiHome: getClankiHome(),
-    ...(process.env.ANTHROPIC_API_KEY ? { anthropicApiKey: process.env.ANTHROPIC_API_KEY } : {}),
   });
 
   switch (command) {

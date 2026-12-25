@@ -57,7 +57,7 @@ export function describeSessions(vendor: FakeVendor): void {
     const listRows = vi.fn<AgentTool["execute"]>();
     const createRow = vi.fn<AgentTool["execute"]>();
 
-    const open = (resume?: string) =>
+    const open = (id?: string) =>
       provider.openSession({
         systemPrompt: "You are a test.",
         toolCalls,
@@ -77,7 +77,7 @@ export function describeSessions(vendor: FakeVendor): void {
             execute: createRow,
           },
         ],
-        ...(resume ? { resume } : {}),
+        ...(id ? { id, mustExist: true } : {}),
       });
 
     beforeEach(async () => {
@@ -95,9 +95,12 @@ export function describeSessions(vendor: FakeVendor): void {
     });
 
     /** Runs a turn, and `react` for every event. */
-    async function runTurn(react: (event: SessionEvent) => Promise<void> | void = () => {}) {
+    async function runTurn(
+      react: (event: SessionEvent) => Promise<void> | void = () => {},
+      message = "Go on",
+    ) {
       const events: Array<SessionEvent> = [];
-      for await (const event of session.send({ text: "Go on" })) {
+      for await (const event of session.send({ text: message })) {
         events.push(event);
         await react(event);
       }
@@ -272,8 +275,42 @@ export function describeSessions(vendor: FakeVendor): void {
       expect((await runTurn()).at(-1)).toEqual({ type: "done", stopped: false });
     });
 
+    // Claude's SDK has no summary for some of these, and then says that the session does not exist.
+    it.each(["<div>hello</div> fix this html", "[Request interrupted by user]", "/clear", "@x"])(
+      "continues and deletes a session that starts with %s",
+      async (message) => {
+        vendor.script(text("Sure."));
+        await runTurn(undefined, message);
+        expect(session.isSaved).toBe(true);
+
+        session = open(session.id);
+        vendor.script(text("Still here."));
+        expect((await runTurn()).at(-1)).toEqual({ type: "done", stopped: false });
+
+        await provider.deleteSession(session.id);
+        // Also when there is nothing left to delete.
+        await provider.deleteSession(session.id);
+        expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
+      },
+    );
+
     it("says so when a saved session is gone", async () => {
       session = open("3f0c8a52-6a55-4d4e-9d5c-0d1f6a4f2b11");
+      vendor.script(text("Hi."));
+
+      expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
+    });
+
+    it("does not start over when its conversation was deleted after a stopped first turn", async () => {
+      vendor.script({ type: "hang" });
+      expect(session.isSaved).toBe(false);
+      await runTurn((event) => {
+        if (event.type === "text") {
+          void session.stop();
+        }
+      });
+      expect(session.isSaved).toBe(true);
+      await provider.deleteSession(session.id);
       vendor.script(text("Hi."));
 
       expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);

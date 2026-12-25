@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -65,8 +65,7 @@ describe.skipIf(!claude)("Claude", () => {
     createClaudeProvider({
       dataDirectory,
       program,
-      apiKey: "fake-key",
-      env: { ANTHROPIC_BASE_URL: api.url },
+      env: { ANTHROPIC_BASE_URL: api.url, CLAUDE_CODE_OAUTH_TOKEN: "fake-token" },
     });
 
   describeSessions({
@@ -88,6 +87,27 @@ describe.skipIf(!claude)("Claude", () => {
       toolCalls: new MemoryToolCallStore(),
       ...options,
     });
+
+  it("deletes the transcript after the data moved, and says so when it cannot look", async () => {
+    const projects = join(directory, "config", "projects");
+    api.script({ type: "text", text: "Hi." });
+    const session = openSession();
+    await collect(session.send({ text: "Hello" }));
+    const findTranscripts = async () =>
+      (await readdir(projects, { recursive: true })).filter((path) => path.includes(session.id));
+    const moved = createProvider(join(directory, "moved"));
+
+    await chmod(projects, 0o000);
+    try {
+      await expect(moved.deleteSession(session.id)).rejects.toThrow("EACCES");
+    } finally {
+      await chmod(projects, 0o700);
+    }
+    expect(await findTranscripts()).not.toEqual([]);
+
+    await moved.deleteSession(session.id);
+    expect(await findTranscripts()).toEqual([]);
+  });
 
   it("gives the model only our tools, and nothing from the user's own set-up", async () => {
     const config = join(directory, "config");
@@ -151,7 +171,7 @@ describe.skipIf(!claude)("Claude", () => {
     );
 
     api.script({ type: "text", text: "Yes." });
-    await collect(openSession({ resume: session.id }).send({ text: "Are you sure?" }));
+    await collect(openSession({ id: session.id, mustExist: true }).send({ text: "Are you sure?" }));
 
     const messages = JSON.stringify(api.requests()[0]?.messages);
     expect(messages).toMatch(/image\/png.*What is this\?.*A cat\..*Are you sure\?/);

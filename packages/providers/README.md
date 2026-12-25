@@ -15,6 +15,10 @@ for await (const event of session.send({ text: "What do I need?" })) {
 }
 ```
 
+`status()` tells in plain words whether a vendor can run on this machine and is signed in. It always
+answers within a few seconds. A new vendor needs an entry in `src/index.ts` and no change in the app.
+`src/testing/scripted-provider.ts` stands in for a vendor in tests of the app.
+
 Try one in the terminal with `pnpm --filter @clanki/providers chat claude`.
 
 ## What keeps the agent in

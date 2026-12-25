@@ -7,6 +7,8 @@ import type { AgentSession, SessionEvent, SessionOptions, UserMessage } from "./
 /** What a vendor's adapter gets to run one turn. */
 export type Turn = {
   message: UserMessage;
+  /** Fail with `session-lost` when the vendor does not have the conversation. */
+  mustExist: boolean;
   gate: ToolGate;
   /** Aborts when the user stops the turn, and when the agent breaks the rules. */
   signal: AbortSignal;
@@ -27,18 +29,28 @@ export class Session implements AgentSession {
   private readonly vendor: string;
   private readonly options: Pick<SessionOptions, "tools" | "toolCalls">;
   private readonly runTurn: RunTurn;
+  private readonly exists: () => Promise<boolean>;
+  private saved: boolean;
   private turn: RunningTurn | undefined;
 
   constructor(options: {
     id: string;
     vendor: string;
-    options: Pick<SessionOptions, "tools" | "toolCalls">;
+    options: Pick<SessionOptions, "tools" | "toolCalls" | "mustExist">;
+    /** Whether the vendor has the conversation. */
+    exists: () => Promise<boolean>;
     runTurn: RunTurn;
   }) {
     this.id = options.id;
     this.vendor = options.vendor;
     this.options = options.options;
     this.runTurn = options.runTurn;
+    this.exists = options.exists;
+    this.saved = options.options.mustExist ?? false;
+  }
+
+  get isSaved() {
+    return this.saved;
   }
 
   send(message: UserMessage): AsyncIterable<SessionEvent> {
@@ -95,6 +107,7 @@ export class Session implements AgentSession {
       try {
         await this.runTurn({
           message,
+          mustExist: this.saved,
           gate,
           signal,
           block,
@@ -131,6 +144,8 @@ export class Session implements AgentSession {
       } catch (error) {
         last = { type: "error", error: toAiError(error) };
       }
+      // Also after a turn that was stopped, which can be saved as well.
+      this.saved ||= await this.exists().catch(() => false);
       this.turn = undefined;
       emit(last);
       try {

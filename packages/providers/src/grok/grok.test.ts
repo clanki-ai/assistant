@@ -283,21 +283,10 @@ describe("Grok sessions", () => {
     await collect(session.send({ text: "What do I need?" }));
     expect(firstMessage()).toMatch(/You are a test\..*What do I need\?/);
 
-    await collect(openSession({ resume: session.id }).send({ text: "Are you sure?" }));
+    await collect(openSession({ id: session.id, mustExist: true }).send({ text: "Are you sure?" }));
 
     expect(firstMessage()).toContain("Are you sure?");
     expect(firstMessage()).not.toContain("You are a test.");
-  });
-
-  it("does not start over when the conversation was deleted", async () => {
-    script = (run) => play(run, [{ type: "text", text: "Hi." }]);
-    const session = openSession();
-    await collect(session.send({ text: "Hi" }));
-    await rm(join(directory, "grok", "sessions", session.id), { recursive: true });
-
-    expect(await collect(session.send({ text: "And now?" }))).toMatchObject([
-      { type: "error", error: { code: "session-lost" } },
-    ]);
   });
 
   it("leaves no files behind when an answer in a shape is stopped", async () => {
@@ -314,12 +303,34 @@ describe("Grok sessions", () => {
       schema: { type: "object" },
       signal: stop.signal,
     });
-    await expect(answer).rejects.toThrow("cancelled");
+    await expect(answer).rejects.toMatchObject({ name: "AiError", code: "failed" });
 
     // The SDK used to write a last file after its run.
     await setTimeout(300);
     expect(await readdir(join(directory, "grok", "steps"))).toEqual([]);
   });
+});
+
+it("fails the Grok sign-in, not the server, when the page cannot be shown", async () => {
+  const { auth } = await import("./sdk.ts");
+  const login = vi.spyOn(auth, "login").mockImplementation(async (options) => {
+    options?.onLoginUrl?.("https://example.com/login");
+    await setTimeout(10_000, undefined, options?.signal ? { signal: options.signal } : {});
+    throw new Error("Not reached");
+  });
+
+  await expect(
+    createProvider().signIn({
+      onUrl: async () => {
+        throw new Error("The browser is gone");
+      },
+      readCode: async () => "",
+    }),
+  ).rejects.toMatchObject({
+    code: "failed",
+    cause: { message: "The browser is gone" },
+  });
+  login.mockRestore();
 });
 
 describe("selectModel", () => {

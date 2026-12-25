@@ -8,7 +8,8 @@ import { promisify, stripVTControlCharacters } from "node:util";
 import { z } from "zod";
 
 import { AiError, toAiError } from "../errors.ts";
-import type { ProviderStatus, SignInOptions } from "../types.ts";
+import type { ProviderStatus } from "../status.ts";
+import type { SignInOptions } from "../types.ts";
 
 const run = promisify(execFile);
 
@@ -47,7 +48,7 @@ const PASSED_VARIABLES = [
   "PATHEXT",
 ];
 
-export type ClaudeProgram = { path: string; env: Record<string, string> };
+export type ClaudeProgram = { path: string; version: string; env: Record<string, string> };
 
 export function createClaudeEnvironment(extra: Record<string, string>): Record<string, string> {
   const passed = PASSED_VARIABLES.flatMap((name) => {
@@ -75,22 +76,25 @@ export async function findProgram(): Promise<string> {
   }
   throw new AiError(
     "unavailable",
-    "Claude Code is not installed on the server. Install it from https://claude.com/claude-code.",
+    "Claude Code was not found on the server. Install it there from https://claude.com/claude-code.",
   );
 }
 
-export function assertSupportedVersion(output: string): void {
-  const [major = 0, minor = 0, patch = 0] = output
-    .trim()
-    .split(/[.\s-]/)
-    .map(Number);
+/** Takes the output of `claude --version`. */
+export function parseSupportedVersion(output: string): string {
+  const version = output.trim().split(/\s/)[0] ?? "";
+  const [major = 0, minor = 0, patch = 0] = version.split(/[.-]/).map(Number);
   const [oldestMajor, oldestMinor, oldestPatch] = OLDEST_VERSION;
   if (major === oldestMajor && minor === oldestMinor && patch >= oldestPatch) {
-    return;
+    return version;
   }
+  const oldest = OLDEST_VERSION.join(".");
+  const isNewer = major > oldestMajor || (major === oldestMajor && minor > oldestMinor);
   throw new AiError(
     "unavailable",
-    `This app needs Claude Code ${oldestMajor}.${oldestMinor}, version ${OLDEST_VERSION.join(".")} or newer. The server has ${output.trim() || "an unknown version"}. Run \`claude update\` on the server.`,
+    isNewer
+      ? `The server has Claude Code ${version}, which this app does not support yet. It needs ${oldest} or a later ${oldestMajor}.${oldestMinor} version.`
+      : `Claude Code on the server is too old: it is version ${version || "unknown"}, and this app needs ${oldest}. Run \`claude update\` on the server.`,
   );
 }
 
@@ -106,18 +110,25 @@ export async function openClaude(options: {
   } catch (error) {
     throw new AiError("unavailable", "Claude Code does not start on the server.", { cause: error });
   }
-  assertSupportedVersion(output);
-  return { path, env: options.env };
+  return { path, version: parseSupportedVersion(output), env: options.env };
 }
 
 const authStatusSchema = z.object({
   loggedIn: z.boolean(),
-  email: z.string().optional(),
-  loginExpiresAt: z.coerce.date().optional(),
+  /** Such as "claude.ai". Which ones exist is up to Claude Code. */
+  authMethod: z.string().nullish(),
+  email: z.string().nullish(),
+  // Coercion turns null into 1970.
+  loginExpiresAt: z.preprocess((value) => value ?? undefined, z.coerce.date().optional()),
 });
 
 /** Asks Claude Code itself. We never look at its credentials. */
-export async function readClaudeStatus({ path, env }: ClaudeProgram): Promise<ProviderStatus> {
+export async function readClaudeStatus({
+  path,
+  version,
+  env,
+}: ClaudeProgram): Promise<ProviderStatus> {
+  const program = { name: "Claude Code", version };
   // Exits with an error code when signed out, and still prints the status.
   const output = await run(path, ["auth", "status", "--json"], { env, timeout: 30_000 }).then(
     ({ stdout }) => stdout,
@@ -132,14 +143,23 @@ export async function readClaudeStatus({ path, env }: ClaudeProgram): Promise<Pr
     });
   }
   if (!status.loggedIn) {
-    return { state: "signed-out", message: "Claude Code is not signed in on the server." };
+    return {
+      state: "signed-out",
+      program,
+      message: "Claude Code is not signed in on the server.",
+    };
   }
   return {
     state: "ready",
+    program,
+    ...(status.authMethod ? { login: status.authMethod } : {}),
     ...(status.email ? { account: status.email } : {}),
     ...(status.loginExpiresAt ? { expiresAt: status.loginExpiresAt } : {}),
   };
 }
+
+/** How long Claude Code gets to exit by itself. */
+const EXIT_LIMIT_MS = 2_000;
 
 const SIGN_IN_HOST = /(^|\.)(claude\.ai|claude\.com|anthropic\.com)$/;
 
@@ -160,12 +180,20 @@ export async function signInToClaude(
     // Makes it print the page instead of opening a browser on the server.
     env: { ...env, BROWSER: "true" },
     stdio: ["pipe", "pipe", "ignore"],
-    ...(signal ? { signal } : {}),
   });
   const exited = new Promise<number | null>((resolve, reject) => {
     child.once("error", reject);
-    child.once("close", resolve);
+    child.once("exit", resolve);
   });
+  let killTimer: NodeJS.Timeout | undefined;
+  const end = () => {
+    child.kill();
+    killTimer ??= setTimeout(() => child.kill("SIGKILL"), EXIT_LIMIT_MS);
+  };
+  signal?.addEventListener("abort", end, { once: true });
+  if (signal?.aborted) {
+    end();
+  }
   // The user can close the page while it still waits for the code.
   child.stdin.on("error", () => {});
 
@@ -181,16 +209,20 @@ export async function signInToClaude(
     shown = true;
     // An error thrown in this listener would end the whole server.
     const passOn = async () => {
-      onUrl(url);
+      await onUrl(url);
       child.stdin.write(`${(await readCode()).trim()}\n`);
     };
     passOn().catch((error: unknown) => {
       failure = toAiError(error);
-      child.kill();
+      end();
     });
   });
 
-  const exitCode = await exited;
+  const exitCode = await exited.finally(() => {
+    clearTimeout(killTimer);
+    signal?.removeEventListener("abort", end);
+  });
+  signal?.throwIfAborted();
   if (failure) {
     throw failure;
   }

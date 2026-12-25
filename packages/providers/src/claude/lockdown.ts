@@ -3,7 +3,7 @@ import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { foreignToolError } from "../errors.ts";
 import type { AiError } from "../errors.ts";
-import { assertSupportedVersion } from "./program.ts";
+import { parseSupportedVersion } from "./program.ts";
 
 export const SERVER_NAME = "clanki";
 const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
@@ -104,7 +104,7 @@ export class ClaudeGuard {
 
   checkMessage(message: SDKMessage): void {
     if (message.type === "system" && message.subtype === "init") {
-      assertSupportedVersion(message.claude_code_version);
+      parseSupportedVersion(message.claude_code_version);
       message.tools.forEach((tool) => this.checkTool(tool));
       for (const { name, source } of message.mcp_servers) {
         if (name !== SERVER_NAME || source !== "sdk") {
