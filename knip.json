@@ -2,14 +2,21 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts"],
+      "entry": ["scripts/*.ts!"],
       "ignoreBinaries": ["ps"]
     },
+    "apps/desktop": {
+      "entry": ["scripts/{start,verify}.ts!"]
+    },
     "apps/web": {
-      "entry": ["src/start.ts", "src/server.ts"],
+      "entry": ["src/server.ts!", "bin/start.mjs!", "scripts/ai.ts!"],
+      "project": ["**/*.{js,mjs,ts,tsx,css}!", "!src/**/testing/**!", "!src/test/**!"],
       "ignore": ["src/components/ui/**"]
+    },
+    "packages/providers": {
+      "entry": ["scripts/chat.ts!"],
+      "project": ["**/*.ts!", "!src/**/testing/**!"]
     }
   },
-  "ignoreExportsUsedInFile": true,
-  "tags": ["-lintignore"]
+  "ignoreExportsUsedInFile": true
 }
