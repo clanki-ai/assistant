@@ -110,7 +110,7 @@ it("saves the row when a matching automation is deleted just before", async () =
   try {
     await insertOrders({ type: "api", userId }, "book");
   } finally {
-    subscribeToRowEvents("deletion", async () => []);
+    subscribeToRowEvents("deletion", () => Promise.resolve([]));
   }
 
   expect(await listRows("order")).toHaveLength(1);

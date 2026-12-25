@@ -80,15 +80,17 @@ describe("parseApiQuery", () => {
 
 describe("runApiHandler", () => {
   it("returns the handler response on success", async () => {
-    const response = await runApiHandler(async () => new Response("ok", { status: 200 }));
+    const response = await runApiHandler(() =>
+      Promise.resolve(new Response("ok", { status: 200 })),
+    );
     expect(response.status).toBe(200);
     await expect(response.text()).resolves.toBe("ok");
   });
 
   it("maps thrown errors through handleApiError", async () => {
-    const response = await runApiHandler(async () => {
-      throw new AppError("Not found", "not_found", 404);
-    });
+    const response = await runApiHandler(() =>
+      Promise.reject(new AppError("Not found", "not_found", 404)),
+    );
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toStrictEqual({
@@ -97,7 +99,7 @@ describe("runApiHandler", () => {
   });
 
   it("passes through Response instances thrown by the handler", async () => {
-    const response = await runApiHandler(async () => {
+    const response = await runApiHandler(() => {
       throw new Response("upstream", { status: 418 });
     });
 

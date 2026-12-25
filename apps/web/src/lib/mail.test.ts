@@ -51,7 +51,7 @@ import { createTestUser, lockDatabase, openTestDatabase } from "#/test/database.
 import { testSession } from "#/test/session.ts";
 
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: async () => testSession,
+  getSessionFromRequest: () => Promise.resolve(testSession),
 }));
 
 const home = mkdtempSync(join(tmpdir(), "clanki-mail-"));

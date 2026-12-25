@@ -161,9 +161,9 @@ describe("ToolGate", () => {
     const running = gate.run(call("call-1"));
     await vi.waitFor(() => expect(events).toHaveLength(1));
     const move = vi.spyOn(store, "move");
-    deleteRow.mockImplementationOnce(async () => {
+    deleteRow.mockImplementationOnce(() => {
       move.mockRejectedValueOnce(new Error("The disk is full"));
-      return "deleted";
+      return Promise.resolve("deleted");
     });
     await gate.decide("call-1", true);
     expect(await running).toStrictEqual({ text: '"deleted"', isError: false });

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/chats/$chatId/events")({
           const encoder = new TextEncoder();
 
           const source: UnderlyingDefaultSource<Uint8Array> = {
-            async start(controller) {
+            start(controller) {
               const write = (text: string) => {
                 if (gone.signal.aborted) {
                   return;
