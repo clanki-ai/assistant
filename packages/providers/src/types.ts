@@ -62,7 +62,7 @@ export type SessionEvent =
 export type ToolOutcome = "finished" | "failed" | "denied" | "cancelled";
 
 /** A conversation that the vendor's agent keeps. */
-export interface AgentSession {
+export type AgentSession = {
   /** Save this to open the session again later. */
   readonly id: string;
   /** Whether the vendor has the conversation. Save this after each turn, for `mustExist`. */
@@ -71,15 +71,15 @@ export interface AgentSession {
    * Starts a turn. The events end with `done` or `error`. Leaving the loop early stops the turn.
    * Throws while an earlier turn is running.
    */
-  send(message: UserMessage): AsyncIterable<SessionEvent>;
+  send: (message: UserMessage) => AsyncIterable<SessionEvent>;
   /** Answers a call that waits for approval. Rejects unless this very call is waiting now. */
-  decide(callId: string, approved: boolean): Promise<void>;
+  decide: (callId: string, approved: boolean) => Promise<void>;
   /**
    * Ends the running turn and the vendor's process. The session can go on after it. Waits for a tool
    * that is running, up to 10 s, and as long again for a store that does not respond.
    */
-  stop(): Promise<void>;
-}
+  stop: () => Promise<void>;
+};
 
 export type GenerateOptions = {
   systemPrompt: string;
@@ -91,20 +91,20 @@ export type GenerateOptions = {
 };
 
 /** An AI vendor that the app can run on, signed in with the user's own account there. */
-export interface AiProvider {
+export type AiProvider = {
   readonly displayName: string;
   /** Signing out here also signs the vendor's own program out, for everything on this machine. */
   readonly sharesSignIn: boolean;
   /** Whether `signIn()` asks for a code from the vendor's page. */
   readonly needsSignInCode: boolean;
   /** Whether it can run on this machine and is signed in. */
-  status(): Promise<ProviderStatus>;
-  signIn(options: SignInOptions): Promise<void>;
-  signOut(): Promise<void>;
-  models(): Promise<ProviderModel[]>;
-  openSession(options: SessionOptions): AgentSession;
+  status: () => Promise<ProviderStatus>;
+  signIn: (options: SignInOptions) => Promise<void>;
+  signOut: () => Promise<void>;
+  models: () => Promise<ProviderModel[]>;
+  openSession: (options: SessionOptions) => AgentSession;
   /** Removes what is kept of a conversation. Its session must not be running. */
-  deleteSession(id: string): Promise<void>;
+  deleteSession: (id: string) => Promise<void>;
   /** One answer in the shape of `schema`, without tools or a session. Check it before use. */
-  generate(options: GenerateOptions): Promise<unknown>;
-}
+  generate: (options: GenerateOptions) => Promise<unknown>;
+};

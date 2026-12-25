@@ -7,18 +7,18 @@ import { createRequire, Module } from "node:module";
 import { z } from "zod";
 
 type Json = Record<string, unknown>;
-type Message = { toBinary(): Uint8Array; toJson(): unknown };
+type Message = { toBinary: () => Uint8Array; toJson: () => unknown };
 type MessageClass = {
-  fromJson(json: unknown): Message;
-  fromBinary(bytes: Uint8Array): Message;
+  fromJson: (json: unknown) => Message;
+  fromBinary: (bytes: Uint8Array) => Message;
   /** The fields, headed by the message name. */
-  $(): unknown[];
+  $: () => unknown[];
 };
 /** What Node's own loader uses to run a CommonJS file. */
 type CommonJsModule = {
   exports: unknown;
   paths: string[];
-  _compile(source: string, file: string): void;
+  _compile: (source: string, file: string) => void;
 };
 
 const messageSchema = z.record(z.string(), z.unknown());

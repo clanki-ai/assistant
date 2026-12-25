@@ -24,6 +24,7 @@ export function getRouter() {
 }
 
 declare module "@tanstack/react-router" {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- merges with the router's own interface
   interface Register {
     router: ReturnType<typeof getRouter>;
   }
