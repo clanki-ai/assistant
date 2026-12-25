@@ -11,6 +11,8 @@ overrides:
   # TanStack's query packages must share one core.
   "@tanstack/query-core": 5.101.2
   vite@*: "catalog:"
+  # The Claude Code that comes with Anthropic's SDK, over 300 MB. The app runs the user's own.
+  "@anthropic-ai/claude-agent-sdk-*:optional": "-"
 
 # Install scripts that may run. pnpm refuses the ones not listed here.
 allowBuilds:
