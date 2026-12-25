@@ -25,6 +25,11 @@ export const Route = createRootRoute({
           "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
       },
       {
+        // Otherwise the browser looks up the host of every link in a mail or an answer.
+        httpEquiv: "x-dns-prefetch-control",
+        content: "off",
+      },
+      {
         title: "Clanki",
       },
       {
