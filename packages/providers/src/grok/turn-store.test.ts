@@ -22,5 +22,5 @@ it("waits for writes that are going on, and refuses later ones", async () => {
   void write("late");
   await setTimeout(40);
 
-  expect(written).toEqual(["first", "follow-up"]);
+  expect(written).toStrictEqual(["first", "follow-up"]);
 });

@@ -179,7 +179,7 @@ describe("Grok sandbox", () => {
 
     await runGrok();
     expect(allowedTools()).toContain("mcp_tool_call");
-    expect(allowedTools().filter((name) => !name.includes("mcp"))).toEqual([]);
+    expect(allowedTools().filter((name) => !name.includes("mcp"))).toStrictEqual([]);
 
     await runGrok({ tools: [] });
     expect(allowedTools().join()).toBe("");
@@ -209,7 +209,7 @@ describe("Grok tool guard", () => {
         savedCall("GetDynamicTools"),
         savedCall("CallDynamicTool", { namespace: "custom-user-tools", toolName: "list_rows" }),
       ),
-    ).resolves.toEqual({ type: "done", stopped: false });
+    ).resolves.toStrictEqual({ type: "done", stopped: false });
   });
 
   it.each([
@@ -307,7 +307,7 @@ describe("Grok sessions", () => {
 
     // The SDK used to write a last file after its run.
     await setTimeout(300);
-    expect(await readdir(join(directory, "grok", "steps"))).toEqual([]);
+    expect(await readdir(join(directory, "grok", "steps"))).toStrictEqual([]);
   });
 });
 
@@ -348,7 +348,7 @@ describe("selectModel", () => {
   ];
 
   it("picks the account's first Grok model by default, with its default settings", () => {
-    expect(selectModel(models)).toEqual({
+    expect(selectModel(models)).toStrictEqual({
       id: "grok-9",
       params: [{ id: "effort", value: "high" }],
     });

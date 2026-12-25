@@ -26,7 +26,9 @@ it.runIf(process.platform === "darwin")(
     );
 
     const paths = (await Promise.all(runs)).map(({ stdout }) => stdout.trim());
-    expect(new Set(paths)).toEqual(new Set([program.replace("Electron.app", "Clanki-hidden.app")]));
-    expect(readdirSync(directory).toSorted()).toEqual(["Clanki-hidden.app", "Electron.app"]);
+    expect(new Set(paths)).toStrictEqual(
+      new Set([program.replace("Electron.app", "Clanki-hidden.app")]),
+    );
+    expect(readdirSync(directory).toSorted()).toStrictEqual(["Clanki-hidden.app", "Electron.app"]);
   },
 );

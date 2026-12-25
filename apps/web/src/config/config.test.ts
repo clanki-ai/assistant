@@ -21,11 +21,11 @@ describe("parseConfig", () => {
 
     expect(config).toMatchObject({ host: "127.0.0.1", port: 3000 });
     expect(config.auth.baseUrl).toBe("http://127.0.0.1:3000");
-    expect(config.auth.trustedOrigins).toEqual(["http://127.0.0.1:3000"]);
+    expect(config.auth.trustedOrigins).toStrictEqual(["http://127.0.0.1:3000"]);
   });
 
   it("treats blank variables as unset", () => {
-    expect(parseConfig({ HOST: "", PORT: " ", PUBLIC_URL: "", CLANKI_HOME: "" })).toEqual(
+    expect(parseConfig({ HOST: "", PORT: " ", PUBLIC_URL: "", CLANKI_HOME: "" })).toStrictEqual(
       parseConfig({}),
     );
   });
@@ -43,7 +43,7 @@ describe("parseConfig", () => {
       TRUSTED_ORIGINS: "https://tunnel.example.com/, http://192.168.1.20:4000",
     });
 
-    expect(auth.trustedOrigins).toEqual([
+    expect(auth.trustedOrigins).toStrictEqual([
       "https://app.example.com",
       "http://127.0.0.1:4000",
       "https://tunnel.example.com",
@@ -67,9 +67,12 @@ describe("parseConfig", () => {
   });
 
   it("believes forwarded headers only from the configured proxies", () => {
-    expect(parseConfig({}).trustProxy).toEqual([]);
+    expect(parseConfig({}).trustProxy).toStrictEqual([]);
     expect(parseConfig({ TRUST_PROXY: "loopback" }).trustProxy).toBe("loopback");
-    expect(parseConfig({ TRUST_PROXY: "10.0.0.1, ::1" }).trustProxy).toEqual(["10.0.0.1", "::1"]);
+    expect(parseConfig({ TRUST_PROXY: "10.0.0.1, ::1" }).trustProxy).toStrictEqual([
+      "10.0.0.1",
+      "::1",
+    ]);
     expect(() => parseConfig({ TRUST_PROXY: "true" })).toThrow(/TRUST_PROXY/);
   });
 
@@ -107,10 +110,10 @@ describe("parseConfig", () => {
   );
 
   it("warns about the old name of PUBLIC_URL", () => {
-    expect(parseConfig({ BETTER_AUTH_URL: "http://localhost:3000" }).warnings).toEqual([
+    expect(parseConfig({ BETTER_AUTH_URL: "http://localhost:3000" }).warnings).toStrictEqual([
       expect.stringContaining("PUBLIC_URL"),
     ]);
-    expect(parseConfig({ BETTER_AUTH_URL: "" }).warnings).toEqual([]);
+    expect(parseConfig({ BETTER_AUTH_URL: "" }).warnings).toStrictEqual([]);
   });
 
   it("names the variable that is wrong", () => {

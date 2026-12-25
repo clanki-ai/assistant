@@ -84,7 +84,7 @@ describe("executeAutomationRun", () => {
     await executeAutomationRun(job, context(), generate);
     await executeAutomationRun(job, context(), generate);
 
-    expect(hits).toEqual(["/first", "/second", "/second"]);
+    expect(hits).toStrictEqual(["/first", "/second", "/second"]);
     expect(await loadRun()).toMatchObject({ status: "success", error: null });
   });
 

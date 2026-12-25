@@ -88,14 +88,14 @@ describe("ToolGate", () => {
 
     await gate.decide("call-1", true);
 
-    expect(await running).toEqual({ text: "null", isError: false });
+    expect(await running).toStrictEqual({ text: "null", isError: false });
   });
 
   it("ends the turn when an approved call arrives with other input", async () => {
     const allowed = gate.authorize(call("call-1"));
     await vi.waitFor(() => expect(events).toHaveLength(1));
     await gate.decide("call-1", true);
-    expect(await allowed).toEqual({ allowed: true });
+    expect(await allowed).toStrictEqual({ allowed: true });
 
     await expect(gate.run(call("call-1", "row-2"))).rejects.toMatchObject({ code: "containment" });
 
@@ -110,7 +110,7 @@ describe("ToolGate", () => {
     await expect(gate.run(vendorCall)).rejects.toMatchObject({ code: "containment" });
 
     expect(controller.signal.aborted).toBe(true);
-    expect(events).toEqual([]);
+    expect(events).toStrictEqual([]);
   });
 
   it("runs a call once when it arrives twice", async () => {
@@ -166,12 +166,12 @@ describe("ToolGate", () => {
       return "deleted";
     });
     await gate.decide("call-1", true);
-    expect(await running).toEqual({ text: '"deleted"', isError: false });
+    expect(await running).toStrictEqual({ text: '"deleted"', isError: false });
 
     await stop();
 
     expect([...store.calls.values()]).toMatchObject([{ state: "finished", result: '"deleted"' }]);
-    expect(outcomes()).toEqual(["finished"]);
+    expect(outcomes()).toStrictEqual(["finished"]);
   });
 
   describe("when the turn ends", () => {
@@ -188,7 +188,7 @@ describe("ToolGate", () => {
       await stop();
 
       await expect(gate.run(call("call-1"))).rejects.toThrow("aborted");
-      expect(states()).toEqual([]);
+      expect(states()).toStrictEqual([]);
     });
 
     it("does not show a call that was still being saved", async () => {
@@ -199,8 +199,8 @@ describe("ToolGate", () => {
       await stop();
 
       expect(await running).toMatchObject([{ status: "rejected" }]);
-      expect(events).toEqual([]);
-      expect(states()).toEqual(["cancelled"]);
+      expect(events).toStrictEqual([]);
+      expect(states()).toStrictEqual(["cancelled"]);
     });
 
     it("does not tell the model that the user declined", async () => {
@@ -210,7 +210,7 @@ describe("ToolGate", () => {
       await stop();
 
       expect(await running).toMatchObject([{ status: "rejected" }]);
-      expect(outcomes()).toEqual(["cancelled"]);
+      expect(outcomes()).toStrictEqual(["cancelled"]);
     });
 
     it.each([
@@ -236,8 +236,8 @@ describe("ToolGate", () => {
 
       expect(await running).toMatchObject([{ status: "rejected" }]);
       expect(deleteRow).not.toHaveBeenCalled();
-      expect(states()).toEqual(["cancelled"]);
-      expect(outcomes()).toEqual(["cancelled"]);
+      expect(states()).toStrictEqual(["cancelled"]);
+      expect(outcomes()).toStrictEqual(["cancelled"]);
     });
 
     it("refuses an approval that comes at that moment", async () => {
@@ -251,8 +251,8 @@ describe("ToolGate", () => {
 
       expect(await decided).toMatchObject([{ reason: { code: "approval-refused" } }]);
       expect(await running).toMatchObject([{ status: "rejected" }]);
-      expect(states()).toEqual(["cancelled"]);
-      expect(outcomes()).toEqual(["cancelled"]);
+      expect(states()).toStrictEqual(["cancelled"]);
+      expect(outcomes()).toStrictEqual(["cancelled"]);
     });
 
     it("refuses an answer that comes after it", async () => {
@@ -266,7 +266,7 @@ describe("ToolGate", () => {
       await gate.close();
 
       await running;
-      expect(outcomes()).toEqual(["cancelled"]);
+      expect(outcomes()).toStrictEqual(["cancelled"]);
     });
 
     it("waits for a tool that is running", async () => {
@@ -276,8 +276,8 @@ describe("ToolGate", () => {
 
       await stop();
 
-      expect(states()).toEqual(["finished"]);
-      expect(outcomes()).toEqual(["finished"]);
+      expect(states()).toStrictEqual(["finished"]);
+      expect(outcomes()).toStrictEqual(["finished"]);
       expect((await running).text).toBe('"deleted"');
     });
 
@@ -288,12 +288,12 @@ describe("ToolGate", () => {
       await vi.waitFor(() => expect(deleteRow).toHaveBeenCalled());
 
       await stop();
-      expect(outcomes()).toEqual(["failed"]);
+      expect(outcomes()).toStrictEqual(["failed"]);
       expect(JSON.stringify(events.at(-1))).toContain("may still take effect");
 
       tool.resolve(null);
       await running;
-      expect(outcomes()).toEqual(["failed"]);
+      expect(outcomes()).toStrictEqual(["failed"]);
     });
   });
 
@@ -302,13 +302,13 @@ describe("ToolGate", () => {
 
     expect(result).toMatchObject({ isError: true });
     expect(result.text).toContain("Invalid input");
-    expect(events).toEqual([]);
+    expect(events).toStrictEqual([]);
   });
 
   it("tells the model when a tool failed or its result was cut off", async () => {
     deleteRow.mockRejectedValueOnce(new Error("Row not found"));
     deleteRow.mockResolvedValueOnce("x".repeat(50_000));
-    expect(await runApproved("call-1")).toEqual({ text: "Row not found", isError: true });
+    expect(await runApproved("call-1")).toStrictEqual({ text: "Row not found", isError: true });
     expect((await runApproved("call-2")).text).toMatch(/x\n\[Result cut off here/);
   });
 });

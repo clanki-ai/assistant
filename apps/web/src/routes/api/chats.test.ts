@@ -15,6 +15,7 @@ import { createEntity, listEntities } from "#/lib/ontology/entities.ts";
 import { listRows } from "#/lib/ontology/rows.ts";
 import { callApi } from "#/test/api.ts";
 import { createTestUser, openTestDatabase } from "#/test/database.ts";
+import { testSession } from "#/test/session.ts";
 
 import { Route as chatsRoute } from "./chats.ts";
 import { Route as chatRoute } from "./chats/$chatId.ts";
@@ -30,15 +31,15 @@ const deletedAtVendor = vi.fn<(id: string) => void>();
 const signedInUser = vi.fn<() => string | undefined>();
 
 // The real session and tool gate, with a script in the place of the vendor.
-vi.mock("@clanki/providers", async (importOriginal) => {
+vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ runTurn: (turn) => runTurn(turn) });
   provider.deleteSession = async (id) => deletedAtVendor(id);
-  return { ...(await importOriginal<object>()), createProvider: () => provider };
+  return { ...(await importOriginal()), createProvider: () => provider };
 });
-vi.mock("#/lib/auth-session.ts", () => ({
+vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: async () => {
     const id = signedInUser();
-    return id ? { userId: id } : null;
+    return id ? { ...testSession, userId: id } : null;
   },
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
@@ -139,7 +140,7 @@ function countStatuses(responses: Response[]) {
 describe("a tool call that needs approval", () => {
   it("runs after the user approves it, and only once", async () => {
     const { id } = await askForBooks();
-    expect(await entityNames()).toEqual(["groceries"]);
+    expect(await entityNames()).toStrictEqual(["groceries"]);
 
     const answers = await Promise.all([
       decide(id, "call-1", true),
@@ -152,8 +153,8 @@ describe("a tool call that needs approval", () => {
       status: "done",
       parts: [{ state: "finished" }, { type: "text", text: "Done." }],
     });
-    expect(await entityNames()).toEqual(["books", "groceries"]);
-    expect(await readError(await decide(id, "call-1", true))).toEqual({
+    expect(await entityNames()).toStrictEqual(["books", "groceries"]);
+    expect(await readError(await decide(id, "call-1", true))).toStrictEqual({
       status: 409,
       code: "approval_refused",
     });
@@ -168,7 +169,7 @@ describe("a tool call that needs approval", () => {
     expect(await waitForAnswer(id)).toMatchObject({
       parts: [{ state: "denied" }, { type: "text", text: "Not done." }],
     });
-    expect(await entityNames()).toEqual(["groceries"]);
+    expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 
   it("shows the user exactly what runs, and ignores other input in the approval", async () => {
@@ -183,7 +184,7 @@ describe("a tool call that needs approval", () => {
     });
     await waitForAnswer(id);
 
-    expect(await entityNames()).toEqual(["books", "groceries"]);
+    expect(await entityNames()).toStrictEqual(["books", "groceries"]);
   });
 
   it("ends the answer when the vendor changes it after the approval", async () => {
@@ -199,7 +200,7 @@ describe("a tool call that needs approval", () => {
       status: "failed",
       error: { code: "containment" },
     });
-    expect(await entityNames()).toEqual(["groceries"]);
+    expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 
   it("cannot be approved from another chat, or when the model never made it", async () => {
@@ -208,7 +209,7 @@ describe("a tool call that needs approval", () => {
 
     expect((await decide(other.id, "call-1", true)).status).toBe(409);
     expect((await decide(id, "call-9", true)).status).toBe(409);
-    expect(await entityNames()).toEqual(["groceries"]);
+    expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 
   it("is cancelled when the user stops the answer, and the model hears that", async () => {
@@ -226,7 +227,7 @@ describe("a tool call that needs approval", () => {
     expect(runTurn.mock.lastCall?.[0].message.text).toMatch(
       /create_entity: did not run\.\]\n\nNever mind$/,
     );
-    expect(await entityNames()).toEqual(["groceries"]);
+    expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 
   it("is not open any more after the server stopped", async () => {
@@ -295,7 +296,7 @@ describe("chats", () => {
       { type: "text", delta: "world." },
       { type: "end", status: "done" },
     ]);
-    expect(lastAnswer(await loadChat(id))?.parts).toEqual([
+    expect(lastAnswer(await loadChat(id))?.parts).toStrictEqual([
       { type: "reasoning", text: "Hmm." },
       { type: "text", text: "Hello world." },
     ]);
@@ -304,7 +305,7 @@ describe("chats", () => {
   it("refuses a message while the previous one is being answered", async () => {
     const { id } = await askForBooks();
 
-    expect(await readError(await send(id))).toEqual({ status: 409, code: "chat_busy" });
+    expect(await readError(await send(id))).toStrictEqual({ status: 409, code: "chat_busy" });
   });
 
   it("starts one answer when two messages arrive together", async () => {
@@ -313,7 +314,7 @@ describe("chats", () => {
 
     const responses = await Promise.all([send(id, "One"), send(id, "Two")]);
 
-    expect(countStatuses(responses)).toEqual({ 201: 1, 409: 1 });
+    expect(countStatuses(responses)).toStrictEqual({ 201: 1, 409: 1 });
     await waitForAnswer(id);
     expect(runTurn).toHaveBeenCalledTimes(2);
   });
@@ -326,7 +327,7 @@ describe("chats", () => {
       Array.from({ length: 6 }, () => callApi(chatsRoute, "POST", { body: { text: "Hi" } })),
     );
 
-    expect(countStatuses(attempts)).toEqual({ 201: 5, 429: 1 });
+    expect(countStatuses(attempts)).toStrictEqual({ 201: 5, 429: 1 });
     const chats = z.array(z.object({ id: z.string() }));
     const running = chats.parse(await readData(await callApi(chatsRoute, "GET")));
     expect(running).toHaveLength(5);
@@ -398,7 +399,7 @@ describe("chats", () => {
 
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(Buffer.from(await response.arrayBuffer()).toString("base64")).toBe(PIXEL);
-    expect(runTurn.mock.lastCall?.[0].message.images).toEqual([
+    expect(runTurn.mock.lastCall?.[0].message.images).toStrictEqual([
       { mimeType: "image/png", data: PIXEL },
     ]);
   });
@@ -431,9 +432,9 @@ describe("chats", () => {
     expect((await callApi(chatRoute, "DELETE", { params: { chatId: id } })).status).toBe(200);
 
     expect((await callApi(chatRoute, "GET", { params: { chatId: id } })).status).toBe(404);
-    expect(await readData(await callApi(chatsRoute, "GET"))).toEqual([]);
+    expect(await readData(await callApi(chatsRoute, "GET"))).toStrictEqual([]);
     expect(deletedAtVendor).toHaveBeenCalledExactlyOnceWith(id);
-    expect(await database.db.select().from(chatToolCalls)).toEqual([]);
+    expect(await database.db.select().from(chatToolCalls)).toStrictEqual([]);
   });
 
   it("are closed to others", async () => {
@@ -449,9 +450,9 @@ describe("chats", () => {
       ]);
 
     signedInUser.mockReturnValue(undefined);
-    expect((await attempts()).map(({ status }) => status)).toEqual(Array(6).fill(401));
+    expect((await attempts()).map(({ status }) => status)).toStrictEqual(Array(6).fill(401));
     signedInUser.mockReturnValue("user-2");
-    expect((await attempts()).map(({ status }) => status)).toEqual(Array(6).fill(404));
-    expect(await entityNames()).toEqual(["groceries"]);
+    expect((await attempts()).map(({ status }) => status)).toStrictEqual(Array(6).fill(404));
+    expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 });

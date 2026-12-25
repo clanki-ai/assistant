@@ -70,18 +70,18 @@ describe("toExternalUrl", () => {
 
 describe("withContentSecurityPolicy", () => {
   it("applies next to a policy from the server, whatever its spelling", () => {
-    expect(withContentSecurityPolicy({ "content-security-policy": ["script-src 'none'"] })).toEqual(
-      {
-        "content-security-policy": [
-          "script-src 'none'",
-          expect.stringContaining("default-src 'self'"),
-        ],
-      },
-    );
+    expect(
+      withContentSecurityPolicy({ "content-security-policy": ["script-src 'none'"] }),
+    ).toStrictEqual({
+      "content-security-policy": [
+        "script-src 'none'",
+        expect.stringContaining("default-src 'self'"),
+      ],
+    });
   });
 
   it("adds one next to the other headers", () => {
-    expect(withContentSecurityPolicy({ "x-other": ["1"] })).toEqual({
+    expect(withContentSecurityPolicy({ "x-other": ["1"] })).toStrictEqual({
       "x-other": ["1"],
       "Content-Security-Policy": [expect.stringContaining("default-src 'self'")],
     });

@@ -62,7 +62,7 @@ async function startRunner(
 }
 
 const storedJobs = () => db.select().from(jobs);
-const waitForNoJobs = () => vi.waitFor(async () => expect(await storedJobs()).toEqual([]));
+const waitForNoJobs = () => vi.waitFor(async () => expect(await storedJobs()).toStrictEqual([]));
 
 describe("job runner", () => {
   it("retries a failing job, waiting longer each time", async () => {
@@ -93,7 +93,7 @@ describe("job runner", () => {
       ]),
     );
     expect(run).toHaveBeenCalledTimes(3);
-    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onFailed).toHaveBeenCalledOnce();
   });
 
   it("does not retry when a handler says it is pointless", async () => {
@@ -104,7 +104,7 @@ describe("job runner", () => {
     await vi.waitFor(async () =>
       expect(await storedJobs()).toMatchObject([{ status: "failed", lastError: "no key" }]),
     );
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it("stores and logs a failed statement without its values", async () => {
@@ -164,7 +164,7 @@ describe("job runner", () => {
 
     await vi.waitFor(async () => expect(await storedJobs()).toMatchObject([{ status: "failed" }]));
     expect(run).not.toHaveBeenCalled();
-    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onFailed).toHaveBeenCalledOnce();
   });
 
   it("does not start a job twice while it outlasts its lease", async () => {
@@ -181,7 +181,7 @@ describe("job runner", () => {
 
     await waitForNoJobs();
     await second.stop(0);
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it("hands an interrupted job back at shutdown without using up an attempt", async () => {
@@ -223,6 +223,6 @@ describe("job runner", () => {
       const [job] = await storedJobs();
       expect(job.runAt.getTime()).toBeGreaterThan(Date.now());
     });
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledOnce();
   });
 });

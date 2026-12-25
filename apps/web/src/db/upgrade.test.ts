@@ -63,8 +63,8 @@ async function upgrade() {
 it("keeps the user, and what belongs to them", async () => {
   await upgrade();
 
-  expect(await db.all(sql`SELECT id FROM user`)).toEqual([{ id: "u1" }]);
-  expect(await db.all(sql`SELECT user_id, name FROM automations`)).toEqual([
+  expect(await db.all(sql`SELECT id FROM user`)).toStrictEqual([{ id: "u1" }]);
+  expect(await db.all(sql`SELECT user_id, name FROM automations`)).toStrictEqual([
     { user_id: "u1", name: "mine" },
   ]);
 });
@@ -72,7 +72,9 @@ it("keeps the user, and what belongs to them", async () => {
 it("disconnects Gmail, keeps its mail, and leaves a notice for the user", async () => {
   await upgrade();
 
-  expect(await db.all(sql`SELECT id, status, config, last_address FROM integrations`)).toEqual([
+  expect(
+    await db.all(sql`SELECT id, status, config, last_address FROM integrations`),
+  ).toStrictEqual([
     {
       id: 3,
       status: "disconnected",
@@ -83,20 +85,22 @@ it("disconnects Gmail, keeps its mail, and leaves a notice for the user", async 
   expect(
     await db.all(sql`SELECT subject, external_id FROM email
       JOIN integration_external_ids ON row_id = email.id WHERE integration_id = 3`),
-  ).toEqual([{ subject: "Your parcel", external_id: "18f0" }]);
-  expect(await db.all(sql`SELECT name FROM clanki_settings`)).toEqual([{ name: "gmail-notice" }]);
+  ).toStrictEqual([{ subject: "Your parcel", external_id: "18f0" }]);
+  expect(await db.all(sql`SELECT name FROM clanki_settings`)).toStrictEqual([
+    { name: "gmail-notice" },
+  ]);
   // It would keep the next sync from starting.
-  expect(await db.all(sql`SELECT status FROM integration_sync_runs`)).toEqual([
+  expect(await db.all(sql`SELECT status FROM integration_sync_runs`)).toStrictEqual([
     { status: "failed" },
   ]);
   // Those of Gmail have nothing left that could run them.
-  expect(await db.all(sql`SELECT type FROM jobs`)).toEqual([{ type: "automation-run" }]);
+  expect(await db.all(sql`SELECT type FROM jobs`)).toStrictEqual([{ type: "automation-run" }]);
 });
 
 it("says nothing about Gmail to who never connected it", async () => {
   await db.run(sql`DELETE FROM integrations`);
   await upgrade();
-  expect(await db.all(sql`SELECT name FROM clanki_settings`)).toEqual([]);
+  expect(await db.all(sql`SELECT name FROM clanki_settings`)).toStrictEqual([]);
 });
 
 it("names the table when an entity already has the name of a new one", async () => {
@@ -122,5 +126,5 @@ it("leaves nothing of the accounts readable in the files", async () => {
 
   await upgrade();
 
-  expect(listReadable()).toEqual([]);
+  expect(listReadable()).toStrictEqual([]);
 });

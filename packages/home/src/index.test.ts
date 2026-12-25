@@ -25,8 +25,8 @@ it("takes the home of a checkout from its .env, unless the variable is set", () 
     return env;
   };
 
-  expect(load({})).toEqual({});
+  expect(load({})).toStrictEqual({});
   writeFileSync(file, "PORT=4000\nCLANKI_HOME=.data/home\n");
-  expect(load({ CLANKI_HOME: "" })).toEqual({ CLANKI_HOME: join(checkout, ".data/home") });
-  expect(load({ CLANKI_HOME: "/data/clanki" })).toEqual({ CLANKI_HOME: "/data/clanki" });
+  expect(load({ CLANKI_HOME: "" })).toStrictEqual({ CLANKI_HOME: join(checkout, ".data/home") });
+  expect(load({ CLANKI_HOME: "/data/clanki" })).toStrictEqual({ CLANKI_HOME: "/data/clanki" });
 });

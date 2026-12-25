@@ -27,7 +27,7 @@ it("returns what was stored, and stores it unreadable", async () => {
 
   expect(await store.read(id)).toBe("hunter2 ü");
   const rows = await database.db.select().from(storedCredentials);
-  expect(rows.map((row) => row.sealed.includes("hunter2"))).toEqual([false, false]);
+  expect(rows.map((row) => row.sealed.includes("hunter2"))).toStrictEqual([false, false]);
   expect(rows[0]?.sealed.equals(rows[1]?.sealed ?? Buffer.alloc(0))).toBe(false);
 
   await Promise.all(store.remove(id));

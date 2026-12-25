@@ -18,7 +18,7 @@ describe("parseJsonBody", () => {
       body: JSON.stringify({ name: "people" }),
     });
 
-    await expect(parseJsonBody(request)).resolves.toEqual({ name: "people" });
+    await expect(parseJsonBody(request)).resolves.toStrictEqual({ name: "people" });
   });
 
   it("throws AppError for malformed JSON", async () => {
@@ -28,7 +28,7 @@ describe("parseJsonBody", () => {
       body: "{not-json",
     });
 
-    await expect(parseJsonBody(request)).rejects.toEqual(
+    await expect(parseJsonBody(request)).rejects.toStrictEqual(
       new AppError("Request body must be valid JSON", "invalid_json", 400),
     );
   });
@@ -44,7 +44,7 @@ describe("parseApiBody", () => {
       body: JSON.stringify({ name: "people" }),
     });
 
-    await expect(parseApiBody(request, schema)).resolves.toEqual({ name: "people" });
+    await expect(parseApiBody(request, schema)).resolves.toStrictEqual({ name: "people" });
   });
 
   it("throws AppError for schema validation failures", async () => {
@@ -65,7 +65,7 @@ describe("parseApiQuery", () => {
   const schema = z.object({ limit: z.coerce.number().int().positive().optional() });
 
   it("returns parsed query data", () => {
-    expect(parseApiQuery(schema, { limit: "10" })).toEqual({ limit: 10 });
+    expect(parseApiQuery(schema, { limit: "10" })).toStrictEqual({ limit: 10 });
   });
 
   it("throws AppError for invalid query data", () => {
@@ -91,7 +91,7 @@ describe("runApiHandler", () => {
     });
 
     expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toStrictEqual({
       error: { code: "not_found", message: "Not found" },
     });
   });
@@ -113,7 +113,7 @@ describe("handleApiError", () => {
     );
 
     expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toStrictEqual({
       error: {
         code: "invalid_json",
         message: "Request body must be valid JSON",

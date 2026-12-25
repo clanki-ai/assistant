@@ -72,13 +72,13 @@ afterEach(async () => {
 
 it("carries over a database with the old name, and keeps it at the next start", async () => {
   const first = await start("data");
-  expect(await first.listNotes()).toEqual([{ text: "first" }]);
-  expect(listDatabases().filter((name) => name.startsWith("ontology"))).toEqual([]);
+  expect(await first.listNotes()).toStrictEqual([{ text: "first" }]);
+  expect(listDatabases().filter((name) => name.startsWith("ontology"))).toStrictEqual([]);
   await first.addNote("second");
   await stop?.();
 
   const second = await start("data");
-  expect(await second.listNotes()).toEqual([{ text: "first" }, { text: "second" }]);
+  expect(await second.listNotes()).toStrictEqual([{ text: "first" }, { text: "second" }]);
 });
 
 it.each(["clanki.db", "clanki.db-wal"])(
@@ -91,8 +91,8 @@ it.each(["clanki.db", "clanki.db-wal"])(
 
     await expect(start("data")).rejects.toThrow("contains both ontology.db");
 
-    expect(listDatabases()).toEqual(files);
-    expect(read()).toEqual(before);
+    expect(listDatabases()).toStrictEqual(files);
+    expect(read()).toStrictEqual(before);
   },
 );
 
@@ -119,7 +119,7 @@ it("starts while `clanki link` checks whether a server is running", async () => 
   await once(check.stdout, "data");
 
   const { listNotes } = await start("data");
-  expect(await listNotes()).toEqual([{ text: "first" }]);
+  expect(await listNotes()).toStrictEqual([{ text: "first" }]);
 });
 
 it("makes links worthless that were created before it started", async () => {

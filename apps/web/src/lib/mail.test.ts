@@ -48,9 +48,10 @@ import { Route as syncRoute } from "#/routes/api/integrations/$id/sync.ts";
 import { Route as noticeRoute } from "#/routes/api/integrations/gmail-notice.ts";
 import { callApi } from "#/test/api.ts";
 import { createTestUser, lockDatabase, openTestDatabase } from "#/test/database.ts";
+import { testSession } from "#/test/session.ts";
 
-vi.mock("#/lib/auth-session.ts", () => ({
-  getSessionFromRequest: async () => ({ userId: "user-1" }),
+vi.mock(import("#/lib/auth-session.ts"), () => ({
+  getSessionFromRequest: async () => testSession,
 }));
 
 const home = mkdtempSync(join(tmpdir(), "clanki-mail-"));
@@ -163,7 +164,7 @@ const listMail = async () => {
 };
 const untilMail = (...ids: string[]) =>
   until(async () => {
-    expect(await listMail()).toEqual(ids.map((id) => `Parcel ${id}`));
+    expect(await listMail()).toStrictEqual(ids.map((id) => `Parcel ${id}`));
   });
 const untilConnected = () =>
   until(async () => {
@@ -202,7 +203,7 @@ it("imports the newest mail with all its fields, and then is connected", async (
   });
   await untilConnected();
 
-  expect(await listMail()).toEqual(["Parcel 2", "Halló!"]);
+  expect(await listMail()).toStrictEqual(["Parcel 2", "Halló!"]);
   expect(
     await database.db.all(sql`SELECT email.*, external_id FROM email
       JOIN integration_external_ids ON row_id = email.id AND external_kind = 'message'
@@ -245,23 +246,23 @@ it.each([
 ])("explains the answer %s, and stores nothing", async (refusal, code, text) => {
   server.refusal = refusal;
   const { error } = await connect();
-  expect(error).toEqual({ code, message: textMatching(text) });
-  expect(await countStored()).toEqual({ keys: 0, mailboxes: 0 });
-  expect(await read(callApi(integrationsRoute, "GET"))).toEqual({ data: [] });
+  expect(error).toStrictEqual({ code, message: textMatching(text) });
+  expect(await countStored()).toStrictEqual({ keys: 0, mailboxes: 0 });
+  expect(await read(callApi(integrationsRoute, "GET"))).toStrictEqual({ data: [] });
 });
 
 it("never sends what cannot be an app password, such as the normal one", async () => {
   for (const key of ["", "hunter2-hunter2!", "abcd efgh ijkl mno"]) {
     expect(await connect({ key })).toMatchObject({ error: { code: "mail_key_invalid" } });
   }
-  expect(server.commands).toEqual([]);
+  expect(server.commands).toStrictEqual([]);
 });
 
 it("does not send the key when the certificate is not trusted", async () => {
   await stop();
   await start({ ca: undefined });
   expect(await connect()).toMatchObject({ error: { code: "mail_not_secure" } });
-  expect(server.commands).toEqual([]);
+  expect(server.commands).toStrictEqual([]);
 });
 
 it("explains that Gmail cannot be reached", async () => {
@@ -340,7 +341,7 @@ it("goes on with the first import after a restart, without reading mail again", 
   await connect();
   await interrupted;
   await stop();
-  expect(await listMail()).toEqual(["Parcel 3", "Parcel 4"]);
+  expect(await listMail()).toStrictEqual(["Parcel 3", "Parcel 4"]);
   // Arrives while the server is off.
   server.deliver(message("5"));
   seen.length = 0;
@@ -349,7 +350,7 @@ it("goes on with the first import after a restart, without reading mail again", 
   await start();
 
   await untilMail("1", "2", "3", "4", "5");
-  expect([...new Set(seen)]).toEqual(["2", "1", "5"]);
+  expect([...new Set(seen)]).toStrictEqual(["2", "1", "5"]);
 });
 
 it("recognises its mail after the server numbered everything anew", async () => {
@@ -368,7 +369,7 @@ it("recognises its mail after the server numbered everything anew", async () => 
   await server.resume();
 
   await untilMail("1", "3", "4");
-  expect([...new Set(seen)]).toEqual(["4"]);
+  expect([...new Set(seen)]).toStrictEqual(["4"]);
 });
 
 it("deletes mail once it is gone for good, but not while it is in the bin", async () => {
@@ -412,7 +413,7 @@ it("imports only what a search finds, when the options say so", async () => {
   server.deliver(message("3"));
   await connect({ options: { query: "Parcel" } });
   await untilConnected();
-  expect(await listMail()).toEqual(["Parcel 1", "Parcel 3"]);
+  expect(await listMail()).toStrictEqual(["Parcel 1", "Parcel 3"]);
 });
 
 it("forgets the key when it disconnects, and keeps the mail for the next time", async () => {
@@ -421,9 +422,9 @@ it("forgets the key when it disconnects, and keeps the mail for the next time", 
   await untilConnected();
 
   expect(await disconnect()).toMatchObject({ data: { status: "disconnected", address: null } });
-  expect(await countStored()).toEqual({ keys: 0, mailboxes: 0 });
+  expect(await countStored()).toStrictEqual({ keys: 0, mailboxes: 0 });
   await until(() => expect(server.countClients()).toBe(0));
-  expect(await listMail()).toEqual(["Parcel 1"]);
+  expect(await listMail()).toStrictEqual(["Parcel 1"]);
   expect(await sync()).toMatchObject({ error: { code: "integration_not_connected" } });
 
   server.deliver(message("2", { receivedAt: new Date() }));
@@ -479,10 +480,10 @@ it("goes on with mail that was imported through Google's API, and shows the noti
   await untilConnected();
 
   // Not "a0", which is older than the last sync and was not imported then.
-  expect(await listMail()).toEqual(["Parcel a1", "Parcel a2"]);
-  expect(await read(callApi(noticeRoute, "GET"))).toEqual({ data: true });
+  expect(await listMail()).toStrictEqual(["Parcel a1", "Parcel a2"]);
+  expect(await read(callApi(noticeRoute, "GET"))).toStrictEqual({ data: true });
   await read(callApi(noticeRoute, "DELETE"));
-  expect(await read(callApi(noticeRoute, "GET"))).toEqual({ data: false });
+  expect(await read(callApi(noticeRoute, "GET"))).toStrictEqual({ data: false });
 });
 
 it("takes a new key for the same mailbox, but no second mailbox", async () => {
@@ -493,7 +494,7 @@ it("takes a new key for the same mailbox, but no second mailbox", async () => {
   }
   await connect({ address: " Ada@Example.com ", key: KEY.replaceAll(" ", "") });
   await untilConnected();
-  expect(await countStored()).toEqual({ keys: 1, mailboxes: 1 });
+  expect(await countStored()).toStrictEqual({ keys: 1, mailboxes: 1 });
 });
 
 it("stops when the key is revoked, says so, and goes on when it is accepted again", async () => {
@@ -801,7 +802,7 @@ it("starts with a first import for another mailbox, even when it has some of the
   server.deliver(message("2"));
   await connect({ address: server.address });
   await untilConnected();
-  expect(await listMail()).toEqual(["Parcel 1", "Parcel 2"]);
+  expect(await listMail()).toStrictEqual(["Parcel 1", "Parcel 2"]);
 });
 
 it("refuses a large request to connect", async () => {
@@ -823,7 +824,7 @@ it("stops for the day before Google would", async () => {
       data: { lastSyncError: textContaining("continues tomorrow") },
     });
   });
-  expect(await listMail()).toEqual(["Parcel 2", "Parcel 3"]);
+  expect(await listMail()).toStrictEqual(["Parcel 2", "Parcel 3"]);
 });
 
 it("survives messages that are made to cause trouble", async () => {
@@ -932,7 +933,7 @@ it.each([
     server.deliver(message(id));
   }
   await connect();
-  await until(async () => expect(await listMail()).not.toEqual([]));
+  await until(async () => expect(await listMail()).not.toStrictEqual([]));
 
   const { released } = await lockDatabase(join(database.directory, "test.db"), seconds * 1_000);
   await released;
@@ -967,7 +968,7 @@ it("still notices new mail that arrives while the database is busy", async () =>
   await database.db.run(sql`DROP TRIGGER t`);
   await untilMail("1");
   await untilConnected();
-  expect(await listMail()).toEqual(["Parcel 1"]);
+  expect(await listMail()).toStrictEqual(["Parcel 1"]);
 });
 
 /** As if the messages that could not be read were last tried two days ago. */
@@ -1026,7 +1027,7 @@ it("tries what it left out again after a day, also when all messages have new nu
 
   await untilMail("1", "2");
   await untilFailed(0);
-  expect(seen).toEqual(["1"]);
+  expect(seen).toStrictEqual(["1"]);
 });
 
 it("reads a good message with very many parts, also right after one that ended the connection", async () => {

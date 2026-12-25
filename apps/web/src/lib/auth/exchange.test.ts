@@ -155,7 +155,10 @@ describe("sessions", () => {
     const link = await createLink();
     await deleteAllSessions(database.db);
 
-    expect(await Promise.all(cookies.map((cookie) => openSession(cookie)))).toEqual([null, null]);
+    expect(await Promise.all(cookies.map((cookie) => openSession(cookie)))).toStrictEqual([
+      null,
+      null,
+    ]);
     await expect(exchange({ link })).rejects.toMatchObject({ status: 401 });
   });
 

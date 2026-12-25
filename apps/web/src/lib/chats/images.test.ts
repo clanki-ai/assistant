@@ -7,7 +7,7 @@ const createFile = (type: string, size: number) =>
 
 describe("readChatImage", () => {
   it("encodes an image", async () => {
-    expect(await readChatImage(createFile("image/png", 3))).toEqual({
+    expect(await readChatImage(createFile("image/png", 3))).toStrictEqual({
       mimeType: "image/png",
       data: "AAAA",
     });

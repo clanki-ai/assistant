@@ -207,9 +207,9 @@ describe("server", () => {
       Promise.all(Array.from({ length: 20 }, (_, i) => createEntity(`busy_${i}`, {}))),
     ]);
 
-    expect(rows.map(({ status }) => status)).toEqual(Array(20).fill(201));
+    expect(rows.map(({ status }) => status)).toStrictEqual(Array(20).fill(201));
     const opened = await Promise.all(links.map((link) => openSession(link, {})));
-    expect(opened.map(({ status }) => status)).toEqual(Array(4).fill(204));
+    expect(opened.map(({ status }) => status)).toStrictEqual(Array(4).fill(204));
   });
 
   it("accepts writes from its own pages and from clients that are not browsers", async () => {
@@ -243,7 +243,7 @@ describe("server", () => {
 
         for (const path of [...paths, `/@fs${encodePath(repository)}/.env.example`]) {
           const { status, body } = await send("GET", path + query);
-          expect({ path, status }).toEqual({ path, status: 403 });
+          expect({ path, status }).toStrictEqual({ path, status: 403 });
           expect(body).not.toContain(secret);
         }
         // The same request for an ordinary file works, so the refusals above mean something.
@@ -255,7 +255,7 @@ describe("server", () => {
       const ours = await resolveConfig({ root: project, logLevel: "silent" }, "serve");
       const defaults = await resolveConfig({ configFile: false, logLevel: "silent" }, "serve");
 
-      expect(ours.server.fs.deny).toEqual(expect.arrayContaining(defaults.server.fs.deny));
+      expect(ours.server.fs.deny).toStrictEqual(expect.arrayContaining(defaults.server.fs.deny));
     });
   });
 
@@ -269,7 +269,7 @@ describe("server", () => {
     database.close();
 
     expect(status).toBe(500);
-    expect(JSON.parse(body)).toEqual({
+    expect(JSON.parse(body)).toStrictEqual({
       error: { code: "internal_error", message: "An unexpected error occurred" },
     });
     await vi.waitFor(() => expect(server.output).toContain("no such table: sessions"));

@@ -13,7 +13,7 @@ describe("findMissingContractColumns", () => {
       ],
     );
 
-    expect(missing).toEqual([{ name: "name", type: "text", required: false }]);
+    expect(missing).toStrictEqual([{ name: "name", type: "text", required: false }]);
   });
 
   it("throws when an existing column has the wrong type", () => {

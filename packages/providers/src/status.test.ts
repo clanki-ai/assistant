@@ -9,7 +9,7 @@ it("answers in time when the vendor's program hangs", async () => {
     limitMs: 20,
   });
 
-  await expect(status).resolves.toEqual({
+  await expect(status).resolves.toStrictEqual({
     state: "unknown",
     message: "Could not check Claude: it did not answer on the server in time.",
   });
@@ -25,7 +25,7 @@ it("reports an unexpected error to the app, and only says to the user that there
     onError,
   });
 
-  expect(status).toEqual({
+  expect(status).toStrictEqual({
     state: "unknown",
     message: "Could not check Claude: something went wrong on the server.",
   });

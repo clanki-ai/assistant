@@ -70,7 +70,7 @@ it.each<OntologyEventSource>([
 it("does not start automations for rows that an automation wrote", async () => {
   await insertOrders({ type: "automation", userId, automationRunId: 1 }, "book");
 
-  expect(await listAutomationRuns(automationId)).toEqual([]);
+  expect(await listAutomationRuns(automationId)).toStrictEqual([]);
 });
 
 it.each(["automation_runs", "jobs"])(
@@ -83,8 +83,8 @@ it.each(["automation_runs", "jobs"])(
 
     await expect(insertOrders({ type: "api", userId }, "book")).rejects.toThrow(/interrupted/);
 
-    expect(await listRows("order")).toEqual([]);
-    expect(await listAutomationRuns(automationId)).toEqual([]);
+    expect(await listRows("order")).toStrictEqual([]);
+    expect(await listAutomationRuns(automationId)).toStrictEqual([]);
   },
 );
 
@@ -114,5 +114,5 @@ it("saves the row when a matching automation is deleted just before", async () =
   }
 
   expect(await listRows("order")).toHaveLength(1);
-  expect(await listAutomationRuns(automationId)).toEqual([]);
+  expect(await listAutomationRuns(automationId)).toStrictEqual([]);
 });
