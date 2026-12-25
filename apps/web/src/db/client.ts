@@ -55,21 +55,30 @@ export type OpenDatabaseOptions = {
   migrationsFolder: string;
 };
 
-/** Opens the SQLite file and applies pending migrations. libSQL enforces foreign keys by default. */
-export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptions) {
+/** Opens a SQLite file that has all migrations. Other processes may have it open too. */
+export async function connectDatabase(file: string) {
   ensurePrivateDatabaseFile(file);
 
   const client = withLengthColumns(
     createClient({ url: pathToFileURL(file).href, timeout: BUSY_TIMEOUT_MS }),
   );
-
   try {
     await client.execute("PRAGMA journal_mode = WAL");
-    const db = drizzle(client, { schema });
+    return drizzle(client, { schema });
+  } catch (error) {
+    client.close();
+    throw error;
+  }
+}
+
+/** Opens the SQLite file and applies pending migrations. libSQL enforces foreign keys by default. */
+export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptions) {
+  const db = await connectDatabase(file);
+  try {
     await migrate(db, { migrationsFolder });
     return db;
   } catch (error) {
-    client.close();
+    db.$client.close();
     throw error;
   }
 }

@@ -29,7 +29,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/sentry/config.ts", "web"],
   ["lib/sentry/report-issue.ts", "web"],
   ["lib/auth-client.ts", "web"],
-  ["lib/auth/", "web"],
 
   ["lib/api/schemas.ts", "contracts"],
   ["lib/auth-config.ts", "contracts"],
@@ -59,6 +58,7 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/error-page.", "server"],
   ["lib/chats/", "server"],
   ["lib/integration-settings.ts", "server"],
+  ["lib/http-server.", "server"],
   ["lib/request-guard.ts", "server"],
   ["lib/runtime.", "server"],
   ["lib/script-policy.", "server"],

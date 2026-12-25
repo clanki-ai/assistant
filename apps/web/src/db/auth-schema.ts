@@ -85,6 +85,26 @@ export const verification = sqliteTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
+/** A browser or desktop window that may use the server. The cookie holds `<id>.<secret>`. */
+export const sessions = sqliteTable("sessions", {
+  id: text().primaryKey(),
+  secretHash: text("secret_hash").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  kind: text({ enum: ["desktop", "browser"] }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  /** Moves forward while the session is used. */
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+/** Links that open one session each. The row goes when its link is used. */
+export const oneTimeLinks = sqliteTable("one_time_links", {
+  id: text().primaryKey(),
+  secretHash: text("secret_hash").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),

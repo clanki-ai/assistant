@@ -1,0 +1,68 @@
+import { useEffect } from "react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+import { useThemeMode } from "#/components/ThemeToggle.tsx";
+import { redeemLink } from "#/lib/session-client.ts";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+
+/** Of the link that was opened, until it is used. */
+let token: string | null = null;
+
+/** Where one-time links lead. Without one, it tells how to get in. */
+export const Route = createFileRoute("/connect")({
+  beforeLoad: async ({ location }) => {
+    if (location.hash) {
+      // Takes it out of the address and the history first, where other code could read it.
+      token = location.hash;
+      throw redirect({ to: "/connect", replace: true });
+    }
+    if (token === null) {
+      return { problem: null };
+    }
+    const link = token;
+    token = null;
+    const problem = await redeemLink(link);
+    if (problem === null) {
+      throw redirect({ to: "/", replace: true });
+    }
+    return { problem };
+  },
+  component: ConnectPage,
+});
+
+function ConnectPage() {
+  const { problem } = Route.useRouteContext();
+  // Follows the system theme while the page is open.
+  useThemeMode();
+
+  // The router misses a link that is opened in this tab before it has started.
+  useEffect(() => {
+    if (window.location.hash) {
+      window.location.reload();
+    }
+  }, []);
+
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-sidebar px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-background">
+      <Card className="w-full max-w-sm [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
+        <CardHeader className="text-center">
+          <p className="font-heading text-2xl font-semibold tracking-tight">Clanki</p>
+          <h1 className="text-sm text-muted-foreground">This browser has no access yet</h1>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          {problem ? (
+            <Alert variant="destructive">
+              <AlertDescription>{problem}</AlertDescription>
+            </Alert>
+          ) : null}
+          <p>On the computer that runs Clanki, run this in its folder:</p>
+          <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
+            pnpm clanki link
+          </pre>
+          <p>Then open the link it prints in this browser. It works once, for 10 minutes.</p>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}

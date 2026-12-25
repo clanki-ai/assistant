@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
+import { Server } from "node:http";
 import { fileURLToPath } from "node:url";
 
 import { loadCheckoutHome } from "@clanki/home";
@@ -8,7 +9,6 @@ import { staticMiddleware } from "srvx/static";
 
 /** @param {string} path */
 const fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
-const HTTP_CLOSE_GRACE_MS = 2_000;
 
 if (existsSync(".env")) {
   process.loadEnvFile(".env");
@@ -24,7 +24,9 @@ if (!existsSync(entry)) {
 process.env.NODE_ENV ??= "production";
 /** @type {typeof import("../src/server.ts")} */
 // oxlint-disable-next-line typescript/no-unsafe-assignment -- built file, typed by its source above
-const { default: app, getConfig, startRuntime, stopRuntime } = await import(entry);
+const ours = await import(entry);
+const { default: app, claimLoopback, createDrain, getConfig } = ours;
+const { printWayIn, startRuntime, stopRuntime } = ours;
 
 /** @param {unknown} error */
 function exitWithError(error) {
@@ -43,13 +45,26 @@ const server = serve({
   // Handled below, so background jobs are stopped in the same go.
   gracefulShutdown: false,
   silent: true,
-  middleware: [staticMiddleware({ dir: fromRoot("dist/client") })],
+  middleware: [
+    (_request, next) => refuse() ?? next(),
+    staticMiddleware({ dir: fromRoot("dist/client") }),
+  ],
 });
-await server.ready().catch(async (error) => {
+const httpServer = server.node?.server;
+if (!(httpServer instanceof Server)) {
+  throw new Error("The server does not use HTTP/1.1.");
+}
+const { refuse, drain } = createDrain(httpServer);
+
+/** @param {unknown} error */
+async function giveUp(error) {
   await stopRuntime();
   exitWithError(error);
-});
+}
+await server.ready().catch(giveUp);
+await claimLoopback(httpServer, { host, port }).catch(giveUp);
 console.info(`Clanki is running at ${auth.baseUrl} (data in ${dataDir})`);
+await printWayIn();
 
 let stopping = false;
 async function shutdown() {
@@ -58,8 +73,8 @@ async function shutdown() {
   }
   stopping = true;
 
-  const closed = server.close();
-  await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, HTTP_CLOSE_GRACE_MS))]);
+  // The port stays taken until the process has ended. Whoever had it could get the local secret.
+  await drain();
   await stopRuntime();
   process.exit(0);
 }

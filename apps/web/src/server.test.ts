@@ -1,8 +1,13 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { request as httpRequest, type OutgoingHttpHeaders } from "node:http";
+import {
+  request as httpRequest,
+  type IncomingHttpHeaders,
+  type OutgoingHttpHeaders,
+} from "node:http";
 import { createServer } from "node:net";
 import { join, relative } from "node:path";
+import { promisify } from "node:util";
 
 import { resolveConfig } from "vite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -61,7 +66,7 @@ function send(
   method: string,
   path: string,
   { headers = {}, body }: { headers?: OutgoingHttpHeaders; body?: string } = {},
-): Promise<{ status: number; body: string; cookies: string[] }> {
+): Promise<{ status: number; body: string; cookies: string[]; headers: IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
     httpRequest({ host: "127.0.0.1", port, method, path, headers }, (response) => {
       let text = "";
@@ -71,6 +76,7 @@ function send(
           status: response.statusCode ?? 0,
           body: text,
           cookies: response.headers["set-cookie"] ?? [],
+          headers: response.headers,
         }),
       );
     })
@@ -87,11 +93,24 @@ const waitUntilUp = () =>
     interval: 100,
   });
 
-const signUp = (from: string) =>
-  send("POST", "/api/auth/sign-up/email", {
-    headers: { "content-type": "application/json", origin: from },
-    body: JSON.stringify({ name: "Ada", email: "ada@local.test", password: "correct-horse" }),
+/** What `pnpm clanki link` prints while the server runs. */
+async function getLink(): Promise<string> {
+  const { stdout } = await promisify(execFile)(process.execPath, ["scripts/clanki.ts", "link"], {
+    cwd: project,
+    env: { PATH: process.env.PATH, DATA_DIR: join(directory, "data") },
   });
+  return stdout.trim();
+}
+
+const openSession = (link: string, headers: OutgoingHttpHeaders) =>
+  send("POST", "/api/session", {
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify({ link: new URL(link).hash.slice(1) }),
+  });
+
+const readSecret = () => readFileSync(join(directory, "data/local-secret"), "utf8");
+
+const toCookie = (cookies: string[]) => cookies.map((value) => value.split(";")[0]).join("; ");
 
 const createEntity = (name: string, headers: OutgoingHttpHeaders) =>
   send("POST", "/api/entities", {
@@ -101,12 +120,11 @@ const createEntity = (name: string, headers: OutgoingHttpHeaders) =>
 
 beforeAll(async () => {
   port = await findFreePort();
-  origin = `http://localhost:${port}`;
+  origin = `http://127.0.0.1:${port}`;
   startServer(port);
   await waitUntilUp();
 
-  const response = await signUp(origin);
-  cookie = response.cookies.map((value) => value.split(";")[0]).join("; ");
+  cookie = toCookie((await openSession(await getLink(), { origin })).cookies);
 }, 40_000);
 
 afterAll(() => {
@@ -152,14 +170,61 @@ describe("server", () => {
     expect((await send("GET", "/api/entities", { headers })).status).toBe(421);
     expect((await send("GET", "/login", { headers })).status).toBe(421);
     // Vite itself lets every `.localhost` name through.
-    const get = (host: string) => send("GET", "/api/entities", { headers: { cookie, host } });
+    const get = (host: string) => send("GET", "/api/session", { headers: { cookie, host } });
     expect((await get("other-branch.clanki.localhost")).status).toBe(421);
-    expect((await get("my-branch.clanki.localhost")).status).toBe(200);
+    expect((await get("my-branch.clanki.localhost")).status).toBe(401);
     expect((await send("GET", "/api/entities", { headers: { cookie } })).status).toBe(200);
   });
 
+  it("opens a session on the address of the link, which works once", async () => {
+    const link = await getLink();
+    expect(link).toMatch(/^https:\/\/my-branch\.clanki\.localhost\/connect#/);
+    const headers = { host: "my-branch.clanki.localhost" };
+
+    const opened = await openSession(link, headers);
+    expect(opened).toMatchObject({ status: 204, body: "" });
+    expect(opened.cookies[0]).toMatch(/^__Host-clanki_session=.+; Secure$/);
+    expect((await openSession(link, headers)).status).toBe(401);
+
+    const signedIn = { ...headers, cookie: toCookie(opened.cookies) };
+    expect((await send("GET", "/api/entities", { headers: signedIn })).status).toBe(200);
+    expect((await send("DELETE", "/api/session", { headers: signedIn })).status).toBe(204);
+    expect((await send("GET", "/api/entities", { headers: signedIn })).status).toBe(401);
+  });
+
+  it("leads the name localhost away, and gives it no session", async () => {
+    // Browsers try [::1] first for that name, where another program can listen.
+    const host = `localhost:${port}`;
+    const page = await send("GET", "/connect?a=b", { headers: { host } });
+    expect(page).toMatchObject({ status: 307, body: "", cookies: [] });
+    expect(page.headers.location).toBe("https://my-branch.clanki.localhost/connect?a=b");
+
+    const link = await getLink();
+    expect(await openSession(link, { host })).toMatchObject({ status: 421, cookies: [] });
+    expect((await openSession(link, {})).status).toBe(204);
+  });
+
+  it("lets no other page show it in a frame", async () => {
+    const { headers } = await send("GET", "/connect");
+    expect(headers["x-frame-options"]).toBe("DENY");
+  });
+
+  it("creates links while the server writes, without either failing", async () => {
+    const [links, rows] = await Promise.all([
+      Promise.all(Array.from({ length: 4 }, getLink)),
+      Promise.all(Array.from({ length: 20 }, (_, i) => createEntity(`busy_${i}`, {}))),
+    ]);
+
+    expect(rows.map(({ status }) => status)).toEqual(Array(20).fill(201));
+    const opened = await Promise.all(links.map((link) => openSession(link, {})));
+    expect(opened.map(({ status }) => status)).toEqual(Array(4).fill(204));
+  });
+
   it("accepts writes from its own pages and from clients that are not browsers", async () => {
-    expect((await signUp("http://evil.example")).body).toBe("Untrusted origin");
+    const link = await getLink();
+    expect((await openSession(link, { origin: "http://evil.example" })).body).toBe(
+      "Untrusted origin",
+    );
     expect((await createEntity("a", { origin: "http://localhost:1" })).status).toBe(403);
     expect((await createEntity("a", { origin: "null" })).status).toBe(403);
     expect((await createEntity("a", { "sec-fetch-site": "cross-site" })).status).toBe(403);
@@ -178,8 +243,8 @@ describe("server", () => {
     it.each(["", "?raw", "?url", "?import", "?import&raw", "?inline", "?url&inline"])(
       "does not serve private files with the query '%s'",
       async (query) => {
-        const secret = readFileSync(join(data, "auth-secret"), "utf8").trim();
-        const paths = ["auth-secret", "clanki.db", "clanki.db-wal"].flatMap((name) => [
+        const secret = readFileSync(join(data, "local-secret"), "utf8").trim();
+        const paths = ["local-secret", "clanki.db", "clanki.db-wal"].flatMap((name) => [
           `/${encodePath(relative(project, join(data, name)))}`,
           `/@fs${encodePath(join(data, name))}`,
         ]);
@@ -213,6 +278,25 @@ describe("server", () => {
     }
   });
 
+  it("ends all access at once, and replaces the local secret", async () => {
+    const other = toCookie((await openSession(await getLink(), {})).cookies);
+    const third = toCookie((await openSession(await getLink(), {})).cookies);
+    const before = readSecret();
+
+    expect((await send("DELETE", "/api/sessions")).status).toBe(401);
+    expect(readSecret()).toBe(before);
+    expect((await send("DELETE", "/api/sessions", { headers: { cookie: other } })).status).toBe(
+      204,
+    );
+
+    for (const ended of [cookie, other, third]) {
+      const { status } = await send("GET", "/api/entities", { headers: { cookie: ended } });
+      expect(status).toBe(401);
+    }
+    expect(readSecret()).not.toBe(before);
+    cookie = toCookie((await openSession(await getLink(), {})).cookies);
+  });
+
   it("lets only one process use the data directory, until that process dies", async () => {
     const second = startServer(await findFreePort());
     await vi.waitFor(() => expect(second.exitCode).toBe(1), { timeout: 20_000 });
@@ -221,6 +305,8 @@ describe("server", () => {
 
     children[0].kill("SIGKILL");
     await vi.waitFor(() => expect(children[0].signalCode).toBe("SIGKILL"));
+    // Another program could have taken the address of the link.
+    await expect(getLink()).rejects.toThrow("Clanki is not running");
     startServer(port);
     await waitUntilUp();
     expect((await send("GET", "/api/entities", { headers: { cookie } })).status).toBe(200);

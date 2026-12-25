@@ -2,13 +2,15 @@ import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/
 
 import { getConfig } from "#/config/index.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
-import { rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
+import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
 import { startRuntime } from "#/lib/runtime.ts";
-import { setScriptNonce, withScriptPolicy } from "#/lib/script-policy.ts";
+import { setScriptNonce, withPagePolicy } from "#/lib/script-policy.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 // Used by `bin/start.mjs` and the dev server plugin in `vite.config.ts`.
 export { getConfig } from "#/config/index.ts";
+export { printWayIn } from "#/lib/auth/address.ts";
+export { claimLoopback, createDrain } from "#/lib/http-server.ts";
 export { startRuntime, stopRuntime } from "#/lib/runtime.ts";
 
 const handlePage = createStartHandler((context) => {
@@ -40,7 +42,10 @@ async function respond(request: Request): Promise<Response> {
 export default {
   async fetch(request: Request): Promise<Response> {
     try {
-      const rejection = rejectUntrustedRequest(request, getConfig().auth.trustedOrigins);
+      const config = getConfig();
+      const rejection =
+        redirectFromLocalhost(request, config) ??
+        rejectUntrustedRequest(request, config.auth.trustedOrigins);
       if (rejection) {
         return rejection;
       }
@@ -49,7 +54,7 @@ export default {
       const nonce = setScriptNonce(request);
       const response = await respond(request);
       // Vite adds inline scripts of its own in development.
-      return import.meta.env.DEV ? response : withScriptPolicy(response, nonce);
+      return withPagePolicy(response, import.meta.env.DEV ? null : nonce);
     } catch (error) {
       captureUnexpectedError(error, { source: "request" });
       throw error;

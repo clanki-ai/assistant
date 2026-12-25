@@ -28,7 +28,8 @@ export async function openTestDatabase() {
   };
 }
 
+/** Gives the owner, whom the migrations create, an ID that tests can rely on. */
 export async function createTestUser(db: Database): Promise<string> {
-  await db.insert(user).values({ id: "user-1", name: "Ada", email: "ada@local.test" });
+  await db.update(user).set({ id: "user-1" });
   return "user-1";
 }

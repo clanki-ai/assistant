@@ -3,13 +3,16 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 
+/** In the data folder. The server creates it, and the desktop app reads it to open a session. */
+export const LOCAL_SECRET_FILE = "local-secret";
+
 type Variables = Record<string, string | undefined>;
 
 /**
  * Where Clanki keeps what belongs to the user of this machine, `~/.clanki` unless `CLANKI_HOME`
  * says otherwise:
  *
- *   data/                database and auth secret, unless `DATA_DIR` moves them
+ *   data/                database and secrets, unless `DATA_DIR` moves them
  *   providers/<vendor>/  sign-ins with AI vendors
  *   logs/, desktop-profile/, .env  of the desktop app
  */
