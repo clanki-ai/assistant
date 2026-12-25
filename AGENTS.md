@@ -126,6 +126,8 @@ Read the [monorepo plan](docs/architecture/monorepo.md) before moving code or ad
 `apps/desktop` is an Electron shell that starts the server as a child process and shows it in a
 window. Only its `src/server-location.ts` knows where the server is. The window shows untrusted mail:
 its restrictions are in `src/security.ts` and `src/content-policy.ts`, and it has no preload or IPC.
+The server then runs on Electron's Node, version 24 in Electron 45, and not on the workspace's Node 26.
+Server code must work on both, and the types of `@types/node` do not warn about APIs that 24 lacks.
 
 The app is one package, `apps/web` (`@clanki/web`), which will be split into `apps/*` and
 `packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` is
