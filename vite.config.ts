@@ -36,6 +36,7 @@ export default defineConfig({
         },
       ],
       "import/no-cycle": "error",
+      "clanki/package-boundaries": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
       "vite-plus/vitest-matcher-types": "error",
     },
@@ -64,6 +65,10 @@ export default defineConfig({
       {
         name: "vite-plus",
         specifier: "vite-plus/oxlint-plugin",
+      },
+      {
+        name: "clanki",
+        specifier: "./scripts/package-boundaries.ts",
       },
     ],
   },
