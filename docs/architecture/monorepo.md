@@ -13,6 +13,8 @@ Being built in other threads:
 - `packages/providers`: agent sessions for Grok and Claude.
 - `apps/desktop`: an Electron app that starts the built server as a child process.
 
+The relay (`apps/relay`) is [designed](relay.md) but not built.
+
 The core types of `ontology` (Person, Message, Parcel and so on) are [designed](../design/core-types.md) but not built.
 
 ## Target layout
@@ -22,6 +24,7 @@ apps/
   web/            React app without server code: routes, components, client data layer
   server/         HTTP API, auth, chat, startup, and the `npx clanki` entry
   desktop/        Electron shell around the server
+  relay/          hosted service that passes webhooks to servers
 packages/
   home/           where Clanki stores things: `~/.clanki` or `CLANKI_HOME`
   contracts/      Zod schemas and types shared by client and server
@@ -50,6 +53,7 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 | `apps/server`  | all packages                                         |
 | `apps/web`     | `contracts`; it reaches the server only through HTTP |
 | `apps/desktop` | `home`; it starts the server as a process            |
+| `apps/relay`   | `contracts`; nothing of ours may import it           |
 
 - Rows publish change events and the engine subscribes. `ontology` never knows about automations.
 - The engine gets its AI provider as an argument. Integrations register job handlers and triggers with the engine, which never imports them.
