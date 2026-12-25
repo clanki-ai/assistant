@@ -2,9 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
 import { getAuth } from "#/lib/auth.ts";
-
-import { getUserGoogleAccount, probeGoogleTokenHealth } from "./gmail/credentials.ts";
-import { accountHasGmailScope } from "./gmail/scopes.ts";
+import { getIntegrationSettings } from "#/lib/integration-settings.ts";
+import {
+  getUserGoogleAccount,
+  probeGoogleTokenHealth,
+} from "#/lib/integrations/gmail/credentials.ts";
+import { accountHasGmailScope } from "#/lib/integrations/gmail/scopes.ts";
 
 export type GmailAuthState = {
   hasGoogleAccount: boolean;
@@ -24,7 +27,7 @@ export const loadGmailAuth = createServerFn({ method: "GET" }).handler(
 
     const [googleAccount, tokenHealth] = await Promise.all([
       getUserGoogleAccount(userId),
-      probeGoogleTokenHealth(userId),
+      probeGoogleTokenHealth(userId, getIntegrationSettings()),
     ]);
 
     return {

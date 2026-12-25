@@ -1,11 +1,9 @@
-import { eq } from "drizzle-orm";
-
-import { getConfig } from "#/config/index.ts";
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { and, asc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
 
+import type { IntegrationSettings } from "../settings.ts";
 import { getGmailProfile, stopGmailMailboxWatch, watchGmailMailbox } from "./api.ts";
 import { getGoogleAccessToken } from "./credentials.ts";
 import { isGmailPushConfigured } from "./push.ts";
@@ -33,14 +31,18 @@ async function persistWatchState(
     .where(eq(integrations.id, integrationId));
 }
 
-export async function setupGmailWatch(integrationId: number, userId: string): Promise<void> {
-  const { pubsubTopic } = getConfig().gmailPush;
-  if (!pubsubTopic || !isGmailPushConfigured()) {
+export async function setupGmailWatch(
+  integrationId: number,
+  userId: string,
+  settings: IntegrationSettings,
+): Promise<void> {
+  const { pubsubTopic } = settings.gmailPush;
+  if (!pubsubTopic || !isGmailPushConfigured(settings)) {
     console.warn("Gmail push is not configured; skipping watch setup");
     return;
   }
 
-  const accessToken = await getGoogleAccessToken(userId);
+  const accessToken = await getGoogleAccessToken(userId, settings);
   const profile = await getGmailProfile(accessToken);
   const watch = await watchGmailMailbox(accessToken, pubsubTopic);
 
@@ -51,13 +53,13 @@ export async function setupGmailWatch(integrationId: number, userId: string): Pr
   );
 }
 
-export async function renewGmailWatch(integrationId: number, userId: string): Promise<void> {
-  await setupGmailWatch(integrationId, userId);
-}
-
-export async function stopGmailWatch(integrationId: number, userId: string): Promise<void> {
+export async function stopGmailWatch(
+  integrationId: number,
+  userId: string,
+  settings: IntegrationSettings,
+): Promise<void> {
   try {
-    const accessToken = await getGoogleAccessToken(userId);
+    const accessToken = await getGoogleAccessToken(userId, settings);
     await stopGmailMailboxWatch(accessToken);
   } catch (error) {
     console.warn(`Failed to stop Gmail watch for integration ${integrationId}:`, error);
@@ -80,22 +82,37 @@ export type WatchRenewalSummary = {
 
 const WATCH_RENEWAL_LEAD_TIME_MS = 2 * 24 * 60 * 60 * 1000;
 
-export async function renewExpiringGmailWatches(): Promise<WatchRenewalSummary> {
-  if (!isGmailPushConfigured()) {
+async function listGmailWatchesToRenew(renewBefore: Date) {
+  return getDb()
+    .select({ id: integrations.id, userId: integrations.userId })
+    .from(integrations)
+    .where(
+      and(
+        eq(integrations.type, "gmail"),
+        inArray(integrations.status, ["connected", "error"]),
+        or(isNull(integrations.watchExpiration), lte(integrations.watchExpiration, renewBefore)),
+      ),
+    )
+    .orderBy(asc(integrations.createdAt));
+}
+
+export async function renewExpiringGmailWatches(
+  settings: IntegrationSettings,
+): Promise<WatchRenewalSummary> {
+  if (!isGmailPushConfigured(settings)) {
     return { renewed: 0, skipped: 0, failed: 0 };
   }
 
-  const { listGmailIntegrationsNeedingWatchRenewal } = await import("../integrations.ts");
   const renewBefore = new Date(Date.now() + WATCH_RENEWAL_LEAD_TIME_MS);
-  const due = await listGmailIntegrationsNeedingWatchRenewal(renewBefore);
+  const due = await listGmailWatchesToRenew(renewBefore);
   const summary: WatchRenewalSummary = { renewed: 0, skipped: 0, failed: 0 };
 
   for (const integration of due) {
     try {
-      await renewGmailWatch(integration.id, integration.userId);
+      await setupGmailWatch(integration.id, integration.userId, settings);
       summary.renewed += 1;
     } catch (error) {
-      captureUnexpectedError(error, {
+      settings.onError(error, {
         source: "gmail_watch_renewal",
         integrationId: integration.id,
       });

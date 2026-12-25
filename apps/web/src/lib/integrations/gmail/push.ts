@@ -1,12 +1,14 @@
-import { getConfig } from "#/config/index.ts";
+import type { IntegrationSettings } from "../settings.ts";
 
-export function isGmailPushConfigured(): boolean {
-  const { pubsubTopic, verificationToken } = getConfig().gmailPush;
+type GmailPushSettings = Pick<IntegrationSettings, "gmailPush">;
+
+export function isGmailPushConfigured({ gmailPush }: GmailPushSettings): boolean {
+  const { pubsubTopic, verificationToken } = gmailPush;
   return pubsubTopic !== undefined && verificationToken !== undefined;
 }
 
-export function verifyGmailPushToken(request: Request): boolean {
-  const { verificationToken } = getConfig().gmailPush;
+export function verifyGmailPushToken(request: Request, { gmailPush }: GmailPushSettings): boolean {
+  const { verificationToken } = gmailPush;
   if (!verificationToken) {
     return false;
   }

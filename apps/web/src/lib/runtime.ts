@@ -4,9 +4,11 @@ import { getConfig } from "#/config/index.ts";
 import { closeDatabase, initDatabase } from "#/db/index.ts";
 import { lockDataDirectory } from "#/db/lock.ts";
 import { createJobRunner, handleJob, type JobRunner, type Schedule } from "#/jobs/index.ts";
+import { createAutomationAdapter } from "#/lib/ai/index.ts";
 import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
 import { automationRunJob } from "#/lib/automations/job.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "#/lib/automations/run.ts";
+import { getIntegrationSettings } from "#/lib/integration-settings.ts";
 import { gmailSyncJob } from "#/lib/integrations/gmail/sync-job.ts";
 import { renewExpiringGmailWatches } from "#/lib/integrations/gmail/watch.ts";
 import { failInterruptedSyncRuns } from "#/lib/integrations/sync-runs.ts";
@@ -27,7 +29,7 @@ const gmailWatchRenewal: Schedule = {
     return next;
   },
   run: async () => {
-    await renewExpiringGmailWatches();
+    await renewExpiringGmailWatches(getIntegrationSettings());
   },
 };
 
@@ -60,12 +62,12 @@ async function start(migrationsFolder: string): Promise<void> {
     db,
     handlers: [
       handleJob(automationRunJob, {
-        run: executeAutomationRun,
+        run: (job, context) => executeAutomationRun(job, context, createAutomationAdapter),
         onFailed: recordAutomationRunFailure,
       }),
       handleJob(gmailSyncJob, {
         run: async (message) => {
-          const result = await handleGmailPushNotification(message);
+          const result = await handleGmailPushNotification(message, getIntegrationSettings());
           console.info("Gmail sync job processed", { historyId: message.historyId, result });
         },
       }),

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireUserId } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
 import {
@@ -8,7 +9,6 @@ import {
   updateAutomation,
 } from "#/lib/automations/registry.ts";
 import { updateAutomationSchema } from "#/lib/automations/types.ts";
-import { requireUserId } from "#/lib/integrations/session.ts";
 
 export const Route = createFileRoute("/api/automations/$id")({
   server: {

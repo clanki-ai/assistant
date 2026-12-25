@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
@@ -9,6 +9,7 @@ import { getConnectedGoogleAccount, probeGoogleTokenHealth } from "./gmail/crede
 import { stopGmailWatch } from "./gmail/watch.ts";
 import { getIntegrationTypeInfo, requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
+import type { IntegrationSettings } from "./settings.ts";
 import {
   integrationStatusSchema,
   integrationTypeSchema,
@@ -38,7 +39,10 @@ function toIntegrationRecord(row: typeof integrations.$inferSelect): Integration
   };
 }
 
-async function resolveGmailConnection(userId: string): Promise<{
+async function resolveGmailConnection(
+  userId: string,
+  settings: IntegrationSettings,
+): Promise<{
   status: IntegrationStatus;
   credentialRef: string | null;
   lastSyncError: string | null;
@@ -48,7 +52,7 @@ async function resolveGmailConnection(userId: string): Promise<{
     return { status: "disconnected", credentialRef: null, lastSyncError: null };
   }
 
-  const tokenHealth = await probeGoogleTokenHealth(userId);
+  const tokenHealth = await probeGoogleTokenHealth(userId, settings);
   if (!tokenHealth.ok) {
     return {
       status: tokenHealth.code === "gmail_not_authorized" ? "error" : "connected",
@@ -63,10 +67,11 @@ async function resolveGmailConnection(userId: string): Promise<{
 export async function refreshIntegrationStatus(
   integrationId: number,
   userId: string,
+  settings: IntegrationSettings,
 ): Promise<IntegrationRecord> {
   const integration = await requireIntegration(integrationId, userId);
 
-  const connection = await resolveGmailConnection(userId);
+  const connection = await resolveGmailConnection(userId, settings);
   const db = getDb();
 
   const rows = await db
@@ -126,6 +131,7 @@ export async function requireIntegration(id: number, userId: string): Promise<In
 export async function createIntegration(
   userId: string,
   input: CreateIntegrationInput,
+  settings: IntegrationSettings,
 ): Promise<IntegrationRecord> {
   const typeInfo = getIntegrationTypeInfo(input.type);
   if (!typeInfo) {
@@ -152,7 +158,7 @@ export async function createIntegration(
 
   await ensureIntegrationSchema(contract);
 
-  const connection = await resolveGmailConnection(userId);
+  const connection = await resolveGmailConnection(userId, settings);
 
   const insertedRows = await db
     .insert(integrations)
@@ -190,32 +196,15 @@ export async function findGmailIntegrationByAddress(
   return row ? toIntegrationRecord(row) : null;
 }
 
-export async function listGmailIntegrationsNeedingWatchRenewal(
-  renewBefore: Date,
-): Promise<IntegrationRecord[]> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(integrations)
-    .where(
-      and(eq(integrations.type, "gmail"), inArray(integrations.status, ["connected", "error"])),
-    )
-    .orderBy(asc(integrations.createdAt));
-
-  return rows
-    .map(toIntegrationRecord)
-    .filter(
-      (integration) =>
-        !integration.watchExpiration ||
-        integration.watchExpiration.getTime() <= renewBefore.getTime(),
-    );
-}
-
-export async function deleteIntegration(id: number, userId: string): Promise<IntegrationRecord> {
+export async function deleteIntegration(
+  id: number,
+  userId: string,
+  settings: IntegrationSettings,
+): Promise<IntegrationRecord> {
   const integration = await requireIntegration(id, userId);
 
   if (integration.status !== "disconnected") {
-    await stopGmailWatch(id, userId);
+    await stopGmailWatch(id, userId, settings);
   }
 
   const db = getDb();

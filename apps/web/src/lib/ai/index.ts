@@ -1,9 +1,7 @@
 import { getConfig } from "#/config/index.ts";
 import { AI_PROVIDER_NAMES, createAiProvider } from "#/lib/ai/providers/index.ts";
 import type { AiProvider, AiTextAdapter } from "#/lib/ai/providers/types.ts";
-import { AppError } from "#/lib/errors.ts";
-
-export const AI_NOT_CONFIGURED = "ai_not_configured";
+import { AI_NOT_CONFIGURED, AppError } from "#/lib/errors.ts";
 
 function requireProvider(): AiProvider {
   const { ai, dataDir } = getConfig();

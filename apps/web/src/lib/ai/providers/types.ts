@@ -1,5 +1,7 @@
 import type { AnyTextAdapter } from "@tanstack/ai/adapters";
 
+import { AiPermanentError } from "#/lib/errors.ts";
+
 /** Any TanStack AI text adapter, with the model it was created for. */
 export type AiTextAdapter = Omit<AnyTextAdapter, "model"> & { model: string };
 
@@ -24,9 +26,6 @@ export interface AiProvider {
   signIn(options: SignInOptions): Promise<void>;
   signOut(): Promise<void>;
 }
-
-/** An error that trying again does not fix. */
-export class AiPermanentError extends Error {}
 
 export class AiSignInRequiredError extends AiPermanentError {
   override readonly name = "AiSignInRequiredError";
