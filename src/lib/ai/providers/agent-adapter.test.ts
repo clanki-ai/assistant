@@ -1,6 +1,6 @@
 import { chat, StreamProcessor, toolDefinition, type StreamChunk } from "@tanstack/ai";
 import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { AgentAdapter } from "./agent-adapter.ts";

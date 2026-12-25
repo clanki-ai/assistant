@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { writeClientThemeHint } from "#/lib/hint-cookies.ts";
 import type { ThemeMode } from "#/lib/ui-hints.ts";
@@ -13,11 +13,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-function getInitialMode(): ThemeMode {
-  if (typeof window === "undefined") {
-    return "auto";
-  }
+const modeListeners = new Set<() => void>();
 
+function subscribeToMode(listener: () => void) {
+  modeListeners.add(listener);
+  return () => {
+    modeListeners.delete(listener);
+  };
+}
+
+function readStoredMode(): ThemeMode {
   const stored = window.localStorage.getItem("theme");
   if (stored === "light" || stored === "dark" || stored === "auto") {
     return stored;
@@ -42,14 +47,19 @@ function applyThemeMode(mode: ThemeMode) {
   document.documentElement.style.colorScheme = resolved;
 }
 
-export function useThemeMode() {
-  const [mode, setModeState] = useState<ThemeMode>("auto");
+function setThemeMode(mode: ThemeMode) {
+  window.localStorage.setItem("theme", mode);
+  writeClientThemeHint(mode);
+  applyThemeMode(mode);
+  for (const listener of modeListeners) {
+    listener();
+  }
+}
 
-  useEffect(() => {
-    const initialMode = getInitialMode();
-    setModeState(initialMode);
-    applyThemeMode(initialMode);
-  }, []);
+export function useThemeMode() {
+  const mode = useSyncExternalStore<ThemeMode>(subscribeToMode, readStoredMode, () => "auto");
+
+  useEffect(() => applyThemeMode(readStoredMode()), []);
 
   useEffect(() => {
     if (mode !== "auto") {
@@ -65,25 +75,12 @@ export function useThemeMode() {
     };
   }, [mode]);
 
-  function setMode(nextMode: ThemeMode) {
-    setModeState(nextMode);
-    applyThemeMode(nextMode);
-    window.localStorage.setItem("theme", nextMode);
-    writeClientThemeHint(nextMode);
-  }
-
-  return { mode, setMode };
+  return mode;
 }
 
-export function ThemeMenuItems({
-  mode,
-  setMode,
-}: {
-  mode: ThemeMode;
-  setMode: (mode: ThemeMode) => void;
-}) {
+export function ThemeMenuItems({ mode }: { mode: ThemeMode }) {
   return (
-    <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
+    <DropdownMenuRadioGroup value={mode} onValueChange={setThemeMode}>
       <DropdownMenuLabel>Theme</DropdownMenuLabel>
       <DropdownMenuRadioItem value="light">
         <Sun aria-hidden />
@@ -106,7 +103,7 @@ function themeModeLabel(mode: ThemeMode) {
 }
 
 export default function ThemeToggle() {
-  const { mode, setMode } = useThemeMode();
+  const mode = useThemeMode();
   const label = `Theme: ${themeModeLabel(mode)}. Open theme menu.`;
 
   return (
@@ -117,7 +114,7 @@ export default function ThemeToggle() {
         {themeModeLabel(mode)}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        <ThemeMenuItems mode={mode} setMode={setMode} />
+        <ThemeMenuItems mode={mode} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

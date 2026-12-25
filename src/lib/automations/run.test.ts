@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createEntity } from "#/lib/ontology/entities.ts";
 import { insertRows } from "#/lib/ontology/rows.ts";

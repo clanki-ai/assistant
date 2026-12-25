@@ -1,6 +1,12 @@
 import { existsSync } from "node:fs";
 
-import { defineConfig, isRunnableDevEnvironment, normalizePath, type Plugin } from "vite";
+import {
+  defineConfig,
+  isRunnableDevEnvironment,
+  normalizePath,
+  type Plugin,
+  lazyPlugins,
+} from "vite-plus";
 import { devtools } from "@tanstack/devtools-vite";
 
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -63,6 +69,66 @@ function startServerRuntime(): Plugin {
 }
 
 const config = defineConfig({
+  fmt: {
+    ignorePatterns: ["src/routeTree.gen.ts"],
+  },
+  lint: {
+    plugins: ["typescript", "unicorn", "oxc", "react", "vitest", "import"],
+    options: {
+      typeAware: true,
+      typeCheck: true,
+    },
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+    },
+    rules: {
+      "react/react-in-jsx-scope": "off",
+      "typescript/await-thenable": "error",
+      "typescript/no-floating-promises": "error",
+      "typescript/no-misused-promises": "error",
+      "typescript/no-unnecessary-condition": "error",
+      "typescript/prefer-nullish-coalescing": "error",
+      "typescript/no-unnecessary-type-assertion": "error",
+      "typescript/no-unsafe-argument": "error",
+      "typescript/no-unsafe-assignment": "error",
+      "typescript/no-unsafe-call": "error",
+      "typescript/no-unsafe-member-access": "error",
+      "typescript/no-unsafe-return": "error",
+      "typescript/restrict-template-expressions": "error",
+      "typescript/consistent-type-imports": [
+        "error",
+        {
+          prefer: "type-imports",
+          fixStyle: "separate-type-imports",
+        },
+      ],
+      "import/no-cycle": "error",
+      "vite-plus/prefer-vite-plus-imports": "error",
+      "vite-plus/vitest-matcher-types": "error",
+    },
+    env: {
+      builtin: true,
+    },
+    ignorePatterns: ["dist/**", "node_modules/**", "src/routeTree.gen.ts"],
+    overrides: [
+      {
+        files: ["**/*.{test,spec}.{ts,tsx}"],
+        env: {
+          vitest: true,
+        },
+      },
+    ],
+    jsPlugins: [
+      {
+        name: "vite-plus",
+        specifier: "vite-plus/oxlint-plugin",
+      },
+    ],
+  },
+  test: {
+    include: ["src/**/*.test.ts"],
+  },
   resolve: { tsconfigPaths: true },
   // The auth origin contains the port, so do not silently move to another one.
   server: { host, port, strictPort: true, fs: { deny: privateFiles } },
@@ -70,7 +136,7 @@ const config = defineConfig({
     // Generate maps for Sentry upload without exposing sourceMappingURL in bundles.
     sourcemap: uploadSourcemaps ? "hidden" : false,
   },
-  plugins: [
+  plugins: lazyPlugins(() => [
     devtools(),
     tailwindcss(),
     tanstackStart(),
@@ -88,7 +154,7 @@ const config = defineConfig({
         },
       }),
     startServerRuntime(),
-  ],
+  ]),
 });
 
 export default config;

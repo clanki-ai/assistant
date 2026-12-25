@@ -254,6 +254,7 @@ export default function Chat() {
     [getMessageVisibilityContext, messages],
   );
 
+  // oxlint-disable-next-line react/incompatible-library -- React Compiler leaves this component as it is, which is right here
   const virtualizer = useVirtualizer({
     count: messages.length,
     getScrollElement: () => parentRef.current,
