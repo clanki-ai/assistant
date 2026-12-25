@@ -1,211 +1,47 @@
-Welcome to your new TanStack Start app!
+# Ontology
 
-# Getting Started
+A workspace for your own data: define entities and links, edit rows, chat with an assistant that
+can work on them, and automate what happens when rows change. It runs on your machine and keeps
+everything in one SQLite file.
 
-To run this application:
+## Run it
+
+You need [Bun](https://bun.sh) to install and build, and Node 22.12 or newer to run.
 
 ```bash
 bun install
-bun run dev
-```
-
-# Building For Production
-
-To build this application for production:
-
-```bash
 bun run build
+bun run start
 ```
 
-## Testing
+Open http://localhost:3000 and create an account with an email and password. It is the only one:
+every account would see all data, so sign-up closes after the first.
 
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
+For development, `bun run dev` starts a server with hot reload on the same address and data.
 
-```bash
-bun run test
-```
+## Data
 
-## Styling
+The database and the generated auth secret live in `.data` (set `DATA_DIR` to change that).
+Pending migrations are applied at startup. To back up, stop the server and copy the directory. To
+start over, stop the server and delete it.
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
+Only one server can use a data directory at a time. Do not delete `server.lock` while it runs: a
+second server could then start on the same data.
 
-### Removing Tailwind CSS
+## Settings
 
-If you prefer not to use Tailwind CSS:
+Everything has a default. [`.env.example`](.env.example) lists the settings, including Google
+sign-in, the Gmail integration and Sentry.
 
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Uninstall the packages: `bun remove @tailwindcss/vite tailwindcss`
+No AI provider ships yet, so chat and `run_agent` automation steps report that none is configured.
 
-## Deploy to Cloudflare Workers
+## Automations and background work
 
-This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
+Automations, Gmail push sync and the daily Gmail watch renewal run inside the server process. Jobs
+are stored in the database: they survive a restart, failed ones are retried, and a daily run missed
+while the server was down happens at the next start. A step that was interrupted runs again, so a
+webhook can be called twice.
 
-1. Install Wrangler: `bun add -g wrangler` (or use `bunx wrangler`)
-2. Authenticate: `bunx wrangler login`
-3. Deploy: `bun run deploy`
+## Development
 
-This project uses **Cloudflare D1** via the `PRIMARY` binding (`database_name: primary`) in `wrangler.jsonc`.
-
-```bash
-bun run db:generate        # generate SQL migrations from schema
-bun run db:migrate         # apply to local D1 (dev)
-bun run db:migrate:remote  # apply to remote D1 (production)
-```
-
-Create a remote database and update `database_id` in `wrangler.jsonc`:
-
-```bash
-bunx wrangler d1 create primary
-```
-
-Access the database in server functions with `getDb()` from `src/db/index.ts`.
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "My App" },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-});
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from "@tanstack/react-start";
-
-const getServerTime = createServerFn({
-  method: "GET",
-}).handler(async () => {
-  return new Date().toISOString();
-});
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState("");
-
-  useEffect(() => {
-    getServerTime().then(setTime);
-  }, []);
-
-  return <div>Server time: {time}</div>;
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { json } from "@tanstack/react-start";
-
-export const Route = createFileRoute("/api/hello")({
-  server: {
-    handlers: {
-      GET: () => json({ message: "Hello, World!" }),
-    },
-  },
-});
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/people")({
-  loader: async () => {
-    const response = await fetch("https://swapi.dev/api/people");
-    return response.json();
-  },
-  component: PeopleComponent,
-});
-
-function PeopleComponent() {
-  const data = Route.useLoaderData();
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+See [AGENTS.md](AGENTS.md) for the architecture, commands and conventions.
