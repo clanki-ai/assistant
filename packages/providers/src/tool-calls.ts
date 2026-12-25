@@ -28,12 +28,17 @@ export type ToolCallRecord = ToolCallKey & {
   result?: string;
 };
 
-export interface ToolCallStore {
+export type ToolCallStore = {
   /** Saves a new call. False when the session already has one with this id. */
-  add(call: ToolCallRecord): Promise<boolean>;
+  add: (call: ToolCallRecord) => Promise<boolean>;
   /** Changes the state in one atomic step. False when the call is not in the state `from`. */
-  move(key: ToolCallKey, from: ToolCallState, to: ToolCallState, result?: string): Promise<boolean>;
-}
+  move: (
+    key: ToolCallKey,
+    from: ToolCallState,
+    to: ToolCallState,
+    result?: string,
+  ) => Promise<boolean>;
+};
 
 /** Forgets everything when the process ends, so only for tests and scripts. */
 export class MemoryToolCallStore implements ToolCallStore {
