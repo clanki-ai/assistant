@@ -16,7 +16,7 @@ describe("parseConfig", () => {
   });
 
   it("treats blank variables as unset", () => {
-    expect(parseConfig({ HOST: "", PORT: " ", BETTER_AUTH_URL: "", AI_PROVIDER: "" })).toEqual(
+    expect(parseConfig({ HOST: "", PORT: " ", BETTER_AUTH_URL: "", CLANKI_HOME: "" })).toEqual(
       parseConfig({}),
     );
   });

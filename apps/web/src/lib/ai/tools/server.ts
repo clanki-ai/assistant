@@ -1,5 +1,7 @@
-import { getRequest } from "@tanstack/react-start/server";
+import type { AgentTool } from "@clanki/providers";
+import { z } from "zod";
 
+import { AutomationError } from "#/lib/automations/errors.ts";
 import {
   createAutomation,
   deleteAutomation,
@@ -12,8 +14,6 @@ import {
   createAutomationSchema,
   updateAutomationToolSchema,
 } from "#/lib/automations/types.ts";
-import { getSessionFromRequest } from "#/lib/auth-session.ts";
-import { AutomationError } from "#/lib/automations/errors.ts";
 import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { deleteRow, insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
@@ -28,139 +28,153 @@ import {
 } from "#/lib/ontology/types.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
-import {
-  createAutomationDef,
-  createEntityDef,
-  createLinkDef,
-  deleteAutomationDef,
-  deleteRowDef,
-  getAutomationDef,
-  insertRowsDef,
-  listAutomationsDef,
-  listEntitiesDef,
-  listLinksDef,
-  listRowsDef,
-  updateAutomationDef,
-  updateEntityDef,
-  updateRowDef,
-} from "./definitions.ts";
 import { runOntologyTool } from "./run.ts";
 import { serializeAutomation, serializeCreatedAt } from "./serialize.ts";
 
-async function requireChatUserId(): Promise<string> {
-  const session = await getSessionFromRequest(getRequest());
-  const userId = session?.user.id;
-  if (!userId) {
-    throw new AutomationError("You must be signed in to use this tool", "unauthorized", 401);
-  }
+const noInputSchema = z.object({});
 
-  return userId;
+function defineTool<Schema extends z.ZodObject>(definition: {
+  name: string;
+  description: string;
+  inputSchema: Schema;
+  needsApproval?: true;
+  run: (input: z.output<Schema>) => Promise<unknown>;
+}): AgentTool {
+  const { run, needsApproval = false, ...tool } = definition;
+  return {
+    ...tool,
+    needsApproval,
+    execute: async (input) => {
+      const parsed = tool.inputSchema.parse(input);
+      return runOntologyTool(() => run(parsed));
+    },
+  };
 }
 
-async function writeRowsAsChatUser<T>(write: () => Promise<T>): Promise<T> {
-  const userId = await requireChatUserId();
-  return withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
-}
+/** Everything the assistant can do, on behalf of this user. */
+export function createOntologyTools(userId: string): Array<AgentTool> {
+  const writeRows = <T>(write: () => Promise<T>) =>
+    withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
 
-export function createOntologyServerTools() {
   return [
-    listEntitiesDef.server(async () =>
-      runOntologyTool(async () => {
-        const entities = await listEntities();
-        return entities.map(serializeCreatedAt);
-      }),
-    ),
-    createEntityDef.server(async (input) => {
-      const parsed = createEntitySchema.parse(input);
-      return runOntologyTool(async () => serializeCreatedAt(await createEntity(parsed)));
+    defineTool({
+      name: "list_entities",
+      description:
+        "List all ontology entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
+      inputSchema: noInputSchema,
+      run: async () => (await listEntities()).map(serializeCreatedAt),
     }),
-    updateEntityDef.server(async (input) => {
-      const parsed = updateEntitySchema.parse(input);
-      return runOntologyTool(async () => serializeCreatedAt(await updateEntity(parsed)));
+    defineTool({
+      name: "create_entity",
+      description:
+        "Create a new ontology entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
+      inputSchema: createEntitySchema,
+      needsApproval: true,
+      run: async (input) => serializeCreatedAt(await createEntity(input)),
     }),
-    listLinksDef.server(async () =>
-      runOntologyTool(async () => {
-        const links = await listLinks();
-        return links.map(serializeCreatedAt);
-      }),
-    ),
-    createLinkDef.server(async (input) => {
-      const parsed = createLinkSchema.parse(input);
-      return runOntologyTool(async () => serializeCreatedAt(await createLink(parsed)));
+    defineTool({
+      name: "modify_entity",
+      description:
+        "Add columns to an existing ontology entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
+      inputSchema: updateEntitySchema,
+      needsApproval: true,
+      run: async (input) => serializeCreatedAt(await updateEntity(input)),
     }),
-    insertRowsDef.server(async (input) => {
-      const parsed = insertRowsSchema.parse(input);
-      return runOntologyTool(async () =>
-        writeRowsAsChatUser(() => insertRows(parsed.entity, parsed.rows)),
-      );
+    defineTool({
+      name: "list_links",
+      description: "List all ontology links (foreign-key relationships between entities).",
+      inputSchema: noInputSchema,
+      run: async () => (await listLinks()).map(serializeCreatedAt),
     }),
-    listRowsDef.server(async (input) => {
-      const parsed = listRowsSchema.parse(input);
-      const { entity, ...options } = parsed;
-      return runOntologyTool(async () => listRows(entity, options));
+    defineTool({
+      name: "create_link",
+      description:
+        "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities.",
+      inputSchema: createLinkSchema,
+      needsApproval: true,
+      run: async (input) => serializeCreatedAt(await createLink(input)),
     }),
-    updateRowDef.server(async (input) => {
-      const parsed = updateRowSchema.parse(input);
-      return runOntologyTool(async () =>
-        writeRowsAsChatUser(() => updateRow(parsed.entity, parsed.rowId, parsed.values)),
-      );
+    defineTool({
+      name: "insert_rows",
+      description:
+        "Insert one or more rows into an existing entity table (up to 100 rows). Each row must provide values for required columns and valid foreign-key ids for link columns.",
+      inputSchema: insertRowsSchema,
+      run: ({ entity, rows }) => writeRows(() => insertRows(entity, rows)),
     }),
-    deleteRowDef.server(async (input) => {
-      const parsed = deleteRowSchema.parse(input);
-      return runOntologyTool(async () =>
-        writeRowsAsChatUser(() => deleteRow(parsed.entity, parsed.rowId)),
-      );
+    defineTool({
+      name: "list_rows",
+      description:
+        "Read rows from an existing entity table. Supports optional equality filters, sorting by a column, and a result limit (default 100, max 1000).",
+      inputSchema: listRowsSchema,
+      run: ({ entity, ...options }) => listRows(entity, options),
     }),
-    listAutomationsDef.server(async () => {
-      const userId = await requireChatUserId();
-
-      return runOntologyTool(async () => {
-        const automations = await listAutomations(userId);
-        return automations.map(({ id, name }) => ({ id, name }));
-      });
+    defineTool({
+      name: "update_row",
+      description:
+        "Update an existing row in a user-managed entity table by id. Provide only the columns to change; at least one value is required. Cannot modify integration-managed tables (e.g. email, person). Foreign-key link columns must reference existing target rows.",
+      inputSchema: updateRowSchema,
+      run: ({ entity, rowId, values }) => writeRows(() => updateRow(entity, rowId, values)),
     }),
-    getAutomationDef.server(async (input) => {
-      const parsed = automationIdSchema.parse(input);
-      const userId = await requireChatUserId();
-
-      return runOntologyTool(async () => {
-        const automation = await getAutomationById(parsed.id, userId);
+    defineTool({
+      name: "delete_row",
+      description:
+        "Delete an existing row from a user-managed entity table by id. Cannot modify integration-managed tables (e.g. email, person). Fails if other rows still reference this row through link columns.",
+      inputSchema: deleteRowSchema,
+      run: ({ entity, rowId }) => writeRows(() => deleteRow(entity, rowId)),
+    }),
+    defineTool({
+      name: "list_automations",
+      description: "List the names of all automations owned by the signed-in user.",
+      inputSchema: noInputSchema,
+      run: async () => (await listAutomations(userId)).map(({ id, name }) => ({ id, name })),
+    }),
+    defineTool({
+      name: "get_automation",
+      description:
+        "Get the full definition of an automation by id, including trigger, steps, enabled state, and metadata.",
+      inputSchema: automationIdSchema,
+      run: async ({ id }) => {
+        const automation = await getAutomationById(id, userId);
         if (!automation) {
-          throw new AutomationError(
-            `Automation ${parsed.id} not found`,
-            "automation_not_found",
-            404,
-          );
+          throw new AutomationError(`Automation ${id} not found`, "automation_not_found", 404);
         }
-
         return serializeAutomation(automation);
-      });
+      },
     }),
-    createAutomationDef.server(async (input) => {
-      const parsed = createAutomationSchema.parse(input);
-      const userId = await requireChatUserId();
+    defineTool({
+      name: "create_automation",
+      description: `Create an event-driven automation that runs when ontology rows change.
 
-      return runOntologyTool(async () =>
-        serializeAutomation(await createAutomation(userId, parsed)),
-      );
+Trigger types: row.created, row.updated, row.deleted on a specific entity. Optional filter.all clauses use field/op/value (eq, neq, contains, starts_with, ends_with, gt, gte, lt, lte, is_null, is_not_null).
+
+Step types (each needs a unique lowercase key):
+- run_agent — LLM step with prompt; requires outputSchema and/or tools. Use context to inject ontology data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
+- insert_row / update_row / upsert_row — write to user-managed entities only (not email or person). Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
+- webhook — POST/PUT/PATCH to a URL.
+
+Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...] }.`,
+      inputSchema: createAutomationSchema,
+      needsApproval: true,
+      run: async (input) => serializeAutomation(await createAutomation(userId, input)),
     }),
-    updateAutomationDef.server(async (input) => {
-      const parsed = updateAutomationToolSchema.parse(input);
-      const userId = await requireChatUserId();
-      const { id, ...updates } = parsed;
-
-      return runOntologyTool(async () =>
+    defineTool({
+      name: "update_automation",
+      description:
+        "Update an existing automation by id. Provide only the fields to change: name, description, enabled, and/or definition (trigger + steps).",
+      inputSchema: updateAutomationToolSchema,
+      needsApproval: true,
+      run: async ({ id, ...updates }) =>
         serializeAutomation(await updateAutomation(id, userId, updates)),
-      );
     }),
-    deleteAutomationDef.server(async (input) => {
-      const parsed = automationIdSchema.parse(input);
-      const userId = await requireChatUserId();
-
-      return runOntologyTool(async () => {
-        await deleteAutomation(parsed.id, userId);
-        return { id: parsed.id, deleted: true as const };
-      });
+    defineTool({
+      name: "delete_automation",
+      description: "Permanently delete an automation by id.",
+      inputSchema: automationIdSchema,
+      needsApproval: true,
+      run: async ({ id }) => {
+        await deleteAutomation(id, userId);
+        return { id, deleted: true };
+      },
     }),
   ];
 }

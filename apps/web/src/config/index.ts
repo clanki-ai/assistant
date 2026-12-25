@@ -37,9 +37,6 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: optionalText,
   GMAIL_PUBSUB_TOPIC: optionalText,
   GMAIL_PUSH_VERIFICATION_TOKEN: optionalText,
-  AI_PROVIDER: optionalText,
-  AI_CHAT_MODEL: optionalText,
-  AI_AUTOMATION_MODEL: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
 });
@@ -63,11 +60,8 @@ export type AppConfig = {
   /** Null unless both the client id and the secret are set. */
   google: { clientId: string; clientSecret: string } | null;
   gmailPush: { pubsubTopic: string | undefined; verificationToken: string | undefined };
-  ai: {
-    provider: string | undefined;
-    chatModel: string | undefined;
-    automationModel: string | undefined;
-  };
+  /** Where the sign-ins with AI providers are. */
+  clankiHome: string;
   sentry: { dsn: string | undefined; release: string | undefined };
 };
 
@@ -81,7 +75,8 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   }
 
   const values = parsed.data;
-  const dataDir = values.DATA_DIR ? resolve(values.DATA_DIR) : join(getClankiHome(env), "data");
+  const clankiHome = getClankiHome(env);
+  const dataDir = values.DATA_DIR ? resolve(values.DATA_DIR) : join(clankiHome, "data");
   const localOrigin = `http://localhost:${values.PORT}`;
   const baseUrl = values.BETTER_AUTH_URL ?? values.PORTLESS_URL ?? localOrigin;
 
@@ -113,11 +108,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
       pubsubTopic: values.GMAIL_PUBSUB_TOPIC,
       verificationToken: values.GMAIL_PUSH_VERIFICATION_TOKEN,
     },
-    ai: {
-      provider: values.AI_PROVIDER,
-      chatModel: values.AI_CHAT_MODEL,
-      automationModel: values.AI_AUTOMATION_MODEL,
-    },
+    clankiHome,
     sentry: { dsn: values.SENTRY_DSN, release: values.SENTRY_RELEASE },
   };
 }

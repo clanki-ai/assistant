@@ -1,18 +1,32 @@
-import type { CreateEntityToolInput } from "./input-types.ts";
+import type { z } from "zod";
+
+import { createEntitySchema } from "#/lib/ontology/types.ts";
+
 import type { CreateEntityApprovalDetails } from "./types.ts";
 
-export function createEntityApprovalDetailsFromInput(
-  input: CreateEntityToolInput,
+function createEntityApprovalDetailsFromInput(
+  input: z.output<typeof createEntitySchema>,
 ): CreateEntityApprovalDetails {
   return {
     kind: "create_entity",
     name: input.name,
-    columns: (input.columns ?? []).map((column) => ({
+    columns: input.columns.map((column) => ({
       name: column.name,
       type: column.type,
-      required: column.required ?? false,
+      required: column.required,
     })),
   };
+}
+
+export function parseCreateEntityApprovalDetails(
+  input: unknown,
+): CreateEntityApprovalDetails | null {
+  const parsed = createEntitySchema.safeParse(input);
+  if (!parsed.success) {
+    return null;
+  }
+
+  return createEntityApprovalDetailsFromInput(parsed.data);
 }
 
 export function getCreateEntityApprovalTitle(details: CreateEntityApprovalDetails) {
@@ -20,5 +34,5 @@ export function getCreateEntityApprovalTitle(details: CreateEntityApprovalDetail
 }
 
 export function getCreateEntityApprovalDescription() {
-  return "Registers a new ontology table with an auto-generated id column.";
+  return "Adds a new table. Each row gets its own id.";
 }

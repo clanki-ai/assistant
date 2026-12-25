@@ -1,8 +1,7 @@
 import { NonRetryableJobError, type JobContext } from "#/jobs/index.ts";
-import type { AiTextAdapter } from "#/lib/ai/providers/types.ts";
 import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "#/lib/errors.ts";
 
-import { executeAutomationStep } from "./executor.ts";
+import { executeAutomationStep, type GenerateStructured } from "./executor.ts";
 import type { AutomationRunJob } from "./job.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
 import {
@@ -33,7 +32,7 @@ function toStepError(step: AutomationStep, error: unknown): Error {
 export async function executeAutomationRun(
   job: AutomationRunJob,
   { signal, checkpoint }: JobContext,
-  createAiAdapter: () => AiTextAdapter,
+  generate: GenerateStructured,
 ): Promise<void> {
   const run = await findAutomationRun(job);
   const automation = await getAutomationByIdForExecution(job.automationId);
@@ -61,7 +60,7 @@ export async function executeAutomationRun(
       stepResults[step.key] = await executeAutomationStep(
         step,
         { trigger: run.triggerSnapshot, steps: { ...stepResults } },
-        { userId: automation.userId, automationRunId: run.id, signal, createAiAdapter },
+        { userId: automation.userId, automationRunId: run.id, signal, generate },
       );
     } catch (error) {
       throw toStepError(step, error);

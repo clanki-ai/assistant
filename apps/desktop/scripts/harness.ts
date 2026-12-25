@@ -32,9 +32,9 @@ export async function launchDesktop({
     env: {
       ...env,
       CLANKI_HOME: home,
+      CLAUDE_CONFIG_DIR: join(home, "claude"),
       CLANKI_DESKTOP_HIDDEN: visible ? "" : "1",
       CLANKI_DESKTOP_LAUNCHER: String(process.pid),
-      AI_PROVIDER: "",
       GOOGLE_CLIENT_ID: "",
       SENTRY_DSN: "",
     },

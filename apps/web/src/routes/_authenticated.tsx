@@ -3,7 +3,6 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { getSession, resolveAuthenticatedGuard } from "#/lib/auth.functions.ts";
 import AppSidebar from "#/components/AppSidebar.tsx";
 import AuthSessionGuard from "#/components/AuthSessionGuard.tsx";
-import { ChatSessionProvider } from "#/components/ChatSession.tsx";
 import HintCookieSync from "#/components/HintCookieSync.tsx";
 import QueryProvider from "#/components/QueryProvider.tsx";
 import { settingsSearchSchema } from "#/components/settings/sections.ts";
@@ -41,15 +40,13 @@ function AuthenticatedLayout() {
     <QueryProvider>
       <AuthSessionGuard>
         <HintCookieSync />
-        <ChatSessionProvider>
-          <SidebarProvider defaultOpen={isSidebarOpen()}>
-            <AppSidebar />
-            <SidebarInset className="min-w-0">
-              <Outlet />
-            </SidebarInset>
-            <SettingsDialog />
-          </SidebarProvider>
-        </ChatSessionProvider>
+        <SidebarProvider defaultOpen={isSidebarOpen()}>
+          <AppSidebar />
+          <SidebarInset className="min-w-0">
+            <Outlet />
+          </SidebarInset>
+          <SettingsDialog />
+        </SidebarProvider>
       </AuthSessionGuard>
     </QueryProvider>
   );

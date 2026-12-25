@@ -24,7 +24,7 @@ export async function findFreePort(): Promise<number> {
 }
 
 /**
- * Picks a port at the first start and keeps it. Browser storage, which holds the chats, belongs to
+ * Picks a port at the first start and keeps it. Browser storage, such as the theme, belongs to
  * the address including the port. So a port that is taken later is an error, not a reason to move.
  */
 export async function loadOrPickPort(file: string): Promise<number> {

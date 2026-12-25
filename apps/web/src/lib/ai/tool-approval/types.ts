@@ -1,10 +1,12 @@
+import type { z } from "zod";
+
 import type { EntityColumn } from "#/lib/ontology/types.ts";
 
 import type {
-  CreateAutomationToolInput,
-  DeleteAutomationToolInput,
-  UpdateAutomationToolInput,
-} from "./input-types.ts";
+  automationIdSchema,
+  createAutomationSchema,
+  updateAutomationToolSchema,
+} from "#/lib/automations/types.ts";
 
 export type CreateEntityApprovalDetails = {
   kind: "create_entity";
@@ -34,19 +36,19 @@ export type CreateAutomationApprovalDetails = {
   triggerType: string;
   triggerEntity: string;
   stepCount: number;
-  input: CreateAutomationToolInput;
+  input: z.output<typeof createAutomationSchema>;
 };
 
 export type UpdateAutomationApprovalDetails = {
   kind: "update_automation";
   id: number;
-  input: UpdateAutomationToolInput;
+  input: z.output<typeof updateAutomationToolSchema>;
 };
 
 export type DeleteAutomationApprovalDetails = {
   kind: "delete_automation";
   id: number;
-  input: DeleteAutomationToolInput;
+  input: z.output<typeof automationIdSchema>;
 };
 
 export type FallbackApprovalDetails = {

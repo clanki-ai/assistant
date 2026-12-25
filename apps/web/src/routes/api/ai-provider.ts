@@ -1,34 +1,42 @@
+import { PROVIDER_NAMES } from "@clanki/providers";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getConfig } from "#/config/index.ts";
-import { createAiProvider } from "#/lib/ai/providers/index.ts";
+import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
+import { chooseAiProvider, loadAiSettings } from "#/lib/ai/settings.ts";
+import { getSignInStep } from "#/lib/ai/sign-in.ts";
+import { chooseProviderSchema, type ProviderInfo } from "#/lib/api/schemas.ts";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
-import { apiSuccess } from "#/lib/api/response.ts";
-import type { AiProviderInfo } from "#/lib/api/schemas.ts";
+import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
 
 export const Route = createFileRoute("/api/ai-provider")({
   server: {
     handlers: {
+      /** How every provider is doing on the server. */
       GET: async ({ request }) =>
         runAuthenticatedApiHandler(request, async () => {
-          const { ai, dataDir } = getConfig();
-          const provider = ai.provider
-            ? createAiProvider(ai.provider, { dataDirectory: dataDir })
-            : undefined;
-
-          return apiSuccess<AiProviderInfo>({
-            configured: ai.provider ?? null,
-            provider: provider
-              ? {
-                  displayName: provider.displayName,
-                  models: {
-                    chat: ai.chatModel ?? provider.defaultModels.chat,
-                    automation: ai.automationModel ?? provider.defaultModels.automation,
-                  },
-                  status: await provider.status(),
-                }
-              : null,
-          });
+          const settings = await loadAiSettings();
+          const providers = await Promise.all(
+            PROVIDER_NAMES.map(async (name): Promise<ProviderInfo> => {
+              const provider = getProvider(name);
+              const models = settings.models[name];
+              return {
+                name,
+                displayName: provider.displayName,
+                isChosen: settings.provider === name,
+                models: { chat: models?.chat ?? null, automation: models?.automation ?? null },
+                status: await provider.status(),
+                sharesSignIn: provider.sharesSignIn,
+                signIn: getSignInStep(name),
+              };
+            }),
+          );
+          return apiSuccess(providers);
+        }),
+      PATCH: async ({ request }) =>
+        runAuthenticatedApiHandler(request, async () => {
+          const { provider } = await parseApiBody(request, chooseProviderSchema);
+          await chooseAiProvider(requireProviderName(provider));
+          return apiSuccess({ provider });
         }),
     },
   },

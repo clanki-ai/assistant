@@ -1,39 +1,100 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { AiProvider, ProviderName } from "@clanki/providers";
+import { createScriptedProvider } from "@clanki/providers/testing";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { requestHandler } from "@tanstack/react-start/server";
-import { afterAll, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
+import { callApi } from "#/test/api.ts";
+import { openTestDatabase } from "#/test/database.ts";
 
-import { Route } from "./ai-provider.ts";
+import { Route as providersRoute } from "./ai-provider.ts";
+import { Route as modelsRoute } from "./ai-provider/$provider/models.ts";
+import { Route as codeRoute } from "./ai-provider/$provider/sign-in-code.ts";
+import { Route as signInRoute } from "./ai-provider/$provider/sign-in.ts";
 
-const dataDirectory = mkdtempSync(join(tmpdir(), "clanki-test-"));
-vi.stubEnv("DATA_DIR", dataDirectory);
-vi.stubEnv("AI_PROVIDER", "grok");
-vi.stubEnv("AI_CHAT_MODEL", "my-chat-model");
+const providers = vi.fn<(name: ProviderName) => AiProvider>();
+vi.mock("@clanki/providers", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  createProvider: (name: ProviderName) => providers(name),
+}));
 vi.mock("#/lib/auth-session.ts", () => ({
   getSessionFromRequest: async () => ({ user: { id: "user-1" } }),
 }));
+vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
-afterAll(() => {
-  vi.unstubAllEnvs();
-  rmSync(dataDirectory, { recursive: true, force: true });
+let database: Awaited<ReturnType<typeof openTestDatabase>>;
+beforeEach(async () => {
+  database = await openTestDatabase();
+  providers.mockReturnValue(createScriptedProvider({}));
+});
+afterEach(() => {
+  database.dispose();
 });
 
-it("reports the configured provider, the model in use and that it is signed out", async () => {
-  const { GET } = z
-    .object({ GET: z.custom<(context: { request: Request }) => Promise<Response>>() })
-    .parse(Route.options.server?.handlers);
-  const response = await requestHandler((request) => GET({ request }))(
-    new Request("http://localhost/api/ai-provider"),
-    {},
+const params = { provider: "claude" };
+
+it("saves the provider and its models", async () => {
+  await callApi(providersRoute, "PATCH", { body: { provider: "claude" } });
+  await callApi(modelsRoute, "PATCH", { params, body: { purpose: "chat", model: "big" } });
+  await callApi(modelsRoute, "PATCH", { params, body: { purpose: "automation", model: "small" } });
+  await callApi(modelsRoute, "PATCH", { params, body: { purpose: "chat", model: null } });
+
+  expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
+    data: [
+      { name: "claude", isChosen: true, models: { chat: null, automation: "small" } },
+      { name: "grok", isChosen: false },
+    ],
+  });
+  expect((await callApi(providersRoute, "PATCH", { body: { provider: "x" } })).status).toBe(404);
+});
+
+it("signs in from the user's browser, with the page and the code of the vendor", async () => {
+  const signedIn = vi.fn<(code: string) => void>();
+  providers.mockReturnValue(
+    createScriptedProvider({
+      signIn: async ({ onUrl, readCode }) => {
+        await onUrl("https://vendor.example/login");
+        signedIn(await readCode());
+      },
+    }),
+  );
+  const step = { url: "https://vendor.example/login", needsCode: true };
+
+  expect(await (await callApi(signInRoute, "POST", { params })).json()).toEqual({ data: step });
+  // Also for a page that was opened again.
+  expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
+    data: [{ signIn: step }, {}],
+  });
+  const outcome = callApi(signInRoute, "GET", { params });
+  await callApi(codeRoute, "POST", { params, body: { code: " the-code " } });
+
+  expect((await outcome).status).toBe(200);
+  expect(signedIn).toHaveBeenCalledExactlyOnceWith("the-code");
+  expect((await callApi(codeRoute, "POST", { params, body: { code: "again" } })).status).toBe(409);
+});
+
+it("does not pass on a sign-in page that is not a web page", async () => {
+  providers.mockReturnValue(
+    createScriptedProvider({ signIn: async ({ onUrl }) => onUrl("javascript:alert(1)") }),
   );
 
-  expect(await response.json()).toMatchObject({
-    data: {
-      configured: "grok",
-      provider: { models: { chat: "my-chat-model" }, status: { state: "signed-out" } },
-    },
-  });
+  expect((await callApi(signInRoute, "POST", { params })).status).toBe(502);
+});
+
+it("tells how a sign-in ended that was over before the page asked", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect((await callApi(signInRoute, "GET", { params: { provider: "grok" } })).status).toBe(409);
+
+  providers.mockReturnValue(
+    createScriptedProvider({
+      signIn: async ({ onUrl }) => {
+        await onUrl("https://vendor.example/login");
+        throw new Error("stderr with a secret");
+      },
+    }),
+  );
+  await callApi(signInRoute, "POST", { params });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const failed = await callApi(signInRoute, "GET", { params });
+
+  expect(failed.status).toBe(502);
+  expect(await failed.text()).not.toContain("secret");
 });

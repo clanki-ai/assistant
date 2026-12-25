@@ -57,24 +57,24 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 Paths are inside `apps/web/src`.
 
-| Code                                                                                                                                                                                                                  | Goes to        |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme and UI hints, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/ai/chat-*.ts`, `lib/ai/tool-approval`                         | stays in `web` |
-| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/ai/tools/definitions.ts` and `schemas.ts`, `lib/auth-config.ts`, `gmail/scopes.ts`, and the `types.ts` files of ontology, automations and integrations | `contracts`    |
-| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                                                 | `db`           |
-| `lib/ontology`                                                                                                                                                                                                        | `ontology`     |
-| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                                                    | `engine`       |
-| `lib/integrations`, without `client.ts`, `api.ts` and `gmail/scopes.ts`                                                                                                                                               | `integrations` |
-| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai/tools`, `lib/ai/index.ts`, `lib/ai/tool-call-log.ts`, `config/`, `lib/integration-settings.ts`, `lib/runtime.ts`, `../bin`                   | `server`       |
+| Code                                                                                                                                                                                                                     | Goes to        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme and UI hints, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval`                       | stays in `web` |
+| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, `lib/auth-config.ts`, `gmail/scopes.ts`, and the `types.ts` files of ontology, automations, integrations and chats | `contracts`    |
+| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                                                    | `db`           |
+| `lib/ontology`                                                                                                                                                                                                           | `ontology`     |
+| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                                                       | `engine`       |
+| `lib/integrations`, without `client.ts`, `api.ts` and `gmail/scopes.ts`                                                                                                                                                  | `integrations` |
+| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/integration-settings.ts`, `lib/runtime.ts`, `../bin`                                                          | `server`       |
 
 ## How today's code keeps to these rules
 
-The lint rule in `scripts/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too. When a step moves files, remove their lines from the rule.
+The lint rule in `scripts/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too. `@clanki/providers/status`, the shape of a provider's status, counts as `contracts` because the browser reads it. When a step moves files, remove their lines from the rule.
 
 A few server files exist only for TanStack Start, such as `*.functions.ts` and the middleware. The rule calls them `start` and lets pages and server meet there. Steps 2 and 7 remove them.
 
 - **Integrations** take an `IntegrationSettings` argument with the Google and push settings and the error callback. The server builds it in `lib/integration-settings.ts`.
-- **The engine** gets a function that creates the AI adapter as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
+- **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
 - **Core type names** are in `ontology/types.ts`. An integration contract can only use those names.
 - **`lib/runtime.ts`** connects these at startup.
 
@@ -95,7 +95,7 @@ One pull request or more per step, and the app works after each. Every step must
 3. **Extract `contracts`.** Also verify: no server code ends up in the browser build.
 4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.
 5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again, and a Gmail push is still refused without a token.
-6. **Use `packages/providers`** when it lands. It replaces TanStack AI on the server and `lib/ai/providers`. Chats move from the browser's storage to the database in this step. Also verify: a tool that needs approval never runs before it is approved.
+6. **Use `packages/providers`.** Done: it replaced TanStack AI, and chats moved from the browser's storage to the database. Left: the browser imports the schema in `@clanki/providers/status`, which belongs in `contracts`.
 7. **Create `apps/server` and drop TanStack Start.** First put all API handlers behind one `createApp()` that Start calls, as a separate pull request. Then let the new server call it and serve the web build. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.
 9. **Package for `npx clanki`.** Bundle the server with `vp pack`. Keep libSQL and the Grok SDK outside the bundle, because they find their binaries on disk, and leave source maps out. Also verify in CI: the packed file installs in an empty folder and starts.
@@ -152,7 +152,7 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 
 - The window shows untrusted mail, so it has no preload script and no IPC.
 - Start the server with Electron's own binary and `ELECTRON_RUN_AS_NODE=1`. libSQL and both AI SDKs loaded that way in Electron 45 without a rebuild.
-- Keep the port the same between starts: browser storage belongs to an address, and chats are still stored there.
+- Keep the port the same between starts: browser storage belongs to an address.
 - An app opened from the macOS Finder does not get the shell's `PATH`, so it may not find `claude`.
 
 ## Smoke test

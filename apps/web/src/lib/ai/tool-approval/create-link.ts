@@ -1,10 +1,11 @@
-import { linkColumnName } from "#/lib/ontology/types.ts";
+import type { z } from "zod";
 
-import type { CreateLinkToolInput } from "./input-types.ts";
+import { createLinkSchema, linkColumnName } from "#/lib/ontology/types.ts";
+
 import type { CreateLinkApprovalDetails } from "./types.ts";
 
-export function createLinkApprovalDetailsFromInput(
-  input: CreateLinkToolInput,
+function createLinkApprovalDetailsFromInput(
+  input: z.output<typeof createLinkSchema>,
 ): CreateLinkApprovalDetails {
   return {
     kind: "create_link",
@@ -12,8 +13,17 @@ export function createLinkApprovalDetailsFromInput(
     target: input.target,
     linkName: input.linkName,
     columnName: linkColumnName(input.linkName),
-    required: input.required ?? false,
+    required: input.required,
   };
+}
+
+export function parseCreateLinkApprovalDetails(input: unknown): CreateLinkApprovalDetails | null {
+  const parsed = createLinkSchema.safeParse(input);
+  if (!parsed.success) {
+    return null;
+  }
+
+  return createLinkApprovalDetailsFromInput(parsed.data);
 }
 
 export function getCreateLinkApprovalTitle(details: CreateLinkApprovalDetails) {

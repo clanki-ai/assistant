@@ -45,15 +45,14 @@ sign-in, the Gmail integration and Sentry.
 
 Chat and `run_agent` automation steps need an AI provider. The rest of the app works without one.
 
-Grok runs on your own Grok plan, not on an API key:
+Choose one in the app, under Settings > Providers. It shows whether each provider works on the
+server, and signs you in from any browser:
 
-```bash
-pnpm ai:sign-in   # prints a link to sign in with your browser
-```
-
-Then set `AI_PROVIDER=grok` in `.env` and restart. The sign-in is kept in the data directory,
-separate from other apps, and lasts 90 days. `pnpm ai:status` shows it. `pnpm ai:sign-out` removes
-it from this machine; to revoke it, delete the key named Clanki in your Grok account.
+- **Claude** runs through [Claude Code](https://claude.com/claude-code), which must be installed on
+  the server and signed in. Clanki uses whatever account Claude Code is signed in to. Signing out in
+  Clanki signs out Claude Code too.
+- **Grok** runs on your own Grok plan. The sign-in is kept in `~/.clanki`, separate from other apps,
+  and lasts 90 days. To revoke it, delete the key named Clanki in your Grok account.
 
 Chat messages, and the rows and mail the assistant reads for you, are sent to the provider. The
 assistant gets only this app's tools: it cannot read files or run commands on your machine.

@@ -24,17 +24,20 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/integrations/api.ts", "web"],
   ["lib/integrations/client.ts", "web"],
   ["lib/api/ai-provider.ts", "web"],
+  ["lib/api/chats.ts", "web"],
   ["lib/api/client.ts", "web"],
+  ["lib/chats/activity.", "web"],
   ["lib/sentry/config.ts", "web"],
   ["lib/sentry/report-issue.ts", "web"],
   ["lib/auth-client.ts", "web"],
   ["lib/auth/", "web"],
 
-  ["lib/ai/tools/definitions.ts", "contracts"],
-  ["lib/ai/tools/schemas.ts", "contracts"],
   ["lib/api/schemas.ts", "contracts"],
   ["lib/auth-config.ts", "contracts"],
   ["lib/automations/types.ts", "contracts"],
+  ["lib/chats/images.", "contracts"],
+  ["lib/chats/turn-events.ts", "contracts"],
+  ["lib/chats/types.ts", "contracts"],
   ["lib/errors.ts", "contracts"],
   ["lib/integrations/gmail/scopes.ts", "contracts"],
   ["lib/integrations/types.ts", "contracts"],
@@ -48,15 +51,14 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/automations/", "engine"],
   ["jobs/", "engine"],
   ["lib/integrations/", "integrations"],
-  ["lib/ai/providers/", "providers"],
 
   ["config/", "server"],
-  ["lib/ai/index.ts", "server"],
-  ["lib/ai/tool-call-log.ts", "server"],
-  ["lib/ai/tools/", "server"],
+  ["lib/ai/tool-approval/", "web"],
+  ["lib/ai/", "server"],
   ["lib/api/", "server"],
   ["lib/auth", "server"],
   ["lib/error-page.", "server"],
+  ["lib/chats/", "server"],
   ["lib/integration-settings.ts", "server"],
   ["lib/request-guard.ts", "server"],
   ["lib/runtime.ts", "server"],
@@ -64,9 +66,15 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/sentry/", "server"],
   ["routes/api", "server"],
   ["server.", "server"],
+  ["test/api.ts", "server"],
 
   ["", "web"],
 ];
+
+/** Parts of a package that hold only schemas, so the browser may use them as well. */
+const sharedSchemas: Partial<Record<string, string>> = {
+  "@clanki/providers/status": "contracts",
+};
 
 const packages = ["home", "contracts", "db", "ontology", "engine", "integrations", "providers"];
 
@@ -132,7 +140,7 @@ const packageBoundaries = defineRule({
       const target = specifier.startsWith(".")
         ? join(context.filename, "..", specifier)
         : join(source, specifier.slice(2));
-      const to = packageName ?? destinationOf(target);
+      const to = sharedSchemas[specifier] ?? packageName ?? destinationOf(target);
       if (to === undefined) {
         if (packages.includes(from)) {
           context.report({

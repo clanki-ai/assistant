@@ -67,9 +67,18 @@ function run(args: string[], env: Record<string, string>) {
   const blank = Object.fromEntries(Object.keys(example).map((name) => [name, ""]));
   const child = spawn("pnpm", args, {
     cwd: repository,
+    // The sign-ins of the developer stay out of reach: Grok's is in `CLANKI_HOME`.
     // Out of reach of Ctrl+C, which would end only a part of the tree that `signal` needs.
     detached: true,
-    env: { ...process.env, ...blank, CLANKI_HOME: home, PORTLESS: "0", PORTLESS_URL: "", ...env },
+    env: {
+      ...process.env,
+      ...blank,
+      CLANKI_HOME: home,
+      CLAUDE_CONFIG_DIR: join(home, "claude"),
+      PORTLESS: "0",
+      PORTLESS_URL: "",
+      ...env,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   running.add(child);
@@ -207,6 +216,16 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
       listener.closeAllConnections();
       listener.close();
     }
+  });
+
+  await step("the chat and the settings open, and ask for an AI provider", async () => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("link", { name: "Providers" }).click();
+    const claude = page.getByRole("group", { name: "Claude" });
+    await claude.getByText(/^(Signed out|Not available)$/).waitFor();
+    await page.getByRole("group", { name: "Grok" }).getByText("Signed out").waitFor();
+    assert.equal((await api.post("/api/chats", { data: { text: "Hello" } })).status(), 503);
   });
 
   await step("unknown hosts, foreign origins and private files are refused", async () => {

@@ -1,3 +1,4 @@
+import { providerStatusSchema } from "@clanki/providers/status";
 import { z } from "zod";
 
 export const apiFailureSchema = z.object({
@@ -13,24 +14,29 @@ export function apiSuccessSchema<T extends z.ZodType>(dataSchema: T) {
   });
 }
 
-export const aiProviderInfoSchema = z.object({
-  /** The value of `AI_PROVIDER`. */
-  configured: z.string().nullable(),
-  /** Null when no provider is configured, or one that this version does not support. */
-  provider: z
-    .object({
-      displayName: z.string(),
-      models: z.object({ chat: z.string(), automation: z.string() }),
-      status: z.discriminatedUnion("state", [
-        z.object({
-          state: z.literal("signed-in"),
-          account: z.string().optional(),
-          expiresAt: z.coerce.date().optional(),
-        }),
-        z.object({ state: z.literal("signed-out"), message: z.string() }),
-      ]),
-    })
-    .nullable(),
+export const signInStepSchema = z.object({ url: z.string(), needsCode: z.boolean() });
+
+export const providerInfoSchema = z.object({
+  name: z.string(),
+  displayName: z.string(),
+  isChosen: z.boolean(),
+  /** Null for the provider's own default. */
+  models: z.object({ chat: z.string().nullable(), automation: z.string().nullable() }),
+  status: providerStatusSchema,
+  /** Whether signing out also signs out the vendor's own program. */
+  sharesSignIn: z.boolean(),
+  /** A sign-in that waits for the user. */
+  signIn: signInStepSchema.nullable(),
 });
 
-export type AiProviderInfo = z.infer<typeof aiProviderInfoSchema>;
+export const modelsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
+
+export const chooseProviderSchema = z.object({ provider: z.string() });
+export const chooseModelSchema = z.object({
+  purpose: z.enum(["chat", "automation"]),
+  model: z.string().min(1).nullable(),
+});
+export const signInCodeSchema = z.object({ code: z.string().trim().regex(/^\S+$/).max(2_000) });
+
+export type ProviderInfo = z.infer<typeof providerInfoSchema>;
+export type SignInStepInfo = z.infer<typeof signInStepSchema>;

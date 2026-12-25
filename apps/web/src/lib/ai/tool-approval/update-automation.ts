@@ -1,14 +1,28 @@
-import type { UpdateAutomationToolInput } from "./input-types.ts";
+import type { z } from "zod";
+
+import { updateAutomationToolSchema } from "#/lib/automations/types.ts";
+
 import type { UpdateAutomationApprovalDetails } from "./types.ts";
 
-export function updateAutomationApprovalDetailsFromInput(
-  input: UpdateAutomationToolInput,
+function updateAutomationApprovalDetailsFromInput(
+  input: z.output<typeof updateAutomationToolSchema>,
 ): UpdateAutomationApprovalDetails {
   return {
     kind: "update_automation",
     id: input.id,
     input,
   };
+}
+
+export function parseUpdateAutomationApprovalDetails(
+  input: unknown,
+): UpdateAutomationApprovalDetails | null {
+  const parsed = updateAutomationToolSchema.safeParse(input);
+  if (!parsed.success) {
+    return null;
+  }
+
+  return updateAutomationApprovalDetailsFromInput(parsed.data);
 }
 
 export function getUpdateAutomationApprovalTitle(details: UpdateAutomationApprovalDetails) {
