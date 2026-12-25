@@ -6,7 +6,7 @@ type CreateLinkApprovalDetailsProps = {
   details: CreateLinkApprovalDetails;
 };
 
-export default function CreateLinkApprovalDetailsView({ details }: CreateLinkApprovalDetailsProps) {
+export function CreateLinkApprovalDetailsView({ details }: CreateLinkApprovalDetailsProps) {
   return (
     <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-foreground">

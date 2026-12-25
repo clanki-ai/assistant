@@ -7,7 +7,7 @@ import {
   CollectionStatusPage,
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
-import Page from "#/components/Page.tsx";
+import { Page } from "#/components/Page.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";

@@ -1,14 +1,12 @@
 import type { CreateEntityApprovalDetails } from "#/lib/ai/tool-approval/index.ts";
 
-import ColumnList from "./ColumnList.tsx";
+import { ColumnList } from "./ColumnList.tsx";
 
 type CreateEntityApprovalDetailsProps = {
   details: CreateEntityApprovalDetails;
 };
 
-export default function CreateEntityApprovalDetailsView({
-  details,
-}: CreateEntityApprovalDetailsProps) {
+export function CreateEntityApprovalDetailsView({ details }: CreateEntityApprovalDetailsProps) {
   if (details.columns.length === 0) {
     return (
       <p className="m-0 text-sm text-muted-foreground">

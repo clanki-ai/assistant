@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 /** Shown after the upgrade that removed the old Gmail connection, until the user closes it. */
-export default function GmailNotice() {
+export function GmailNotice() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: isShown = false } = useQuery(gmailNoticeQueryOptions());

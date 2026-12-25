@@ -25,7 +25,7 @@ type PageProps = {
   children: React.ReactNode;
 };
 
-export default function Page({ backTo, children }: PageProps) {
+export function Page({ backTo, children }: PageProps) {
   return (
     <>
       <PageBar>

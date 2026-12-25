@@ -1,10 +1,10 @@
 import { Bot, Palette, PlugZap, UserRound } from "lucide-react";
 import { z } from "zod";
 
-import AccountSection from "#/components/settings/AccountSection.tsx";
-import AppearanceSection from "#/components/settings/AppearanceSection.tsx";
-import IntegrationsSection from "#/components/settings/IntegrationsSection.tsx";
-import ProvidersSection from "#/components/settings/ProvidersSection.tsx";
+import { AccountSection } from "#/components/settings/AccountSection.tsx";
+import { AppearanceSection } from "#/components/settings/AppearanceSection.tsx";
+import { IntegrationsSection } from "#/components/settings/IntegrationsSection.tsx";
+import { ProvidersSection } from "#/components/settings/ProvidersSection.tsx";
 
 /** The sections of the settings dialog. Each `id` is also its `?settings=` value in the address. */
 export const SETTINGS_SECTIONS = [

@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 
 const ACTIVITY_LABELS = { running: "Answering", waiting: "Waiting for your approval" };
 
-export default function ChatList({ onOpen }: { onOpen: () => void }) {
+export function ChatList({ onOpen }: { onOpen: () => void }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { data: chats, error } = useQuery(chatsQueryOptions);
   const [deleting, setDeleting] = useState<ChatSummary | null>(null);

@@ -39,7 +39,7 @@ async function respond(request: Request): Promise<Response> {
   }
 }
 
-export default {
+const server = {
   async fetch(request: Request): Promise<Response> {
     try {
       const config = getConfig();
@@ -61,3 +61,5 @@ export default {
     }
   },
 };
+
+export default server;

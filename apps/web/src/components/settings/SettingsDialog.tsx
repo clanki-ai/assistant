@@ -7,7 +7,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui
 
 const route = getRouteApi("/_authenticated");
 
-export default function SettingsDialog() {
+export function SettingsDialog() {
   const { settings } = route.useSearch();
   const navigate = useNavigate();
   // Keeps the section on screen while the dialog fades out.

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vite-plus/test";
 
-import MarkdownContent from "./MarkdownContent.tsx";
+import { MarkdownContent } from "./MarkdownContent.tsx";
 
 const render = (content: string) =>
   renderToStaticMarkup(createElement(MarkdownContent, { content, variant: "assistant" }));

@@ -102,7 +102,7 @@ function themeModeLabel(mode: ThemeMode) {
   return mode === "auto" ? "System" : mode === "dark" ? "Dark" : "Light";
 }
 
-export default function ThemeToggle({
+export function ThemeToggle({
   variant = "ghost",
 }: Pick<VariantProps<typeof buttonVariants>, "variant">) {
   const mode = useThemeMode();

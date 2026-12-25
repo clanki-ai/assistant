@@ -48,7 +48,7 @@ function MarkdownPre({ children }: { children?: ReactNode }) {
   );
 }
 
-export default function MarkdownContent({ content, variant }: MarkdownContentProps) {
+export function MarkdownContent({ content, variant }: MarkdownContentProps) {
   return (
     <div
       className={`chat-markdown ${variant === "user" ? "chat-markdown-user" : "chat-markdown-assistant"}`}

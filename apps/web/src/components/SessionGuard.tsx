@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import NeutralScreen from "#/components/NeutralScreen.tsx";
+import { NeutralScreen } from "#/components/NeutralScreen.tsx";
 import { fetchSession } from "#/lib/session-client.ts";
 
 /** Leaves the app when its session ends elsewhere, such as in another tab. */
-export default function SessionGuard({ children }: { children: React.ReactNode }) {
+export function SessionGuard({ children }: { children: React.ReactNode }) {
   const { data: session } = useQuery({
     queryKey: ["session"],
     queryFn: fetchSession,

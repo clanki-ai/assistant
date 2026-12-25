@@ -4,9 +4,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, ImagePlus, Square, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import MarkdownContent from "#/components/MarkdownContent.tsx";
+import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
-import ToolApprovalCard from "#/components/tool-approval/ToolApprovalCard.tsx";
+import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { chatPath, createChat, decideToolCall, sendMessage, stopChat } from "#/lib/api/chats.ts";
 import { ApiError } from "#/lib/api/client.ts";
 import { getAssistantActivity } from "#/lib/chats/activity.ts";
@@ -22,7 +22,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import ReasoningPanel from "./ReasoningPanel.tsx";
+import { ReasoningPanel } from "./ReasoningPanel.tsx";
 import { showChat, useChat } from "./use-chat.ts";
 
 const SCROLL_END_THRESHOLD = 80;
@@ -165,7 +165,7 @@ function ChatMessageRow({
 const NO_MESSAGES: ChatMessage[] = [];
 
 /** One chat, or the start of a new one without `chatId`. */
-export default function Chat({ chatId }: { chatId?: string }) {
+export function Chat({ chatId }: { chatId?: string }) {
   const [input, setInput] = useState("");
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);

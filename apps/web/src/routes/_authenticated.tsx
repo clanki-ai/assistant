@@ -1,11 +1,11 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
-import AppSidebar from "#/components/AppSidebar.tsx";
-import GmailNotice from "#/components/GmailNotice.tsx";
-import SessionGuard from "#/components/SessionGuard.tsx";
-import QueryProvider from "#/components/QueryProvider.tsx";
+import { AppSidebar } from "#/components/AppSidebar.tsx";
+import { GmailNotice } from "#/components/GmailNotice.tsx";
+import { SessionGuard } from "#/components/SessionGuard.tsx";
+import { QueryProvider } from "#/components/QueryProvider.tsx";
 import { settingsSearchSchema } from "#/components/settings/sections.ts";
-import SettingsDialog from "#/components/settings/SettingsDialog.tsx";
+import { SettingsDialog } from "#/components/settings/SettingsDialog.tsx";
 import { useThemeMode } from "#/components/ThemeToggle.tsx";
 import { fetchSession } from "#/lib/session-client.ts";
 import { isSidebarOpen } from "#/lib/sidebar-state.ts";

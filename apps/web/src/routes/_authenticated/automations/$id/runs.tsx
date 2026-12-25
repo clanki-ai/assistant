@@ -6,7 +6,7 @@ import {
   CollectionStatusPage,
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
-import Page from "#/components/Page.tsx";
+import { Page } from "#/components/Page.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
