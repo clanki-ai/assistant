@@ -36,7 +36,6 @@ export default defineConfig({
       "eslint/require-unicode-regexp": "off",
       "typescript/no-deprecated": "off",
       "typescript/prefer-readonly-parameter-types": "off",
-      "typescript/strict-boolean-expressions": "off",
       "oxc/no-map-spread": "off",
       "unicorn/prefer-number-coercion": "off",
       "unicorn/prefer-top-level-await": "off",
@@ -149,6 +148,10 @@ export default defineConfig({
       "typescript/prefer-regexp-exec": "error",
       "typescript/prefer-return-this-type": "error",
       "typescript/prefer-string-starts-ends-with": "error",
+      "typescript/strict-boolean-expressions": [
+        "error",
+        { allowNullableBoolean: true, allowNullableString: true },
+      ],
       "typescript/switch-exhaustiveness-check": [
         "error",
         { considerDefaultExhaustiveForUnions: true },

@@ -66,7 +66,7 @@ export function selectModel(models: SDKModel[], requested?: string): ModelSelect
   const variant = model.variants?.find(({ isDefault }) => isDefault);
   return {
     id: model.id,
-    ...(variant?.params.length ? { params: variant.params } : {}),
+    ...(variant && variant.params.length > 0 ? { params: variant.params } : {}),
     ...(variant?.isMaxMode ? { maxMode: true } : {}),
   };
 }
@@ -172,7 +172,11 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     if (!credentials) {
       throw new AiError("sign-in-required", "Grok is not signed in on the server.");
     }
-    if (credentials.apiKeyExpiresAtMs && credentials.apiKeyExpiresAtMs <= Date.now()) {
+    if (
+      credentials.apiKeyExpiresAtMs !== undefined &&
+      credentials.apiKeyExpiresAtMs !== 0 &&
+      credentials.apiKeyExpiresAtMs <= Date.now()
+    ) {
       throw new AiError("sign-in-required", "The Grok sign-in expired.");
     }
     return credentials.apiKey;
@@ -226,7 +230,9 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
           {
             signal: turn.signal,
             ...(input.schema ? { outputSchema: toJsonObject(input.schema) } : {}),
-            ...(input.maxSteps ? { limits: { maxSteps: input.maxSteps } } : {}),
+            ...(input.maxSteps !== undefined && input.maxSteps !== 0
+              ? { limits: { maxSteps: input.maxSteps } }
+              : {}),
             onDelta: ({ update }) => {
               guard.checkUpdate(update);
               if (turn.signal.aborted) {
@@ -285,7 +291,9 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       return {
         state: "ready",
         ...(status.email ? { account: status.email } : {}),
-        ...(status.apiKeyExpiresAtMs ? { expiresAt: new Date(status.apiKeyExpiresAtMs) } : {}),
+        ...(status.apiKeyExpiresAtMs !== undefined && status.apiKeyExpiresAtMs !== 0
+          ? { expiresAt: new Date(status.apiKeyExpiresAtMs) }
+          : {}),
       };
     },
 

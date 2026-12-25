@@ -23,9 +23,8 @@ function propertySchemaFromJsonSchema(property: unknown): z.ZodTypeAny {
     case "null":
       return z.null();
     case "array": {
-      const itemSchema = property.items
-        ? propertySchemaFromJsonSchema(property.items)
-        : z.unknown();
+      const hasItems = Boolean(property.items);
+      const itemSchema = hasItems ? propertySchemaFromJsonSchema(property.items) : z.unknown();
       return z.array(itemSchema);
     }
     case "object":

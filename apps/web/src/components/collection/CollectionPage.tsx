@@ -42,6 +42,7 @@ export function CollectionStatusPage({
   header?: ReactNode;
   className?: string;
 }) {
+  const hasHeader = Boolean(header);
   const content = (
     <>
       {header}
@@ -51,7 +52,7 @@ export function CollectionStatusPage({
 
   return (
     <Page backTo={backTo}>
-      {header ? <div className={cn(className ?? "space-y-5")}>{content}</div> : content}
+      {hasHeader ? <div className={cn(className ?? "space-y-5")}>{content}</div> : content}
     </Page>
   );
 }

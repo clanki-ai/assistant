@@ -68,7 +68,10 @@ function canOpenLink(input: InputEvent): boolean {
     case "keyDown":
     case "rawKeyDown":
       return (
-        "key" in input && input.key === "Enter" && "isAutoRepeat" in input && !input.isAutoRepeat
+        "key" in input &&
+        input.key === "Enter" &&
+        "isAutoRepeat" in input &&
+        input.isAutoRepeat === false
       );
     default:
       return input.type === "gestureTap";

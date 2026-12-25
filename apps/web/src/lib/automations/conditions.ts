@@ -27,6 +27,7 @@ export function evaluateStepCondition(
   }
 
   const value = getPathValue(context, condition.path);
+  const isTruthy = Boolean(value);
 
   switch (condition.op) {
     case "eq":
@@ -34,9 +35,9 @@ export function evaluateStepCondition(
     case "neq":
       return value !== condition.value;
     case "truthy":
-      return Boolean(value);
+      return isTruthy;
     case "falsy":
-      return !value;
+      return !isTruthy;
     default:
       return true;
   }

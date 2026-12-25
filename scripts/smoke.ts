@@ -117,7 +117,7 @@ async function stop(child: ChildProcess) {
  */
 async function checkPortWhileStopping(child: ChildProcess, origin: string) {
   const pid = getProcessTree(child).at(-1);
-  assert.ok(pid);
+  assert.ok(pid !== undefined);
   const { hostname, port } = new URL(origin);
   const unfinished = connect(Number(port), hostname).on("error", () => undefined);
   unfinished.write(
