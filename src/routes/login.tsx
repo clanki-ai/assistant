@@ -1,11 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import DevSignInButton from "#/components/DevSignInButton.tsx";
+import EmailPasswordForm from "#/components/EmailPasswordForm.tsx";
 import GoogleSignInButton from "#/components/GoogleSignInButton.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
-import { isAllowedPostLoginRedirect } from "#/lib/auth-config.ts";
-import { getDevSignInAvailability, resolveLoginGuard } from "#/lib/auth.functions.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { isSafeRelativePath } from "#/lib/auth-config.ts";
+import { getSignInOptions, resolveLoginGuard } from "#/lib/auth.functions.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 type LoginSearch = {
@@ -16,8 +15,7 @@ export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => {
     const redirectParam = typeof search.redirect === "string" ? search.redirect : undefined;
     return {
-      redirect:
-        redirectParam && isAllowedPostLoginRedirect(redirectParam) ? redirectParam : undefined,
+      redirect: redirectParam && isSafeRelativePath(redirectParam) ? redirectParam : undefined,
     };
   },
   beforeLoad: async ({ search }) => {
@@ -31,19 +29,13 @@ export const Route = createFileRoute("/login")({
       throw redirect({ to: guard.to });
     }
   },
-  loader: async () => {
-    if (!import.meta.env.DEV) {
-      return { available: false, hint: undefined };
-    }
-
-    return getDevSignInAvailability();
-  },
+  loader: () => getSignInOptions(),
   component: LoginPage,
 });
 
 function LoginPage() {
   const { redirect: redirectTo } = Route.useSearch();
-  const { available: devSignInAvailable, hint: devSignInHint } = Route.useLoaderData();
+  const { canCreateAccount, google } = Route.useLoaderData();
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -55,21 +47,21 @@ function LoginPage() {
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
             <p className="m-0 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Sign in
+              {canCreateAccount ? "Get started" : "Sign in"}
             </p>
             <CardTitle className="font-heading text-2xl">ontology</CardTitle>
             <CardDescription>
-              Continue with Google to access chat and your entity explorer.
+              {canCreateAccount
+                ? "Create the account for this app. It will be the only one."
+                : "Sign in to access chat and your entity explorer."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <GoogleSignInButton redirectTo={redirectTo} />
-            {devSignInAvailable ? <DevSignInButton redirectTo={redirectTo} /> : null}
-            {devSignInHint ? (
-              <Alert>
-                <AlertDescription>{devSignInHint}</AlertDescription>
-              </Alert>
-            ) : null}
+            <EmailPasswordForm
+              mode={canCreateAccount ? "create-account" : "sign-in"}
+              redirectTo={redirectTo}
+            />
+            {google ? <GoogleSignInButton redirectTo={redirectTo} /> : null}
           </CardContent>
         </Card>
       </main>

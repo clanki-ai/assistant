@@ -1,31 +1,16 @@
 import { and, eq } from "drizzle-orm";
-import { env } from "cloudflare:workers";
 
+import { getConfig } from "#/config/index.ts";
 import { account } from "#/db/auth-schema.ts";
 import { getDb } from "#/db/index.ts";
 
 import { AppError } from "#/lib/errors.ts";
+import { parseUnknownOrNull } from "#/lib/zod/json.ts";
+import { googleTokenErrorSchema, googleTokenResponseSchema } from "./schemas.ts";
 import { accountHasGmailScope } from "./scopes.ts";
 import { integrationErrorFromGoogleTokenRefresh } from "./token-refresh.ts";
 
-type GoogleAuthBindings = {
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-};
-
 type GoogleAccountRow = typeof account.$inferSelect;
-
-function readEnvVar(name: string): string | undefined {
-  return process.env[name];
-}
-
-function readGoogleOAuthConfig() {
-  const bindings = env as typeof env & GoogleAuthBindings;
-  return {
-    clientId: readEnvVar("GOOGLE_CLIENT_ID") ?? bindings.GOOGLE_CLIENT_ID,
-    clientSecret: readEnvVar("GOOGLE_CLIENT_SECRET") ?? bindings.GOOGLE_CLIENT_SECRET ?? "",
-  };
-}
 
 export async function getUserGoogleAccount(userId: string): Promise<GoogleAccountRow | null> {
   const db = getDb();
@@ -48,8 +33,8 @@ export async function getConnectedGoogleAccount(userId: string): Promise<GoogleA
 }
 
 async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promise<string> {
-  const { clientId, clientSecret } = readGoogleOAuthConfig();
-  if (clientSecret === "") {
+  const { google } = getConfig();
+  if (!google) {
     throw new AppError("Google OAuth is not configured on the server", "gmail_not_configured", 500);
   }
 
@@ -65,26 +50,23 @@ async function refreshGoogleAccessToken(googleAccount: GoogleAccountRow): Promis
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
+      client_id: google.clientId,
+      client_secret: google.clientSecret,
       refresh_token: googleAccount.refreshToken,
       grant_type: "refresh_token",
     }),
   });
 
   if (!response.ok) {
-    let payload = {};
-    try {
-      payload = await response.json();
-    } catch {
-      // Google may return a non-JSON error body.
-    }
-
-    throw integrationErrorFromGoogleTokenRefresh(response.status, payload);
+    // Google may return a non-JSON error body.
+    const body: unknown = await response.json().catch(() => null);
+    const payload = parseUnknownOrNull(googleTokenErrorSchema, body);
+    throw integrationErrorFromGoogleTokenRefresh(response.status, payload ?? undefined);
   }
 
-  const payload: { access_token?: string; expires_in?: number } = await response.json();
-  if (!payload.access_token) {
+  const body: unknown = await response.json().catch(() => null);
+  const payload = parseUnknownOrNull(googleTokenResponseSchema, body);
+  if (!payload) {
     throw new AppError(
       "Google token refresh returned no access token",
       "gmail_token_refresh_failed",

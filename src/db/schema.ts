@@ -1,5 +1,7 @@
 export * from "./auth-schema.ts";
+export * from "#/jobs/schema.ts";
 
+import { sql } from "drizzle-orm";
 import { int, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { user } from "./auth-schema.ts";
@@ -62,18 +64,26 @@ export const integrations = sqliteTable(
   ],
 );
 
-export const integrationSyncRuns = sqliteTable("integration_sync_runs", {
-  id: int().primaryKey({ autoIncrement: true }),
-  integrationId: int("integration_id")
-    .notNull()
-    .references(() => integrations.id, { onDelete: "cascade" }),
-  status: text().notNull(),
-  startedAt: int("started_at", { mode: "timestamp" }).notNull(),
-  finishedAt: int("finished_at", { mode: "timestamp" }),
-  stats: text().notNull(),
-  cursorBefore: text("cursor_before"),
-  cursorAfter: text("cursor_after"),
-});
+export const integrationSyncRuns = sqliteTable(
+  "integration_sync_runs",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    integrationId: int("integration_id")
+      .notNull()
+      .references(() => integrations.id, { onDelete: "cascade" }),
+    status: text().notNull(),
+    startedAt: int("started_at", { mode: "timestamp" }).notNull(),
+    finishedAt: int("finished_at", { mode: "timestamp" }),
+    stats: text().notNull(),
+    cursorBefore: text("cursor_before"),
+    cursorAfter: text("cursor_after"),
+  },
+  (table) => [
+    uniqueIndex("integration_sync_runs_one_running")
+      .on(table.integrationId)
+      .where(sql`${table.status} = 'running'`),
+  ],
+);
 
 export const integrationExternalIds = sqliteTable(
   "integration_external_ids",

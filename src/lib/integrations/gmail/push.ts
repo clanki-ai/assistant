@@ -1,28 +1,14 @@
-import { env } from "cloudflare:workers";
-
-type GmailSecretBindings = {
-  GMAIL_PUSH_VERIFICATION_TOKEN?: string;
-};
-
-export function readGmailPushConfig() {
-  const secrets = env as typeof env & GmailSecretBindings;
-  return {
-    pubsubTopic: env.GMAIL_PUBSUB_TOPIC.trim(),
-    verificationToken:
-      secrets.GMAIL_PUSH_VERIFICATION_TOKEN?.trim() ??
-      process.env.GMAIL_PUSH_VERIFICATION_TOKEN?.trim() ??
-      "",
-  };
-}
+import { getConfig } from "#/config/index.ts";
 
 export function isGmailPushConfigured(): boolean {
-  return readGmailPushConfig().pubsubTopic.length > 0;
+  const { pubsubTopic, verificationToken } = getConfig().gmailPush;
+  return pubsubTopic !== undefined && verificationToken !== undefined;
 }
 
 export function verifyGmailPushToken(request: Request): boolean {
-  const { verificationToken } = readGmailPushConfig();
+  const { verificationToken } = getConfig().gmailPush;
   if (!verificationToken) {
-    return true;
+    return false;
   }
 
   const url = new URL(request.url);

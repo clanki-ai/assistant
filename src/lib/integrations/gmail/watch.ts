@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import { getConfig } from "#/config/index.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { getDb } from "#/db/index.ts";
@@ -7,7 +8,7 @@ import { integrations } from "#/db/schema.ts";
 
 import { getGmailProfile, stopGmailMailboxWatch, watchGmailMailbox } from "./api.ts";
 import { getGoogleAccessToken } from "./credentials.ts";
-import { isGmailPushConfigured, readGmailPushConfig } from "./push.ts";
+import { isGmailPushConfigured } from "./push.ts";
 
 function parseWatchExpiration(expiration: string): Date {
   const millis = Number.parseInt(expiration, 10);
@@ -33,14 +34,14 @@ async function persistWatchState(
 }
 
 export async function setupGmailWatch(integrationId: number, userId: string): Promise<void> {
-  if (!isGmailPushConfigured()) {
+  const { pubsubTopic } = getConfig().gmailPush;
+  if (!pubsubTopic || !isGmailPushConfigured()) {
     console.warn("Gmail push is not configured; skipping watch setup");
     return;
   }
 
   const accessToken = await getGoogleAccessToken(userId);
   const profile = await getGmailProfile(accessToken);
-  const { pubsubTopic } = readGmailPushConfig();
   const watch = await watchGmailMailbox(accessToken, pubsubTopic);
 
   await persistWatchState(

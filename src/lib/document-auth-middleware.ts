@@ -1,6 +1,6 @@
 import { createMiddleware } from "@tanstack/react-start";
 
-import { isAllowedPostLoginRedirect } from "#/lib/auth-config.ts";
+import { isSafeRelativePath, resolvePostLoginPath } from "#/lib/auth-config.ts";
 import { appendSessionCookieClear, resolveEdgeSession } from "#/lib/auth-edge.ts";
 import { readRequestCookie } from "#/lib/cookies.ts";
 import { isDocumentNavigation, isLoginPath, isProtectedAppPath } from "#/lib/document-request.ts";
@@ -8,7 +8,7 @@ import { parseThemeHint, THEME_HINT_COOKIE } from "#/lib/ui-hints.ts";
 
 function buildLoginRedirect(request: Request, returnPath: string): Response {
   const loginUrl = new URL("/login", request.url);
-  if (isAllowedPostLoginRedirect(returnPath)) {
+  if (isSafeRelativePath(returnPath)) {
     loginUrl.searchParams.set("redirect", returnPath);
   }
 
@@ -16,14 +16,8 @@ function buildLoginRedirect(request: Request, returnPath: string): Response {
 }
 
 function buildSignedInRedirect(request: Request, redirectParam: string | null): Response {
-  const destination =
-    redirectParam && isAllowedPostLoginRedirect(redirectParam) ? redirectParam : "/";
-
-  if (destination.startsWith("/")) {
-    return Response.redirect(new URL(destination, request.url).toString(), 302);
-  }
-
-  return Response.redirect(destination, 302);
+  const destination = resolvePostLoginPath(redirectParam ?? undefined);
+  return Response.redirect(new URL(destination, request.url).toString(), 302);
 }
 
 export const documentAuthRequestMiddleware = createMiddleware().server(
@@ -47,7 +41,7 @@ export const documentAuthRequestMiddleware = createMiddleware().server(
     if (isLoginPath(pathname)) {
       const redirectParam = requestUrl.searchParams.get("redirect");
 
-      if (redirectParam && !isAllowedPostLoginRedirect(redirectParam)) {
+      if (redirectParam && !isSafeRelativePath(redirectParam)) {
         return Response.redirect(new URL("/login", request.url).toString(), 302);
       }
 

@@ -1,0 +1,127 @@
+import { resolve } from "node:path";
+
+import { z } from "zod";
+
+import { loadOrCreateSecret } from "./secret.ts";
+
+/** Unset and blank variables mean the same thing, so `FOO=` in `.env` is harmless. */
+const optionalText = z
+  .string()
+  .trim()
+  .transform((value) => (value === "" ? undefined : value))
+  .optional();
+
+const httpUrl = z.url({ protocol: /^https?$/ });
+
+function splitList(value: string | undefined): string[] {
+  return (value ?? "").split(",").flatMap((entry) => entry.trim() || []);
+}
+
+const envSchema = z.object({
+  HOST: optionalText.pipe(z.string().default("127.0.0.1")),
+  PORT: optionalText
+    .transform((value) => (value === undefined ? 3000 : Number(value)))
+    .pipe(z.number().int().min(1).max(65_535)),
+  DATA_DIR: optionalText.pipe(z.string().default(".data")),
+  TRUSTED_ORIGINS: optionalText.transform(splitList).pipe(z.array(httpUrl)),
+  TRUST_PROXY: optionalText
+    .transform((value) => (value === "loopback" ? value : splitList(value)))
+    .pipe(z.union([z.literal("loopback"), z.array(z.union([z.ipv4(), z.ipv6()]))])),
+  BETTER_AUTH_URL: optionalText.pipe(httpUrl.optional()),
+  BETTER_AUTH_SECRET: optionalText,
+  GOOGLE_CLIENT_ID: optionalText,
+  GOOGLE_CLIENT_SECRET: optionalText,
+  GMAIL_PUBSUB_TOPIC: optionalText,
+  GMAIL_PUSH_VERIFICATION_TOKEN: optionalText,
+  AI_PROVIDER: optionalText,
+  AI_CHAT_MODEL: optionalText,
+  AI_AUTOMATION_MODEL: optionalText,
+  SENTRY_DSN: optionalText,
+  SENTRY_RELEASE: optionalText,
+});
+
+export type AppConfig = {
+  host: string;
+  port: number;
+  /** Proxies whose `X-Forwarded-*` headers are believed: those on this machine, or by address. */
+  trustProxy: "loopback" | string[];
+  dataDir: string;
+  databaseFile: string;
+  auth: {
+    baseUrl: string;
+    /** Origins under which this server may be reached. Requests for or from others are refused. */
+    trustedOrigins: string[];
+    /** Taken from the environment; `resolveAuthSecret` falls back to a generated one. */
+    secret: string | undefined;
+  };
+  /** Null unless both the client id and the secret are set. */
+  google: { clientId: string; clientSecret: string } | null;
+  gmailPush: { pubsubTopic: string | undefined; verificationToken: string | undefined };
+  ai: {
+    provider: string | undefined;
+    chatModel: string | undefined;
+    automationModel: string | undefined;
+  };
+  sentry: { dsn: string | undefined; release: string | undefined };
+};
+
+export function parseConfig(env: Record<string, string | undefined>): AppConfig {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid configuration. ${details}`);
+  }
+
+  const values = parsed.data;
+  const dataDir = resolve(values.DATA_DIR);
+  const localOrigin = `http://localhost:${values.PORT}`;
+  const baseUrl = values.BETTER_AUTH_URL ?? localOrigin;
+
+  return {
+    host: values.HOST,
+    port: values.PORT,
+    trustProxy: values.TRUST_PROXY,
+    dataDir,
+    databaseFile: resolve(dataDir, "ontology.db"),
+    auth: {
+      baseUrl,
+      trustedOrigins: [
+        ...new Set([
+          new URL(baseUrl).origin,
+          localOrigin,
+          `http://127.0.0.1:${values.PORT}`,
+          ...values.TRUSTED_ORIGINS.map((origin) => new URL(origin).origin),
+        ]),
+      ],
+      secret: values.BETTER_AUTH_SECRET,
+    },
+    google:
+      values.GOOGLE_CLIENT_ID && values.GOOGLE_CLIENT_SECRET
+        ? { clientId: values.GOOGLE_CLIENT_ID, clientSecret: values.GOOGLE_CLIENT_SECRET }
+        : null,
+    gmailPush: {
+      pubsubTopic: values.GMAIL_PUBSUB_TOPIC,
+      verificationToken: values.GMAIL_PUSH_VERIFICATION_TOKEN,
+    },
+    ai: {
+      provider: values.AI_PROVIDER,
+      chatModel: values.AI_CHAT_MODEL,
+      automationModel: values.AI_AUTOMATION_MODEL,
+    },
+    sentry: { dsn: values.SENTRY_DSN, release: values.SENTRY_RELEASE },
+  };
+}
+
+let cached: AppConfig | undefined;
+
+/** Reads `process.env` once. Entry points load `.env` before anything calls this. */
+export function getConfig(): AppConfig {
+  cached ??= parseConfig(process.env);
+  return cached;
+}
+
+export function resolveAuthSecret(config: AppConfig): string {
+  return config.auth.secret ?? loadOrCreateSecret(resolve(config.dataDir, "auth-secret"));
+}

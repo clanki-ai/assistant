@@ -1,15 +1,36 @@
-import { drizzle } from "drizzle-orm/d1";
-import { env } from "cloudflare:workers";
+import { openDatabase, type Database, type OpenDatabaseOptions } from "./client.ts";
 
-import { isLocalD1BindingMeta } from "./local-binding.ts";
-import * as authSchema from "./auth-schema.ts";
-import * as schema from "./schema.ts";
+export type { Database } from "./client.ts";
 
-export function getDb() {
-  return drizzle(env.primary, { schema: { ...schema, ...authSchema } });
+/**
+ * The connection lives on `globalThis` because the dev server re-evaluates
+ * modules on every change, while the database should stay open.
+ */
+const holder = globalThis as typeof globalThis & { ontologyDatabase?: Promise<Database> };
+let current: Database | undefined;
+
+/** Opens the database once per process. Must finish before `getDb()` is used. */
+export async function initDatabase(options: OpenDatabaseOptions): Promise<Database> {
+  holder.ontologyDatabase ??= openDatabase(options);
+
+  try {
+    current = await holder.ontologyDatabase;
+    return current;
+  } catch (error) {
+    holder.ontologyDatabase = undefined;
+    throw error;
+  }
 }
 
-/** True when `getDb()` reads from the local D1 simulation, not a remote proxy. */
-export function isLocalD1Binding() {
-  return isLocalD1BindingMeta(env.primary);
+export function getDb(): Database {
+  if (!current) {
+    throw new Error("The database is not open yet. Call initDatabase() first.");
+  }
+  return current;
+}
+
+export function closeDatabase(): void {
+  current?.$client.close();
+  current = undefined;
+  holder.ontologyDatabase = undefined;
 }

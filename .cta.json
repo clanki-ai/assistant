@@ -9,7 +9,7 @@
   "intent": true,
   "addOnOptions": {
     "drizzle": {
-      "database": "d1"
+      "database": "sqlite"
     }
   },
   "includeExamples": false,
@@ -17,5 +17,5 @@
   "routerOnly": false,
   "version": 1,
   "framework": "react",
-  "chosenAddOns": ["drizzle", "cloudflare"]
+  "chosenAddOns": ["drizzle"]
 }

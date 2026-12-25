@@ -50,7 +50,7 @@ describe("isSyncAlreadyRunningError", () => {
     expect(
       isSyncAlreadyRunningError(
         new Error(
-          "D1_ERROR: UNIQUE constraint failed: integration_sync_runs.integration_id: integration_sync_runs_one_running",
+          "UNIQUE constraint failed: integration_sync_runs.integration_id: integration_sync_runs_one_running",
         ),
       ),
     ).toBe(true);
@@ -62,9 +62,9 @@ describe("isSyncAlreadyRunningError", () => {
     ).toBe(true);
   });
 
-  it("detects drizzle-wrapped D1 unique constraint failures", () => {
+  it("detects drizzle-wrapped libSQL unique constraint failures", () => {
     const constraintError = new Error(
-      "D1_ERROR: UNIQUE constraint failed: integration_sync_runs.integration_id: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_UNIQUE)",
+      "SQLITE_CONSTRAINT_UNIQUE: UNIQUE constraint failed: integration_sync_runs.integration_id",
     );
     const drizzleError = new Error(
       'Failed query: insert into "integration_sync_runs" ("id", "integration_id", "status") values (null, ?, ?, null)',

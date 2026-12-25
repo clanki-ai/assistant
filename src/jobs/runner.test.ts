@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import type { Database } from "#/db/index.ts";
+import { openTestDatabase } from "#/test/database.ts";
+
+import {
+  createJobRunner,
+  enqueueJob,
+  handleJob,
+  NonRetryableJobError,
+  type JobContext,
+  type JobRunner,
+  type JobType,
+  type Schedule,
+} from "./index.ts";
+import { jobs } from "./schema.ts";
+
+const greet: JobType<{ name: string }> = {
+  name: "greet",
+  payload: z.object({ name: z.string() }),
+};
+
+let database: Awaited<ReturnType<typeof openTestDatabase>>;
+let db: Database;
+let runner: JobRunner | undefined;
+
+beforeEach(async () => {
+  database = await openTestDatabase();
+  db = database.db;
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(async () => {
+  await runner?.stop(0);
+  runner = undefined;
+  database.dispose();
+  vi.restoreAllMocks();
+});
+
+type Handler = (payload: { name: string }, context: JobContext) => Promise<void>;
+
+async function startRunner(
+  run: Handler,
+  options: { onFailed?: () => Promise<void>; schedules?: Schedule[]; leaseMs?: number } = {},
+) {
+  runner = createJobRunner({
+    db,
+    handlers: [handleJob(greet, { run, onFailed: options.onFailed })],
+    schedules: options.schedules,
+    onError: () => {},
+    maxAttempts: 3,
+    pollIntervalMs: 5,
+    retryDelayMs: 10,
+    leaseMs: options.leaseMs ?? 300,
+  });
+  await runner.start();
+}
+
+const storedJobs = () => db.select().from(jobs);
+const waitForNoJobs = () => vi.waitFor(async () => expect(await storedJobs()).toEqual([]));
+
+describe("job runner", () => {
+  it("retries a failing job, waiting longer each time", async () => {
+    const startedAt: number[] = [];
+    await enqueueJob(db, greet, { name: "Ada" });
+    await startRunner(async () => {
+      startedAt.push(Date.now());
+      if (startedAt.length < 3) {
+        throw new Error("not yet");
+      }
+    });
+
+    await waitForNoJobs();
+    expect(startedAt).toHaveLength(3);
+    expect(startedAt[1] - startedAt[0]).toBeGreaterThanOrEqual(10);
+    expect(startedAt[2] - startedAt[1]).toBeGreaterThanOrEqual(20);
+  });
+
+  it("records a job that keeps failing and reports it once", async () => {
+    const run = vi.fn<Handler>().mockRejectedValue(new Error("broken"));
+    const onFailed = vi.fn<() => Promise<void>>(async () => {});
+    await enqueueJob(db, greet, { name: "Ada" });
+    await startRunner(run, { onFailed });
+
+    await vi.waitFor(async () =>
+      expect(await storedJobs()).toMatchObject([
+        { status: "failed", attempts: 3, lastError: "broken", lockedBy: null },
+      ]),
+    );
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(onFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry when a handler says it is pointless", async () => {
+    const run = vi.fn<Handler>().mockRejectedValue(new NonRetryableJobError("no key"));
+    await enqueueJob(db, greet, { name: "Ada" });
+    await startRunner(run);
+
+    await vi.waitFor(async () =>
+      expect(await storedJobs()).toMatchObject([{ status: "failed", lastError: "no key" }]),
+    );
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives every checkpoint its own set of attempts", async () => {
+    let calls = 0;
+    await enqueueJob(db, greet, { name: "Ada" });
+    await startRunner(async (_payload, { checkpoint }) => {
+      calls += 1;
+      if (calls === 3) {
+        await checkpoint();
+      }
+      if (calls < 5) {
+        throw new Error("not yet");
+      }
+    });
+
+    await waitForNoJobs();
+    expect(calls).toBe(5);
+  });
+
+  it("takes over a job from a dead process only after its lease ends", async () => {
+    const lockedUntil = new Date(Date.now() + 100);
+    let startedAt = 0;
+    await enqueueJob(db, greet, { name: "Ada" });
+    await db.update(jobs).set({ lockedBy: "dead", lockedUntil, attempts: 1 });
+    await startRunner(async () => {
+      startedAt = Date.now();
+    });
+
+    await waitForNoJobs();
+    expect(startedAt).toBeGreaterThanOrEqual(lockedUntil.getTime());
+  });
+
+  it("gives up on a job that killed the process at every attempt", async () => {
+    const run = vi.fn<Handler>();
+    const onFailed = vi.fn<() => Promise<void>>(async () => {});
+    await enqueueJob(db, greet, { name: "Ada" });
+    await db.update(jobs).set({ lockedBy: "dead", lockedUntil: new Date(0), attempts: 3 });
+    await startRunner(run, { onFailed });
+
+    await vi.waitFor(async () => expect(await storedJobs()).toMatchObject([{ status: "failed" }]));
+    expect(run).not.toHaveBeenCalled();
+    expect(onFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not start a job twice while it outlasts its lease", async () => {
+    const run = vi.fn<Handler>(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    await enqueueJob(db, greet, { name: "Ada" });
+    await startRunner(run, { leaseMs: 60 });
+    const second = createJobRunner({
+      db,
+      handlers: [handleJob(greet, { run })],
+      pollIntervalMs: 5,
+      leaseMs: 60,
+    });
+    await second.start();
+
+    await waitForNoJobs();
+    await second.stop(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands an interrupted job back at shutdown without using up an attempt", async () => {
+    let started = false;
+    await enqueueJob(db, greet, { name: "Ada" });
+    await startRunner(async (_payload, { signal }) => {
+      started = true;
+      await new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("interrupted")));
+      });
+    });
+    await vi.waitFor(() => expect(started).toBe(true));
+
+    await runner?.stop(0);
+
+    expect(await storedJobs()).toMatchObject([
+      { status: "pending", attempts: 0, lockedBy: null, lockedUntil: null },
+    ]);
+  });
+
+  it("catches up on a schedule missed while the server was down, once", async () => {
+    const hourMs = 60 * 60 * 1000;
+    const run = vi.fn<() => Promise<void>>(async () => {});
+    const schedule: Schedule = {
+      name: "hourly",
+      next: (after) => new Date(after.getTime() + hourMs),
+      run,
+    };
+
+    await startRunner(async () => {}, { schedules: [schedule] });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(run).not.toHaveBeenCalled();
+    await runner?.stop(0);
+
+    await db.update(jobs).set({ runAt: new Date(Date.now() - 5 * hourMs) });
+    await startRunner(async () => {}, { schedules: [schedule] });
+
+    await vi.waitFor(async () => {
+      const [job] = await storedJobs();
+      expect(job.runAt.getTime()).toBeGreaterThan(Date.now());
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});

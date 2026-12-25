@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationExternalIds } from "#/db/schema.ts";
-import { scheduleOntologyEventDispatch } from "#/lib/automations/events.ts";
+import { publishOntologyEvent } from "#/lib/automations/events.ts";
 import { mergeRowWriteContext, withRowWriteContextAsync } from "#/lib/automations/write-context.ts";
 
 import { quoteIdentifier } from "./ddl.ts";
@@ -183,25 +183,12 @@ async function insertRowRecords(entityName: string, rows: RowRecord[]): Promise<
 async function insertDefaultRowRecords(entityName: string, count: number): Promise<RowRecord[]> {
   const db = getDb();
   const insertStatements = Array.from({ length: count }, () =>
-    db.run(sql.raw(`INSERT INTO ${quoteIdentifier(entityName)} DEFAULT VALUES`)),
+    db.all<RowRecord>(
+      sql.raw(`INSERT INTO ${quoteIdentifier(entityName)} DEFAULT VALUES RETURNING *`),
+    ),
   );
   const [first, ...rest] = insertStatements;
-  const results = await db.batch([first, ...rest]);
-
-  const rowIds = results.map((result) => {
-    const meta = (result as { meta?: { last_row_id?: number } }).meta;
-    if (!meta?.last_row_id) {
-      throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
-    }
-    return meta.last_row_id;
-  });
-
-  const inserted = await db.all<RowRecord>(
-    sql`SELECT * FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} IN (${sql.join(
-      rowIds.map((rowId) => sql`${rowId}`),
-      sql`, `,
-    )}) ORDER BY ${sql.raw(quoteIdentifier("id"))} ASC`,
-  );
+  const inserted = (await db.batch([first, ...rest])).flat();
 
   if (inserted.length !== count) {
     throw new AppError("Row was inserted but could not be loaded", "internal_error", 500);
@@ -314,7 +301,7 @@ export async function insertRows(
   const inserted = await insertRowRecords(entityName, normalized);
 
   for (const row of inserted) {
-    scheduleOntologyEventDispatch("row.created", entityName, row);
+    await publishOntologyEvent("row.created", entityName, row);
   }
 
   return inserted;
@@ -337,7 +324,7 @@ export async function updateRow(
     throw new AppError(`Row with id ${rowId} not found`, "row_not_found", 404);
   }
 
-  scheduleOntologyEventDispatch("row.updated", entityName, row);
+  await publishOntologyEvent("row.updated", entityName, row);
 
   return row;
 }
@@ -437,7 +424,7 @@ export async function deleteRow(entityName: string, rowId: number) {
     sql`DELETE FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId}`,
   );
 
-  scheduleOntologyEventDispatch("row.deleted", entityName, row);
+  await publishOntologyEvent("row.deleted", entityName, row);
 
   return row;
 }
@@ -475,7 +462,7 @@ export async function deleteRowByExternalKey(
     sql`DELETE FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${existingRowId}`,
   );
 
-  scheduleOntologyEventDispatch("row.deleted", entityName, existingRow, { external: externalKey });
+  await publishOntologyEvent("row.deleted", entityName, existingRow, { external: externalKey });
 
   return true;
 }

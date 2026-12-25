@@ -11,7 +11,6 @@ import {
 } from "#/components/collection/CollectionPage.tsx";
 import ExploreShell from "#/components/ExploreShell.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
-import { resolveOAuthCallbackUrl } from "#/lib/auth-config.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import {
   integrationTypesCollection,
@@ -119,11 +118,18 @@ function IntegrationsPage() {
 
   const handleConnectGmail = () => {
     void runAction("connect-gmail", async () => {
-      await authClient.linkSocial({
+      const { error: linkError } = await authClient.linkSocial({
         provider: "google",
         scopes: [GMAIL_READONLY_SCOPE],
-        callbackURL: resolveOAuthCallbackUrl("/integrations"),
+        callbackURL: "/integrations",
       });
+      if (linkError) {
+        throw new Error(
+          linkError.code === "PROVIDER_NOT_FOUND"
+            ? "Google is not configured on this server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."
+            : (linkError.message ?? "Google could not be connected"),
+        );
+      }
     });
   };
 

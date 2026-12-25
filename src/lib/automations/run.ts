@@ -1,0 +1,83 @@
+import { NonRetryableJobError, type JobContext } from "#/jobs/index.ts";
+import { AI_NOT_CONFIGURED } from "#/lib/ai/index.ts";
+import { isAppError } from "#/lib/errors.ts";
+
+import { executeAutomationStep } from "./executor.ts";
+import type { AutomationRunJob } from "./job.ts";
+import { getAutomationByIdForExecution } from "./registry.ts";
+import {
+  findAutomationRun,
+  isTerminalRunStatus,
+  markAutomationRunFailed,
+  markAutomationRunRunning,
+  markAutomationRunSuccess,
+  persistAutomationRunStepResults,
+} from "./runs.ts";
+import type { AutomationStep } from "./types.ts";
+
+function toStepError(step: AutomationStep, error: unknown): Error {
+  const message = error instanceof Error ? error.message : "Automation step failed";
+  const prefix = `automation step "${step.key}" (${step.type}) failed`;
+  const fullMessage = message.startsWith(prefix) ? message : `${prefix}: ${message}`;
+
+  return isAppError(error) && error.code === AI_NOT_CONFIGURED
+    ? new NonRetryableJobError(fullMessage, { cause: error })
+    : new Error(fullMessage, { cause: error });
+}
+
+/**
+ * Executes the steps of a run in order. Each result is saved before the next step
+ * starts, so a run that is retried or resumed after a restart skips finished steps.
+ */
+export async function executeAutomationRun(
+  job: AutomationRunJob,
+  { signal, checkpoint }: JobContext,
+): Promise<void> {
+  const run = await findAutomationRun(job);
+  const automation = await getAutomationByIdForExecution(job.automationId);
+  if (!run || !automation) {
+    // Deleting an automation deletes its runs, so there is nothing left to do.
+    console.info("Skipping run of a deleted automation", job);
+    return;
+  }
+
+  if (isTerminalRunStatus(run.status)) {
+    return;
+  }
+
+  await markAutomationRunRunning(run.id);
+  const stepResults = { ...run.stepResults };
+
+  for (const step of run.definitionSnapshot.steps) {
+    if (Object.hasOwn(stepResults, step.key)) {
+      continue;
+    }
+
+    signal.throwIfAborted();
+
+    try {
+      stepResults[step.key] = await executeAutomationStep(
+        step,
+        { trigger: run.triggerSnapshot, steps: { ...stepResults } },
+        { userId: automation.userId, automationRunId: run.id, signal },
+      );
+    } catch (error) {
+      throw toStepError(step, error);
+    }
+
+    await persistAutomationRunStepResults(run.id, stepResults);
+    await checkpoint();
+  }
+
+  await markAutomationRunSuccess(run.id, stepResults);
+}
+
+export async function recordAutomationRunFailure(
+  job: AutomationRunJob,
+  error: Error,
+): Promise<void> {
+  const run = await findAutomationRun(job);
+  if (run && !isTerminalRunStatus(run.status)) {
+    await markAutomationRunFailed(run.id, error.message);
+  }
+}

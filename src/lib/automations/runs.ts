@@ -2,8 +2,10 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { automationRuns } from "#/db/schema.ts";
+import { enqueueJob } from "#/jobs/index.ts";
 import { parseUnknown } from "#/lib/zod/json.ts";
 
+import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
   AutomationDefinition,
   AutomationRecord,
@@ -67,62 +69,60 @@ export async function listAutomationRuns(automationId: number): Promise<Automati
   return rows.map(toAutomationRunRecord);
 }
 
-export async function getAutomationRunById(runId: number): Promise<AutomationRunRecord | null> {
+export async function findAutomationRun({
+  automationId,
+  eventId,
+}: AutomationRunJob): Promise<AutomationRunRecord | null> {
   const db = getDb();
-  const rows = await db.select().from(automationRuns).where(eq(automationRuns.id, runId)).limit(1);
+  const rows = await db
+    .select()
+    .from(automationRuns)
+    .where(and(eq(automationRuns.automationId, automationId), eq(automationRuns.eventId, eventId)))
+    .limit(1);
 
   const row = rows.at(0);
   return row ? toAutomationRunRecord(row) : null;
 }
 
-export async function createAutomationRunRecord(
+/**
+ * Stores a pending run together with the job that executes it, so neither can
+ * exist without the other. An event triggers each automation at most once.
+ */
+export async function createAutomationRun(
   automation: AutomationRecord,
   event: OntologyEvent,
-): Promise<AutomationRunRecord | null> {
+): Promise<void> {
   const db = getDb();
-  const now = new Date();
+  const jobId = `${automationRunJob.name}:${automation.id}:${event.id}`;
 
-  try {
-    const rows = await db
+  await db.batch([
+    db
       .insert(automationRuns)
       .values({
         automationId: automation.id,
         eventId: event.id,
+        workflowInstanceId: jobId,
         status: "pending",
         definitionSnapshot: stringifyJson(automation.definition),
         triggerSnapshot: stringifyJson(event),
-        startedAt: now,
+        startedAt: new Date(),
       })
-      .returning();
-
-    const row = rows.at(0);
-    return row ? toAutomationRunRecord(row) : null;
-  } catch (error) {
-    if (error instanceof Error && error.message.toLowerCase().includes("unique")) {
-      return null;
-    }
-    throw error;
-  }
+      .onConflictDoNothing(),
+    enqueueJob(
+      db,
+      automationRunJob,
+      { automationId: automation.id, eventId: event.id },
+      { id: jobId },
+    ),
+  ]);
 }
 
-export async function markAutomationRunWorkflowInstance(
-  runId: number,
-  workflowInstanceId: string,
-): Promise<void> {
+export async function markAutomationRunRunning(runId: number): Promise<void> {
   const db = getDb();
-  await db.update(automationRuns).set({ workflowInstanceId }).where(eq(automationRuns.id, runId));
-}
-
-export async function markAutomationRunRunning(runId: number): Promise<AutomationRunRecord | null> {
-  const db = getDb();
-  const rows = await db
+  await db
     .update(automationRuns)
     .set({ status: "running", startedAt: new Date() })
-    .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, "pending")))
-    .returning();
-
-  const row = rows.at(0);
-  return row ? toAutomationRunRecord(row) : await getAutomationRunById(runId);
+    .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, "pending")));
 }
 
 export async function persistAutomationRunStepResults(

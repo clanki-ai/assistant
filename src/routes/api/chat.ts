@@ -6,19 +6,19 @@ import {
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 
+import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { createChatAdapter } from "#/lib/ai/index.ts";
 import {
   ONTOLOGY_AGENT_MAX_ITERATIONS,
   ONTOLOGY_SYSTEM_PROMPT,
   createOntologyServerTools,
 } from "#/lib/ai/tools/index.ts";
-import { runApiHandler } from "#/lib/api/response.ts";
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) =>
-        runApiHandler(async () => {
+        runAuthenticatedApiHandler(request, async () => {
           const params = await chatParamsFromRequest(request);
           const adapter = createChatAdapter();
 

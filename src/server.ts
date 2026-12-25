@@ -1,64 +1,28 @@
-import * as Sentry from "@sentry/cloudflare";
 import handler from "@tanstack/react-start/server-entry";
 
-import { AutomationRunWorkflow } from "#/lib/automations/workflow.ts";
-import { gmailSyncMessageSchema } from "#/lib/integrations/gmail/queue.ts";
-import { renewExpiringGmailWatches } from "#/lib/integrations/gmail/watch.ts";
-import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
+import { getConfig } from "#/config/index.ts";
+import { rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
+import { startRuntime } from "#/lib/runtime.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
-import { getSentryServerOptions } from "#/lib/sentry/config.ts";
 
-const GMAIL_SYNC_MAX_RETRIES = 5;
+// Used by `bin/start.mjs` and the dev server plugin in `vite.config.ts`.
+export { getConfig } from "#/config/index.ts";
+export { startRuntime, stopRuntime } from "#/lib/runtime.ts";
 
-export { AutomationRunWorkflow };
-
-async function consumeGmailSyncBatch(batch: MessageBatch): Promise<void> {
-  for (const message of batch.messages) {
-    const parsed = gmailSyncMessageSchema.safeParse(message.body);
-    if (!parsed.success) {
-      console.error("Discarding malformed Gmail sync message", { id: message.id });
-      message.ack();
-      continue;
-    }
-
+export default {
+  async fetch(request: Request): Promise<Response> {
     try {
-      const result = await handleGmailPushNotification(parsed.data);
-      console.info("Gmail sync message processed", {
-        emailAddress: parsed.data.emailAddress,
-        historyId: parsed.data.historyId,
-        attempts: message.attempts,
-        result,
-      });
-      message.ack();
-    } catch (error) {
-      const context = {
-        emailAddress: parsed.data.emailAddress,
-        historyId: parsed.data.historyId,
-        attempts: message.attempts,
-      };
-
-      if (message.attempts >= GMAIL_SYNC_MAX_RETRIES) {
-        captureUnexpectedError(error, {
-          ...context,
-          source: "gmail_sync_queue",
-        });
-      } else {
-        console.error("Gmail sync message failed; will retry", { ...context, error });
+      const rejection = rejectUntrustedRequest(request, getConfig().auth.trustedOrigins);
+      if (rejection) {
+        return rejection;
       }
+      setClientIp(request);
 
-      message.retry();
+      await startRuntime();
+      return await handler.fetch(request);
+    } catch (error) {
+      captureUnexpectedError(error, { source: "request" });
+      throw error;
     }
-  }
-}
-
-export default Sentry.withSentry(() => getSentryServerOptions(), {
-  fetch(request, _env, _ctx) {
-    return handler.fetch(request);
   },
-  async scheduled(_controller: ScheduledController, _env: Env, _ctx: ExecutionContext) {
-    await renewExpiringGmailWatches();
-  },
-  async queue(batch: MessageBatch, _env: Env, _ctx: ExecutionContext) {
-    await consumeGmailSyncBatch(batch);
-  },
-});
+};

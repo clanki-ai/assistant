@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
+import { isInternalTableName } from "#/db/internal-tables.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
 import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
@@ -93,6 +94,14 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
   if (!options.managedBy && isIntegrationReservedEntityName(input.name)) {
     throw new AppError(
       `Entity "${input.name}" is reserved for integrations`,
+      "reserved_entity",
+      400,
+    );
+  }
+
+  if (isInternalTableName(input.name)) {
+    throw new AppError(
+      `Entity name "${input.name}" is used by the app itself`,
       "reserved_entity",
       400,
     );

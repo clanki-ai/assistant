@@ -1,8 +1,7 @@
-import { waitUntil } from "cloudflare:workers";
-
 import type { RowRecord } from "#/lib/ontology/row-validation.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-import { dispatchOntologyEvents } from "./dispatch.ts";
+import { dispatchOntologyEvent } from "./dispatch.ts";
 import type {
   AutomationTriggerType,
   OntologyEvent,
@@ -57,18 +56,19 @@ function buildOntologyEvent(
   };
 }
 
-export function scheduleOntologyEventDispatch(
+/**
+ * Triggers automations for a row that was just written. The write has already
+ * happened, so a failure here is reported instead of failing the caller.
+ */
+export async function publishOntologyEvent(
   type: AutomationTriggerType,
   entity: string,
   row: RowRecord,
   options: { previousRow?: RowRecord; external?: OntologyEventExternal } = {},
-): void {
-  scheduleOntologyEventsDispatch([buildOntologyEvent(type, entity, row, options)]);
-}
-
-function scheduleOntologyEventsDispatch(events: OntologyEvent[]): void {
-  if (events.length === 0) {
-    return;
+): Promise<void> {
+  try {
+    await dispatchOntologyEvent(buildOntologyEvent(type, entity, row, options));
+  } catch (error) {
+    captureUnexpectedError(error, { source: "automation_dispatch", type, entity });
   }
-  waitUntil(dispatchOntologyEvents(events));
 }

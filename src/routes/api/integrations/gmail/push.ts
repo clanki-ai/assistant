@@ -7,7 +7,7 @@ import {
   parsePubSubPushBody,
   verifyGmailPushToken,
 } from "#/lib/integrations/gmail/push.ts";
-import { enqueueGmailSync } from "#/lib/integrations/gmail/queue.ts";
+import { enqueueGmailSync } from "#/lib/integrations/gmail/sync-job.ts";
 
 export const Route = createFileRoute("/api/integrations/gmail/push")({
   server: {
@@ -35,8 +35,8 @@ export const Route = createFileRoute("/api/integrations/gmail/push")({
         }
 
         // Pub/Sub enforces a short ack deadline, so we never sync inline here:
-        // enqueue the work and return immediately. The queue consumer
-        // (see `src/server.ts`) performs the actual Gmail sync.
+        // enqueue the work and return immediately. The job runner
+        // (see `src/lib/runtime.ts`) performs the actual Gmail sync.
         try {
           await enqueueGmailSync(notification);
           console.info("Gmail push enqueued", {
