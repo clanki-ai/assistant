@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, eq, inArray, isNull, lt, lte, notInArray, or } from "drizzle-orm";
 
+import { removeStatementValues } from "#/db/errors.ts";
+
 import { jobs } from "./schema.ts";
 import {
   NonRetryableJobError,
@@ -41,8 +43,11 @@ type ActiveJob = { controller: AbortController; done: Promise<void> };
 
 const scheduleJobName = (schedule: Schedule) => `schedule:${schedule.name}`;
 
-function toError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error));
+/** Its message is stored and logged, so it has no values of a failed statement. */
+function toError(thrown: unknown): Error {
+  const error = thrown instanceof Error ? thrown : new Error(String(thrown));
+  removeStatementValues(error);
+  return error;
 }
 
 async function settlesWithin(work: Promise<unknown>, ms: number): Promise<void> {

@@ -9,6 +9,7 @@ import { createServer } from "node:net";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 
+import { createClient } from "@libsql/client";
 import { resolveConfig } from "vite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
@@ -21,6 +22,7 @@ const children: ChildProcess[] = [];
 let port: number;
 let origin: string;
 let cookie: string;
+let server: ReturnType<typeof startServer>;
 
 function findFreePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -118,7 +120,7 @@ const createEntity = (name: string, headers: OutgoingHttpHeaders) =>
 beforeAll(async () => {
   port = await findFreePort();
   origin = `http://127.0.0.1:${port}`;
-  startServer(port);
+  server = startServer(port);
   await waitUntilUp();
 
   cookie = toCookie((await openSession(await getLink(), { origin })).cookies);
@@ -255,6 +257,23 @@ describe("server", () => {
 
       expect(ours.server.fs.deny).toEqual(expect.arrayContaining(defaults.server.fs.deny));
     });
+  });
+
+  it("answers a failed look at the session like any error, and logs it without the session", async () => {
+    const id = /=([\w-]{22})\./.exec(cookie)?.[1] ?? "";
+    expect(id).not.toBe("");
+    const database = createClient({ url: `file:${join(directory, "data/clanki.db")}` });
+    await database.execute("ALTER TABLE sessions RENAME TO gone");
+    const { status, body } = await send("GET", "/api/entities", { headers: { cookie } });
+    await database.execute("ALTER TABLE gone RENAME TO sessions");
+    database.close();
+
+    expect(status).toBe(500);
+    expect(JSON.parse(body)).toEqual({
+      error: { code: "internal_error", message: "An unexpected error occurred" },
+    });
+    await vi.waitFor(() => expect(server.output).toContain("no such table: sessions"));
+    expect(server.output).not.toContain(id);
   });
 
   it("ends all access at once, and replaces the local secret", async () => {

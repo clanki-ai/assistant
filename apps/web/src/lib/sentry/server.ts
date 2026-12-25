@@ -1,6 +1,8 @@
 import * as Sentry from "@sentry/node";
 import { z } from "zod";
 
+import { withoutStatementValues } from "#/db/errors.ts";
+
 /** What is kept of a request that this server made. */
 const requestSchema = z.object({
   url: z.string(),
@@ -22,6 +24,10 @@ export function initServerSentry({ dsn, release }: { dsn?: string; release?: str
     integrations: [Sentry.httpIntegration({ maxIncomingRequestBodySize: "none" })],
     beforeSend: (event) => {
       const { method, url } = event.request ?? {};
+      // Of an error that Sentry caught itself.
+      for (const exception of event.exception?.values ?? []) {
+        exception.value &&= withoutStatementValues(exception.value);
+      }
       return { ...event, request: { method, url: url?.replace(/[?#].*/s, "") } };
     },
     beforeBreadcrumb: (breadcrumb) => {
