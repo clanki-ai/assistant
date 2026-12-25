@@ -106,7 +106,7 @@ export const upsertRowStepSchema = automationStepBaseSchema.extend({
 
 export const webhookStepSchema = automationStepBaseSchema.extend({
   type: z.literal("webhook"),
-  url: z.string().url(),
+  url: z.url(),
   method: z.enum(["POST", "PUT", "PATCH"]).optional().default("POST"),
   headers: z.record(z.string(), z.string()).optional(),
 });

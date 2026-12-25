@@ -95,6 +95,7 @@ function replaceBusyConnections(client: Client): Client {
     run(() => (typeof statement === "string" ? execute(statement, args) : execute(statement)));
   client.batch = (statements, mode) => run(() => batch(statements, mode));
   // It would keep the connection for longer than one call, where this cannot replace it.
+  // oxlint-disable-next-line typescript/no-deprecated -- only one way to call it is, and this turns off all
   client.transaction = () => Promise.reject(new Error("Transactions are off: use `db.batch()`"));
   return client;
 }

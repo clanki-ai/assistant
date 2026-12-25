@@ -6,7 +6,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function propertySchemaFromJsonSchema(property: unknown): z.ZodTypeAny {
+function propertySchemaFromJsonSchema(property: unknown): z.ZodType {
   if (!isRecord(property)) {
     return z.unknown();
   }
@@ -57,9 +57,9 @@ function resolvePropertyEntries(schema: Record<string, unknown>): {
   return { properties, required };
 }
 
-export function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>): z.ZodTypeAny {
+export function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>): z.ZodType {
   const { properties, required } = resolvePropertyEntries(schema);
-  const shape: Record<string, z.ZodTypeAny> = {};
+  const shape: Record<string, z.ZodType> = {};
 
   for (const [key, property] of Object.entries(properties)) {
     const fieldSchema = propertySchemaFromJsonSchema(property);
