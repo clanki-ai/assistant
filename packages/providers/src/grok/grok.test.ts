@@ -64,7 +64,7 @@ const foreignCall = {
   },
 };
 
-async function play(run: BackendRun, steps: Array<ModelStep>) {
+async function play(run: BackendRun, steps: ModelStep[]) {
   for (const [index, step] of steps.entries()) {
     if (step.type === "text") {
       run.update({ textDelta: { text: step.text } });

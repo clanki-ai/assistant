@@ -11,13 +11,13 @@ import type {
 export type CreateEntityApprovalDetails = {
   kind: "create_entity";
   name: string;
-  columns: Array<EntityColumn>;
+  columns: EntityColumn[];
 };
 
 export type ModifyEntityApprovalDetails = {
   kind: "modify_entity";
   name: string;
-  addColumns: Array<EntityColumn>;
+  addColumns: EntityColumn[];
 };
 
 export type CreateLinkApprovalDetails = {

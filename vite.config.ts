@@ -117,6 +117,7 @@ export default defineConfig({
       "eslint/vars-on-top": "error",
       "eslint/yoda": "error",
       "typescript/adjacent-overload-signatures": "error",
+      "typescript/array-type": ["error", { default: "array-simple" }],
       "typescript/ban-tslint-comment": "error",
       "typescript/class-literal-property-style": "error",
       "typescript/consistent-generic-constructors": "error",

@@ -9,7 +9,7 @@ import { getRowWriteContext } from "./write-context.ts";
  * same batch as the row, so either both are saved or neither is. If it throws, the row
  * is not written. It must not write rows itself: those writes wait for this one.
  */
-export type RowEventSubscriber = (event: OntologyEvent) => Promise<BatchItem<"sqlite">[]>;
+export type RowEventSubscriber = (event: OntologyEvent) => Promise<Array<BatchItem<"sqlite">>>;
 
 const subscribers = new Map<string, RowEventSubscriber>();
 
@@ -37,8 +37,10 @@ export function createRowEvent(
 }
 
 /** Collects what the subscribers want to store together with the rows of these events. */
-export async function publishRowEvents(events: OntologyEvent[]): Promise<BatchItem<"sqlite">[]> {
-  const statements: BatchItem<"sqlite">[] = [];
+export async function publishRowEvents(
+  events: OntologyEvent[],
+): Promise<Array<BatchItem<"sqlite">>> {
+  const statements: Array<BatchItem<"sqlite">> = [];
   for (const event of events) {
     for (const subscriber of subscribers.values()) {
       statements.push(...(await subscriber(event)));

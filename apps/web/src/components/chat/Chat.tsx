@@ -162,12 +162,12 @@ function ChatMessageRow({
   );
 }
 
-const NO_MESSAGES: Array<ChatMessage> = [];
+const NO_MESSAGES: ChatMessage[] = [];
 
 /** One chat, or the start of a new one without `chatId`. */
 export default function Chat({ chatId }: { chatId?: string }) {
   const [input, setInput] = useState("");
-  const [pendingImages, setPendingImages] = useState<Array<PendingImage>>([]);
+  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [didInitialScroll, setDidInitialScroll] = useState(false);
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({});
@@ -275,7 +275,7 @@ export default function Chat({ chatId }: { chatId?: string }) {
       setAttachmentError(null);
     }
 
-    const nextAttachments: Array<PendingImage> = [];
+    const nextAttachments: PendingImage[] = [];
 
     for (const file of selectedFiles) {
       try {

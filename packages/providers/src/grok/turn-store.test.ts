@@ -7,7 +7,7 @@ import { JsonlLocalAgentStore } from "./sdk.ts";
 import { TurnStore } from "./turn-store.ts";
 
 it("waits for writes that are going on, and refuses later ones", async () => {
-  const written: Array<string> = [];
+  const written: string[] = [];
   const slow = new JsonlLocalAgentStore(tmpdir());
   vi.spyOn(slow.checkpoints, "create").mockImplementation(async ({ blobId }) => {
     await setTimeout(20);

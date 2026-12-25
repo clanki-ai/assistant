@@ -22,7 +22,7 @@ export type ModelStep =
 export type FakeVendor = {
   createProvider: (dataDirectory: string) => AiProvider;
   /** Sets what the model does in the next turn. */
-  script: (...steps: Array<ModelStep>) => void;
+  script: (...steps: ModelStep[]) => void;
   /** Has the model answer `generate()` with this. */
   scriptAnswer: (answer: Record<string, unknown>) => void;
   /** Everything the vendor received from us since the last `script()`, as text. */
@@ -31,8 +31,8 @@ export type FakeVendor = {
   isConnected: () => boolean;
 };
 
-export async function collect(events: AsyncIterable<SessionEvent>): Promise<Array<SessionEvent>> {
-  const collected: Array<SessionEvent> = [];
+export async function collect(events: AsyncIterable<SessionEvent>): Promise<SessionEvent[]> {
+  const collected: SessionEvent[] = [];
   for await (const event of events) {
     collected.push(event);
   }
@@ -99,7 +99,7 @@ export function describeSessions(vendor: FakeVendor): void {
       react: (event: SessionEvent) => Promise<void> | void = () => {},
       message = "Go on",
     ) {
-      const events: Array<SessionEvent> = [];
+      const events: SessionEvent[] = [];
       for await (const event of session.send({ text: message })) {
         events.push(event);
         await react(event);

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { getAssistantActivity } from "./activity.ts";
 import type { ChatMessage, ChatPart } from "./types.ts";
 
-const answer = (status: ChatMessage["status"], ...parts: Array<ChatPart>): ChatMessage => ({
+const answer = (status: ChatMessage["status"], ...parts: ChatPart[]): ChatMessage => ({
   id: 1,
   role: "assistant",
   status,

@@ -28,7 +28,7 @@ const terminal = createInterface({ input: process.stdin, output: process.stdout 
 
 const shoppingList = new Set(["milk", "eggs"]);
 const itemSchema = z.object({ name: z.string() });
-const tools: Array<AgentTool> = [
+const tools: AgentTool[] = [
   {
     name: "list_items",
     description: "Lists the shopping list.",

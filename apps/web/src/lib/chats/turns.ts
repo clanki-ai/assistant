@@ -91,7 +91,7 @@ function busyError() {
   return new AppError("The assistant is still working on the previous message", "chat_busy", 409);
 }
 
-export async function listChats(userId: string): Promise<Array<ChatSummary>> {
+export async function listChats(userId: string): Promise<ChatSummary[]> {
   const rows = await listChatRows(userId);
   return rows.map(({ id, title }) => {
     const turn = turns.get(id);

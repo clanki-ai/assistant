@@ -62,7 +62,7 @@ async function checkTranscriptsReadable(): Promise<void> {
 const callMetaSchema = z.object({ "claudecode/toolUseId": z.string() });
 
 /** Serves the app's tools to Claude Code, inside this process. */
-function createToolServer(tools: ReadonlyArray<AgentTool>, turn: Turn) {
+function createToolServer(tools: readonly AgentTool[], turn: Turn) {
   const instance = new McpServer(
     { name: SERVER_NAME, version: "1.0.0" },
     { capabilities: { tools: {} } },
