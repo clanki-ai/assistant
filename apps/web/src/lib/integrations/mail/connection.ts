@@ -225,6 +225,7 @@ export async function connectMail(options: ConnectMailOptions) {
 
     /** The UID of the oldest message that the server shows. */
     async findOldestUid(): Promise<number | null> {
+      // oxlint-disable-next-line eslint/no-unreachable-loop -- takes the first and ends the listing
       for await (const { uid } of listMessages("1")) {
         return uid;
       }

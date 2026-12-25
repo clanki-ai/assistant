@@ -457,7 +457,10 @@ function createSession(
     if (tracked.length === 0) {
       return;
     }
-    const lowest = tracked.reduce((least, { uid }) => Math.min(least, uid), Infinity);
+    let lowest = Infinity;
+    for (const { uid } of tracked) {
+      lowest = Math.min(lowest, uid);
+    }
     const present = new Set(await connection.listUidsFrom(lowest));
     let missing = tracked.filter(({ uid }) => !present.has(uid));
 

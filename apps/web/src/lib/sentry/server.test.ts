@@ -37,10 +37,6 @@ beforeAll(async () => {
   });
   initServerSentry({ dsn: `http://public@127.0.0.1:${await listen(sentry)}/1` });
 });
-afterAll(async () => {
-  await close();
-  sentry.close();
-});
 
 beforeEach(() => {
   received = "";
@@ -59,6 +55,10 @@ beforeEach(() => {
 afterEach(() => {
   app.close();
   vi.restoreAllMocks();
+});
+afterAll(async () => {
+  await close();
+  sentry.close();
 });
 
 it("reports an error without what came with the request or was logged", async () => {
