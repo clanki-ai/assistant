@@ -1,4 +1,4 @@
-import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
+import { isCoreTypeName } from "#/lib/ontology/types.ts";
 
 import { AutomationError } from "./errors.ts";
 import { validateAutomationReferences } from "./reference-validation.ts";
@@ -27,7 +27,7 @@ export function validateAutomationDefinition(definition: AutomationDefinition): 
   }
 
   for (const entity of collectActionEntities(definition.steps)) {
-    if (isIntegrationReservedEntityName(entity)) {
+    if (isCoreTypeName(entity)) {
       throw new AutomationError(
         `Entity "${entity}" is reserved for integrations and cannot be targeted by automation actions`,
         "validation_error",

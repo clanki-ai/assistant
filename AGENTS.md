@@ -138,8 +138,10 @@ The app is one package, `apps/web` (`@clanki/web`), which will be split into `ap
 - `src/db/` holds the schema and `getDb()`. The server locks the data directory: one process each.
 - `src/jobs/` runs background jobs from a table, at least once, so handlers must cope with repeats.
   Declare a `JobType`, add it with `enqueueJob()`, register its handler in `src/lib/runtime.ts`.
-- `src/lib/automations/`: writing a row stores a run and its job in one batch. Each step's result is
-  saved, so a resumed run skips finished steps.
+- `src/lib/ontology/` holds entities, links and rows. `rows.ts` publishes an event for each row it
+  writes, and stores what subscribers return in the same batch. Write rows only through it.
+- `src/lib/automations/` subscribes to those events, so a row is saved together with the runs it
+  starts and their jobs. Each step's result is saved, so a resumed run skips finished steps.
 - `src/lib/ai/index.ts` returns the model adapters of the provider in `AI_PROVIDER`.
 - `src/lib/ai/providers/` runs a vendor's agent on the user's own sign-in, as a plain model that has
   only our tools: `chat()` runs those and asks for approval. After an SDK upgrade, `grok/grok.test.ts`

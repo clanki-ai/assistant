@@ -3,7 +3,6 @@ import { and, eq, lt } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns } from "#/db/schema.ts";
 
-import { stringifyJson } from "./serialize.ts";
 import type { SyncStats } from "./types.ts";
 
 export const STALE_SYNC_RUN_MS = 10 * 60 * 1000;
@@ -25,7 +24,7 @@ export async function recoverStaleSyncRuns(integrationId: number): Promise<numbe
     .set({
       status: "failed",
       finishedAt: new Date(),
-      stats: stringifyJson(recoveredStats()),
+      stats: JSON.stringify(recoveredStats()),
     })
     .where(
       and(

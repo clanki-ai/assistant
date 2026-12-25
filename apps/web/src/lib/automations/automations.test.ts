@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import type { OntologyEvent } from "#/lib/ontology/types.ts";
+
 import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { evaluateStepCondition } from "./conditions.ts";
@@ -14,7 +16,7 @@ import {
 } from "./display.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
-import { automationStepSchema, type OntologyEvent, type RunContext } from "./types.ts";
+import { automationStepSchema, type RunContext } from "./types.ts";
 import { validateAutomationDefinition } from "./validation.ts";
 
 const sampleEvent: OntologyEvent = {

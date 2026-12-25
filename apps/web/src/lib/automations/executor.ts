@@ -3,6 +3,7 @@ import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
 import { createAutomationAdapter } from "#/lib/ai/index.ts";
 import { AiPermanentError } from "#/lib/ai/providers/types.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
+import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { evaluateStepCondition } from "./conditions.ts";
@@ -11,7 +12,6 @@ import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
 import type { AutomationStep, RunContext } from "./types.ts";
-import { withRowWriteContextAsync } from "./write-context.ts";
 
 async function runStructuredAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,

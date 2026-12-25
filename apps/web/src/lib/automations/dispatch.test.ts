@@ -1,0 +1,118 @@
+import { eq, sql } from "drizzle-orm";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { automations, jobs } from "#/db/schema.ts";
+import type { ReportError } from "#/lib/errors.ts";
+import { createEntity } from "#/lib/ontology/entities.ts";
+import { subscribeToRowEvents } from "#/lib/ontology/events.ts";
+import { insertRows, listRows } from "#/lib/ontology/rows.ts";
+import type { OntologyEventSource } from "#/lib/ontology/types.ts";
+import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
+import { createTestUser, openTestDatabase } from "#/test/database.ts";
+
+import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
+import { createAutomation, deleteAutomation } from "./registry.ts";
+import { listAutomationRuns } from "./runs.ts";
+
+const userId = "user-1";
+const onError = vi.fn<ReportError>();
+let database: Awaited<ReturnType<typeof openTestDatabase>>;
+let automationId: number;
+
+beforeEach(async () => {
+  onError.mockClear();
+  subscribeAutomationsToRowEvents(onError);
+  database = await openTestDatabase();
+  await createTestUser(database.db);
+  await createEntity({ name: "order", columns: [{ name: "title", type: "text", required: true }] });
+  const automation = await createAutomation(userId, {
+    name: "On order",
+    enabled: true,
+    definition: {
+      version: 1,
+      trigger: {
+        type: "row.created",
+        entity: "order",
+        filter: { all: [{ field: "title", op: "contains", value: "book" }] },
+      },
+      steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
+    },
+  });
+  automationId = automation.id;
+});
+afterEach(() => database.dispose());
+
+const insertOrders = (source: OntologyEventSource, ...titles: string[]) =>
+  withRowWriteContextAsync({ source }, () =>
+    insertRows(
+      "order",
+      titles.map((title) => ({ title })),
+    ),
+  );
+
+it.each<OntologyEventSource>([
+  { type: "api", userId },
+  { type: "chat", userId },
+  { type: "integration", userId, integrationId: 1 },
+])("stores a run and its job for each matching row from $type", async (source) => {
+  await insertOrders(source, "book", "lamp", "notebook");
+
+  const runs = await listAutomationRuns(automationId);
+  expect(
+    runs.map((run) => run.triggerSnapshot).toSorted((a, b) => a.rowId - b.rowId),
+  ).toMatchObject([
+    { rowId: 1, source, row: { id: 1, title: "book" } },
+    { rowId: 3, source, row: { id: 3, title: "notebook" } },
+  ]);
+  expect(await database.db.$count(jobs)).toBe(2);
+});
+
+it("does not start automations for rows that an automation wrote", async () => {
+  await insertOrders({ type: "automation", userId, automationRunId: 1 }, "book");
+
+  expect(await listAutomationRuns(automationId)).toEqual([]);
+});
+
+it.each(["automation_runs", "jobs"])(
+  "saves neither the row nor the run when writing to %s fails",
+  async (table) => {
+    await database.db.run(
+      sql.raw(`CREATE TRIGGER fail BEFORE INSERT ON ${table}
+        BEGIN SELECT RAISE(ABORT, 'interrupted'); END`),
+    );
+
+    await expect(insertOrders({ type: "api", userId }, "book")).rejects.toThrow(/interrupted/);
+
+    expect(await listRows("order")).toEqual([]);
+    expect(await listAutomationRuns(automationId)).toEqual([]);
+  },
+);
+
+it("saves the row and reports the error when automations cannot be read", async () => {
+  await database.db
+    .update(automations)
+    .set({ definition: "{}" })
+    .where(eq(automations.id, automationId));
+
+  await insertOrders({ type: "api", userId }, "book");
+
+  expect(await listRows("order")).toHaveLength(1);
+  expect(onError).toHaveBeenCalledOnce();
+});
+
+it("saves the row when a matching automation is deleted just before", async () => {
+  // Runs after the automations were looked up, and before the row is written.
+  subscribeToRowEvents("deletion", async () => {
+    await deleteAutomation(automationId, userId);
+    return [];
+  });
+
+  try {
+    await insertOrders({ type: "api", userId }, "book");
+  } finally {
+    subscribeToRowEvents("deletion", async () => []);
+  }
+
+  expect(await listRows("order")).toHaveLength(1);
+  expect(await listAutomationRuns(automationId)).toEqual([]);
+});

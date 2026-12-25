@@ -1,8 +1,10 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import { getDb } from "#/db/index.ts";
-import { automationRuns } from "#/db/schema.ts";
+import { automationRuns, automations } from "#/db/schema.ts";
 import { enqueueJob } from "#/jobs/index.ts";
+import { ontologyEventSchema, type OntologyEvent } from "#/lib/ontology/types.ts";
 import { parseUnknown } from "#/lib/zod/json.ts";
 
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
@@ -11,14 +13,8 @@ import type {
   AutomationRecord,
   AutomationRunRecord,
   AutomationRunStatus,
-  OntologyEvent,
 } from "./types.ts";
-import {
-  automationDefinitionSchema,
-  automationRunStatusSchema,
-  ontologyEventSchema,
-} from "./types.ts";
-import { stringifyJson } from "./serialize.ts";
+import { automationDefinitionSchema, automationRunStatusSchema } from "./types.ts";
 
 function parseDefinitionSnapshot(value: string): AutomationDefinition {
   const parsed: unknown = JSON.parse(value);
@@ -85,28 +81,41 @@ export async function findAutomationRun({
 }
 
 /**
- * Stores a pending run together with the job that executes it, so neither can
- * exist without the other. An event triggers each automation at most once.
+ * Builds the statements for a pending run and the job that executes it. Run them in one
+ * batch, so neither can exist without the other. An event triggers each automation at
+ * most once. When the automation was deleted in the meantime, no run is stored, and the
+ * job finds nothing to do.
  */
-export async function createAutomationRun(
+export function automationRunStatements(
   automation: AutomationRecord,
   event: OntologyEvent,
-): Promise<void> {
+): BatchItem<"sqlite">[] {
   const db = getDb();
   const jobId = `${automationRunJob.name}:${automation.id}:${event.id}`;
 
-  await db.batch([
+  return [
     db
       .insert(automationRuns)
-      .values({
-        automationId: automation.id,
-        eventId: event.id,
-        workflowInstanceId: jobId,
-        status: "pending",
-        definitionSnapshot: stringifyJson(automation.definition),
-        triggerSnapshot: stringifyJson(event),
-        startedAt: new Date(),
-      })
+      .select(
+        db
+          .select({
+            id: sql<null>`NULL`.as("id"),
+            automationId: automations.id,
+            eventId: sql`${event.id}`.as("event_id"),
+            workflowInstanceId: sql`${jobId}`.as("workflow_instance_id"),
+            status: sql`'pending'`.as("status"),
+            definitionSnapshot: sql`${JSON.stringify(automation.definition)}`.as(
+              "definition_snapshot",
+            ),
+            triggerSnapshot: sql`${JSON.stringify(event)}`.as("trigger_snapshot"),
+            stepResults: sql`NULL`.as("step_results"),
+            error: sql`NULL`.as("error"),
+            startedAt: sql`${sql.param(new Date(), automationRuns.startedAt)}`.as("started_at"),
+            finishedAt: sql`NULL`.as("finished_at"),
+          })
+          .from(automations)
+          .where(eq(automations.id, automation.id)),
+      )
       .onConflictDoNothing(),
     enqueueJob(
       db,
@@ -114,7 +123,7 @@ export async function createAutomationRun(
       { automationId: automation.id, eventId: event.id },
       { id: jobId },
     ),
-  ]);
+  ];
 }
 
 export async function markAutomationRunRunning(runId: number): Promise<void> {
@@ -132,7 +141,7 @@ export async function persistAutomationRunStepResults(
   const db = getDb();
   await db
     .update(automationRuns)
-    .set({ stepResults: stringifyJson(stepResults) })
+    .set({ stepResults: JSON.stringify(stepResults) })
     .where(eq(automationRuns.id, runId));
 }
 
@@ -145,7 +154,7 @@ export async function markAutomationRunSuccess(
     .update(automationRuns)
     .set({
       status: "success",
-      stepResults: stringifyJson(stepResults),
+      stepResults: JSON.stringify(stepResults),
       finishedAt: new Date(),
       error: null,
     })

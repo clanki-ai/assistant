@@ -1,5 +1,5 @@
 import type { IntegrationType } from "#/lib/integrations/types.ts";
-import type { EntityColumn } from "#/lib/ontology/types.ts";
+import type { CoreTypeName, EntityColumn } from "#/lib/ontology/types.ts";
 
 export type IntegrationLinkRule = {
   linkName: string;
@@ -8,7 +8,7 @@ export type IntegrationLinkRule = {
 };
 
 export type IntegrationContractEntity = {
-  name: string;
+  name: CoreTypeName;
   columns: EntityColumn[];
 };
 

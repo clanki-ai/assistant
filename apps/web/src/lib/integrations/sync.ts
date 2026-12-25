@@ -3,10 +3,11 @@ import { and, asc, desc, eq, or } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns, integrations } from "#/db/schema.ts";
 import { deleteRowByExternalKey, findExternalRowId, upsertRow } from "#/lib/ontology/rows.ts";
-import { withRowWriteContextAsync } from "#/lib/automations/write-context.ts";
+import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
 import { requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
+import { parseJsonRecord } from "#/lib/zod/json.ts";
 import { AppError, isAppError } from "#/lib/errors.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { isSyncAlreadyRunningError, isTransientSyncFailure } from "./errors.ts";
@@ -27,7 +28,6 @@ import {
   refreshIntegrationStatus,
   requireIntegration,
 } from "./integrations.ts";
-import { parseJsonRecord, stringifyJson } from "./serialize.ts";
 import type { IntegrationSyncRunRecord, SyncStats } from "./types.ts";
 import { syncRunStatusSchema, syncStatsSchema } from "./types.ts";
 
@@ -390,7 +390,7 @@ export async function syncIntegration(
         integrationId,
         status: "running",
         startedAt,
-        stats: stringifyJson(emptyStats()),
+        stats: JSON.stringify(emptyStats()),
         cursorBefore,
       })
       .returning();
@@ -428,7 +428,7 @@ export async function syncIntegration(
       .set({
         status,
         finishedAt,
-        stats: stringifyJson(result.stats),
+        stats: JSON.stringify(result.stats),
         cursorAfter: result.cursorAfter,
       })
       .where(eq(integrationSyncRuns.id, run.id))
@@ -458,7 +458,7 @@ export async function syncIntegration(
       .set({
         status: "failed",
         finishedAt,
-        stats: stringifyJson(emptyStats()),
+        stats: JSON.stringify(emptyStats()),
       })
       .where(eq(integrationSyncRuns.id, run.id));
 

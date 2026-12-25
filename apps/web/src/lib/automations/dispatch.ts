@@ -1,7 +1,12 @@
+import type { BatchItem } from "drizzle-orm/batch";
+
+import type { ReportError } from "#/lib/errors.ts";
+import { subscribeToRowEvents } from "#/lib/ontology/events.ts";
+import type { OntologyEvent, OntologyEventSource } from "#/lib/ontology/types.ts";
+
 import { matchesFilter } from "./filters.ts";
 import { listEnabledAutomationsForTrigger } from "./registry.ts";
-import { createAutomationRun } from "./runs.ts";
-import type { OntologyEvent, OntologyEventSource } from "./types.ts";
+import { automationRunStatements } from "./runs.ts";
 
 function getEventUserId(source: OntologyEventSource): string | null {
   // Rows written by an automation never trigger further automations.
@@ -11,18 +16,34 @@ function getEventUserId(source: OntologyEventSource): string | null {
   return source.userId;
 }
 
-/** Stores a run, and the job that executes it, for every automation the event triggers. */
-export async function dispatchOntologyEvent(event: OntologyEvent): Promise<void> {
+/** Builds a run, and the job that executes it, for every automation the event triggers. */
+async function startMatchingAutomations(event: OntologyEvent): Promise<BatchItem<"sqlite">[]> {
   const userId = getEventUserId(event.source);
   if (!userId) {
-    return;
+    return [];
   }
 
   const automations = await listEnabledAutomationsForTrigger(userId, event.entity, event.type);
+  return automations
+    .filter(({ definition }) => matchesFilter(definition.trigger.filter, event))
+    .flatMap((automation) => automationRunStatements(automation, event));
+}
 
-  for (const automation of automations) {
-    if (matchesFilter(automation.definition.trigger.filter, event)) {
-      await createAutomationRun(automation, event);
+/**
+ * Lets row changes start automations. When looking them up fails, for example because
+ * a stored definition is invalid, that is reported and the row is still saved.
+ */
+export function subscribeAutomationsToRowEvents(onError: ReportError): void {
+  subscribeToRowEvents("automations", async (event) => {
+    try {
+      return await startMatchingAutomations(event);
+    } catch (error) {
+      onError(error, {
+        source: "automation_dispatch",
+        type: event.type,
+        entity: event.entity,
+      });
+      return [];
     }
-  }
+  });
 }

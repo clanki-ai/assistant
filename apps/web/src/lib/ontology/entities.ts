@@ -4,12 +4,15 @@ import { getDb } from "#/db/index.ts";
 import { isInternalTableName } from "#/db/internal-tables.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
-import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
-
 import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
 import { AppError } from "#/lib/errors.ts";
 import { getEntityColumns } from "./introspect.ts";
-import type { CreateEntityInput, EntityColumn, UpdateEntityInput } from "./types.ts";
+import {
+  isCoreTypeName,
+  type CreateEntityInput,
+  type EntityColumn,
+  type UpdateEntityInput,
+} from "./types.ts";
 
 type TableCountRow = {
   count: number;
@@ -91,7 +94,7 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
     throw new AppError(`Entity "${input.name}" already exists`, "entity_exists", 409);
   }
 
-  if (!options.managedBy && isIntegrationReservedEntityName(input.name)) {
+  if (!options.managedBy && isCoreTypeName(input.name)) {
     throw new AppError(
       `Entity "${input.name}" is reserved for integrations`,
       "reserved_entity",

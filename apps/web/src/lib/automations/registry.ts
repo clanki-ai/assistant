@@ -5,7 +5,6 @@ import { automations } from "#/db/schema.ts";
 import { parseUnknown } from "#/lib/zod/json.ts";
 
 import { AutomationError } from "./errors.ts";
-import { stringifyJson } from "./serialize.ts";
 import type {
   AutomationDefinition,
   AutomationRecord,
@@ -89,7 +88,7 @@ export async function createAutomation(
       name: input.name,
       description: input.description ?? null,
       enabled: input.enabled,
-      definition: stringifyJson(input.definition),
+      definition: JSON.stringify(input.definition),
       createdAt: now,
       updatedAt: now,
     })
@@ -121,7 +120,7 @@ export async function updateAutomation(
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
-      ...(input.definition !== undefined ? { definition: stringifyJson(input.definition) } : {}),
+      ...(input.definition !== undefined ? { definition: JSON.stringify(input.definition) } : {}),
       updatedAt: new Date(),
     })
     .where(and(eq(automations.id, id), eq(automations.userId, userId)))

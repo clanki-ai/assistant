@@ -3,12 +3,12 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
 
+import { parseJsonRecord } from "#/lib/zod/json.ts";
 import { AppError } from "#/lib/errors.ts";
 import { getConnectedGoogleAccount, probeGoogleTokenHealth } from "./gmail/credentials.ts";
 import { stopGmailWatch } from "./gmail/watch.ts";
 import { getIntegrationTypeInfo, requireIntegrationContract } from "./registry.ts";
 import { ensureIntegrationSchema } from "./schema.ts";
-import { parseJsonRecord, stringifyJson } from "./serialize.ts";
 import {
   integrationStatusSchema,
   integrationTypeSchema,
@@ -161,7 +161,7 @@ export async function createIntegration(
       type: input.type,
       displayName: input.displayName,
       status: connection.status,
-      config: stringifyJson(input.config),
+      config: JSON.stringify(input.config),
       credentialRef: connection.credentialRef,
       contractVersion: contract.version,
     })

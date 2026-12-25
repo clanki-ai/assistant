@@ -1,17 +1,25 @@
 import { z } from "zod";
 
-import { isIntegrationReservedEntityName } from "#/lib/integrations/reserved-names.ts";
+import { jsonRecordSchema } from "#/lib/zod/json.ts";
 
-import { IDENTIFIER_REGEX } from "./ddl.ts";
-
-const identifierSchema = z
+export const identifierSchema = z
   .string()
   .regex(
-    IDENTIFIER_REGEX,
+    /^[a-z][a-z0-9_]*$/,
     "Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores",
   );
 
-export { identifierSchema };
+/**
+ * Entities the app defines itself. Users and automations cannot create them or change
+ * their rows. See `docs/design/core-types.md` for the types that will replace these two.
+ */
+const coreTypeNameSchema = z.enum(["email", "person"]);
+
+export type CoreTypeName = z.infer<typeof coreTypeNameSchema>;
+
+export function isCoreTypeName(name: string): boolean {
+  return coreTypeNameSchema.safeParse(name).success;
+}
 
 export const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
 
@@ -23,7 +31,7 @@ export const entityColumnSchema = z.object({
 
 export const createEntitySchema = z.object({
   name: identifierSchema.refine(
-    (name) => !isIntegrationReservedEntityName(name),
+    (name) => !isCoreTypeName(name),
     "Entity name is reserved for integrations",
   ),
   columns: z.array(entityColumnSchema).default([]),
@@ -55,7 +63,7 @@ const nonEmptyRowValuesSchema = rowValuesSchema.refine(
 );
 
 const mutableEntitySchema = identifierSchema.refine(
-  (name) => !isIntegrationReservedEntityName(name),
+  (name) => !isCoreTypeName(name),
   "Cannot modify rows in integration-managed entities",
 );
 
@@ -112,3 +120,50 @@ export type ListRowsOptions = {
 };
 export type ListRowsQuery = z.infer<typeof listRowsQuerySchema>;
 export type RowValues = z.infer<typeof rowValuesSchema>;
+
+/** The column on the source entity that holds a link. */
+export function linkColumnName(linkName: string): string {
+  return `${linkName}_id`;
+}
+
+export const ontologyEventTypeSchema = z.enum(["row.created", "row.updated", "row.deleted"]);
+
+const ontologyEventSourceSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("api"), userId: z.string() }),
+  z.object({ type: z.literal("chat"), userId: z.string() }),
+  z.object({
+    type: z.literal("integration"),
+    userId: z.string(),
+    integrationId: z.number().int().positive(),
+    syncRunId: z.number().int().positive().optional(),
+  }),
+  z.object({
+    type: z.literal("automation"),
+    userId: z.string(),
+    automationRunId: z.number().int().positive(),
+  }),
+  z.object({ type: z.literal("system") }),
+]);
+
+/** What an integration calls the item that a row was made from. */
+const externalKeySchema = z.object({
+  integrationId: z.number().int().positive(),
+  externalKind: z.string().min(1),
+  externalId: z.string().min(1),
+});
+
+export const ontologyEventSchema = z.object({
+  id: z.string().min(1),
+  type: ontologyEventTypeSchema,
+  entity: identifierSchema,
+  rowId: z.number().int().positive(),
+  row: jsonRecordSchema,
+  external: externalKeySchema.optional(),
+  source: ontologyEventSourceSchema,
+  occurredAt: z.string().min(1),
+});
+
+export type OntologyEventType = z.infer<typeof ontologyEventTypeSchema>;
+export type OntologyEventSource = z.infer<typeof ontologyEventSourceSchema>;
+export type ExternalKey = z.infer<typeof externalKeySchema>;
+export type OntologyEvent = z.infer<typeof ontologyEventSchema>;

@@ -11,7 +11,6 @@ const TRIGGER_FIELDS = {
   id: "leaf",
   occurredAt: "leaf",
   row: "record",
-  previousRow: "record",
   external: "record",
   source: "record",
 } as const;

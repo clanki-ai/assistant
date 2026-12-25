@@ -1,4 +1,6 @@
-import type { FilterClause, FilterDSL, OntologyEvent } from "./types.ts";
+import type { OntologyEvent } from "#/lib/ontology/types.ts";
+
+import type { FilterClause, FilterDSL } from "./types.ts";
 
 function getFieldValue(row: Record<string, unknown>, field: string): unknown {
   return row[field];
