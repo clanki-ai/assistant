@@ -1,3 +1,6 @@
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -33,7 +36,10 @@ const signedInUser = vi.fn<() => string | undefined>();
 // The real session and tool gate, with a script in the place of the vendor.
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ runTurn: (turn) => runTurn(turn) });
-  provider.deleteSession = (id) => Promise.resolve(deletedAtVendor(id));
+  provider.deleteSession = (id) => {
+    deletedAtVendor(id);
+    return Promise.resolve();
+  };
   return { ...(await importOriginal()), createProvider: () => provider };
 });
 vi.mock(import("#/lib/auth-session.ts"), () => ({
@@ -268,7 +274,7 @@ describe("chats", () => {
   });
 
   it("goes on without a browser, and shows a new one everything so far", async () => {
-    const pause = Promise.withResolvers<void>();
+    const pause: PromiseWithResolvers<void> = Promise.withResolvers();
     runTurn.mockImplementationOnce(async ({ onReasoning, onText }) => {
       onReasoning("Hmm.");
       onText("Hello ");
@@ -321,7 +327,7 @@ describe("chats", () => {
 
   it("limits how many answers run at the same time", async () => {
     runTurn.mockImplementation(async ({ signal }) => {
-      await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+      await once(signal, "abort");
     });
     const attempts = await Promise.all(
       Array.from({ length: 6 }, () => callApi(chatsRoute, "POST", { body: { text: "Hi" } })),
@@ -368,7 +374,7 @@ describe("chats", () => {
   });
 
   it("lets go of a browser that does not keep up", async () => {
-    const pause = Promise.withResolvers<void>();
+    const pause: PromiseWithResolvers<void> = Promise.withResolvers();
     runTurn.mockImplementationOnce(async ({ onText }) => {
       await pause.promise;
       for (let count = 0; count < 100; count += 1) {
@@ -378,7 +384,7 @@ describe("chats", () => {
     const { id } = await startChat();
     const response = await callApi(eventsRoute, "GET", { params: { chatId: id } });
     // Long enough for the first event, which nobody reads either.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await sleep(50);
     pause.resolve();
     await vi.waitFor(async () => expect(lastAnswer(await loadChat(id))?.status).toBe("done"));
 

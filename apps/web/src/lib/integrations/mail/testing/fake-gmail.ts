@@ -232,7 +232,7 @@ export async function startFakeGmail() {
     return `${tag} NO ${fake.refusal ?? "[AUTHENTICATIONFAILED] Invalid credentials (Failure)"}`;
   }
 
-  function answer(client: Client, tag: string, command: string) {
+  function answer(client: Client, tag: string, command: string): void {
     const { socket } = client;
     const reply = (text: string) => socket.write(`${text}\r\n`);
     const done = (text = "Success") => reply(`${tag} OK ${text}`);
@@ -242,16 +242,20 @@ export async function startFakeGmail() {
     switch (name) {
       case "CAPABILITY":
         reply(`* CAPABILITY ${CAPABILITIES}`);
-        return done();
+        done();
+        return;
       case "ID":
         reply(`* ID ("name" "GImap" "vendor" "Google, Inc.")`);
-        return done();
+        done();
+        return;
       case "AUTHENTICATE":
         client.signInTag = tag;
-        return reply("+ ");
+        reply("+ ");
+        return;
       case "NAMESPACE":
         reply(`* NAMESPACE (("" "/")) NIL NIL`);
-        return done();
+        done();
+        return;
       case "LIST": {
         reply(`* LIST (\\HasNoChildren) "/" "INBOX"`);
         for (const [folder, use] of Object.entries(FOLDERS)) {
@@ -259,12 +263,14 @@ export async function startFakeGmail() {
             reply(`* LIST (\\HasNoChildren ${use}) "/" "[Gmail]/${folder}"`);
           }
         }
-        return done();
+        done();
+        return;
       }
       case "EXAMINE": {
         const folder = Object.entries(folders).find(([path]) => rest.includes(`/${path}`))?.[1];
         if (!folder) {
-          return reply(`${tag} NO [NONEXISTENT] Unknown Mailbox`);
+          reply(`${tag} NO [NONEXISTENT] Unknown Mailbox`);
+          return;
         }
         client.folder = folder;
         client.news = [];
@@ -272,12 +278,14 @@ export async function startFakeGmail() {
         reply(`* OK [UIDVALIDITY ${folder.uidValidity}] UIDs valid.`);
         reply(`* ${folder.messages.length} EXISTS`);
         reply(`* OK [UIDNEXT ${folder.nextUid}] Predicted next UID.`);
-        return done("[READ-ONLY] selected. (Success)");
+        done("[READ-ONLY] selected. (Success)");
+        return;
       }
       case "IDLE":
         client.idleTag = tag;
         reply("+ idling");
-        return flush(client);
+        flush(client);
+        return;
       case "UID SEARCH":
       case "SEARCH": {
         const [, isExtended, criteria] = /^(RETURN \([^)]*\) )?(.*)$/.exec(rest) ?? [];
@@ -287,7 +295,8 @@ export async function startFakeGmail() {
             ? `* ESEARCH (TAG "${tag}") UID${uids.length > 0 ? ` ALL ${uids.join(",")}` : ""}`
             : `* SEARCH ${uids.join(" ")}`,
         );
-        return done();
+        done();
+        return;
       }
       case "UID FETCH":
       case "FETCH": {
@@ -295,25 +304,31 @@ export async function startFakeGmail() {
         if (client.folder) {
           fetch(client.folder, name === "UID FETCH", range, items, client);
         }
-        return done();
+        done();
+        return;
       }
       case "NOOP":
       case "ENABLE":
         flush(client);
-        return done();
+        done();
+        return;
       case "LOGOUT":
         reply("* BYE");
         done();
-        return socket.end();
+        socket.end();
+        return;
       default:
-        return reply(`${tag} BAD Unknown command`);
+        reply(`${tag} BAD Unknown command`);
+        return;
     }
   }
 
   const server = createServer({ key, cert }, (socket) => {
     const client: Client = { socket, folder: null, idleTag: null, signInTag: null, news: [] };
     clients.add(client);
-    socket.on("close", () => clients.delete(client));
+    socket.on("close", () => {
+      clients.delete(client);
+    });
     socket.on("error", () => {});
     socket.write("* OK Gimap ready for requests\r\n");
     let input = "";

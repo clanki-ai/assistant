@@ -25,7 +25,14 @@ export default function GmailNotice() {
   });
 
   return (
-    <AlertDialog open={isShown} onOpenChange={(open) => !open && dismiss()}>
+    <AlertDialog
+      open={isShown}
+      onOpenChange={(open) => {
+        if (!open) {
+          dismiss();
+        }
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Connect Gmail again</AlertDialogTitle>

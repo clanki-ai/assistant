@@ -141,7 +141,9 @@ export class ToolGate {
    */
   async close(): Promise<void> {
     const calls = [...this.unstarted.values()];
-    calls.forEach(({ approval }) => approval.resolve(false));
+    for (const { approval } of calls) {
+      approval.resolve(false);
+    }
     const [cancelled] = await Promise.all([
       this.settleInTime(
         calls.map(
@@ -224,8 +226,8 @@ export class ToolGate {
   private track<T>(work: () => Promise<T>): Promise<T> {
     const running = work();
     this.busy.add(running);
-    const done = () => this.busy.delete(running);
-    running.then(done, done);
+    const forget = () => this.busy.delete(running);
+    running.then(forget, forget);
     return running;
   }
 

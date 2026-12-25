@@ -88,10 +88,18 @@ function run(args: string[], env: Record<string, string>) {
   running.add(child);
 
   const result = { child, output: "" };
-  child.stdout.on("data", (chunk: Buffer) => (result.output += chunk.toString()));
-  child.stderr.on("data", (chunk: Buffer) => (result.output += chunk.toString()));
-  child.on("error", (error) => (result.output += String(error)));
-  child.on("close", () => running.delete(child));
+  child.stdout.on("data", (chunk: Buffer) => {
+    result.output += chunk.toString();
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    result.output += chunk.toString();
+  });
+  child.on("error", (error) => {
+    result.output += String(error);
+  });
+  child.on("close", () => {
+    running.delete(child);
+  });
   return result;
 }
 

@@ -315,7 +315,7 @@ export async function followChat(
   if (!turn || signal.aborted) {
     return;
   }
-  const ended = Promise.withResolvers<void>();
+  const ended: PromiseWithResolvers<void> = Promise.withResolvers();
   const listener = (event: TurnEvent) => {
     send(event);
     if (event.type === "end") {

@@ -66,7 +66,9 @@ export class ToolGuard {
           const calls = this.checkSaved(input.data);
           // A message from an earlier turn must not count for a call that this turn reported.
           if (calls.length > 0 && (await checkpoints.get(input)) === null) {
-            calls.forEach((id) => this.checkedCalls.add(id));
+            for (const id of calls) {
+              this.checkedCalls.add(id);
+            }
           }
           await checkpoints.create(input);
         },

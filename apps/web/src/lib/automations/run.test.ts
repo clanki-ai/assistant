@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { createServer } from "node:http";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -37,12 +38,14 @@ beforeEach(async () => {
   userId = await createTestUser(database.db);
   subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   await createEntity({ name: "order", columns: [] });
-  await new Promise<void>((resolve) => webhooks.listen(0, "127.0.0.1", resolve));
+  webhooks.listen(0, "127.0.0.1");
+  await once(webhooks, "listening");
   const address = webhooks.address();
   webhookOrigin = typeof address === "object" ? `http://127.0.0.1:${address?.port}` : "";
 });
 afterEach(async () => {
-  await new Promise((resolve) => webhooks.close(resolve));
+  webhooks.close();
+  await once(webhooks, "close");
   database.dispose();
 });
 

@@ -105,7 +105,9 @@ export class ClaudeGuard {
   checkMessage(message: SDKMessage): void {
     if (message.type === "system" && message.subtype === "init") {
       parseSupportedVersion(message.claude_code_version);
-      message.tools.forEach((tool) => this.checkTool(tool));
+      for (const tool of message.tools) {
+        this.checkTool(tool);
+      }
       for (const { name, source } of message.mcp_servers) {
         if (name !== SERVER_NAME || source !== "sdk") {
           this.block(foreignToolError("Claude", `the server ${name}`));

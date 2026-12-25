@@ -174,8 +174,16 @@ export async function connectMail(options: ConnectMailOptions) {
       message: `Clanki cannot see all mail. In ${provider.name}, open Settings, then Labels, and turn on "Show in IMAP" for All Mail.`,
     });
   }
-  client.on("exists", ({ path }) => path === allMail && onChange?.());
-  client.on("expunge", ({ path }) => path === allMail && onChange?.());
+  client.on("exists", ({ path }) => {
+    if (path === allMail) {
+      onChange?.();
+    }
+  });
+  client.on("expunge", ({ path }) => {
+    if (path === allMail) {
+      onChange?.();
+    }
+  });
 
   /** Reads one message. Null when it is gone. */
   async function fetchOne(uid: number, query: FetchQueryObject) {

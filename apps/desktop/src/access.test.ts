@@ -95,7 +95,9 @@ it("sends nothing to a program that took the port of a server that stopped", asy
 });
 
 it("does not send the secret when the server stops during a renewal", async () => {
-  server.once("request", () => (isServerRunning = false));
+  server.once("request", () => {
+    isServerRunning = false;
+  });
   refuse();
   await vi.waitFor(() => expect(received).toStrictEqual(["GET"]));
   await sleep(100);
@@ -104,7 +106,13 @@ it("does not send the secret when the server stops during a renewal", async () =
 
 it.each([
   ["it", () => (isGenuine = false)],
-  ["the sessions it opens", () => server.on("request", () => (isOpen = false))],
+  [
+    "the sessions it opens",
+    () =>
+      server.on("request", () => {
+        isOpen = false;
+      }),
+  ],
 ])("sends the secret once to something that keeps refusing %s", async (_what, breakServer) => {
   breakServer();
   for (let i = 0; i < 20; i++) {

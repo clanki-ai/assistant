@@ -14,7 +14,9 @@ let server: Server;
 const others: NetServer[] = [];
 
 beforeEach(() => {
-  server = createServer((_request, response) => response.end("ours"));
+  server = createServer((_request, response) => {
+    response.end("ours");
+  });
 });
 afterEach(() => {
   server.closeAllConnections();

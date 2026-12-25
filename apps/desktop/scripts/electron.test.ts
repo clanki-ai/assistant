@@ -6,6 +6,9 @@ import { promisify } from "node:util";
 
 import { expect, it } from "vite-plus/test";
 
+// oxlint-disable-next-line typescript/strict-void-return -- `execFile` has its own promise version
+const run = promisify(execFile);
+
 it.runIf(process.platform === "darwin")(
   "copies the app once for runs that start together",
   async () => {
@@ -22,7 +25,7 @@ it.runIf(process.platform === "darwin")(
     const script = `import { getNamedCopy } from ${JSON.stringify(join(import.meta.dirname, "electron.ts"))};
     console.log(getNamedCopy(${JSON.stringify(program)}, true));`;
     const runs = Array.from({ length: 6 }, () =>
-      promisify(execFile)(process.execPath, ["--input-type=module", "--eval", script]),
+      run(process.execPath, ["--input-type=module", "--eval", script]),
     );
 
     const paths = (await Promise.all(runs)).map(({ stdout }) => stdout.trim());
