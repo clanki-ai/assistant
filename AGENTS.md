@@ -59,6 +59,10 @@ ab open "$url/entities" && ab snapshot -i && ab errors && ab screenshot "$tmp/pa
 ab close
 ```
 
+`t3.json` lets T3 Code install dependencies in a new worktree, start the app, and clean up when a
+thread settles: that stops its servers and deletes `node_modules` and builds, but keeps `.data`.
+`pnpm` commands install again when needed.
+
 Stop the server when you are done. Check changes to `bin/`, `src/server.ts` or the build with
 `pnpm build && PORT=3100 DATA_DIR=$(mktemp -d) pnpm start` too.
 
