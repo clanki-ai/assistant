@@ -10,13 +10,13 @@ const packagesFolder = join(import.meta.dirname, "../packages");
  * See `docs/architecture/monorepo.md`. Remove a line here when its files have moved.
  */
 const destinations: Array<[path: string, name: string]> = [
-  // Goes away with TanStack Start, and connects pages and server until then.
+  // Goes away with TanStack Start.
+  ["client.tsx", "start"],
   ["start.ts", "start"],
   ["lib/auth-middleware.ts", "start"],
-  ["lib/auth.functions.ts", "start"],
-  ["lib/document-", "start"],
-  ["lib/hint-cookies.server.ts", "start"],
   ["lib/script-nonce.ts", "start"],
+  // Stays in `web`, but gives Start the nonce for its scripts.
+  ["router.tsx", "start"],
 
   ["lib/automations/api.ts", "web"],
   ["lib/automations/display.", "web"],
@@ -87,8 +87,8 @@ const allowed: Partial<Record<string, string[]>> = {
   integrations: ["engine", "ontology", "db", "contracts"],
   providers: ["home", "contracts"],
   server: packages,
-  web: ["contracts", "start"],
-  start: [...packages, "server", "web"],
+  web: ["contracts"],
+  start: ["server", "web"],
 };
 const allowedTypes: Partial<Record<string, string[]>> = { engine: ["providers"] };
 

@@ -9,7 +9,7 @@
       "entry": ["scripts/{start,verify}.ts!"]
     },
     "apps/web": {
-      "entry": ["src/server.ts!", "bin/start.mjs!", "scripts/ai.ts!"],
+      "entry": ["src/client.tsx!", "src/server.ts!", "bin/start.mjs!", "scripts/ai.ts!"],
       "project": ["**/*.{js,mjs,ts,tsx,css}!", "!src/**/testing/**!", "!src/test/**!"],
       "ignore": ["src/components/ui/**"]
     },

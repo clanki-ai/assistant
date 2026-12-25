@@ -32,6 +32,8 @@ function post(path: string, email: string, { password = "correct-horse" } = {}) 
   );
 }
 
+const getSession = () => auth.handler(new Request(`${ORIGIN}/api/auth/get-session`));
+
 const countUsers = () => database.db.$count(user);
 
 describe("sign-in without Google", () => {
@@ -60,5 +62,24 @@ describe("sign-in without Google", () => {
 
     expect(responses.filter((response) => response.ok)).toHaveLength(1);
     expect(await countUsers()).toBe(1);
+  });
+});
+
+describe("rate limits", () => {
+  it("allows any number of session checks, but few attempts to sign in", async () => {
+    // Better Auth only turns them on in production.
+    (await auth.$context).rateLimit.enabled = true;
+
+    const checks: number[] = [];
+    for (let i = 0; i < 150; i++) {
+      checks.push((await getSession()).status);
+    }
+    expect(new Set(checks)).toEqual(new Set([200]));
+
+    const attempts: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      attempts.push((await post("sign-in/email", "ada@local.test")).status);
+    }
+    expect(attempts).toEqual([401, 401, 401, 429]);
   });
 });

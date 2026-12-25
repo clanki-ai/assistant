@@ -101,7 +101,7 @@ export default function EmailPasswordForm({ mode, google, redirectTo }: EmailPas
         return;
       }
 
-      // Full navigation so SSR + auth middleware pick up the fresh session cookie.
+      // A full navigation, so that nothing from before signing in stays in memory.
       window.location.assign(resolvePostLoginPath(redirectTo));
     } catch {
       showError({ message: "Cannot reach Clanki. Try again." });

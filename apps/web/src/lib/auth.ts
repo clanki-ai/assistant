@@ -38,6 +38,9 @@ export function createAuth({ db, secret, baseUrl, trustedOrigins, google }: Auth
           },
         }
       : {},
+    // Pages check the session at every navigation. The limit only resets after a pause of ten seconds,
+    // so ordinary use would reach it.
+    rateLimit: { customRules: { "/get-session": false } },
     advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     account: {
       // The Gmail account being connected may differ from the sign-in email.

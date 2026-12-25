@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as ApiSignInOptionsRouteImport } from './routes/api/sign-in-options'
 import { Route as ApiLinksRouteImport } from './routes/api/links'
 import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
 import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
@@ -60,6 +61,11 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
+} as any)
+const ApiSignInOptionsRoute = ApiSignInOptionsRouteImport.update({
+  id: '/api/sign-in-options',
+  path: '/api/sign-in-options',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLinksRoute = ApiLinksRouteImport.update({
   id: '/api/links',
@@ -257,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/integrations': typeof ApiIntegrationsRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
@@ -294,6 +301,7 @@ export interface FileRoutesByTo {
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/integrations': typeof ApiIntegrationsRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/': typeof AuthenticatedIndexRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/api/entities': typeof ApiEntitiesRouteWithChildren
   '/api/integrations': typeof ApiIntegrationsRouteWithChildren
   '/api/links': typeof ApiLinksRoute
+  '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -375,6 +384,7 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/integrations'
     | '/api/links'
+    | '/api/sign-in-options'
     | '/chats/$chatId'
     | '/api/auth/$'
     | '/api/automations/$id'
@@ -412,6 +422,7 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/integrations'
     | '/api/links'
+    | '/api/sign-in-options'
     | '/'
     | '/chats/$chatId'
     | '/api/auth/$'
@@ -451,6 +462,7 @@ export interface FileRouteTypes {
     | '/api/entities'
     | '/api/integrations'
     | '/api/links'
+    | '/api/sign-in-options'
     | '/_authenticated/'
     | '/_authenticated/chats/$chatId'
     | '/api/auth/$'
@@ -491,6 +503,7 @@ export interface RootRouteChildren {
   ApiEntitiesRoute: typeof ApiEntitiesRouteWithChildren
   ApiIntegrationsRoute: typeof ApiIntegrationsRouteWithChildren
   ApiLinksRoute: typeof ApiLinksRoute
+  ApiSignInOptionsRoute: typeof ApiSignInOptionsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -516,6 +529,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/sign-in-options': {
+      id: '/api/sign-in-options'
+      path: '/api/sign-in-options'
+      fullPath: '/api/sign-in-options'
+      preLoaderRoute: typeof ApiSignInOptionsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/links': {
       id: '/api/links'
@@ -922,6 +942,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEntitiesRoute: ApiEntitiesRouteWithChildren,
   ApiIntegrationsRoute: ApiIntegrationsRouteWithChildren,
   ApiLinksRoute: ApiLinksRoute,
+  ApiSignInOptionsRoute: ApiSignInOptionsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

@@ -41,6 +41,8 @@ function startServer(serverPort: number) {
       HOST: "",
       BETTER_AUTH_URL: "",
       TRUSTED_ORIGINS: "",
+      GOOGLE_CLIENT_ID: "",
+      GOOGLE_CLIENT_SECRET: "",
       PORTLESS_URL: "https://my-branch.clanki.localhost",
       GMAIL_PUSH_VERIFICATION_TOKEN: "",
     },
@@ -59,7 +61,7 @@ function send(
   method: string,
   path: string,
   { headers = {}, body }: { headers?: OutgoingHttpHeaders; body?: string } = {},
-): Promise<{ status: number; body: string; cookies: string[]; location?: string }> {
+): Promise<{ status: number; body: string; cookies: string[] }> {
   return new Promise((resolve, reject) => {
     httpRequest({ host: "127.0.0.1", port, method, path, headers }, (response) => {
       let text = "";
@@ -69,7 +71,6 @@ function send(
           status: response.statusCode ?? 0,
           body: text,
           cookies: response.headers["set-cookie"] ?? [],
-          location: response.headers.location,
         }),
       );
     })
@@ -137,11 +138,11 @@ describe("server", () => {
     expect((await send("POST", "/API/chat", { body: "{}" })).status).toBe(401);
   });
 
-  it("sends page visits without a session to the login page, whatever scheme a proxy uses", async () => {
-    const page = await send("GET", "/entities?sort=name", { headers: { accept: "text/html" } });
+  it("tells the login page, without a session, only which ways to sign in exist", async () => {
+    const { status, body } = await send("GET", "/api/sign-in-options");
 
-    expect(page.status).toBe(302);
-    expect(page.location).toBe("/login?redirect=%2Fentities%3Fsort%3Dname");
+    expect(status).toBe(200);
+    expect(JSON.parse(body)).toEqual({ data: { canCreateAccount: false, google: false } });
   });
 
   it("refuses requests for a host it does not know", async () => {

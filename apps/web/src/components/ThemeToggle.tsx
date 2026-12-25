@@ -1,8 +1,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { writeClientThemeHint } from "#/lib/hint-cookies.ts";
-import type { ThemeMode } from "#/lib/ui-hints.ts";
+import type { ThemeMode } from "#/lib/theme.ts";
 import type { VariantProps } from "class-variance-authority";
 import { Button, type buttonVariants } from "@/components/ui/button";
 import {
@@ -50,7 +49,6 @@ function applyThemeMode(mode: ThemeMode) {
 
 function setThemeMode(mode: ThemeMode) {
   window.localStorage.setItem("theme", mode);
-  writeClientThemeHint(mode);
   applyThemeMode(mode);
   for (const listener of modeListeners) {
     listener();

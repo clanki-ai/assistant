@@ -153,7 +153,7 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
 
   await step("signed out, /entities redirects to the login page", async () => {
     await page.goto("/entities");
-    assert.equal(page.url(), `${origin}/login?redirect=%2Fentities`);
+    await page.waitForURL(`${origin}/login?redirect=%2Fentities`);
   });
 
   await step("the form creates the account", async () => {
@@ -184,8 +184,12 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
     await submitAccountForm(page, "Sign in");
   });
 
+  await step("signed in, the login page redirects into the app", async () => {
+    await page.goto("/login?redirect=%2Fentities%3Fsettings%3Dintegrations");
+    await page.waitForURL(`${origin}/entities?settings=integrations`);
+  });
+
   await step("the settings offer to connect Gmail", async () => {
-    await page.goto("/entities?settings=integrations");
     await page.getByRole("button", { name: "Connect Google account" }).waitFor();
   });
 

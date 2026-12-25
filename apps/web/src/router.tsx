@@ -1,5 +1,6 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
+import NeutralScreen from "#/components/NeutralScreen.tsx";
 import NotFoundPage from "#/components/NotFoundPage.tsx";
 import { getScriptNonce } from "#/lib/script-nonce.ts";
 import { routeTree } from "./routeTree.gen";
@@ -12,6 +13,11 @@ export function getRouter() {
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
     defaultNotFoundComponent: NotFoundPage,
+    // The page that the server sends. `client.tsx` replaces it once the first page has loaded. After
+    // that, a slow navigation keeps the current page, with its chat, on the screen.
+    defaultPendingComponent: NeutralScreen,
+    defaultPendingMs: Infinity,
+    defaultPendingMinMs: 0,
   });
 
   return router;
