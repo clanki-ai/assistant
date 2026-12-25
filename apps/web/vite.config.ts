@@ -90,6 +90,8 @@ const config = defineConfig({
     tanstackStart(),
     viteReact(),
     babel({
+      // Babel looks for the compiler here instead of in the folder the server was started from.
+      cwd: import.meta.dirname,
       presets: [reactCompilerPreset()],
     }),
     uploadSourcemaps &&

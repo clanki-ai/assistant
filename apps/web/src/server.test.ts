@@ -28,9 +28,11 @@ function findFreePort(): Promise<number> {
 
 function startServer(serverPort: number) {
   // Vite allows one development server per checkout. These run next to a developer's own.
-  const command = ["node_modules/vite-plus/bin/vp", "dev", "--bypass-lock"];
+  const command = ["node_modules/vite-plus/bin/vp", "dev", "apps/web", "--bypass-lock"];
   const child = spawn(process.execPath, command, {
-    cwd: project,
+    // The root, as `pnpm dev` does.
+    cwd: repository,
+    // Without the `NODE_PATH` of pnpm's launchers, with which any installed package is found.
     env: {
       PATH: process.env.PATH,
       PORT: String(serverPort),
@@ -167,6 +169,10 @@ describe("server", () => {
 
   describe("in development", () => {
     const data = join(directory, "data");
+
+    it("compiles the browser code", async () => {
+      expect(await send("GET", "/src/routes/__root.tsx")).toMatchObject({ status: 200 });
+    });
 
     it.each(["", "?raw", "?url", "?import", "?import&raw", "?inline", "?url&inline"])(
       "does not serve private files with the query '%s'",
