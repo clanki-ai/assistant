@@ -74,19 +74,6 @@ use: "dotenv#dotenvx"
 
 # Project context
 
-## Scaffold command
-
-```bash
-npx @tanstack/cli@latest create my-tanstack-app --agent --tailwind --add-ons drizzle,cloudflare
-```
-
-Post-scaffold wiring:
-
-```bash
-npx @tanstack/intent@latest install --map
-npx @tanstack/intent@latest list
-```
-
 ## Stack
 
 | Layer           | Choice                                                     |
@@ -94,65 +81,46 @@ npx @tanstack/intent@latest list
 | Framework       | TanStack Start (React 19)                                  |
 | Router          | TanStack Router (file-based)                               |
 | Styling         | Tailwind CSS v4 (`@tailwindcss/vite`)                      |
-| ORM             | Drizzle ORM (SQLite / Cloudflare D1)                       |
-| Deployment      | Cloudflare Workers (`@cloudflare/vite-plugin` + Wrangler)  |
-| Package manager | **bun** (`bun.lock`)                                       |
+| Database        | Local SQLite file through libSQL and Drizzle ORM           |
+| Runtime         | Node (`bin/start.mjs`, served by srvx)                     |
+| Package manager | **bun** (`bun.lock`), also runs scripts; no `bun:*` APIs   |
 | Template        | Blank (no example/demo routes)                             |
 | Agent skills    | TanStack Intent (`npx @tanstack/intent@latest load <use>`) |
 
 ## Environment variables
 
-Copy `.env.example` to `.env` for local development. Wrangler loads `.env` into the Worker runtime during `bun run dev`. Do not use `.dev.vars` alongside `.env` — Wrangler ignores `.env` when `.dev.vars` exists.
+All settings are optional and documented in `.env.example`. `src/config/index.ts` parses them; read settings through `getConfig()`, not `process.env`. The dev server and `bin/start.mjs` load `.env`. Browser code only sees variables with the `VITE_` prefix, fixed at build time.
 
-| Variable                 | Required               | Notes                                                                 |
-| ------------------------ | ---------------------- | --------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`     | Local + production     | `openssl rand -base64 32`; use `wrangler secret put` in prod          |
-| `BETTER_AUTH_URL`        | Local only             | `http://localhost:3000` in `.env`; production URL in `wrangler.jsonc` |
-| `GOOGLE_CLIENT_ID`       | Local + production     | Google OAuth client ID                                                |
-| `GOOGLE_CLIENT_SECRET`   | Local + production     | Google OAuth client secret                                            |
-| `CLOUDFLARE_ACCOUNT_ID`  | Remote migrations only | For optional `d1-http` Drizzle Kit ops against production D1          |
-| `CLOUDFLARE_DATABASE_ID` | Remote migrations only | From `bunx wrangler d1 create primary`                                |
-| `CLOUDFLARE_D1_TOKEN`    | Remote migrations only | Cloudflare API token with D1 edit permission                          |
-
-D1 is bound as `primary` in `wrangler.jsonc`. Access it in server code via `getDb()` (`src/db/index.ts`), which reads `env.primary` from `cloudflare:workers`.
-
-Client-exposed vars must use the `VITE_` prefix. On Workers, prefer `import { env } from 'cloudflare:workers'` or read `process.env` inside server handlers (not at module scope).
-
-## Commands (bun)
+## Commands
 
 ```bash
 bun install          # install dependencies
-bun run dev          # dev server on :3000
+bun run dev          # dev server on http://localhost:3000
 bun run build        # production build
-bun run preview      # preview production build
+bun run start        # run the production build with Node
 bun run test         # vitest
-bun run deploy       # build + wrangler deploy
-bun run cf-typegen         # generate worker env types (D1 binding)
-bun run db:generate        # drizzle-kit generate SQL migrations
-bun run db:migrate         # apply migrations to local D1
-bun run db:migrate:remote  # apply migrations to remote D1
+bun run db:generate  # generate a SQL migration from the schema
 ```
-
-## Deployment (Cloudflare Workers)
-
-1. `bunx wrangler d1 create primary` — paste `database_id` into `wrangler.jsonc`
-2. `bunx wrangler login`
-3. `bun run db:migrate:remote` — apply schema to production D1
-4. Deploy: `bun run deploy`
-
-`wrangler.jsonc` points `main` to `@tanstack/react-start/server-entry` with `nodejs_compat`. The Cloudflare Vite plugin is registered in `vite.config.ts` with `viteEnvironment: { name: 'ssr' }`.
 
 ## Architecture
 
 - **Routes**: `src/routes/` — file-based routing; `src/routeTree.gen.ts` is auto-generated (`bun run generate-routes`).
 - **Root shell**: `src/routes/__root.tsx` — HTML document, `HeadContent`, `Scripts`, layout chrome.
 - **Router factory**: `src/router.tsx` — `getRouter()` with typed `Register` module augmentation.
-- **Database**: `src/db/schema.ts` + `src/db/index.ts` — SQLite schema; `getDb()` returns a Drizzle D1 client (`drizzle-orm/d1`).
-- **Migrations**: `drizzle-kit generate` writes SQL to `./drizzle`; `wrangler d1 migrations apply` applies them.
-- **Config**: `drizzle.config.ts` (sqlite dialect); D1 binding in `wrangler.jsonc`.
+- **Server**: `src/server.ts` is the fetch handler. `src/lib/runtime.ts` opens the database, applies migrations and starts background jobs. `bin/start.mjs` serves the build with Node; `vite.config.ts` starts the same runtime in development.
+- **Request checks**: `src/lib/request-guard.ts` refuses unknown hosts and writes from other origins. `src/lib/auth-policy.ts` lists the only API paths that work without a session; new handlers also check it themselves with `runAuthenticatedApiHandler()`.
+- **Config**: `src/config/` — environment parsing and the generated auth secret.
+- **Database**: `src/db/` — `schema.ts`, `openDatabase()` and `getDb()`. One file, `ontology.db`, in the data directory (`.data` by default). WAL mode, foreign keys enforced. The server locks the directory, so only one process can use it.
+- **Migrations**: `bun run db:generate` writes SQL to `./drizzle`; the server applies pending ones at startup.
+- **Jobs**: `src/jobs/` — job runner on the `jobs` table with retries, leases and recurring schedules. Declare a `JobType`, add it with `enqueueJob()`, and register its handler in `src/lib/runtime.ts`. Delivery is at least once, so handlers must cope with being repeated.
+- **Automations**: writing a row stores a run and its job in one batch. `src/lib/automations/run.ts` executes the steps and saves each result, so a resumed run skips finished steps.
+- **AI**: `src/lib/ai/index.ts` returns TanStack AI text adapters for chat and automations from the provider in `AI_PROVIDER`. Register providers there.
+- **Auth**: Better Auth with email and password, plus Google when configured. Entity data is not scoped per user, so only one account may exist (`src/lib/auth.ts` and a database trigger).
 - **Runtime validation**: Use **Zod** for all runtime checks on unknown or external data (`JSON.parse`, `fetch` responses, request bodies, localStorage). Define schemas in colocated `schemas.ts` files (or next to the consumer), infer TypeScript types with `z.infer`, and parse via `schema.safeParse` / shared helpers in `src/lib/zod/json.ts`. Do not hand-roll `typeof` / `in` type guards for structured data.
 
-Load `@tanstack/start-client-core#start-core` and `@tanstack/start-client-core#start-core/deployment` before changing hosting, SSR, or server/client boundaries.
+`src/config`, `src/db`, `src/jobs` and `src/lib/ai/index.ts` are meant to become packages: keep TanStack Start imports out of them.
+
+Load `@tanstack/start-client-core#start-core` before changing hosting, SSR, or server/client boundaries.
 
 ### Testing
 
@@ -187,7 +155,6 @@ git push --force-with-lease
 **Always** run the full CI-equivalent check suite and fix any failures **before** `git commit`, **before opening a PR**, and **before updating a PR** (pushing new commits or refreshing the description). Do not commit broken code or open/update a PR and rely on CI to catch failures.
 
 ```bash
-bun run cf-typegen
 bun run typecheck
 bun run lint
 bun run format:check
@@ -198,7 +165,7 @@ bun run build
 
 If formatting or lint auto-fixes change files, stage those changes and include them in the same commit (or amend the previous commit when fixing the latest one). Re-run the suite after fixes until everything passes.
 
-`bun run check` runs typecheck, lint, format check, knip, and test — still run `cf-typegen` and `build` as well (see `.github/workflows/ci.yml`). Every PR open or update must be backed by a green run of this full suite on the branch tip.
+`bun run check` runs typecheck, lint, format check, knip, and test — still run `build` as well (see `.github/workflows/ci.yml`). Every PR open or update must be backed by a green run of this full suite on the branch tip.
 
 ### Commit hygiene
 
@@ -258,71 +225,25 @@ Common types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `ci`,
 Examples:
 
 - `feat(entities): add bulk delete API`
-- `fix(chat): handle empty Workers AI response`
-- `docs: document local D1 development setup`
-- `chore: bump wrangler to 4.x`
+- `fix(chat): handle empty model response`
+- `docs: document local development setup`
+- `chore: bump drizzle-orm to 0.46`
 
 Use imperative mood in the subject (`add`, not `added`). Keep the subject under ~72 characters; put detail in the body when needed.
 
 ## Known gotchas
 
-1. **D1 transactions**: D1 does not support SQL `BEGIN`/`COMMIT`; use Drizzle's `db.batch()` for multi-statement atomicity.
-2. **`getDb()` in server code only**: Call `getDb()` inside server functions, loaders, or API handlers — not at module scope. The D1 binding is per-request via `cloudflare:workers`.
-3. **`process.env` on Workers**: Module-scope `process.env.X` is `undefined` on Workers; use `env` from `cloudflare:workers`.
+1. **Atomic writes**: Use Drizzle's `db.batch()` to write several statements atomically.
+2. **`getDb()` in server code only**: Call `getDb()` inside server functions, loaders, or API handlers — not at module scope. The database opens when the server starts.
+3. **Raw SQL**: `db.all()` returns plain row objects. Get the id of a new row with `RETURNING`.
 4. **Route tree**: After adding/removing route files, run `bun run generate-routes` (or restart dev — the plugin usually regenerates).
 5. **Devtools plugin order**: `@tanstack/devtools-vite` must stay **first** in the Vite `plugins` array.
 6. **Intent skills**: Run `npx @tanstack/intent@latest load <package>#<skill>` before substantial library-specific work; do not guess patterns covered by shipped skills.
 7. **Runtime validation**: Always validate unknown/external data with Zod — never use manual type guards or `as` casts for JSON, API responses, or storage payloads. Prefer `z.infer<typeof schema>` as the source of truth for types.
 
-## Next steps
+## Local development notes
 
-1. Run `bun run db:generate` then `bun run db:migrate` for local D1 schema.
-2. Create remote D1 (`bunx wrangler d1 create primary`), update `database_id` in `wrangler.jsonc`, run `bun run db:migrate:remote`.
-3. Customize `src/routes/index.tsx` and layout components.
-4. Add routes under `src/routes/`; use `getDb()` inside server functions (`createServerFn`) for DB access.
-5. Run `bunx wrangler login` and deploy when ready.
-
-## Cursor Cloud specific instructions
-
-### Runtime
-
-This repo uses **Bun** (`bun.lock`). Ensure `~/.bun/bin` is on `PATH` (installed via `curl -fsSL https://bun.sh/install | bash` if missing).
-
-### Starting the dev server
-
-`wrangler.jsonc` sets `"remote": true` on the D1 binding, so `bun run dev` without auth tries to open a remote proxy session and fails with “You must be logged in…”. For local development in Cloud Agent VMs (no Wrangler OAuth), force local bindings:
-
-```bash
-export CLOUDFLARE_VITE_FORCE_LOCAL=true
-bun run dev
-```
-
-Then apply schema to the **local** D1 (stored under `.wrangler/state/v3/d1/`):
-
-```bash
-bun run db:migrate
-```
-
-With `CLOUDFLARE_VITE_FORCE_LOCAL=true`, ontology APIs (`/api/entities`, rows, links) use this local database. The **Workers AI** binding still calls Cloudflare remotely; chat (`/api/chat`) needs `bunx wrangler login` or `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`.
-
-### Signing in locally (no Google OAuth)
-
-In dev mode the `/login` page shows a **"Dev sign-in (local only)"** button when the D1 binding is local. It signs in via email/password and needs no `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. It provisions a fixed dev user (`dev@local.test`) on first use, so it only works after `bun run db:migrate` has applied the auth schema to local D1.
-
-Because `wrangler.jsonc` sets `"remote": true` on the D1 binding, you must start dev with `CLOUDFLARE_VITE_FORCE_LOCAL=true` (see above) or the button is hidden and `ensureDevUser` refuses to run — otherwise provisioning would write into remote production D1. The button, its server functions, and the email/password provider are gated by `import.meta.env.DEV` (plus localhost and local-D1 runtime checks) and are dead-code-eliminated from production builds (`bun run build` / `bun run preview`). Google OAuth remains the only sign-in method in production.
-
-### Verification commands
-
-Same commands as [Pre-commit checks](#pre-commit-checks) — run them before every commit and before opening or updating a PR. See `package.json` and `.github/workflows/ci.yml`.
-
-Before every PR create or update, also follow [PR branch history](#pr-branch-history): rebase onto `main`, fold review fixes with amend/rebase (no stacked fix commits), and `git push --force-with-lease`.
-
-Quick smoke test while dev is running on `:3000`:
-
-```bash
-curl http://localhost:3000/api/entities
-```
-
-### Long-running processes
-
-Use a named tmux session (e.g. `vite-dev-local`) for `bun run dev`; do not rely on one-shot background shells.
+- The first visit to `/login` creates the account with an email and password; no Google credentials are needed. Point `DATA_DIR` at a temporary directory to test with an empty database.
+- Entities, rows, links and webhook automations work without an AI provider. Chat and `run_agent` steps need one.
+- Run the [pre-commit checks](#pre-commit-checks) before every commit and before opening or updating a PR, and follow [PR branch history](#pr-branch-history).
+- In cloud VMs, make sure `~/.bun/bin` is on `PATH`, and use a named tmux session (e.g. `vite-dev-local`) for `bun run dev`.
