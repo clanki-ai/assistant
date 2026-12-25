@@ -2,11 +2,22 @@ import type { z } from "zod";
 
 import { apiFailureSchema, apiSuccessSchema } from "#/lib/api/schemas.ts";
 
+/** An error that the server answered with. */
+export class ApiError extends Error {
+  override readonly name = "ApiError";
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 export async function readApiResponse<T>(response: Response, dataSchema: z.ZodType<T>): Promise<T> {
   const body: unknown = await response.json();
   const failure = apiFailureSchema.safeParse(body);
   if (failure.success) {
-    throw new Error(failure.data.error.message);
+    throw new ApiError(failure.data.error.code, failure.data.error.message);
   }
 
   const success = apiSuccessSchema(dataSchema).safeParse(body);

@@ -1,14 +1,28 @@
-import type { DeleteAutomationToolInput } from "./input-types.ts";
+import type { z } from "zod";
+
+import { automationIdSchema } from "#/lib/automations/types.ts";
+
 import type { DeleteAutomationApprovalDetails } from "./types.ts";
 
-export function deleteAutomationApprovalDetailsFromInput(
-  input: DeleteAutomationToolInput,
+function deleteAutomationApprovalDetailsFromInput(
+  input: z.output<typeof automationIdSchema>,
 ): DeleteAutomationApprovalDetails {
   return {
     kind: "delete_automation",
     id: input.id,
     input,
   };
+}
+
+export function parseDeleteAutomationApprovalDetails(
+  input: unknown,
+): DeleteAutomationApprovalDetails | null {
+  const parsed = automationIdSchema.safeParse(input);
+  if (!parsed.success) {
+    return null;
+  }
+
+  return deleteAutomationApprovalDetailsFromInput(parsed.data);
 }
 
 export function getDeleteAutomationApprovalTitle(details: DeleteAutomationApprovalDetails) {

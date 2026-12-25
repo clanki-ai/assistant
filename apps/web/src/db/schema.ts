@@ -2,7 +2,16 @@ export * from "./auth-schema.ts";
 export * from "#/jobs/schema.ts";
 
 import { sql } from "drizzle-orm";
-import { index, int, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  blob,
+  index,
+  int,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import { user } from "./auth-schema.ts";
 
@@ -145,23 +154,94 @@ export const automationRuns = sqliteTable(
   ],
 );
 
-/** The tool calls the assistant made in chat. Each one may run once. */
-export const chatToolCalls = sqliteTable(
-  "chat_tool_calls",
+/**
+ * A conversation with the assistant. The vendor keeps its own copy, under the same id.
+ * These names stay clear of `chats` and the like, which users may have as an entity.
+ */
+export const chats = sqliteTable(
+  "assistant_chats",
   {
     id: text().primaryKey(),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    toolName: text("tool_name").notNull(),
-    arguments: text().notNull(),
-    status: text({ enum: ["issued", "running", "done", "denied"] })
+    /** The AI provider that has the conversation. It cannot move to another one. */
+    provider: text().notNull(),
+    title: text().notNull(),
+    /** Whether the provider saved the conversation. If so, losing it is an error. */
+    isSaved: integer("is_saved", { mode: "boolean" }).notNull().default(false),
+    createdAt: int("created_at", { mode: "timestamp_ms" })
       .notNull()
-      .default("issued"),
-    result: text(),
-    createdAt: int("created_at", { mode: "timestamp" })
+      .$defaultFn(() => new Date()),
+    updatedAt: int("updated_at", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (table) => [index("chat_tool_calls_created_at").on(table.createdAt)],
+  (table) => [index("assistant_chats_user_updated_at").on(table.userId, table.updatedAt)],
 );
+
+export const chatMessages = sqliteTable(
+  "assistant_messages",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    chatId: text("chat_id")
+      .notNull()
+      .references(() => chats.id, { onDelete: "cascade" }),
+    role: text({ enum: ["user", "assistant"] }).notNull(),
+    /** JSON. Tool calls and images are only mentioned here, and have a table of their own. */
+    parts: text().notNull(),
+    status: text({ enum: ["running", "done", "stopped", "failed"] }).notNull(),
+    errorCode: text("error_code"),
+    error: text(),
+    createdAt: int("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index("assistant_messages_chat").on(table.chatId),
+    uniqueIndex("assistant_messages_one_running")
+      .on(table.chatId)
+      .where(sql`${table.status} = 'running'`),
+  ],
+);
+
+export const chatImages = sqliteTable(
+  "assistant_images",
+  {
+    id: text().primaryKey(),
+    chatId: text("chat_id")
+      .notNull()
+      .references(() => chats.id, { onDelete: "cascade" }),
+    mimeType: text("mime_type").notNull(),
+    data: blob({ mode: "buffer" }).notNull(),
+  },
+  (table) => [index("assistant_images_chat").on(table.chatId)],
+);
+
+/** Every tool call of the assistant. Each one runs at most once: see `ToolCallState`. */
+export const chatToolCalls = sqliteTable(
+  "assistant_tool_calls",
+  {
+    chatId: text("chat_id")
+      .notNull()
+      .references(() => chats.id, { onDelete: "cascade" }),
+    callId: text("call_id").notNull(),
+    name: text().notNull(),
+    /** JSON of exactly what runs, and what the user approves. */
+    input: text().notNull(),
+    state: text({
+      enum: ["waiting", "ready", "running", "finished", "failed", "denied", "cancelled"],
+    }).notNull(),
+    result: text(),
+    createdAt: int("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [primaryKey({ columns: [table.chatId, table.callId] })],
+);
+
+/** Choices of the user that apply to the whole app, as JSON. */
+export const appSettings = sqliteTable("clanki_settings", {
+  name: text().primaryKey(),
+  value: text().notNull(),
+});

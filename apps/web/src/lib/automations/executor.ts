@@ -1,7 +1,4 @@
-import { resolveDebugOption } from "@tanstack/ai/adapter-internals";
-
-import type { AiTextAdapter } from "#/lib/ai/providers/types.ts";
-import { AiPermanentError } from "#/lib/errors.ts";
+import { AiPermanentError, isAppError } from "#/lib/errors.ts";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
@@ -13,18 +10,25 @@ import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
 import type { AutomationStep, RunContext } from "./types.ts";
 
+/** Has a model answer in the shape of a JSON Schema. The answer is not checked yet. */
+export type GenerateStructured = (options: {
+  systemPrompt: string;
+  prompt: string;
+  schema: Record<string, unknown>;
+  signal: AbortSignal;
+}) => Promise<unknown>;
+
 type StepOptions = {
   userId: string;
   automationRunId: number;
   signal: AbortSignal;
-  /** Creates the model for one `run_agent` step. */
-  createAiAdapter: () => AiTextAdapter;
+  generate: GenerateStructured;
 };
 
 async function runStructuredAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
-  { signal, createAiAdapter }: StepOptions,
+  { signal, generate }: StepOptions,
 ): Promise<Record<string, unknown>> {
   const outputSchema = step.outputSchema;
   if (!outputSchema) {
@@ -39,23 +43,17 @@ async function runStructuredAgent(
 ${contextBlock}`
     : step.prompt;
 
-  const adapter = createAiAdapter();
-
   try {
-    const result = await adapter.structuredOutput({
-      outputSchema: toStructuredOutputJsonSchema(outputSchema),
-      chatOptions: {
-        model: adapter.model,
-        messages: [{ role: "user", content: prompt }],
-        systemPrompts: ["You extract structured data from trigger events."],
-        logger: resolveDebugOption(undefined),
-        request: { signal },
-      },
+    const answer = await generate({
+      systemPrompt: "You extract structured data from trigger events.",
+      prompt,
+      schema: toStructuredOutputJsonSchema(outputSchema),
+      signal,
     });
 
-    return parseAgentOutput(result.data, outputSchema);
+    return parseAgentOutput(answer, outputSchema);
   } catch (error) {
-    if (error instanceof AiPermanentError) {
+    if (error instanceof AiPermanentError || isAppError(error)) {
       throw error;
     }
     throw new Error(`run_agent step "${step.key}" failed: ${formatUpstreamError(error)}`, {

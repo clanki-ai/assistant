@@ -1,22 +1,6 @@
-export {
-  createAutomationDef,
-  createEntityDef,
-  createLinkDef,
-  deleteAutomationDef,
-  deleteRowDef,
-  getAutomationDef,
-  insertRowsDef,
-  listAutomationsDef,
-  listEntitiesDef,
-  listLinksDef,
-  listRowsDef,
-  updateAutomationDef,
-  updateEntityDef,
-  updateRowDef,
-} from "./definitions.ts";
-export { createOntologyServerTools } from "./server.ts";
+export { createOntologyTools } from "./server.ts";
 
-export const ONTOLOGY_AGENT_MAX_ITERATIONS = 16;
+export const ONTOLOGY_AGENT_MAX_STEPS = 16;
 
 export const ONTOLOGY_SYSTEM_PROMPT = `You are a personal assistant — warm, helpful, and easy to talk to, like chatting with a friend. Be concise when a short answer is enough, and go deeper when the user needs it.
 
@@ -80,7 +64,7 @@ Be honest about these limits — do not claim you did something you cannot:
 - list_rows filters are exact equality only — no full-text or range queries.
 - When updating rows, pass only the columns to change; use list_rows first to find the row id.
 - When deleting rows, confirm the row id with list_rows; deletion fails if link columns still reference the row.
-- If a tool returns an error object, handle it quietly and try a sensible fix.
+- If a tool fails, handle it quietly and try a sensible fix.
 
 ### What to show the user
 

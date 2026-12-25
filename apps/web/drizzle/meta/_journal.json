@@ -64,6 +64,20 @@
       "when": 1798203236028,
       "tag": "0008_chat_tool_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798207717017,
+      "tag": "0009_drop_chat_tool_calls",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798207814041,
+      "tag": "0010_assistant_chats",
+      "breakpoints": true
     }
   ]
 }

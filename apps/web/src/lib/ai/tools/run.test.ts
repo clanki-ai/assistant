@@ -5,37 +5,19 @@ import { AppError } from "#/lib/errors.ts";
 import { runOntologyTool } from "./run.ts";
 
 describe("runOntologyTool", () => {
-  it("returns data on success", async () => {
-    const result = await runOntologyTool(async () => [{ id: 1, name: "person" }]);
-
-    expect(result).toEqual({
-      data: [{ id: 1, name: "person" }],
-    });
-  });
-
-  it("maps ontology errors to tool error payloads", async () => {
-    const result = await runOntologyTool(async () => {
+  it("lets the model see why the app refused something", async () => {
+    const result = runOntologyTool(async () => {
       throw new AppError("Entity already exists", "entity_exists", 409);
     });
 
-    expect(result).toEqual({
-      error: {
-        code: "entity_exists",
-        message: "Entity already exists",
-      },
-    });
+    await expect(result).rejects.toThrow("Entity already exists");
   });
 
-  it("maps unexpected errors to internal_error", async () => {
-    const result = await runOntologyTool(async () => {
-      throw new Error("boom");
+  it("does not show the model the details of an unexpected error", async () => {
+    const result = runOntologyTool(async () => {
+      throw new Error("SQLITE_IOERR: /home/ada/.data/ontology.db");
     });
 
-    expect(result).toEqual({
-      error: {
-        code: "internal_error",
-        message: "An unexpected error occurred",
-      },
-    });
+    await expect(result).rejects.toThrow(/^An unexpected error occurred$/);
   });
 });
