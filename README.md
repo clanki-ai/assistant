@@ -73,12 +73,12 @@ pnpm dev
 
 This serves the app with hot reload at https://clanki.localhost, through
 [portless](https://portless.sh). In a git worktree the branch comes first, such as
-`https://my-branch.clanki.localhost`, so several checkouts can run at once. Each needs its own data:
-worktrees made by T3 Code get their own `CLANKI_HOME` in `.env` from `scripts/setup-worktree.ts`; set it
-yourself in others.
+`https://my-branch.clanki.localhost`, so several checkouts can run at once. Each needs its own
+`CLANKI_HOME`.
 
 The first run asks for your password: portless listens on port 443 and adds a certificate authority
 to your system so that browsers accept its certificates. To do without it, run `PORTLESS=0 pnpm dev`
 and open http://localhost:3000. If the address does not load, run `pnpm portless doctor`.
 
-See [AGENTS.md](AGENTS.md) for the architecture and conventions.
+See [AGENTS.md](AGENTS.md) for the checks and rules, and the
+[monorepo plan](docs/architecture/monorepo.md) for the architecture.

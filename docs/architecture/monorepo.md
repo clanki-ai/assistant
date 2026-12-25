@@ -134,6 +134,7 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 - Lint, format and test projects are set up in the root `vite.config.ts`. A package with tests needs its own `vite.config.ts`.
 - Import test functions from `vite-plus/test`. `vp check` also checks types, so there is no `tsc`.
 - Vite allows one development server per checkout. `server.test.ts` passes `--bypass-lock` so that it runs next to yours.
+- `@tanstack/devtools-vite` must stay the first Vite plugin.
 - `server.fs.deny` replaces Vite's own list. A test compares the two, so an upgrade that adds a default fails there. Vite serves files of the whole repository, not only of `apps/web`.
 - Vite+ can cache tasks, but it does not see environment variables unless they are listed. `SENTRY_AUTH_TOKEN` must be, or uploads silently stop.
 - After changing how the client is built, check that the devtools are still absent from the production build.
@@ -143,11 +144,13 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 - `.env` is found in the folder you run from, so run from the root. Only `CLANKI_HOME` is also taken from the root `.env` elsewhere, by `loadCheckoutHome()`.
 - portless passes its address in `PORTLESS_URL`, and the request check trusts exactly that. Behind it the server sees `http:`, so redirects must be paths, not full addresses.
 - In a worktree, the address starts with the last part of the branch name. Get it with `pnpm --silent portless get clanki`.
+- Without a terminal, portless cannot ask for the password that port 443 needs. Start its proxy on another port first: `pnpm portless proxy start -p 1355 --skip-trust`.
 - Sign-in cookies have the `__Secure-` prefix behind portless, and not on plain localhost.
 - In development, a page takes a moment to become interactive, and the network is never idle because of the devtools. Wait for an element or sign in through the API instead.
 
 ### Desktop
 
+- The window shows untrusted mail, so it has no preload script and no IPC.
 - Start the server with Electron's own binary and `ELECTRON_RUN_AS_NODE=1`. libSQL and both AI SDKs loaded that way in Electron 45 without a rebuild.
 - Keep the port the same between starts: browser storage belongs to an address, and chats are still stored there.
 - An app opened from the macOS Finder does not get the shell's `PATH`, so it may not find `claude`.
@@ -156,4 +159,4 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 
 `pnpm smoke` must pass before every pull request; CI runs it too. It uses the app in headless Chrome as a new user would, against `pnpm dev` and against `pnpm build && pnpm start`. The steps are in [`scripts/smoke.ts`](../../scripts/smoke.ts). Change them there when a step of this plan changes what they rely on.
 
-It does not go through portless, so check a change to that by hand, as [AGENTS.md](../../AGENTS.md#run-and-verify-your-change) shows.
+It does not go through portless, so check a change to that by hand, as described under [Running](#running).
