@@ -3,10 +3,10 @@ import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import {
   ClientCollectionRoute,
-  CollectionExploreStatus,
+  CollectionStatusPage,
   allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
+import Page from "#/components/Page.tsx";
 import {
   entitiesCollection,
   getRowsCollection,
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")(
 function EntityRowRoute() {
   return (
     <ClientCollectionRoute
-      fallback={<CollectionExploreStatus backTo={entityListBackTo} message="Loading row…" />}
+      fallback={<CollectionStatusPage backTo={entityListBackTo} message="Loading row…" />}
     >
       <EntityRowPage />
     </ClientCollectionRoute>
@@ -76,7 +76,7 @@ function EntityRowPage() {
 
   if (!entity || !row) {
     return (
-      <CollectionExploreStatus
+      <CollectionStatusPage
         backTo={backTo}
         message={
           allCollectionsReady(entityReady, rowReady, linksReady) ? "Row not found." : "Loading row…"
@@ -89,7 +89,7 @@ function EntityRowPage() {
   const linkByColumn = new Map(outgoingLinks.map((link) => [link.columnName, link]));
 
   return (
-    <ExploreShell
+    <Page
       backTo={{
         to: "/entities/$entity",
         params: { entity: entity.name },
@@ -147,6 +147,6 @@ function EntityRowPage() {
           </CardContent>
         </Card>
       </div>
-    </ExploreShell>
+    </Page>
   );
 }

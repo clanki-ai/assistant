@@ -5,9 +5,9 @@ import { useState } from "react";
 
 import {
   ClientCollectionRoute,
-  CollectionExploreStatus,
+  CollectionStatusPage,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
+import Page from "#/components/Page.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { automationsQueryKey } from "#/lib/automations/api.ts";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/automations/$id/")({
 function AutomationDetailRoute() {
   return (
     <ClientCollectionRoute
-      fallback={<CollectionExploreStatus backTo={automationBackTo} message="Loading automation…" />}
+      fallback={<CollectionStatusPage backTo={automationBackTo} message="Loading automation…" />}
     >
       <AutomationDetailPage />
     </ClientCollectionRoute>
@@ -109,7 +109,7 @@ function AutomationDetailPage() {
 
   if (!automationPage) {
     return (
-      <CollectionExploreStatus
+      <CollectionStatusPage
         backTo={automationBackTo}
         message={isReady ? "Automation not found." : "Loading automation…"}
       />
@@ -122,7 +122,7 @@ function AutomationDetailPage() {
   };
 
   return (
-    <ExploreShell backTo={automationBackTo}>
+    <Page backTo={automationBackTo}>
       <div className="space-y-6">
         <div className="space-y-2">
           <h1 className="m-0 font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
@@ -204,6 +204,6 @@ function AutomationDetailPage() {
           </ul>
         </section>
       </div>
-    </ExploreShell>
+    </Page>
   );
 }

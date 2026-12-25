@@ -28,11 +28,5 @@ export function isProtectedAppPath(pathname: string): boolean {
     return false;
   }
 
-  return (
-    pathname === "/" ||
-    pathname === "/entities" ||
-    pathname.startsWith("/entities/") ||
-    pathname === "/integrations" ||
-    pathname.startsWith("/integrations/")
-  );
+  return pathname === "/" || pathname === "/entities" || pathname.startsWith("/entities/");
 }

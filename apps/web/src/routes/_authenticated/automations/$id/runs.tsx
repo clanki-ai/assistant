@@ -3,10 +3,10 @@ import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import {
   ClientCollectionRoute,
-  CollectionExploreStatus,
+  CollectionStatusPage,
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
+import Page from "#/components/Page.tsx";
 import { OntologyEntityButton } from "#/components/ontology/OntologyEntityButton.tsx";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
@@ -48,7 +48,7 @@ function parseAutomationId(raw: string) {
 function AutomationRunsRoute() {
   return (
     <ClientCollectionRoute
-      fallback={<CollectionExploreStatus backTo={automationsBackTo} message="Loading runs…" />}
+      fallback={<CollectionStatusPage backTo={automationsBackTo} message="Loading runs…" />}
     >
       <AutomationRunsPage />
     </ClientCollectionRoute>
@@ -75,7 +75,7 @@ function AutomationRunsPage() {
 
   if (!automation) {
     return (
-      <CollectionExploreStatus
+      <CollectionStatusPage
         backTo={automationsBackTo}
         message={automationReady ? "Automation not found." : "Loading runs…"}
       />
@@ -88,7 +88,7 @@ function AutomationRunsPage() {
   }));
 
   return (
-    <ExploreShell
+    <Page
       backTo={{
         to: "/automations/$id",
         params: { id: String(automation.id) },
@@ -162,7 +162,7 @@ function AutomationRunsPage() {
           </Card>
         )}
       </div>
-    </ExploreShell>
+    </Page>
   );
 }
 

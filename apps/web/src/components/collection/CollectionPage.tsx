@@ -1,11 +1,11 @@
 import { ClientOnly } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import ExploreShell from "#/components/ExploreShell.tsx";
+import Page from "#/components/Page.tsx";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-type BackTo = NonNullable<Parameters<typeof ExploreShell>[0]["backTo"]>;
+type BackTo = NonNullable<Parameters<typeof Page>[0]["backTo"]>;
 
 export function allCollectionsReady(...flags: boolean[]) {
   return flags.every(Boolean);
@@ -31,7 +31,7 @@ export function CollectionStatusCard({ message }: { message: string }) {
   );
 }
 
-export function CollectionExploreStatus({
+export function CollectionStatusPage({
   backTo,
   message,
   header,
@@ -50,8 +50,8 @@ export function CollectionExploreStatus({
   );
 
   return (
-    <ExploreShell backTo={backTo}>
+    <Page backTo={backTo}>
       {header ? <div className={cn(className ?? "space-y-5")}>{content}</div> : content}
-    </ExploreShell>
+    </Page>
   );
 }

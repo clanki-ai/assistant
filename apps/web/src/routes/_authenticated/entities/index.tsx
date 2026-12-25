@@ -5,9 +5,9 @@ import { ArrowRight, Database } from "lucide-react";
 import {
   allCollectionsReady,
   ClientCollectionRoute,
-  CollectionExploreStatus,
+  CollectionStatusPage,
 } from "#/components/collection/CollectionPage.tsx";
-import ExploreShell from "#/components/ExploreShell.tsx";
+import Page from "#/components/Page.tsx";
 import {
   entitiesCollection,
   linksCollection,
@@ -42,7 +42,7 @@ function EntitiesIndexRoute() {
   return (
     <ClientCollectionRoute
       fallback={
-        <CollectionExploreStatus header={<EntitiesIndexHeader />} message="Loading entities…" />
+        <CollectionStatusPage header={<EntitiesIndexHeader />} message="Loading entities…" />
       }
     >
       <EntitiesIndexPage />
@@ -69,11 +69,11 @@ function EntitiesIndexPage() {
   }
 
   if (!allCollectionsReady(entitiesReady, linksReady)) {
-    return <CollectionExploreStatus header={<EntitiesIndexHeader />} message="Loading entities…" />;
+    return <CollectionStatusPage header={<EntitiesIndexHeader />} message="Loading entities…" />;
   }
 
   return (
-    <ExploreShell>
+    <Page>
       <div className="space-y-5">
         <EntitiesIndexHeader />
 
@@ -137,6 +137,6 @@ function EntitiesIndexPage() {
           </ul>
         )}
       </div>
-    </ExploreShell>
+    </Page>
   );
 }
