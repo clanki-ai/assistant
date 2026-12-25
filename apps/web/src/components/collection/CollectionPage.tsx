@@ -7,10 +7,6 @@ import { cn } from "@/lib/utils";
 
 type BackTo = NonNullable<Parameters<typeof Page>[0]["backTo"]>;
 
-export function allCollectionsReady(...flags: boolean[]) {
-  return flags.every(Boolean);
-}
-
 export function ClientCollectionRoute({
   fallback,
   children,

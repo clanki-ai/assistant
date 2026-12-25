@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 
-import { useThemeMode } from "#/components/ThemeToggle.tsx";
+import { useThemeMode } from "#/lib/theme-mode.ts";
 import { fetchSession, redeemLink } from "#/lib/session-client.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

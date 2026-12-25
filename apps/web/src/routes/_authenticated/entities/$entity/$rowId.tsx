@@ -4,8 +4,8 @@ import { eq, useLiveQuery } from "@tanstack/react-db";
 import {
   ClientCollectionRoute,
   CollectionStatusPage,
-  allCollectionsReady,
 } from "#/components/collection/CollectionPage.tsx";
+import { allCollectionsReady } from "#/components/collection/collections-ready.ts";
 import { Page } from "#/components/Page.tsx";
 import {
   entitiesCollection,

@@ -119,7 +119,7 @@ export function keepMailbox(
   }
 
   /** Connects, and returns when the connection has ended. */
-  async function useConnection() {
+  async function workWithConnection() {
     const found = await findMailbox(integrationId);
     if (!found) {
       stopping.abort();
@@ -203,7 +203,7 @@ export function keepMailbox(
   async function run() {
     while (!isStopping()) {
       try {
-        await useConnection();
+        await workWithConnection();
       } catch (error) {
         problem = toProblem(error);
       }

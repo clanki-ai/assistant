@@ -1,6 +1,6 @@
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useSyncExternalStore } from "react";
 
+import { setThemeMode, useThemeMode } from "#/lib/theme-mode.ts";
 import type { ThemeMode } from "#/lib/theme.ts";
 import type { VariantProps } from "class-variance-authority";
 import { Button, type buttonVariants } from "@/components/ui/button";
@@ -12,71 +12,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-const modeListeners = new Set<() => void>();
-
-function subscribeToMode(listener: () => void) {
-  modeListeners.add(listener);
-  return () => {
-    modeListeners.delete(listener);
-  };
-}
-
-function readStoredMode(): ThemeMode {
-  const stored = window.localStorage.getItem("theme");
-  if (stored === "light" || stored === "dark" || stored === "auto") {
-    return stored;
-  }
-
-  return "auto";
-}
-
-function applyThemeMode(mode: ThemeMode) {
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const resolved = mode === "auto" ? (prefersDark ? "dark" : "light") : mode;
-
-  document.documentElement.classList.remove("light", "dark");
-  document.documentElement.classList.add(resolved);
-
-  if (mode === "auto") {
-    delete document.documentElement.dataset.theme;
-  } else {
-    document.documentElement.dataset.theme = mode;
-  }
-
-  document.documentElement.style.colorScheme = resolved;
-}
-
-function setThemeMode(mode: ThemeMode) {
-  window.localStorage.setItem("theme", mode);
-  applyThemeMode(mode);
-  for (const listener of modeListeners) {
-    listener();
-  }
-}
-
-export function useThemeMode() {
-  const mode = useSyncExternalStore<ThemeMode>(subscribeToMode, readStoredMode, () => "auto");
-
-  useEffect(() => applyThemeMode(readStoredMode()), []);
-
-  useEffect(() => {
-    if (mode !== "auto") {
-      // oxlint-disable-next-line unicorn/no-useless-undefined -- the other path returns a function
-      return undefined;
-    }
-
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyThemeMode("auto");
-
-    media.addEventListener("change", onChange);
-    return () => {
-      media.removeEventListener("change", onChange);
-    };
-  }, [mode]);
-
-  return mode;
-}
 
 function ThemeMenuItems({ mode }: { mode: ThemeMode }) {
   return (

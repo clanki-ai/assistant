@@ -122,6 +122,7 @@ function ChatMessageRow({
           case "text":
             return (
               <div
+                // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
                 key={index}
                 className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                   isUser ? "bg-primary text-primary-foreground" : "text-foreground"
@@ -132,10 +133,10 @@ function ChatMessageRow({
             );
           case "image":
             return (
-              <div key={index} className="overflow-hidden rounded-2xl border border-primary/20">
+              <div key={part.id} className="overflow-hidden rounded-2xl border border-primary/20">
                 <img
                   src={`${chatPath(chatId)}/images/${part.id}`}
-                  alt="Uploaded image"
+                  alt="Attachment"
                   className="max-h-80 max-w-full object-contain"
                 />
               </div>

@@ -74,9 +74,8 @@ function AutomationDetailPage() {
       await action();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Something went wrong");
-    } finally {
-      setBusyAction(null);
     }
+    setBusyAction(null);
   };
 
   const handleToggleEnabled = () => {
