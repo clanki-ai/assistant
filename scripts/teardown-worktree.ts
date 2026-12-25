@@ -13,6 +13,8 @@ const REBUILDABLE = new Set(["node_modules", "dist", ".tanstack", ".vitest"]);
 /** The app's own servers and test runs. Not the portless proxy, which all worktrees share. */
 const SERVER_COMMAND =
   /^\S*node .*(?:portless\/dist\/cli\.js run |vite-plus\/\S+ (?:dev|preview|test)\b|bin\/start\.mjs)/;
+/** The desktop app, which stops its own server. Not its helper processes, which end with it. */
+const DESKTOP_COMMAND = /\/electron\/dist\/\S*[Ee]lectron (?!Helper).*apps\/desktop\b/;
 const STOP_TIMEOUT_MS = 8_000;
 
 const worktree = realpathSync(dirname(import.meta.dirname));
@@ -37,7 +39,7 @@ function findServers(): number[] {
     .split("\n")
     .flatMap((line) => {
       const [, pid, command] = /^\s*(\d+) (.*)$/.exec(line) ?? [];
-      if (!pid || !command || !SERVER_COMMAND.test(command)) {
+      if (!pid || !command || !(SERVER_COMMAND.test(command) || DESKTOP_COMMAND.test(command))) {
         return [];
       }
       const directory = workingDirectory(Number(pid));

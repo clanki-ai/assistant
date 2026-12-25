@@ -29,3 +29,8 @@ jobs:
       - run: pnpm knip
       - run: pnpm test
       - run: pnpm build
+
+      # Ubuntu blocks the sandbox of programs it has no profile for, and the app must not run without.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: xvfb-run -a pnpm --filter @clanki/desktop verify
+      - run: xvfb-run -a pnpm --filter @clanki/desktop verify --visible
