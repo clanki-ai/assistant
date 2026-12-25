@@ -23,8 +23,12 @@ Run these before every commit and push, and fix what fails:
 
 ```bash
 pnpm check   # vp check (format, lint, types), knip, test; `pnpm fix` corrects what it can
-pnpm build
+pnpm smoke   # uses the app in headless Chrome: `pnpm dev`, then `pnpm build && pnpm start`
 ```
+
+`pnpm smoke dev` and `pnpm smoke start` run one of the two. `scripts/smoke.ts` lists the steps. It
+leaves `.data` alone, ignores `.env`, also for the build it leaves in `dist`, and can run next to your
+own server. Extend it when a change adds something that every user depends on.
 
 ## Run and verify your change
 
@@ -63,8 +67,7 @@ T3 Code (`t3.json`) runs `scripts/setup-worktree.ts` in a new worktree, which in
 and `scripts/teardown-worktree.ts` when a thread settles. That stops the worktree's servers and
 deletes `node_modules` and builds, but keeps `.data`. `pnpm` commands install again when needed.
 
-Stop the server when you are done. Check changes to `bin/`, `src/server.ts` or the build with
-`pnpm build && PORT=3100 DATA_DIR=$(mktemp -d) pnpm start` too.
+Stop the server when you are done.
 
 ### In the desktop app
 

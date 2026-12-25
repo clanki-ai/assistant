@@ -10,6 +10,7 @@
     "fix": "vp check --fix",
     "knip": "knip",
     "test": "vp test run",
+    "smoke": "node scripts/smoke.ts",
     "generate-routes": "pnpm --filter @clanki/web generate-routes",
     "db:generate": "pnpm --filter @clanki/web db:generate",
     "ai:sign-in": "node apps/web/scripts/ai.ts sign-in",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@types/node": "^26.0.1",
     "knip": "^6.23.0",
+    "playwright-core": "1.66.1",
     "portless": "0.19.0",
     "typescript": "^6.0.3",
     "vite-plus": "catalog:"
