@@ -3,7 +3,7 @@
   "scripts": [
     {
       "name": "Set up worktree",
-      "command": "pnpm install --frozen-lockfile",
+      "command": "node scripts/setup-worktree.ts",
       "icon": "configure",
       "runOnWorktreeCreate": true,
       "async": false
@@ -15,8 +15,8 @@
       "stopOnSettle": true
     },
     {
-      "name": "Clean up worktree",
-      "command": "node scripts/clean-worktree.ts",
+      "name": "Tear down worktree",
+      "command": "node scripts/teardown-worktree.ts",
       "icon": "configure",
       "runOnSettle": true
     }
