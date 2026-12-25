@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
 
+import { loadCheckoutHome } from "@clanki/home";
+
 import { getConfig } from "../src/config/index.ts";
 import { AI_PROVIDER_NAMES, createAiProvider } from "../src/lib/ai/providers/index.ts";
 
@@ -8,6 +10,7 @@ async function main() {
   if (existsSync(".env")) {
     process.loadEnvFile(".env");
   }
+  loadCheckoutHome();
 
   const command = process.argv.at(2);
   const requested = process.argv.at(3);

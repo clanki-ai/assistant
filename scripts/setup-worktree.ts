@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 
 import packageJson from "../package.json" with { type: "json" };
+import { addWorktreeHome } from "./worktree-home.ts";
 
 /**
  * Prepares a new git worktree. T3 Code runs it before the agent starts (see `t3.json`). There are
@@ -16,6 +17,8 @@ function run(command: string, args: string[]): number {
   const result = spawnSync(command, args, { cwd: tmpdir(), stdio: "inherit" });
   return result.status ?? 1;
 }
+
+addWorktreeHome(worktree);
 
 const hasPnpm = spawnSync("pnpm", ["--version"], { cwd: tmpdir() }).status === 0;
 if (hasPnpm) {

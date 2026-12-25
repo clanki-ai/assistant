@@ -15,6 +15,7 @@ pnpm install
 pnpm dev               # https://clanki.localhost, or https://<branch>.clanki.localhost in a worktree
 PORTLESS=0 pnpm dev    # http://localhost:3000, without the portless proxy
 pnpm build && pnpm start
+pnpm desktop           # the desktop app; `pnpm desktop:dev` with hot reload
 pnpm db:generate       # write a SQL migration after changing the schema
 pnpm generate-routes   # update routeTree.gen.ts when no dev server is running
 ```
@@ -27,16 +28,20 @@ pnpm smoke   # uses the app in headless Chrome: `pnpm dev`, then `pnpm build && 
 ```
 
 `pnpm smoke dev` and `pnpm smoke start` run one of the two. `scripts/smoke.ts` lists the steps. It
-leaves `.data` alone, ignores `.env`, also for the build it leaves in `dist`, and can run next to your
-own server. Extend it when a change adds something that every user depends on.
+uses a temporary home, ignores `.env`, also for the build it leaves in `dist`, and can run next to
+your own server. Extend it when a change adds something that every user depends on.
 
 ## Run and verify your change
 
-Every worktree has its own address and its own `.data`, so several servers can run at once. Start
-one with an empty database and leave it running in the background:
+Data is in `~/.clanki` by default, and that is the owner's: never run anything on it. A worktree made by
+T3 Code has its own `CLANKI_HOME` in its `.env`, from `scripts/setup-worktree.ts`. In a checkout
+without that line, set `CLANKI_HOME` to a temporary folder before you start anything.
+
+Every worktree also has its own address, so several servers can run at once. Start one with an empty
+database and leave it running in the background:
 
 ```bash
-DATA_DIR=$(mktemp -d) pnpm dev
+CLANKI_HOME=$(mktemp -d) pnpm dev
 ```
 
 This fails without a terminal while the portless proxy is not running, because port 443 needs a
@@ -81,7 +86,7 @@ To check your own change, write a script like `apps/desktop/scripts/verify.ts` w
 `harness.ts`. To look around by hand, start the app with a debugging port and connect to it:
 
 ```bash
-export CLANKI_HOME=$(mktemp -d)        # default: .data/desktop in the worktree
+export CLANKI_HOME=$(mktemp -d)        # required with --hidden, here or in .env
 pnpm --filter @clanki/desktop start --hidden --remote-debugging-port=9333 &   # the built app
 pnpm --filter @clanki/desktop dev --hidden --remote-debugging-port=9333 &     # or with hot reload
 pnpm dlx agent-browser --cdp 9333 snapshot -i
@@ -97,7 +102,7 @@ same size and in the same state, and in light and dark when the theme matters. A
 an "after". Use the test account and made-up data, never real personal data.
 
 Take "after" from your branch and "before" from a second worktree of `origin/main`, each with its own
-`DATA_DIR` or `CLANKI_HOME`, with `agent-browser` as above:
+`CLANKI_HOME`, with `agent-browser` as above:
 
 ```bash
 git worktree add --detach "$tmp/main" origin/main   # then `pnpm install` and `pnpm dev` in it
@@ -122,13 +127,13 @@ window. Only its `src/server-location.ts` knows where the server is. The window 
 its restrictions are in `src/security.ts` and `src/content-policy.ts`, and it has no preload or IPC.
 
 The app is one package, `apps/web` (`@clanki/web`), which will be split into `apps/*` and
-`packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` and
-`.data` are found there.
+`packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` is
+found there.
 
 `packages/providers` (`@clanki/providers`) runs chats and automation steps on a vendor's own agent
 (Claude, Grok), with only our tools. The app does not use it yet. Its `README.md` says which files
 keep the agent in; its tests must still prove that after an SDK upgrade. They need `claude`
-installed. State that belongs to the user, not a checkout, goes in `getClankiHome()` (`~/.clanki`).
+installed. State goes in `getClankiHome()` of `packages/home`, which every entry point uses.
 
 Paths below are inside `apps/web`.
 

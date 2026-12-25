@@ -21,6 +21,7 @@ export type Server = {
 /** Settings for a server with its data in `home`, reachable only by a window on this machine. */
 export function serverEnvironment(home: string, port: number) {
   return {
+    CLANKI_HOME: home,
     DATA_DIR: join(home, "data"),
     // The window's address, and nothing else. Blank counts as set, so `.env` cannot widen it.
     HOST: "127.0.0.1",

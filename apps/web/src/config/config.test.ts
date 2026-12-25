@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -19,6 +19,12 @@ describe("parseConfig", () => {
     expect(parseConfig({ HOST: "", PORT: " ", BETTER_AUTH_URL: "", AI_PROVIDER: "" })).toEqual(
       parseConfig({}),
     );
+  });
+
+  it("keeps data in the Clanki home, unless DATA_DIR is set", () => {
+    expect(parseConfig({}).dataDir).toBe(join(homedir(), ".clanki/data"));
+    expect(parseConfig({ CLANKI_HOME: "/copy", DATA_DIR: "" }).dataDir).toBe("/copy/data");
+    expect(parseConfig({ CLANKI_HOME: "/copy", DATA_DIR: "/data" }).dataDir).toBe("/data");
   });
 
   it("offers Google only with both credentials", () => {

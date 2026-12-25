@@ -8,9 +8,22 @@ import { parseEnvironment } from "./environment.ts";
 const userHome = join(homedir(), ".clanki");
 
 describe("parseEnvironment", () => {
-  it("uses the user's own data only in the installed app", () => {
+  it("uses the owner's data by default", () => {
     expect(parseEnvironment({}, true)).toMatchObject({ home: userHome, profile: null });
-    expect(parseEnvironment({ CLANKI_HOME: "" }, false).home).not.toBe(userHome);
+    expect(parseEnvironment({}, false)).toMatchObject({
+      home: userHome,
+      profile: join(userHome, "desktop-profile"),
+    });
+  });
+
+  it("refuses to run hidden on the owner's data", () => {
+    const hidden = { CLANKI_DESKTOP_HIDDEN: "1" };
+    expect(() => parseEnvironment(hidden, false)).toThrow("CLANKI_HOME");
+    expect(() => parseEnvironment({ ...hidden, CLANKI_HOME: " " }, false)).toThrow("CLANKI_HOME");
+    expect(parseEnvironment({ ...hidden, CLANKI_HOME: "/tmp/copy" }, false)).toMatchObject({
+      home: "/tmp/copy",
+      hidden: true,
+    });
   });
 
   it("keeps the profile of a separate copy with its data", () => {

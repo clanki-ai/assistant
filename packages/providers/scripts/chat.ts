@@ -1,13 +1,13 @@
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 
+import { getClankiHome, loadCheckoutHome } from "@clanki/home";
 import { z } from "zod";
 
 import {
   type AgentTool,
   type AiProvider,
   createProvider,
-  getClankiHome,
   isProviderName,
   MemoryToolCallStore,
   PROVIDER_NAMES,
@@ -96,6 +96,7 @@ async function main(): Promise<void> {
     console.info(USAGE);
     return;
   }
+  loadCheckoutHome();
   const provider = createProvider(name, {
     dataDirectory: join(process.cwd(), ".data"),
     clankiHome: getClankiHome(),
