@@ -11,7 +11,7 @@ export function isSafeRelativePath(path: string): boolean {
 
   try {
     const url = new URL(path, PLACEHOLDER_ORIGIN);
-    return url.origin === PLACEHOLDER_ORIGIN && !url.pathname.startsWith("/api/");
+    return url.origin === PLACEHOLDER_ORIGIN && !/^\/(?:api)?\//.test(url.pathname);
   } catch {
     return false;
   }
@@ -19,4 +19,20 @@ export function isSafeRelativePath(path: string): boolean {
 
 export function resolvePostLoginPath(redirectTo?: string): string {
   return redirectTo && isSafeRelativePath(redirectTo) ? redirectTo : "/";
+}
+
+/** The login page, which returns to `returnPath` after signing in. */
+export function buildLoginPath(returnPath: string): string {
+  return isSafeRelativePath(returnPath)
+    ? `/login?${new URLSearchParams({ redirect: returnPath })}`
+    : "/login";
+}
+
+/**
+ * Redirects within the app by path only. Behind a proxy that ends HTTPS, such as
+ * portless, the server does not know the scheme that the browser used.
+ */
+export function redirectWithinApp(path: string): Response {
+  const { pathname, search, hash } = new URL(path, PLACEHOLDER_ORIGIN);
+  return new Response(null, { status: 302, headers: { location: pathname + search + hash } });
 }

@@ -1,24 +1,15 @@
 import { createMiddleware } from "@tanstack/react-start";
 
-import { isSafeRelativePath, resolvePostLoginPath } from "#/lib/auth-config.ts";
+import {
+  buildLoginPath,
+  isSafeRelativePath,
+  redirectWithinApp,
+  resolvePostLoginPath,
+} from "#/lib/auth-config.ts";
 import { appendSessionCookieClear, resolveEdgeSession } from "#/lib/auth-edge.ts";
 import { readRequestCookie } from "#/lib/cookies.ts";
 import { isDocumentNavigation, isLoginPath, isProtectedAppPath } from "#/lib/document-request.ts";
 import { parseThemeHint, THEME_HINT_COOKIE } from "#/lib/ui-hints.ts";
-
-function buildLoginRedirect(request: Request, returnPath: string): Response {
-  const loginUrl = new URL("/login", request.url);
-  if (isSafeRelativePath(returnPath)) {
-    loginUrl.searchParams.set("redirect", returnPath);
-  }
-
-  return Response.redirect(loginUrl.toString(), 302);
-}
-
-function buildSignedInRedirect(request: Request, redirectParam: string | null): Response {
-  const destination = resolvePostLoginPath(redirectParam ?? undefined);
-  return Response.redirect(new URL(destination, request.url).toString(), 302);
-}
 
 export const documentAuthRequestMiddleware = createMiddleware().server(
   async ({ next, request, pathname }) => {
@@ -31,7 +22,7 @@ export const documentAuthRequestMiddleware = createMiddleware().server(
 
     if (isProtectedAppPath(pathname) && !session) {
       const returnPath = `${requestUrl.pathname}${requestUrl.search}`;
-      let response = buildLoginRedirect(request, returnPath);
+      let response = redirectWithinApp(buildLoginPath(returnPath));
       if (shouldClearSessionCookies) {
         response = appendSessionCookieClear(response, request);
       }
@@ -42,11 +33,11 @@ export const documentAuthRequestMiddleware = createMiddleware().server(
       const redirectParam = requestUrl.searchParams.get("redirect");
 
       if (redirectParam && !isSafeRelativePath(redirectParam)) {
-        return Response.redirect(new URL("/login", request.url).toString(), 302);
+        return redirectWithinApp("/login");
       }
 
       if (session) {
-        return buildSignedInRedirect(request, redirectParam);
+        return redirectWithinApp(resolvePostLoginPath(redirectParam ?? undefined));
       }
     }
 
