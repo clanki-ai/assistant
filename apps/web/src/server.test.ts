@@ -179,7 +179,7 @@ describe("server", () => {
       "does not serve private files with the query '%s'",
       async (query) => {
         const secret = readFileSync(join(data, "auth-secret"), "utf8").trim();
-        const paths = ["auth-secret", "ontology.db", "ontology.db-wal"].flatMap((name) => [
+        const paths = ["auth-secret", "clanki.db", "clanki.db-wal"].flatMap((name) => [
           `/${encodePath(relative(project, join(data, name)))}`,
           `/@fs${encodePath(join(data, name))}`,
         ]);

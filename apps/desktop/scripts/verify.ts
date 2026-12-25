@@ -209,7 +209,7 @@ async function checkName(): Promise<void> {
 async function checkErrorPage(origin: string): Promise<void> {
   const back = page.url();
   const logFile = join(home, "logs/desktop-server.log");
-  const database = new DatabaseSync(join(home, "data/ontology.db"));
+  const database = new DatabaseSync(join(home, "data/clanki.db"));
   const cookies = await page.context().cookies();
   await page.context().clearCookies();
   database.exec("PRAGMA legacy_alter_table = ON; ALTER TABLE user RENAME TO user_away");

@@ -85,7 +85,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     port: values.PORT,
     trustProxy: values.TRUST_PROXY,
     dataDir,
-    databaseFile: resolve(dataDir, "ontology.db"),
+    databaseFile: resolve(dataDir, "clanki.db"),
     logFile: values.LOG_FILE,
     auth: {
       baseUrl,
