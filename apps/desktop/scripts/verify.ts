@@ -234,7 +234,7 @@ async function checkKilledLauncher(...options: string[]): Promise<void> {
   } finally {
     launcher.kill("SIGKILL");
     const pid = getAppPid();
-    if (pid) {
+    if (pid !== null && pid !== 0) {
       process.kill(pid, "SIGKILL");
     }
   }

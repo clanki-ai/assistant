@@ -188,7 +188,7 @@ export async function connectMail(options: ConnectMailOptions) {
   /** Reads one message. Null when it is gone. */
   async function fetchOne(uid: number, query: FetchQueryObject) {
     const message = await run(() => client.fetchOne(String(uid), query, { uid: true }));
-    return message || null;
+    return typeof message === "object" ? message : null;
   }
 
   async function search(query: Parameters<typeof client.search>[0]): Promise<number[]> {

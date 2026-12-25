@@ -145,11 +145,11 @@ export function formatAgentContextSummary(
   return context
     .map((item) => {
       if (item.source === "path") {
-        const fields = item.fields?.length ? ` [${item.fields.join(", ")}]` : "";
+        const fields = item.fields && item.fields.length > 0 ? ` [${item.fields.join(", ")}]` : "";
         return `${item.label ?? item.path}${fields}`;
       }
 
-      const fields = item.fields?.length ? ` [${item.fields.join(", ")}]` : "";
+      const fields = item.fields && item.fields.length > 0 ? ` [${item.fields.join(", ")}]` : "";
       return `${item.label ?? `${item.entity}#${item.rowId}`}${fields}`;
     })
     .join("; ");
