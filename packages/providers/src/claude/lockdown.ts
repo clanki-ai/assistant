@@ -77,17 +77,17 @@ export class ClaudeGuard {
     PreToolUse: [
       {
         hooks: [
-          async (input) => {
+          (input) => {
             if (input.hook_event_name !== "PreToolUse" || this.checkTool(input.tool_name)) {
-              return {};
+              return Promise.resolve({});
             }
-            return {
+            return Promise.resolve({
               hookSpecificOutput: {
                 hookEventName: "PreToolUse",
                 permissionDecision: "deny",
                 permissionDecisionReason: "Only the app's own tools are available.",
               },
-            };
+            });
           },
         ],
       },

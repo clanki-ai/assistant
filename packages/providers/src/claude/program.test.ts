@@ -93,7 +93,7 @@ describe("the claude program", () => {
     );
     const onUrl = vi.fn<(url: string) => void>();
 
-    await provider.signIn({ onUrl, readCode: async () => " the-code\n" });
+    await provider.signIn({ onUrl, readCode: () => Promise.resolve(" the-code\n") });
 
     expect(onUrl).toHaveBeenCalledExactlyOnceWith("https://claude.com/oauth/authorize?code=true");
     expect(await readFile(join(directory, "received"), "utf8")).toBe(
@@ -104,10 +104,8 @@ describe("the claude program", () => {
   it("fails the sign-in, not the server, when the page cannot be shown", async () => {
     const provider = await createProvider("echo 'https://claude.ai/login'; read code");
     const signIn = provider.signIn({
-      onUrl: async () => {
-        throw new Error("The browser is gone");
-      },
-      readCode: async () => "code",
+      onUrl: () => Promise.reject(new Error("The browser is gone")),
+      readCode: () => Promise.resolve("code"),
     });
 
     await expect(signIn).rejects.toMatchObject({
@@ -147,7 +145,7 @@ describe("the claude program", () => {
     const provider = await createProvider("echo 'https://claude.ai/login'; read code; exit 1");
 
     await expect(
-      provider.signIn({ onUrl: () => {}, readCode: async () => "wrong" }),
+      provider.signIn({ onUrl: () => {}, readCode: () => Promise.resolve("wrong") }),
     ).rejects.toMatchObject({ code: "sign-in-required" });
   });
 });

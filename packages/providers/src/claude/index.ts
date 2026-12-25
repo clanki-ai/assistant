@@ -88,6 +88,7 @@ function createToolServer(tools: readonly AgentTool[], turn: Turn) {
   return { type: "sdk" as const, name: SERVER_NAME, instance };
 }
 
+// oxlint-disable-next-line typescript/require-await -- the SDK takes an async iterable
 async function* toPrompt({ text, images = [] }: UserMessage): AsyncGenerator<SDKUserMessage> {
   yield {
     type: "user",

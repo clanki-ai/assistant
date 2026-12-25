@@ -137,11 +137,12 @@ function createAgentOptions(
       settingSources: [],
       loadParentRules: false,
       fs: sdk.emptyFs(),
-      onToolApproval: async () => ({
-        kind: "rejected",
-        reason: "Only the app's own tools are available.",
-        interrupt: true,
-      }),
+      onToolApproval: () =>
+        Promise.resolve({
+          kind: "rejected",
+          reason: "Only the app's own tools are available.",
+          interrupt: true,
+        }),
       customTools: options.tools,
     },
   };

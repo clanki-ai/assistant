@@ -33,13 +33,13 @@ const signedInUser = vi.fn<() => string | undefined>();
 // The real session and tool gate, with a script in the place of the vendor.
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ runTurn: (turn) => runTurn(turn) });
-  provider.deleteSession = async (id) => deletedAtVendor(id);
+  provider.deleteSession = (id) => Promise.resolve(deletedAtVendor(id));
   return { ...(await importOriginal()), createProvider: () => provider };
 });
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: async () => {
+  getSessionFromRequest: () => {
     const id = signedInUser();
-    return id ? { ...testSession, userId: id } : null;
+    return Promise.resolve(id ? { ...testSession, userId: id } : null);
   },
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");

@@ -68,11 +68,9 @@ describe("job runner", () => {
   it("retries a failing job, waiting longer each time", async () => {
     const startedAt: number[] = [];
     await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(async () => {
+    await startRunner(() => {
       startedAt.push(Date.now());
-      if (startedAt.length < 3) {
-        throw new Error("not yet");
-      }
+      return startedAt.length < 3 ? Promise.reject(new Error("not yet")) : Promise.resolve();
     });
 
     await waitForNoJobs();
@@ -147,8 +145,9 @@ describe("job runner", () => {
     let startedAt = 0;
     await enqueueJob(db, greet, { name: "Ada" });
     await db.update(jobs).set({ lockedBy: "dead", lockedUntil, attempts: 1 });
-    await startRunner(async () => {
+    await startRunner(() => {
       startedAt = Date.now();
+      return Promise.resolve();
     });
 
     await waitForNoJobs();

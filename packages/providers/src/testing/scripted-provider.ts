@@ -22,17 +22,17 @@ export function createScriptedProvider(script: {
     displayName: "Scripted",
     sharesSignIn: false,
     needsSignInCode: true,
-    status: script.status ?? (async () => ({ state: "ready" })),
+    status: script.status ?? (() => Promise.resolve({ state: "ready" })),
     signIn: async (options) => script.signIn?.(options),
     signOut: async () => {},
-    models: async () => [],
+    models: () => Promise.resolve([]),
     openSession(options) {
       const id = options.id ?? randomUUID();
       return new Session({
         id,
         vendor: "Scripted",
         options,
-        exists: async () => saved.has(id),
+        exists: () => Promise.resolve(saved.has(id)),
         runTurn: async (turn) => {
           if (turn.mustExist && !saved.has(id)) {
             throw new AiError("session-lost", "This conversation is gone.");
@@ -42,8 +42,9 @@ export function createScriptedProvider(script: {
         },
       });
     },
-    deleteSession: async (id) => {
+    deleteSession: (id) => {
       saved.delete(id);
+      return Promise.resolve();
     },
     generate: async (options) => script.generate?.(options),
   };

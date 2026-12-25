@@ -23,14 +23,15 @@ let events: OntologyEvent[];
 beforeEach(async () => {
   database = await openTestDatabase();
   events = [];
-  subscribeToRowEvents("test", async (event) => {
+  subscribeToRowEvents("test", (event) => {
     events.push(event);
-    return [];
+    return Promise.resolve([]);
   });
 });
 afterEach(() => database.dispose());
 
-const failToStore = async () => [database.db.run(sql`INSERT INTO missing_table VALUES (1)`)];
+const failToStore = () =>
+  Promise.resolve([database.db.run(sql`INSERT INTO missing_table VALUES (1)`)]);
 
 describe("rows in the database", () => {
   it("inserts several rows without values", async () => {

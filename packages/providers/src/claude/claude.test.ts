@@ -142,7 +142,7 @@ describe.skipIf(!claude)("Claude", () => {
           description: "Lists rows",
           inputSchema: z.object({}),
           needsApproval: false,
-          execute: async () => [],
+          execute: () => Promise.resolve([]),
         },
       ],
     });

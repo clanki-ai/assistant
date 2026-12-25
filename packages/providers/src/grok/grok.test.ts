@@ -86,7 +86,10 @@ describeSessions({
     script = (run) => play(run, steps);
   },
   scriptAnswer: (answer) => {
-    script = async (run) => run.update({ textDelta: { text: JSON.stringify(answer) } });
+    script = (run) => {
+      run.update({ textDelta: { text: JSON.stringify(answer) } });
+      return Promise.resolve();
+    };
   },
   received: () => JSON.stringify(backend.started.at(-1)?.received),
   isConnected: () => backend.isConnected(),
@@ -97,7 +100,7 @@ const allowedTools = () =>
 /** Of the SDK to the backend, in the latest run. */
 const firstMessage = () => JSON.stringify(backend.started.at(-1)?.received[0]);
 
-const listRows = vi.fn<AgentTool["execute"]>(async () => []);
+const listRows = vi.fn<AgentTool["execute"]>(() => Promise.resolve([]));
 
 function openSession(options: Partial<SessionOptions> = {}) {
   return createProvider().openSession({
@@ -193,9 +196,10 @@ function savedCall(toolName: string, args: Record<string, unknown> = {}) {
 
 /** Runs Grok while the backend saves a message with this content. */
 function runWithSaved(...content: Array<Record<string, unknown>>) {
-  script = async (run) => {
+  script = (run) => {
     run.saveModelMessage(content);
     run.update({ toolRequestsListed: { callCount: content.length } });
+    return Promise.resolve();
   };
   return runGrok();
 }
@@ -238,14 +242,18 @@ describe("Grok tool guard", () => {
     ` ${JSON.stringify({ role: "Assistant", content: [savedCall("WebFetch")] })}`,
     JSON.stringify({ role: "user", content: [savedCall("WebFetch")] }),
   ])("ends the turn when it cannot trust the saved message %s", async (message) => {
-    script = async (run) => run.save(message);
+    script = (run) => {
+      run.save(message);
+      return Promise.resolve();
+    };
 
     expect(await runGrok()).toMatchObject(violation);
   });
 
   it("ends the turn when a tool call was reported that it could not check", async () => {
-    script = async (run) => {
+    script = (run) => {
       run.update({ toolRequestsListed: { callCount: 1 } });
+      return Promise.resolve();
     };
 
     expect(await runGrok()).toMatchObject(violation);
@@ -253,9 +261,10 @@ describe("Grok tool guard", () => {
 
   it("does not take a message of an earlier turn for the call that was reported", async () => {
     const session = openSession();
-    script = async (run) => {
+    script = (run) => {
       run.saveModelMessage([savedCall("GetMcpTools")]);
       run.update({ toolRequestsListed: { callCount: 1 } });
+      return Promise.resolve();
     };
     await collect(session.send({ text: "Hi" }));
 
@@ -321,10 +330,8 @@ it("fails the Grok sign-in, not the server, when the page cannot be shown", asyn
 
   await expect(
     createProvider().signIn({
-      onUrl: async () => {
-        throw new Error("The browser is gone");
-      },
-      readCode: async () => "",
+      onUrl: () => Promise.reject(new Error("The browser is gone")),
+      readCode: () => Promise.resolve(""),
     }),
   ).rejects.toMatchObject({
     code: "failed",

@@ -44,22 +44,27 @@ export type ToolCallStore = {
 export class MemoryToolCallStore implements ToolCallStore {
   readonly calls = new Map<string, ToolCallRecord>();
 
-  async add(call: ToolCallRecord) {
+  add(call: ToolCallRecord): Promise<boolean> {
     const key = keyOf(call);
     if (this.calls.has(key)) {
-      return false;
+      return Promise.resolve(false);
     }
     this.calls.set(key, call);
-    return true;
+    return Promise.resolve(true);
   }
 
-  async move(key: ToolCallKey, from: ToolCallState, to: ToolCallState, result?: string) {
+  move(
+    key: ToolCallKey,
+    from: ToolCallState,
+    to: ToolCallState,
+    result?: string,
+  ): Promise<boolean> {
     const call = this.calls.get(keyOf(key));
     if (call?.state !== from) {
-      return false;
+      return Promise.resolve(false);
     }
     this.calls.set(keyOf(key), { ...call, state: to, ...(result === undefined ? {} : { result }) });
-    return true;
+    return Promise.resolve(true);
   }
 }
 

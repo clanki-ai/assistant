@@ -42,7 +42,6 @@ export default defineConfig({
       "typescript/no-deprecated": "off",
       "typescript/prefer-promise-reject-errors": "off",
       "typescript/prefer-readonly-parameter-types": "off",
-      "typescript/require-await": "off",
       "typescript/return-await": "off",
       "typescript/strict-boolean-expressions": "off",
       "typescript/strict-void-return": "off",

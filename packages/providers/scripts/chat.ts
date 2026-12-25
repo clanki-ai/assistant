@@ -34,16 +34,16 @@ const tools: AgentTool[] = [
     description: "Lists the shopping list.",
     inputSchema: z.object({}),
     needsApproval: false,
-    execute: async () => [...shoppingList],
+    execute: () => Promise.resolve([...shoppingList]),
   },
   {
     name: "add_item",
     description: "Adds an item to the shopping list. The app asks the user for approval.",
     inputSchema: itemSchema,
     needsApproval: true,
-    execute: async (input) => {
+    execute: (input) => {
       shoppingList.add(itemSchema.parse(input).name);
-      return { added: true };
+      return Promise.resolve({ added: true });
     },
   },
 ];
