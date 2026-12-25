@@ -31,7 +31,22 @@ second server could then start on the same data.
 Everything has a default. [`.env.example`](.env.example) lists the settings, including Google
 sign-in, the Gmail integration and Sentry.
 
-No AI provider ships yet, so chat and `run_agent` automation steps report that none is configured.
+## AI
+
+Chat and `run_agent` automation steps need an AI provider. The rest of the app works without one.
+
+Grok runs on your own Grok plan, not on an API key:
+
+```bash
+pnpm ai:sign-in   # prints a link to sign in with your browser
+```
+
+Then set `AI_PROVIDER=grok` in `.env` and restart. The sign-in is kept in the data directory,
+separate from other apps, and lasts 90 days. `pnpm ai:status` shows it. `pnpm ai:sign-out` removes
+it from this machine; to revoke it, delete the key named Clanki in your Grok account.
+
+Chat messages, and the rows and mail the assistant reads for you, are sent to the provider. The
+assistant gets only this app's tools: it cannot read files or run commands on your machine.
 
 ## Automations and background work
 
