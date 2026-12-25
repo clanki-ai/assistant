@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 
 import { getConfig } from "#/config/index.ts";
 import { getDb } from "#/db/index.ts";
-import { isSafeRelativePath } from "#/lib/auth-config.ts";
+import { buildLoginPath, isSafeRelativePath } from "#/lib/auth-config.ts";
 import { getAuth, hasAccount } from "#/lib/auth.ts";
 import { clearAuthHintCookie, setAuthHintCookie } from "#/lib/hint-cookies.server.ts";
 
@@ -62,13 +62,10 @@ type AuthenticatedGuardInput = {
 export const resolveAuthenticatedGuard = createServerFn({ method: "GET" })
   .validator((data: AuthenticatedGuardInput) => data)
   .handler(async ({ data }): Promise<RouteGuardResult> => {
-    const request = getRequest();
     const session = await getAuth().api.getSession({ headers: getRequestHeaders() });
 
     if (!session) {
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("redirect", data.locationHref);
-      return { action: "redirect", href: loginUrl.toString() };
+      return { action: "redirect", href: buildLoginPath(data.locationHref) };
     }
 
     return { action: "continue" };

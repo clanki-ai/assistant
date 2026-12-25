@@ -17,6 +17,7 @@ describe("post-login redirects", () => {
     "javascript:alert(1)",
     "/api/entities",
     "/entities/../api/chat",
+    "/entities/..//evil.com",
   ])("rejects %j", (target) => {
     expect(isSafeRelativePath(target)).toBe(false);
     expect(resolvePostLoginPath(target)).toBe("/");
