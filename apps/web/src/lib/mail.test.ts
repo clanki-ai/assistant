@@ -979,10 +979,11 @@ const waitTwoDays = async () => {
     .set({ failedAt })
     .where(sql`failed_at IS NOT NULL`);
 };
-const untilFailed = (failedMessages: number) =>
-  until(async () => {
+function untilFailed(failedMessages: number) {
+  return until(async () => {
     expect(await getIntegration()).toMatchObject({ data: { failedMessages } });
   });
+}
 
 it("leaves out a message that ends the connection each time, tells so, and tries it later", async () => {
   for (const id of ["1", "2", "3"]) {

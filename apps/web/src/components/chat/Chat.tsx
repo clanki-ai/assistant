@@ -228,16 +228,19 @@ export default function Chat({ chatId }: { chatId?: string }) {
   const virtualItems = virtualizer.getVirtualItems();
   const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       for (const attachment of pendingImagesRef.current) {
         URL.revokeObjectURL(attachment.previewUrl);
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
-    if (didInitialScroll || messages.length === 0) return;
+    if (didInitialScroll || messages.length === 0) {
+      return;
+    }
 
     virtualizer.scrollToEnd();
     setDidInitialScroll(true);
@@ -302,7 +305,9 @@ export default function Chat({ chatId }: { chatId?: string }) {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canSend) return;
+    if (!canSend) {
+      return;
+    }
 
     setAttachmentError(null);
     decide.reset();

@@ -29,12 +29,13 @@ export function formatCellValue(value: unknown) {
 }
 
 export function getRowPrimaryLabel(
-  row: Record<string, string | number | boolean | null>,
+  row: Partial<Record<string, string | number | boolean | null>>,
   columns: EntityColumn[],
 ) {
   const textColumn = columns.find((column) => column.type === "text" && column.name !== "id");
-  if (textColumn && row[textColumn.name] != null) {
-    return String(row[textColumn.name]);
+  const label = textColumn && row[textColumn.name];
+  if (label !== undefined && label !== null) {
+    return String(label);
   }
 
   return `#${row.id}`;

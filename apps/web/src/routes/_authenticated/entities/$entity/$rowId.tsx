@@ -85,6 +85,8 @@ function EntityRowPage() {
     );
   }
 
+  // A row loaded before a column was added does not have it.
+  const values: Partial<typeof row> = row;
   const outgoingLinks = links.filter((link) => link.source === entity.name);
   const linkByColumn = new Map(outgoingLinks.map((link) => [link.columnName, link]));
 
@@ -107,7 +109,7 @@ function EntityRowPage() {
         <Card>
           <CardContent className="p-0">
             {entity.columns.map((column, index) => {
-              const value = row[column.name];
+              const value = values[column.name];
               const link = linkByColumn.get(column.name);
 
               return (
@@ -120,7 +122,7 @@ function EntityRowPage() {
                     </div>
 
                     <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">
-                      {link?.target && value != null ? (
+                      {link?.target && value !== undefined && value !== null ? (
                         <Link
                           to="/entities/$entity/$rowId"
                           params={{ entity: link.target, rowId: String(value) }}

@@ -15,6 +15,9 @@ import { ClaudeGuard, toClaudeToolName } from "./lockdown.ts";
 import { findProgram } from "./program.ts";
 import { type ApiAnswer, startFakeApi } from "./testing/fake-api.ts";
 
+const PIXEL =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 const claude = await findProgram().catch(() => undefined);
 
 it.runIf(process.env.CI)("has Claude Code installed in CI, for the tests below", () => {
@@ -232,6 +235,3 @@ describe.skipIf(!claude)("Claude", () => {
     await expect(provider.status()).resolves.toMatchObject({ state: "signed-out" });
   });
 });
-
-const PIXEL =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

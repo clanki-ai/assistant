@@ -62,6 +62,7 @@ it("does not start next to a program that has 127.0.0.1", async () => {
 it("finishes the requests it has while it refuses others", async () => {
   let pending: ServerResponse | undefined;
   server = createServer((_request, response) => {
+    // oxlint-disable-next-line eslint/no-use-before-define -- a drain needs the server, which gets requests later
     if (drain.refuse()) {
       response.writeHead(503).end();
     } else {

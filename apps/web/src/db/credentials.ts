@@ -91,8 +91,9 @@ export function createCredentialStore(secret: CredentialSecret) {
 }
 
 /** Not kept in memory: once its file is gone, nothing must be encrypted with it any more. */
-const deriveKey = (secret: string) =>
-  Buffer.from(hkdfSync("sha256", secret, "", "clanki credentials v1", 32));
+function deriveKey(secret: string): Buffer {
+  return Buffer.from(hkdfSync("sha256", secret, "", "clanki credentials v1", 32));
+}
 
 /** Bound to the encrypted value, so that it cannot be moved to another row. */
 function getContext(id: string, kind: string): Buffer {
