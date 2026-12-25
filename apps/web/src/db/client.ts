@@ -10,11 +10,17 @@ import {
 } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
+import { z } from "zod";
 
 import { ensurePrivateDatabaseFile } from "./private-file.ts";
 import * as schema from "./schema.ts";
 
 const BUSY_TIMEOUT_MS = 5_000;
+/** The server does nothing else while it waits, and this can be done later. */
+const CHECKPOINT_TIMEOUT_MS = 50;
+
+/** Overwrites what is deleted. Otherwise it stays readable in the file until its space is reused. */
+export const OVERWRITE_DELETED = "PRAGMA secure_delete = ON";
 
 /**
  * libSQL rows are array-like: `length` is a non-enumerable property holding the
@@ -60,14 +66,36 @@ export async function connectDatabase(file: string) {
   ensurePrivateDatabaseFile(file);
 
   const client = withLengthColumns(
-    createClient({ url: pathToFileURL(file).href, timeout: BUSY_TIMEOUT_MS }),
+    // One connection, because the settings below belong to it. Every statement blocks, so more would
+    // not be faster.
+    createClient({ url: pathToFileURL(file).href, timeout: BUSY_TIMEOUT_MS, concurrency: 1 }),
   );
   try {
     await client.execute("PRAGMA journal_mode = WAL");
+    await client.execute(OVERWRITE_DELETED);
     return drizzle(client, { schema });
   } catch (error) {
     client.close();
     throw error;
+  }
+}
+
+/**
+ * Moves everything from the write-ahead log into the database, and empties the log. Until then the
+ * log still has what was deleted.
+ */
+export async function emptyWriteAheadLog(client: Client): Promise<void> {
+  const [database] = (await client.execute("PRAGMA database_list")).rows;
+  const url = pathToFileURL(z.string().parse(database.file)).href;
+  // The timeout belongs to a connection, so this takes one of its own.
+  const other = createClient({ url, timeout: CHECKPOINT_TIMEOUT_MS, concurrency: 1 });
+  try {
+    const [result] = (await other.execute("PRAGMA wal_checkpoint(TRUNCATE)")).rows;
+    if (result.busy !== 0) {
+      throw new Error("Another program has the database open.");
+    }
+  } finally {
+    other.close();
   }
 }
 
@@ -81,17 +109,16 @@ const ERASED_VERSION = 1;
  */
 async function eraseRemovedAccounts(client: Client): Promise<void> {
   const version = (await client.execute("PRAGMA user_version")).rows[0]?.user_version;
-  if (Number(version) >= ERASED_VERSION) {
-    return;
-  }
+  const isErased = Number(version) >= ERASED_VERSION;
   try {
-    await client.execute("VACUUM");
-    // Moves it from the write-ahead log into the database, and empties the log.
-    const [result] = (await client.execute("PRAGMA wal_checkpoint(TRUNCATE)")).rows;
-    if (result.busy !== 0) {
-      throw new Error("Another program has the database open.");
+    if (!isErased) {
+      await client.execute("VACUUM");
     }
-    await client.execute(`PRAGMA user_version = ${ERASED_VERSION}`);
+    // Also when the last server ended before it could do this.
+    await emptyWriteAheadLog(client);
+    if (!isErased) {
+      await client.execute(`PRAGMA user_version = ${ERASED_VERSION}`);
+    }
   } catch (error) {
     console.warn(
       "Could not erase what is left of the removed accounts from the database. The next start tries again.",

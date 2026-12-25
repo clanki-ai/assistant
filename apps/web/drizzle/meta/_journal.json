@@ -92,6 +92,13 @@
       "when": 1798222630483,
       "tag": "0012_drop_better_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798268668004,
+      "tag": "0013_stored_credentials",
+      "breakpoints": true
     }
   ]
 }

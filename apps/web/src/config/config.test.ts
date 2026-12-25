@@ -1,4 +1,13 @@
-import { chmodSync, mkdtempSync, renameSync, rmSync, statSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  truncateSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -140,6 +149,14 @@ describe("getLocalSecret", () => {
 
     expect(() => getLocalSecret(config)).toThrow(/Other users/);
     expect(statSync(file).mode & 0o777).toBe(mode);
+  });
+
+  it("refuses a file that was cut off", () => {
+    const secret = getLocalSecret(config);
+    truncateSync(file, 3);
+
+    expect(() => getLocalSecret(config)).toThrow(/damaged/);
+    expect(readFileSync(file, "utf8")).toBe(secret.slice(0, 3));
   });
 
   it("refuses a link to another file", () => {
