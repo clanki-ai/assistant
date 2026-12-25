@@ -1,5 +1,4 @@
-import { eq } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";

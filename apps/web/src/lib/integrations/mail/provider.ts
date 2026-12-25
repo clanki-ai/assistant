@@ -1,5 +1,6 @@
 export type MailProblem = {
-  code: /** The service refused the key. Only the user can fix it. */
+  /** When the service refused the key, only the user can fix it. */
+  code:
     | "mail_key_refused"
     /** The key may be right, but the account does not let us in. */
     | "mail_not_allowed"

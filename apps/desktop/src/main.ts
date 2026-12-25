@@ -32,7 +32,8 @@ let failing = false;
 
 function openWindow(): void {
   if (!origin) {
-    return; // Still starting.
+    // Still starting.
+    return;
   }
   if (window) {
     if (!hidden) {

@@ -46,6 +46,7 @@ const server = serve({
   gracefulShutdown: false,
   silent: true,
   middleware: [
+    // oxlint-disable-next-line eslint/no-use-before-define -- it needs the server, which gets requests later
     (_request, next) => refuse() ?? next(),
     staticMiddleware({ dir: fromRoot("dist/client") }),
   ],

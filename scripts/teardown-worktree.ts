@@ -26,7 +26,8 @@ function workingDirectory(pid: number): string | null {
       ? readlinkSync(`/proc/${pid}/cwd`)
       : (/^n(.*)$/m.exec(run("lsof", ["-a", "-d", "cwd", "-p", String(pid), "-Fn"]))?.[1] ?? null);
   } catch {
-    return null; // It has ended, or belongs to someone else.
+    // It has ended, or belongs to someone else.
+    return null;
   }
 }
 

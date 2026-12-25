@@ -319,7 +319,6 @@ export async function startFakeGmail() {
         return;
       default:
         reply(`${tag} BAD Unknown command`);
-        return;
     }
   }
 

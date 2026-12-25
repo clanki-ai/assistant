@@ -16,7 +16,5 @@ export async function runAuthenticatedApiHandler(
   request: Request,
   fn: (userId: string) => Promise<Response>,
 ): Promise<Response> {
-  return runApiHandler(async () => {
-    return fn(await requireUserId(request));
-  });
+  return runApiHandler(async () => fn(await requireUserId(request)));
 }

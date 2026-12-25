@@ -9,7 +9,7 @@ type ErrorDiagnostic = {
 };
 
 function getErrorProperty(error: Error, key: string): unknown {
-  return Object.prototype.hasOwnProperty.call(error, key) ? Reflect.get(error, key) : undefined;
+  return Object.hasOwn(error, key) ? Reflect.get(error, key) : undefined;
 }
 
 function summarizeError(error: unknown): ErrorDiagnostic {

@@ -116,12 +116,12 @@ function validateStepOutputPath(
   switch (step.type) {
     case "run_agent":
       validateRunAgentOutputPath(step, segments, location);
-      return;
+      break;
     case "insert_row":
     case "update_row":
     case "upsert_row":
       validateRowMutationOutputPath(step, segments, location);
-      return;
+      break;
     case "webhook": {
       const [first, ...rest] = segments;
       if (!WEBHOOK_OUTPUT_FIELDS.has(first)) {
@@ -232,24 +232,22 @@ function collectStepReferences(
           );
         }
       }
-      return;
+      break;
     case "insert_row":
       collectRecordTemplateReferences(step.values, `values on step "${step.key}"`, references);
-      return;
+      break;
     case "update_row":
       if (typeof step.rowId === "string") {
         collectTemplateReferences(step.rowId, `rowId on step "${step.key}"`, references);
       }
       collectRecordTemplateReferences(step.values, `values on step "${step.key}"`, references);
-      return;
+      break;
     case "upsert_row":
       collectRecordTemplateReferences(step.matchOn, `matchOn on step "${step.key}"`, references);
       collectRecordTemplateReferences(step.values, `values on step "${step.key}"`, references);
-      return;
+      break;
     case "webhook":
-      return;
-    default:
-      return;
+      break;
   }
 }
 

@@ -126,14 +126,16 @@ async function loadLiveChat(chatId: string, userId: string): Promise<{ chat: Cha
 }
 
 /** An answer that nobody writes stays `running` in the database when its last save failed. */
-const endWithoutTurn = (chat: Chat): Chat => ({
-  ...chat,
-  messages: chat.messages.map((message) =>
-    message.status === "running"
-      ? applyTurnEvent(message, { type: "end", status: "failed", error: INTERRUPTED })
-      : message,
-  ),
-});
+function endWithoutTurn(chat: Chat): Chat {
+  return {
+    ...chat,
+    messages: chat.messages.map((message) =>
+      message.status === "running"
+        ? applyTurnEvent(message, { type: "end", status: "failed", error: INTERRUPTED })
+        : message,
+    ),
+  };
+}
 
 export async function getChat(chatId: string, userId: string): Promise<Chat> {
   return (await loadLiveChat(chatId, userId)).chat;
@@ -238,8 +240,9 @@ async function runTurn(
   publish(turn, end);
 }
 
-const failure = (code: string, message: string) =>
-  ({ type: "end", status: "failed", error: { code, message } }) as const;
+function failure(code: string, message: string) {
+  return { type: "end", status: "failed", error: { code, message } } as const;
+}
 
 async function followSession(turn: Turn, message: Parameters<AgentSession["send"]>[0]) {
   for await (const event of turn.session.send(message)) {

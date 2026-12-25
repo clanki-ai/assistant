@@ -151,8 +151,9 @@ export async function syncMailbox(options: SyncMailboxOptions): Promise<number |
   }
 }
 
-const getCursor = ({ uidValidity, nextUid }: MailboxState) =>
-  uidValidity === null ? null : `${uidValidity}:${nextUid}`;
+function getCursor({ uidValidity, nextUid }: MailboxState): string | null {
+  return uidValidity === null ? null : `${uidValidity}:${nextUid}`;
+}
 
 /**
  * The careful way refuses good messages with very many parts too. So after that the normal way gets
