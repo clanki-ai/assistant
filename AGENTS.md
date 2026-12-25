@@ -68,6 +68,8 @@ Stop the server when you are done. Check changes to `bin/`, `src/server.ts` or t
 
 ## Architecture
 
+Read the [monorepo plan](docs/architecture/monorepo.md) before moving code or adding a package.
+
 The app is one package, `apps/web` (`@clanki/web`), which will be split into `apps/*` and
 `packages/*`. Run commands from the root: it holds the lint, format and test settings, and `.env` and
 `.data` are found there. Paths below are inside `apps/web`.
