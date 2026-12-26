@@ -86,7 +86,9 @@ async function validateRowsForInsert(
       normalized.push(row);
     } catch (error) {
       if (error instanceof AppError) {
-        throw new AppError(`Row ${index + 1}: ${error.message}`, error.code, error.status);
+        throw new AppError(`Row ${index + 1}: ${error.message}`, error.code, error.status, {
+          cause: error,
+        });
       }
       throw error;
     }

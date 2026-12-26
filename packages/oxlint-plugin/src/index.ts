@@ -1,5 +1,6 @@
 import { definePlugin } from "vite-plus/lint/plugins";
 
+import { apiRouteRequiresSession } from "./rules/api-route-requires-session.ts";
 import { noDbTransaction } from "./rules/no-db-transaction.ts";
 import { noEmDashCopy } from "./rules/no-em-dash-copy.ts";
 import { noHooklessUseFunction } from "./rules/no-hookless-use-function.ts";
@@ -10,11 +11,14 @@ import { noTestTimeoutOrUnreasonedSkip } from "./rules/no-test-timeout-or-unreas
 import { noUnreasonedStateSync } from "./rules/no-unreasoned-state-sync.ts";
 import { noWallClockInTests } from "./rules/no-wall-clock-in-tests.ts";
 import { packageBoundaries } from "./rules/package-boundaries.ts";
+import { requireErrorCause } from "./rules/require-error-cause.ts";
 import { requireSuppressionReason } from "./rules/require-suppression-reason.ts";
+import { rowsOnlyWrites } from "./rules/rows-only-writes.ts";
 
 export default definePlugin({
   meta: { name: "clanki" },
   rules: {
+    "api-route-requires-session": apiRouteRequiresSession,
     "no-db-transaction": noDbTransaction,
     "no-em-dash-copy": noEmDashCopy,
     "no-hookless-use-function": noHooklessUseFunction,
@@ -25,6 +29,8 @@ export default definePlugin({
     "no-unreasoned-state-sync": noUnreasonedStateSync,
     "no-wall-clock-in-tests": noWallClockInTests,
     "package-boundaries": packageBoundaries,
+    "require-error-cause": requireErrorCause,
     "require-suppression-reason": requireSuppressionReason,
+    "rows-only-writes": rowsOnlyWrites,
   },
 });

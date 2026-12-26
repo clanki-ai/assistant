@@ -126,7 +126,7 @@ export function createMailSync({
       onError(error, { source: "mail_credentials" });
       // It says which file is the problem, and what to do about it.
       const reason = error instanceof Error ? error.message : "The password could not be stored.";
-      throw new AppError(reason, "credential_key_unusable", 500);
+      throw new AppError(reason, "credential_key_unusable", 500, { cause: error });
     }
   }
 

@@ -347,7 +347,7 @@ export async function decideToolCall(
     await turn.session.decide(callId, approved);
   } catch (error) {
     if (error instanceof AiError && error.code === "approval-refused") {
-      throw new AppError(error.message, "approval_refused", 409);
+      throw new AppError(error.message, "approval_refused", 409, { cause: error });
     }
     throw error;
   }
