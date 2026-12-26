@@ -28,6 +28,9 @@ function parentElement(node: ESTree.Node): ESTree.JSXElement | null {
   return null;
 }
 
+/** Also the label of a native tab, which is not a view but tells iOS what to write. */
+const TAKES_TEXT = /Text$|^NativeTabs\.Trigger\.Label$/;
+
 /**
  * React Native shows text only inside `Text`, and has no web elements. Components that put their
  * children in a `Text` have a name that ends in it, such as `BodyText`.
@@ -40,7 +43,7 @@ export const noWebMarkupInNativeApp = defineRule({
   create(context) {
     const checkText = (node: ESTree.Node) => {
       const parent = parentElement(node);
-      if (parent && !context.sourceCode.getText(parent.openingElement.name).endsWith("Text")) {
+      if (parent && !TAKES_TEXT.test(context.sourceCode.getText(parent.openingElement.name))) {
         context.report({
           node,
           message:

@@ -13,7 +13,7 @@ export default function ConnectedLayout() {
   return (
     <ConnectionContext value={session}>
       <Stack>
-        <Stack.Screen name="index" options={{ title: "Chats" }} />
+        <Stack.Screen name="(tabs)" options={{ title: "Chats", headerShown: false }} />
         <Stack.Screen
           name="chats/[chatId]"
           options={{
