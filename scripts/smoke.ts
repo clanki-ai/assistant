@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -125,24 +125,26 @@ async function checkPortWhileStopping(child: ChildProcess, pid: number, origin: 
 
   const closed = once(child, "close");
   process.kill(pid, "SIGTERM");
-  const answers: Array<number | "none"> = [];
+  const answers: number[] = [];
   while (isAlive(pid)) {
     const answer = await fetch(`${origin}/connect`).then(
       ({ status }) => status,
-      () => "none" as const,
+      () => null,
     );
-    // It can end during a request.
-    if (isAlive(pid)) {
-      answers.push(answer);
+    if (answer === null) {
+      assert.ok(hasEnded(pid), "the server gave up its port before it had stopped");
+      break;
     }
+    answers.push(answer);
     assert.ok(answers.length < STOP_TIMEOUT_MS / 10, "the server did not stop when asked");
     await sleep(10);
   }
   unfinished.destroy();
   await closed;
-  assert.ok(answers.length > 10, "the server waits for the request");
-  // The signal takes a moment to arrive, and the end of the process a moment to show.
-  assert.deepEqual([...new Set(answers.slice(3, -2))], [503]);
+  // The signal takes a moment to arrive.
+  const refused = answers.slice(answers.indexOf(503));
+  assert.ok(refused.length > 10, "the server waits for the request");
+  assert.deepEqual([...new Set(refused)], [503]);
 }
 
 function isAlive(pid: number): boolean {
@@ -151,6 +153,12 @@ function isAlive(pid: number): boolean {
   } catch {
     return false;
   }
+}
+
+/** A process that has ended, or is about to, stays in the list until its parent has noticed. */
+function hasEnded(pid: number): boolean {
+  const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+  return stdout.trim() === "" || /[EXZ]/.test(stdout);
 }
 
 async function listen(server: Server): Promise<number> {
