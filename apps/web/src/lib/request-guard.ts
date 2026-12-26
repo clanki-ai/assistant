@@ -1,5 +1,5 @@
 import type { AppConfig } from "#/config/index.ts";
-import { isApiPath, isWebhookPath } from "#/lib/auth-policy.ts";
+import { isApiPath } from "#/lib/auth-policy.ts";
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -33,8 +33,6 @@ export function redirectFromLocalhost(
  * - An unknown host means a foreign domain was pointed at this server (DNS rebinding).
  * - A write must come from a trusted origin. Without `Origin`, `Sec-Fetch-Site` still
  *   tells when a browser sent it for another site. Other clients send neither.
- *
- * Webhooks are exempt from the origin check, as they verify their own token.
  */
 export function rejectUntrustedRequest(
   request: Request,
@@ -49,7 +47,6 @@ export function rejectUntrustedRequest(
 
   if (
     !READ_ONLY_METHODS.has(request.method) &&
-    !isWebhookPath(url.pathname) &&
     !isFromTrustedSource(request.headers, trustedOrigins)
   ) {
     return new Response("Untrusted origin", { status: 403 });

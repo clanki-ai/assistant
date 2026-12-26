@@ -28,7 +28,7 @@ packages/
   db/             Drizzle schema, migrations, opening and locking the database
   ontology/       the data model: entities, links, rows, validation, core types
   engine/         workflows: triggers, automations, steps, runs, and the job runner
-  integrations/   external services that ship with Clanki, starting with Gmail
+  integrations/   external services that ship with Clanki
   providers/      AI vendors: sign-in, models and agent sessions
 ```
 
@@ -59,15 +59,14 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 Paths are inside `apps/web/src`.
 
-| Code                                                                                                                                                                                                                     | Goes to        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval`                                    | stays in `web` |
-| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, `lib/auth-config.ts`, `gmail/scopes.ts`, and the `types.ts` files of ontology, automations, integrations and chats | `contracts`    |
-| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                                                    | `db`           |
-| `lib/ontology`                                                                                                                                                                                                           | `ontology`     |
-| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                                                       | `engine`       |
-| `lib/integrations`, without `client.ts`, `api.ts` and `gmail/scopes.ts`                                                                                                                                                  | `integrations` |
-| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/integration-settings.ts`, `lib/runtime.ts`, `../bin`                                                          | `server`       |
+| Code                                                                                                                                                                                    | Goes to        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval`   | stays in `web` |
+| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, `lib/auth-config.ts`, and the `types.ts` files of ontology, automations and chats | `contracts`    |
+| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                   | `db`           |
+| `lib/ontology`                                                                                                                                                                          | `ontology`     |
+| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                      | `engine`       |
+| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/runtime.ts`, `../bin`                                                        | `server`       |
 
 ## How today's code keeps to these rules
 
@@ -77,12 +76,11 @@ The lint rule in `scripts/package-boundaries.ts` knows which package each file w
 
 Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the login page. That protects nothing: the server checks the session of every API request.
 
-- **Integrations** take an `IntegrationSettings` argument with the Google and push settings and the error callback. The server builds it in `lib/integration-settings.ts`.
 - **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
-- **Core type names** are in `ontology/types.ts`. An integration contract can only use those names.
+- **Core type names** are in `ontology/types.ts`.
 - **`lib/runtime.ts`** connects these at startup.
 
-No integration has its own trigger yet: Gmail writes rows, and automations react to those.
+There are no integrations at the moment. The one for Gmail was removed, and mail that it imported stays as rows.
 
 ### Row events
 
@@ -98,7 +96,7 @@ One pull request or more per step, and the app works after each. Every step must
 2. ~~**Replace the server functions** with API endpoints and the auth client.~~ Done.
 3. **Extract `contracts`.** Also verify: no server code ends up in the browser build.
 4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.
-5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again, and a Gmail push is still refused without a token.
+5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again.
 6. **Use `packages/providers`.** Done: it replaced TanStack AI, and chats moved from the browser's storage to the database. Left: the browser imports the schema in `@clanki/providers/status`, which belongs in `contracts`.
 7. **Create `apps/server` and drop TanStack Start.** First put all API handlers behind one `createApp()` that Start calls, as a separate pull request. Then let the new server call it and serve the web build. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.

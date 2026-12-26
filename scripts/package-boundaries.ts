@@ -20,8 +20,6 @@ const destinations: Array<[path: string, name: string]> = [
 
   ["lib/automations/api.ts", "web"],
   ["lib/automations/display.", "web"],
-  ["lib/integrations/api.ts", "web"],
-  ["lib/integrations/client.ts", "web"],
   ["lib/api/ai-provider.ts", "web"],
   ["lib/api/chats.ts", "web"],
   ["lib/api/client.ts", "web"],
@@ -37,8 +35,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/chats/turn-events.ts", "contracts"],
   ["lib/chats/types.ts", "contracts"],
   ["lib/errors.ts", "contracts"],
-  ["lib/integrations/gmail/scopes.ts", "contracts"],
-  ["lib/integrations/types.ts", "contracts"],
   ["lib/ontology/types.ts", "contracts"],
   ["lib/zod/", "contracts"],
 
@@ -48,7 +44,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/ontology/", "ontology"],
   ["lib/automations/", "engine"],
   ["jobs/", "engine"],
-  ["lib/integrations/", "integrations"],
 
   ["config/", "server"],
   ["lib/ai/tool-approval/", "web"],
@@ -57,7 +52,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/auth", "server"],
   ["lib/error-page.", "server"],
   ["lib/chats/", "server"],
-  ["lib/integration-settings.ts", "server"],
   ["lib/http-server.", "server"],
   ["lib/request-guard.ts", "server"],
   ["lib/runtime.", "server"],

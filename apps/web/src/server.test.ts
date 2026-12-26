@@ -49,7 +49,6 @@ function startServer(serverPort: number) {
       GOOGLE_CLIENT_ID: "",
       GOOGLE_CLIENT_SECRET: "",
       PORTLESS_URL: "https://my-branch.clanki.localhost",
-      GMAIL_PUSH_VERIFICATION_TOKEN: "",
     },
   });
   children.push(child);
@@ -265,17 +264,6 @@ describe("server", () => {
 
       expect(ours.server.fs.deny).toEqual(expect.arrayContaining(defaults.server.fs.deny));
     });
-  });
-
-  it("refuses Gmail pushes while no verification token is configured", async () => {
-    const body = JSON.stringify({
-      message: { data: btoa(JSON.stringify({ emailAddress: "a@b.c", historyId: "1" })) },
-    });
-
-    for (const query of ["", "?token=", "?token=undefined"]) {
-      const response = await send("POST", `/api/integrations/gmail/push${query}`, { body });
-      expect(response.status).toBe(401);
-    }
   });
 
   it("ends all access at once, and replaces the local secret", async () => {

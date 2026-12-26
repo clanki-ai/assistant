@@ -1,5 +1,3 @@
-/** Webhooks that verify their own token instead of a session. Other services call them. */
-const WEBHOOK_API_PATHS = new Set(["/api/integrations/gmail/push"]);
 /** What the login page shows depends on this. It only tells whether an account and Google exist. */
 const SIGN_IN_OPTIONS_API_PATH = "/api/sign-in-options";
 /** Opens, shows and ends sessions, so it checks them itself. */
@@ -36,16 +34,10 @@ function toPlainPath(pathname: string): string | null {
   return /[%\\]|\/\//.test(pathname) ? null : pathname.toLowerCase().replace(/\/$/, "");
 }
 
-export function isWebhookPath(pathname: string): boolean {
-  const path = toPlainPath(pathname);
-  return path !== null && WEBHOOK_API_PATHS.has(path);
-}
-
 /** Every API path needs a session unless it is listed above. */
 export function isProtectedApiPath(pathname: string): boolean {
   const path = toPlainPath(pathname);
   const isPublic =
-    isWebhookPath(pathname) ||
     path === SIGN_IN_OPTIONS_API_PATH ||
     path === SESSION_API_PATH ||
     path?.startsWith(AUTH_API_PREFIX) === true;

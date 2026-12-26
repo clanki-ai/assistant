@@ -189,8 +189,8 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
     await page.waitForURL(`${origin}/entities?settings=integrations`);
   });
 
-  await step("the settings offer to connect Gmail", async () => {
-    await page.getByRole("button", { name: "Connect Google account" }).waitFor();
+  await step("the settings say that there are no integrations", async () => {
+    await page.getByText("There are no integrations to connect yet.").waitFor();
   });
 
   await step("a new row reaches the page and a webhook automation", async () => {

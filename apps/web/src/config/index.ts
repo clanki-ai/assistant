@@ -72,8 +72,6 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: optionalText,
   GOOGLE_CLIENT_ID: optionalText,
   GOOGLE_CLIENT_SECRET: optionalText,
-  GMAIL_PUBSUB_TOPIC: optionalText,
-  GMAIL_PUSH_VERIFICATION_TOKEN: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
 });
@@ -96,7 +94,6 @@ export type AppConfig = {
   };
   /** Null unless both the client id and the secret are set. */
   google: { clientId: string; clientSecret: string } | null;
-  gmailPush: { pubsubTopic: string | undefined; verificationToken: string | undefined };
   /** Where the sign-ins with AI providers are. */
   clankiHome: string;
   sentry: { dsn: string | undefined; release: string | undefined };
@@ -141,10 +138,6 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
       values.GOOGLE_CLIENT_ID && values.GOOGLE_CLIENT_SECRET
         ? { clientId: values.GOOGLE_CLIENT_ID, clientSecret: values.GOOGLE_CLIENT_SECRET }
         : null,
-    gmailPush: {
-      pubsubTopic: values.GMAIL_PUBSUB_TOPIC,
-      verificationToken: values.GMAIL_PUSH_VERIFICATION_TOKEN,
-    },
     clankiHome,
     sentry: { dsn: values.SENTRY_DSN, release: values.SENTRY_RELEASE },
   };

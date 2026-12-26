@@ -5,7 +5,7 @@ import { carryOverDatabase } from "#/db/carry-over.ts";
 import { closeDatabase, initDatabase } from "#/db/index.ts";
 import { lockDataDirectory } from "#/db/lock.ts";
 import { ensurePrivateDirectory } from "#/db/private-file.ts";
-import { createJobRunner, handleJob, type JobRunner, type Schedule } from "#/jobs/index.ts";
+import { createJobRunner, handleJob, type JobRunner } from "#/jobs/index.ts";
 import { generateStructured } from "#/lib/ai/index.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { saveServerAddress } from "#/lib/auth/address.ts";
@@ -15,30 +15,8 @@ import { automationRunJob } from "#/lib/automations/job.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "#/lib/automations/run.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
-import { getIntegrationSettings } from "#/lib/integration-settings.ts";
-import { gmailSyncJob } from "#/lib/integrations/gmail/sync-job.ts";
-import { renewExpiringGmailWatches } from "#/lib/integrations/gmail/watch.ts";
-import { failInterruptedSyncRuns } from "#/lib/integrations/sync-runs.ts";
-import { handleGmailPushNotification } from "#/lib/integrations/sync.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
-
-const WATCH_RENEWAL_HOUR_UTC = 6;
-
-const gmailWatchRenewal: Schedule = {
-  name: "gmail-watch-renewal",
-  next: (after) => {
-    const next = new Date(after);
-    next.setUTCHours(WATCH_RENEWAL_HOUR_UTC, 0, 0, 0);
-    if (next <= after) {
-      next.setUTCDate(next.getUTCDate() + 1);
-    }
-    return next;
-  },
-  run: async () => {
-    await renewExpiringGmailWatches(getIntegrationSettings());
-  },
-};
 
 /**
  * Kept on `globalThis` so a dev-server reload can stop the runner of the previous
@@ -67,7 +45,6 @@ async function start(migrationsFolder: string): Promise<void> {
     await holder.clankiJobRunner.stop(0);
   } else {
     await deleteUnusedLinks(db);
-    await failInterruptedSyncRuns();
     await endInterruptedAnswers();
   }
 
@@ -80,14 +57,7 @@ async function start(migrationsFolder: string): Promise<void> {
         run: (job, context) => executeAutomationRun(job, context, generateStructured),
         onFailed: recordAutomationRunFailure,
       }),
-      handleJob(gmailSyncJob, {
-        run: async (message) => {
-          const result = await handleGmailPushNotification(message, getIntegrationSettings());
-          console.info("Gmail sync job processed", { historyId: message.historyId, result });
-        },
-      }),
     ],
-    schedules: [gmailWatchRenewal],
     onError: captureUnexpectedError,
   });
   holder.clankiJobRunner = runner;
