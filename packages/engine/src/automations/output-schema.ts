@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "./is-record.ts";
 
 function propertySchemaFromJsonSchema(property: unknown): z.ZodType {
   if (!isRecord(property)) {
@@ -33,18 +31,10 @@ function resolvePropertyEntries(schema: Record<string, unknown>): {
   properties: Record<string, unknown>;
   required: string[];
 } {
-  if (isRecord(schema.properties)) {
-    const required = Array.isArray(schema.required)
-      ? schema.required.filter((field): field is string => typeof field === "string")
-      : Object.keys(schema.properties);
-
-    return { properties: schema.properties, required };
-  }
-
   const reservedKeys = new Set(["type", "required", "properties", "additionalProperties"]);
-  const properties = Object.fromEntries(
-    Object.entries(schema).filter(([key]) => !reservedKeys.has(key)),
-  );
+  const properties = isRecord(schema.properties)
+    ? schema.properties
+    : Object.fromEntries(Object.entries(schema).filter(([key]) => !reservedKeys.has(key)));
   const required = Array.isArray(schema.required)
     ? schema.required.filter((field): field is string => typeof field === "string")
     : Object.keys(properties);

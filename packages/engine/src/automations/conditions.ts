@@ -1,22 +1,6 @@
 import type { RunContext, StepCondition } from "@clanki/contracts/automations/types";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function getPathValue(context: RunContext, path: string): unknown {
-  const segments = path.split(".").filter(Boolean);
-  let current: unknown = context;
-
-  for (const segment of segments) {
-    if (!isRecord(current)) {
-      return undefined;
-    }
-    current = current[segment];
-  }
-
-  return current;
-}
+import { getRunContextValue } from "./templates.ts";
 
 export function evaluateStepCondition(
   condition: StepCondition | undefined,
@@ -26,7 +10,7 @@ export function evaluateStepCondition(
     return true;
   }
 
-  const value = getPathValue(context, condition.path);
+  const value = getRunContextValue(context, condition.path);
   const isTruthy = Boolean(value);
 
   switch (condition.op) {

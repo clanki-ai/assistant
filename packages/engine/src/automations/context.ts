@@ -1,14 +1,11 @@
 import { listRows } from "@clanki/ontology/rows";
 
-import { getRunContextValue, resolveTemplateString } from "./templates.ts";
+import { isRecord } from "./is-record.ts";
+import { getRunContextValue, resolveRowId } from "./templates.ts";
 import type { AgentContextItem, RunContext } from "@clanki/contracts/automations/types";
 
 const DEFAULT_EXCLUDED_FIELDS = new Set(["body_html"]);
 const DEFAULT_MAX_FIELD_LENGTH = 8_000;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function selectRecordFields(
   record: Record<string, unknown>,
@@ -56,19 +53,15 @@ async function resolveEntityRowContextValue(
   item: Extract<AgentContextItem, { source: "entity_row" }>,
   context: RunContext,
 ): Promise<unknown> {
-  const rowIdSource =
-    typeof item.rowId === "number"
-      ? item.rowId
-      : Number.parseInt(resolveTemplateString(context, item.rowId), 10);
-
-  if (!Number.isInteger(rowIdSource) || rowIdSource <= 0) {
+  const rowId = resolveRowId(context, item.rowId);
+  if (rowId === null) {
     throw new Error(`Invalid row id for context entity_row "${item.entity}"`);
   }
 
-  const rows = await listRows(item.entity, { filters: { id: rowIdSource }, limit: 1 });
+  const rows = await listRows(item.entity, { filters: { id: rowId }, limit: 1 });
   const row = rows.at(0);
   if (!row) {
-    throw new Error(`Context entity_row "${item.entity}" #${rowIdSource} not found`);
+    throw new Error(`Context entity_row "${item.entity}" #${rowId} not found`);
   }
 
   return shapeContextValue(row, item);

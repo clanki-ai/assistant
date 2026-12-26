@@ -5,7 +5,6 @@
   "type": "module",
   "exports": {
     "./automations/dispatch": "./src/automations/dispatch.ts",
-    "./automations/errors": "./src/automations/errors.ts",
     "./automations/executor": "./src/automations/executor.ts",
     "./automations/job": "./src/automations/job.ts",
     "./automations/registry": "./src/automations/registry.ts",

@@ -7,6 +7,7 @@ import { enqueueJob } from "../jobs/index.ts";
 import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
 import { parseUnknown } from "@clanki/contracts/zod/json";
 
+import { isRecord } from "./is-record.ts";
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
   AutomationDefinition,
@@ -29,10 +30,6 @@ function parseTriggerSnapshot(value: string): OntologyEvent {
   return parseUnknown(ontologyEventSchema, parsed, "Invalid trigger snapshot");
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function parseStepResults(value: string | null): Record<string, unknown> | null {
   if (!value) {
     return null;
@@ -43,17 +40,11 @@ function parseStepResults(value: string | null): Record<string, unknown> | null 
 
 function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): AutomationRunRecord {
   return {
-    id: row.id,
-    automationId: row.automationId,
-    eventId: row.eventId,
-    workflowInstanceId: row.workflowInstanceId,
+    ...row,
     status: parseUnknown(automationRunStatusSchema, row.status, "Invalid automation run status"),
     definitionSnapshot: parseDefinitionSnapshot(row.definitionSnapshot),
     triggerSnapshot: parseTriggerSnapshot(row.triggerSnapshot),
     stepResults: parseStepResults(row.stepResults),
-    error: row.error,
-    startedAt: row.startedAt,
-    finishedAt: row.finishedAt,
   };
 }
 

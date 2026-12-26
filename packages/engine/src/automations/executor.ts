@@ -7,7 +7,7 @@ import { evaluateStepCondition } from "./conditions.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
-import { resolveRowValues, resolveTemplateString } from "./templates.ts";
+import { resolveRowId, resolveRowValues } from "./templates.ts";
 import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
 
 /** Has a model answer in the shape of a JSON Schema. The answer is not checked yet. */
@@ -79,17 +79,10 @@ async function runAgent(
 async function runInsertRow(
   step: Extract<AutomationStep, { type: "insert_row" }>,
   context: RunContext,
-  userId: string,
-  automationRunId: number,
 ): Promise<Record<string, unknown>> {
   const values = resolveRowValues(context, step.values);
 
-  const [row] = await withRowWriteContextAsync(
-    {
-      source: { type: "automation", userId, automationRunId },
-    },
-    () => insertRows(step.entity, [values]),
-  );
+  const [row] = await insertRows(step.entity, [values]);
 
   return { row, created: true };
 }
@@ -97,25 +90,14 @@ async function runInsertRow(
 async function runUpdateRow(
   step: Extract<AutomationStep, { type: "update_row" }>,
   context: RunContext,
-  userId: string,
-  automationRunId: number,
 ): Promise<Record<string, unknown>> {
   const values = resolveRowValues(context, step.values);
-  const rowIdSource =
-    typeof step.rowId === "number"
-      ? step.rowId
-      : Number.parseInt(resolveTemplateString(context, step.rowId), 10);
-
-  if (!Number.isInteger(rowIdSource) || rowIdSource <= 0) {
+  const rowId = resolveRowId(context, step.rowId);
+  if (rowId === null) {
     throw new Error(`Invalid row id for update_row step "${step.key}"`);
   }
 
-  const row = await withRowWriteContextAsync(
-    {
-      source: { type: "automation", userId, automationRunId },
-    },
-    () => updateRow(step.entity, rowIdSource, values),
-  );
+  const row = await updateRow(step.entity, rowId, values);
 
   return { row, updated: true };
 }
@@ -123,8 +105,6 @@ async function runUpdateRow(
 async function runUpsertRow(
   step: Extract<AutomationStep, { type: "upsert_row" }>,
   context: RunContext,
-  userId: string,
-  automationRunId: number,
 ): Promise<Record<string, unknown>> {
   const matchOn = resolveRowValues(context, step.matchOn);
   const values = resolveRowValues(context, { ...matchOn, ...step.values });
@@ -133,22 +113,11 @@ async function runUpsertRow(
   const existingRow = existing.at(0);
 
   if (existingRow && typeof existingRow.id === "number") {
-    const existingRowId = existingRow.id;
-    const row = await withRowWriteContextAsync(
-      {
-        source: { type: "automation", userId, automationRunId },
-      },
-      () => updateRow(step.entity, existingRowId, values),
-    );
+    const row = await updateRow(step.entity, existingRow.id, values);
     return { row, created: false };
   }
 
-  const [row] = await withRowWriteContextAsync(
-    {
-      source: { type: "automation", userId, automationRunId },
-    },
-    () => insertRows(step.entity, [values]),
-  );
+  const [row] = await insertRows(step.entity, [values]);
 
   return { row, created: true };
 }
@@ -191,15 +160,19 @@ export async function executeAutomationStep(
     return { skipped: true };
   }
 
+  const { userId, automationRunId } = options;
+  const writeRows = <T>(write: () => Promise<T>) =>
+    withRowWriteContextAsync({ source: { type: "automation", userId, automationRunId } }, write);
+
   switch (step.type) {
     case "run_agent":
       return runAgent(step, context, options);
     case "insert_row":
-      return runInsertRow(step, context, options.userId, options.automationRunId);
+      return writeRows(() => runInsertRow(step, context));
     case "update_row":
-      return runUpdateRow(step, context, options.userId, options.automationRunId);
+      return writeRows(() => runUpdateRow(step, context));
     case "upsert_row":
-      return runUpsertRow(step, context, options.userId, options.automationRunId);
+      return writeRows(() => runUpsertRow(step, context));
     case "webhook":
       return runWebhook(step, context, options.signal);
     default:
