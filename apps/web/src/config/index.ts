@@ -40,12 +40,10 @@ const listenHost = z.string().transform((value, context) => {
   return isLocalhost(url.hostname) ? "127.0.0.1" : url.hostname.replaceAll(/[[\]]/g, "");
 });
 
-/** Whether a server on `host` listens on every address of this machine. */
 export function isEveryAddress(host: string): boolean {
   return ["0.0.0.0", "::", "::ffff:0:0"].includes(host);
 }
 
-/** The address of a server that listens on `host`. */
 function getLocalOrigin(host: string, port: number): string {
   const name = host.includes(":") ? `[${host}]` : host;
   return new URL(`http://${isEveryAddress(host) ? "127.0.0.1" : name}:${port}`).origin;

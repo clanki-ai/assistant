@@ -33,7 +33,6 @@ import type {
 
 type Turn = {
   session: AgentSession;
-  /** The answer so far. */
   answer: ChatMessage;
   listeners: Set<(event: TurnEvent) => void>;
   ended: Promise<void>;

@@ -30,7 +30,6 @@ export function requireProviderName(name: string): ProviderName {
   return name;
 }
 
-/** The provider that the user chose in the settings. */
 export async function requireChosenProvider(): Promise<ProviderName> {
   const { provider } = await loadAiSettings();
   if (!provider) {
