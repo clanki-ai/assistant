@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { assert, afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@clanki/db";
@@ -15,10 +16,11 @@ import {
   deleteRowByExternalKey,
   insertRows,
   listRows,
+  listRowsFromQuery,
   updateRow,
   upsertRow,
 } from "./rows.ts";
-import type { OntologyEvent } from "@clanki/contracts/ontology/types";
+import { listRowsQuerySchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let events: OntologyEvent[];
@@ -35,6 +37,17 @@ afterEach(() => database.dispose());
 
 const failToStore = () =>
   Effect.succeed((db: Database) => [db.run(sql`INSERT INTO missing_table VALUES (1)`)]);
+
+const textColumn = (name: string) => ({ name, type: "text" as const, required: false });
+
+const listFilms = (query: Record<string, string>) =>
+  runWithDb(
+    listRowsFromQuery(
+      "film",
+      new URLSearchParams(query),
+      Schema.decodeUnknownSync(listRowsQuerySchema)(query),
+    ),
+  );
 
 describe("rows in the database", () => {
   it("inserts several rows without values", async () => {
@@ -56,6 +69,28 @@ describe("rows in the database", () => {
     );
 
     expect(await runWithDb(insertRows("car", [{}]))).toStrictEqual([{ id: 1, constructor: null }]);
+  });
+
+  it("lists the asked columns of the rows before an id, with the newest first", async () => {
+    await runWithDb(
+      createEntity({ name: "film", columns: [textColumn("title"), textColumn("plot")] }),
+    );
+    await runWithDb(
+      insertRows("film", [
+        { title: "Metropolis", plot: "Long" },
+        { title: "Metropolis", plot: "Longer" },
+        { title: "Nosferatu", plot: "Long" },
+        { title: "Metropolis", plot: "Longest" },
+      ]),
+    );
+
+    expect(
+      await listFilms({ columns: "title", beforeId: "4", order: "desc", title: "Metropolis" }),
+    ).toStrictEqual([
+      { id: 2, title: "Metropolis" },
+      { id: 1, title: "Metropolis" },
+    ]);
+    await expect(listFilms({ columns: "title,secret" })).rejects.toThrow('Unknown column "secret"');
   });
 
   it("does not reuse the id of a deleted row", async () => {

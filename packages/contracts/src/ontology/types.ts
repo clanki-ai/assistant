@@ -140,6 +140,12 @@ export const listRowsQuerySchema = Schema.Struct({
   sort: Schema.optionalKey(identifierSchema),
   order: withDefault(listRowsOrderSchema, "asc"),
   limit: withDefault(Schema.FiniteFromString.check(Schema.isInt(), isListRowsLimit), "100"),
+  /** The columns to return, with commas between them. The ID always comes with them. */
+  columns: Schema.optionalKey(Schema.String),
+  /** Only rows with a lower ID. With `order=desc` and the default sort, this gives the page after that row. */
+  beforeId: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
+  /** A filter like that on any other column, but the only one that every entity has. */
+  id: Schema.optionalKey(Schema.String),
 });
 
 export type ColumnType = typeof columnTypeSchema.Type;

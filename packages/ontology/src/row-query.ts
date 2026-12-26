@@ -16,6 +16,9 @@ export type NormalizedListRowsOptions = {
   order: "ASC" | "DESC";
   limit: number;
   filters: RowRecord;
+  /** All of them by default. */
+  columns?: string[];
+  beforeId?: number;
 };
 
 function parseQueryFilterValue(
@@ -77,7 +80,7 @@ export const validateListRowsOptions = Effect.fnUntraced(function* (
   return normalized;
 });
 
-const RESERVED = new Set(["sort", "order", "limit"]);
+const RESERVED = new Set(["sort", "order", "limit", "columns", "beforeId"]);
 
 export const parseListRowsQueryParams = Effect.fnUntraced(function* (
   columns: TableColumnInfo[],
@@ -93,5 +96,17 @@ export const parseListRowsQueryParams = Effect.fnUntraced(function* (
     }
   }
 
-  return yield* validateListRowsOptions(columns, { ...query, filters });
+  const { columns: columnList, beforeId, ...options } = query;
+  const normalized = yield* validateListRowsOptions(columns, { ...options, filters });
+  if (beforeId !== undefined) {
+    normalized.beforeId = beforeId;
+  }
+  if (columnList !== undefined) {
+    const names = new Set(["id"]);
+    for (const name of columnList.split(",")) {
+      names.add((yield* requireColumn(columnByName, name)).name);
+    }
+    normalized.columns = [...names];
+  }
+  return normalized;
 });
