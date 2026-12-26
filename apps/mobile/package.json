@@ -8,7 +8,9 @@
   },
   "scripts": {
     "start": "expo start --dev-client --localhost",
-    "build:simulator": "node scripts/build-simulator.ts"
+    "build:simulator": "node scripts/build-simulator.ts",
+    "eas": "pnpm dlx eas-cli@28.5.0",
+    "release:ios": "node scripts/release-ios.ts"
   },
   "dependencies": {
     "@clanki/client": "workspace:*",

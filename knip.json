@@ -10,7 +10,7 @@
       "entry": ["scripts/start.ts!"]
     },
     "apps/mobile": {
-      "entry": ["scripts/build-simulator.ts!"],
+      "entry": ["scripts/*.ts!"],
       "ignoreDependencies": ["expo-updates"]
     },
     "apps/relay": {
