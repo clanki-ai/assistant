@@ -2,6 +2,7 @@ import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/
 
 import { getConfig } from "#/config/index.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
+import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
 import { startRuntime } from "#/lib/runtime.ts";
 import { setScriptNonce, withPagePolicy } from "#/lib/script-policy.ts";
@@ -45,7 +46,7 @@ const server = {
       const config = getConfig();
       const rejection =
         redirectFromLocalhost(request, config) ??
-        rejectUntrustedRequest(request, config.auth.trustedOrigins);
+        rejectUntrustedRequest(request, getTrustedOrigins());
       if (rejection) {
         return rejection;
       }

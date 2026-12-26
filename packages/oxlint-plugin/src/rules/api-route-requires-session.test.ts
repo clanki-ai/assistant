@@ -10,6 +10,10 @@ ruleTester.run("api-route-requires-session", apiRouteRequiresSession, {
     route(
       "({ request }) => runApiHandler(async () => { const userId = await requireUserId(request); return apiSuccess(userId); })",
     ),
+    route(
+      "({ request }) => runApiHandler(async () => { const { id } = await requireSession(request); return apiSuccess(id); })",
+    ),
+    route("({ request }) => runDesktopApiHandler(request, async () => apiSuccess([]))"),
   ],
   invalid: [
     {

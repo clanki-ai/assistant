@@ -6,26 +6,37 @@ import type { Database } from "@clanki/db";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 export const LINK_LIFETIME_MINUTES = 10;
+/** Of a link that is on screen, where others can see it. */
+export const PAIRING_LINK_LIFETIME_MINUTES = 2;
 
 /**
  * Creates a link that opens one session. The token is behind the `#`, which browsers send to no
  * server, so it is in no request log or `Referer`. Whoever can write to the database may do this.
  */
-export async function createOneTimeLink(db: Database, baseUrl: string): Promise<string> {
+export async function createOneTimeLink(
+  db: Database,
+  baseUrl: string,
+  lifetimeMinutes = LINK_LIFETIME_MINUTES,
+): Promise<{ id: string; href: string; expiresAt: Date }> {
   const token = createToken();
   const now = Date.now();
+  const expiresAt = new Date(now + lifetimeMinutes * 60_000);
   await db.batch([
     db.delete(oneTimeLinks).where(lte(oneTimeLinks.expiresAt, new Date(now))),
     db.insert(oneTimeLinks).values({
       id: token.id,
       secretHash: hashSecret(token.secret),
-      expiresAt: new Date(now + LINK_LIFETIME_MINUTES * 60_000),
+      expiresAt,
     }),
   ]);
 
   const link = new URL("/connect", baseUrl);
   link.hash = formatToken(token);
-  return link.href;
+  return { id: token.id, href: link.href, expiresAt };
+}
+
+export async function deleteLink(db: Database, id: string): Promise<void> {
+  await db.delete(oneTimeLinks).where(eq(oneTimeLinks.id, id));
 }
 
 /**

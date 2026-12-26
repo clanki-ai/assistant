@@ -10,6 +10,7 @@ import { parseJsonRecord } from "@clanki/contracts/zod/json";
 import { formatSessionCookie, readSessionCookie } from "./cookie.ts";
 import type { createFailureLimiter } from "./limiter.ts";
 import { redeemLink } from "./links.ts";
+import { describeDevice } from "./device.ts";
 import { createSession, deleteSession, findSession } from "./sessions.ts";
 import { hashSecret, matchesHash } from "./tokens.ts";
 
@@ -65,19 +66,33 @@ export async function exchangeForSession(
   }
 
   const previous = await findSession(db, readSessionCookie(request, auth.trustedOrigins) ?? "");
-  const token = await createSession(db, usesSecret ? "desktop" : "browser");
+  const token = await createSession(
+    db,
+    usesSecret ? "desktop" : "browser",
+    describeDevice(request.headers.get("user-agent")),
+  );
   if (previous) {
     await deleteSession(db, previous.id);
   }
   return formatSessionCookie(request, auth.trustedOrigins, token);
 }
 
-/** Not from a web page, which browsers mark, nor through an address that was only added as trusted. */
+/**
+ * What proxies add. `tailscale serve` passes the host of the request on as it is, so a request from
+ * another computer can name this one.
+ */
+const FORWARDING_HEADER = /^(?:forwarded|via|x-forwarded-.+|x-real-ip|tailscale-.+)$/;
+
+/**
+ * Only from this computer. Not from a web page, which browsers mark, nor through a proxy or an
+ * address that was only added as trusted.
+ */
 function maySendSecret(request: Request, baseUrl: string): boolean {
   const { host, hostname } = new URL(request.url);
   return (
     !request.headers.has("origin") &&
     !request.headers.has("sec-fetch-site") &&
+    ![...request.headers.keys()].some((name) => FORWARDING_HEADER.test(name)) &&
     (hostname === "127.0.0.1" || host === new URL(baseUrl).host)
   );
 }

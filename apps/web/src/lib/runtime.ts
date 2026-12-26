@@ -11,6 +11,7 @@ import { createJobRunner, handleJob, type JobRunner } from "@clanki/engine/jobs"
 import { generateStructured } from "#/lib/ai/index.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { saveServerAddress } from "#/lib/auth/address.ts";
+import { loadPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { automationRunJob } from "@clanki/engine/automations/job";
@@ -50,6 +51,7 @@ async function start(migrationsFolder: string): Promise<void> {
   await carryOverDatabase(join(config.dataDir, "ontology.db"), config.databaseFile);
   saveServerAddress(config);
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
+  await loadPhoneAddress(db);
   // Signed the cookies of accounts, which the migrations have removed.
   rmSync(join(config.dataDir, "auth-secret"), { force: true });
 

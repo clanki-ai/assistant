@@ -5,11 +5,13 @@ import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import { sessions } from "@clanki/db/auth-schema";
 import { chatToolCalls } from "@clanki/db/schema";
 import { chooseAiProvider } from "#/lib/ai/settings.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { createAutomation } from "@clanki/engine/automations/registry";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
+import { deleteSession } from "#/lib/auth/sessions.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
 import { type Chat, chatSchema, chatStreamEventSchema } from "@clanki/contracts/chats/types";
@@ -55,6 +57,7 @@ let database: Awaited<ReturnType<typeof openTestDatabase>>;
 beforeEach(async () => {
   database = await openTestDatabase();
   signedInUser.mockReturnValue(await createTestUser(database.db));
+  await database.db.insert(sessions).values({ ...testSession, secretHash: "" });
   runTurn.mockReset();
   deletedAtVendor.mockReset();
   await chooseAiProvider("claude");
@@ -441,6 +444,20 @@ describe("chats", () => {
     expect(await readData(await callApi(chatsRoute, "GET"))).toStrictEqual([]);
     expect(deletedAtVendor).toHaveBeenCalledExactlyOnceWith(id);
     expect(await database.db.select().from(chatToolCalls)).toStrictEqual([]);
+  });
+
+  it("stops telling a device that is removed about its answer", async () => {
+    const { id } = await askForBooks();
+    const response = await callApi(eventsRoute, "GET", { params: { chatId: id } });
+    const reader = response.body?.getReader();
+    expect(new TextDecoder().decode((await reader?.read())?.value)).toContain("call-1");
+
+    await deleteSession(database.db, testSession.id);
+
+    expect((await reader?.read())?.done).toBe(true);
+    expect(await entityNames()).toStrictEqual(["groceries"]);
+    // Also one that was removed while this request was checked.
+    expect(await follow(id)).toStrictEqual([]);
   });
 
   it("are closed to others", async () => {

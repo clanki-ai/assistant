@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import { AppError, isAppError } from "@clanki/contracts/errors";
+import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 export function apiSuccess(data: unknown, status = 200) {
@@ -24,12 +25,19 @@ export async function readSmallBody(request: Request, maxBytes: number): Promise
   return Buffer.concat(chunks).toString("utf8");
 }
 
-/** @internal Exported for its tests. */
+/**
+ * For routes that need a session. It can end while the sender holds back the rest of the body.
+ * @internal Exported for its tests.
+ */
 export async function parseJsonBody(request: Request, maxBytes?: number): Promise<unknown> {
+  const body =
+    maxBytes === undefined ? await request.text() : await readSmallBody(request, maxBytes);
+  if (!(await getSessionFromRequest(request))) {
+    throw new AppError("Sign in required", "unauthorized", 401);
+  }
+
   try {
-    return maxBytes === undefined
-      ? await request.json()
-      : JSON.parse(await readSmallBody(request, maxBytes));
+    return JSON.parse(body);
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new AppError("Request body must be valid JSON", "invalid_json", 400, { cause: error });

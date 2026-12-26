@@ -1,8 +1,9 @@
-import { eq, lte } from "drizzle-orm";
+import { and, desc, eq, gt, lte } from "drizzle-orm";
 
 import { oneTimeLinks, sessions, user } from "@clanki/db/auth-schema";
 import type { Database } from "@clanki/db";
 
+import { announceEnd } from "./session-end.ts";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -12,7 +13,11 @@ const SESSION_LIFETIME_MS = 30 * DAY_MS;
 export type Session = Omit<typeof sessions.$inferSelect, "secretHash">;
 
 /** Opens a session for the owner of this server and returns its token, which is stored nowhere. */
-export async function createSession(db: Database, kind: Session["kind"]): Promise<string> {
+export async function createSession(
+  db: Database,
+  kind: Session["kind"],
+  device: Session["device"] = null,
+): Promise<string> {
   const owner = (await db.select({ id: user.id }).from(user).limit(1)).at(0);
   if (!owner) {
     throw new Error("The database has no owner.");
@@ -27,6 +32,7 @@ export async function createSession(db: Database, kind: Session["kind"]): Promis
       secretHash: hashSecret(token.secret),
       userId: owner.id,
       kind,
+      device,
       createdAt,
       expiresAt: new Date(createdAt.getTime() + SESSION_LIFETIME_MS),
     }),
@@ -55,11 +61,41 @@ export async function findSession(db: Database, text: string): Promise<Session |
   return { ...session, expiresAt };
 }
 
+/** Who has access, with the newest first. `lastUsedAt` can be a day too early. */
+export async function listSessions(db: Database): Promise<Array<Session & { lastUsedAt: Date }>> {
+  const rows = await db
+    .select()
+    .from(sessions)
+    .where(gt(sessions.expiresAt, new Date()))
+    .orderBy(desc(sessions.createdAt));
+  return rows.map(({ secretHash: _secretHash, ...session }) => ({
+    ...session,
+    lastUsedAt: new Date(session.expiresAt.getTime() - SESSION_LIFETIME_MS),
+  }));
+}
+
+/** Ends a session and what it still has open. */
 export async function deleteSession(db: Database, id: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.id, id));
+  announceEnd(id);
+}
+
+/** The same for a browser. False when there is none with this id. The desktop app would come back. */
+export async function deleteBrowserSession(db: Database, id: string): Promise<boolean> {
+  const isBrowser = and(eq(sessions.id, id), eq(sessions.kind, "browser"));
+  const deleted = await db.delete(sessions).where(isBrowser).returning({ id: sessions.id });
+  if (deleted.length > 0) {
+    announceEnd(id);
+  }
+  return deleted.length > 0;
+}
+
+export async function hasSession(db: Database, id: string): Promise<boolean> {
+  return (await db.$count(sessions, eq(sessions.id, id))) > 0;
 }
 
 /** Also makes links that were not used yet worthless. */
 export async function deleteAllSessions(db: Database): Promise<void> {
   await db.batch([db.delete(oneTimeLinks), db.delete(sessions)]);
+  announceEnd("all");
 }

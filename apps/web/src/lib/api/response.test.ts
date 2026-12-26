@@ -1,8 +1,18 @@
-import { describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { parseApiBody, parseApiQuery, parseJsonBody, runApiHandler } from "./response.ts";
+import type { Session } from "#/lib/auth/sessions.ts";
+import { testSession } from "#/test/session.ts";
 import { AppError } from "@clanki/contracts/errors";
+
+let session: Session | null;
+vi.mock(import("#/lib/auth-session.ts"), () => ({
+  getSessionFromRequest: () => Promise.resolve(session),
+}));
+beforeEach(() => {
+  session = testSession;
+});
 
 describe("parseJsonBody", () => {
   it("throws AppError for malformed JSON", async () => {
@@ -15,6 +25,20 @@ describe("parseJsonBody", () => {
     await expect(parseJsonBody(request)).rejects.toStrictEqual(
       new AppError("Request body must be valid JSON", "invalid_json", 400),
     );
+  });
+
+  it("refuses a body that ends after its session did", async () => {
+    const body = new ReadableStream({
+      pull(controller) {
+        session = null;
+        controller.enqueue(new TextEncoder().encode('{"name":"people"}'));
+        controller.close();
+      },
+    });
+    const init = { method: "POST", body, duplex: "half" };
+    const request = new Request("http://localhost/api/entities", init);
+
+    await expect(parseJsonBody(request)).rejects.toMatchObject({ status: 401 });
   });
 });
 

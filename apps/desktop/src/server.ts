@@ -19,7 +19,10 @@ export type Server = {
   stop: () => Promise<void>;
 };
 
-/** Settings for a server with its data in `home`, reachable only by a window on this machine. */
+/**
+ * Settings for a server with its data in `home`, reachable only by a window on this machine. The one
+ * other address it may answer to is that for phones, which the owner enters in the window.
+ */
 export function serverEnvironment(home: string, port: number) {
   return {
     CLANKI_HOME: home,

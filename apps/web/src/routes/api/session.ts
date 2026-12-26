@@ -8,6 +8,7 @@ import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { formatSessionCookie } from "#/lib/auth/cookie.ts";
 import { exchangeForSession } from "#/lib/auth/exchange.ts";
 import { createFailureLimiter } from "#/lib/auth/limiter.ts";
+import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { deleteSession } from "#/lib/auth/sessions.ts";
 
 const limiter = createFailureLimiter();
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/session")({
         }),
       POST: ({ request }) =>
         runApiHandler(async () => {
-          const { auth } = getConfig();
+          const auth = { ...getConfig().auth, trustedOrigins: getTrustedOrigins() };
           const options = { db: getDb(), auth, getLocalSecret, limiter };
           const cookie = await exchangeForSession(request, options);
           return new Response(null, { status: 204, headers: { "set-cookie": cookie } });
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/api/session")({
           if (session) {
             await deleteSession(getDb(), session.id);
           }
-          const cookie = formatSessionCookie(request, getConfig().auth.trustedOrigins, null);
+          const cookie = formatSessionCookie(request, getTrustedOrigins(), null);
           return new Response(null, { status: 204, headers: { "set-cookie": cookie } });
         }),
     },
