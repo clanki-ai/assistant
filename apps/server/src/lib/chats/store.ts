@@ -1,14 +1,16 @@
 import type { ToolCallKey, ToolCallRecord, ToolCallState, ToolCallStore } from "@clanki/providers";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 import { z } from "zod";
 
-import { getDb } from "@clanki/db";
+import { getDb, type Database } from "@clanki/db";
 import {
   chatImages,
   chatMessages as messages,
   chats,
   chatToolCalls as toolCalls,
 } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
 import { closeToolCall, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
@@ -56,43 +58,59 @@ export const chatToolCallStore: ToolCallStore = {
 
 type ChatRow = typeof chats.$inferSelect;
 
-export async function findChatRow(chatId: string, userId: string): Promise<ChatRow> {
-  const rows = await getDb()
-    .select()
-    .from(chats)
-    .where(and(eq(chats.id, chatId), eq(chats.userId, userId)));
-  const row = rows.at(0);
-  if (!row) {
-    throw new AppError("This chat does not exist", "chat_not_found", 404);
+class ChatNotFound extends AppError {
+  readonly _tag = "ChatNotFound";
+
+  constructor() {
+    super("This chat does not exist", "chat_not_found", 404);
   }
-  return row;
 }
 
-export async function listChatRows(userId: string): Promise<ChatRow[]> {
-  return getDb()
-    .select()
-    .from(chats)
-    .where(eq(chats.userId, userId))
-    .orderBy(desc(chats.updatedAt), desc(chats.createdAt));
+class ImageNotFound extends AppError {
+  readonly _tag = "ImageNotFound";
+
+  constructor() {
+    super("This image does not exist", "image_not_found", 404);
+  }
 }
+
+export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: string) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(chats)
+      .where(and(eq(chats.id, chatId), eq(chats.userId, userId))),
+  );
+  return rows.at(0) ?? (yield* Effect.fail(new ChatNotFound()));
+});
+
+export const listChatRows = (userId: string) =>
+  query((db) =>
+    db
+      .select()
+      .from(chats)
+      .where(eq(chats.userId, userId))
+      .orderBy(desc(chats.updatedAt), desc(chats.createdAt)),
+  );
 
 function parseJson(value: string): unknown {
   return JSON.parse(value);
 }
 
-export async function loadChat({
+export const loadChat = Effect.fnUntraced(function* ({
   id,
   title,
   provider,
-}: Pick<ChatRow, "id" | "title" | "provider">): Promise<Chat> {
-  const db = getDb();
-  const [messageRows, callRows] = await db.batch([
-    db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
-    db.select().from(toolCalls).where(eq(toolCalls.chatId, id)),
-  ]);
+}: Pick<ChatRow, "id" | "title" | "provider">) {
+  const [messageRows, callRows] = yield* query((db) =>
+    db.batch([
+      db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
+      db.select().from(toolCalls).where(eq(toolCalls.chatId, id)),
+    ]),
+  );
   const calls = new Map(callRows.map((call) => [call.callId, call]));
 
-  return {
+  const chat: Chat = {
     id,
     title,
     provider,
@@ -118,7 +136,8 @@ export async function loadChat({
       };
     }),
   };
-}
+  return chat;
+});
 
 function toStoredParts(parts: readonly ChatPart[]): string {
   // Leaves out what the other tables hold.
@@ -126,11 +145,10 @@ function toStoredParts(parts: readonly ChatPart[]): string {
 }
 
 /** Saves the message of the user together with the start of the answer, whose id it returns. */
-export async function saveUserMessage(
+export const saveUserMessage = Effect.fnUntraced(function* (
   chat: { id: string } | typeof chats.$inferInsert,
   { text, images }: UserMessageInput,
-): Promise<number> {
-  const db = getDb();
+) {
   const chatId = chat.id;
   const storedImages = images.map(({ mimeType, data }) => ({
     id: crypto.randomUUID(),
@@ -143,8 +161,8 @@ export async function saveUserMessage(
     ...(text ? [{ type: "text" as const, text }] : []),
   ];
 
-  const [answers] = await db
-    .batch([
+  const results = yield* query((db) =>
+    db.batch([
       "userId" in chat
         ? db.insert(chats).values(chat)
         : db.update(chats).set({ updatedAt: new Date() }).where(eq(chats.id, chatId)),
@@ -156,21 +174,21 @@ export async function saveUserMessage(
         .insert(messages)
         .values({ chatId, role: "assistant", status: "running", parts: "[]" })
         .returning({ id: messages.id }),
-    ])
-    .then((results) => results.slice(-1));
-  return z.tuple([z.object({ id: z.number() })]).parse(answers)[0].id;
-}
+    ]),
+  );
+  return z.tuple([z.object({ id: z.number() })]).parse(results.at(-1))[0].id;
+});
 
-export async function saveAnswerParts({ id, parts }: ChatMessage): Promise<void> {
-  await getDb()
-    .update(messages)
-    .set({ parts: toStoredParts(parts) })
-    .where(eq(messages.id, id));
-}
+export const saveAnswerParts = ({ id, parts }: ChatMessage) =>
+  query((db) =>
+    db
+      .update(messages)
+      .set({ parts: toStoredParts(parts) })
+      .where(eq(messages.id, id)),
+  );
 
 /** Leaves no call open: also not when saving its last state failed. */
-function closeToolCalls(chatId?: string) {
-  const db = getDb();
+function closeToolCalls(db: Database, chatId?: string) {
   const inChat = chatId === undefined ? undefined : eq(toolCalls.chatId, chatId);
   return [
     db
@@ -184,60 +202,57 @@ function closeToolCalls(chatId?: string) {
   ] as const;
 }
 
-export async function saveAnswer(
+export const saveAnswer = (
   chatId: string,
   answer: ChatMessage,
   { isSaved }: { isSaved: boolean },
-): Promise<void> {
-  const db = getDb();
-  await db.batch([
-    db
-      .update(messages)
-      .set({
-        parts: toStoredParts(answer.parts),
-        status: answer.status,
-        errorCode: answer.error?.code ?? null,
-        error: answer.error?.message ?? null,
-      })
-      .where(eq(messages.id, answer.id)),
-    db.update(chats).set({ isSaved, updatedAt: new Date() }).where(eq(chats.id, chatId)),
-    ...closeToolCalls(chatId),
-  ]);
-}
+) =>
+  query((db) =>
+    db.batch([
+      db
+        .update(messages)
+        .set({
+          parts: toStoredParts(answer.parts),
+          status: answer.status,
+          errorCode: answer.error?.code ?? null,
+          error: answer.error?.message ?? null,
+        })
+        .where(eq(messages.id, answer.id)),
+      db.update(chats).set({ isSaved, updatedAt: new Date() }).where(eq(chats.id, chatId)),
+      ...closeToolCalls(db, chatId),
+    ]),
+  );
 
 /** Ends answers that nobody writes any more: all when the server starts, or those of one chat. */
-export async function endInterruptedAnswers(chatId?: string): Promise<void> {
-  const db = getDb();
-  await db.batch([
-    db
-      .update(messages)
-      .set({
-        status: "failed",
-        errorCode: INTERRUPTED.code,
-        error: INTERRUPTED.message,
-      })
-      .where(
-        and(
-          eq(messages.status, "running"),
-          chatId === undefined ? undefined : eq(messages.chatId, chatId),
+export const endInterruptedAnswers = (chatId?: string) =>
+  query((db) =>
+    db.batch([
+      db
+        .update(messages)
+        .set({
+          status: "failed",
+          errorCode: INTERRUPTED.code,
+          error: INTERRUPTED.message,
+        })
+        .where(
+          and(
+            eq(messages.status, "running"),
+            chatId === undefined ? undefined : eq(messages.chatId, chatId),
+          ),
         ),
-      ),
-    ...closeToolCalls(chatId),
-  ]);
-}
+      ...closeToolCalls(db, chatId),
+    ]),
+  );
 
-export async function deleteChatRow(chatId: string): Promise<void> {
-  await getDb().delete(chats).where(eq(chats.id, chatId));
-}
+export const deleteChatRow = (chatId: string) =>
+  query((db) => db.delete(chats).where(eq(chats.id, chatId)));
 
-export async function findChatImage(chatId: string, imageId: string) {
-  const images = await getDb()
-    .select()
-    .from(chatImages)
-    .where(and(eq(chatImages.id, imageId), eq(chatImages.chatId, chatId)));
-  const image = images.at(0);
-  if (!image) {
-    throw new AppError("This image does not exist", "image_not_found", 404);
-  }
-  return image;
-}
+export const findChatImage = Effect.fnUntraced(function* (chatId: string, imageId: string) {
+  const images = yield* query((db) =>
+    db
+      .select()
+      .from(chatImages)
+      .where(and(eq(chatImages.id, imageId), eq(chatImages.chatId, chatId))),
+  );
+  return images.at(0) ?? (yield* Effect.fail(new ImageNotFound()));
+});

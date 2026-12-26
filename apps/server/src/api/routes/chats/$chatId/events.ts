@@ -7,6 +7,7 @@ import { onSessionEnd } from "#/lib/auth/session-end.ts";
 import { hasSession } from "#/lib/auth/sessions.ts";
 import { findChatRow } from "#/lib/chats/store.ts";
 import { followChat } from "#/lib/chats/turns.ts";
+import { runEffect } from "#/lib/services.ts";
 import type { ChatStreamEvent } from "@clanki/contracts/chats/types";
 import { getDb } from "@clanki/db";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
@@ -21,7 +22,7 @@ export const chatEventsRoute = defineRoute(chatEventsApi, {
   GET: async ({ request, params }) =>
     runApiHandler(async () => {
       const { id: sessionId, userId } = await requireSession(request);
-      await findChatRow(params.chatId, userId);
+      await runEffect(findChatRow(params.chatId, userId));
       const gone = new AbortController();
       const encoder = new TextEncoder();
 
@@ -50,7 +51,7 @@ export const chatEventsRoute = defineRoute(chatEventsApi, {
           const follow = async () => {
             // It can have ended before this waited for that.
             if (await hasSession(getDb(), sessionId)) {
-              await followChat(params.chatId, userId, gone.signal, send);
+              await runEffect(followChat(params.chatId, userId, send), { signal: gone.signal });
             }
           };
           void follow()

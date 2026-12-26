@@ -13,7 +13,7 @@ import { createAutomation } from "@clanki/engine/automations/registry";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
 import { deleteSession } from "#/lib/auth/sessions.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
-import { stopAllChats } from "#/lib/chats/turns.ts";
+import { runEffect, stopServices } from "#/lib/services.ts";
 import { type Chat, chatSchema, chatStreamEventSchema } from "@clanki/contracts/chats/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
@@ -67,7 +67,7 @@ beforeEach(async () => {
   });
 });
 afterEach(async () => {
-  await stopAllChats();
+  await stopServices();
   database.dispose();
 });
 
@@ -103,8 +103,10 @@ const decide = (chatId: string, callId: string, approved: boolean) =>
 const loadChat = async (chatId: string) =>
   chatSchema.parse(await readData(await callApi(chatRoute, "GET", { params: { chatId } })));
 
-async function follow(chatId: string) {
-  const response = await callApi(eventsRoute, "GET", { params: { chatId } });
+const follow = async (chatId: string) =>
+  readEvents(await callApi(eventsRoute, "GET", { params: { chatId } }));
+
+async function readEvents(response: Response) {
   return (await response.text())
     .split("\n\n")
     .flatMap((line) =>
@@ -243,14 +245,14 @@ describe("a tool call that needs approval", () => {
     const { id } = await askForBooks();
     // What a crash leaves behind.
     const waiting = await database.db.select().from(chatToolCalls);
-    await stopAllChats();
+    await stopServices();
     await database.db.delete(chatToolCalls);
     await database.db.insert(chatToolCalls).values(waiting);
     await database.db.run(
       `UPDATE assistant_messages SET status = 'running' WHERE role = 'assistant'`,
     );
 
-    await endInterruptedAnswers();
+    await runEffect(endInterruptedAnswers());
 
     expect(await database.db.select().from(chatToolCalls)).toMatchObject([{ state: "cancelled" }]);
     expect(lastAnswer(await loadChat(id))).toMatchObject({
@@ -342,6 +344,39 @@ describe("chats", () => {
     expect(running).toHaveLength(5);
     await callApi(stopRoute, "POST", { params: { chatId: running[0]?.id ?? "" } });
     expect((await callApi(chatsRoute, "POST", { body: { text: "Hi" } })).status).toBe(201);
+  });
+
+  it.each([
+    ["the user stops it", (chatId: string) => callApi(stopRoute, "POST", { params: { chatId } })],
+    ["the services stop", () => stopServices()],
+  ])("ends the vendor's work and frees the chat when %s", async (_name, stop) => {
+    let signal: AbortSignal | undefined;
+    runTurn.mockImplementationOnce(async (turn) => {
+      ({ signal } = turn);
+      await once(turn.signal, "abort");
+    });
+    const { id } = await startChat();
+
+    await stop(id);
+
+    expect(signal?.aborted).toBe(true);
+    expect(lastAnswer(await loadChat(id))).toMatchObject({ status: "stopped", error: null });
+    expect(await readData(await callApi(chatsRoute, "GET"))).toMatchObject([{ activity: "idle" }]);
+    expect((await send(id)).status).toBe(201);
+    expect(await waitForAnswer(id)).toMatchObject({ status: "done" });
+  });
+
+  it("tells a browser how the calls of a stopped answer ended", async () => {
+    const { id } = await askForBooks();
+    const response = await callApi(eventsRoute, "GET", { params: { chatId: id } });
+
+    await callApi(stopRoute, "POST", { params: { chatId: id } });
+
+    expect(await readEvents(response)).toMatchObject([
+      { type: "chat" },
+      { type: "tool-state", id: "call-1", state: "cancelled" },
+      { type: "end", status: "stopped" },
+    ]);
   });
 
   it("goes on after an answer whose last state could not be saved", async () => {

@@ -1,36 +1,42 @@
+import * as Effect from "effect/Effect";
+
 import { defineRoute } from "#/api/route.ts";
 import { automationApi } from "@clanki/contracts/api/endpoints";
 
-import { requireUserId } from "#/lib/api/authenticated.ts";
+import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
-import { apiSuccess, runApiHandler } from "#/lib/api/response.ts";
+import { apiSuccess } from "#/lib/api/response.ts";
+import { attempt } from "@clanki/contracts/effect";
 import {
   deleteAutomation,
   requireAutomation,
   updateAutomation,
 } from "@clanki/engine/automations/registry";
 
+const requireId = (raw: string) => attempt(() => requirePositiveIntParam(raw, "automation id"));
+
 export const automationRoute = defineRoute(automationApi, {
   GET: async ({ request, params }) =>
-    runApiHandler(async () => {
-      const userId = await requireUserId(request);
-      const id = requirePositiveIntParam(params.id, "automation id");
-      const automation = await requireAutomation(id, userId);
-      return apiSuccess(automation);
-    }),
+    runAuthenticatedApiEffect(request, (userId) =>
+      Effect.gen(function* () {
+        const id = yield* requireId(params.id);
+        return apiSuccess(yield* requireAutomation(id, userId));
+      }),
+    ),
   PATCH: async ({ request, params, readBody }) =>
-    runApiHandler(async () => {
-      const userId = await requireUserId(request);
-      const id = requirePositiveIntParam(params.id, "automation id");
-      const body = await readBody();
-      const automation = await updateAutomation(id, userId, body);
-      return apiSuccess(automation);
-    }),
+    runAuthenticatedApiEffect(request, (userId) =>
+      Effect.gen(function* () {
+        const id = yield* requireId(params.id);
+        const body = yield* attempt(() => readBody());
+        return apiSuccess(yield* updateAutomation(id, userId, body));
+      }),
+    ),
   DELETE: async ({ request, params }) =>
-    runApiHandler(async () => {
-      const userId = await requireUserId(request);
-      const id = requirePositiveIntParam(params.id, "automation id");
-      await deleteAutomation(id, userId);
-      return apiSuccess({ deleted: true });
-    }),
+    runAuthenticatedApiEffect(request, (userId) =>
+      Effect.gen(function* () {
+        const id = yield* requireId(params.id);
+        yield* deleteAutomation(id, userId);
+        return apiSuccess({ deleted: true });
+      }),
+    ),
 });

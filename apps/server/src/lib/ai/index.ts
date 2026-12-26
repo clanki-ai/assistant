@@ -9,9 +9,10 @@ import {
 
 import { getConfig } from "#/config/index.ts";
 import type { GenerateStructured } from "@clanki/engine/automations/executor";
-import { AI_NOT_CONFIGURED, AiPermanentError, AppError } from "@clanki/contracts/errors";
+import { AiPermanentError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
+import { AiNotConfigured, ProviderNotFound } from "./errors.ts";
 import { type AiPurpose, loadAiSettings } from "./settings.ts";
 
 export function getProvider(name: ProviderName): AiProvider {
@@ -25,19 +26,15 @@ export function getProvider(name: ProviderName): AiProvider {
 
 export function requireProviderName(name: string): ProviderName {
   if (!isProviderName(name)) {
-    throw new AppError(`Unknown AI provider "${name}"`, "provider_not_found", 404);
+    throw new ProviderNotFound(name);
   }
   return name;
 }
 
-export async function requireChosenProvider(): Promise<ProviderName> {
+async function requireChosenProvider(): Promise<ProviderName> {
   const { provider } = await loadAiSettings();
   if (!provider) {
-    throw new AppError(
-      "No AI provider is configured. Choose one in the settings, under Providers.",
-      AI_NOT_CONFIGURED,
-      503,
-    );
+    throw new AiNotConfigured();
   }
   return provider;
 }

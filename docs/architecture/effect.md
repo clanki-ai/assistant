@@ -1,0 +1,152 @@
+# Effect on the server
+
+The server moves to [Effect](https://effect.website) piece by piece, for [#255](https://github.com/clanki-ai/ontology/issues/255). Until that is done, code in Effect and code with promises call each other at the two places below. Chat turns (`lib/chats/turns.ts`) and the route of one automation (`api/routes/automations/$id.ts`) are the examples to follow.
+
+Every package takes `effect` from the catalog in `pnpm-workspace.yaml`, so that there is one version. Its documentation comes with it, in `node_modules/effect/AGENTS.md`. Trust that over what you remember, because version 4 renamed a lot. Prefer what is marked `@stability stable`.
+
+Import the module, not the package: `import * as Effect from "effect/Effect"`. The server is not bundled, and `effect` itself loads every module, which takes about 20 MB and 70 ms more. A lint rule checks this.
+
+## Functions and errors
+
+**An effect only describes work. Without `yield*` it does nothing**, and nothing fails either:
+
+```ts
+Effect.gen(function* () {
+  findChatRow(chatId, userId); // Wrong: never checks whose chat this is.
+  yield* findChatRow(chatId, userId);
+});
+```
+
+A function that does something is `Effect.fnUntraced(function* () { … })`. Its type says what it needs and which errors to expect:
+
+```ts
+class ChatNotFound extends AppError {
+  readonly _tag = "ChatNotFound";
+
+  constructor() {
+    super("This chat does not exist", "chat_not_found", 404);
+  }
+}
+
+// (chatId: string, userId: string) => Effect<ChatRow, ChatNotFound, Db>
+export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: string) {
+  const rows = yield* query((db) => db.select().from(chats).where(/* … */));
+  return rows.at(0) ?? (yield* Effect.fail(new ChatNotFound()));
+});
+```
+
+- **An expected error** is a class of its own that extends `AppError`, with a `_tag`. It has the status and the code of the response, and `Effect.catchTag()` can tell it from others. Never fail with `AppError` itself: in a union, TypeScript lets it swallow the others. Routes do not accept it. This way of modelling errors is to be looked at again (`Schema.TaggedError`) once the contracts are on Effect Schema.
+- **An unexpected error** is not in the type: it is a defect, from `Effect.promise()` or `Effect.die()`. Routes answer it with a 500 and report it. A failed query is one. Use `Effect.catchCause()` where the work must go on.
+- Write `return yield* Effect.fail()`, or `??` as above. Without `return`, TypeScript thinks that the code after it still runs.
+- **Between two `yield*`, nothing else runs.** So check and change shared state without one in between.
+- Use `Effect.fn("runJob")` instead of `fnUntraced` for the few steps that are worth finding in a trace, such as a job or a call to a vendor. It adds a span with that name to each run, which is wasted on a small function or a query.
+
+## Services
+
+Make a service of what has state, has to be cleaned up, or must be replaced in tests. The rest are functions that ask for services. A service is a class with a `layer` that makes it:
+
+```ts
+export class Turns extends Context.Service<
+  Turns,
+  { readonly fibers: FiberMap.FiberMap<string>; readonly places: Semaphore.Semaphore }
+>()("@clanki/server/chats/Turns") {
+  static readonly layer = Layer.effect(
+    this,
+    Effect.all({ fibers: FiberMap.make<string>(), places: Semaphore.make(MAX_TURNS) }),
+  );
+}
+```
+
+Add the layer to `Layer.mergeAll()` in `lib/services.ts` of `apps/server`, which starts all of them with the server. What a layer acquires is released when the server stops, and when the development server loads new code, so a service needs no `globalThis`. Use `const { places } = yield* Turns` to get one.
+
+The database is the service `Db` in `@clanki/db/service`. Run each query or `db.batch()` with `query((db) => …)`. For now it takes the database that `initDatabase()` opened.
+
+`Layer.mergeAll()` puts services next to each other, and gives none of them to another. Every layer there gets `Db`, from the `Layer.provideMerge(Db.layer)` after it. A layer that needs another service gets it with `Layer.provide()`. Both places then share one `Feeds`, because a layer is made once:
+
+```ts
+Layer.mergeAll(Feeds.layer, Digests.layer.pipe(Layer.provide(Feeds.layer)))
+  // Also keeps `Db` itself, which `Layer.provide()` would not.
+  .pipe(Layer.provideMerge(Db.layer));
+```
+
+## Cancellation and cleanup
+
+Stop work by interrupting its fiber, and wait for that: `Fiber.interrupt()`, or `FiberMap.remove()` for work with a key. Clean up with `Effect.acquireUseRelease()`, `Effect.ensuring()` or `Effect.onInterrupt()`. Interruption skips everything else that would come after it. So code that must still save its outcome is `Effect.uninterruptible`, with `Effect.interruptible` around only the wait. `readAnswer()` does this.
+
+## Timeouts and retries
+
+```ts
+export const loadFeed = (url: string) =>
+  Effect.tryPromise({
+    try: (signal) => downloadFeed(url, signal),
+    catch: (cause) => new FeedUnavailable({ cause }),
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: "10 seconds",
+      orElse: () => Effect.fail(new FeedUnavailable()),
+    }),
+    Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3 }),
+  );
+```
+
+- A timeout interrupts the work, and waits until that has ended. Pass on the `signal`, or a promise goes on behind its back.
+- The order matters: here each attempt has 10 seconds. With the timeout last, all of them share it.
+- `Effect.retry()` tries again after expected errors only. A defect, such as a rejection in `Effect.promise()`, ends it at once.
+
+## Between Effect and promises
+
+**From promises into Effect** there is `runEffect()` in `lib/services.ts` of `apps/server`. It rejects with the error itself, so a caller sees no difference:
+
+```ts
+await runEffect(requireAutomation(id, userId));
+```
+
+A route uses `runAuthenticatedApiEffect()`, which checks the session first. It only takes a handler whose typed errors are of `AppError`:
+
+```ts
+PATCH: async ({ request, params, readBody }) =>
+  runAuthenticatedApiEffect(request, (userId) =>
+    Effect.gen(function* () {
+      const id = yield* requireId(params.id);
+      const body = yield* attempt(() => readBody());
+      return apiSuccess(yield* updateAutomation(id, userId, body));
+    }),
+  ),
+```
+
+**From Effect into promises** there is `attempt()` in `@clanki/contracts/effect`, for our own code that throws `AppError`. It fails with one error, `CallFailed`, with the same status, code and message. For anything else, use `Effect.promise()`, or `Effect.tryPromise()` when an error is expected.
+
+**A callback that others call**, such as a tool of the assistant, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`. Packages do this too, because only the server has `runEffect()`.
+
+When the last caller with promises is gone, remove its `runEffect()` or `attempt()`.
+
+## Tests
+
+Test a function with `it.effect` of `@effect/vitest`, and give it its services. `Db.layer` uses the database of `openTestDatabase()`. To replace a service, use `Effect.provideService(AiProviders, { … })`.
+
+```ts
+import { expect, it } from "@effect/vitest";
+
+it.effect("refuses an automation that is gone", () =>
+  Effect.gen(function* () {
+    const error = yield* Effect.flip(deleteAutomation(id, userId));
+    expect(error).toMatchObject({ _tag: "AutomationNotFound" });
+  }).pipe(Effect.provide(Db.layer)),
+);
+```
+
+Time stands still in `it.effect`, so timeouts and retries need no waiting. Start the work, and move the clock:
+
+```ts
+it.effect("tries again when the feed does not answer", () =>
+  Effect.gen(function* () {
+    const loading = yield* Effect.forkChild(loadFeed(url));
+    yield* TestClock.adjust("1 minute");
+    expect(yield* Fiber.join(loading)).toBe(feed);
+  }),
+);
+```
+
+Import the rest, such as `vi` and `beforeEach`, from `vite-plus/test`: both use the same Vitest. Packages take `@effect/vitest` from the catalog, in the version of `effect`.
+
+Test routes as before, with `callApi()` and the normal `it`, and end with `await stopServices()` before the database closes.

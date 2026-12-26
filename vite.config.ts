@@ -62,7 +62,7 @@ export default defineConfig({
       "eslint/default-case-last": "error",
       "eslint/default-param-last": "error",
       "eslint/func-name-matching": "error",
-      "eslint/func-names": ["error", "as-needed"],
+      "eslint/func-names": ["error", "as-needed", { generators: "never" }],
       "eslint/grouped-accessor-pairs": "error",
       "eslint/guard-for-in": "error",
       "eslint/logical-assignment-operators": "error",
@@ -85,12 +85,21 @@ export default defineConfig({
       "eslint/no-param-reassign": "error",
       "eslint/no-proto": "error",
       "eslint/no-regex-spaces": "error",
+      "eslint/no-restricted-imports": [
+        "error",
+        {
+          name: "effect",
+          message:
+            "Import the module itself, such as `effect/Effect`. The server is not bundled, and this loads all of them.",
+        },
+      ],
       "eslint/no-return-assign": "error",
       "eslint/no-script-url": "error",
       "eslint/no-sequences": "error",
       "eslint/no-template-curly-in-string": "error",
       "eslint/no-unreachable-loop": "error",
-      "eslint/no-use-before-define": ["error", { functions: false }],
+      // A function in Effect is a variable, which another function may use before its definition.
+      "eslint/no-use-before-define": ["error", { functions: false, variables: false }],
       "eslint/no-useless-assignment": "error",
       "eslint/no-useless-computed-key": "error",
       "eslint/no-var": "error",
@@ -288,6 +297,7 @@ export default defineConfig({
       "vitest/no-import-node-test": "error",
       "vitest/no-interpolation-in-snapshots": "error",
       "vitest/no-mocks-import": "error",
+      "vitest/no-standalone-expect": ["error", { additionalTestBlockFunctions: ["it.effect"] }],
       "vitest/no-test-prefixes": "error",
       "vitest/no-test-return-statement": "error",
       "vitest/no-unneeded-async-expect-function": "error",
@@ -415,6 +425,12 @@ export default defineConfig({
           "apps/server/src/test/**",
         ],
         rules: { "clanki/rows-only-writes": "off" },
+      },
+      {
+        // For Effect. Without React, `use()` of a service looks like a hook. `return yield*` of an error
+        // looks like a returned value, which the compiler (`noImplicitReturns`) knows better.
+        files: ["apps/server/**", "packages/**"],
+        rules: { "react/rules-of-hooks": "off", "typescript/consistent-return": "off" },
       },
       {
         files: ["apps/web/src/components/ErrorAlert.tsx"],

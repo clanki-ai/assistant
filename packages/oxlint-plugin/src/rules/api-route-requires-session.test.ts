@@ -18,6 +18,7 @@ ruleTester.run("api-route-requires-session", apiRouteRequiresSession, {
       "({ request }) => runApiHandler(async () => { const { id } = await requireSession(request); return apiSuccess(id); })",
     ),
     route("({ request }) => runDesktopApiHandler(request, async () => apiSuccess([]))"),
+    route("({ request }) => runAuthenticatedApiEffect(request, () => listFilms())"),
     { filename: list, code: `${importFilms} export const routes = [filmsRoute];` },
   ],
   invalid: [

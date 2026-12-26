@@ -19,6 +19,7 @@ import { mailSyncJob } from "@clanki/integrations/mail/job";
 import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
 import { getMail, startMail, stopMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { runEffect, startServices, stopServices } from "#/lib/services.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
 
 /**
@@ -43,12 +44,14 @@ async function start(migrationsFolder: string): Promise<void> {
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
   await loadPhoneAddress(db);
 
-  if (holder.clankiJobRunner) {
-    await holder.clankiJobRunner.stop(0);
-  } else {
+  // Before the services of the previous version stop, which its jobs use.
+  const previousRunner = holder.clankiJobRunner;
+  await previousRunner?.stop(0);
+  await startServices();
+  if (!previousRunner) {
     await deleteUnusedLinks(db);
     await failInterruptedSyncRuns();
-    await endInterruptedAnswers();
+    await runEffect(endInterruptedAnswers());
   }
 
   subscribeAutomationsToRowEvents(captureUnexpectedError);
@@ -88,8 +91,9 @@ export async function stopRuntime(): Promise<void> {
   stopTailscaleRetries();
   // First, because its jobs would otherwise wait for mail until they are interrupted.
   await stopMail();
-  await Promise.all([holder.clankiJobRunner?.stop(), stopAllChats(), cancelAllSignIns()]);
+  await Promise.all([holder.clankiJobRunner?.stop(), runEffect(stopAllChats), cancelAllSignIns()]);
   holder.clankiJobRunner = undefined;
+  await stopServices();
   await flushServerSentry();
   closeDatabase();
   holder.clankiDataLock?.();

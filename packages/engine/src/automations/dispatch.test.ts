@@ -1,7 +1,9 @@
 import { eq, sql } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "@clanki/db/schema";
+import { Db } from "@clanki/db/service";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
@@ -100,7 +102,7 @@ it("saves the row and reports the error when automations cannot be read", async 
 it("saves the row when a matching automation is deleted just before", async () => {
   // Runs after the automations were looked up, and before the row is written.
   subscribeToRowEvents("deletion", async () => {
-    await deleteAutomation(automationId, userId);
+    await Effect.runPromise(deleteAutomation(automationId, userId).pipe(Effect.provide(Db.layer)));
     return [];
   });
 

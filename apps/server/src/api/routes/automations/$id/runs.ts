@@ -5,6 +5,7 @@ import { requireUserId } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess, runApiHandler } from "#/lib/api/response.ts";
 import { requireAutomation } from "@clanki/engine/automations/registry";
+import { runEffect } from "#/lib/services.ts";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
 
 export const automationRunsRoute = defineRoute(automationRunsApi, {
@@ -12,7 +13,7 @@ export const automationRunsRoute = defineRoute(automationRunsApi, {
     runApiHandler(async () => {
       const userId = await requireUserId(request);
       const id = requirePositiveIntParam(params.id, "automation id");
-      await requireAutomation(id, userId);
+      await runEffect(requireAutomation(id, userId));
       const runs = await listAutomationRuns(id);
       return apiSuccess(runs);
     }),

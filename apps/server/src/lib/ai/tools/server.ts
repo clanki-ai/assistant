@@ -1,4 +1,5 @@
 import type { AgentTool } from "@clanki/providers";
+import type * as Effect from "effect/Effect";
 import { z } from "zod";
 
 import {
@@ -25,6 +26,7 @@ import {
   updateEntitySchema,
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
+import type { Db } from "@clanki/db/service";
 import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
@@ -50,7 +52,10 @@ function defineTool<Schema extends z.ZodObject>(definition: {
 }
 
 /** Everything the assistant can do, on behalf of this user. */
-export function createAgentTools(userId: string): AgentTool[] {
+export function createAgentTools(
+  userId: string,
+  runEffect: <A, E>(effect: Effect.Effect<A, E, Db>) => Promise<A>,
+): AgentTool[] {
   const writeRows = <T>(write: () => Promise<T>) =>
     withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
 
@@ -131,7 +136,7 @@ export function createAgentTools(userId: string): AgentTool[] {
       description:
         "Get the full definition of an automation by id, including trigger, steps, enabled state, and metadata.",
       inputSchema: automationIdSchema,
-      run: ({ id }) => requireAutomation(id, userId),
+      run: ({ id }) => runEffect(requireAutomation(id, userId)),
     }),
     defineTool({
       name: "create_automation",
@@ -155,7 +160,7 @@ Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...]
         "Update an existing automation by id. Provide only the fields to change: name, description, enabled, and/or definition (trigger + steps).",
       inputSchema: updateAutomationToolSchema,
       needsApproval: true,
-      run: ({ id, ...updates }) => updateAutomation(id, userId, updates),
+      run: ({ id, ...updates }) => runEffect(updateAutomation(id, userId, updates)),
     }),
     defineTool({
       name: "delete_automation",
@@ -163,7 +168,7 @@ Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...]
       inputSchema: automationIdSchema,
       needsApproval: true,
       run: async ({ id }) => {
-        await deleteAutomation(id, userId);
+        await runEffect(deleteAutomation(id, userId));
         return { id, deleted: true };
       },
     }),

@@ -1,0 +1,79 @@
+import * as Cause from "effect/Cause";
+import type * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+
+import { AppError } from "@clanki/contracts/errors";
+import { Db } from "@clanki/db/service";
+import { AiProviders } from "#/lib/ai/service.ts";
+import { Turns } from "#/lib/chats/turns.ts";
+
+/** Everything that code in Effect can ask for. See `docs/architecture/effect.md`. */
+const layer = Layer.mergeAll(AiProviders.layer, Turns.layer).pipe(Layer.provideMerge(Db.layer));
+
+export type Services = Layer.Success<typeof layer>;
+
+/** Starts the services when something first needs them, or in `startServices()`. */
+let runtime = ManagedRuntime.make(layer);
+let isReplaced = false;
+
+/** On `globalThis`, so that a dev-server reload can stop the services of the previous version. */
+const holder = globalThis as typeof globalThis & { clankiReplaceServices?: typeof replace };
+
+/** Requests can still hold this version of the code. They must not start its services again. */
+async function replace(): Promise<void> {
+  isReplaced = true;
+  await runtime.dispose();
+}
+
+/** Interruption is not a mistake, so nobody reports this. */
+class Interrupted extends AppError {
+  readonly _tag = "Interrupted";
+
+  constructor() {
+    super("Clanki stopped before this was finished.", "interrupted", 503);
+  }
+}
+
+/**
+ * The way from code that is not moved to Effect yet into code that is. Rejects with the typed error,
+ * or with what went wrong unexpectedly. `signal` interrupts the work.
+ */
+export async function runEffect<A, E>(
+  effect: Effect.Effect<A, E, Services>,
+  options?: { signal: AbortSignal },
+): Promise<A> {
+  if (isReplaced) {
+    throw new Interrupted();
+  }
+  const exit = await runtime.runPromiseExit(effect, options);
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
+  }
+  throw Cause.hasInterruptsOnly(exit.cause) ? new Interrupted() : Cause.squash(exit.cause);
+}
+
+/** Starts all services now, so that one that cannot start stops the server from starting. */
+export async function startServices(): Promise<void> {
+  const previous = holder.clankiReplaceServices;
+  holder.clankiReplaceServices = replace;
+  if (previous !== replace) {
+    await previous?.();
+  }
+  try {
+    await runtime.context();
+  } catch (error) {
+    // A runtime keeps its failure, and the next request starts the server again.
+    await stopServices();
+    throw error;
+  }
+}
+
+/** Interrupts everything that runs, and waits for its cleanup. */
+export async function stopServices(): Promise<void> {
+  const stopped = runtime;
+  runtime = ManagedRuntime.make(layer);
+  holder.clankiReplaceServices = undefined;
+  await stopped.dispose();
+}
