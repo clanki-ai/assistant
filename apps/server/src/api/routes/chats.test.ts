@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { chatToolCalls, sessions } from "@clanki/db/schema";
+import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
 import { chooseAiProvider } from "#/lib/ai/settings.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
@@ -150,6 +150,10 @@ const readSetup = async () => [
   await runEffect(listAutomations("user-1")),
 ];
 const countGroceries = async () => (await runEffect(listRows("groceries", {}))).length;
+
+const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+const notifications = async () =>
+  (await database.db.select().from(jobs)).map(({ type, payload }) => [type, parseJson(payload)]);
 
 async function askForBooks() {
   runTurn.mockImplementationOnce(async ({ gate, onText }) => {
@@ -311,6 +315,26 @@ describe("a tool call that needs approval", () => {
 });
 
 describe("chats", () => {
+  it("notify the phone when they need an approval, and when an answer is ready", async () => {
+    const { id } = await askForBooks();
+    const approval = ["notification", { chatId: id, about: "approval" }];
+    await vi.waitFor(async () => expect(await notifications()).toStrictEqual([approval]));
+
+    await decide(id, "call-1", true);
+    await waitForAnswer(id);
+    const answer = ["notification", { chatId: id, about: "answer" }];
+    expect(await notifications()).toStrictEqual([approval, answer]);
+
+    // The user stopped this one, so they know.
+    const other = await askForBooks();
+    await callApi(stopRoute, "POST", { params: { chatId: other.id } });
+    await waitForAnswer(other.id);
+    expect(await notifications()).not.toContainEqual([
+      "notification",
+      { chatId: other.id, about: "answer" },
+    ]);
+  });
+
   it("runs a call that needs no approval once, also when the vendor repeats it later", async () => {
     runTurn.mockImplementation(async ({ gate }) => {
       await gate.run(insertMilk);

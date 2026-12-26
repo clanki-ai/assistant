@@ -26,8 +26,10 @@ import {
 import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
 import {
   deviceSchema,
+  notificationsSchema,
   pairingLinkSchema,
   phoneAccessSchema,
+  pushTokenSchema,
   savePhoneAddressSchema,
 } from "./devices.ts";
 import {
@@ -106,6 +108,12 @@ export const devicesApi = defineApi("/api/devices", {
 });
 export const deviceApi = defineApi("/api/devices/$id", {
   DELETE: endpoint({ data: Schema.Null }),
+});
+/** Of the phone that asks. */
+export const notificationsApi = defineApi("/api/notifications", {
+  GET: endpoint({ data: notificationsSchema }),
+  PUT: endpoint({ body: pushTokenSchema, data: notificationsSchema }),
+  DELETE: endpoint({ data: notificationsSchema }),
 });
 export const pairingLinksApi = defineApi("/api/pairing-links", {
   POST: endpoint({ data: pairingLinkSchema }),

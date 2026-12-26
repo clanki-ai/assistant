@@ -22,6 +22,7 @@ import { integrationsRoute } from "./routes/integrations.ts";
 import { integrationRoute } from "./routes/integrations/$id.ts";
 import { integrationSyncRoute } from "./routes/integrations/$id/sync.ts";
 import { linksRoute } from "./routes/links.ts";
+import { notificationsRoute } from "./routes/notifications.ts";
 import { pairingLinksRoute } from "./routes/pairing-links.ts";
 import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
 import { phoneAddressRoute } from "./routes/phone-address.ts";
@@ -55,6 +56,7 @@ export const routes: ApiRoute[] = [
   integrationRoute,
   integrationSyncRoute,
   linksRoute,
+  notificationsRoute,
   pairingLinksRoute,
   pairingLinkRoute,
   phoneAddressRoute,

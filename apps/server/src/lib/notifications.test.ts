@@ -1,0 +1,193 @@
+import { expect, it } from "@effect/vitest";
+import { eq } from "drizzle-orm";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import { afterEach, beforeEach, vi } from "vite-plus/test";
+
+import { jobs } from "@clanki/db/schema";
+import { Db, query } from "@clanki/db/service";
+import { setUpTestDatabase } from "@clanki/db/testing";
+import { NonRetryableJobError } from "@clanki/engine/jobs";
+
+import { SessionEnds } from "./auth/session-end.ts";
+import { createSession, deleteSession, findSession } from "./auth/sessions.ts";
+import {
+  checkReceipt,
+  hasNotifications,
+  phoneNotificationJob,
+  receiptJob,
+  sendToPhone,
+  sendToPhones,
+  turnOffNotifications,
+  turnOnNotifications,
+} from "./notifications.ts";
+
+const services = Layer.merge(Db.layer, SessionEnds.layer);
+const PHONE = "ExponentPushToken[phone]";
+const TABLET = "ExponentPushToken[tablet]";
+const about = { chatId: "chat-1", about: "answer" } as const;
+
+/** Expo, which must never get a request from a test. */
+const expo = vi.fn<typeof fetch>();
+const tellExpoTo = (answer: unknown, status = 200) =>
+  expo.mockResolvedValueOnce(Response.json(answer, { status }));
+const accept = (id: string) => tellExpoTo({ data: [{ status: "ok", id }] });
+const gone = { status: "error", details: { error: "DeviceNotRegistered" } };
+const parseBody = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+const sentBodies = () => expo.mock.calls.map(([, init]) => parseBody(init?.body));
+
+setUpTestDatabase();
+beforeEach(() => {
+  expo.mockReset();
+  vi.stubGlobal("fetch", expo);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const openSession = Effect.fnUntraced(function* (kind: "app" | "browser") {
+  const token = yield* createSession(kind);
+  const session = yield* findSession(token, kind === "app" ? "bearer" : "cookie");
+  return session ?? (yield* Effect.die("No session"));
+});
+const connect = Effect.fnUntraced(function* (pushToken: string) {
+  const session = yield* openSession("app");
+  yield* turnOnNotifications(session, pushToken);
+  return session;
+});
+
+const takeJobs = ({ name }: { name: string }) =>
+  query((db) => db.delete(jobs).where(eq(jobs.type, name)).returning());
+const decodeSend = Schema.decodeUnknownEffect(Schema.fromJsonString(phoneNotificationJob.payload));
+const decodeReceipt = Schema.decodeUnknownEffect(Schema.fromJsonString(receiptJob.payload));
+/** The jobs that send a notification, one for each phone. */
+const prepare = Effect.fnUntraced(function* (notification: Parameters<typeof sendToPhones>[0]) {
+  yield* sendToPhones(notification);
+  return yield* Effect.forEach(yield* takeJobs(phoneNotificationJob), ({ payload }) =>
+    decodeSend(payload),
+  );
+});
+const send = (notification: Parameters<typeof sendToPhones>[0]) =>
+  Effect.flatMap(prepare(notification), (phones) => Effect.forEach(phones, sendToPhone));
+
+it.effect("tells Expo only that there is something, and in which chat", () =>
+  Effect.gen(function* () {
+    yield* connect(PHONE);
+    accept("receipt-1");
+    accept("receipt-2");
+
+    yield* send(about);
+    yield* send({ ...about, about: "approval" });
+
+    const rest = { to: PHONE, sound: "default", data: { chatId: "chat-1" }, collapseId: "chat-1" };
+    expect(sentBodies()).toStrictEqual([
+      [{ ...rest, body: "You have a new message." }],
+      [{ ...rest, body: "Clanki needs your approval." }],
+    ]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("sends nothing to a phone that was removed", () =>
+  Effect.gen(function* () {
+    yield* deleteSession((yield* connect(PHONE)).id);
+
+    yield* send(about);
+
+    expect(expo).not.toHaveBeenCalled();
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("sends once to a phone that connected again", () =>
+  Effect.gen(function* () {
+    const before = yield* connect(PHONE);
+    const after = yield* connect(PHONE);
+    accept("receipt-1");
+
+    yield* send(about);
+
+    expect(expo).toHaveBeenCalledOnce();
+    expect(yield* hasNotifications(before)).toBe(false);
+    expect(yield* hasNotifications(after)).toBe(true);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("refuses a browser", () =>
+  Effect.gen(function* () {
+    const browser = yield* openSession("browser");
+
+    expect(yield* Effect.flip(turnOnNotifications(browser, PHONE))).toMatchObject({ status: 403 });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("forgets an app that is gone, as soon as Expo knows", () =>
+  Effect.gen(function* () {
+    const phone = yield* connect(PHONE);
+    tellExpoTo({ data: [gone] });
+    yield* send(about);
+    expect(yield* hasNotifications(phone)).toBe(false);
+
+    yield* turnOnNotifications(phone, PHONE);
+    accept("receipt-1");
+    yield* send(about);
+    expect(yield* hasNotifications(phone)).toBe(true);
+    const [job] = yield* takeJobs(receiptJob);
+    tellExpoTo({ data: { "receipt-1": gone } });
+    yield* checkReceipt(yield* decodeReceipt(job?.payload));
+    expect(yield* hasNotifications(phone)).toBe(false);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("has nothing left of a phone that turned them off, and sends it nothing more", () =>
+  Effect.gen(function* () {
+    const phone = yield* connect(PHONE);
+    const waiting = yield* prepare(about);
+    accept("receipt-1");
+    yield* send(about);
+    yield* turnOffNotifications(phone);
+
+    yield* Effect.forEach(waiting, sendToPhone);
+
+    expect(expo).toHaveBeenCalledOnce();
+    expect(JSON.stringify(yield* query((db) => db.select().from(jobs)))).not.toContain(PHONE);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("sends to one phone when another one fails", () =>
+  Effect.gen(function* () {
+    yield* connect(PHONE);
+    yield* connect(TABLET);
+    const [first, second, ...others] = yield* prepare(about);
+    if (!first || !second) {
+      return yield* Effect.die("Each phone needs a job");
+    }
+    tellExpoTo({ errors: [{ code: "VALIDATION_ERROR" }] }, 400);
+    accept("receipt-2");
+
+    yield* Effect.flip(sendToPhone(first));
+    yield* sendToPhone(second);
+
+    expect(others).toStrictEqual([]);
+    expect(sentBodies()).toMatchObject([[{ to: PHONE }], [{ to: TABLET }]]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("tries again only when that can help", () =>
+  Effect.gen(function* () {
+    yield* connect(PHONE);
+    const isFinal = Effect.map(Effect.exit(send(about)), (exit) =>
+      Exit.isFailure(exit) ? Cause.squash(exit.cause) instanceof NonRetryableJobError : undefined,
+    );
+
+    expo.mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect(yield* isFinal).toBe(false);
+    tellExpoTo({ errors: [{ code: "TOO_MANY_REQUESTS" }] }, 429);
+    expect(yield* isFinal).toBe(false);
+    tellExpoTo("Bad gateway", 502);
+    expect(yield* isFinal).toBe(false);
+    tellExpoTo({ errors: [{ code: "VALIDATION_ERROR" }] }, 400);
+    expect(yield* isFinal).toBe(true);
+  }).pipe(Effect.provide(services)),
+);

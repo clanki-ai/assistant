@@ -26,6 +26,8 @@ import {
   saveAnswerParts,
   saveUserMessage,
 } from "./store.ts";
+import { notifyPhones } from "#/lib/notifications.ts";
+import { query } from "@clanki/db/service";
 import { applyTurnEvent, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import type {
   Chat,
@@ -259,7 +261,7 @@ const report = (error: unknown) =>
 
 const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message: UserMessage) {
   const { running, places } = yield* Turns;
-  const end = yield* readAnswer(turn, message).pipe(
+  const end = yield* readAnswer(chatId, turn, message).pipe(
     Effect.catchCause((cause) =>
       Effect.as(
         report(new Error("An answer ended unexpectedly.", { cause: Cause.squash(cause) })),
@@ -282,11 +284,11 @@ function failure(code: string, message: string): TurnEnd {
   return { type: "end", status: "failed", error: { code, message } };
 }
 
-const readAnswer = Effect.fnUntraced(function* (turn: Turn, message: UserMessage) {
+const readAnswer = Effect.fnUntraced(function* (chatId: string, turn: Turn, message: UserMessage) {
   const { session } = turn;
   const events = yield* session.send(message);
   const reading = yield* events.pipe(
-    Stream.tap((event) => followEvent(turn, event)),
+    Stream.tap((event) => followEvent(chatId, turn, event)),
     Stream.runLast,
     Effect.forkChild({ uninterruptible: true }),
   );
@@ -298,13 +300,19 @@ const readAnswer = Effect.fnUntraced(function* (turn: Turn, message: UserMessage
   return yield* Fiber.join(reading).pipe(Effect.flatMap(endOfAnswer), Effect.catch(endByError));
 }, Effect.scoped);
 
-const followEvent = Effect.fnUntraced(function* (turn: Turn, event: SessionEvent) {
+const followEvent = Effect.fnUntraced(function* (chatId: string, turn: Turn, event: SessionEvent) {
   if (event.type === "done") {
     return;
   }
   publish(turn, toTurnEvent(event));
   if (event.type.startsWith("tool-")) {
     yield* saveAnswerParts(turn.answer);
+  }
+  if (event.type === "tool-call" && event.needsApproval) {
+    // The answer goes on without it.
+    yield* query((db) => notifyPhones(db, { chatId, about: "approval" })).pipe(
+      Effect.catchCause((cause) => report(Cause.squash(cause))),
+    );
   }
 });
 
