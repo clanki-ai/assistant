@@ -1,6 +1,8 @@
-import { z } from "zod";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
+import { parseOrNull } from "@clanki/contracts/parse";
 
 import type { MailProblem, MailProvider } from "@clanki/contracts/integrations/mail/provider";
 
@@ -75,18 +77,21 @@ export class NotConnected extends AppError {
   }
 }
 
-const text = z.string().optional().catch(undefined);
-const libraryErrorSchema = z
-  .object({
-    code: text,
-    authenticationFailed: z.boolean().optional().catch(undefined),
-    responseStatus: text,
-    serverResponseCode: text,
-    response: text,
-    responseText: text,
-    reason: text,
-  })
-  .catch({});
+/** A field that is left out when its value is something else. */
+export const ifValid = <Value extends Schema.Constraint>(value: Value) =>
+  Schema.optionalKey(value).pipe(Schema.catchDecoding(() => Effect.succeedNone));
+
+const text = ifValid(Schema.String);
+const libraryErrorSchema = Schema.Struct({
+  code: text,
+  authenticationFailed: ifValid(Schema.Boolean),
+  responseStatus: text,
+  serverResponseCode: text,
+  response: text,
+  responseText: text,
+  reason: text,
+});
+const readLibraryError = (error: unknown) => parseOrNull(libraryErrorSchema, error) ?? {};
 
 /** From the parser and the size limits of the library. */
 const UNREADABLE = /^(?:ParserError\w*|MAX_IMAP_NESTING_REACHED|\w+TooLarge|TooManyTokens)$/;
@@ -101,7 +106,7 @@ const CODE = /^\w{1,60}$/;
  * says nothing about the mailbox.
  */
 export function isLibraryError(error: unknown): boolean {
-  const { code, authenticationFailed, responseStatus } = libraryErrorSchema.parse(error);
+  const { code, authenticationFailed, responseStatus } = readLibraryError(error);
   return code !== undefined || authenticationFailed === true || responseStatus !== undefined;
 }
 
@@ -110,7 +115,7 @@ export function toMailError(error: unknown, provider: MailProvider): MailError {
   if (isMailError(error)) {
     return error;
   }
-  const { code = "", authenticationFailed = false, ...rest } = libraryErrorSchema.parse(error);
+  const { code = "", authenticationFailed = false, ...rest } = readLibraryError(error);
   const { serverResponseCode, response, responseText, reason } = rest;
   const detail = [code, serverResponseCode].find((word) => word !== undefined && CODE.test(word));
   const answer = [serverResponseCode, response, responseText, reason].filter(Boolean).join(" ");

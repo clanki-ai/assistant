@@ -8,9 +8,9 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
-import { z } from "zod";
 
 import type { ReportError } from "@clanki/contracts/errors";
 import { jobs } from "@clanki/db/jobs-schema";
@@ -28,7 +28,7 @@ import {
 
 const greet: JobType<{ name: string }> = {
   name: "greet",
-  payload: z.object({ name: z.string() }),
+  payload: Schema.Struct({ name: Schema.String }),
 };
 
 class NotYet extends Error {

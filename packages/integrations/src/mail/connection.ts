@@ -2,13 +2,14 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import { ImapFlow, type FetchMessageObject, type FetchQueryObject } from "imapflow";
-import { z } from "zod";
 
-import { createMailError, isLibraryError, toMailError, type MailError } from "./errors.ts";
+import { createMailError, ifValid, isLibraryError, toMailError, type MailError } from "./errors.ts";
 import type { ReportError } from "@clanki/contracts/errors";
 import type { MailProvider } from "@clanki/contracts/integrations/mail/provider";
+import { positiveIntSchema, recordOf, withDefault } from "@clanki/contracts/schema";
 
 /** Of each header and each text of a message. What is longer is cut off. */
 const MAX_HEADER_BYTES = 256 * 1024;
@@ -31,55 +32,58 @@ type MessageRef = { uid: number; id: string; receivedAt: Date };
 
 /** A part of a message, as the server describes it. Its fields are chosen by the sender. */
 export type MessagePart = {
-  part?: string | undefined;
+  part?: string;
   type: string;
-  parameters?: Record<string, string> | undefined;
-  encoding?: string | undefined;
-  size?: number | undefined;
-  disposition?: string | undefined;
-  dispositionParameters?: Record<string, string> | undefined;
-  childNodes?: MessagePart[] | undefined;
+  parameters?: Record<string, string>;
+  encoding?: string;
+  size?: number;
+  disposition?: string;
+  dispositionParameters?: Record<string, string>;
+  childNodes?: readonly MessagePart[];
 };
 
 export type MailMessage = MessageRef & { header: Buffer; structure: MessagePart };
 export type MailSource = MessageRef & { source: Buffer };
 
-/** Gmail's own ID of a message. Its API and web pages write the same number in hexadecimal. */
-const gmailIdSchema = z
-  .string()
-  .regex(/^\d{1,20}$/)
-  .transform((id) => BigInt(id).toString(16));
-const uidSchema = z.number().int().positive();
-const uidListSchema = z.array(uidSchema);
-const messageRefSchema = z
-  .object({ uid: uidSchema, emailId: gmailIdSchema, internalDate: z.date().catch(new Date(0)) })
-  .transform(({ uid, emailId, internalDate }) => ({ uid, id: emailId, receivedAt: internalDate }));
+const readUids = Schema.decodeUnknownSync(Schema.Array(positiveIntSchema));
 
-const text = z.string().optional().catch(undefined);
-const textRecord = z.record(z.string(), z.string()).optional().catch(undefined);
-const messagePartSchema: z.ZodType<MessagePart> = z.lazy(() =>
-  z.object({
-    part: z
-      .string()
-      .regex(/^\d+(?:\.\d+)*$/)
-      .optional()
-      .catch(undefined),
-    type: z.string().catch(""),
-    parameters: textRecord,
-    encoding: text,
-    size: z.number().nonnegative().optional().catch(undefined),
-    disposition: text,
-    dispositionParameters: textRecord,
-    childNodes: z.array(messagePartSchema).optional(),
+const readMessageFields = Schema.decodeUnknownSync(
+  Schema.Struct({
+    uid: positiveIntSchema,
+    emailId: Schema.String.check(Schema.isPattern(/^\d{1,20}$/)),
+    internalDate: ifValid(Schema.Date),
   }),
 );
-const snapshotSchema = z
-  .object({ uidValidity: z.bigint(), uidNext: uidSchema, exists: z.number().int().nonnegative() })
-  .transform(({ uidValidity, uidNext, exists }) => ({
-    uidValidity: String(uidValidity),
-    uidNext,
-    messageCount: exists,
-  }));
+
+function readMessageRef(message: unknown): MessageRef {
+  const { uid, emailId, internalDate = new Date(0) } = readMessageFields(message);
+  // Gmail's API and web pages write the same number in hexadecimal.
+  return { uid, id: BigInt(emailId).toString(16), receivedAt: internalDate };
+}
+
+const text = ifValid(Schema.String);
+const textRecord = ifValid(recordOf(Schema.String));
+const messagePartSchema = Schema.Struct({
+  part: ifValid(Schema.String.check(Schema.isPattern(/^\d+(?:\.\d+)*$/))),
+  type: withDefault(Schema.String, "").pipe(Schema.catchDecoding(() => Effect.succeedSome(""))),
+  parameters: textRecord,
+  encoding: text,
+  size: ifValid(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))),
+  disposition: text,
+  dispositionParameters: textRecord,
+  childNodes: Schema.optionalKey(
+    Schema.Array(Schema.suspend((): Schema.Codec<MessagePart, unknown> => messagePartSchema)),
+  ),
+});
+const readMessagePart = Schema.decodeUnknownSync(messagePartSchema);
+
+const readSnapshot = Schema.decodeUnknownSync(
+  Schema.Struct({
+    uidValidity: Schema.BigInt,
+    uidNext: positiveIntSchema,
+    exists: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  }),
+);
 
 export type ConnectMailOptions = {
   provider: MailProvider;
@@ -211,7 +215,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
     step(async () => {
       const uids = await client.search(query, { uid: true });
       // It answers `false` when the server refuses. That must not look like an empty mailbox.
-      return uidListSchema.parse(uids).toSorted((a, b) => a - b);
+      return readUids(uids).toSorted((a, b) => a - b);
     });
 
   /** Hands over one message at a time, because a mailbox can have very many. */
@@ -223,7 +227,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
       for await (const message of client.fetch(range, { uid: true, internalDate: true })) {
         // When a flag changes meanwhile, the server tells that in between, without this ID.
         if (message.emailId !== undefined) {
-          visit(messageRefSchema.parse(message));
+          visit(readMessageRef(message));
         }
       }
     });
@@ -237,9 +241,11 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
   });
 
   /** Opens all mail, which leaves out spam and the bin. The other methods read from there. */
-  const openAllMail: Effect.Effect<MailboxSnapshot, MailError> = step(async () =>
-    snapshotSchema.parse(await client.mailboxOpen(allMail, { readOnly: true })),
-  );
+  const openAllMail: Effect.Effect<MailboxSnapshot, MailError> = step(async () => {
+    const opened = readSnapshot(await client.mailboxOpen(allMail, { readOnly: true }));
+    const { uidValidity, uidNext, exists } = opened;
+    return { uidValidity: String(uidValidity), uidNext, messageCount: exists };
+  });
 
   return {
     /** Settles once, when the connection has ended for whatever reason. */
@@ -301,9 +307,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
 
     /** Only what Gmail itself says about a message, so its sender cannot make this fail. */
     findMessage: (uid: number): Effect.Effect<MessageRef | null, MailError> =>
-      fetchOne(uid, { uid: true, internalDate: true }, (message) =>
-        messageRefSchema.parse(message),
-      ),
+      fetchOne(uid, { uid: true, internalDate: true }, (message) => readMessageRef(message)),
 
     /**
      * Reads where the texts are, without the files that are attached. A sender can make that
@@ -319,9 +323,9 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
           bodyParts: [{ key: "HEADER", start: 0, maxLength: MAX_HEADER_BYTES }],
         },
         (message) => ({
-          ...messageRefSchema.parse(message),
+          ...readMessageRef(message),
           header: message.headers ?? Buffer.alloc(0),
-          structure: messagePartSchema.parse(message.bodyStructure ?? { type: "" }),
+          structure: readMessagePart(message.bodyStructure ?? {}),
         }),
       ),
 
@@ -339,7 +343,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
         uid,
         { uid: true, internalDate: true, source: { start: 0, maxLength: MAX_TEXT_BYTES } },
         (message) => ({
-          ...messageRefSchema.parse(message),
+          ...readMessageRef(message),
           source: message.source ?? Buffer.alloc(0),
         }),
       ),

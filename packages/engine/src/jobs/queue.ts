@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
+import type { Database } from "@clanki/db";
 import { jobs } from "@clanki/db/jobs-schema";
 import {
   NonRetryableJobError,
   type JobContext,
-  type JobDatabase,
   type JobError,
   type JobHandler,
   type JobType,
@@ -17,7 +19,7 @@ import {
  * job together with other rows. Enqueueing an id that is already waiting does nothing.
  */
 export function enqueueJob<Payload>(
-  db: JobDatabase,
+  db: Database,
   type: JobType<Payload>,
   payload: Payload,
   options: { id?: string } = {},
@@ -33,14 +35,6 @@ export function enqueueJob<Payload>(
     .onConflictDoNothing();
 }
 
-function parsePayload<Payload>({ payload }: JobType<Payload>, raw: string) {
-  try {
-    return payload.safeParse(JSON.parse(raw));
-  } catch (error) {
-    return { success: false as const, error };
-  }
-}
-
 /** Pairs a job type with the code that runs it, validating stored payloads on the way in. */
 export function handleJob<Payload, R, FailedR = never>(
   type: JobType<Payload>,
@@ -51,23 +45,21 @@ export function handleJob<Payload, R, FailedR = never>(
       | undefined;
   },
 ): JobHandler<R | FailedR> {
+  const parse = Schema.decodeEffect(Schema.fromJsonString(type.payload));
   return {
     name: type.name,
     run: Effect.fnUntraced(function* (raw, context) {
-      const parsed = parsePayload(type, raw);
-      if (!parsed.success) {
-        return yield* Effect.fail(
-          new NonRetryableJobError(`Invalid payload for job "${type.name}"`, {
-            cause: parsed.error,
-          }),
-        );
-      }
-      yield* handler.run(parsed.data, context);
+      const payload = yield* parse(raw).pipe(
+        Effect.mapError(
+          (cause) => new NonRetryableJobError(`Invalid payload for job "${type.name}"`, { cause }),
+        ),
+      );
+      yield* handler.run(payload, context);
     }),
     onFailed: Effect.fnUntraced(function* (raw, error) {
-      const parsed = parsePayload(type, raw);
-      if (parsed.success && handler.onFailed) {
-        yield* handler.onFailed(parsed.data, error);
+      const payload = yield* Effect.option(parse(raw));
+      if (Option.isSome(payload) && handler.onFailed) {
+        yield* handler.onFailed(payload.value, error);
       }
     }),
   };

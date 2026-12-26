@@ -1,16 +1,12 @@
 import type * as Effect from "effect/Effect";
-import type { z } from "zod";
+import type * as Schema from "effect/Schema";
 
-import type { Database } from "@clanki/db";
 import type { Db } from "@clanki/db/service";
-
-/** What it takes to store a job. */
-export type JobDatabase = Pick<Database, "insert">;
 
 /** Names a kind of job and its payload, so code can enqueue one without importing its handler. */
 export type JobType<Payload> = {
   name: string;
-  payload: z.ZodType<Payload>;
+  payload: Schema.Decoder<Payload>;
 };
 
 export type JobContext = {

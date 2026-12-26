@@ -27,8 +27,7 @@
     "@clanki/contracts": "workspace:*",
     "@libsql/client": "^0.18.0",
     "drizzle-orm": "^0.45.2",
-    "effect": "catalog:",
-    "zod": "^4.4.3"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@types/node": "^26.0.1",
