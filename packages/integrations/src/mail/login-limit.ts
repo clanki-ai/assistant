@@ -3,11 +3,11 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { appSettings } from "@clanki/db/schema";
 import { Db } from "@clanki/db/service";
-import { parseJsonRecord } from "@clanki/contracts/parse";
+import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 const HOUR_MS = 60 * 60_000;
 
@@ -17,12 +17,15 @@ const LOGINS_PER_HOUR = { automatic: 40, user: 20 };
 export type LoginKind = keyof typeof LOGINS_PER_HOUR;
 
 const SETTING = "mail-logins";
-const timesSchema = z.array(z.number()).catch([]);
-const loginsSchema = z.object({ automatic: timesSchema, user: timesSchema });
+const timesSchema = Schema.mutable(Schema.Array(Schema.Finite));
+const loginsSchema = Schema.Struct({
+  automatic: Schema.mutableKey(timesSchema),
+  user: Schema.mutableKey(timesSchema),
+});
 
 const createLoginLimit = Effect.gen(function* () {
   const { query } = yield* Db;
-  let logins: z.infer<typeof loginsSchema> = { automatic: [], user: [] };
+  let logins: typeof loginsSchema.Type = { automatic: [], user: [] };
 
   /** How long until `count` more may start. 0 when they may now. */
   function getWait(by: LoginKind, now: number, count = 1): number {
@@ -43,7 +46,7 @@ const createLoginLimit = Effect.gen(function* () {
       const rows = yield* query((db) =>
         db.select().from(appSettings).where(eq(appSettings.name, SETTING)),
       );
-      logins = loginsSchema.parse(parseJsonRecord(rows.at(0)?.value ?? ""));
+      logins = parseOrNull(loginsSchema, parseJsonRecord(rows.at(0)?.value ?? "")) ?? logins;
     }),
 
     /** Counts a login, unless there were too many. Returns whether it may go on. */

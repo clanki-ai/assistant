@@ -1,31 +1,33 @@
 import * as Effect from "effect/Effect";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
+
+import { strictStruct } from "@clanki/contracts/schema";
 
 import { StepFailed } from "./errors.ts";
 import { isRecord } from "./is-record.ts";
 
-function propertySchemaFromJsonSchema(property: unknown): z.ZodType {
+function propertySchemaFromJsonSchema(property: unknown): Schema.Codec<unknown> {
   if (!isRecord(property)) {
-    return z.unknown();
+    return Schema.Unknown;
   }
 
   switch (property.type) {
     case "string":
-      return z.string();
+      return Schema.String;
     case "number":
-      return z.number();
+      return Schema.Finite;
     case "integer":
-      return z.number().int();
+      return Schema.Int;
     case "boolean":
-      return z.boolean();
+      return Schema.Boolean;
     case "null":
-      return z.null();
+      return Schema.Null;
     case "array":
-      return z.array(propertySchemaFromJsonSchema(property.items));
+      return Schema.Array(propertySchemaFromJsonSchema(property.items));
     case "object":
-      return buildZodSchemaFromOutputSchema(property);
+      return toAnswerSchema(property);
     default:
-      return z.unknown();
+      return Schema.Unknown;
   }
 }
 
@@ -44,16 +46,17 @@ function resolvePropertyEntries(schema: Record<string, unknown>): {
   return { properties, required };
 }
 
-function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>) {
+function toAnswerSchema(schema: Record<string, unknown>) {
   const { properties, required } = resolvePropertyEntries(schema);
-  const shape: Record<string, z.ZodType> = {};
+  const fields: Record<string, Schema.Codec<unknown> | Schema.optionalKey<Schema.Codec<unknown>>> =
+    {};
 
   for (const [key, property] of Object.entries(properties)) {
     const fieldSchema = propertySchemaFromJsonSchema(property);
-    shape[key] = required.includes(key) ? fieldSchema : fieldSchema.optional();
+    fields[key] = required.includes(key) ? fieldSchema : Schema.optionalKey(fieldSchema);
   }
 
-  return z.object(shape).strict();
+  return strictStruct(fields);
 }
 
 export function toStructuredOutputJsonSchema(
@@ -69,17 +72,7 @@ export function toStructuredOutputJsonSchema(
   };
 }
 
-export const parseAgentOutput = Effect.fnUntraced(function* (
-  output: unknown,
-  schema: Record<string, unknown>,
-) {
-  const zodSchema = buildZodSchemaFromOutputSchema(schema);
-  const parsed = zodSchema.safeParse(output);
-
-  if (!parsed.success) {
-    const message = parsed.error.issues[0]?.message ?? "Agent output did not match outputSchema";
-    return yield* Effect.fail(new StepFailed(message));
-  }
-
-  return parsed.data;
-});
+export const parseAgentOutput = (output: unknown, schema: Record<string, unknown>) =>
+  Schema.decodeUnknownEffect(toAnswerSchema(schema))(output).pipe(
+    Effect.mapError(({ message }) => new StepFailed(message)),
+  );

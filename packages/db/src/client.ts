@@ -13,7 +13,7 @@ import type { SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import type { SQLiteRaw } from "drizzle-orm/sqlite-core/query-builders/raw";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { log } from "@clanki/contracts/log";
 
@@ -136,7 +136,7 @@ export async function connectDatabase(file: string) {
  */
 export async function emptyWriteAheadLog(client: Client): Promise<boolean> {
   const [database] = (await client.execute("PRAGMA database_list")).rows;
-  const url = pathToFileURL(z.string().parse(database?.file)).href;
+  const url = pathToFileURL(Schema.decodeUnknownSync(Schema.String)(database?.file)).href;
   // The timeout belongs to a connection, so this takes one of its own.
   const other = createClient({ url, timeout: CHECKPOINT_TIMEOUT_MS, concurrency: 1 });
   try {

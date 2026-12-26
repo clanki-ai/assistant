@@ -253,7 +253,7 @@ Test routes as before, with `callApi()` and the normal `it`, and end with `await
 
 ## Schemas
 
-The server, the apps and `packages/contracts` use `effect/Schema`. Some packages, such as `packages/providers`, still have schemas of their own in Zod.
+Schemas are in `effect/Schema`. Only `packages/providers` and the desktop app still have schemas of their own in Zod.
 
 The schemas in `packages/contracts` check what comes from outside, and describe the tools of the assistant to the model. Some forms of `effect/Schema` accept too much, or do not tell the model what they refuse. The helpers in `@clanki/contracts/schema` replace them, and the lint rule `clanki/no-raw-schema` asks for them there:
 
