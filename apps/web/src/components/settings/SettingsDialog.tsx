@@ -35,7 +35,9 @@ export function SettingsDialog() {
           aria-label="Settings sections"
           className="shrink-0 border-b border-sidebar-border bg-sidebar p-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-sidebar-foreground md:w-52 md:border-r md:border-b-0"
         >
-          <DialogTitle className="flex h-10 items-center px-3">Settings</DialogTitle>
+          <DialogTitle className="flex h-10 items-center px-3 max-md:pl-[max(0.75rem,calc(var(--window-buttons-width)-0.5rem))]">
+            Settings
+          </DialogTitle>
           <DialogDescription className="sr-only">
             Your account and how Clanki works.
           </DialogDescription>
