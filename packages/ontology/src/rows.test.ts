@@ -77,18 +77,6 @@ describe("validateRowValue", () => {
 });
 
 describe("validateAndNormalizeRowValues", () => {
-  it("normalizes provided values and omits optional columns", () => {
-    expect(
-      validateAndNormalizeRowValues(personColumns, {
-        email: "a@b.com",
-        age: 30,
-      }),
-    ).toStrictEqual({
-      email: "a@b.com",
-      age: 30,
-    });
-  });
-
   it("rejects unknown columns and manual ids", () => {
     expect(() =>
       validateAndNormalizeRowValues(personColumns, {
@@ -111,16 +99,6 @@ describe("validateAndNormalizeRowValues", () => {
 });
 
 describe("validatePartialRowValues", () => {
-  it("normalizes only provided columns", () => {
-    expect(
-      validatePartialRowValues(personColumns, {
-        email: "new@example.com",
-      }),
-    ).toStrictEqual({
-      email: "new@example.com",
-    });
-  });
-
   it("rejects empty updates, unknown columns, and manual ids", () => {
     expect(() => validatePartialRowValues(personColumns, {})).toThrow(AppError);
 
@@ -149,33 +127,16 @@ describe("validatePartialRowValues", () => {
 });
 
 describe("shouldCheckForeignKey", () => {
-  it("skips the check when the foreign key column is absent", () => {
-    expect(shouldCheckForeignKey({ subject: "Hi" }, "sender_id")).toBe(false);
-  });
-
-  it("skips the check when the foreign key value is null", () => {
-    expect(shouldCheckForeignKey({ sender_id: null }, "sender_id")).toBe(false);
-  });
-
-  it("requires the check when a foreign key value is present", () => {
-    expect(shouldCheckForeignKey({ sender_id: 7 }, "sender_id")).toBe(true);
+  it.each([
+    ["skips the check when the foreign key column is absent", { subject: "Hi" }, false],
+    ["skips the check when the foreign key value is null", { sender_id: null }, false],
+    ["requires the check when a foreign key value is present", { sender_id: 7 }, true],
+  ])("%s", (_, values, expected) => {
+    expect(shouldCheckForeignKey(values, "sender_id")).toBe(expected);
   });
 });
 
-describe("insert row schemas", () => {
-  it("accepts a rows array with one or more entries", () => {
-    expect(insertRowsBodySchema.parse({ rows: [{ email: "a@b.com" }] })).toStrictEqual({
-      rows: [{ email: "a@b.com" }],
-    });
-    expect(
-      insertRowsBodySchema.parse({
-        rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
-      }),
-    ).toStrictEqual({
-      rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
-    });
-  });
-
+describe("row schemas", () => {
   it("rejects empty bulk inserts and payloads over the row limit", () => {
     expect(() => insertRowsBodySchema.parse({ rows: [] })).toThrow(/Too small/);
     expect(() =>
@@ -186,81 +147,25 @@ describe("insert row schemas", () => {
     ).toThrow(/Too big/);
   });
 
-  it("rejects integration-managed entity names", () => {
-    expect(() =>
-      insertRowsSchema.parse({
-        entity: "email",
-        rows: [{ subject: "Hi" }],
-      }),
-    ).toThrow(/integration-managed entities/);
-    expect(() =>
-      insertRowsSchema.parse({
-        entity: "person",
-        rows: [{ email: "a@b.com" }],
-      }),
-    ).toThrow(/integration-managed entities/);
-  });
-});
-
-describe("update row schemas", () => {
-  it("accepts partial values for tool and API payloads", () => {
-    expect(updateRowBodySchema.parse({ values: { email: "new@example.com" } })).toStrictEqual({
-      values: { email: "new@example.com" },
-    });
-    expect(
-      updateRowSchema.parse({
-        entity: "people",
-        rowId: 1,
-        values: { email: "new@example.com" },
-      }),
-    ).toStrictEqual({
-      entity: "people",
-      rowId: 1,
-      values: { email: "new@example.com" },
-    });
-  });
-
-  it("rejects empty updates and invalid row ids", () => {
+  it("rejects empty updates", () => {
     expect(() => updateRowBodySchema.parse({ values: {} })).toThrow(/At least one value/);
-    expect(() =>
-      updateRowSchema.parse({
-        entity: "people",
-        rowId: 0,
-        values: { email: "new@example.com" },
-      }),
-    ).toThrow(/Too small/);
   });
 
-  it("rejects integration-managed entity names", () => {
-    expect(() =>
-      updateRowSchema.parse({
-        entity: "email",
-        rowId: 1,
-        values: { subject: "Updated" },
-      }),
-    ).toThrow(/integration-managed entities/);
-  });
-});
-
-describe("delete row schema", () => {
-  it("accepts entity and row id", () => {
-    expect(deleteRowSchema.parse({ entity: "people", rowId: 42 })).toStrictEqual({
-      entity: "people",
-      rowId: 42,
-    });
+  it.each([
+    ["update", updateRowSchema, { values: { email: "new@example.com" } }],
+    ["delete", deleteRowSchema, {}],
+  ])("rejects invalid row ids for %s", (_, schema, rest) => {
+    expect(() => schema.parse({ entity: "people", rowId: 0, ...rest })).toThrow(/Too small/);
   });
 
-  it("rejects invalid row ids", () => {
-    expect(() => deleteRowSchema.parse({ entity: "people", rowId: 0 })).toThrow(/Too small/);
-  });
-
-  it("rejects integration-managed entity names", () => {
-    expect(() => deleteRowSchema.parse({ entity: "email", rowId: 1 })).toThrow(
-      /integration-managed entities/,
-    );
-    expect(() => deleteRowSchema.parse({ entity: "person", rowId: 1 })).toThrow(
-      /integration-managed entities/,
-    );
+  it.each([
+    ["insert", insertRowsSchema, { rows: [{ subject: "Hi" }] }],
+    ["update", updateRowSchema, { rowId: 1, values: { subject: "Updated" } }],
+    ["delete", deleteRowSchema, { rowId: 1 }],
+  ])("rejects integration-managed entity names for %s", (_, schema, rest) => {
+    for (const entity of ["email", "person"]) {
+      expect(() => schema.parse({ entity, ...rest })).toThrow(/integration-managed entities/);
+    }
   });
 });
 

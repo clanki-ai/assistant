@@ -23,7 +23,7 @@ export async function readTableInfo(
   return db.all<TableInfoRow>(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`));
 }
 
-export function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {
+function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {
   return {
     name: row.name,
     type: sqliteTypeToColumnType(row.type),
@@ -31,7 +31,7 @@ export function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {
   };
 }
 
-export function tableInfoRowToTableColumnInfo(row: TableInfoRow): TableColumnInfo {
+function tableInfoRowToTableColumnInfo(row: TableInfoRow): TableColumnInfo {
   return {
     name: row.name,
     sqlType: row.type,
