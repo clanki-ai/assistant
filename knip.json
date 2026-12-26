@@ -8,15 +8,13 @@
     "apps/desktop": {
       "entry": ["scripts/start.ts!"]
     },
+    "apps/server": {
+      "entry": ["scripts/clanki.ts!"],
+      "project": ["**/*.ts!", "!src/test/**!"]
+    },
     "apps/web": {
-      "entry": [
-        "src/client.tsx!",
-        "src/server.ts!",
-        "bin/start.mjs!",
-        "scripts/clanki.ts!",
-        "public/service-worker.js!"
-      ],
-      "project": ["**/*.{js,mjs,ts,tsx,css}!", "!src/**/testing/**!", "!src/test/**!"],
+      "entry": ["src/client.tsx!", "src/server.ts!", "bin/start.mjs!", "public/service-worker.js!"],
+      "project": ["**/*.{js,mjs,ts,tsx,css}!", "!src/**/testing/**!"],
       "ignore": ["src/components/ui/**"]
     },
     "packages/contracts": {

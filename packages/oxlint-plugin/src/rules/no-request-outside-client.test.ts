@@ -18,8 +18,7 @@ ruleTester.run("no-request-outside-client", noRequestOutsideClient, {
       code: `const events = new EventSource("/api/chats/1/events");`,
     },
     { filename: join(web, "src/components/Films.test.tsx"), code: request },
-    { filename: join(web, "src/lib/http-server.ts"), code: request },
-    { filename: join(web, "src/routes/api/films.ts"), code: request },
+    { filename: join(web, "../server/src/lib/mail.ts"), code: request },
     { filename: join(web, "public/service-worker.js"), code: request },
   ],
   invalid: [

@@ -1,20 +1,24 @@
 import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
-import { createApp } from "#/api/app.ts";
-import { routes } from "#/api/routes.ts";
-import { getConfig } from "#/config/index.ts";
-import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
-import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
-import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
-import { startRuntime } from "#/lib/runtime.ts";
-import { setScriptNonce, withPagePolicy } from "#/lib/script-policy.ts";
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { createApp } from "@clanki/server/app";
+import { routes } from "@clanki/server/routes";
+import { getConfig } from "@clanki/server/config";
+import { createErrorPage, wantsPage } from "@clanki/server/error-page";
+import { getTrustedOrigins } from "@clanki/server/phone-address";
+import {
+  redirectFromLocalhost,
+  rejectUntrustedRequest,
+  setClientIp,
+} from "@clanki/server/request-guard";
+import { startRuntime } from "@clanki/server/runtime";
+import { setScriptNonce, withPagePolicy } from "@clanki/server/script-policy";
+import { captureUnexpectedError } from "@clanki/server/capture";
 
 // Used by `bin/start.mjs` and the dev server plugin in `vite.config.ts`.
-export { getConfig } from "#/config/index.ts";
-export { printWayIn } from "#/lib/auth/address.ts";
-export { claimLoopback, createDrain } from "#/lib/http-server.ts";
-export { startRuntime, stopRuntime } from "#/lib/runtime.ts";
+export { getConfig } from "@clanki/server/config";
+export { printWayIn } from "@clanki/server/address";
+export { claimLoopback, createDrain } from "@clanki/server/http-server";
+export { startRuntime, stopRuntime } from "@clanki/server/runtime";
 
 const answerApi = createApp(routes);
 

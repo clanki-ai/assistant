@@ -3,49 +3,11 @@ import { join, relative, sep } from "node:path";
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 export const source = join(import.meta.dirname, "../../../../apps/web/src");
+const serverFolder = join(import.meta.dirname, "../../../../apps/server");
 const packagesFolder = join(import.meta.dirname, "../../..");
 
-/**
- * The package each file of `apps/web/src` will move to, by the start of its path. The first match counts.
- * See `docs/architecture/monorepo.md`. Remove a line here when its files have moved.
- */
-const destinations: Array<[path: string, name: string]> = [
-  // Goes away with TanStack Start.
-  ["client.tsx", "start"],
-  ["start.ts", "start"],
-  ["lib/script-nonce.ts", "start"],
-  // Stays in `web`, but gives Start the nonce for its scripts.
-  ["router.tsx", "start"],
-
-  ["lib/api/ai-provider.ts", "web"],
-  ["lib/api/chats.ts", "web"],
-  ["lib/api/client.", "web"],
-  ["lib/chats/activity.", "web"],
-  ["lib/sentry/config.ts", "web"],
-  ["lib/sentry/addresses.", "web"],
-  ["lib/sentry/report-issue.ts", "web"],
-
-  ["test/session.ts", "server"],
-
-  ["api/", "server"],
-  ["config/", "server"],
-  ["lib/ai/tool-approval/", "web"],
-  ["lib/ai/", "server"],
-  ["lib/api/", "server"],
-  ["lib/auth", "server"],
-  ["lib/error-page.", "server"],
-  ["lib/chats/", "server"],
-  ["lib/http-server.", "server"],
-  ["lib/mail.", "server"],
-  ["lib/request-guard.ts", "server"],
-  ["lib/runtime.", "server"],
-  ["lib/script-policy.", "server"],
-  ["lib/sentry/", "server"],
-  ["server.", "server"],
-  ["test/api.ts", "server"],
-
-  ["", "web"],
-];
+/** Files of `apps/web` that go away with TanStack Start, or connect it to the server until then. */
+const startFiles = ["client.tsx", "router.tsx", "server.", "start.ts", "lib/script-nonce.ts"];
 
 const packages = ["home", "contracts", "db", "ontology", "engine", "integrations", "providers"];
 
@@ -67,16 +29,22 @@ const allowedTypes: Partial<Record<string, string[]>> = { engine: ["providers"] 
 /** Only the apps report errors and know the web framework. */
 const appLibraries = /^@sentry\/|^@tanstack\/react-(?:start|router)/;
 
+/** The package or app that a file belongs to. See `docs/architecture/monorepo.md`. */
 export function destinationOf(file: string): string | undefined {
   const packagePath = relative(packagesFolder, file);
   if (!packagePath.startsWith("..")) {
     return packagePath.split(sep)[0];
   }
 
+  if (!relative(serverFolder, file).startsWith("..")) {
+    return "server";
+  }
+
   const path = relative(source, file);
-  return path.startsWith("..")
-    ? undefined
-    : destinations.find(([start]) => path.startsWith(start))?.[1];
+  if (path.startsWith("..")) {
+    return undefined;
+  }
+  return startFiles.some((start) => path.startsWith(start)) ? "start" : "web";
 }
 
 /** The text of a string, or of a template without expressions. */
@@ -116,7 +84,7 @@ export const packageBoundaries = defineRule({
 
       const target = specifier.startsWith(".")
         ? join(context.filename, "..", specifier)
-        : join(source, specifier.slice(2));
+        : join(from === "server" ? join(serverFolder, "src") : source, specifier.slice(2));
       const to = packageName ?? destinationOf(target);
       if (to === undefined) {
         if (packages.includes(from)) {

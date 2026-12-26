@@ -8,7 +8,7 @@
     "start": "node apps/web/bin/start.mjs",
     "desktop": "pnpm --filter @clanki/desktop start",
     "desktop:dev": "pnpm --filter @clanki/desktop dev",
-    "clanki": "node apps/web/scripts/clanki.ts",
+    "clanki": "node apps/server/scripts/clanki.ts",
     "check": "vp run check:code && vp run check:deps && vp run check:tests",
     "fix": "vp check --fix",
     "knip": "vp run check:deps",

@@ -6,7 +6,7 @@ Clanki is greenfield: breaking changes are fine, and no old data or behavior has
 
 ## Where we are
 
-Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/db`, `packages/ontology`, `packages/engine` and `packages/integrations`. It still runs on TanStack Start, which serves both.
+Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/db`, `packages/ontology`, `packages/engine`, `packages/integrations` and `apps/server`. It still runs on TanStack Start, which serves both.
 
 Being built in other threads:
 
@@ -58,25 +58,20 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 ### Where today's code goes
 
-Paths are inside `apps/web/src`. The code of `contracts`, `db`, `ontology`, `engine` and `integrations` has already moved.
-
-| Code                                                                                                                                                                                     | Goes to        |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `session-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval` | stays in `web` |
-| `api/`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/mail.ts`, `lib/runtime.ts`, `../bin`                                                | `server`       |
+All code is in the place where it belongs, except what connects TanStack Start to the server until step 7 is done: `src/server.ts`, `src/lib/script-nonce.ts` and `bin/start.mjs` of `apps/web`.
 
 ## How today's code keeps to these rules
 
-The lint rule in `packages/oxlint-plugin/src/rules/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`. When a step moves files, remove their lines from the rule.
+The lint rule in `packages/oxlint-plugin/src/rules/package-boundaries.ts` knows which package or app each file belongs to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`.
 
-`client.tsx`, `start.ts` and `lib/script-nonce.ts` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Step 7 removes them.
+`client.tsx`, `server.ts`, `start.ts` and `lib/script-nonce.ts` of `apps/web` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Only they may import `apps/server`. Step 7 removes them.
 
 Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 
-- **Mail** is kept up to date by `createMailSync()`, which takes the mail provider, the credential store and the error callback. The server makes one in `lib/mail.ts`, and hands it the jobs that say that something changed. What differs per mail service is in `integrations/mail/provider.ts` of `contracts`, and all use of the IMAP library in `mail/connection.ts` of `packages/integrations`.
+- **Mail** is kept up to date by `createMailSync()`, which takes the mail provider, the credential store and the error callback. The server makes one in `lib/mail.ts` of `apps/server`, and hands it the jobs that say that something changed. What differs per mail service is in `integrations/mail/provider.ts` of `contracts`, and all use of the IMAP library in `mail/connection.ts` of `packages/integrations`.
 - **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
 - **Core type names** are in `ontology/types.ts` of `contracts`. An integration contract can only use those names.
-- **`lib/runtime.ts`** connects these at startup.
+- **`lib/runtime.ts`** of `apps/server` connects these at startup.
 
 No integration has its own trigger yet: Gmail writes rows, and automations react to those.
 
@@ -102,7 +97,7 @@ One pull request or more per step, and the app works after each. Every step must
 4. ~~**Extract `db`**, with its migrations and the test database helper.~~ Done.
 5. ~~**Extract `ontology`, then `engine`, then `integrations`,** each with its tests.~~ Done.
 6. ~~**Use `packages/providers`.**~~ Done: it replaced TanStack AI, and chats moved from the browser's storage to the database.
-7. **Create `apps/server` and drop TanStack Start.** Done: all API handlers are behind one `createApp()`, in `api/` of `apps/web`, which Start calls. Next, move the server files to `apps/server`. Then let the new server serve the web build, and remove Start. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
+7. **Create `apps/server` and drop TanStack Start.** Done: all API handlers are behind one `createApp()`, which Start calls, and the server files are in `apps/server`. Next, let the new server serve the web build, and remove Start. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.
 9. **Package for `npx clanki`.** Bundle the server with `vp pack`. Keep libSQL and the Grok SDK outside the bundle, because they find their binaries on disk, and leave source maps out. Also verify in CI: the packed file installs in an empty folder and starts.
 

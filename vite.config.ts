@@ -348,7 +348,7 @@ export default defineConfig({
         // These read or set the environment of a process they start or are.
         files: [
           "apps/desktop/src/{hidden,main,server}.ts",
-          "apps/web/src/config/index.ts",
+          "apps/server/src/config/index.ts",
           "packages/home/src/index.ts",
           "packages/providers/src/claude/{index,program}.ts",
           "packages/providers/src/grok/sdk.ts",
@@ -356,7 +356,7 @@ export default defineConfig({
         rules: { "node/no-process-env": "off" },
       },
       {
-        files: ["apps/web/src/api/routes/**/*.ts"],
+        files: ["apps/server/src/api/routes.ts", "apps/server/src/api/routes/**/*.ts"],
         rules: { "clanki/api-route-requires-session": "error" },
       },
       {
@@ -365,7 +365,7 @@ export default defineConfig({
           "packages/ontology/src/rows.ts",
           "**/*.test.ts",
           "**/testing/**",
-          "apps/web/src/test/**",
+          "apps/server/src/test/**",
         ],
         rules: { "clanki/rows-only-writes": "off" },
       },

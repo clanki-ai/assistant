@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["**/*.ts"],
+  "compilerOptions": {
+    // The types of web streams that Node leaves out.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    // `lib/sentry/server.ts` reads `import.meta.env`, which the build of `apps/web` fills in.
+    "types": ["vite-plus/client", "node"],
+    "paths": {
+      "#/*": ["./src/*"]
+    }
+  }
+}

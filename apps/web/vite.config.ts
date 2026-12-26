@@ -20,8 +20,8 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 
 import { loadCheckoutHome } from "@clanki/home";
 
-import { parseConfig } from "./src/config/index.ts";
-import { claimLoopback } from "./src/lib/http-server.ts";
+import { parseConfig } from "@clanki/server/config";
+import { claimLoopback } from "@clanki/server/http-server";
 import type * as ServerEntryModule from "./src/server.ts";
 
 type ServerEntry = typeof ServerEntryModule;

@@ -74,7 +74,7 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 ## Rules
 
 - Every API route needs a session and passes the Host and Origin checks. The only place for exceptions
-  is `apps/web/src/lib/auth-policy.ts`.
+  is `apps/server/src/lib/auth-policy.ts`.
 - Parse unknown data (JSON, requests, responses, storage) with Zod and infer the types. No casts.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to
   load must never look empty.
