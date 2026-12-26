@@ -9,7 +9,7 @@ export function AppearanceSection() {
         <ItemDescription>System follows the setting of your device.</ItemDescription>
       </ItemContent>
       <ItemActions>
-        <ThemeToggle variant="outline" />
+        <ThemeToggle />
       </ItemActions>
     </Item>
   );
