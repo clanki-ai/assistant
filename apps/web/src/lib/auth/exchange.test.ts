@@ -46,7 +46,7 @@ function exchange(body: unknown, { origin = LOCAL, headers = {} }: Options = {})
 }
 
 async function createLink(): Promise<string> {
-  return new URL(await createOneTimeLink(database.db, PUBLIC)).hash.slice(1);
+  return new URL((await createOneTimeLink(database.db, PUBLIC)).href).hash.slice(1);
 }
 
 const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
@@ -98,6 +98,11 @@ describe("the local secret", () => {
     ["a page of this app", { headers: { origin: LOCAL } }],
     ["a browser", { headers: { "sec-fetch-site": "none" } }],
     ["an address that was only added as trusted", { origin: TUNNEL }],
+    ["tailscale serve", { headers: { "x-forwarded-host": "127.0.0.1:3000" } }],
+    ["a visitor that Tailscale names", { headers: { "tailscale-user-login": "ada@example.com" } }],
+    ["a proxy that follows the standard", { headers: { forwarded: "for=192.0.2.1" } }],
+    ["a proxy like nginx", { headers: { "x-real-ip": "192.0.2.1" } }],
+    ["a proxy that only names itself", { headers: { via: "1.1 proxy" } }],
   ])("is refused from %s", async (_name, options) => {
     await expect(exchange({ secret: SECRET }, options)).rejects.toMatchObject({ status: 403 });
   });

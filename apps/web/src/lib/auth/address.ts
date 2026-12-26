@@ -1,7 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { renderUnicodeCompact } from "uqr";
+
 import { getConfig, type AppConfig } from "#/config/index.ts";
+import { phoneAddressSchema } from "@clanki/contracts/api/devices";
 import { getDb } from "@clanki/db";
 
 import { createOneTimeLink, LINK_LIFETIME_MINUTES } from "./links.ts";
@@ -26,11 +29,15 @@ export function readServerAddress(dataDir: string): string | null {
 export async function printWayIn(): Promise<void> {
   process.stdout.write(
     process.stdout.isTTY
-      ? describeLink(await createOneTimeLink(getDb(), getConfig().auth.baseUrl))
+      ? describeLink((await createOneTimeLink(getDb(), getConfig().auth.baseUrl)).href)
       : "To open it in a browser, get a link with `pnpm clanki link`.\n",
   );
 }
 
 export function describeLink(link: string): string {
-  return `\nOpen Clanki in your browser. This link works once, for ${LINK_LIFETIME_MINUTES} minutes:\n\n  ${link}\n\n`;
+  // Only an address that a phone can open.
+  const code = phoneAddressSchema.safeParse(new URL(link).origin).success
+    ? `\n${renderUnicodeCompact(link)}\n`
+    : "";
+  return `\nOpen Clanki in your browser. This link works once, for ${LINK_LIFETIME_MINUTES} minutes:\n\n  ${link}\n${code}\n`;
 }

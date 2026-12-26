@@ -33,7 +33,7 @@ async function main() {
   }
   const db = await connectDatabase(databaseFile);
   try {
-    const link = await createOneTimeLink(db, address);
+    const { href: link } = await createOneTimeLink(db, address);
     // Only the link when another program reads it.
     process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link}\n`);
   } finally {

@@ -20,6 +20,8 @@ export const sessions = sqliteTable("sessions", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   kind: text({ enum: ["desktop", "browser"] }).notNull(),
+  /** What kind of device it is on, such as `iPhone`. Null when the browser did not say. */
+  device: text(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   /** Moves forward while the session is used. */
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),

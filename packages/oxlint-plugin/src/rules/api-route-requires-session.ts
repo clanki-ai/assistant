@@ -1,6 +1,11 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-const sessionChecks = new Set(["requireUserId", "runAuthenticatedApiHandler"]);
+const sessionChecks = new Set([
+  "requireSession",
+  "requireUserId",
+  "runAuthenticatedApiHandler",
+  "runDesktopApiHandler",
+]);
 
 function isNode(value: unknown): value is ESTree.Node {
   return typeof value === "object" && value !== null && "type" in value;

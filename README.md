@@ -33,6 +33,21 @@ pnpm desktop
 This opens Clanki in its own window, without a link, and runs the server for as long as the app is open. It uses the
 same data as `pnpm start`, and reads settings from `~/.clanki/.env`. There is no installer yet.
 
+### On your phone
+
+This needs the desktop app and [Tailscale](https://tailscale.com/download), a private network between
+your own devices, on both the computer and the phone.
+
+1. In the desktop app, open Settings and choose "Connect a phone". It shows the command that makes
+   Clanki reachable in your Tailscale network, `tailscale serve --bg <port>`.
+2. Enter the `https://` address that the command prints.
+3. Scan the code with the camera of the phone. It works once, for 2 minutes.
+4. To open Clanki like an app, choose "Add to Home Screen" in the browser of the phone.
+
+Tailscale gets a certificate for the address, which puts the name of your computer in a public list.
+Settings also shows every device that has access, and removes them. With `pnpm start`, set
+`PUBLIC_URL` to the address instead and use `pnpm clanki link`, which then prints a code too.
+
 ## Data
 
 Everything lives in `~/.clanki`, whichever checkout you start (set `CLANKI_HOME` to change that). The

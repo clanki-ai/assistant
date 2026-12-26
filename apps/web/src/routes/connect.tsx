@@ -68,7 +68,11 @@ function ConnectPage() {
             </Button>
           ) : (
             <>
-              <p>On the computer that runs Clanki, run this in its folder:</p>
+              <p>
+                In the Clanki app on your computer, open Settings and choose “Connect a phone”. Scan
+                the code with the camera of this device.
+              </p>
+              <p>Without the app, run this in the folder of Clanki:</p>
               <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
                 pnpm clanki link
               </pre>

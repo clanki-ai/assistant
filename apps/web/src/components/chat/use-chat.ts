@@ -2,6 +2,7 @@ import { type QueryClient, skipToken, useQuery, useQueryClient } from "@tanstack
 import { useEffect } from "react";
 
 import { chatPath, chatQueryOptions, chatsQueryOptions } from "#/lib/api/chats.ts";
+import { sessionQueryOptions } from "#/lib/session-client.ts";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
@@ -60,6 +61,8 @@ export function useChat(chatId: string | undefined) {
     events.addEventListener("error", () => {
       if (events.readyState === EventSource.CLOSED) {
         void queryClient.invalidateQueries({ queryKey });
+        // The reason can be that this device was removed.
+        void queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey });
       }
     });
     return () => events.close();

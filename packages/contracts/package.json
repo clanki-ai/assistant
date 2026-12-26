@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./api/devices": "./src/api/devices.ts",
     "./api/schemas": "./src/api/schemas.ts",
     "./automations/types": "./src/automations/types.ts",
     "./chats/images": "./src/chats/images.ts",

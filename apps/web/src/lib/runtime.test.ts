@@ -126,14 +126,14 @@ it("makes links worthless that were created before it started", async () => {
   const address = "http://127.0.0.1:3000";
   await start("data");
   const { getDb } = await import("@clanki/db");
-  const link = await createOneTimeLink(getDb(), address);
+  const { href: link } = await createOneTimeLink(getDb(), address);
   await stop?.();
 
   await start("data");
   const { getDb: getDbAgain } = await import("@clanki/db");
   const redeem = async (url: string) => redeemLink(getDbAgain(), new URL(url).hash.slice(1));
   expect(await redeem(link)).toBe(false);
-  expect(await redeem(await createOneTimeLink(getDbAgain(), address))).toBe(true);
+  expect(await redeem((await createOneTimeLink(getDbAgain(), address)).href)).toBe(true);
 });
 
 it.each([0o770, 0o702])(

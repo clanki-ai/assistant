@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { fetchApi, readApiResponse } from "#/lib/api/client.ts";
@@ -15,6 +16,12 @@ export async function fetchSession(): Promise<SessionInfo | null> {
   const response = await fetchApi(PATH);
   return response.status === 401 ? null : readApiResponse(response, sessionInfoSchema);
 }
+
+export const sessionQueryOptions = queryOptions({
+  queryKey: ["session"],
+  queryFn: fetchSession,
+  staleTime: 0,
+});
 
 /** Opens a session for this browser. Returns why it could not, or null when it did. */
 export async function redeemLink(token: string): Promise<string | null> {

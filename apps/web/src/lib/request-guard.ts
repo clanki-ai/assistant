@@ -40,9 +40,12 @@ export function rejectUntrustedRequest(
 ): Response | null {
   const url = new URL(request.url);
   if (!trustedOrigins.some((origin) => new URL(origin).host === url.host)) {
-    return new Response("Unknown host. Add its origin to TRUSTED_ORIGINS to allow it.", {
-      status: 421,
-    });
+    return new Response(
+      "Unknown host. Enter the address of your phone in Settings, or add its origin to TRUSTED_ORIGINS.",
+      {
+        status: 421,
+      },
+    );
   }
 
   if (

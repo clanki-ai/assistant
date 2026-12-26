@@ -120,6 +120,13 @@
       "when": 1798268800403,
       "tag": "0016_gmail_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798275053359,
+      "tag": "0017_session_device",
+      "breakpoints": true
     }
   ]
 }
