@@ -1,14 +1,18 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
 import { Mail, RefreshCw, Unplug } from "lucide-react";
 import { useState } from "react";
 
+import {
+  disconnectIntegration,
+  integrationsQuery,
+  refreshIntegrations,
+  syncIntegration,
+} from "@clanki/client/data/integrations";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { integrationsQueryOptions, refreshIntegrations } from "#/lib/integrations/api.ts";
-import { disconnectIntegration, syncIntegrationNow } from "#/lib/integrations/client.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,9 +30,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-/** The server syncs by itself, so the page has to ask how it goes. */
-const REFRESH_MS = 3_000;
-
 const STATUS_BADGES = {
   connected: { label: "Connected", variant: "default" },
   syncing: { label: "Importing", variant: "secondary" },
@@ -36,15 +37,8 @@ const STATUS_BADGES = {
 } as const;
 
 export function IntegrationsSection() {
-  const {
-    data: integrations,
-    error,
-    refetch,
-  } = useQuery({
-    ...integrationsQueryOptions,
-    // Without data, the next try would replace the error with the loading message.
-    refetchInterval: ({ state }) => (state.data ? REFRESH_MS : false),
-  });
+  const { data: integrations, error, isLoading } = useQuery(integrationsQuery());
+  const refresh = useMutation(refreshIntegrations);
 
   if (!integrations) {
     return error ? (
@@ -52,7 +46,13 @@ export function IntegrationsSection() {
         title="Could not load the integrations"
         error={error}
         action={
-          <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isLoading}
+            onClick={() => refresh.run()}
+          >
             Try again
           </Button>
         }
@@ -67,31 +67,34 @@ export function IntegrationsSection() {
   const badge = isConnected ? STATUS_BADGES[integration.status] : null;
 
   return (
-    <Card className="shrink-0" role="group" aria-label="Gmail">
-      <CardHeader>
-        <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-            <Mail className="size-5" aria-hidden />
+    <>
+      <ErrorAlert title="Could not refresh the integrations" error={error} />
+      <Card className="shrink-0" role="group" aria-label="Gmail">
+        <CardHeader>
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+              <Mail className="size-5" aria-hidden />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                Gmail
+                {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
+              </CardTitle>
+              <CardDescription>
+                Imports your newest mail, and new mail within seconds. No attachments.
+              </CardDescription>
+            </div>
           </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <CardTitle className="flex flex-wrap items-center gap-2">
-              Gmail
-              {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
-            </CardTitle>
-            <CardDescription>
-              Imports your newest mail, and new mail within seconds. No attachments.
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {isConnected ? (
-          <ConnectedGmail integration={integration} />
-        ) : (
-          <GmailConnectForm knownAddress={null} />
-        )}
-      </CardContent>
-    </Card>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {isConnected ? (
+            <ConnectedGmail integration={integration} />
+          ) : (
+            <GmailConnectForm knownAddress={null} />
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
@@ -99,14 +102,8 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
   const { id, address, status, lastSyncAt, lastSyncError, failedMessages } = integration;
   const [isReplacingKey, setIsReplacingKey] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
-  const sync = useMutation({
-    mutationFn: () => syncIntegrationNow(id),
-    onSettled: refreshIntegrations,
-  });
-  const disconnect = useMutation({
-    mutationFn: () => disconnectIntegration(id),
-    onSuccess: refreshIntegrations,
-  });
+  const sync = useMutation(syncIntegration);
+  const disconnect = useMutation(disconnectIntegration);
 
   if (isReplacingKey) {
     return <GmailConnectForm knownAddress={address} onDone={() => setIsReplacingKey(false)} />;
@@ -149,7 +146,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
           size="sm"
           variant="outline"
           disabled={sync.isPending || status === "syncing"}
-          onClick={() => sync.mutate()}
+          onClick={() => sync.run(id)}
         >
           <RefreshCw className={sync.isPending ? "animate-spin" : ""} aria-hidden />
           {status === "error" ? "Try again" : "Sync now"}
@@ -185,7 +182,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
             <AlertDialogAction
               onClick={() => {
                 setIsConfirming(false);
-                disconnect.mutate();
+                disconnect.run(id);
               }}
             >
               Disconnect
