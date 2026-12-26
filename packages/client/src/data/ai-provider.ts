@@ -7,7 +7,7 @@ import {
   signInCodeApi,
   signOutApi,
 } from "@clanki/contracts/api/endpoints";
-import type { ModelChoice } from "@clanki/contracts/api/schemas";
+import type { ModelChoice, ProviderInfo } from "@clanki/contracts/api/schemas";
 
 import { defineQuery, invalidate, optimistic, reload } from "../cache.ts";
 import { allowTime, request } from "../request.ts";
@@ -26,6 +26,13 @@ export const modelsQuery = defineQuery((provider: string) => ({
   load: request(modelsApi, "GET", { params: { provider } }).pipe(allowTime(START_TIME)),
   staleAfter: "10 minutes",
 }));
+
+/** The model of the user, or else the default one. Without `available`, only what the user chose. */
+export const getChosenModel = (
+  { models }: ProviderInfo,
+  purpose: ModelChoice["purpose"],
+  available: typeof modelsApi.endpoints.GET.data.Type | undefined,
+) => models[purpose] ?? available?.find(({ isDefault }) => isDefault)?.id;
 
 export const checkProviders = invalidate(providersQuery());
 export const reloadProviders = reload(providersQuery());

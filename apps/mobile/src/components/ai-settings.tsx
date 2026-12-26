@@ -5,6 +5,7 @@ import {
   checkProviders,
   chooseModel,
   chooseProvider,
+  getChosenModel,
   modelsQuery,
   providersQuery,
   reloadModels,
@@ -138,12 +139,8 @@ type ModelSettingsProps = {
   onChoose: (choice: ModelChoice, onSuccess: () => void) => void;
 };
 
-function ModelSettings({
-  provider: { name, models },
-  isChanging,
-  failed,
-  onChoose,
-}: ModelSettingsProps) {
+function ModelSettings({ provider, isChanging, failed, onChoose }: ModelSettingsProps) {
+  const { name } = provider;
   const colors = useColors();
   const [open, setOpen] = useState<Purpose | null>(null);
   const available = useScreenQuery(modelsQuery(name));
@@ -167,7 +164,7 @@ function ModelSettings({
   return (
     <>
       {PURPOSES.map(({ purpose, label }) => {
-        const chosen = models[purpose] ?? offered.find(({ isDefault }) => isDefault)?.id;
+        const chosen = getChosenModel(provider, purpose, offered);
         // The provider can have stopped offering the chosen one.
         const chosenName = offered.find(({ id }) => id === chosen)?.name ?? chosen ?? "None";
         const isOpen = open === purpose;

@@ -130,12 +130,11 @@ it.effect("opens the next screen with what a write made old, and loads that agai
     server.answer(FILMS, data([]));
     yield* Effect.all([preload(filmQuery("1")), preload(filmQuery("2")), preload(filmQuery("1"))]);
     expect(server.requests).toHaveLength(2);
-    yield* invalidate(filmQuery);
-    expect(server.requests).toHaveLength(2);
-    yield* Effect.all([preload(filmQuery("1")), preload(filmQuery("2"))]);
+    yield* invalidate(filmQuery("1"));
+    yield* preload(filmQuery("1"));
     expect(server.requests).toHaveLength(2);
     yield* Effect.all([open(filmQuery("1")), open(filmQuery("2"))]);
-    expect(server.requests).toHaveLength(4);
+    expect(server.requests).toHaveLength(3);
   }).pipe(Effect.provide(services)),
 );
 

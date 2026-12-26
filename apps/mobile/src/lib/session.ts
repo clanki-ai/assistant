@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 
-import type { Connection, SessionEnd } from "@clanki/client/platform";
+import type { SessionEnd } from "@clanki/client/platform";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 const KEY = "session";
@@ -42,13 +42,10 @@ export function readSession(): void {
   }
 }
 
-export const keepSession = (connection: Connection) =>
+export const keepSession = (opened: Session) =>
   Effect.sync(() => {
-    if (connection.type === "token" && connection.token !== null) {
-      const { origin, token } = connection;
-      session = { origin, token };
-      SecureStore.setItem(KEY, JSON.stringify(session), OPTIONS);
-    }
+    session = opened;
+    SecureStore.setItem(KEY, JSON.stringify(session), OPTIONS);
   });
 
 export const forgetSession = Effect.fnUntraced(function* (reason: SessionEnd) {

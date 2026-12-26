@@ -8,9 +8,13 @@ import {
   phoneAddressApi,
   tailscaleApi,
 } from "@clanki/contracts/api/endpoints";
+import type { Device } from "@clanki/contracts/api/devices";
 
 import { defineQuery, invalidate, reload, show, update } from "../cache.ts";
 import { request } from "../request.ts";
+
+export const getDeviceName = ({ kind, device }: Device) =>
+  kind === "desktop" ? "Desktop app" : (device ?? "Browser");
 
 /** Everything that has access. */
 export const devicesQuery = defineQuery(() => ({

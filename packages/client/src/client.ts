@@ -1,6 +1,5 @@
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
+import type * as Exit from "effect/Exit";
 import type * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 
@@ -31,7 +30,6 @@ export type Client = {
 export function makeClient(platform: Layer.Layer<Platform>): Client {
   const runtime = ManagedRuntime.make(makeServices(platform));
   const { cache, session } = runtime.runSync(Effect.all({ cache: Cache, session: Session }));
-  let isChecking = false;
 
   const start: Client["start"] = (effect, onExit) => {
     const fiber = runtime.runFork(explain(effect));
@@ -43,13 +41,7 @@ export function makeClient(platform: Layer.Layer<Platform>): Client {
     cache,
     session,
     start,
-    run: async (effect) => {
-      const exit = await runtime.runPromiseExit(explain(effect));
-      if (Exit.isSuccess(exit)) {
-        return exit.value;
-      }
-      throw Cause.squash(exit.cause);
-    },
+    run: (effect) => runtime.runPromise(explain(effect)),
     pause: () => {
       cache.isActive.closeUnsafe();
     },
@@ -58,13 +50,8 @@ export function makeClient(platform: Layer.Layer<Platform>): Client {
       for (const entry of cache.entries) {
         entry.resume();
       }
-      if (!isChecking) {
-        isChecking = true;
-        // The next request finds out as well when this one fails.
-        start(checkSession, () => {
-          isChecking = false;
-        });
-      }
+      // The next request finds out as well when this one fails.
+      start(checkSession, () => undefined);
     },
   };
 }

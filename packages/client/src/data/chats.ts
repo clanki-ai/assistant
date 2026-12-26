@@ -11,15 +11,49 @@ import {
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
+  type ChatMessage,
   type ChatStreamEvent,
   chatStreamEventSchema,
+  type ToolCallPart,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
+import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 
 import { defineQuery, forget, invalidate, reload, show, update } from "../cache.ts";
 import { allowTime, request, requestEvents } from "../request.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
+
+/** The codes of what the user can fix in the settings of Clanki. */
+export const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
+
+export type AssistantActivity = {
+  isRunning: boolean;
+  thinking: string;
+  toolCalls: ToolCallPart[];
+};
+
+/** What the assistant did or does besides writing. Null when there is nothing to show. */
+export function getAssistantActivity({ status, parts }: ChatMessage): AssistantActivity | null {
+  const thinking = parts
+    .flatMap((part) => (part.type === "reasoning" ? part.text.trim() || [] : []))
+    .join("\n\n");
+  const toolCalls = parts.filter((part) => part.type === "tool-call");
+  const activity = { isRunning: status === "running", thinking, toolCalls };
+  return activity.isRunning || thinking || toolCalls.length > 0 ? activity : null;
+}
+
+export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
+  waiting: "waiting for your approval",
+  ready: "running",
+  running: "running",
+  finished: null,
+  failed: "failed",
+  denied: "declined",
+  cancelled: "cancelled",
+};
+
+export const formatToolLabel = (name: string) => name.replaceAll("_", " ");
 
 export const chatsQuery = defineQuery(() => ({
   load: request(chatsApi, "GET"),

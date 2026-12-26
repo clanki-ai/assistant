@@ -1,14 +1,23 @@
 import { ChevronDown } from "lucide-react";
 
-import { ThinkingIndicator } from "#/components/chat/ThinkingIndicator.tsx";
 import {
   type AssistantActivity,
   formatToolLabel,
-  getActivityLabel,
-  isActiveToolCall,
-} from "#/lib/chats/activity.ts";
+  TOOL_STATE_LABELS,
+} from "@clanki/client/data/chats";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
+import { ThinkingIndicator } from "#/components/chat/ThinkingIndicator.tsx";
 import { cn } from "@/lib/utils";
+
+const isActive = ({ state }: ToolCallPart) =>
+  state === "waiting" || state === "ready" || state === "running";
+
+function getLabel({ isRunning, thinking, toolCalls }: AssistantActivity): string {
+  if (isRunning && toolCalls.some((call) => isActive(call))) {
+    return "Planning next step…";
+  }
+  return isRunning && thinking ? "Thinking…" : "Reasoning";
+}
 
 type ReasoningPanelProps = {
   activity: AssistantActivity;
@@ -16,13 +25,10 @@ type ReasoningPanelProps = {
   onExpandedChange: (expanded: boolean) => void;
 };
 
-export function ReasoningPanel({
-  activity: { thinking, toolCalls, phase },
-  expanded,
-  onExpandedChange,
-}: ReasoningPanelProps) {
-  const statusLabel = getActivityLabel(phase);
-  const showThinkingAnimation = phase === "thinking" && !thinking;
+export function ReasoningPanel({ activity, expanded, onExpandedChange }: ReasoningPanelProps) {
+  const { isRunning, thinking, toolCalls } = activity;
+  const statusLabel = getLabel(activity);
+  const showThinkingAnimation = isRunning && !thinking && toolCalls.length === 0;
 
   return (
     <section
@@ -72,30 +78,18 @@ export function ReasoningPanel({
   );
 }
 
-const STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
-  waiting: "waiting for your approval",
-  ready: "running",
-  running: "running",
-  finished: null,
-  failed: "failed",
-  denied: "declined",
-  cancelled: "cancelled",
-};
-
 function ToolActivityList({ toolCalls }: { toolCalls: ToolCallPart[] }) {
   return (
     <ul className="m-0 list-none space-y-1 p-0">
       {toolCalls.map((call) => {
-        const label = STATE_LABELS[call.state];
+        const label = TOOL_STATE_LABELS[call.state];
 
         return (
           <li key={call.id} className="flex items-center gap-2">
             <span
               className={cn(
                 "size-1 shrink-0 rounded-full",
-                isActiveToolCall(call)
-                  ? "animate-pulse bg-muted-foreground/80"
-                  : "bg-muted-foreground/40",
+                isActive(call) ? "animate-pulse bg-muted-foreground/80" : "bg-muted-foreground/40",
               )}
               aria-hidden
             />

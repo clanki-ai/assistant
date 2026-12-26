@@ -1,7 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Settings2 } from "lucide-react";
 
-import { chooseModel, modelsQuery, providersQuery } from "@clanki/client/data/ai-provider";
+import {
+  chooseModel,
+  getChosenModel,
+  modelsQuery,
+  providersQuery,
+} from "@clanki/client/data/ai-provider";
 import { useMutation, useQuery } from "@clanki/client/react";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -47,15 +52,16 @@ export function ModelPicker({ providerName, onErrorChange }: ModelPickerProps) {
 }
 
 function ModelMenu({
-  provider: { name, displayName, models, status },
+  provider,
   onErrorChange,
 }: {
   provider: ProviderInfo;
   onErrorChange: (error: Error | null) => void;
 }) {
+  const { name, displayName, status } = provider;
   const choose = useMutation(chooseModel);
   const { data: available, error } = useQuery(status.state === "ready" ? modelsQuery(name) : null);
-  const chosen = models.chat ?? available?.find(({ isDefault }) => isDefault)?.id;
+  const chosen = getChosenModel(provider, "chat", available);
   const chosenModel = available?.find(({ id }) => id === chosen);
   const label = chosenModel?.name ?? chosen ?? displayName;
 

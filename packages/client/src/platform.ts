@@ -20,8 +20,8 @@ export class Platform extends Context.Service<
   {
     /** Asked before every request. Fails in an app that is not connected. */
     readonly connection: Effect.Effect<Connection, SessionEnded>;
-    /** Keeps the connection of a session that was opened. */
-    readonly keep: (connection: Connection) => Effect.Effect<void>;
+    /** Keeps the token of a session that was opened. */
+    readonly keep: (session: { origin: string; token: string }) => Effect.Effect<void>;
     /** Forgets it, when the session has ended. */
     readonly forget: (reason: SessionEnd) => Effect.Effect<void>;
     /** How long to wait for an answer. Null for an app that leaves this to the browser. */
