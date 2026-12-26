@@ -43,7 +43,6 @@ your own devices, on both the computer and the phone.
    says what to do when Tailscale is not ready.
 3. Choose "Connect a phone" and scan the code with the camera of the phone. It works once, for 2
    minutes.
-4. To open Clanki like an app, choose "Add to Home Screen" in the browser of the phone.
 
 Tailscale gets a certificate for the address, which puts the name of your computer in a public list.
 Only devices in your Tailscale network can open the address: Clanki never uses Tailscale Funnel. It
