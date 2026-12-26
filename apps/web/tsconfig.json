@@ -1,13 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "include": ["**/*.ts", "**/*.tsx", "bin/*.mjs"],
-  "exclude": ["dist", "node_modules", "src/routeTree.gen.ts"],
+  "exclude": ["dist"],
   "compilerOptions": {
     "jsx": "react-jsx",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "lib": ["ES2024", "DOM"],
     "types": ["vite/client", "node"],
     "paths": {
-      "#/*": ["./src/*"],
       "@/*": ["./src/*"]
     }
   }
