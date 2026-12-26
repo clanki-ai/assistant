@@ -1,15 +1,18 @@
 import * as Effect from "effect/Effect";
 
-import type { ListRowsOptions, ListRowsQuery, RowValues } from "@clanki/contracts/ontology/types";
+import type {
+  EntityColumn,
+  ListRowsOptions,
+  ListRowsQuery,
+  RowValues,
+} from "@clanki/contracts/ontology/types";
 
 import {
   InvalidRowInput,
   requireColumn,
   validateRowValue,
   type RowRecord,
-  type TableColumnInfo,
 } from "./row-validation.ts";
-import { classifySqliteStorageKind } from "./sqlite-type.ts";
 
 export type NormalizedListRowsOptions = {
   sortColumn: string;
@@ -22,7 +25,7 @@ export type NormalizedListRowsOptions = {
 };
 
 function parseQueryFilterValue(
-  column: TableColumnInfo,
+  column: EntityColumn,
   raw: string,
 ): string | number | boolean | null {
   if (raw === "null") {
@@ -37,12 +40,11 @@ function parseQueryFilterValue(
     return false;
   }
 
-  const kind = classifySqliteStorageKind(column.sqlType);
-  if (kind === "integer" && /^-?\d+$/.test(raw)) {
+  if (column.type === "integer" && /^-?\d+$/.test(raw)) {
     return Number.parseInt(raw, 10);
   }
 
-  if (kind === "real" && /^-?\d+(\.\d+)?$/.test(raw)) {
+  if (column.type === "real" && /^-?\d+(\.\d+)?$/.test(raw)) {
     return Number.parseFloat(raw);
   }
 
@@ -50,13 +52,13 @@ function parseQueryFilterValue(
 }
 
 export const validateListRowsOptions = Effect.fnUntraced(function* (
-  columns: TableColumnInfo[],
+  columns: EntityColumn[],
   options: ListRowsOptions,
 ) {
   const columnByName = new Map(columns.map((column) => [column.name, column]));
-  const filteredColumns: Array<{ column: TableColumnInfo; value: unknown }> = [];
+  const filters: RowRecord = {};
   for (const [name, value] of Object.entries(options.filters ?? {})) {
-    filteredColumns.push({ column: yield* requireColumn(columnByName, name), value });
+    filters[name] = yield* validateRowValue(yield* requireColumn(columnByName, name), value);
   }
 
   const sortColumn = options.sort ?? "id";
@@ -64,11 +66,6 @@ export const validateListRowsOptions = Effect.fnUntraced(function* (
     return yield* Effect.fail(
       new InvalidRowInput(`Unknown sort column "${sortColumn}"`, "unknown_column"),
     );
-  }
-
-  const filters: RowRecord = {};
-  for (const { column, value } of filteredColumns) {
-    filters[column.name] = yield* validateRowValue(column, value);
   }
 
   const normalized: NormalizedListRowsOptions = {
@@ -83,7 +80,7 @@ export const validateListRowsOptions = Effect.fnUntraced(function* (
 const RESERVED = new Set(["sort", "order", "limit", "columns", "beforeId"]);
 
 export const parseListRowsQueryParams = Effect.fnUntraced(function* (
-  columns: TableColumnInfo[],
+  columns: EntityColumn[],
   searchParams: URLSearchParams,
   query: ListRowsQuery,
 ) {

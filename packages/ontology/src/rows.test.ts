@@ -5,11 +5,9 @@ import * as Schema from "effect/Schema";
 import { AppError } from "@clanki/contracts/errors";
 import { parseListRowsQueryParams } from "./row-query.ts";
 import {
-  shouldCheckForeignKey,
   validateAndNormalizeRowValues,
   validatePartialRowValues,
   validateRowValue,
-  type TableColumnInfo,
 } from "./row-validation.ts";
 import {
   deleteRowSchema,
@@ -18,55 +16,21 @@ import {
   MAX_INSERT_ROWS,
   updateRowBodySchema,
   updateRowSchema,
+  type EntityColumn,
 } from "@clanki/contracts/ontology/types";
 
-const emailColumn: TableColumnInfo = {
-  name: "email",
-  sqlType: "TEXT",
-  notNull: true,
-  defaultValue: null,
-  primaryKey: false,
-};
+const emailColumn: EntityColumn = { name: "email", type: "text", required: true };
+const ageColumn: EntityColumn = { name: "age", type: "integer", required: false };
+const scoreColumn: EntityColumn = { name: "score", type: "real", required: false };
+const idColumn: EntityColumn = { name: "id", type: "integer", required: true };
 
-const ageColumn: TableColumnInfo = {
-  name: "age",
-  sqlType: "INTEGER",
-  notNull: false,
-  defaultValue: null,
-  primaryKey: false,
-};
-
-const activeColumn: TableColumnInfo = {
-  name: "active",
-  sqlType: "INTEGER",
-  notNull: false,
-  defaultValue: null,
-  primaryKey: false,
-};
-
-const scoreColumn: TableColumnInfo = {
-  name: "score",
-  sqlType: "REAL",
-  notNull: false,
-  defaultValue: null,
-  primaryKey: false,
-};
-
-const idColumn: TableColumnInfo = {
-  name: "id",
-  sqlType: "INTEGER",
-  notNull: true,
-  defaultValue: null,
-  primaryKey: true,
-};
-
-const personColumns = [idColumn, emailColumn, ageColumn, activeColumn, scoreColumn];
+const personColumns = [idColumn, emailColumn, ageColumn, scoreColumn];
 
 describe("validateRowValue", () => {
   it("accepts valid values", () => {
     expect(Effect.runSync(validateRowValue(emailColumn, "a@b.com"))).toBe("a@b.com");
     expect(Effect.runSync(validateRowValue(ageColumn, 42))).toBe(42);
-    expect(Effect.runSync(validateRowValue(activeColumn, true))).toBe(1);
+    expect(Effect.runSync(validateRowValue(ageColumn, true))).toBe(1);
     expect(Effect.runSync(validateRowValue(scoreColumn, 1.5))).toBe(1.5);
     expect(Effect.runSync(validateRowValue(ageColumn, null))).toBeNull();
   });
@@ -99,7 +63,7 @@ describe("validateAndNormalizeRowValues", () => {
     ).toThrow(AppError);
   });
 
-  it("requires not-null columns without defaults", () => {
+  it("requires the required columns", () => {
     expect(() => Effect.runSync(validateAndNormalizeRowValues(personColumns, { age: 1 }))).toThrow(
       AppError,
     );
@@ -137,16 +101,6 @@ describe("validatePartialRowValues", () => {
         }),
       ),
     ).toThrow(AppError);
-  });
-});
-
-describe("shouldCheckForeignKey", () => {
-  it.each([
-    ["skips the check when the foreign key column is absent", { subject: "Hi" }, false],
-    ["skips the check when the foreign key value is null", { sender_id: null }, false],
-    ["requires the check when a foreign key value is present", { sender_id: 7 }, true],
-  ])("%s", (_, values, expected) => {
-    expect(shouldCheckForeignKey(values, "sender_id")).toBe(expected);
   });
 });
 

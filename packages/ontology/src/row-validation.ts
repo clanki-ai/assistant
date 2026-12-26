@@ -1,8 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
-
-import { classifySqliteStorageKind } from "./sqlite-type.ts";
+import type { EntityColumn, RowValues } from "@clanki/contracts/ontology/types";
 
 /** The values, or the columns to filter and sort by, do not fit the entity. The code says why. */
 export class InvalidRowInput extends AppError {
@@ -13,21 +12,13 @@ export class InvalidRowInput extends AppError {
   }
 }
 
-export type TableColumnInfo = {
-  name: string;
-  sqlType: string;
-  notNull: boolean;
-  defaultValue: string | null;
-  primaryKey: boolean;
-};
-
 export type RowRecord = Record<string, string | number | null>;
 
 /** A row as read from the table of an entity, which always has an id. */
 export type SavedRow = RowRecord & { id: number };
 
 export const requireColumn = Effect.fnUntraced(function* (
-  columnByName: Map<string, TableColumnInfo>,
+  columnByName: Map<string, EntityColumn>,
   name: string,
 ) {
   return (
@@ -37,11 +28,11 @@ export const requireColumn = Effect.fnUntraced(function* (
 });
 
 export const validateRowValue = Effect.fnUntraced(function* (
-  column: TableColumnInfo,
-  value: unknown,
+  column: EntityColumn,
+  value: RowValues[string],
 ) {
-  if (value === null || value === undefined) {
-    if (column.notNull && !column.primaryKey && column.defaultValue === null) {
+  if (value === null) {
+    if (column.required && column.name !== "id") {
       return yield* Effect.fail(
         new InvalidRowInput(`Column "${column.name}" is required`, "missing_column"),
       );
@@ -49,7 +40,7 @@ export const validateRowValue = Effect.fnUntraced(function* (
     return null;
   }
 
-  switch (classifySqliteStorageKind(column.sqlType)) {
+  switch (column.type) {
     case "text":
       if (typeof value !== "string") {
         return yield* Effect.fail(
@@ -58,6 +49,7 @@ export const validateRowValue = Effect.fnUntraced(function* (
       }
       return value;
     case "integer":
+    case "boolean":
       if (typeof value === "boolean") {
         return value ? 1 : 0;
       }
@@ -68,7 +60,7 @@ export const validateRowValue = Effect.fnUntraced(function* (
         new InvalidRowInput(`Column "${column.name}" must be an integer`, "invalid_value"),
       );
     case "real":
-      if (typeof value === "number" && !Number.isNaN(value)) {
+      if (typeof value === "number") {
         return value;
       }
       return yield* Effect.fail(
@@ -77,24 +69,9 @@ export const validateRowValue = Effect.fnUntraced(function* (
   }
 });
 
-/**
- * A foreign key only needs an existence check when the row actually carries a
- * non-null value for its column. Normalized rows omit absent optional columns
- * entirely, so the lookup must treat a missing key the same as an explicit
- * null — otherwise it would query `WHERE id = undefined` and wrongly reject the
- * row with `foreign_key_not_found`.
- */
-export function shouldCheckForeignKey(values: RowRecord, columnName: string): boolean {
-  if (!Object.hasOwn(values, columnName)) {
-    return false;
-  }
-
-  return values[columnName] !== null;
-}
-
 export const validateAndNormalizeRowValues = Effect.fnUntraced(function* (
-  columns: TableColumnInfo[],
-  values: Record<string, unknown>,
+  columns: EntityColumn[],
+  values: RowValues,
 ) {
   if (Object.hasOwn(values, "id")) {
     return yield* Effect.fail(
@@ -103,7 +80,6 @@ export const validateAndNormalizeRowValues = Effect.fnUntraced(function* (
   }
 
   const columnByName = new Map(columns.map((column) => [column.name, column]));
-  const insertableColumns = columns.filter((column) => !column.primaryKey);
 
   for (const key of Object.keys(values)) {
     yield* requireColumn(columnByName, key);
@@ -111,22 +87,17 @@ export const validateAndNormalizeRowValues = Effect.fnUntraced(function* (
 
   const normalized: RowRecord = {};
 
-  for (const column of insertableColumns) {
-    if (Object.hasOwn(values, column.name)) {
-      normalized[column.name] = yield* validateRowValue(column, values[column.name]);
-    } else if (column.notNull && column.defaultValue === null) {
-      return yield* Effect.fail(
-        new InvalidRowInput(`Column "${column.name}" is required`, "missing_column"),
-      );
-    }
+  for (const column of columns) {
+    const value = Object.hasOwn(values, column.name) ? values[column.name] : null;
+    normalized[column.name] = yield* validateRowValue(column, value ?? null);
   }
 
   return normalized;
 });
 
 export const validatePartialRowValues = Effect.fnUntraced(function* (
-  columns: TableColumnInfo[],
-  values: Record<string, unknown>,
+  columns: EntityColumn[],
+  values: RowValues,
 ) {
   if (Object.hasOwn(values, "id")) {
     return yield* Effect.fail(
@@ -134,8 +105,8 @@ export const validatePartialRowValues = Effect.fnUntraced(function* (
     );
   }
 
-  const keys = Object.keys(values);
-  if (keys.length === 0) {
+  const entries = Object.entries(values);
+  if (entries.length === 0) {
     return yield* Effect.fail(
       new InvalidRowInput("At least one column value is required", "missing_column"),
     );
@@ -144,14 +115,8 @@ export const validatePartialRowValues = Effect.fnUntraced(function* (
   const columnByName = new Map(columns.map((column) => [column.name, column]));
   const normalized: RowRecord = {};
 
-  for (const key of keys) {
-    const column = yield* requireColumn(columnByName, key);
-    if (column.primaryKey) {
-      return yield* Effect.fail(
-        new InvalidRowInput(`Column "${key}" cannot be updated`, "invalid_column"),
-      );
-    }
-    normalized[key] = yield* validateRowValue(column, values[key]);
+  for (const [name, value] of entries) {
+    normalized[name] = yield* validateRowValue(yield* requireColumn(columnByName, name), value);
   }
 
   return normalized;

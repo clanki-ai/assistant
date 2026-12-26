@@ -1,14 +1,16 @@
-import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
-import { query } from "@clanki/db/service";
-import { buildAddColumnSql } from "@clanki/ontology/ddl";
-import { createEntity, getEntityByName, markEntityManagedBy } from "@clanki/ontology/entities";
+import {
+  addColumns,
+  createEntity,
+  getEntityByName,
+  markEntityManagedBy,
+} from "@clanki/ontology/entities";
 import { getEntityColumns } from "@clanki/ontology/introspect";
 import { createLink, listLinks } from "@clanki/ontology/links";
 
 import type { IntegrationContract } from "./contracts/types.ts";
-import { findMissingContractColumns, SchemaConflict } from "./schema-validation.ts";
+import { findMissingContractColumns } from "./schema-validation.ts";
 
 const ensureContractEntity = Effect.fnUntraced(function* (
   contract: IntegrationContract,
@@ -24,24 +26,11 @@ const ensureContractEntity = Effect.fnUntraced(function* (
     return;
   }
 
-  if (existing.managedBy && existing.managedBy !== contract.type) {
-    return yield* Effect.fail(
-      new SchemaConflict(
-        `Entity "${entity.name}" is managed by integration "${existing.managedBy}"`,
-      ),
-    );
-  }
-
   const existingColumns = yield* getEntityColumns(entity.name);
-  const missingColumns = yield* findMissingContractColumns(existingColumns, entity.columns);
-  yield* query(async (db) => {
-    const [first, ...rest] = missingColumns.map((column) =>
-      db.run(sql.raw(buildAddColumnSql(entity.name, column))),
-    );
-    if (first) {
-      await db.batch([first, ...rest]);
-    }
-  });
+  yield* addColumns(
+    entity.name,
+    yield* findMissingContractColumns(existingColumns, entity.columns),
+  );
 
   if (!existing.managedBy) {
     yield* markEntityManagedBy(entity.name, contract.type, contract.version);
@@ -52,23 +41,15 @@ const ensureContractLink = Effect.fnUntraced(function* (
   link: IntegrationContract["links"][number],
 ) {
   const links = yield* listLinks();
-  const existing = links.find(
+  const exists = links.some(
     (entry) =>
       entry.source === link.source &&
       entry.target === link.target &&
       entry.linkName === link.linkName,
   );
-
-  if (existing) {
-    return;
+  if (!exists) {
+    yield* createLink({ ...link, required: false });
   }
-
-  yield* createLink({
-    source: link.source,
-    target: link.target,
-    linkName: link.linkName,
-    required: false,
-  });
 });
 
 export const ensureIntegrationSchema = Effect.fnUntraced(function* (contract: IntegrationContract) {

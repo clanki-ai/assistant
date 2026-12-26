@@ -6,39 +6,19 @@ import { query } from "@clanki/db/service";
 import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
-import type { TableColumnInfo } from "./row-validation.ts";
-import { sqliteTypeToColumnType } from "./sqlite-type.ts";
 
-type TableInfoRow = {
-  name: string;
-  type: string;
-  notnull: number;
-  dflt_value: string | null;
-  pk: number;
-};
+/** The types that `ddl.ts` gives the columns. A boolean is saved as an integer. */
+const COLUMN_TYPES = { TEXT: "text", INTEGER: "integer", REAL: "real" } as const;
 
-const readTableInfo = (entityName: string) =>
-  Effect.map(
-    query((db) => db.all(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`))),
-    (rows) => trustRows<TableInfoRow>(rows),
-  );
+type TableInfoRow = { name: string; type: keyof typeof COLUMN_TYPES; notnull: number };
 
 export const getEntityColumns = (entityName: string) =>
-  Effect.map(readTableInfo(entityName), (rows) =>
-    rows.map((row): EntityColumn => ({
-      name: row.name,
-      type: sqliteTypeToColumnType(row.type),
-      required: row.notnull === 1,
-    })),
-  );
-
-export const getTableColumns = (entityName: string) =>
-  Effect.map(readTableInfo(entityName), (rows) =>
-    rows.map((row): TableColumnInfo => ({
-      name: row.name,
-      sqlType: row.type,
-      notNull: row.notnull === 1,
-      defaultValue: row.dflt_value,
-      primaryKey: row.pk === 1,
-    })),
+  Effect.map(
+    query((db) => db.all(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`))),
+    (rows) =>
+      trustRows<TableInfoRow>(rows).map((row): EntityColumn => ({
+        name: row.name,
+        type: COLUMN_TYPES[row.type],
+        required: row.notnull === 1,
+      })),
   );

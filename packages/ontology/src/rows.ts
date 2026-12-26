@@ -5,6 +5,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import { AppError } from "@clanki/contracts/errors";
 import type {
+  EntityColumn,
   ExternalKey,
   ListRowsOptions,
   ListRowsQuery,
@@ -21,7 +22,7 @@ import { trustRows } from "@clanki/db/trust-rows";
 import { entityTableSql } from "./ddl.ts";
 import { requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
-import { getTableColumns } from "./introspect.ts";
+import { getEntityColumns } from "./introspect.ts";
 import { listLinks, outboundForeignKeys, type OutboundForeignKey } from "./links.ts";
 import {
   parseListRowsQueryParams,
@@ -30,12 +31,10 @@ import {
 } from "./row-query.ts";
 import {
   InvalidRowInput,
-  shouldCheckForeignKey,
   validateAndNormalizeRowValues,
   validatePartialRowValues,
   type RowRecord,
   type SavedRow,
-  type TableColumnInfo,
 } from "./row-validation.ts";
 import { RowSource } from "./write-context.ts";
 
@@ -89,13 +88,13 @@ const loadRowMutationContext = Effect.fnUntraced(function* (
   options: RowMutationOptions,
 ) {
   yield* requireMutableEntity(entityName, options);
-  const columns = yield* getTableColumns(entityName);
+  const columns = yield* getEntityColumns(entityName);
   const foreignKeys = outboundForeignKeys(entityName, yield* listLinks());
   return { columns, foreignKeys };
 });
 
 const validateRowsForInsert = (
-  columns: TableColumnInfo[],
+  columns: EntityColumn[],
   foreignKeys: OutboundForeignKey[],
   rows: readonly RowValues[],
 ) =>
@@ -116,11 +115,12 @@ const assertForeignKeyTargetsExist = Effect.fnUntraced(function* (
   foreignKeys: OutboundForeignKey[],
 ) {
   for (const { columnName, targetEntity } of foreignKeys) {
-    if (!shouldCheckForeignKey(values, columnName)) {
+    // An update leaves out the columns that stay the same.
+    const value = values[columnName];
+    if (value === undefined || value === null) {
       continue;
     }
 
-    const value = values[columnName];
     if (!(yield* findRow(targetEntity, "id", value))) {
       return yield* Effect.fail(
         new InvalidRowInput(
@@ -133,7 +133,7 @@ const assertForeignKeyTargetsExist = Effect.fnUntraced(function* (
   }
 });
 
-const findRow = (entityName: string, columnName: string, value: RowRecord[string] | undefined) =>
+const findRow = (entityName: string, columnName: string, value: string | number) =>
   Effect.map(
     query((db) =>
       db.all(
@@ -231,7 +231,7 @@ export const listRows = Effect.fnUntraced(function* (
   options: ListRowsOptions = {},
 ) {
   yield* requireEntityByName(entityName);
-  const columns = yield* getTableColumns(entityName);
+  const columns = yield* getEntityColumns(entityName);
   return yield* listRowRecords(entityName, yield* validateListRowsOptions(columns, options));
 });
 
@@ -241,7 +241,7 @@ export const listRowsFromQuery = Effect.fnUntraced(function* (
   options: ListRowsQuery,
 ) {
   yield* requireEntityByName(entityName);
-  const columns = yield* getTableColumns(entityName);
+  const columns = yield* getEntityColumns(entityName);
   return yield* listRowRecords(
     entityName,
     yield* parseListRowsQueryParams(columns, searchParams, options),
@@ -277,12 +277,7 @@ const writeNewRows = Effect.fnUntraced(function* (
   // Ids are chosen here instead of by SQLite, so that events can carry the complete row.
   const nextId = yield* getNextRowId(entityName);
   const columnNames = columns.map((column) => column.name);
-  const newRows = normalized.map((values, index): SavedRow => {
-    const cells = columnNames.map(
-      (name) => [name, Object.hasOwn(values, name) ? values[name] : null] as const,
-    );
-    return { ...Object.fromEntries(cells), id: nextId + index };
-  });
+  const newRows = normalized.map((values, index): SavedRow => ({ ...values, id: nextId + index }));
   const valueGroups = newRows.map(
     (row) =>
       sql`(${sql.join(

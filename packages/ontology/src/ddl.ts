@@ -7,27 +7,17 @@ export function entityTableSql(entityName: string): string {
   return quoteIdentifier(entityTableName(entityName));
 }
 
-function sqlType(type: ColumnType): string {
-  switch (type) {
-    case "text":
-      return "TEXT";
-    case "integer":
-      return "INTEGER";
-    case "real":
-      return "REAL";
-    case "boolean":
-      return "INTEGER";
-    default: {
-      const exhaustive: never = type;
-      throw new Error(`Unsupported column type: ${String(exhaustive)}`);
-    }
-  }
-}
+const SQL_TYPES: Record<ColumnType, string> = {
+  text: "TEXT",
+  integer: "INTEGER",
+  real: "REAL",
+  boolean: "INTEGER",
+};
 
 function columnSql(column: EntityColumn): string {
   return [
     quoteIdentifier(column.name),
-    sqlType(column.type),
+    SQL_TYPES[column.type],
     ...(column.required ? ["NOT NULL"] : []),
   ].join(" ");
 }
