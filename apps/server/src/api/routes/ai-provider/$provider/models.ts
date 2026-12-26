@@ -1,15 +1,15 @@
 import { AiError } from "@clanki/providers";
 import { defineRoute } from "#/api/route.ts";
+import { modelsApi } from "@clanki/contracts/api/endpoints";
 
 import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
 import { chooseAiModel } from "#/lib/ai/settings.ts";
-import { chooseModelSchema } from "@clanki/contracts/api/schemas";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
-import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
+import { apiSuccess } from "#/lib/api/response.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-export const modelsRoute = defineRoute("/api/ai-provider/$provider/models", {
+export const modelsRoute = defineRoute(modelsApi, {
   GET: async ({ request, params }) =>
     runAuthenticatedApiHandler(request, async () => {
       const provider = getProvider(requireProviderName(params.provider));
@@ -28,9 +28,9 @@ export const modelsRoute = defineRoute("/api/ai-provider/$provider/models", {
         );
       }
     }),
-  PATCH: async ({ request, params }) =>
+  PATCH: async ({ request, params, readBody }) =>
     runAuthenticatedApiHandler(request, async () => {
-      const { purpose, model } = await parseApiBody(request, chooseModelSchema);
+      const { purpose, model } = await readBody();
       await chooseAiModel(requireProviderName(params.provider), purpose, model);
       return apiSuccess({ purpose, model });
     }),

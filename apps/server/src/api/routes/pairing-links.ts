@@ -1,4 +1,5 @@
 import { defineRoute } from "#/api/route.ts";
+import { pairingLinksApi } from "@clanki/contracts/api/endpoints";
 
 import { runDesktopApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
@@ -7,7 +8,7 @@ import { getPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { getDb } from "@clanki/db";
 
-export const pairingLinksRoute = defineRoute("/api/pairing-links", {
+export const pairingLinksRoute = defineRoute(pairingLinksApi, {
   /** A link for a phone. Never has the address of the request, which a phone cannot open. */
   POST: ({ request }) =>
     runDesktopApiHandler(request, async () => {

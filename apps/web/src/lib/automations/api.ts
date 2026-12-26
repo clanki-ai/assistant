@@ -1,12 +1,7 @@
-import { z } from "zod";
-
 import { apiRequest } from "#/lib/api/client.ts";
 
-import {
-  automationRecordSchema,
-  automationRunRecordSchema,
-  type UpdateAutomationInput,
-} from "@clanki/contracts/automations/types";
+import type { UpdateAutomationInput } from "@clanki/contracts/automations/types";
+import { automationApi, automationRunsApi, automationsApi } from "@clanki/contracts/api/endpoints";
 
 export const automationsQueryKey = ["automations"] as const;
 
@@ -27,7 +22,7 @@ export function automationRunsQueryOptions(automationId: number) {
 }
 
 function fetchAutomationRuns(automationId: number) {
-  return apiRequest(`/api/automations/${automationId}/runs`, z.array(automationRunRecordSchema));
+  return apiRequest(automationRunsApi, "GET", { params: { id: String(automationId) } });
 }
 
 export function automationsQueryOptions() {
@@ -39,18 +34,13 @@ export function automationsQueryOptions() {
 }
 
 function fetchAutomations() {
-  return apiRequest("/api/automations", z.array(automationRecordSchema));
+  return apiRequest(automationsApi, "GET");
 }
 
 export function patchAutomation(id: number, input: UpdateAutomationInput) {
-  return apiRequest(`/api/automations/${id}`, automationRecordSchema, {
-    method: "PATCH",
-    body: JSON.stringify(input),
-  });
+  return apiRequest(automationApi, "PATCH", { params: { id: String(id) }, body: input });
 }
 
 export function removeAutomation(id: number) {
-  return apiRequest(`/api/automations/${id}`, z.object({ deleted: z.literal(true) }), {
-    method: "DELETE",
-  });
+  return apiRequest(automationApi, "DELETE", { params: { id: String(id) } });
 }

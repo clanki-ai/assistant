@@ -1,14 +1,15 @@
 import { PROVIDER_NAMES } from "@clanki/providers";
 import { defineRoute } from "#/api/route.ts";
+import { aiProvidersApi } from "@clanki/contracts/api/endpoints";
 
 import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
 import { chooseAiProvider, loadAiSettings } from "#/lib/ai/settings.ts";
 import { getSignInStep } from "#/lib/ai/sign-in.ts";
-import { chooseProviderSchema, type ProviderInfo } from "@clanki/contracts/api/schemas";
+import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
-import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
+import { apiSuccess } from "#/lib/api/response.ts";
 
-export const aiProvidersRoute = defineRoute("/api/ai-provider", {
+export const aiProvidersRoute = defineRoute(aiProvidersApi, {
   /** How every provider is doing on the server. */
   GET: async ({ request }) =>
     runAuthenticatedApiHandler(request, async () => {
@@ -30,9 +31,9 @@ export const aiProvidersRoute = defineRoute("/api/ai-provider", {
       );
       return apiSuccess(providers);
     }),
-  PATCH: async ({ request }) =>
+  PATCH: async ({ request, readBody }) =>
     runAuthenticatedApiHandler(request, async () => {
-      const { provider } = await parseApiBody(request, chooseProviderSchema);
+      const { provider } = await readBody();
       await chooseAiProvider(requireProviderName(provider));
       return apiSuccess({ provider });
     }),

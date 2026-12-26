@@ -1,7 +1,7 @@
 import { type QueryClient, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { chatPath, chatQueryOptions, chatsQueryOptions } from "#/lib/api/chats.ts";
+import { chatEventsPath, chatQueryOptions, chatsQueryOptions } from "#/lib/api/chats.ts";
 import { sessionQueryOptions } from "#/lib/session-client.ts";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
@@ -47,7 +47,7 @@ export function useChat(chatId: string | undefined) {
     }
     const { queryKey } = chatQueryOptions(chatId);
     // Connects again by itself, and starts with the whole chat each time.
-    const events = new EventSource(`${chatPath(chatId)}/events`);
+    const events = new EventSource(chatEventsPath(chatId));
     events.addEventListener("message", ({ data }) => {
       const event = chatStreamEventSchema.parse(JSON.parse(String(data)));
       const next = queryClient.setQueryData(queryKey, (current: Chat | undefined) =>

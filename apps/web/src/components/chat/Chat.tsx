@@ -8,7 +8,13 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
-import { chatPath, createChat, decideToolCall, sendMessage, stopChat } from "#/lib/api/chats.ts";
+import {
+  chatImagePath,
+  createChat,
+  decideToolCall,
+  sendMessage,
+  stopChat,
+} from "#/lib/api/chats.ts";
 import { getAssistantActivity } from "#/lib/chats/activity.ts";
 import type { ChatMessage, ChatPart, UserMessageInput } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
@@ -129,7 +135,7 @@ function ChatMessageRow({
             return (
               <div key={part.id} className="overflow-hidden rounded-2xl border border-primary/20">
                 <img
-                  src={`${chatPath(chatId)}/images/${part.id}`}
+                  src={chatImagePath(chatId, part.id)}
                   alt="Attachment"
                   className="max-h-80 max-w-full object-contain"
                 />

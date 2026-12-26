@@ -1,27 +1,5 @@
-import { z } from "zod";
-
 import { apiRequest } from "#/lib/api/client.ts";
-import { entityColumnSchema, rowValueSchema } from "@clanki/contracts/ontology/types";
-
-export const entityRecordSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  managedBy: z.string().nullable(),
-  contractVersion: z.number().nullable(),
-  createdAt: z.coerce.date(),
-  columns: z.array(entityColumnSchema),
-});
-
-export const linkRecordSchema = z.object({
-  id: z.number(),
-  source: z.string().nullable(),
-  target: z.string().nullable(),
-  linkName: z.string(),
-  columnName: z.string(),
-  createdAt: z.coerce.date(),
-});
-
-export const rowRecordSchema = z.object({ id: z.number() }).catchall(rowValueSchema);
+import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
 
 const entitiesStaleTimeMs = 30_000;
 const linksStaleTimeMs = 30_000;
@@ -46,7 +24,7 @@ export function entitiesQueryOptions() {
 }
 
 function fetchEntities() {
-  return apiRequest("/api/entities", z.array(entityRecordSchema));
+  return apiRequest(entitiesApi, "GET");
 }
 
 export function linksQueryOptions() {
@@ -58,7 +36,7 @@ export function linksQueryOptions() {
 }
 
 function fetchLinks() {
-  return apiRequest("/api/links", z.array(linkRecordSchema));
+  return apiRequest(linksApi, "GET");
 }
 
 export function rowsQueryOptions(entity: string) {
@@ -70,13 +48,8 @@ export function rowsQueryOptions(entity: string) {
 }
 
 function fetchRows(entity: string) {
-  const params = new URLSearchParams({
-    sort: "id",
-    order: "desc",
-    limit: String(rowsListLimit),
+  return apiRequest(rowsApi, "GET", {
+    params: { entity },
+    query: { sort: "id", order: "desc", limit: rowsListLimit },
   });
-  return apiRequest(
-    `/api/entities/${encodeURIComponent(entity)}/rows?${params.toString()}`,
-    z.array(rowRecordSchema),
-  );
 }

@@ -1,9 +1,10 @@
 import { defineRoute } from "#/api/route.ts";
+import { chatImageApi } from "@clanki/contracts/api/endpoints";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { findChatImage, findChatRow } from "#/lib/chats/store.ts";
 
-export const chatImageRoute = defineRoute("/api/chats/$chatId/images/$imageId", {
+export const chatImageRoute = defineRoute(chatImageApi, {
   GET: async ({ request, params }) =>
     runAuthenticatedApiHandler(request, async (userId) => {
       const { id } = await findChatRow(params.chatId, userId);

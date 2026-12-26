@@ -1,18 +1,15 @@
 import { defineRoute } from "#/api/route.ts";
-
-import { z } from "zod";
+import { toolCallApi } from "@clanki/contracts/api/endpoints";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
-import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
+import { apiSuccess } from "#/lib/api/response.ts";
 import { decideToolCall } from "#/lib/chats/turns.ts";
 
-const decisionSchema = z.object({ approved: z.boolean() });
-
-export const toolCallRoute = defineRoute("/api/chats/$chatId/tool-calls/$callId", {
+export const toolCallRoute = defineRoute(toolCallApi, {
   /** Approves or declines a call. What runs is the recorded call, so there is no input here. */
-  POST: async ({ request, params }) =>
+  POST: async ({ request, params, readBody }) =>
     runAuthenticatedApiHandler(request, async (userId) => {
-      const { approved } = await parseApiBody(request, decisionSchema);
+      const { approved } = await readBody();
       await decideToolCall(params.chatId, userId, params.callId, approved);
       return apiSuccess({ approved });
     }),

@@ -1,14 +1,14 @@
 import { defineRoute } from "#/api/route.ts";
+import { chatMessagesApi } from "@clanki/contracts/api/endpoints";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
-import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
+import { apiSuccess } from "#/lib/api/response.ts";
 import { sendMessage } from "#/lib/chats/turns.ts";
-import { userMessageSchema } from "@clanki/contracts/chats/types";
 
-export const chatMessagesRoute = defineRoute("/api/chats/$chatId/messages", {
-  POST: async ({ request, params }) =>
+export const chatMessagesRoute = defineRoute(chatMessagesApi, {
+  POST: async ({ request, params, readBody }) =>
     runAuthenticatedApiHandler(request, async (userId) => {
-      const message = await parseApiBody(request, userMessageSchema);
+      const message = await readBody();
       return apiSuccess(await sendMessage(params.chatId, userId, message), 201);
     }),
 });

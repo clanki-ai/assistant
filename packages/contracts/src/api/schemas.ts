@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { providerStatusSchema } from "../providers/status.ts";
+import { noContent } from "./contract.ts";
 
 export const apiFailureSchema = z.object({
   error: z.object({
@@ -21,6 +22,21 @@ export const sessionInfoSchema = z.object({
 });
 
 export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+
+/** A one-time link, or the secret in the data folder of the server. */
+export const credentialSchema = z.union([
+  z.strictObject({
+    link: z.string(),
+    /** Only the phone app says this. A fixed list, because the devices list shows it. */
+    app: z.enum(["iPhone", "iPad"]).optional(),
+  }),
+  z.strictObject({ secret: z.string() }),
+]);
+
+/** The phone app gets a token to keep. Others get a cookie and an empty answer. */
+export const sessionOpenedSchema = z.union([z.object({ token: z.string() }), noContent]);
+
+export type SessionOpened = z.infer<typeof sessionOpenedSchema>;
 
 export const signInStepSchema = z.object({ url: z.string(), needsCode: z.boolean() });
 

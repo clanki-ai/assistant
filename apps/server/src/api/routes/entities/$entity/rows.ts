@@ -1,26 +1,20 @@
 import { defineRoute } from "#/api/route.ts";
+import { rowsApi } from "@clanki/contracts/api/endpoints";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
-import { apiSuccess, parseApiBody, parseApiQuery } from "#/lib/api/response.ts";
+import { apiSuccess } from "#/lib/api/response.ts";
 import { insertRows, listRowsFromQuery } from "@clanki/ontology/rows";
-import { insertRowsBodySchema, listRowsQuerySchema } from "@clanki/contracts/ontology/types";
 import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 
-export const rowsRoute = defineRoute("/api/entities/$entity/rows", {
-  GET: async ({ request, params }) =>
+export const rowsRoute = defineRoute(rowsApi, {
+  GET: async ({ request, params, readQuery }) =>
     runAuthenticatedApiHandler(request, async () => {
-      const url = new URL(request.url);
-      const query = parseApiQuery(listRowsQuerySchema, {
-        sort: url.searchParams.get("sort") ?? undefined,
-        order: url.searchParams.get("order") ?? undefined,
-        limit: url.searchParams.get("limit") ?? undefined,
-      });
-      const rows = await listRowsFromQuery(params.entity, url.searchParams, query);
-      return apiSuccess(rows);
+      const { searchParams } = new URL(request.url);
+      return apiSuccess(await listRowsFromQuery(params.entity, searchParams, readQuery()));
     }),
-  POST: async ({ request, params }) =>
+  POST: async ({ request, params, readBody }) =>
     runAuthenticatedApiHandler(request, async (userId) => {
-      const body = await parseApiBody(request, insertRowsBodySchema);
+      const body = await readBody();
       const rows = await withRowWriteContextAsync({ source: { type: "api", userId } }, () =>
         insertRows(params.entity, body.rows),
       );

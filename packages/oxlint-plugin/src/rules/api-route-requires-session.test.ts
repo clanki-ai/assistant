@@ -2,7 +2,7 @@ import { ruleTester } from "../testing/rule-tester.ts";
 import { apiRouteRequiresSession } from "./api-route-requires-session.ts";
 
 const route = (handler: string) =>
-  `export const filmsRoute = defineRoute("/api/films", { GET: ${handler} });`;
+  `export const filmsRoute = defineRoute(filmsApi, { GET: ${handler} });`;
 
 const checked = "({ request }) => runAuthenticatedApiHandler(request, async () => apiSuccess([]))";
 const list = "apps/server/src/api/routes.ts";
@@ -26,9 +26,9 @@ ruleTester.run("api-route-requires-session", apiRouteRequiresSession, {
       errors: [{ message: /^Check the session in this handler/ }],
     },
     ...[
-      `const handlers = { GET: ${checked} }; export const filmsRoute = defineRoute("/api/films", handlers);`,
-      `export const filmsRoute = defineRoute("/api/films", { ...handlers });`,
-      `const GET = ${checked}; export const filmsRoute = defineRoute("/api/films", { GET });`,
+      `const handlers = { GET: ${checked} }; export const filmsRoute = defineRoute(filmsApi, handlers);`,
+      `export const filmsRoute = defineRoute(filmsApi, { ...handlers });`,
+      `const GET = ${checked}; export const filmsRoute = defineRoute(filmsApi, { GET });`,
       `const define = defineRoute;`,
       `import { defineRoute as define } from "#/api/route.ts";`,
       `export const filmsRoute = { path: "/api/films", methods: ["GET"], handle };`,

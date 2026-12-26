@@ -4,12 +4,37 @@ import { AppError, isAppError } from "@clanki/contracts/errors";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-export function apiSuccess(data: unknown, status = 200) {
-  return Response.json({ data }, { status });
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+/** Holds its data, so that the compiler can compare it with the contract of the route. */
+export class ApiResponse<Data> extends Response {
+  readonly data: Data;
+
+  constructor(data: Data, body: string | null, init: ResponseInit) {
+    super(body, init);
+    this.data = data;
+  }
 }
 
-export function apiError(code: string, message: string, status: number) {
-  return Response.json({ error: { code, message } }, { status });
+export class ApiErrorResponse extends Response {
+  readonly error: { code: string; message: string };
+
+  constructor(error: { code: string; message: string }, status: number) {
+    super(JSON.stringify({ error }), { status, headers: JSON_HEADERS });
+    this.error = error;
+  }
+}
+
+export function apiSuccess<const Data>(data: Data, status = 200): ApiResponse<Data> {
+  return new ApiResponse(data, JSON.stringify({ data }), { status, headers: JSON_HEADERS });
+}
+
+export function apiNoContent(headers: Record<string, string>): ApiResponse<undefined> {
+  return new ApiResponse(undefined, null, { status: 204, headers });
+}
+
+export function apiError(code: string, message: string, status: number): ApiErrorResponse {
+  return new ApiErrorResponse({ code, message }, status);
 }
 
 export async function readSmallBody(request: Request, maxBytes: number): Promise<string> {
@@ -66,8 +91,9 @@ export async function parseApiBody<T>(
   return parsed.data;
 }
 
-export function parseApiQuery<T>(schema: z.ZodType<T>, query: unknown): T {
-  const parsed = schema.safeParse(query);
+/** Of a name that is there more than once, the first counts. */
+export function parseApiQuery<T>(schema: z.ZodType<T>, query: URLSearchParams): T {
+  const parsed = schema.safeParse(Object.fromEntries([...query].toReversed()));
 
   if (!parsed.success) {
     throwValidationError(parsed);
@@ -76,7 +102,9 @@ export function parseApiQuery<T>(schema: z.ZodType<T>, query: unknown): T {
   return parsed.data;
 }
 
-export async function runApiHandler(fn: () => Promise<Response>): Promise<Response> {
+export async function runApiHandler<Answer extends Response>(
+  fn: () => Promise<Answer>,
+): Promise<Answer | ApiErrorResponse> {
   try {
     return await fn();
   } catch (error) {
@@ -84,7 +112,7 @@ export async function runApiHandler(fn: () => Promise<Response>): Promise<Respon
   }
 }
 
-export function handleApiError(error: unknown) {
+export function handleApiError(error: unknown): ApiErrorResponse {
   if (isAppError(error)) {
     return apiError(error.code, error.message, error.status);
   }

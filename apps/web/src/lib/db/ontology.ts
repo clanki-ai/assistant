@@ -1,16 +1,14 @@
 import { createCollection } from "@tanstack/db";
 import { queryCollectionOptions } from "@tanstack/query-db-collection";
 
-import {
-  entitiesQueryOptions,
-  entityRecordSchema,
-  linkRecordSchema,
-  linksQueryOptions,
-  rowRecordSchema,
-  rowsQueryOptions,
-} from "#/lib/entities/api.ts";
+import { entitiesQueryOptions, linksQueryOptions, rowsQueryOptions } from "#/lib/entities/api.ts";
 import { ignoreApiError } from "#/lib/api/client.ts";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
+import {
+  entityRecordSchema,
+  linkRecordSchema,
+  rowRecordSchema,
+} from "@clanki/contracts/ontology/types";
 
 export const entitiesCollection = createCollection(
   queryCollectionOptions({

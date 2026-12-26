@@ -1,11 +1,12 @@
 import { defineRoute } from "#/api/route.ts";
+import { signInApi } from "@clanki/contracts/api/endpoints";
 
 import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
 import { cancelSignIn, startSignIn, waitForSignIn } from "#/lib/ai/sign-in.ts";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 
-export const signInRoute = defineRoute("/api/ai-provider/$provider/sign-in", {
+export const signInRoute = defineRoute(signInApi, {
   /** Starts a sign-in, and answers with the page that the user has to open. */
   POST: async ({ request, params }) =>
     runAuthenticatedApiHandler(request, async () => {
