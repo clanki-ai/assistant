@@ -1,16 +1,13 @@
-import { Link, createFileRoute, ClientOnly } from "@tanstack/react-router";
-import { eq, useLiveQuery } from "@tanstack/react-db";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
-import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
+import { preload } from "@clanki/client/cache";
+import { entitiesQuery, linksQuery, rowsQuery } from "@clanki/client/data/entities";
+import { useQuery } from "@clanki/client/react";
+import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
-import {
-  entitiesCollection,
-  getRowsCollection,
-  linksCollection,
-  prefetchEntities,
-  prefetchLinks,
-  prefetchRows,
-} from "#/lib/db/ontology.ts";
+import { ignoreApiError } from "#/lib/api/client.ts";
+import { client } from "#/lib/client.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import {
   formatCellValue,
@@ -33,52 +30,35 @@ const entityListBackTo = { to: "/entities" as const, label: "Back to entities" }
 
 export const Route = createFileRoute("/_authenticated/entities/$entity/")({
   loader: async ({ params }) => {
-    await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
+    await Promise.all([
+      client.run(preload(entitiesQuery())),
+      client.run(preload(linksQuery())),
+      client.run(preload(rowsQuery(params.entity))).catch(ignoreApiError("entity_not_found")),
+    ]);
   },
-  component: EntityDetailRoute,
+  component: EntityDetailPage,
 });
-
-function EntityDetailRoute() {
-  return (
-    <ClientOnly
-      fallback={<CollectionStatusPage backTo={entityListBackTo} message="Loading entity…" />}
-    >
-      <EntityDetailPage />
-    </ClientOnly>
-  );
-}
 
 function EntityDetailPage() {
   const { entity: entityName } = Route.useParams();
-  const rowsCollection = getRowsCollection(entityName);
+  const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
+  const { data: rows, error: rowsError } = useQuery(rowsQuery(entityName));
+  const { data: links, error: linksError } = useQuery(linksQuery());
 
-  const { data: entityPage, isReady: entityReady } = useLiveQuery(
-    (q) =>
-      q
-        .from({ entity: entitiesCollection })
-        .where(({ entity }) => eq(entity.name, entityName))
-        .findOne(),
-    [entityName],
-  );
-  const { data: rows, isReady: rowsReady } = useLiveQuery(
-    (q) => q.from({ row: rowsCollection }).orderBy(({ row }) => row.id, "desc"),
-    [rowsCollection],
-  );
-  const { data: links, isReady: linksReady } = useLiveQuery((q) =>
-    q.from({ link: linksCollection }),
-  );
-
-  if (!entityPage) {
+  const entity = entities?.find(({ name }) => name === entityName);
+  if (!entity) {
     return (
-      <CollectionStatusPage
-        backTo={entityListBackTo}
-        message={entityReady ? "Entity not found." : "Loading entity…"}
-      />
+      <Page backTo={entityListBackTo}>
+        {entitiesError ? (
+          <ErrorAlert title="Could not load the entity" error={entitiesError} />
+        ) : (
+          <CollectionStatusCard message={entities ? "Entity not found." : "Loading entity…"} />
+        )}
+      </Page>
     );
   }
 
-  const entity = entityPage;
-  const entityLinks = links.filter(
+  const entityLinks = links?.filter(
     (link) => link.source === entity.name || link.target === entity.name,
   );
 
@@ -90,7 +70,6 @@ function EntityDetailPage() {
   // A card already has these in its title.
   const titleColumn = getRowPrimaryColumn(entity.columns);
   const cardColumns = displayColumns.filter(({ name }) => name !== "id" && name !== titleColumn);
-  const isLoadingRows = !(rowsReady && linksReady);
 
   return (
     <Page backTo={entityListBackTo}>
@@ -101,10 +80,11 @@ function EntityDetailPage() {
             {entity.name}
           </h1>
           <p className="m-0 text-sm text-muted-foreground">
-            Created {formatEntityDate(entity.createdAt)} · {rows.length} row
-            {rows.length === 1 ? "" : "s"}
+            Created {formatEntityDate(entity.createdAt)}
+            {rows ? ` · ${rows.length} row${rows.length === 1 ? "" : "s"}` : null}
           </p>
         </div>
+        <ErrorAlert title="Could not refresh the entity" error={entitiesError} />
 
         <section className="space-y-3">
           <h2 className="text-base font-medium">Schema</h2>
@@ -127,11 +107,15 @@ function EntityDetailPage() {
           </ul>
         </section>
 
-        {entityLinks.length > 0 ? (
+        {linksError || (entityLinks && entityLinks.length > 0) ? (
           <section className="space-y-3">
             <h2 className="text-base font-medium">Links</h2>
+            <ErrorAlert
+              title={links ? "Could not refresh the links" : "Could not load the links"}
+              error={linksError}
+            />
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {entityLinks.map((link) => (
+              {entityLinks?.map((link) => (
                 <li key={link.id}>
                   <Card size="sm">
                     <CardContent className="py-3 text-sm">
@@ -180,21 +164,25 @@ function EntityDetailPage() {
         <section className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <h2 className="text-base font-medium">Rows</h2>
-            <span className="text-xs text-muted-foreground">Showing up to {rows.length}</span>
+            {rows ? (
+              <span className="text-xs text-muted-foreground">Showing up to {rows.length}</span>
+            ) : null}
           </div>
+          <ErrorAlert
+            title={rows ? "Could not refresh the rows" : "Could not load the rows"}
+            error={rowsError}
+          />
 
-          {isLoadingRows ? (
-            <Card>
-              <CardContent className="py-6">
-                <p className="m-0 text-sm text-muted-foreground">Loading rows…</p>
-              </CardContent>
-            </Card>
-          ) : rows.length === 0 ? (
-            <Card>
-              <CardContent className="py-6">
-                <p className="m-0 text-sm text-muted-foreground">No rows yet for this entity.</p>
-              </CardContent>
-            </Card>
+          {!rows || rows.length === 0 ? (
+            rowsError ? null : (
+              <Card>
+                <CardContent className="py-6">
+                  <p className="m-0 text-sm text-muted-foreground">
+                    {rows ? "No rows yet for this entity." : "Loading rows…"}
+                  </p>
+                </CardContent>
+              </Card>
+            )
           ) : (
             <>
               <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">

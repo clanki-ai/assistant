@@ -1,16 +1,13 @@
-import { Link, createFileRoute, ClientOnly } from "@tanstack/react-router";
-import { eq, useLiveQuery } from "@tanstack/react-db";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
-import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
+import { preload } from "@clanki/client/cache";
+import { entitiesQuery, linksQuery, rowsQuery } from "@clanki/client/data/entities";
+import { useQuery } from "@clanki/client/react";
+import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
-import {
-  entitiesCollection,
-  getRowsCollection,
-  linksCollection,
-  prefetchEntities,
-  prefetchLinks,
-  prefetchRows,
-} from "#/lib/db/ontology.ts";
+import { ignoreApiError } from "#/lib/api/client.ts";
+import { client } from "#/lib/client.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatCellValue } from "#/lib/entities/display.ts";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,62 +17,36 @@ const entityListBackTo = { to: "/entities" as const, label: "Back to entities" }
 
 export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
   loader: async ({ params }) => {
-    await Promise.all([prefetchEntities(), prefetchLinks(), prefetchRows(params.entity)]);
+    await Promise.all([
+      client.run(preload(entitiesQuery())),
+      client.run(preload(linksQuery())),
+      client.run(preload(rowsQuery(params.entity))).catch(ignoreApiError("entity_not_found")),
+    ]);
   },
-  component: EntityRowRoute,
+  component: EntityRowPage,
 });
 
-function EntityRowRoute() {
-  return (
-    <ClientOnly
-      fallback={<CollectionStatusPage backTo={entityListBackTo} message="Loading row…" />}
-    >
-      <EntityRowPage />
-    </ClientOnly>
-  );
-}
-
-function parseRowId(raw: string) {
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
-}
-
 function EntityRowPage() {
-  const { entity: entityName, rowId: rowIdParam } = Route.useParams();
-  const rowId = parseRowId(rowIdParam);
-  const rowsCollection = getRowsCollection(entityName);
+  const { entity: entityName, rowId } = Route.useParams();
+  const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
+  const { data: rows, error: rowsError } = useQuery(rowsQuery(entityName));
+  const { data: links, error: linksError } = useQuery(linksQuery());
 
-  const { data: entity, isReady: entityReady } = useLiveQuery(
-    (q) =>
-      q
-        .from({ record: entitiesCollection })
-        .where(({ record }) => eq(record.name, entityName))
-        .findOne(),
-    [entityName],
-  );
-  const { data: row, isReady: rowReady } = useLiveQuery(
-    (q) =>
-      q
-        .from({ record: rowsCollection })
-        .where(({ record }) => eq(record.id, rowId ?? -1))
-        .findOne(),
-    [rowsCollection, rowId],
-  );
-  const { data: links, isReady: linksReady } = useLiveQuery((q) =>
-    q.from({ link: linksCollection }),
-  );
+  const entity = entities?.find(({ name }) => name === entityName);
+  const row = rows?.find(({ id }) => id === Number(rowId));
+  // The server refuses the rows of an entity that does not exist.
+  const error = entitiesError ?? (entity ? (rowsError ?? linksError) : null);
 
-  const backTo = entityListBackTo;
-
-  if (!entity || !row) {
+  if (!entity || !row || !links) {
+    const isMissing = entity ? rows && !row : entities !== undefined;
     return (
-      <CollectionStatusPage
-        backTo={backTo}
-        message={entityReady && rowReady && linksReady ? "Row not found." : "Loading row…"}
-      />
+      <Page backTo={entityListBackTo}>
+        {error ? (
+          <ErrorAlert title="Could not load the row" error={error} />
+        ) : (
+          <CollectionStatusCard message={isMissing ? "Row not found." : "Loading row…"} />
+        )}
+      </Page>
     );
   }
 
@@ -99,6 +70,7 @@ function EntityRowPage() {
             {entity.name} #{row.id}
           </h1>
         </div>
+        <ErrorAlert title="Could not refresh the row" error={error} />
 
         <Card>
           <CardContent className="p-0">
