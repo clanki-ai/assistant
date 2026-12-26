@@ -1,8 +1,8 @@
-import { AutomationError } from "./errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { extractTemplatePaths } from "./templates.ts";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 
-type ReferenceLocation = string;
+type Reference = { path: string; location: string };
 
 const TRIGGER_FIELDS = {
   rowId: "leaf",
@@ -24,14 +24,14 @@ const ROW_MUTATION_META_FIELDS = {
 const WEBHOOK_OUTPUT_FIELDS = new Set(["status", "body", "skipped"]);
 
 function validationError(message: string): never {
-  throw new AutomationError(message, "validation_error", 400);
+  throw new AppError(message, "validation_error", 400);
 }
 
 function isTriggerField(field: string): field is keyof typeof TRIGGER_FIELDS {
   return field in TRIGGER_FIELDS;
 }
 
-function validateTriggerPath(segments: string[], location: ReferenceLocation): void {
+function validateTriggerPath(segments: string[], location: string): void {
   const [first, ...rest] = segments;
 
   if (first === undefined) {
@@ -52,7 +52,7 @@ function validateTriggerPath(segments: string[], location: ReferenceLocation): v
 function validateRunAgentOutputPath(
   step: Extract<AutomationStep, { type: "run_agent" }>,
   [first, ...rest]: [string, ...string[]],
-  location: ReferenceLocation,
+  location: string,
 ): void {
   if (!step.outputSchema) {
     validationError(
@@ -74,7 +74,7 @@ function validateRunAgentOutputPath(
 function validateRowMutationOutputPath(
   step: Extract<AutomationStep, { type: "insert_row" | "update_row" | "upsert_row" }>,
   [first, ...rest]: [string, ...string[]],
-  location: ReferenceLocation,
+  location: string,
 ): void {
   const allowedFields = ROW_MUTATION_META_FIELDS[step.type];
 
@@ -97,11 +97,7 @@ function validateRowMutationOutputPath(
   }
 }
 
-function validateStepOutputPath(
-  step: AutomationStep,
-  segments: string[],
-  location: ReferenceLocation,
-): void {
+function validateStepOutputPath(step: AutomationStep, segments: string[], location: string): void {
   const [first, ...rest] = segments;
   if (first === undefined) {
     return;
@@ -136,7 +132,7 @@ function validateReferencePath(
   path: string,
   currentStepIndex: number,
   steps: AutomationStep[],
-  location: ReferenceLocation,
+  location: string,
 ): void {
   const segments = path.split(".").filter(Boolean);
 
@@ -173,11 +169,7 @@ function validateReferencePath(
   validateStepOutputPath(referencedStep, rest.slice(1), location);
 }
 
-function collectTemplateReferences(
-  value: string,
-  location: ReferenceLocation,
-  references: Array<{ path: string; location: ReferenceLocation }>,
-): void {
+function collectTemplateReferences(value: string, location: string, references: Reference[]): void {
   for (const path of extractTemplatePaths(value)) {
     references.push({ path, location });
   }
@@ -185,8 +177,8 @@ function collectTemplateReferences(
 
 function collectRecordTemplateReferences(
   record: Record<string, string | number | boolean | null>,
-  locationPrefix: ReferenceLocation,
-  references: Array<{ path: string; location: ReferenceLocation }>,
+  locationPrefix: string,
+  references: Reference[],
 ): void {
   for (const [field, value] of Object.entries(record)) {
     if (typeof value === "string") {
@@ -195,10 +187,7 @@ function collectRecordTemplateReferences(
   }
 }
 
-function collectStepReferences(
-  step: AutomationStep,
-  references: Array<{ path: string; location: ReferenceLocation }>,
-): void {
+function collectStepReferences(step: AutomationStep, references: Reference[]): void {
   if (step.when) {
     references.push({
       path: step.when.path,
@@ -246,7 +235,7 @@ function collectStepReferences(
 
 export function validateAutomationReferences(definition: AutomationDefinition): void {
   for (const [stepIndex, step] of definition.steps.entries()) {
-    const references: Array<{ path: string; location: ReferenceLocation }> = [];
+    const references: Reference[] = [];
     collectStepReferences(step, references);
 
     for (const reference of references) {

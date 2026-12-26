@@ -2,12 +2,8 @@ import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
 import type { FilterClause, FilterDSL } from "@clanki/contracts/automations/types";
 
-function getFieldValue(row: Record<string, unknown>, field: string): unknown {
-  return row[field];
-}
-
 function evaluateClause(row: Record<string, unknown>, clause: FilterClause): boolean {
-  const value = getFieldValue(row, clause.field);
+  const value = row[clause.field];
 
   switch (clause.op) {
     case "eq":

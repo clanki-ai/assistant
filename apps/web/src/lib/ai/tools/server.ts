@@ -1,12 +1,11 @@
 import type { AgentTool } from "@clanki/providers";
 import { z } from "zod";
 
-import { AutomationError } from "@clanki/engine/automations/errors";
 import {
   createAutomation,
   deleteAutomation,
-  getAutomationById,
   listAutomations,
+  requireAutomation,
   updateAutomation,
 } from "@clanki/engine/automations/registry";
 import {
@@ -29,7 +28,6 @@ import {
 import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
-import { serializeAutomation, serializeCreatedAt } from "./serialize.ts";
 
 const noInputSchema = z.object({});
 
@@ -62,7 +60,7 @@ export function createAgentTools(userId: string): AgentTool[] {
       description:
         "List all entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
       inputSchema: noInputSchema,
-      run: async () => (await listEntities()).map((item) => serializeCreatedAt(item)),
+      run: () => listEntities(),
     }),
     defineTool({
       name: "create_entity",
@@ -70,7 +68,7 @@ export function createAgentTools(userId: string): AgentTool[] {
         "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
       inputSchema: createEntitySchema,
       needsApproval: true,
-      run: async (input) => serializeCreatedAt(await createEntity(input)),
+      run: (input) => createEntity(input),
     }),
     defineTool({
       name: "modify_entity",
@@ -78,13 +76,13 @@ export function createAgentTools(userId: string): AgentTool[] {
         "Add columns to an existing entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
       inputSchema: updateEntitySchema,
       needsApproval: true,
-      run: async (input) => serializeCreatedAt(await updateEntity(input)),
+      run: (input) => updateEntity(input),
     }),
     defineTool({
       name: "list_links",
       description: "List all links (foreign-key relationships between entities).",
       inputSchema: noInputSchema,
-      run: async () => (await listLinks()).map((item) => serializeCreatedAt(item)),
+      run: () => listLinks(),
     }),
     defineTool({
       name: "create_link",
@@ -92,7 +90,7 @@ export function createAgentTools(userId: string): AgentTool[] {
         "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities.",
       inputSchema: createLinkSchema,
       needsApproval: true,
-      run: async (input) => serializeCreatedAt(await createLink(input)),
+      run: (input) => createLink(input),
     }),
     defineTool({
       name: "insert_rows",
@@ -133,13 +131,7 @@ export function createAgentTools(userId: string): AgentTool[] {
       description:
         "Get the full definition of an automation by id, including trigger, steps, enabled state, and metadata.",
       inputSchema: automationIdSchema,
-      run: async ({ id }) => {
-        const automation = await getAutomationById(id, userId);
-        if (!automation) {
-          throw new AutomationError(`Automation ${id} not found`, "automation_not_found", 404);
-        }
-        return serializeAutomation(automation);
-      },
+      run: ({ id }) => requireAutomation(id, userId),
     }),
     defineTool({
       name: "create_automation",
@@ -155,7 +147,7 @@ Step types (each needs a unique lowercase key):
 Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...] }.`,
       inputSchema: createAutomationSchema,
       needsApproval: true,
-      run: async (input) => serializeAutomation(await createAutomation(userId, input)),
+      run: (input) => createAutomation(userId, input),
     }),
     defineTool({
       name: "update_automation",
@@ -163,8 +155,7 @@ Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...]
         "Update an existing automation by id. Provide only the fields to change: name, description, enabled, and/or definition (trigger + steps).",
       inputSchema: updateAutomationToolSchema,
       needsApproval: true,
-      run: async ({ id, ...updates }) =>
-        serializeAutomation(await updateAutomation(id, userId, updates)),
+      run: ({ id, ...updates }) => updateAutomation(id, userId, updates),
     }),
     defineTool({
       name: "delete_automation",

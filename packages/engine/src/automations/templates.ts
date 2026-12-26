@@ -2,6 +2,8 @@ import type { RowValues } from "@clanki/contracts/ontology/types";
 
 import type { RunContext } from "@clanki/contracts/automations/types";
 
+import { isRecord } from "./is-record.ts";
+
 const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
 
 export function extractTemplatePaths(value: string): string[] {
@@ -14,10 +16,6 @@ export function extractTemplatePaths(value: string): string[] {
   }
 
   return paths;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function getRunContextValue(context: RunContext, path: string): unknown {
@@ -44,7 +42,7 @@ function resolveTemplateValue(context: RunContext, raw: string): unknown {
   return getRunContextValue(context, path);
 }
 
-export function resolveTemplateString(context: RunContext, template: string): string {
+function resolveTemplateString(context: RunContext, template: string): string {
   return template.replaceAll(TEMPLATE_PATTERN, (_match, path: string) => {
     const value = getRunContextValue(context, path.trim());
     if (value === null || value === undefined) {
@@ -55,6 +53,13 @@ export function resolveTemplateString(context: RunContext, template: string): st
     }
     return JSON.stringify(value);
   });
+}
+
+/** Null when the template does not lead to a row id. */
+export function resolveRowId(context: RunContext, rowId: number | string): number | null {
+  const id =
+    typeof rowId === "number" ? rowId : Number.parseInt(resolveTemplateString(context, rowId), 10);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 export function resolveRowValues(
