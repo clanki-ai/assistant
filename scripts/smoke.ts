@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseEnv } from "node:util";
 
-import { chromium, type Page, type Request } from "playwright-core";
+import { chromium, type Page, type Request, type Response } from "playwright-core";
 
 /**
  * Proves that the app works for a new user: `pnpm smoke dev` for the development server,
@@ -271,11 +271,20 @@ async function tryApp(
 
   await step("a session that ends elsewhere closes the page, and a new link opens it", async () => {
     allows401 = true;
-    await api.delete("/api/session", { headers: { origin } });
     // What the browser reports when its user comes back to the tab.
-    await page.evaluate(
-      "void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))",
-    );
+    const comeBack = () =>
+      page.evaluate(
+        "void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))",
+      );
+    // The app checks its session once it is on screen, and again when its user comes back, but never
+    // twice at the same time. So after this answer no check is left that could notice the end early.
+    await page.getByRole("link", { name: "Settings" }).waitFor();
+    const isCheck = (response: Response) =>
+      response.url() === `${origin}/api/session` && response.request().method() === "GET";
+    const [check] = await Promise.all([page.waitForResponse(isCheck), comeBack()]);
+    await check.finished();
+    await api.delete("/api/session", { headers: { origin } });
+    await comeBack();
     await page.waitForURL(`${origin}/connect`);
     await page.getByText("pnpm clanki link").waitFor();
     allows401 = false;
