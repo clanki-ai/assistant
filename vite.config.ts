@@ -307,6 +307,7 @@ export default defineConfig({
       "clanki/no-em-dash-copy": "error",
       "clanki/no-hookless-use-function": "error",
       "clanki/no-manual-memo": "error",
+      "clanki/no-raw-error-alert": "error",
       "clanki/no-real-time-wait-in-tests": "error",
       "clanki/no-test-in-loop": "error",
       "clanki/no-test-timeout-or-unreasoned-skip": "error",
@@ -366,6 +367,10 @@ export default defineConfig({
           "apps/web/src/test/**",
         ],
         rules: { "clanki/rows-only-writes": "off" },
+      },
+      {
+        files: ["apps/web/src/components/ErrorAlert.tsx"],
+        rules: { "clanki/no-raw-error-alert": "off" },
       },
       {
         // Tests check that these are refused.
