@@ -7,7 +7,9 @@ export const jobs = sqliteTable(
     type: text().notNull(),
     payload: text().notNull(),
     /** `pending` (waiting or running) or `failed`. Finished jobs are deleted. */
-    status: text().notNull().default("pending"),
+    status: text({ enum: ["pending", "failed"] })
+      .notNull()
+      .default("pending"),
     runAt: int("run_at", { mode: "timestamp_ms" }).notNull(),
     attempts: int().notNull().default(0),
     lockedBy: text("locked_by"),

@@ -10,6 +10,13 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
+import type {
+  IntegrationRecord,
+  IntegrationSyncRunRecord,
+  IntegrationType,
+} from "@clanki/contracts/integrations/types";
+
 import { user } from "./auth-schema.ts";
 
 // Drizzle finds every table through this file.
@@ -66,9 +73,9 @@ export const integrations = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    type: text().notNull(),
+    type: text().$type<IntegrationType>().notNull(),
     displayName: text("display_name").notNull(),
-    status: text().notNull(),
+    status: text().$type<IntegrationRecord["status"]>().notNull(),
     config: text().notNull(),
     contractVersion: int("contract_version").notNull(),
     lastSyncAt: int("last_sync_at", { mode: "timestamp" }),
@@ -89,7 +96,7 @@ export const integrationSyncRuns = sqliteTable(
     integrationId: int("integration_id")
       .notNull()
       .references(() => integrations.id, { onDelete: "cascade" }),
-    status: text().notNull(),
+    status: text().$type<IntegrationSyncRunRecord["status"]>().notNull(),
     startedAt: int("started_at", { mode: "timestamp" }).notNull(),
     finishedAt: int("finished_at", { mode: "timestamp" }),
     stats: text().notNull(),
@@ -195,7 +202,7 @@ export const automationRuns = sqliteTable(
       .references(() => automations.id, { onDelete: "cascade" }),
     eventId: text("event_id").notNull(),
     workflowInstanceId: text("workflow_instance_id"),
-    status: text().notNull(),
+    status: text().$type<AutomationRunStatus>().notNull(),
     definitionSnapshot: text("definition_snapshot").notNull(),
     triggerSnapshot: text("trigger_snapshot").notNull(),
     stepResults: text("step_results"),
