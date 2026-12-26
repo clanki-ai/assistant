@@ -12,7 +12,7 @@ import {
 
 import { user } from "./auth-schema.ts";
 
-// `internal-tables.ts` and Drizzle find every table through this file.
+// Drizzle finds every table through this file.
 // oxlint-disable-next-line oxc/no-barrel-file
 export * from "./auth-schema.ts";
 export * from "./jobs-schema.ts";
@@ -208,10 +208,7 @@ export const automationRuns = sqliteTable(
   ],
 );
 
-/**
- * A conversation with the assistant. The vendor keeps its own copy, under the same id.
- * These names stay clear of `chats` and the like, which users may have as an entity.
- */
+/** A conversation with the assistant. The vendor keeps its own copy, under the same id. */
 export const chats = sqliteTable(
   "assistant_chats",
   {

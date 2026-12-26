@@ -1,7 +1,10 @@
 import type { ColumnType, EntityColumn } from "@clanki/contracts/ontology/types";
+import { entityTableName } from "@clanki/db/entity-tables";
+import { quoteIdentifier } from "@clanki/db/identifiers";
 
-export function quoteIdentifier(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
+/** The table of an entity, quoted. The functions below take the names of entities, not of tables. */
+export function entityTableSql(entityName: string): string {
+  return quoteIdentifier(entityTableName(entityName));
 }
 
 export function sqlType(type: ColumnType): string {
@@ -21,7 +24,7 @@ export function sqlType(type: ColumnType): string {
   }
 }
 
-export function buildCreateTableSql(tableName: string, columns: EntityColumn[]): string {
+export function buildCreateTableSql(entityName: string, columns: EntityColumn[]): string {
   const columnDefs = [
     `${quoteIdentifier("id")} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL`,
     ...columns.map((column) => {
@@ -34,31 +37,31 @@ export function buildCreateTableSql(tableName: string, columns: EntityColumn[]):
     }),
   ];
 
-  return `CREATE TABLE ${quoteIdentifier(tableName)} (${columnDefs.join(", ")})`;
+  return `CREATE TABLE ${entityTableSql(entityName)} (${columnDefs.join(", ")})`;
 }
 
-export function buildAddColumnSql(tableName: string, column: EntityColumn): string {
+export function buildAddColumnSql(entityName: string, column: EntityColumn): string {
   const parts = [
     quoteIdentifier(column.name),
     sqlType(column.type),
     ...(column.required ? ["NOT NULL"] : []),
   ];
 
-  return `ALTER TABLE ${quoteIdentifier(tableName)} ADD COLUMN ${parts.join(" ")}`;
+  return `ALTER TABLE ${entityTableSql(entityName)} ADD COLUMN ${parts.join(" ")}`;
 }
 
 export function buildAddForeignKeyColumnSql(
-  sourceTable: string,
+  sourceEntity: string,
   columnName: string,
-  targetTable: string,
+  targetEntity: string,
   required: boolean,
 ): string {
   const parts = [
     quoteIdentifier(columnName),
     "INTEGER",
     ...(required ? ["NOT NULL"] : []),
-    `REFERENCES ${quoteIdentifier(targetTable)}(${quoteIdentifier("id")})`,
+    `REFERENCES ${entityTableSql(targetEntity)}(${quoteIdentifier("id")})`,
   ];
 
-  return `ALTER TABLE ${quoteIdentifier(sourceTable)} ADD COLUMN ${parts.join(" ")}`;
+  return `ALTER TABLE ${entityTableSql(sourceEntity)} ADD COLUMN ${parts.join(" ")}`;
 }

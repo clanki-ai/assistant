@@ -2,9 +2,11 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { getDb } from "@clanki/db";
+import { entityTableName } from "@clanki/db/entity-tables";
+import { quoteIdentifier } from "@clanki/db/identifiers";
 import { integrationExternalIds } from "@clanki/db/schema";
 
-import { quoteIdentifier } from "./ddl.ts";
+import { entityTableSql } from "./ddl.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { requireEntityByName } from "./entities.ts";
 import { createRowEvent, publishRowEvents } from "./events.ts";
@@ -107,7 +109,7 @@ async function assertForeignKeyTargetsExist(
     const value = values[foreignKey.columnName];
 
     const targets = await db.all<{ found: number }>(
-      sql`SELECT 1 as found FROM ${sql.raw(quoteIdentifier(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,
+      sql`SELECT 1 as found FROM ${sql.raw(entityTableSql(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,
     );
 
     if (!targets.at(0)) {
@@ -123,7 +125,7 @@ async function assertForeignKeyTargetsExist(
 async function getRowRecord(entityName: string, rowId: number): Promise<SavedRow | undefined> {
   const db = getDb();
   const rows = await db.all<RowRecord>(
-    sql`SELECT * FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} LIMIT 1`,
+    sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} LIMIT 1`,
   );
   const row = rows.at(0);
   return row && { ...row, id: rowId };
@@ -132,7 +134,7 @@ async function getRowRecord(entityName: string, rowId: number): Promise<SavedRow
 /** The id the next row gets. Like SQLite itself, it never reuses the id of a deleted row. */
 async function getNextRowId(entityName: string): Promise<number> {
   const sequences = await getDb().all<{ seq: number }>(
-    sql`SELECT seq FROM sqlite_sequence WHERE name = ${entityName}`,
+    sql`SELECT seq FROM sqlite_sequence WHERE name = ${entityTableName(entityName)}`,
   );
   return (sequences.at(0)?.seq ?? 0) + 1;
 }
@@ -178,7 +180,7 @@ async function assertNoInboundReferences(entityName: string, rowId: number) {
   const db = getDb();
   for (const link of inboundLinks) {
     const references = await db.all<{ found: number }>(
-      sql`SELECT 1 as found FROM ${sql.raw(quoteIdentifier(link.source))} WHERE ${sql.raw(quoteIdentifier(link.columnName))} = ${rowId} LIMIT 1`,
+      sql`SELECT 1 as found FROM ${sql.raw(entityTableSql(link.source))} WHERE ${sql.raw(quoteIdentifier(link.columnName))} = ${rowId} LIMIT 1`,
     );
 
     if (references.at(0)) {
@@ -204,7 +206,7 @@ async function listRowRecords(
     return sql`${columnSql} = ${value}`;
   });
 
-  let query = sql`SELECT * FROM ${sql.raw(quoteIdentifier(entityName))}`;
+  let query = sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))}`;
   if (whereClauses.length > 0) {
     query = sql`${query} WHERE ${sql.join(whereClauses, sql` AND `)}`;
   }
@@ -282,7 +284,7 @@ async function writeNewRows(
   );
 
   return writeWithEvents(
-    sql`INSERT INTO ${sql.raw(quoteIdentifier(entityName))} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
+    sql`INSERT INTO ${sql.raw(entityTableSql(entityName))} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
     newRows.map((row) => createRowEvent("row.created", entityName, row, externalKey)),
     externalKey
       ? newRows.map(({ id }) =>
@@ -315,7 +317,7 @@ async function writeRowChanges(
     ([column, value]) => sql`${sql.raw(quoteIdentifier(column))} = ${value}`,
   );
   const [row] = await writeWithEvents(
-    sql`UPDATE ${sql.raw(quoteIdentifier(entityName))} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
+    sql`UPDATE ${sql.raw(entityTableSql(entityName))} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
     [createRowEvent("row.updated", entityName, { ...current, ...changes, id: rowId }, externalKey)],
   );
   return row;
@@ -327,7 +329,7 @@ async function writeRowDeletion(
   externalKey?: ExternalKey,
 ): Promise<void> {
   await writeWithEvents(
-    sql`DELETE FROM ${sql.raw(quoteIdentifier(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${row.id} RETURNING *`,
+    sql`DELETE FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${row.id} RETURNING *`,
     [createRowEvent("row.deleted", entityName, row, externalKey)],
     [
       getDb()

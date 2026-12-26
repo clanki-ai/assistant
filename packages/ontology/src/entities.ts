@@ -1,10 +1,9 @@
 import { asc, eq, sql } from "drizzle-orm";
 
 import { getDb } from "@clanki/db";
-import { isInternalTableName } from "@clanki/db/internal-tables";
 import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
 
-import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
+import { buildAddColumnSql, buildCreateTableSql, entityTableSql } from "./ddl.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { getEntityColumns } from "./introspect.ts";
 import {
@@ -18,10 +17,10 @@ type TableCountRow = {
   count: number;
 };
 
-async function getTableRowCount(tableName: string): Promise<number> {
+async function getRowCount(entityName: string): Promise<number> {
   const db = getDb();
   const rows = await db.all<TableCountRow>(
-    sql.raw(`SELECT COUNT(*) as count FROM ${quoteIdentifier(tableName)}`),
+    sql.raw(`SELECT COUNT(*) as count FROM ${entityTableSql(entityName)}`),
   );
 
   return rows.at(0)?.count ?? 0;
@@ -102,14 +101,6 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
     );
   }
 
-  if (isInternalTableName(input.name)) {
-    throw new AppError(
-      `Entity name "${input.name}" is used by the app itself`,
-      "reserved_entity",
-      400,
-    );
-  }
-
   const columnNames = new Set<string>();
   for (const column of input.columns) {
     if (columnNames.has(column.name)) {
@@ -178,7 +169,7 @@ export async function updateEntity(input: UpdateEntityInput) {
     }
   }
 
-  const rowCount = await getTableRowCount(entity.name);
+  const rowCount = await getRowCount(entity.name);
   if (rowCount > 0) {
     for (const column of input.addColumns) {
       if (column.required) {
