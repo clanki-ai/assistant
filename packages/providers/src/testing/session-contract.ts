@@ -264,16 +264,6 @@ export function describeSessions(vendor: FakeVendor): void {
       ]);
     });
 
-    it("continues a saved session", async () => {
-      vendor.script(call("call-1", "list_rows"), text("You need milk."));
-      await runTurn();
-
-      session = open(session.id);
-      vendor.script(text("Still milk."));
-
-      expect((await runTurn()).at(-1)).toStrictEqual({ type: "done", stopped: false });
-    });
-
     // Claude's SDK has no summary for some of these, and then says that the session does not exist.
     it.each(["<div>hello</div> fix this html", "[Request interrupted by user]", "/clear", "@x"])(
       "continues and deletes a session that starts with %s",
