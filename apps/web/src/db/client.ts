@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 
 import {
   createClient,
+  LibsqlError,
   type Client,
   type InArgs,
   type InStatement,
@@ -55,6 +56,49 @@ function withLengthColumns(client: Client): Client {
   return client;
 }
 
+/** Belong to a connection, except the last one, which the file keeps. */
+const SETTINGS = [OVERWRITE_DELETED, "PRAGMA journal_mode = WAL"];
+
+/**
+ * After a statement that failed because the database was busy, libSQL reports the next writes as
+ * done without saving them. It never resets that statement, and SQLite commits nothing while one is
+ * in progress. So this continues on a new connection, before anything else runs. The old one keeps
+ * its file handles until garbage collection, which is about two per busy error.
+ */
+function replaceBusyConnections(client: Client): Client {
+  const execute = client.execute.bind(client);
+  const batch = client.batch.bind(client);
+  let isNew = true;
+  let last: Promise<unknown> = Promise.resolve();
+
+  function run<T>(operation: () => Promise<T>): Promise<T> {
+    const result = last.then(async () => {
+      try {
+        for (const setting of isNew ? SETTINGS : []) {
+          await execute(setting);
+        }
+        isNew = false;
+        return await operation();
+      } catch (error) {
+        if (error instanceof LibsqlError && error.code === "SQLITE_BUSY" && !client.closed) {
+          isNew = true;
+          client.reconnect();
+        }
+        throw error;
+      }
+    });
+    last = result.catch(() => undefined);
+    return result;
+  }
+
+  client.execute = (statement: InStatement, args?: InArgs) =>
+    run(() => (typeof statement === "string" ? execute(statement, args) : execute(statement)));
+  client.batch = (statements, mode) => run(() => batch(statements, mode));
+  // It would keep the connection for longer than one call, where this cannot replace it.
+  client.transaction = () => Promise.reject(new Error("Transactions are off: use `db.batch()`"));
+  return client;
+}
+
 export type OpenDatabaseOptions = {
   /** Path of the SQLite file. Created when missing, readable by the owner only. */
   file: string;
@@ -65,14 +109,15 @@ export type OpenDatabaseOptions = {
 export async function connectDatabase(file: string) {
   ensurePrivateDatabaseFile(file);
 
-  const client = withLengthColumns(
+  const created = replaceBusyConnections(
     // One connection, because the settings below belong to it. Every statement blocks, so more would
     // not be faster.
     createClient({ url: pathToFileURL(file).href, timeout: BUSY_TIMEOUT_MS, concurrency: 1 }),
   );
+  const client = withLengthColumns(created);
   try {
-    await client.execute("PRAGMA journal_mode = WAL");
-    await client.execute(OVERWRITE_DELETED);
+    // Makes the settings, so that a database that cannot be used fails here.
+    await client.execute("SELECT 1");
     return drizzle(client, { schema });
   } catch (error) {
     client.close();
