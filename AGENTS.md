@@ -101,7 +101,7 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   approval, once, with the recorded input. The tests must still prove this after an AI SDK upgrade.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
-- A lint rule enforces which package may import which. Read the
+- `dependency-cruiser.config.ts` enforces which package may import which. Read the
   [monorepo plan](docs/architecture/monorepo.md) before moving code or adding a package.
 
 ## Tests

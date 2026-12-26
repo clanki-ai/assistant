@@ -64,7 +64,7 @@ All code is in the place where it belongs.
 
 ## How today's code keeps to these rules
 
-The lint rule in `packages/oxlint-plugin/src/rules/package-boundaries.ts` knows which package or app each file belongs to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`.
+`pnpm check` runs [dependency-cruiser](https://github.com/sverweij/dependency-cruiser), which finds the file behind every import, including types and `import()`, and reports what the table above does not allow. The table is `mayImport` in `dependency-cruiser.config.ts`. A new package or app has to be added there before it may import anything. The same file keeps `node:` modules out of `contracts`, and Sentry and the web framework out of `packages/`. `pnpm vp run check:boundaries` runs only this check.
 
 Pages use only `/api`, and the server sends the same empty page for each of them. The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 
