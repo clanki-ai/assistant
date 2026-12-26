@@ -46,7 +46,7 @@ export async function openReportIssueDialog(): Promise<void> {
     formTitle: "Report an issue",
     messagePlaceholder: "What went wrong? Include steps to reproduce if you can.",
     submitButtonLabel: "Send report",
-    successMessageText: "Thanks — we received your report.",
+    successMessageText: "Thanks, we received your report.",
     tags: {
       source: "report-issue",
     },

@@ -34,7 +34,7 @@
       "project": ["**/*.ts!", "!src/**/testing/**!"]
     },
     "packages/oxlint-plugin": {
-      "project": ["**/*.ts!"]
+      "project": ["**/*.ts!", "!src/testing/**!"]
     }
   },
   "ignoreExportsUsedInFile": true
