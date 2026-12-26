@@ -1,5 +1,4 @@
 /* oxlint-disable clanki/no-real-time-wait-in-tests, clanki/no-wall-clock-in-tests -- the runner polls a real database, and these tests check its delays and leases on that clock */
-import { setTimeout as sleep } from "node:timers/promises";
 import { inspect } from "node:util";
 
 import { sql } from "drizzle-orm";
@@ -40,6 +39,7 @@ afterEach(async () => {
   await runner?.stop(0);
   runner = undefined;
   database.dispose();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -168,16 +168,28 @@ describe("job runner", () => {
   });
 
   it("does not start a job twice while it outlasts its lease", async () => {
-    const run = vi.fn<Handler>(() => sleep(200));
+    const leaseMs = 60;
+    const finish = Promise.withResolvers<undefined>();
+    const run = vi.fn<Handler>(() => finish.promise);
     await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(run, { leaseMs: 60 });
+    // On the real clock, a busy machine can keep both runners waiting until the lease has ended.
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    await startRunner(run, { leaseMs });
     const second = createJobRunner({
       db,
       handlers: [handleJob(greet, { run })],
       pollIntervalMs: 5,
-      leaseMs: 60,
+      leaseMs,
     });
     await second.start();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
+
+    for (let passed = 0; passed < 3 * leaseMs; passed += 5) {
+      vi.advanceTimersByTime(5);
+      // The database runs one statement at a time, so this waits for those of both runners.
+      await storedJobs();
+    }
+    finish.resolve(undefined);
 
     await waitForNoJobs();
     await second.stop(0);
