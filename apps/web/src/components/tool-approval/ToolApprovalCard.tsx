@@ -1,6 +1,6 @@
-import { getToolApprovalDescription } from "#/lib/ai/tool-approval/description.ts";
-import { parseToolApprovalDetails } from "#/lib/ai/tool-approval/parse.ts";
-import { getToolApprovalTitle } from "#/lib/ai/tool-approval/title.ts";
+import { getToolApprovalDescription } from "@clanki/contracts/chats/tool-approval/description";
+import { parseToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/parse";
+import { getToolApprovalTitle } from "@clanki/contracts/chats/tool-approval/title";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
 import { Button } from "@/components/ui/button";
 import {

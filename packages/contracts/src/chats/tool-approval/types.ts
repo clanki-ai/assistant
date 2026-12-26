@@ -1,10 +1,10 @@
-import type { EntityColumn } from "@clanki/contracts/ontology/types";
+import type { EntityColumn } from "../../ontology/types.ts";
 
 import type {
   automationIdSchema,
   createAutomationSchema,
   updateAutomationToolSchema,
-} from "@clanki/contracts/automations/types";
+} from "../../automations/types.ts";
 
 export type CreateEntityApprovalDetails = {
   kind: "create_entity";

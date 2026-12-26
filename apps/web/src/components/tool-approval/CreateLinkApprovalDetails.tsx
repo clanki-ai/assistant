@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 
-import type { CreateLinkApprovalDetails } from "#/lib/ai/tool-approval/types.ts";
+import type { CreateLinkApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
 
 type CreateLinkApprovalDetailsProps = {
   details: CreateLinkApprovalDetails;

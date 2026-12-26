@@ -1,5 +1,5 @@
-import { updateAutomationToolSchema } from "@clanki/contracts/automations/types";
-import { parseOrNull } from "@clanki/contracts/parse";
+import { updateAutomationToolSchema } from "../../automations/types.ts";
+import { parseOrNull } from "../../parse.ts";
 
 import type { UpdateAutomationApprovalDetails } from "./types.ts";
 
