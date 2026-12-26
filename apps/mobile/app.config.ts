@@ -1,9 +1,21 @@
-import type { ExpoConfig } from "expo/config";
+import type { ConfigContext, ExpoConfig } from "expo/config";
+import { type ConfigPlugin, withInfoPlist } from "expo/config-plugins";
 
 /** Development has its own id, and so its own data and keychain. */
 const isRelease = process.env.CLANKI_RELEASE === "1";
 
-const config: ExpoConfig = {
+/**
+ * The development client asks for the local network, and means to take that out of a release build
+ * itself, but does not.
+ */
+const withoutLocalNetwork: ConfigPlugin = (config) =>
+  withInfoPlist(config, (mod) => {
+    delete mod.modResults.NSBonjourServices;
+    delete mod.modResults.NSLocalNetworkUsageDescription;
+    return mod;
+  });
+
+const app: ExpoConfig = {
   name: isRelease ? "Clanki" : "Clanki dev",
   slug: "clanki",
   version: "0.1.0",
@@ -37,4 +49,8 @@ const config: ExpoConfig = {
   experiments: { reactCompiler: true },
 };
 
-export default config;
+/** `app.json` holds what `eas init` writes: which project on expo.dev this is. */
+export default function getConfig({ config }: ConfigContext): ExpoConfig {
+  const merged = { ...config, ...app };
+  return isRelease ? withoutLocalNetwork(merged) : merged;
+}
