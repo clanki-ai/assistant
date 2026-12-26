@@ -1,6 +1,9 @@
-import { BodyText } from "#/components/body-text.tsx";
+import { useRouter } from "expo-router";
 
-/** For errors that the user can only fix in the settings of Clanki, which this app does not have. */
+import { Button } from "#/components/button.tsx";
+
+/** For errors that the user can fix in the settings, or that these explain. */
 export function SetupHint() {
-  return <BodyText isMuted>You can solve this in Clanki on your computer.</BodyText>;
+  const router = useRouter();
+  return <Button label="Open settings" onPress={() => router.push("/settings")} />;
 }
