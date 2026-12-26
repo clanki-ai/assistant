@@ -5,6 +5,7 @@ import type { RunContext } from "@clanki/contracts/automations/types";
 import { isRecord } from "./is-record.ts";
 
 const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
+const ONLY_TEMPLATE_PATTERN = /^\{\{([^}]+)\}\}$/;
 
 export function extractTemplatePaths(value: string): string[] {
   const paths: string[] = [];
@@ -32,16 +33,6 @@ export function getRunContextValue(context: RunContext, path: string): unknown {
   return current;
 }
 
-function resolveTemplateValue(context: RunContext, raw: string): unknown {
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("{{") || !trimmed.endsWith("}}")) {
-    return raw;
-  }
-
-  const path = trimmed.slice(2, -2).trim();
-  return getRunContextValue(context, path);
-}
-
 function resolveTemplateString(context: RunContext, template: string): string {
   return template.replaceAll(TEMPLATE_PATTERN, (_match, path: string) => {
     const value = getRunContextValue(context, path.trim());
@@ -53,6 +44,14 @@ function resolveTemplateString(context: RunContext, template: string): string {
     }
     return JSON.stringify(value);
   });
+}
+
+/** A template that is the whole value keeps its type. Inside a longer text it becomes text. */
+function resolveTemplateValue(context: RunContext, raw: string): unknown {
+  const path = ONLY_TEMPLATE_PATTERN.exec(raw.trim())?.[1];
+  return path === undefined
+    ? resolveTemplateString(context, raw)
+    : getRunContextValue(context, path.trim());
 }
 
 /** Null when the template does not lead to a row id. */
