@@ -12,7 +12,7 @@ const DEFAULT_MAX_FIELD_LENGTH = 8_000;
 
 function selectRecordFields(
   record: Record<string, unknown>,
-  options: { fields?: readonly string[]; exclude?: readonly string[] },
+  options: Pick<AgentContextItem, "fields" | "exclude">,
 ): Record<string, unknown> {
   const excluded = new Set([...DEFAULT_EXCLUDED_FIELDS, ...(options.exclude ?? [])]);
   const keys = options.fields ?? Object.keys(record);
@@ -33,17 +33,6 @@ function selectRecordFields(
   }
 
   return selected;
-}
-
-function shapeContextValue(
-  value: unknown,
-  options: { fields?: readonly string[]; exclude?: readonly string[] },
-): unknown {
-  if (isRecord(value)) {
-    return selectRecordFields(value, options);
-  }
-
-  return value;
 }
 
 function formatContextSection(label: string, value: unknown): string {
@@ -71,7 +60,7 @@ const resolveEntityRowContextValue = Effect.fnUntraced(function* (
     );
   }
 
-  return shapeContextValue(row, item);
+  return selectRecordFields(row, item);
 });
 
 export const buildAgentContextPrompt = Effect.fnUntraced(function* (
@@ -88,7 +77,9 @@ export const buildAgentContextPrompt = Effect.fnUntraced(function* (
       }
 
       const label = item.label ?? item.path;
-      sections.push(formatContextSection(label, shapeContextValue(value, item)));
+      sections.push(
+        formatContextSection(label, isRecord(value) ? selectRecordFields(value, item) : value),
+      );
       continue;
     }
 

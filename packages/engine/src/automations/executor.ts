@@ -54,18 +54,12 @@ const runAgent = Effect.fnUntraced(function* (
   context: RunContext,
   { generate }: StepOptions,
 ) {
-  if (step.tools !== undefined && step.tools.length > 0) {
+  const { outputSchema } = step;
+  if (outputSchema === undefined || (step.tools !== undefined && step.tools.length > 0)) {
     return yield* Effect.fail(
       new StepFailed(
         `run_agent step "${step.key}" with tools is not implemented yet; use outputSchema-only steps for now`,
       ),
-    );
-  }
-
-  const { outputSchema } = step;
-  if (outputSchema === undefined) {
-    return yield* Effect.fail(
-      new StepFailed(`run_agent step "${step.key}" requires outputSchema and/or tools`),
     );
   }
 
@@ -192,7 +186,5 @@ export const executeAutomationStep = Effect.fn("executeAutomationStep")(function
       return yield* runUpsertRow(step, context).pipe(asAutomation);
     case "webhook":
       return yield* runWebhook(step, context);
-    default:
-      return yield* Effect.fail(new StepFailed("Unsupported automation step type"));
   }
 }, Effect.uninterruptible);

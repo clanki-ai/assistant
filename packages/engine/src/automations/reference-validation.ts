@@ -127,10 +127,7 @@ const validateStepOutputPath = Effect.fnUntraced(function* (
           `Output field "${first}" on step "${step.key}" is not an object in ${location}`,
         );
       }
-      return;
     }
-    default:
-      return yield* refuse(`Unsupported step type in ${location}`);
   }
 });
 

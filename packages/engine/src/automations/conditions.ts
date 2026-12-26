@@ -22,7 +22,5 @@ export function evaluateStepCondition(
       return isTruthy;
     case "falsy":
       return !isTruthy;
-    default:
-      return true;
   }
 }

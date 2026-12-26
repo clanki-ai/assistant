@@ -186,7 +186,7 @@ export const updateAutomationToolSchema = Schema.Struct({
   ),
 );
 
-export const automationRunStatusSchema = Schema.Literals([
+const automationRunStatusSchema = Schema.Literals([
   "pending",
   "running",
   "success",

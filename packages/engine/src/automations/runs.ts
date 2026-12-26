@@ -7,9 +7,8 @@ import { query } from "@clanki/db/service";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "../jobs/index.ts";
 import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
-import { parseUnknown } from "@clanki/contracts/parse";
+import { jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 
-import { isRecord } from "./is-record.ts";
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
   AutomationDefinition,
@@ -17,10 +16,7 @@ import type {
   AutomationRunRecord,
   AutomationRunStatus,
 } from "@clanki/contracts/automations/types";
-import {
-  automationDefinitionSchema,
-  automationRunStatusSchema,
-} from "@clanki/contracts/automations/types";
+import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 
 function parseDefinitionSnapshot(value: string): AutomationDefinition {
   const parsed: unknown = JSON.parse(value);
@@ -33,17 +29,16 @@ function parseTriggerSnapshot(value: string): OntologyEvent {
 }
 
 function parseStepResults(value: string | null): Record<string, unknown> | null {
-  if (!value) {
+  if (value === null) {
     return null;
   }
   const parsed: unknown = JSON.parse(value);
-  return isRecord(parsed) ? parsed : null;
+  return parseUnknown(jsonRecordSchema, parsed, "Invalid step results");
 }
 
 function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): AutomationRunRecord {
   return {
     ...row,
-    status: parseUnknown(automationRunStatusSchema, row.status, "Invalid automation run status"),
     definitionSnapshot: parseDefinitionSnapshot(row.definitionSnapshot),
     triggerSnapshot: parseTriggerSnapshot(row.triggerSnapshot),
     stepResults: parseStepResults(row.stepResults),
@@ -151,13 +146,8 @@ export const persistAutomationRunStepResults = (
   stepResults: Record<string, unknown>,
 ) => updateRun(runId, { stepResults: JSON.stringify(stepResults) });
 
-export const markAutomationRunSuccess = (runId: number, stepResults: Record<string, unknown>) =>
-  updateRun(runId, {
-    status: "success",
-    stepResults: JSON.stringify(stepResults),
-    finishedAt: new Date(),
-    error: null,
-  });
+export const markAutomationRunSuccess = (runId: number) =>
+  updateRun(runId, { status: "success", finishedAt: new Date() });
 
 export const markAutomationRunFailed = (runId: number, message: string) =>
   updateRun(runId, { status: "failed", error: message, finishedAt: new Date() });

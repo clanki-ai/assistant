@@ -3,28 +3,21 @@ import * as Effect from "effect/Effect";
 import type { ReportError } from "@clanki/contracts/errors";
 import type { Database } from "@clanki/db";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
-import type { OntologyEvent, OntologyEventSource } from "@clanki/contracts/ontology/types";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
 import { matchesFilter } from "./filters.ts";
 import { listEnabledAutomationsForTrigger } from "./registry.ts";
 import { automationRunStatements } from "./runs.ts";
 
-function getEventUserId(source: OntologyEventSource): string | null {
-  // Rows written by an automation never trigger further automations.
-  if (source.type === "system" || source.type === "automation") {
-    return null;
-  }
-  return source.userId;
-}
-
 /** Looks up what the event triggers. The statements save a run, and the job that executes it, for each. */
 const startMatchingAutomations = Effect.fnUntraced(function* (event: OntologyEvent) {
-  const userId = getEventUserId(event.source);
-  if (!userId) {
+  const { source, entity, type } = event;
+  // Rows written by an automation never trigger further automations.
+  if (source.type === "system" || source.type === "automation") {
     return () => [];
   }
 
-  const automations = yield* listEnabledAutomationsForTrigger(userId, event.entity, event.type);
+  const automations = yield* listEnabledAutomationsForTrigger(source.userId, entity, type);
   const matching = automations.filter(({ definition }) =>
     matchesFilter(definition.trigger.filter, event),
   );
