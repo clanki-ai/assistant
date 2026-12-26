@@ -38,15 +38,21 @@ same data as `pnpm start`, and reads settings from `~/.clanki/.env`. There is no
 This needs the desktop app and [Tailscale](https://tailscale.com/download), a private network between
 your own devices, on both the computer and the phone.
 
-1. In the desktop app, open Settings and choose "Connect a phone". It shows the command that makes
-   Clanki reachable in your Tailscale network, `tailscale serve --bg <port>`.
-2. Enter the `https://` address that the command prints.
-3. Scan the code with the camera of the phone. It works once, for 2 minutes.
+1. Sign in to Tailscale on both, with the same account.
+2. In the desktop app, open Settings and turn on "Reach Clanki from your phone over Tailscale". It
+   says what to do when Tailscale is not ready.
+3. Choose "Connect a phone" and scan the code with the camera of the phone. It works once, for 2
+   minutes.
 4. To open Clanki like an app, choose "Add to Home Screen" in the browser of the phone.
 
 Tailscale gets a certificate for the address, which puts the name of your computer in a public list.
-Settings also shows every device that has access, and removes them. With `pnpm start`, set
-`PUBLIC_URL` to the address instead and use `pnpm clanki link`, which then prints a code too.
+Only devices in your Tailscale network can open the address: Clanki never uses Tailscale Funnel. It
+changes no other address that you serve with Tailscale, and removes its own while the app is closed.
+
+To use another route, turn the switch off and enter an `https://` address that leads to the port of
+Clanki. With `pnpm start`, set up the address yourself (`tailscale serve --bg <port>`), set
+`PUBLIC_URL` to it and use `pnpm clanki link`, which then prints a code too. Settings also shows
+every device that has access, and removes them.
 
 ## Data
 

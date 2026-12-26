@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "@clanki/contracts": "workspace:*",
-    "@clanki/home": "workspace:*"
+    "@clanki/home": "workspace:*",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^26.0.1",

@@ -9,6 +9,7 @@ import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { saveServerAddress } from "#/lib/auth/address.ts";
 import { loadPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
+import { runTailscale, stopTailscaleRetries } from "#/lib/auth/tailscale.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { automationRunJob } from "@clanki/engine/automations/job";
 import { executeAutomationRun, recordAutomationRunFailure } from "@clanki/engine/automations/run";
@@ -53,6 +54,9 @@ async function start(migrationsFolder: string): Promise<void> {
   subscribeAutomationsToRowEvents(captureUnexpectedError);
   await startMail();
 
+  // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
+  runTailscale("check").catch(captureUnexpectedError);
+
   const runner = createJobRunner({
     db,
     handlers: [
@@ -81,6 +85,7 @@ export function startRuntime(migrationsFolder = sourceMigrations): Promise<void>
 
 /** Lets running jobs finish or hands them back for the next start, and stops the assistant. */
 export async function stopRuntime(): Promise<void> {
+  stopTailscaleRetries();
   // First, because its jobs would otherwise wait for mail until they are interrupted.
   await stopMail();
   await Promise.all([holder.clankiJobRunner?.stop(), stopAllChats(), cancelAllSignIns()]);

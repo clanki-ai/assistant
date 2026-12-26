@@ -67,6 +67,8 @@ const envSchema = z.object({
   PUBLIC_URL: optionalText.pipe(httpUrl.optional()),
   // Set by portless, which serves the development server under this address.
   PORTLESS_URL: optionalText.pipe(httpUrl.optional()),
+  /** `1` from the desktop app, which then answers messages of this process. */
+  DESKTOP_APP: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
   // Set by `bin/start.ts` and `bin/dev.ts`.
@@ -94,6 +96,8 @@ export type AppConfig = {
     release: string | undefined;
     environment: "production" | "development";
   };
+  /** Whether the desktop app started this server. */
+  isDesktopApp: boolean;
 };
 
 /** @internal Exported for its tests. */
@@ -137,6 +141,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
       release: values.SENTRY_RELEASE,
       environment: values.NODE_ENV === "production" ? "production" : "development",
     },
+    isDesktopApp: values.DESKTOP_APP === "1" && process.send !== undefined,
   };
 }
 
