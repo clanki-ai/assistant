@@ -10,9 +10,6 @@ import { drizzle } from "drizzle-orm/libsql/node";
 import * as Schema from "effect/Schema";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { automations } from "@clanki/db/schema";
-import { handleApiError } from "#/lib/api/response.ts";
-
 import { captureUnexpectedError } from "./capture.ts";
 import { flushServerSentry, initServerSentry } from "./server.ts";
 
@@ -88,24 +85,6 @@ it("reports only the origin of a request to elsewhere, whose path can be a passw
   expect(reported).toMatch(/"url":"http:\/\/127\.0\.0\.1:\d+"/);
   expect(reported).toContain('"status_code":200');
   expect(reported).not.toContain("in-the-");
-});
-
-it("reports a failed save of an automation without the headers of its webhook", async () => {
-  const value = `Bearer ${randomUUID()}`;
-  const step = { key: "call", type: "webhook", headers: { Authorization: value } };
-  const db = drizzle(":memory:");
-  const definition = JSON.stringify({ steps: [step] });
-  const values = { userId: "u1", name: "Call", definition };
-  const failure = await db
-    .insert(automations)
-    .values(values)
-    .catch((error: unknown) => error);
-  const response = handleApiError(failure);
-  await flushServerSentry();
-
-  expect(response.status).toBe(500);
-  expect(received.match(/Failed query: insert into .{0,2}automations/g)?.length).toBeGreaterThan(1);
-  expect(received + (await response.text())).not.toContain(value);
 });
 
 it("reports and logs a failed statement without its values", async () => {

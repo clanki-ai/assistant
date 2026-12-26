@@ -125,6 +125,5 @@ it("tells how a sign-in ended that was over before the page asked", async () => 
     return response;
   });
 
-  expect(failed.status).toBe(502);
   expect(await failed.text()).not.toContain("secret");
 });

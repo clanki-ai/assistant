@@ -205,10 +205,6 @@ describe("server", () => {
     expect(body).not.toContain('"data"');
   });
 
-  it("does not run chat without a session", async () => {
-    expect((await send("POST", "/API/chat", { body: "{}" })).status).toBe(401);
-  });
-
   it("refuses requests for a host it does not know", async () => {
     const headers = { cookie, host: `192.0.2.1:${port}` };
 

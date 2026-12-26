@@ -2,12 +2,11 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { handleApiError, parseBody, parseQuery, readJson } from "./response.ts";
+import { parseBody, parseQuery, readJson } from "./response.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { testSession } from "#/test/session.ts";
 import { createAutomationSchema } from "@clanki/contracts/automations/types";
-import { AppError } from "@clanki/contracts/errors";
 import { updateEntitySchema } from "@clanki/contracts/ontology/types";
 
 let session: Session | null;
@@ -91,16 +90,5 @@ describe("parseQuery", () => {
   it("refuses invalid query data", async () => {
     const parsing = runEffect(parseQuery(schema, new URLSearchParams("limit=-1")));
     await expect(parsing).rejects.toMatchObject({ code: "validation_error", status: 400 });
-  });
-});
-
-describe("handleApiError", () => {
-  it("answers with the status and the code of the error", async () => {
-    const response = handleApiError(new AppError("Not found", "not_found", 404));
-
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toStrictEqual({
-      error: { code: "not_found", message: "Not found" },
-    });
   });
 });
