@@ -115,7 +115,7 @@ function DeviceItem({
         <ErrorAlert title={`Could not remove ${name}`} error={remove.error} />
       </ItemContent>
       {/* The desktop app would open a new session at once. */}
-      {device.kind === "browser" ? (
+      {device.kind === "desktop" ? null : (
         <ItemActions>
           {device.isCurrent ? (
             <Button variant="outline" size="sm" disabled={isLeaving} onClick={onSignOut}>
@@ -134,7 +134,7 @@ function DeviceItem({
             </Button>
           )}
         </ItemActions>
-      ) : null}
+      )}
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>

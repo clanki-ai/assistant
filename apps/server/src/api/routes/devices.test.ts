@@ -9,7 +9,7 @@ import {
   loadPhoneAddress,
   savePhoneAddress,
 } from "#/lib/auth/phone-address.ts";
-import { findSession } from "#/lib/auth/sessions.ts";
+import { createSession, findSession } from "#/lib/auth/sessions.ts";
 import { rejectUntrustedRequest } from "#/lib/request-guard.ts";
 import { callApi } from "#/test/api.ts";
 import { deviceSchema, pairingLinkSchema } from "@clanki/contracts/api/devices";
@@ -28,7 +28,7 @@ let database: Awaited<ReturnType<typeof openTestDatabase>>;
 /** Of whoever makes the next call. */
 let token = "";
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => findSession(database.db, token),
+  getSessionFromRequest: () => findSession(database.db, token, "cookie"),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
@@ -43,13 +43,13 @@ async function open(credential: { secret: string } | { link: string }): Promise<
     },
     body: JSON.stringify(credential),
   });
-  const cookie = await exchangeForSession(request, {
+  const response = await exchangeForSession(request, {
     db: database.db,
     auth: { baseUrl: "http://127.0.0.1:3000", trustedOrigins: getTrustedOrigins() },
     getLocalSecret: () => SECRET,
     limiter: createFailureLimiter(),
   });
-  return /[=]([^;]+)/.exec(cookie)?.[1] ?? "";
+  return /[=]([^;]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1] ?? "";
 }
 
 async function readData<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
@@ -115,12 +115,14 @@ describe("a pairing link", () => {
   });
 });
 
-it("lists the devices, and removes a phone but not the desktop app", async () => {
+it("lists the devices, and removes phones but not the desktop app", async () => {
+  const app = await createSession(database.db, "app", "iPhone");
   const phone = await pair();
   const devices = await listDevices();
   expect(devices.map(({ kind, device, isCurrent }) => ({ kind, device, isCurrent }))).toStrictEqual(
     expect.arrayContaining([
       { kind: "browser", device: "iPhone", isCurrent: false },
+      { kind: "app", device: "Clanki app on iPhone", isCurrent: false },
       { kind: "desktop", device: null, isCurrent: true },
     ]),
   );
@@ -133,7 +135,9 @@ it("lists the devices, and removes a phone but not the desktop app", async () =>
     ).status;
   expect(await remove("desktop")).toBe(404);
   expect(await remove("browser")).toBe(200);
-  expect(await findSession(database.db, phone)).toBeNull();
+  expect(await remove("app")).toBe(200);
+  expect(await findSession(database.db, phone, "cookie")).toBeNull();
+  expect(await findSession(database.db, app, "bearer")).toBeNull();
   expect(await listDevices()).toHaveLength(1);
 });
 

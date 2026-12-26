@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, lte } from "drizzle-orm";
+import { and, desc, eq, gt, lte, ne } from "drizzle-orm";
 
 import { oneTimeLinks, sessions, user } from "@clanki/db/auth-schema";
 import type { Database } from "@clanki/db";
@@ -40,8 +40,15 @@ export async function createSession(
   return formatToken(token);
 }
 
-/** Finds the session of a token and, at most once a day, moves its end forward. */
-export async function findSession(db: Database, text: string): Promise<Session | null> {
+/**
+ * Finds the session of a token and, at most once a day, moves its end forward. The phone app sends
+ * its token as a bearer token and everything else as a cookie. Sent in the other way, it is worthless.
+ */
+export async function findSession(
+  db: Database,
+  text: string,
+  sentAs: "bearer" | "cookie",
+): Promise<Session | null> {
   const token = parseToken(text);
   if (!token) {
     return null;
@@ -49,6 +56,9 @@ export async function findSession(db: Database, text: string): Promise<Session |
   const row = (await db.select().from(sessions).where(eq(sessions.id, token.id))).at(0);
   const now = Date.now();
   if (!row || row.expiresAt.getTime() <= now || !matchesHash(token.secret, row.secretHash)) {
+    return null;
+  }
+  if ((row.kind === "app") !== (sentAs === "bearer")) {
     return null;
   }
 
@@ -80,10 +90,10 @@ export async function deleteSession(db: Database, id: string): Promise<void> {
   announceEnd(id);
 }
 
-/** The same for a browser. False when there is none with this id. The desktop app would come back. */
-export async function deleteBrowserSession(db: Database, id: string): Promise<boolean> {
-  const isBrowser = and(eq(sessions.id, id), eq(sessions.kind, "browser"));
-  const deleted = await db.delete(sessions).where(isBrowser).returning({ id: sessions.id });
+/** The same for all but the desktop app, which would come back. False when there is none with this id. */
+export async function deleteDeviceSession(db: Database, id: string): Promise<boolean> {
+  const isDevice = and(eq(sessions.id, id), ne(sessions.kind, "desktop"));
+  const deleted = await db.delete(sessions).where(isDevice).returning({ id: sessions.id });
   if (deleted.length > 0) {
     announceEnd(id);
   }

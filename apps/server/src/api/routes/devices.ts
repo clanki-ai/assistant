@@ -16,7 +16,7 @@ export const devicesRoute = defineRoute("/api/devices", {
         sessions.map(({ id, kind, device, createdAt, lastUsedAt }): Device => ({
           id,
           kind,
-          device,
+          device: kind === "app" && device ? `Clanki app on ${device}` : device,
           createdAt,
           lastUsedAt,
           isCurrent: id === current.id,

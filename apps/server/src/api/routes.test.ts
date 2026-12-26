@@ -125,11 +125,13 @@ it("names the methods of a route when it does not have the one asked for", async
   expect(await response.json()).toMatchObject({ error: { code: "method_not_allowed" } });
 });
 
-it.each([
-  ["PUT", "/api/phone-address"],
-  ["POST", "/api/pairing-links"],
-  ["DELETE", "/api/pairing-links/$id"],
-])("%s %s needs the session of the desktop app", async (method, path) => {
-  session = { ...testSession, kind: "browser" };
+it.each(
+  [
+    { method: "PUT", path: "/api/phone-address" },
+    { method: "POST", path: "/api/pairing-links" },
+    { method: "DELETE", path: "/api/pairing-links/$id" },
+  ].flatMap((route) => (["browser", "app"] as const).map((kind) => ({ ...route, kind }))),
+)("$method $path refuses the session of a $kind", async ({ method, path, kind }) => {
+  session = { ...testSession, kind };
   expect((await send(method, fill(path))).status).toBe(403);
 });
