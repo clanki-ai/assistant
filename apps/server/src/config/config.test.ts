@@ -109,13 +109,6 @@ describe("parseConfig", () => {
     },
   );
 
-  it("warns about the old name of PUBLIC_URL", () => {
-    expect(parseConfig({ BETTER_AUTH_URL: "http://localhost:3000" }).warnings).toStrictEqual([
-      expect.stringContaining("PUBLIC_URL"),
-    ]);
-    expect(parseConfig({ BETTER_AUTH_URL: "" }).warnings).toStrictEqual([]);
-  });
-
   it("names the variable that is wrong", () => {
     expect(() => parseConfig({ PORT: "abc" })).toThrow(/PORT/);
     expect(() => parseConfig({ PUBLIC_URL: "localhost" })).toThrow(/PUBLIC_URL/);

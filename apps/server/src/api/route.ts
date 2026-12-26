@@ -86,7 +86,7 @@ function matchSegments(path: string, segments: string[]): Record<string, string>
 
 /**
  * Finds the route of a path as it is in the address, whatever its case. A route without parameters
- * wins, so `/api/integrations/gmail-notice` is not taken for the id of an integration.
+ * wins, so `/api/films/newest` is not taken for the id of a film.
  */
 export function findRoute(
   routes: ApiRoute[],

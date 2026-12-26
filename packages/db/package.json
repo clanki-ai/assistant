@@ -6,7 +6,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./auth-schema": "./src/auth-schema.ts",
-    "./carry-over": "./src/carry-over.ts",
     "./connect": "./src/connect.ts",
     "./credentials": "./src/credentials.ts",
     "./entity-tables": "./src/entity-tables.ts",

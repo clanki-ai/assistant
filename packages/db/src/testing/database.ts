@@ -1,43 +1,17 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-import { z } from "zod";
 
 import { user } from "../auth-schema.ts";
 import { closeDatabase, initDatabase, type Database } from "../index.ts";
 import { migrationsFolder } from "../migrations.ts";
 
-const journalSchema = z.looseObject({ entries: z.array(z.looseObject({ tag: z.string() })) });
-
-/** The migrations that a version had whose last one was `lastTag`. */
-export function copyMigrationsUntil(lastTag: string, directory: string): string {
-  const folder = join(directory, "drizzle");
-  cpSync(migrationsFolder, folder, { recursive: true });
-  const file = join(folder, "meta/_journal.json");
-  const journal = journalSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-  const end = journal.entries.findIndex(({ tag }) => tag === lastTag) + 1;
-  writeFileSync(file, JSON.stringify({ ...journal, entries: journal.entries.slice(0, end) }));
-  return folder;
-}
-
-/**
- * Opens a migrated database in a temporary directory, the way the server does at startup. With
- * `old`, a version with fewer migrations made and filled it.
- */
-export async function openTestDatabase(old?: {
-  lastTag: string;
-  fill: (db: Database) => Promise<void>;
-}) {
+/** Opens a migrated database in a temporary directory, the way the server does at startup. */
+export async function openTestDatabase() {
   const directory = mkdtempSync(join(tmpdir(), "clanki-test-"));
   const options = { file: join(directory, "test.db"), migrationsFolder };
-  if (old) {
-    const folder = copyMigrationsUntil(old.lastTag, directory);
-    await old.fill(await initDatabase({ ...options, migrationsFolder: folder }));
-    closeDatabase();
-  }
   const db = await initDatabase(options);
 
   return {

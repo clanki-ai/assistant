@@ -7,7 +7,6 @@
     "./integrations": "./src/integrations.ts",
     "./mail/job": "./src/mail/job.ts",
     "./mail/mail-sync": "./src/mail/mail-sync.ts",
-    "./notice": "./src/notice.ts",
     "./sync-runs": "./src/sync-runs.ts"
   },
   "dependencies": {

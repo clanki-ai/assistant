@@ -1,8 +1,4 @@
-import { rmSync } from "node:fs";
-import { join } from "node:path";
-
 import { getConfig, getLocalSecret } from "#/config/index.ts";
-import { carryOverDatabase } from "@clanki/db/carry-over";
 import { closeDatabase, initDatabase } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder as sourceMigrations } from "@clanki/db/migrations";
@@ -23,7 +19,6 @@ import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
 import { getMail, startMail, stopMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
-import { log } from "@clanki/contracts/log";
 
 /**
  * Kept on `globalThis` so a dev-server reload can stop the runner of the previous
@@ -39,21 +34,13 @@ async function start(migrationsFolder: string): Promise<void> {
   const config = getConfig();
   initServerSentry(config.sentry);
 
-  for (const warning of config.warnings) {
-    log.warn(warning);
-  }
-
   ensurePrivateDirectory(config.dataDir);
   holder.clankiDataLock ??= await lockDataDirectory(config.dataDir);
   // Creates it, or refuses to start when others could have read it.
   getLocalSecret(config);
-  // The name from before the product was called Clanki.
-  await carryOverDatabase(join(config.dataDir, "ontology.db"), config.databaseFile);
   saveServerAddress(config);
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
   await loadPhoneAddress(db);
-  // Signed the cookies of accounts, which the migrations have removed.
-  rmSync(join(config.dataDir, "auth-secret"), { force: true });
 
   if (holder.clankiJobRunner) {
     await holder.clankiJobRunner.stop(0);

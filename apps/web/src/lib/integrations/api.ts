@@ -15,11 +15,3 @@ export const integrationsQueryOptions = queryOptions({
 export async function refreshIntegrations() {
   await getQueryClient().invalidateQueries({ queryKey: integrationsQueryOptions.queryKey });
 }
-
-export function gmailNoticeQueryOptions() {
-  return queryOptions({
-    queryKey: ["gmail-notice"],
-    queryFn: () => apiRequest("/api/integrations/gmail-notice", z.boolean()),
-    staleTime: Infinity,
-  });
-}
