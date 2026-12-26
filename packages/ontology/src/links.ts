@@ -74,14 +74,6 @@ export async function createLink(input: CreateLinkInput) {
         409,
       );
     }
-
-    if (link.columnName === columnName) {
-      throw new AppError(
-        `Column "${columnName}" already exists on "${input.source}"`,
-        "column_exists",
-        409,
-      );
-    }
   }
 
   const alterTableSql = buildAddForeignKeyColumnSql(

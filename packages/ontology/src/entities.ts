@@ -72,19 +72,6 @@ export async function requireEntityByName(name: string) {
   return entity;
 }
 
-async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
-  const entity = await getEntityByName(name);
-  if (!entity) {
-    return null;
-  }
-
-  const db = getDb();
-  return {
-    ...entity,
-    columns: await getEntityColumns(db, entity.name),
-  };
-}
-
 export async function createEntity(input: CreateEntityInput, options: CreateEntityOptions = {}) {
   const db = getDb();
 
@@ -120,10 +107,7 @@ export async function createEntity(input: CreateEntityInput, options: CreateEnti
     db.run(sql.raw(createTableSql)),
   ]);
 
-  const entity = await getEntityByName(input.name);
-  if (!entity) {
-    throw new AppError("Entity was created but could not be loaded", "internal_error", 500);
-  }
+  const entity = await requireEntityByName(input.name);
 
   return {
     ...entity,
@@ -192,14 +176,9 @@ export async function updateEntity(input: UpdateEntityInput) {
     ...remainingColumns.map((column) => db.run(sql.raw(buildAddColumnSql(entity.name, column)))),
   ]);
 
-  const updated = await getEntityByName(input.name);
-  if (!updated) {
-    throw new AppError("Entity was updated but could not be loaded", "internal_error", 500);
-  }
-
   return {
-    ...updated,
-    columns: await getEntityColumns(db, updated.name),
+    ...entity,
+    columns: await getEntityColumns(db, entity.name),
   };
 }
 
@@ -207,7 +186,7 @@ export async function markEntityManagedBy(
   entityName: string,
   managedBy: string,
   contractVersion: number,
-) {
+): Promise<void> {
   const db = getDb();
   const entity = await requireEntityByName(entityName);
 
@@ -215,6 +194,4 @@ export async function markEntityManagedBy(
     .update(ontologyEntities)
     .set({ managedBy, contractVersion })
     .where(eq(ontologyEntities.id, entity.id));
-
-  return getEntityWithColumns(entityName);
 }
