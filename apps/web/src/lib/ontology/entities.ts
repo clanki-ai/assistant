@@ -1,8 +1,8 @@
 import { asc, eq, sql } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { isInternalTableName } from "#/db/internal-tables.ts";
-import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { isInternalTableName } from "@clanki/db/internal-tables";
+import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
 
 import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
 import { AppError } from "@clanki/contracts/errors";

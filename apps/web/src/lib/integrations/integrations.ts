@@ -1,7 +1,7 @@
 import { and, asc, eq, isNotNull, type SQL } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { imapMailboxes, imapMessages, integrations } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { imapMailboxes, imapMessages, integrations } from "@clanki/db/schema";
 import { AppError } from "@clanki/contracts/errors";
 
 import {

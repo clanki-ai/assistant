@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { appSettings } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { appSettings } from "@clanki/db/schema";
 
 /** Written by a migration when Gmail was connected through Google's API. */
 const isNotice = eq(appSettings.name, "gmail-notice");

@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { copyMigrationsUntil, migrationsFolder } from "#/test/database.ts";
+import { migrationsFolder } from "./migrations.ts";
+import { copyMigrationsUntil } from "./testing/database.ts";
 
 import { openDatabase, type Database } from "./client.ts";
 

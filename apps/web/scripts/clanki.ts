@@ -3,8 +3,8 @@ import { existsSync } from "node:fs";
 import { loadCheckoutHome } from "@clanki/home";
 
 import { getConfig } from "../src/config/index.ts";
-import { connectDatabase } from "../src/db/client.ts";
-import { isDataDirectoryInUse } from "../src/db/lock.ts";
+import { connectDatabase } from "@clanki/db/connect";
+import { isDataDirectoryInUse } from "@clanki/db/lock";
 import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
 import { createOneTimeLink } from "../src/lib/auth/links.ts";
 

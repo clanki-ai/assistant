@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { z } from "zod";
 
-import { withoutStatementValues } from "#/db/errors.ts";
+import { withoutStatementValues } from "@clanki/db/errors";
 
 /** What is kept of a request that this server made. */
 const requestSchema = z.object({

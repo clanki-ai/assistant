@@ -15,7 +15,7 @@
     "test": "vp test run",
     "smoke": "node scripts/smoke.ts",
     "generate-routes": "pnpm --filter @clanki/web generate-routes",
-    "db:generate": "pnpm --filter @clanki/web db:generate",
+    "db:generate": "pnpm --filter @clanki/db db:generate",
     "pr-screenshots": "node scripts/pr-screenshots.ts"
   },
   "devDependencies": {

@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, eq, inArray, isNull, lt, lte, notInArray, or } from "drizzle-orm";
 
-import { removeStatementValues } from "#/db/errors.ts";
+import { removeStatementValues } from "@clanki/db/errors";
 
-import { jobs } from "./schema.ts";
+import { jobs } from "@clanki/db/jobs-schema";
 import {
   NonRetryableJobError,
   type JobContext,

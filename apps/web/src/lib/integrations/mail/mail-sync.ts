@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { imapMailboxes, integrations } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { imapMailboxes, integrations } from "@clanki/db/schema";
 import { AppError } from "@clanki/contracts/errors";
 
 import { gmailContract } from "../contracts/gmail.ts";

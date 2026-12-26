@@ -10,7 +10,7 @@ import { drizzle } from "drizzle-orm/libsql/node";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { automations } from "#/db/schema.ts";
+import { automations } from "@clanki/db/schema";
 import { runApiHandler } from "#/lib/api/response.ts";
 
 import { captureUnexpectedError } from "./capture.ts";

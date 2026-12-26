@@ -5,7 +5,7 @@ import { createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { callApi } from "#/test/api.ts";
-import { openTestDatabase } from "#/test/database.ts";
+import { openTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
 import { Route as providersRoute } from "./ai-provider.ts";

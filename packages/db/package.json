@@ -1,0 +1,35 @@
+{
+  "name": "@clanki/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth-schema": "./src/auth-schema.ts",
+    "./carry-over": "./src/carry-over.ts",
+    "./connect": "./src/connect.ts",
+    "./credentials": "./src/credentials.ts",
+    "./errors": "./src/errors.ts",
+    "./internal-tables": "./src/internal-tables.ts",
+    "./jobs-schema": "./src/jobs-schema.ts",
+    "./lock": "./src/lock.ts",
+    "./migrations": "./src/migrations.ts",
+    "./private-file": "./src/private-file.ts",
+    "./schema": "./src/schema.ts",
+    "./testing": "./src/testing/database.ts"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@clanki/contracts": "workspace:*",
+    "@libsql/client": "^0.18.0",
+    "drizzle-orm": "^0.45.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "drizzle-kit": "^0.31.10",
+    "vite-plus": "catalog:"
+  }
+}

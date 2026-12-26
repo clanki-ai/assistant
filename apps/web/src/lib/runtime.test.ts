@@ -16,10 +16,10 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { lockDataDirectory } from "#/db/lock.ts";
+import { lockDataDirectory } from "@clanki/db/lock";
+import { migrationsFolder } from "@clanki/db/migrations";
 import { createOneTimeLink, redeemLink } from "#/lib/auth/links.ts";
 
-const migrations = join(import.meta.dirname, "../../drizzle");
 let directory: string;
 let stop: (() => Promise<void>) | undefined;
 
@@ -29,9 +29,9 @@ async function start(folder: string) {
   vi.stubEnv("CLANKI_HOME", join(directory, "home"));
   vi.stubEnv("DATA_DIR", join(directory, folder));
   const { startRuntime, stopRuntime } = await import("#/lib/runtime.ts");
-  const { getDb } = await import("#/db/index.ts");
+  const { getDb } = await import("@clanki/db");
   stop = stopRuntime;
-  await startRuntime(migrations);
+  await startRuntime(migrationsFolder);
   return {
     addNote: async (text: string) => {
       await getDb().run(sql`CREATE TABLE IF NOT EXISTS note (text TEXT)`);
@@ -125,12 +125,12 @@ it("starts while `clanki link` checks whether a server is running", async () => 
 it("makes links worthless that were created before it started", async () => {
   const address = "http://127.0.0.1:3000";
   await start("data");
-  const { getDb } = await import("#/db/index.ts");
+  const { getDb } = await import("@clanki/db");
   const link = await createOneTimeLink(getDb(), address);
   await stop?.();
 
   await start("data");
-  const { getDb: getDbAgain } = await import("#/db/index.ts");
+  const { getDb: getDbAgain } = await import("@clanki/db");
   const redeem = async (url: string) => redeemLink(getDbAgain(), new URL(url).hash.slice(1));
   expect(await redeem(link)).toBe(false);
   expect(await redeem(await createOneTimeLink(getDbAgain(), address))).toBe(true);

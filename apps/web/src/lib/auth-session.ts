@@ -1,5 +1,5 @@
 import { getConfig } from "#/config/index.ts";
-import { getDb } from "#/db/index.ts";
+import { getDb } from "@clanki/db";
 import { readSessionCookie } from "#/lib/auth/cookie.ts";
 import { findSession, type Session } from "#/lib/auth/sessions.ts";
 

@@ -6,10 +6,10 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { user } from "#/db/auth-schema.ts";
-import { closeDatabase, initDatabase, type Database } from "#/db/index.ts";
+import { user } from "../auth-schema.ts";
+import { closeDatabase, initDatabase, type Database } from "../index.ts";
+import { migrationsFolder } from "../migrations.ts";
 
-export const migrationsFolder = join(import.meta.dirname, "../../drizzle");
 const journalSchema = z.looseObject({ entries: z.array(z.looseObject({ tag: z.string() })) });
 
 /** The migrations that a version had whose last one was `lastTag`. */

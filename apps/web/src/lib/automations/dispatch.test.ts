@@ -1,14 +1,14 @@
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { automations, jobs } from "#/db/schema.ts";
+import { automations, jobs } from "@clanki/db/schema";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity } from "#/lib/ontology/entities.ts";
 import { subscribeToRowEvents } from "#/lib/ontology/events.ts";
 import { insertRows, listRows } from "#/lib/ontology/rows.ts";
 import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
-import { createTestUser, openTestDatabase } from "#/test/database.ts";
+import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation, deleteAutomation } from "./registry.ts";

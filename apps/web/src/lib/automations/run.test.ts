@@ -13,7 +13,7 @@ import { createEntity } from "#/lib/ontology/entities.ts";
 import { insertRows } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 import { NonRetryableJobError } from "#/jobs/index.ts";
-import { createTestUser, openTestDatabase } from "#/test/database.ts";
+import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";

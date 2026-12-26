@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { oneTimeLinks, sessions } from "#/db/auth-schema.ts";
-import { createTestUser, openTestDatabase } from "#/test/database.ts";
+import { oneTimeLinks, sessions } from "@clanki/db/auth-schema";
+import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { readSessionCookie } from "./cookie.ts";
 import { exchangeForSession } from "./exchange.ts";

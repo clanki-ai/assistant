@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { AppConfig } from "#/config/index.ts";
-import type { Database } from "#/db/index.ts";
+import type { Database } from "@clanki/db";
 import { readSmallBody } from "#/lib/api/response.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";

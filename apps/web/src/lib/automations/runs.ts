@@ -1,8 +1,8 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { getDb } from "#/db/index.ts";
-import { automationRuns, automations } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "#/jobs/index.ts";
 import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
 import { parseUnknown } from "@clanki/contracts/zod/json";

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { Server } from "node:http";
 import { fileURLToPath } from "node:url";
 
+import { migrationsFolder } from "@clanki/db/migrations";
 import { loadCheckoutHome } from "@clanki/home";
 import { serve } from "srvx";
 import { staticMiddleware } from "srvx/static";
@@ -35,7 +36,7 @@ function exitWithError(error) {
 }
 
 const { host, port, trustProxy, auth, dataDir } = getConfig();
-await startRuntime(fromRoot("drizzle")).catch(exitWithError);
+await startRuntime(migrationsFolder).catch(exitWithError);
 
 const server = serve({
   fetch: (request) => app.fetch(request),

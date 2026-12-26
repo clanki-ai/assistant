@@ -1,8 +1,13 @@
 import { and, asc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { getDb } from "#/db/index.ts";
-import { imapMailboxes, imapMessages, integrationExternalIds, integrations } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import {
+  imapMailboxes,
+  imapMessages,
+  integrationExternalIds,
+  integrations,
+} from "@clanki/db/schema";
 
 export type MailboxState = typeof imapMailboxes.$inferSelect;
 export type MailboxChanges = Partial<Omit<MailboxState, "integrationId">>;

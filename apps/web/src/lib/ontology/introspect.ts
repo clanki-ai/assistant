@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import type { getDb } from "#/db/index.ts";
+import type { getDb } from "@clanki/db";
 
 import { quoteIdentifier } from "./ddl.ts";
 import type { TableColumnInfo } from "./row-validation.ts";

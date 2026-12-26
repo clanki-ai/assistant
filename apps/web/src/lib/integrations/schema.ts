@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
+import { getDb } from "@clanki/db";
 
 import type { IntegrationContract } from "./contracts/types.ts";
 import { AppError } from "@clanki/contracts/errors";

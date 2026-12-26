@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { jobs } from "./schema.ts";
+import { jobs } from "@clanki/db/jobs-schema";
 import {
   NonRetryableJobError,
   type JobContext,

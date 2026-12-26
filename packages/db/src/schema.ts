@@ -15,7 +15,7 @@ import { user } from "./auth-schema.ts";
 // `internal-tables.ts` and Drizzle find every table through this file.
 // oxlint-disable-next-line oxc/no-barrel-file
 export * from "./auth-schema.ts";
-export * from "#/jobs/schema.ts";
+export * from "./jobs-schema.ts";
 
 export const ontologyEntities = sqliteTable("ontology_entities", {
   id: int().primaryKey({ autoIncrement: true }),

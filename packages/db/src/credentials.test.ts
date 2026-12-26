@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
-import { openTestDatabase } from "#/test/database.ts";
+import { openTestDatabase } from "./testing/database.ts";
 
 import { createCredentialStore } from "./credentials.ts";
 import { storedCredentials } from "./schema.ts";
