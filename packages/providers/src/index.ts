@@ -9,7 +9,6 @@ import { checkStatus } from "./status.ts";
 import type { AiProvider } from "./types.ts";
 
 export { AiError, type AiErrorCode } from "./errors.ts";
-export { type ProviderStatus, providerStatusSchema } from "./status.ts";
 export {
   MemoryToolCallStore,
   type ToolCallKey,

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@clanki/contracts": "workspace:*",
     "@clanki/home": "workspace:*",
     "@clanki/providers": "workspace:*",
     "@fontsource-variable/nunito-sans": "^5.2.7",

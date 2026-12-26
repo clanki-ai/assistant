@@ -1,7 +1,7 @@
+import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type { z } from "zod";
 
 import type { AiError } from "./errors.ts";
-import type { ProviderStatus } from "./status.ts";
 import type { ToolCallStore } from "./tool-calls.ts";
 
 export type ProviderModel = { id: string; name: string };

@@ -72,11 +72,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["", "web"],
 ];
 
-/** Parts of a package that hold only schemas, so the browser may use them as well. */
-const sharedSchemas: Partial<Record<string, string>> = {
-  "@clanki/providers/status": "contracts",
-};
-
 const packages = ["home", "contracts", "db", "ontology", "engine", "integrations", "providers"];
 
 /** What each package may import besides itself. */
@@ -132,7 +127,9 @@ const packageBoundaries = defineRule({
       const packageName = /^@clanki\/([^/]+)/.exec(specifier)?.[1];
       const isOurs = packageName !== undefined || /^(?:[#@]\/|\.\.?\/)/.test(specifier);
       if (!isOurs) {
-        if (packages.includes(from) && appLibraries.test(specifier)) {
+        // The browser uses `contracts` as well, and does not have what Node provides.
+        const isServerOnly = from === "contracts" && specifier.startsWith("node:");
+        if (isServerOnly || (packages.includes(from) && appLibraries.test(specifier))) {
           context.report({ node, message: `\`${from}\` may not use \`${specifier}\`.` });
         }
         return;
@@ -141,7 +138,7 @@ const packageBoundaries = defineRule({
       const target = specifier.startsWith(".")
         ? join(context.filename, "..", specifier)
         : join(source, specifier.slice(2));
-      const to = sharedSchemas[specifier] ?? packageName ?? destinationOf(target);
+      const to = packageName ?? destinationOf(target);
       if (to === undefined) {
         if (packages.includes(from)) {
           context.report({

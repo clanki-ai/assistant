@@ -5,10 +5,10 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify, stripVTControlCharacters } from "node:util";
 
+import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import { z } from "zod";
 
 import { AiError, toAiError } from "../errors.ts";
-import type { ProviderStatus } from "../status.ts";
 import type { SignInOptions } from "../types.ts";
 
 // oxlint-disable-next-line typescript/strict-void-return -- `execFile` has its own promise version

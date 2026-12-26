@@ -1,0 +1,16 @@
+{
+  "name": "@clanki/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./providers/status": "./src/providers/status.ts"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "vite-plus": "catalog:"
+  }
+}
