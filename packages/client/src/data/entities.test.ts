@@ -1,8 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import { afterEach, vi } from "vite-plus/test";
 
-import { data, fakeServer, open, services } from "../testing/server.ts";
+import { data, fakeServer, lateAnswer, open, services, settle } from "../testing/server.ts";
 import { loadOlderRows, reloadRowList, rowListQuery } from "./entities.ts";
 
 const film = { entity: "film", columns: "id,title" };
@@ -16,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.effect("adds older rows to a list until there are none, and keeps them when it reloads", () =>
+it.effect("adds older rows until there are none, and keeps them when a new row comes", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     server.answer("GET /api/entities", data([]));
@@ -25,15 +26,31 @@ it.effect("adds older rows to a list until there are none, and keeps them when i
     const list = yield* open(rowListQuery(film.entity, film.columns));
     expect(list.read().data).toMatchObject({ hasMore: true });
 
-    yield* loadOlderRows({ ...film, before: 11 });
+    yield* loadOlderRows(film);
     expect(list.read().data).toStrictEqual({ rows: rows(60, 60), hasMore: false });
 
-    server.answer(address(60), data(rows(61, 60)));
+    server.answer(address(110), data(rows(61, 61)));
     yield* reloadRowList(film);
-    expect(list.read().data).toStrictEqual({ rows: rows(61, 60), hasMore: true });
+    expect(list.read().data).toStrictEqual({ rows: rows(61, 61), hasMore: false });
+  }).pipe(Effect.provide(services)),
+);
 
-    // For the list as it was before that.
-    yield* loadOlderRows({ ...film, before: 11 });
-    expect(list.read().data?.rows).toHaveLength(60);
+it.effect("adds the older rows also when the list was loaded again in the meantime", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const late = lateAnswer();
+    server.answer("GET /api/entities", data([]));
+    server.answer(address(50), data(rows(60, 50)));
+    server.answer(address(50, 11), late.answer);
+    server.answer(address(50, 12), data(rows(11, 11)));
+    const list = yield* open(rowListQuery(film.entity, film.columns));
+
+    const loading = yield* Effect.forkChild(loadOlderRows(film));
+    yield* settle;
+    server.answer(address(50), data(rows(61, 50)));
+    yield* reloadRowList(film);
+    late.resolve(data(rows(10, 10))());
+    yield* Fiber.join(loading);
+    expect(list.read().data).toStrictEqual({ rows: rows(61, 61), hasMore: false });
   }).pipe(Effect.provide(services)),
 );

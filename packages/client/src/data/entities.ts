@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
 import { rowRecordSchema } from "@clanki/contracts/ontology/types";
 
-import { defineQuery, reload, update } from "../cache.ts";
+import { Cache, defineQuery, reload } from "../cache.ts";
 import { request } from "../request.ts";
 
 export const entitiesQuery = defineQuery(() => ({
@@ -70,23 +70,29 @@ const loadRowList = Effect.fnUntraced(function* (
 
 /** The newest rows, and the older ones that `loadOlderRows()` added. */
 export const rowListQuery = defineQuery((entity: string, columns: string) => ({
-  load: (current: RowList | undefined) =>
-    loadRowList({ entity, columns }, Math.max(current?.rows.length ?? 0, ROWS_PER_PAGE)),
+  load: (current: RowList | undefined) => {
+    const loaded = current?.rows.length ?? 0;
+    // A list with all rows makes room for new ones, or they push the oldest out.
+    return loadRowList({ entity, columns }, current?.hasMore ? loaded : loaded + ROWS_PER_PAGE);
+  },
   saved: { name: "row-list", schema: rowListSchema },
 }));
 
-/** Adds the next page to the list, which ends with the row `before`. */
-export const loadOlderRows = Effect.fnUntraced(function* ({
-  before,
-  ...name
-}: RowListName & { before: number }) {
-  const older = yield* loadRowList(name, ROWS_PER_PAGE, before);
-  yield* update(rowListQuery(name.entity, name.columns), (list) =>
-    // Unless it was loaded again in the meantime, and ends elsewhere now.
-    list.rows.at(-1)?.id === before
-      ? { rows: [...list.rows, ...older.rows], hasMore: older.hasMore }
-      : list,
-  );
+/** Adds the next page to the list. */
+export const loadOlderRows = Effect.fnUntraced(function* (name: RowListName) {
+  const list = rowListQuery(name.entity, name.columns).find(yield* Cache);
+  const getLast = () => list.getState().data?.rows.at(-1)?.id;
+  let before = getLast();
+  while (before !== undefined) {
+    const older = yield* loadRowList(name, ROWS_PER_PAGE, before);
+    const last = getLast();
+    if (last === before) {
+      list.update(({ rows }) => ({ rows: [...rows, ...older.rows], hasMore: older.hasMore }));
+      return;
+    }
+    // The list was loaded again in the meantime, and ends elsewhere now.
+    before = last;
+  }
 });
 
 /** Also the entity, for its columns. */
