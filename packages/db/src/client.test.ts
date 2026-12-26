@@ -54,6 +54,7 @@ describe("local database", () => {
   });
 
   // libSQL reports such writes as done, but does not save them.
+  // oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- the lock has to outlast the 5 s busy timeout
   it("saves what is written after the database was busy", { timeout: 20_000 }, async () => {
     const file = join(database.directory, "test.db");
     await database.db.run(sql`CREATE TABLE film (title TEXT)`);

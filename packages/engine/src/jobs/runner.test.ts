@@ -1,3 +1,4 @@
+/* oxlint-disable clanki/no-real-time-wait-in-tests, clanki/no-wall-clock-in-tests -- the runner polls a real database, and these tests check its delays and leases on that clock */
 import { setTimeout as sleep } from "node:timers/promises";
 import { inspect } from "node:util";
 

@@ -29,7 +29,7 @@ beforeAll(async () => {
     version: 1,
     apiKey: "test-key",
     backendUrl: process.env.CURSOR_BACKEND_URL ?? "",
-    createdAtMs: Date.now(),
+    createdAtMs: Date.UTC(2026, 0, 1),
   });
 });
 
@@ -314,6 +314,7 @@ describe("Grok sessions", () => {
     await expect(answer).rejects.toMatchObject({ name: "AiError", code: "failed" });
 
     // The SDK used to write a last file after its run.
+    // oxlint-disable-next-line clanki/no-real-time-wait-in-tests -- gives a write that should not come the time to show
     await setTimeout(300);
     expect(await readdir(join(directory, "grok", "steps"))).toStrictEqual([]);
   });
@@ -323,8 +324,9 @@ it("fails the Grok sign-in, not the server, when the page cannot be shown", asyn
   const { auth } = await import("./sdk.ts");
   const login = vi.spyOn(auth, "login").mockImplementation(async (options) => {
     options?.onLoginUrl?.("https://example.com/login");
-    await setTimeout(10_000, undefined, options?.signal ? { signal: options.signal } : {});
-    throw new Error("Not reached");
+    return new Promise<never>((_resolve, reject) => {
+      options?.signal?.addEventListener("abort", () => reject(new Error("Stopped")));
+    });
   });
 
   await expect(

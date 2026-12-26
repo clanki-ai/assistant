@@ -383,7 +383,7 @@ describe("chats", () => {
     });
     const { id } = await startChat();
     const response = await callApi(eventsRoute, "GET", { params: { chatId: id } });
-    // Long enough for the first event, which nobody reads either.
+    // oxlint-disable-next-line clanki/no-real-time-wait-in-tests -- long enough for the first event, which nobody reads either
     await sleep(50);
     pause.resolve();
     await vi.waitFor(async () => expect(lastAnswer(await loadChat(id))?.status).toBe("done"));
