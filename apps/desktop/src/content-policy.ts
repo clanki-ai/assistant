@@ -28,17 +28,13 @@ const CONTENT_SECURITY_POLICY = [
   "form-action 'self'",
 ].join("; ");
 
-function parseUrl(url: string): URL | null {
-  return URL.canParse(url) ? new URL(url) : null;
-}
-
 export function isAppUrl(url: string, appOrigin: string): boolean {
-  return parseUrl(url)?.origin === appOrigin && /^https?:/i.test(url);
+  return URL.parse(url)?.origin === appOrigin && /^https?:/i.test(url);
 }
 
 /** Whether the page may request `url`: only from the app itself, including over a WebSocket. */
 export function isAllowedRequest(url: string, appOrigin: string): boolean {
-  const parsed = parseUrl(url);
+  const parsed = URL.parse(url);
   return (
     parsed !== null &&
     (LOCAL_PROTOCOLS.has(parsed.protocol) || isAppUrl(url.replace(/^ws/i, "http"), appOrigin))
@@ -47,7 +43,7 @@ export function isAllowedRequest(url: string, appOrigin: string): boolean {
 
 /** The address to open in the user's browser, or null when the link must not leave the app. */
 export function toExternalUrl(url: string, appOrigin: string): string | null {
-  const parsed = parseUrl(url);
+  const parsed = URL.parse(url);
   return parsed && EXTERNAL_PROTOCOLS.has(parsed.protocol) && parsed.origin !== appOrigin
     ? parsed.href
     : null;
