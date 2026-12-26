@@ -16,7 +16,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # A pull request is checked out as its merge into main, whose first parent is main. The tests
+      # compare against that parent.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       # The pnpm version comes from `packageManager` in package.json. pnpm then downloads
       # the Node version from `devEngines` and runs every script with it.
@@ -30,9 +34,30 @@ jobs:
       - run: npm install --global @anthropic-ai/claude-code@2.1.358
         working-directory: ${{ runner.temp }}
 
-      - run: pnpm vp check
-      - run: pnpm knip
-      - run: pnpm test
+      # Tasks run with `vp run` replay their result when nothing they read has changed. The key is new
+      # for every run, so each one saves, and the newest cache is restored. Vite+ decides what hits.
+      - name: Restore the task cache
+        id: task-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-task-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: vite-task-${{ runner.os }}-${{ runner.arch }}-
+
+      - run: pnpm vp run check:code
+      - run: pnpm vp run check:deps
+      # Pull requests run only the tests that import a changed file, and main runs all of them.
+      - if: github.event_name == 'pull_request'
+        run: pnpm vp run check:tests --changed HEAD^1
+      - if: github.event_name != 'pull_request'
+        run: pnpm vp run check:tests
+
+      - name: Save the task cache
+        uses: actions/cache/save@v6
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.task-cache.outputs.cache-primary-key }}
+
       # In the Chrome that the runner has. The second one also builds.
       - run: pnpm smoke dev
       - run: pnpm smoke start
