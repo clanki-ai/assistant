@@ -1,18 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { QrCode } from "#/components/settings/QrCode.tsx";
-import { TailscaleSwitch } from "#/components/settings/TailscaleSwitch.tsx";
 import {
   createPairingLink,
   deletePairingLink,
-  devicesQueryOptions,
-  phoneAccessQueryOptions,
+  devicesQuery,
+  newDevicesQuery,
+  phoneAccessQuery,
   savePhoneAddress,
-  tailscaleQueryOptions,
-} from "#/lib/devices.ts";
+  tailscaleQuery,
+} from "@clanki/client/data/account";
+import { useMutation, useQuery } from "@clanki/client/react";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { QrCode } from "#/components/settings/QrCode.tsx";
+import { TailscaleSwitch } from "#/components/settings/TailscaleSwitch.tsx";
+import { client } from "#/lib/client.ts";
 import type { Device, PairingLink } from "@clanki/contracts/api/devices";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,11 +34,8 @@ export function PhoneAccess({
   devices: readonly Device[];
   isDesktop: boolean;
 }) {
-  const { data: access, error } = useQuery(phoneAccessQueryOptions);
-  const { data: tailscale, error: tailscaleError } = useQuery({
-    ...tailscaleQueryOptions,
-    enabled: isDesktop,
-  });
+  const { data: access, error } = useQuery(phoneAccessQuery());
+  const { data: tailscale, error: tailscaleError } = useQuery(isDesktop ? tailscaleQuery() : null);
   const address = tailscale?.address ?? access?.address ?? null;
   /** The devices there were when the dialog opened. Null while it is closed. */
   const [known, setKnown] = useState<Set<string> | null>(null);
@@ -48,7 +47,14 @@ export function PhoneAccess({
       <h3 id="phone-access" className="font-heading font-medium">
         Phone
       </h3>
-      <ErrorAlert title="Could not load the address for phones" error={error} />
+      <ErrorAlert
+        title={
+          access
+            ? "Could not refresh the address for phones"
+            : "Could not load the address for phones"
+        }
+        error={error}
+      />
       {access && isDesktop ? (
         <>
           {tailscale ? (
@@ -88,19 +94,15 @@ export function PhoneAccess({
 }
 
 function AddressForm({ address }: { address: string | null }) {
-  const queryClient = useQueryClient();
   const [text, setText] = useState(address ?? "");
-  const save = useMutation({
-    mutationFn: () => savePhoneAddress(text.trim() || null),
-    onSuccess: (access) => queryClient.setQueryData(phoneAccessQueryOptions.queryKey, access),
-  });
+  const save = useMutation(savePhoneAddress);
 
   return (
     <form
       className="space-y-1.5"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate();
+        save.run(text.trim() || null);
       }}
     >
       <label className="block space-y-1.5 text-sm">
@@ -175,7 +177,9 @@ function ManualSteps({ port }: { port: number }) {
 
 function Pairing({ address, known }: { address: string; known: Set<string> | null }) {
   const [attempt, setAttempt] = useState(1);
-  const { data: devices } = useQuery({ ...devicesQueryOptions, refetchInterval: 2_000 });
+  // This keeps the shared list up to date. Its own data can be older, from when this was open before.
+  const { error } = useQuery(newDevicesQuery());
+  const { data: devices } = useQuery(devicesQuery());
   const added = devices?.find(({ id, kind }) => kind !== "desktop" && known?.has(id) === false);
 
   if (added) {
@@ -197,6 +201,7 @@ function Pairing({ address, known }: { address: string; known: Set<string> | nul
           It opens {address}, works once, and gives access to all your data.
         </DialogDescription>
       </DialogHeader>
+      <ErrorAlert title="Could not check whether the phone is connected" error={error} />
       <PairingCode key={attempt} onRenew={() => setAttempt(attempt + 1)} />
     </>
   );
@@ -231,7 +236,7 @@ function PairingCode({ onRenew }: { onRenew: () => void }) {
   useEffect(() => {
     let hasLeft = false;
     let expiry: ReturnType<typeof setTimeout> | undefined;
-    const created = createPairingLink();
+    const created = client.run(createPairingLink);
     const show = async () => {
       try {
         const next = await created;
@@ -247,7 +252,8 @@ function PairingCode({ onRenew }: { onRenew: () => void }) {
     };
     void show();
     // When this fails, the link still ends by itself.
-    const remove = () => void created.then(({ id }) => deletePairingLink(id)).catch(() => {});
+    const remove = () =>
+      void created.then(({ id }) => client.run(deletePairingLink(id))).catch(() => {});
     // React does not clean up when the window reloads or closes. Electron ends the page before a
     // request from `pagehide` leaves when it closes the window, so that needs `beforeunload`.
     window.addEventListener("beforeunload", remove);

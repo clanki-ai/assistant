@@ -1,13 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 
+import { devicesQuery, removeDevice } from "@clanki/client/data/account";
+import { signOut } from "@clanki/client/data/session";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { PhoneAccess } from "#/components/settings/PhoneAccess.tsx";
-import { devicesQueryOptions, removeDevice } from "#/lib/devices.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { signOut } from "#/lib/session-client.ts";
 import type { Device } from "@clanki/contracts/api/devices";
 import {
   AlertDialog,
@@ -39,29 +39,29 @@ function getName({ kind, device }: Device): string {
 
 export function AccountSection() {
   const { session } = route.useRouteContext();
-  const { data: devices, error } = useQuery(devicesQueryOptions);
-  const leave = useMutation({
-    mutationFn: signOut,
-    // Also forgets the data that was loaded.
-    onSuccess: () => window.location.assign("/connect"),
-  });
+  const { data: devices, error } = useQuery(devicesQuery());
+  // Ends the session, and `SessionGuard` then leaves the app.
+  const leave = useMutation(signOut);
 
   return (
     <div className="space-y-6">
-      <ErrorAlert title="Could not load the devices" error={error} />
       <ErrorAlert title="Could not sign out" error={leave.error} />
       {devices ? <PhoneAccess devices={devices} isDesktop={session.kind === "desktop"} /> : null}
       <section className="space-y-3" aria-labelledby="devices">
         <h3 id="devices" className="font-heading font-medium">
           Devices with access
         </h3>
+        <ErrorAlert
+          title={devices ? "Could not refresh the devices" : "Could not load the devices"}
+          error={error}
+        />
         <ItemGroup>
           {devices?.map((device) => (
             <DeviceItem
               key={device.id}
               device={device}
               isLeaving={leave.isPending}
-              onSignOut={() => leave.mutate({})}
+              onSignOut={() => leave.run({})}
             />
           ))}
         </ItemGroup>
@@ -71,7 +71,7 @@ export function AccountSection() {
           variant="outline"
           size="sm"
           disabled={leave.isPending}
-          onClick={() => leave.mutate({ everywhere: true })}
+          onClick={() => leave.run({ everywhere: true })}
         >
           <LogOut aria-hidden />
           Sign out everywhere
@@ -94,12 +94,8 @@ function DeviceItem({
   isLeaving: boolean;
   onSignOut: () => void;
 }) {
-  const queryClient = useQueryClient();
   const [isConfirming, setIsConfirming] = useState(false);
-  const remove = useMutation({
-    mutationFn: () => removeDevice(device.id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: devicesQueryOptions.queryKey }),
-  });
+  const remove = useMutation(removeDevice);
   const name = getName(device);
 
   return (
@@ -148,7 +144,7 @@ function DeviceItem({
             <AlertDialogAction
               onClick={() => {
                 setIsConfirming(false);
-                remove.mutate();
+                remove.run(device.id);
               }}
             >
               Remove

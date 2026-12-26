@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import { checkTailscale, switchTailscale, tailscaleQuery } from "@clanki/client/data/account";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { phoneAccessQueryOptions, switchTailscale, tailscaleQueryOptions } from "#/lib/devices.ts";
 import type { TailscaleProblem } from "@clanki/contracts/api/tailscale";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,15 +45,11 @@ const ADVICE: Record<TailscaleProblem, Advice> = {
 /** Has the desktop app lead the Tailscale address of this computer to Clanki. */
 export function TailscaleSwitch() {
   const id = useId();
-  const queryClient = useQueryClient();
-  const { data: state, error, isFetching, refetch } = useQuery(tailscaleQueryOptions);
-  const flip = useMutation({
-    mutationFn: switchTailscale,
-    onSuccess: async (next) => {
-      queryClient.setQueryData(tailscaleQueryOptions.queryKey, next);
-      await queryClient.invalidateQueries({ queryKey: phoneAccessQueryOptions.queryKey });
-    },
-  });
+  const { data: state, error, isLoading } = useQuery(tailscaleQuery());
+  const check = useMutation(checkTailscale);
+  const flip = useMutation(switchTailscale);
+  /** What the user asked for last. Tailscale can take long, and nothing else changes until then. */
+  const [wanted, setWanted] = useState(false);
   const advice = state?.problem && !flip.isPending && !flip.error ? ADVICE[state.problem] : null;
 
   return (
@@ -71,9 +67,12 @@ export function TailscaleSwitch() {
         <Switch
           id={id}
           className="mt-0.5"
-          checked={flip.isPending ? flip.variables : (state?.isOn ?? false)}
+          checked={flip.isPending ? wanted : (state?.isOn ?? false)}
           disabled={!state || flip.isPending}
-          onCheckedChange={(isOn) => flip.mutate(isOn)}
+          onCheckedChange={(isOn) => {
+            setWanted(isOn);
+            flip.run(isOn);
+          }}
         />
       </label>
       {flip.isPending ? (
@@ -98,12 +97,7 @@ export function TailscaleSwitch() {
               </a>
             ) : null}
             {state?.isOn || state?.problem === "left-behind" ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={isFetching}
-                onClick={() => void refetch()}
-              >
+              <Button variant="outline" size="sm" disabled={isLoading} onClick={() => check.run()}>
                 Check again
               </Button>
             ) : null}
