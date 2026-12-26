@@ -5,13 +5,6 @@ import { imapMailboxes, imapMessages, integrations } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
-import {
-  integrationStatusSchema,
-  integrationTypeSchema,
-  type IntegrationRecord,
-} from "@clanki/contracts/integrations/types";
-import { parseUnknown } from "@clanki/contracts/parse";
-
 class IntegrationNotFound extends AppError {
   readonly _tag = "IntegrationNotFound";
 
@@ -20,8 +13,8 @@ class IntegrationNotFound extends AppError {
   }
 }
 
-const findIntegrations = Effect.fnUntraced(function* (where: SQL | undefined) {
-  const rows = yield* query((db) =>
+const findIntegrations = (where: SQL | undefined) =>
+  query((db) =>
     db
       .select({
         id: integrations.id,
@@ -44,12 +37,6 @@ const findIntegrations = Effect.fnUntraced(function* (where: SQL | undefined) {
       .where(where)
       .orderBy(asc(integrations.createdAt)),
   );
-  return rows.map((row): IntegrationRecord => ({
-    ...row,
-    type: parseUnknown(integrationTypeSchema, row.type, "Invalid integration type"),
-    status: parseUnknown(integrationStatusSchema, row.status, "Invalid integration status"),
-  }));
-});
 
 export const listIntegrations = (userId: string) =>
   findIntegrations(eq(integrations.userId, userId));

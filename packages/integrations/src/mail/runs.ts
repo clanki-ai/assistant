@@ -2,10 +2,9 @@ import { and, eq } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
+import type { SyncStats } from "@clanki/contracts/integrations/types";
 import { integrationSyncRuns } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
-
-import { emptyStats } from "../sync-runs.ts";
 
 /**
  * Records one sync in the history of the integration. Most checks find nothing, so it is only
@@ -16,7 +15,14 @@ export const createSyncRun = Effect.fnUntraced(function* (
   cursorBefore: string | null,
 ) {
   const startedAt = new Date(yield* Clock.currentTimeMillis);
-  const stats = emptyStats();
+  const stats: SyncStats = {
+    fetched: 0,
+    inserted: 0,
+    updated: 0,
+    deleted: 0,
+    skipped: 0,
+    errors: 0,
+  };
   let id: number | undefined;
 
   /** Uninterruptible, because `finish` has to know about a run that is written. */

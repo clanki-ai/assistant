@@ -4,7 +4,7 @@ import { AppError } from "@clanki/contracts/errors";
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 /** What the user made does not fit what the integration needs. */
-export class SchemaConflict extends AppError {
+class SchemaConflict extends AppError {
   readonly _tag = "SchemaConflict";
 
   constructor(message: string) {

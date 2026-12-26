@@ -6,19 +6,7 @@ import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 
-import {
-  integrationSyncRunRecordSchema,
-  type SyncStats,
-} from "@clanki/contracts/integrations/types";
-
-export const emptyStats = (): SyncStats => ({
-  fetched: 0,
-  inserted: 0,
-  updated: 0,
-  deleted: 0,
-  skipped: 0,
-  errors: 0,
-});
+import { integrationSyncRunRecordSchema } from "@clanki/contracts/integrations/types";
 
 class SyncRunNotFound extends AppError {
   readonly _tag = "SyncRunNotFound";
