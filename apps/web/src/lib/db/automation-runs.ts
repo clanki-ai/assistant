@@ -1,9 +1,10 @@
 import { createCollection } from "@tanstack/db";
 import { queryCollectionOptions } from "@tanstack/query-db-collection";
 
-import { automationRunRecordSchema, automationRunsQueryOptions } from "#/lib/automations/api.ts";
+import { automationRunsQueryOptions } from "#/lib/automations/api.ts";
 import { ignoreApiError } from "#/lib/api/client.ts";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
+import { automationRunRecordSchema } from "@clanki/contracts/automations/types";
 
 const automationRunsCollections = new Map<
   number,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { jsonRecordSchema } from "../zod/json.ts";
 import {
   identifierSchema,
+  ontologyEventSchema,
   ontologyEventTypeSchema,
   rowValueSchema,
   type OntologyEvent,
@@ -188,19 +189,21 @@ export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
 export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
 export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
 
-export type AutomationRunRecord = {
-  id: number;
-  automationId: number;
-  eventId: string;
-  workflowInstanceId: string | null;
-  status: AutomationRunStatus;
-  definitionSnapshot: AutomationDefinition;
-  triggerSnapshot: OntologyEvent;
-  stepResults: Record<string, unknown> | null;
-  error: string | null;
-  startedAt: Date | null;
-  finishedAt: Date | null;
-};
+export const automationRunRecordSchema = z.object({
+  id: z.number(),
+  automationId: z.number(),
+  eventId: z.string(),
+  workflowInstanceId: z.string().nullable(),
+  status: automationRunStatusSchema,
+  definitionSnapshot: automationDefinitionSchema,
+  triggerSnapshot: ontologyEventSchema,
+  stepResults: jsonRecordSchema.nullable(),
+  error: z.string().nullable(),
+  startedAt: z.coerce.date().nullable(),
+  finishedAt: z.coerce.date().nullable(),
+});
+
+export type AutomationRunRecord = z.infer<typeof automationRunRecordSchema>;
 
 export type RunContext = {
   trigger: OntologyEvent;
