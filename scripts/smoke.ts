@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -21,7 +22,6 @@ type Mode = (typeof MODES)[number];
 const STARTUP_TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 20_000;
 const STOP_TIMEOUT_MS = 8_000;
-const ACCOUNT = { email: "agent@local.test", password: "agent-password" };
 
 const repository = dirname(import.meta.dirname);
 const home = mkdtempSync(join(tmpdir(), "clanki-smoke-"));
@@ -38,13 +38,13 @@ for (const name of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   process.on(name, () => process.exit(1));
 }
 
-/** Signals a command and everything it started. portless puts the server in a group of its own. */
-function signal(child: ChildProcess, name: NodeJS.Signals) {
+/** A command and everything it started, the last one last. portless puts the server in a group of its own. */
+function getProcessTree(child: ChildProcess): number[] {
   const processes = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" })
     .trim()
     .split("\n")
     .map((line) => line.trim().split(/\s+/).map(Number));
-  const tree = new Set([child.pid]);
+  const tree = new Set(child.pid === undefined ? [] : [child.pid]);
   for (const parent of tree) {
     for (const [pid, ppid] of processes) {
       if (ppid === parent) {
@@ -52,9 +52,13 @@ function signal(child: ChildProcess, name: NodeJS.Signals) {
       }
     }
   }
-  for (const pid of tree) {
+  return [...tree];
+}
+
+function signal(child: ChildProcess, name: NodeJS.Signals) {
+  for (const pid of getProcessTree(child)) {
     try {
-      process.kill(pid ?? Number.NaN, name);
+      process.kill(pid, name);
     } catch {
       // It has ended already.
     }
@@ -99,6 +103,50 @@ async function stop(child: ChildProcess) {
   assert.ok(!running.has(child), "the server did not stop when asked");
 }
 
+/**
+ * Stops the server while it still has a request. Until its process has ended it must keep its port,
+ * which another program could take to receive what is meant for the server.
+ */
+async function checkPortWhileStopping(child: ChildProcess, origin: string) {
+  const pid = getProcessTree(child).at(-1);
+  assert.ok(pid);
+  const { hostname, port } = new URL(origin);
+  const unfinished = connect(Number(port), hostname).on("error", () => undefined);
+  unfinished.write(
+    `POST /api/session HTTP/1.1\r\nHost: ${hostname}:${port}\r\nContent-Type: application/json\r\nContent-Length: 9\r\n\r\n{`,
+  );
+  await sleep(200);
+
+  const closed = once(child, "close");
+  process.kill(pid, "SIGTERM");
+  const answers: Array<number | "none"> = [];
+  while (isAlive(pid)) {
+    const answer = await fetch(`${origin}/connect`).then(
+      ({ status }) => status,
+      () => "none" as const,
+    );
+    // It can end during a request.
+    if (isAlive(pid)) {
+      answers.push(answer);
+    }
+    assert.ok(answers.length < STOP_TIMEOUT_MS / 10, "the server did not stop when asked");
+    await sleep(10);
+  }
+  unfinished.destroy();
+  await closed;
+  assert.ok(answers.length > 10, "the server waits for the request");
+  // The signal takes a moment to arrive, and the end of the process a moment to show.
+  assert.deepEqual([...new Set(answers.slice(3, -2))], [503]);
+}
+
+function isAlive(pid: number): boolean {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}
+
 async function listen(server: Server): Promise<number> {
   await once(server.listen(0, "127.0.0.1"), "listening");
   const address = server.address();
@@ -126,21 +174,32 @@ async function step(name: string, action: () => Promise<unknown>) {
   }
 }
 
-async function submitAccountForm(page: Page, name: string) {
-  // Enabled once the page's scripts run. Before that, Vite may still reload the page and empty it.
-  const button = page.getByRole("button", { name, disabled: false });
-  await button.waitFor();
-  await page.getByLabel("Email").fill(ACCOUNT.email);
-  await page.getByLabel("Password").fill(ACCOUNT.password);
-  await button.click();
-  await page.waitForURL((url) => url.pathname === "/entities");
+/** Runs the command that a user runs to get in, next to the server. */
+async function createLink(mode: Mode): Promise<string> {
+  const command = run(["clanki", "link"], { DATA_DIR: join(home, mode) });
+  await once(command.child, "close");
+  const link = /http\S+\/connect#\S+/.exec(command.output)?.[0];
+  assert.ok(link, command.output);
+  return link;
 }
 
-async function useApp(page: Page, origin: string, mode: Mode, problems: string[]) {
+async function useApp(
+  page: Page,
+  origin: string,
+  mode: Mode,
+  problems: string[],
+  makeLink: () => Promise<string>,
+) {
+  /** While requests of the page have to fail. */
+  let allows401 = false;
   page.on("pageerror", (error) => problems.push(String(error)));
   page.on("console", (message) => {
-    if (message.type() === "error") {
-      problems.push(`${message.text()} (${message.location().url})`);
+    // Chrome reports every refused request, also the one that asks whether there is a session.
+    const { url } = message.location();
+    const isSignedOut =
+      (url === `${origin}/api/session` || allows401) && message.text().includes("401");
+    if (message.type() === "error" && !isSignedOut) {
+      problems.push(`${message.text()} (${url})`);
     }
   });
 
@@ -151,13 +210,31 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
     assert.ok(response.ok(), `POST ${path}: ${response.status()} ${await response.text()}`);
   };
 
-  await step("signed out, /entities redirects to the login page", async () => {
-    await page.goto("/entities");
-    await page.waitForURL(`${origin}/login?redirect=%2Fentities`);
-  });
+  const link = await makeLink();
+  await step(
+    "without a session, /entities redirects to the page that explains how to connect",
+    async () => {
+      await page.goto("/entities");
+      await page.waitForURL(`${origin}/connect`);
+    },
+  );
 
-  await step("the form creates the account", async () => {
-    await submitAccountForm(page, "Create account");
+  await step("a one-time link opens the app, and not a program on [::1]", async () => {
+    const received: string[] = [];
+    const other = createServer((request, response) => {
+      received.push(String(request.url));
+      response.end();
+    });
+    // Not every machine has this address.
+    other.on("error", () => undefined).listen(Number(new URL(origin).port), "::1");
+    try {
+      await page.goto(link);
+      await page.waitForURL(`${origin}/`);
+      assert.deepEqual(received, []);
+    } finally {
+      other.closeAllConnections();
+      other.close();
+    }
   });
 
   await step("the settings change the theme", async () => {
@@ -174,22 +251,59 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
   await step("signing out closes the API", async () => {
     assert.equal((await api.get("/api/entities")).status(), 200);
     await page.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("button", { name: "Sign out" }).click();
-    await page.waitForURL((url) => url.pathname === "/login");
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.waitForURL(`${origin}/connect`);
     assert.equal((await api.get("/api/entities")).status(), 401);
   });
 
-  await step("the form signs in again", async () => {
-    await page.goto("/login?redirect=%2Fentities");
-    await submitAccountForm(page, "Sign in");
+  await step("a used link is refused, and a new one works", async () => {
+    const token = new URL(link).hash.slice(1);
+    assert.equal((await api.post("/api/session", { data: { link: token } })).status(), 401);
+    await page.goto(await makeLink());
+    await page.waitForURL(`${origin}/`);
   });
 
-  await step("signed in, the login page redirects into the app", async () => {
-    await page.goto("/login?redirect=%2Fentities%3Fsettings%3Dintegrations");
-    await page.waitForURL(`${origin}/entities?settings=integrations`);
+  await step("a session that ends elsewhere closes the page, and a new link opens it", async () => {
+    allows401 = true;
+    await api.delete("/api/session", { headers: { origin } });
+    // What the browser reports when its user comes back to the tab.
+    await page.evaluate(
+      "void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))",
+    );
+    await page.waitForURL(`${origin}/connect`);
+    await page.getByText("pnpm clanki link").waitFor();
+    allows401 = false;
+    await page.goto(await makeLink());
+    await page.getByRole("link", { name: "Settings" }).waitFor();
+    await sleep(500);
+    assert.equal(page.url(), `${origin}/`);
+  });
+
+  await step("a junk link in a connected browser changes nothing, and says so", async () => {
+    allows401 = true;
+    await page.goto("/connect#junk");
+    await page.getByText("This browser already has access").waitFor();
+    allows401 = false;
+    await page.getByRole("button", { name: "Open Clanki" }).click();
+    await page.waitForURL(`${origin}/`);
+  });
+
+  await step("signing out everywhere ends every session", async () => {
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Sign out everywhere" }).click();
+    await page.waitForURL(`${origin}/connect`);
+    assert.equal((await api.get("/api/entities")).status(), 401);
+    await page.goto(await makeLink());
+    await page.waitForURL(`${origin}/`);
+  });
+
+  await step("with a session, the connect page redirects into the app", async () => {
+    await page.goto("/connect");
+    await page.waitForURL(`${origin}/`);
   });
 
   await step("the settings say that there are no integrations", async () => {
+    await page.goto("/entities?settings=integrations");
     await page.getByText("There are no integrations to connect yet.").waitFor();
   });
 
@@ -275,6 +389,7 @@ async function useApp(page: Page, origin: string, mode: Mode, problems: string[]
         const policy = headers?.["content-security-policy"] ?? "";
         assert.match(policy, /script-src 'self' 'nonce-[^']+';/);
         assert.match(policy, /img-src 'self' data: blob:;/);
+        assert.match(policy, /frame-ancestors 'none'/);
       }
     });
   }
@@ -296,7 +411,7 @@ async function smoke(mode: Mode) {
   }
 
   const port = await findFreePort();
-  const origin = `http://localhost:${port}`;
+  const origin = `http://127.0.0.1:${port}`;
   // Vite allows one development server per checkout. This one runs next to a developer's own.
   const server = run(mode === "dev" ? ["dev", "--bypass-lock"] : ["start"], {
     PORT: String(port),
@@ -308,7 +423,7 @@ async function smoke(mode: Mode) {
     await step("the server starts with an empty data folder", async () => {
       const deadline = Date.now() + STARTUP_TIMEOUT_MS;
       while (
-        !(await fetch(`${origin}/login`).then(
+        !(await fetch(`${origin}/connect`).then(
           (r) => r.ok,
           () => false,
         ))
@@ -320,8 +435,12 @@ async function smoke(mode: Mode) {
     });
     const page = await browser.newPage({ baseURL: origin });
     page.setDefaultTimeout(STEP_TIMEOUT_MS);
-    await useApp(page, origin, mode, problems);
-    await step("the server stops when asked", () => stop(server.child));
+    await useApp(page, origin, mode, problems, () => createLink(mode));
+    await (mode === "dev"
+      ? step("the server stops when asked", () => stop(server.child))
+      : step("the server keeps its port until it has stopped", () =>
+          checkPortWhileStopping(server.child, origin),
+        ));
   } catch (error) {
     console.error(`\nServer output:\n${server.output}`);
     console.error(`Browser errors:\n${problems.join("\n")}\n`);

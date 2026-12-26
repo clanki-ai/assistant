@@ -71,11 +71,41 @@ export async function connectDatabase(file: string) {
   }
 }
 
+/** In `PRAGMA user_version`, once the database holds nothing of the removed accounts. */
+const ERASED_VERSION = 1;
+
+/**
+ * Deleted data stays readable in the file, such as the passwords and sessions of the accounts that
+ * the migrations removed. So this writes the database anew, once. It needs as much free space as the
+ * database takes. The version is set last, so after a crash or a failure the next start tries again.
+ */
+async function eraseRemovedAccounts(client: Client): Promise<void> {
+  const version = (await client.execute("PRAGMA user_version")).rows[0]?.user_version;
+  if (Number(version) >= ERASED_VERSION) {
+    return;
+  }
+  try {
+    await client.execute("VACUUM");
+    // Moves it from the write-ahead log into the database, and empties the log.
+    const [result] = (await client.execute("PRAGMA wal_checkpoint(TRUNCATE)")).rows;
+    if (result.busy !== 0) {
+      throw new Error("Another program has the database open.");
+    }
+    await client.execute(`PRAGMA user_version = ${ERASED_VERSION}`);
+  } catch (error) {
+    console.warn(
+      "Could not erase what is left of the removed accounts from the database. The next start tries again.",
+      error,
+    );
+  }
+}
+
 /** Opens the SQLite file and applies pending migrations. libSQL enforces foreign keys by default. */
 export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptions) {
   const db = await connectDatabase(file);
   try {
     await migrate(db, { migrationsFolder });
+    await eraseRemovedAccounts(db.$client);
     return db;
   } catch (error) {
     db.$client.close();

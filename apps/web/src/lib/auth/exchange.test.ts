@@ -13,7 +13,7 @@ const LOCAL = "http://127.0.0.1:3000";
 const PUBLIC = "https://clanki.example";
 const TUNNEL = "https://tunnel.example";
 const SECRET = "the-local-secret";
-const auth = { baseUrl: PUBLIC, trustedOrigins: [PUBLIC, LOCAL, TUNNEL], secret: undefined };
+const auth = { baseUrl: PUBLIC, trustedOrigins: [PUBLIC, LOCAL, TUNNEL] };
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let limiter: ReturnType<typeof createFailureLimiter>;

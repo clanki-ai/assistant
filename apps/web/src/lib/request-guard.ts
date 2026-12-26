@@ -3,7 +3,7 @@ import { isApiPath } from "#/lib/auth-policy.ts";
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Carries the socket address to Better Auth's rate limiter. Always set or removed by the server. */
+/** Carries the socket address to the rate limiter of `/api/session`. Always set or removed by the server. */
 export const CLIENT_IP_HEADER = "x-clanki-client-ip";
 
 /**

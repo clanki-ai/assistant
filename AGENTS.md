@@ -31,19 +31,25 @@ Extend `scripts/smoke.ts` when a change adds something that every user depends o
 
 ## Run and verify your change
 
-Start a server with an empty database on a free port, create the only account in a headless browser,
-which also signs in, and look at a page:
+Start a server with an empty database on a free port, let a headless browser in with a one-time link,
+and look at a page:
 
 ```bash
 export CLANKI_HOME=$(mktemp -d) PORT=4310; url=http://127.0.0.1:$PORT
 PORTLESS=0 pnpm dev & pid=$!
-curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused "$url/login"
+curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused "$url/connect"
 ab() { pnpm --silent dlx agent-browser --session "clanki-$PORT" "$@"; }
-ab open "$url/login"
-ab eval "fetch('/api/auth/sign-up/email', { method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ name: 'Agent', email: 'agent@local.test', password: 'agent-password' }) }).then((r) => r.status)"
+ab open "$(pnpm --silent clanki link)"
 ab open "$url/entities" && ab snapshot -i && ab errors && ab screenshot "$CLANKI_HOME/page.png"
 ab close; kill $pid
+```
+
+For requests without a browser, trade the local secret of your own `CLANKI_HOME` for a session:
+
+```bash
+jq -Rc '{secret: .}' "$CLANKI_HOME/data/local-secret" | curl -sc "$CLANKI_HOME/cookies" \
+  -H 'content-type: application/json' -d @- "$url/api/session"
+curl -sb "$CLANKI_HOME/cookies" "$url/api/entities"
 ```
 
 For the desktop app, run its own check, or start it hidden and connect to it once it is up:

@@ -85,6 +85,13 @@
       "when": 1798221714148,
       "tag": "0011_local_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798222630483,
+      "tag": "0012_drop_better_auth",
+      "breakpoints": true
     }
   ]
 }

@@ -54,7 +54,7 @@ describe("the claude program", () => {
   });
 
   it("gets only the listed variables from our environment, which holds the app's secrets", async () => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "app-secret");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "app-secret");
     vi.stubEnv("SOMETHING_NEW", "not-listed");
     vi.stubEnv("HTTPS_PROXY", "http://proxy.example");
     const provider = await createProvider(`env > environment\necho '{"loggedIn":false}'\nexit 1`);

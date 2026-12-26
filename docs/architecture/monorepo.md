@@ -59,14 +59,14 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 Paths are inside `apps/web/src`.
 
-| Code                                                                                                                                                                                    | Goes to        |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `auth-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval`   | stays in `web` |
-| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, `lib/auth-config.ts`, and the `types.ts` files of ontology, automations and chats | `contracts`    |
-| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                   | `db`           |
-| `lib/ontology`                                                                                                                                                                          | `ontology`     |
-| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                      | `engine`       |
-| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/runtime.ts`, `../bin`                                                        | `server`       |
+| Code                                                                                                                                                                                     | Goes to        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `session-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval` | stays in `web` |
+| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, and the `types.ts` files of ontology, automations and chats                        | `contracts`    |
+| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                    | `db`           |
+| `lib/ontology`                                                                                                                                                                           | `ontology`     |
+| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                       | `engine`       |
+| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/runtime.ts`, `../bin`                                                         | `server`       |
 
 ## How today's code keeps to these rules
 
@@ -74,7 +74,7 @@ The lint rule in `scripts/package-boundaries.ts` knows which package each file w
 
 `client.tsx`, `start.ts`, `lib/auth-middleware.ts` and `lib/script-nonce.ts` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Step 7 removes them.
 
-Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the login page. That protects nothing: the server checks the session of every API request.
+Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 
 - **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
 - **Core type names** are in `ontology/types.ts`.
@@ -93,7 +93,7 @@ Automations do not react to rows that an automation wrote.
 One pull request or more per step, and the app works after each. Every step must pass `pnpm check` and the [smoke test](#smoke-test).
 
 1. ~~**Make imports follow the rules, in place.**~~ Done.
-2. ~~**Replace the server functions** with API endpoints and the auth client.~~ Done.
+2. ~~**Replace the server functions** with API endpoints and a session endpoint.~~ Done.
 3. **Extract `contracts`.** Also verify: no server code ends up in the browser build.
 4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.
 5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again.
@@ -115,7 +115,7 @@ Later and separately: offline caching and mobile.
 - **Provider sessions are our own small interface:** start, send, stream events, approve or deny a tool, stop. There is one adapter per vendor, on the SDK's own approval callbacks.
 - **Clanki's home is `~/.clanki`,** or `CLANKI_HOME`:
   - `providers/<vendor>/`: AI sign-ins, shared by all checkouts and installed apps
-  - `data/`: the database, `clanki.db`, and auth secret of the web server, desktop and `npx clanki`. A database with its old name, `ontology.db`, is renamed at the start
+  - `data/`: the database, `clanki.db`, and local secret of the web server, desktop and `npx clanki`. A database with its old name, `ontology.db`, is renamed at the start
   - `logs/`
 - **Every checkout uses `~/.clanki`** too. Git worktrees, where agents work, get their own `CLANKI_HOME` in `.env` from `scripts/setup-worktree.ts`; the app does not know about worktrees.
 - **One server per data folder.** A lock enforces it, so `npx clanki` and desktop cannot run at the same time on the same data.
@@ -129,7 +129,7 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 - Never delete `pnpm-lock.yaml` to solve a conflict: a fresh resolve breaks the build, because newer TanStack DB packages do not match each other. Take the version from `main` and run `pnpm install`.
 - `npm` and `npx` refuse to run inside the repository on another Node version. Use `pnpm dlx`.
 - pnpm settings live in `pnpm-workspace.yaml`. A package with an install script needs a line under `allowBuilds`.
-- `pnpm install` reports unmet peers for `@tanstack/ai-react` and `better-auth`. Neither causes a known problem.
+- `pnpm install` reports unmet peers for `@tanstack/ai-react`, which cause no known problem.
 
 ### Vite+
 

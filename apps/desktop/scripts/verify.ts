@@ -3,16 +3,16 @@ import { execFileSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer as createHttpServer } from "node:http";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Page } from "playwright-core";
+import type { ElectronApplication, Page } from "playwright-core";
 
 import {
-  createAccount,
   launchAgain,
   launchDesktop,
   launchThroughScript,
@@ -21,8 +21,8 @@ import {
 } from "./harness.ts";
 
 /**
- * Proves that the built desktop app works, from an empty data directory: create the account, add an
- * entity and a row, see them in the window. Also checks what the window must refuse, and that the
+ * Proves that the built desktop app works, from an empty data directory: get in without being
+ * asked for anything, add an entity and a row, see them in the window. Also checks what the window must refuse, and that the
  * app takes its server along when it quits. With `--visible`, the window appears on the screen.
  */
 const visible = process.argv.includes("--visible");
@@ -54,10 +54,9 @@ app.on("console", (message) => messages.push(message.text()));
 try {
   const origin = new URL(page.url()).origin;
   console.info(`Started at ${origin} (stored in ${home})`);
-  await page.getByRole("button", { name: "Create account" }).waitFor();
+  await page.getByRole("link", { name: "Settings" }).waitFor();
   const screenshots = [await screenshot("1-empty")];
 
-  await createAccount(page);
   await post(page, "/api/entities", {
     name: "parcel",
     columns: [
@@ -75,7 +74,8 @@ try {
   screenshots.push(await screenshot("2-row"));
 
   await checkName();
-  await checkErrorPage(origin);
+  await checkErrorPage();
+  await checkRenewal(origin);
   await checkLinks();
   await checkWebRtc();
   await checkNameLookups();
@@ -89,6 +89,8 @@ try {
 
   await app.close();
   await assert.rejects(fetch(origin), "the server stops with the app");
+  await checkDeadServer();
+  await checkQuit();
   console.info(["Everything works. Screenshots:", ...screenshots].join("\n"));
 } catch (error) {
   await screenshot("failed").catch(() => undefined);
@@ -96,6 +98,93 @@ try {
   console.error(messages.join("\n"));
   console.error(`Failed. See ${home} for logs and screenshots.`);
   throw error;
+}
+
+/** Kills the server. The window must send nothing to a program that takes its port, and the app ends. */
+async function checkDeadServer(): Promise<void> {
+  const received = await takePort(1, (_app, server) => {
+    process.kill(server, "SIGKILL");
+    return Promise.resolve();
+  });
+  assert.ok(
+    received.every((request) => !request.startsWith("POST")),
+    "the secret stays here",
+  );
+}
+
+/** Quits the app while its server still has a request. The port is the server's until it has ended. */
+async function checkQuit(): Promise<void> {
+  const received = await takePort(0, async (quitting, _server, port) => {
+    connect(port, "127.0.0.1")
+      .on("error", () => undefined)
+      .write(
+        `POST /api/session HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Type: application/json\r\nContent-Length: 9\r\n\r\n{`,
+      );
+    await sleep(200);
+    // Asked in the app itself, because Playwright loses the connection when the app starts to quit.
+    await quitting.evaluate(({ app: electron, session }, url) => {
+      electron.once("will-quit", () => {
+        setTimeout(() => {
+          session.defaultSession.fetch(url).then(
+            () => console.info("The window reached the server"),
+            () => console.info("The window is cut off"),
+          );
+        }, 300);
+      });
+    }, `http://127.0.0.1:${port}/connect`);
+    const quittingProcess = quitting.process();
+    let output = "";
+    quittingProcess.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    quittingProcess.kill("SIGTERM");
+    await waitFor(() => output.includes("The window "), "the app says what the window reached");
+    assert.match(output, /The window is cut off/);
+  });
+  assert.deepEqual(received, [], "nothing reaches another program");
+}
+
+/** Ends the app, and takes the port of its server as soon as possible. Returns what arrives there. */
+async function takePort(
+  exitCode: number,
+  end: (ending: ElectronApplication, server: number, port: number) => Promise<void>,
+): Promise<string[]> {
+  const desktop = await launchDesktop({ visible: false });
+  const port = Number(new URL(desktop.page.url()).port);
+  // Playwright does not give it any more once the app has ended.
+  const appProcess = desktop.app.process();
+  const received: string[] = [];
+  const impostor = createHttpServer((request, response) => {
+    received.push(`${request.method} ${request.url}`);
+    response.writeHead(401).end();
+  });
+  impostor.on("error", () => setTimeout(() => impostor.listen(port, "127.0.0.1"), 1));
+  try {
+    await desktop.page.evaluate(() => {
+      setInterval(() => void fetch("/api/session").catch(() => undefined), 5);
+    });
+    const ended = once(appProcess, "exit");
+    const processes = execFileSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8" });
+    const server = Number(
+      processes
+        .split("\n")
+        .map((line) => /^\s*(\d+)\s+(\d+)\s.*server-host/.exec(line))
+        .find((match) => Number(match?.[2]) === appProcess.pid)?.[1],
+    );
+    assert.ok(server, "the app has a server");
+    // Not `once`, which would fail at the first error.
+    const listening = new Promise<void>((resolve) => impostor.once("listening", resolve));
+    impostor.listen(port, "127.0.0.1");
+    await end(desktop.app, server, port);
+    await listening;
+    // A process that is ending may still show for a moment.
+    await sleep(300);
+    assert.throws(() => process.kill(server, 0), "the server keeps its port until it has ended");
+    await ended;
+    assert.equal(appProcess.exitCode, exitCode, "the app ends with its server");
+    return received;
+  } finally {
+    impostor.close();
+    await desktop.app.close().catch(() => undefined);
+  }
 }
 
 /** One entry per window. */
@@ -206,15 +295,13 @@ async function checkName(): Promise<void> {
 }
 
 /** Breaks the server for a moment. The page must say so in words, and recover. */
-async function checkErrorPage(origin: string): Promise<void> {
+async function checkErrorPage(): Promise<void> {
   const back = page.url();
   const logFile = join(home, "logs/desktop-server.log");
   const database = new DatabaseSync(join(home, "data/clanki.db"));
-  const cookies = await page.context().cookies();
-  await page.context().clearCookies();
-  database.exec("PRAGMA legacy_alter_table = ON; ALTER TABLE user RENAME TO user_away");
+  database.exec("PRAGMA legacy_alter_table = ON; ALTER TABLE sessions RENAME TO sessions_away");
   try {
-    const response = await page.goto(`${origin}/login`);
+    const response = await page.goto(back);
     assert.match(response?.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-/);
     await page.getByRole("heading", { name: "Clanki could not show this page" }).waitFor();
     const text = await page.locator("body").innerText();
@@ -222,12 +309,24 @@ async function checkErrorPage(origin: string): Promise<void> {
     assert.match(readFileSync(logFile, "utf8"), /no such table/, "the log has the reason");
     await screenshot("3-error");
   } finally {
-    database.exec("ALTER TABLE user_away RENAME TO user");
+    database.exec("ALTER TABLE sessions_away RENAME TO sessions");
     database.close();
   }
   await page.getByRole("button", { name: "Try again" }).click();
-  await page.getByLabel("Password").waitFor();
-  await page.context().addCookies(cookies);
+  await page.getByRole("cell", { name: "Out for delivery" }).waitFor();
+}
+
+/** The page cannot read the session, and the app opens another when the server ends it. */
+async function checkRenewal(origin: string): Promise<void> {
+  assert.equal(await page.evaluate(() => document.cookie), "", "scripts cannot read the session");
+  const secret = readFileSync(join(home, "data/local-secret"), "utf8").trim();
+  assert.ok(!readFileSync(join(home, "logs/desktop-server.log"), "utf8").includes(secret));
+
+  const back = page.url();
+  await page.evaluate(() => fetch("/api/session", { method: "DELETE" }));
+  await page.evaluate(() => fetch("/api/entities"));
+  await page.waitForURL(`${origin}/`);
+  await page.getByRole("link", { name: "Settings" }).waitFor();
   await page.goto(back);
   await page.getByRole("cell", { name: "Out for delivery" }).waitFor();
 }
