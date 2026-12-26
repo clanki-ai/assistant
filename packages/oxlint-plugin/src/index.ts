@@ -7,6 +7,7 @@ import { noHooklessUseFunction } from "./rules/no-hookless-use-function.ts";
 import { noManualMemo } from "./rules/no-manual-memo.ts";
 import { noRawErrorAlert } from "./rules/no-raw-error-alert.ts";
 import { noRealTimeWaitInTests } from "./rules/no-real-time-wait-in-tests.ts";
+import { noRequestOutsideClient } from "./rules/no-request-outside-client.ts";
 import { noTestInLoop } from "./rules/no-test-in-loop.ts";
 import { noTestTimeoutOrUnreasonedSkip } from "./rules/no-test-timeout-or-unreasoned-skip.ts";
 import { noUnreasonedStateSync } from "./rules/no-unreasoned-state-sync.ts";
@@ -26,6 +27,7 @@ export default definePlugin({
     "no-manual-memo": noManualMemo,
     "no-raw-error-alert": noRawErrorAlert,
     "no-real-time-wait-in-tests": noRealTimeWaitInTests,
+    "no-request-outside-client": noRequestOutsideClient,
     "no-test-in-loop": noTestInLoop,
     "no-test-timeout-or-unreasoned-skip": noTestTimeoutOrUnreasonedSkip,
     "no-unreasoned-state-sync": noUnreasonedStateSync,

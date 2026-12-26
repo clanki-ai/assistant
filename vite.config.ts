@@ -309,6 +309,7 @@ export default defineConfig({
       "clanki/no-manual-memo": "error",
       "clanki/no-raw-error-alert": "error",
       "clanki/no-real-time-wait-in-tests": "error",
+      "clanki/no-request-outside-client": "error",
       "clanki/no-test-in-loop": "error",
       "clanki/no-test-timeout-or-unreasoned-skip": "error",
       "clanki/no-unreasoned-state-sync": "error",
