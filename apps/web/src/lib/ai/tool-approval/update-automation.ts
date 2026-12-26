@@ -1,16 +1,17 @@
 import { updateAutomationToolSchema } from "@clanki/contracts/automations/types";
+import { parseOrNull } from "@clanki/contracts/parse";
 
 import type { UpdateAutomationApprovalDetails } from "./types.ts";
 
 export function parseUpdateAutomationApprovalDetails(
   input: unknown,
 ): UpdateAutomationApprovalDetails | null {
-  const parsed = updateAutomationToolSchema.safeParse(input);
-  if (!parsed.success) {
+  const parsed = parseOrNull(updateAutomationToolSchema, input);
+  if (!parsed) {
     return null;
   }
 
-  return { kind: "update_automation", id: parsed.data.id, input: parsed.data };
+  return { kind: "update_automation", id: parsed.id, input: parsed };
 }
 
 export function getUpdateAutomationApprovalTitle(details: UpdateAutomationApprovalDetails) {

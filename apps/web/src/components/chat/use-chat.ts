@@ -9,6 +9,7 @@ import {
   type ChatStreamEvent,
   chatStreamEventSchema,
 } from "@clanki/contracts/chats/types";
+import { parseUnknown } from "@clanki/contracts/parse";
 
 /** Puts the newest state of a chat in place, whatever other requests are still under way. */
 export async function showChat(queryClient: QueryClient, chat: Chat) {
@@ -49,7 +50,11 @@ export function useChat(chatId: string | undefined) {
     // Connects again by itself, and starts with the whole chat each time.
     const events = new EventSource(chatEventsPath(chatId));
     events.addEventListener("message", ({ data }) => {
-      const event = chatStreamEventSchema.parse(JSON.parse(String(data)));
+      const event = parseUnknown(
+        chatStreamEventSchema,
+        JSON.parse(String(data)),
+        "Unexpected event of a chat",
+      );
       const next = queryClient.setQueryData(queryKey, (current: Chat | undefined) =>
         applyStreamEvent(current, event),
       );

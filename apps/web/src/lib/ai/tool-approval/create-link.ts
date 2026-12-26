@@ -1,17 +1,18 @@
 import { createLinkSchema, linkColumnName } from "@clanki/contracts/ontology/types";
+import { parseOrNull } from "@clanki/contracts/parse";
 
 import type { CreateLinkApprovalDetails } from "./types.ts";
 
 export function parseCreateLinkApprovalDetails(input: unknown): CreateLinkApprovalDetails | null {
-  const parsed = createLinkSchema.safeParse(input);
-  if (!parsed.success) {
+  const parsed = parseOrNull(createLinkSchema, input);
+  if (!parsed) {
     return null;
   }
 
   return {
     kind: "create_link",
-    ...parsed.data,
-    columnName: linkColumnName(parsed.data.linkName),
+    ...parsed,
+    columnName: linkColumnName(parsed.linkName),
   };
 }
 

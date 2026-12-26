@@ -23,7 +23,7 @@ import {
 
 type ModelPickerProps = {
   /** The provider that a saved chat stays with. The one in use when left out. */
-  providerName?: string;
+  providerName?: string | undefined;
   onErrorChange: (error: Error | null) => void;
 };
 

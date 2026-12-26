@@ -4,7 +4,7 @@ import { apiNoContent, apiSuccess, readSmallBody, type ApiResponse } from "#/lib
 import { credentialSchema, type SessionOpened } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
-import { parseJsonRecord } from "@clanki/contracts/zod/json";
+import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 import { formatSessionCookie, readSessionCookie } from "./cookie.ts";
 import type { createFailureLimiter } from "./limiter.ts";
@@ -35,26 +35,27 @@ export async function exchangeForSession(
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
     throw new AppError("Send JSON", "unsupported_media_type", 415);
   }
-  const credential = credentialSchema.safeParse(
+  const credential = parseOrNull(
+    credentialSchema,
     parseJsonRecord(await readSmallBody(request, MAX_BODY_BYTES)),
   );
-  if (!credential.success) {
+  if (!credential) {
     throw new AppError("Send either a link or a secret", "validation_error", 400);
   }
-  const usesSecret = "secret" in credential.data;
+  const usesSecret = "secret" in credential;
   if (usesSecret && !maySendSecret(request, auth.baseUrl)) {
     throw new AppError("The secret is not accepted from here", "forbidden", 403);
   }
-  const app = "link" in credential.data ? credential.data.app : undefined;
+  const app = "link" in credential ? credential.app : undefined;
   if (app && isFromBrowser(request)) {
     // A script could read the token, unlike the cookie. Before the check, so that the link still works.
     throw new AppError("Only the phone app can ask for a token", "forbidden", 403);
   }
 
   const isValid =
-    "secret" in credential.data
-      ? matchesHash(credential.data.secret, hashSecret(getLocalSecret()))
-      : await redeemLink(db, credential.data.link);
+    "secret" in credential
+      ? matchesHash(credential.secret, hashSecret(getLocalSecret()))
+      : await redeemLink(db, credential.link);
   if (!isValid) {
     // After the check, or any page could lock out the owner by sending wrong links.
     const address = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";

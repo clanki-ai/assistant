@@ -478,6 +478,15 @@ export default defineConfig({
         rules: { "clanki/no-get-db-in-effect": "off" },
       },
       {
+        files: ["packages/contracts/src/**"],
+        rules: { "clanki/no-raw-schema": "error" },
+      },
+      {
+        // The safer forms themselves.
+        files: ["packages/contracts/src/schema.ts"],
+        rules: { "clanki/no-raw-schema": "off" },
+      },
+      {
         files: ["apps/web/src/components/ErrorAlert.tsx"],
         rules: { "clanki/no-raw-error-alert": "off" },
       },

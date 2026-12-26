@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { z } from "zod";
-
 import { oneTimeLinks, sessions } from "@clanki/db/auth-schema";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
@@ -33,7 +31,7 @@ afterEach(() => {
 
 type Options = { origin?: string; headers?: Record<string, string> };
 
-function send(body: unknown, { origin = LOCAL, headers = {} }: Options = {}): Promise<Response> {
+function send(body: unknown, { origin = LOCAL, headers = {} }: Options = {}) {
   const request = new Request(`${origin}/api/session`, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
@@ -101,10 +99,8 @@ describe("the phone app", () => {
     );
 
     expect(response.headers.get("set-cookie")).toBeNull();
-    const { data } = z
-      .object({ data: z.object({ token: z.string() }) })
-      .parse(await response.json());
-    expect(await findSession(database.db, data.token, "bearer")).toMatchObject({
+    const token = response.data?.token ?? "";
+    expect(await findSession(database.db, token, "bearer")).toMatchObject({
       kind: "app",
       device: "iPhone",
     });

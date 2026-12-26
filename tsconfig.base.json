@@ -22,6 +22,7 @@
     "noImplicitReturns": true,
     "noUncheckedSideEffectImports": true,
     "allowUnreachableCode": false,
-    "noUncheckedIndexedAccess": true
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true
   }
 }

@@ -8,6 +8,8 @@ const rowsStaleTimeMs = 30_000;
 /** Matches the row cap used by the entity detail list and shared by the row collection. */
 const rowsListLimit = 100;
 
+// Each fetch copies its list, because TanStack DB takes only arrays that may change.
+
 const entitiesQueryKey = ["entities"] as const;
 const linksQueryKey = ["links"] as const;
 
@@ -23,8 +25,8 @@ export function entitiesQueryOptions() {
   };
 }
 
-function fetchEntities() {
-  return apiRequest(entitiesApi, "GET");
+async function fetchEntities() {
+  return [...(await apiRequest(entitiesApi, "GET"))];
 }
 
 export function linksQueryOptions() {
@@ -35,8 +37,8 @@ export function linksQueryOptions() {
   };
 }
 
-function fetchLinks() {
-  return apiRequest(linksApi, "GET");
+async function fetchLinks() {
+  return [...(await apiRequest(linksApi, "GET"))];
 }
 
 export function rowsQueryOptions(entity: string) {
@@ -47,9 +49,10 @@ export function rowsQueryOptions(entity: string) {
   };
 }
 
-function fetchRows(entity: string) {
-  return apiRequest(rowsApi, "GET", {
+async function fetchRows(entity: string) {
+  const rows = await apiRequest(rowsApi, "GET", {
     params: { entity },
-    query: { sort: "id", order: "desc", limit: rowsListLimit },
+    query: { sort: "id", order: "desc", limit: String(rowsListLimit) },
   });
+  return [...rows];
 }

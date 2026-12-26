@@ -5,7 +5,7 @@ import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** On `globalThis`, so that a dev-server reload can end the connections of the previous version. */
-const holder = globalThis as typeof globalThis & { clankiMailSync?: MailSync };
+const holder = globalThis as typeof globalThis & { clankiMailSync?: MailSync | undefined };
 
 /** Connects to the mailboxes. */
 export async function startMail(): Promise<void> {

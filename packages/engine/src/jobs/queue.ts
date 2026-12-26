@@ -35,7 +35,7 @@ export function handleJob<Payload>(
   type: JobType<Payload>,
   handler: {
     run: (payload: Payload, context: JobContext) => Promise<void>;
-    onFailed?: (payload: Payload, error: Error) => Promise<void>;
+    onFailed?: ((payload: Payload, error: Error) => Promise<void>) | undefined;
   },
 ): JobHandler {
   return {

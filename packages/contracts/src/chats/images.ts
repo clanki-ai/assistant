@@ -1,18 +1,15 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
-export const CHAT_IMAGE_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-] as const;
+import { parseOrNull } from "../parse.ts";
+
+const CHAT_IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 
 export const CHAT_IMAGE_ACCEPT = CHAT_IMAGE_MIME_TYPES.join(",");
 
 export const MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_CHAT_IMAGES_PER_MESSAGE = 5;
 
-const chatImageMimeTypeSchema = z.enum(CHAT_IMAGE_MIME_TYPES);
+export const chatImageMimeTypeSchema = Schema.Literals(CHAT_IMAGE_MIME_TYPES);
 
 export class ChatImageError extends Error {
   constructor(message: string) {
@@ -21,9 +18,9 @@ export class ChatImageError extends Error {
   }
 }
 
-function validateChatImageFile(file: File): z.infer<typeof chatImageMimeTypeSchema> {
-  const mimeTypeResult = chatImageMimeTypeSchema.safeParse(file.type);
-  if (!mimeTypeResult.success) {
+function validateChatImageFile(file: File): typeof chatImageMimeTypeSchema.Type {
+  const mimeType = parseOrNull(chatImageMimeTypeSchema, file.type);
+  if (mimeType === null) {
     throw new ChatImageError("Only JPEG, PNG, WebP, and GIF images are supported.");
   }
 
@@ -31,7 +28,7 @@ function validateChatImageFile(file: File): z.infer<typeof chatImageMimeTypeSche
     throw new ChatImageError("Each image must be 5 MB or smaller.");
   }
 
-  return mimeTypeResult.data;
+  return mimeType;
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer) {

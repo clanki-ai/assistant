@@ -131,7 +131,7 @@ function validateStepOutputPath(step: AutomationStep, segments: string[], locati
 function validateReferencePath(
   path: string,
   currentStepIndex: number,
-  steps: AutomationStep[],
+  steps: readonly AutomationStep[],
   location: string,
 ): void {
   const segments = path.split(".").filter(Boolean);

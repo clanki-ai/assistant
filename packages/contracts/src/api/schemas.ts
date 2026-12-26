@@ -1,70 +1,75 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { providerStatusSchema } from "../providers/status.ts";
+import { nonEmptyStringSchema, strictStruct, trimmed } from "../schema.ts";
 import { noContent } from "./contract.ts";
 
-export const apiFailureSchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-  }),
+export const apiFailureSchema = Schema.Struct({
+  error: Schema.Struct({ code: Schema.String, message: Schema.String }),
 });
 
-export function apiSuccessSchema<T extends z.ZodType>(dataSchema: T) {
-  return z.object({
-    data: dataSchema,
-  });
+export function apiSuccessSchema<Data>(dataSchema: Schema.Codec<Data, unknown>) {
+  return Schema.Struct({ data: dataSchema });
 }
 
-export const sessionInfoSchema = z.object({
-  kind: z.enum(["desktop", "browser", "app"]),
-  createdAt: z.coerce.date(),
+export const sessionInfoSchema = Schema.Struct({
+  kind: Schema.Literals(["desktop", "browser", "app"]),
+  createdAt: Schema.DateFromString,
 });
 
-export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+export type SessionInfo = typeof sessionInfoSchema.Type;
 
 /** A one-time link, or the secret in the data folder of the server. */
-export const credentialSchema = z.union([
-  z.strictObject({
-    link: z.string(),
+export const credentialSchema = Schema.Union([
+  strictStruct({
+    link: Schema.String,
     /** Only the phone app says this. A fixed list, because the devices list shows it. */
-    app: z.enum(["iPhone", "iPad"]).optional(),
+    app: Schema.optionalKey(Schema.Literals(["iPhone", "iPad"])),
   }),
-  z.strictObject({ secret: z.string() }),
+  strictStruct({ secret: Schema.String }),
 ]);
 
 /** The phone app gets a token to keep. Others get a cookie and an empty answer. */
-export const sessionOpenedSchema = z.union([z.object({ token: z.string() }), noContent]);
+export const sessionOpenedSchema = Schema.Union([
+  Schema.Struct({ token: Schema.String }),
+  noContent,
+]);
 
-export type SessionOpened = z.infer<typeof sessionOpenedSchema>;
+export type SessionOpened = typeof sessionOpenedSchema.Type;
 
-export type Credential = z.infer<typeof credentialSchema>;
+export type Credential = typeof credentialSchema.Type;
 
-export const signInStepSchema = z.object({ url: z.string(), needsCode: z.boolean() });
+export const signInStepSchema = Schema.Struct({ url: Schema.String, needsCode: Schema.Boolean });
 
-export const providerInfoSchema = z.object({
-  name: z.string(),
-  displayName: z.string(),
-  isChosen: z.boolean(),
+export const providerInfoSchema = Schema.Struct({
+  name: Schema.String,
+  displayName: Schema.String,
+  isChosen: Schema.Boolean,
   /** Null for the provider's own default. */
-  models: z.object({ chat: z.string().nullable(), automation: z.string().nullable() }),
+  models: Schema.Struct({
+    chat: Schema.NullOr(Schema.String),
+    automation: Schema.NullOr(Schema.String),
+  }),
   status: providerStatusSchema,
   /** Whether signing out also signs out the vendor's own program. */
-  sharesSignIn: z.boolean(),
+  sharesSignIn: Schema.Boolean,
   /** A sign-in that waits for the user. */
-  signIn: signInStepSchema.nullable(),
+  signIn: Schema.NullOr(signInStepSchema),
 });
 
-export const modelsSchema = z.array(
-  z.object({ id: z.string(), name: z.string(), isDefault: z.boolean() }),
+export const modelsSchema = Schema.Array(
+  Schema.Struct({ id: Schema.String, name: Schema.String, isDefault: Schema.Boolean }),
 );
 
-export const chooseProviderSchema = z.object({ provider: z.string() });
-export const chooseModelSchema = z.object({
-  purpose: z.enum(["chat", "automation"]),
-  model: z.string().min(1).nullable(),
+export const chooseProviderSchema = Schema.Struct({ provider: Schema.String });
+export const chooseModelSchema = Schema.Struct({
+  purpose: Schema.Literals(["chat", "automation"]),
+  model: Schema.NullOr(nonEmptyStringSchema),
 });
-export const signInCodeSchema = z.object({ code: z.string().trim().regex(/^\S+$/).max(2_000) });
+export const signInCodeSchema = Schema.Struct({
+  code: trimmed({ maxLength: 2_000 }).check(Schema.isPattern(/^\S+$/)),
+});
 
-export type ProviderInfo = z.infer<typeof providerInfoSchema>;
-export type SignInStepInfo = z.infer<typeof signInStepSchema>;
+export type ModelChoice = typeof chooseModelSchema.Type;
+export type ProviderInfo = typeof providerInfoSchema.Type;
+export type SignInStepInfo = typeof signInStepSchema.Type;

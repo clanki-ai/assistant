@@ -25,14 +25,14 @@ export type MessageRef = { uid: number; id: string; receivedAt: Date };
 
 /** A part of a message, as the server describes it. Its fields are chosen by the sender. */
 export type MessagePart = {
-  part?: string;
+  part?: string | undefined;
   type: string;
-  parameters?: Record<string, string>;
-  encoding?: string;
-  size?: number;
-  disposition?: string;
-  dispositionParameters?: Record<string, string>;
-  childNodes?: MessagePart[];
+  parameters?: Record<string, string> | undefined;
+  encoding?: string | undefined;
+  size?: number | undefined;
+  disposition?: string | undefined;
+  dispositionParameters?: Record<string, string> | undefined;
+  childNodes?: MessagePart[] | undefined;
 };
 
 export type MailMessage = MessageRef & { header: Buffer; structure: MessagePart };

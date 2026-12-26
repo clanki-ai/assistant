@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { getDb } from "@clanki/db";
 import { appSettings } from "@clanki/db/schema";
-import { parseJsonRecord } from "@clanki/contracts/zod/json";
+import { parseJsonRecord } from "@clanki/contracts/parse";
 
 const SETTING = "ai";
 

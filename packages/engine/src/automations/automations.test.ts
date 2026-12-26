@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import * as Schema from "effect/Schema";
 
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
@@ -251,7 +252,7 @@ describe("validateAutomationDefinition", () => {
 describe("runAgentStepSchema", () => {
   it("rejects run_agent without outputSchema or tools", () => {
     expect(() =>
-      automationStepSchema.parse({
+      Schema.decodeUnknownSync(automationStepSchema)({
         key: "classify",
         type: "run_agent",
         prompt: "Classify this email",

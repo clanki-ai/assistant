@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { getConfig } from "#/config/index.ts";
 import { phoneAddressSchema } from "@clanki/contracts/api/devices";
+import { parseOrNull } from "@clanki/contracts/parse";
 import type { Database } from "@clanki/db";
 import { appSettings } from "@clanki/db/schema";
 
@@ -34,7 +35,7 @@ export function getTrustedOrigins(): string[] {
 /** Call it before the server answers anything. */
 export async function loadPhoneAddress(db: Database): Promise<void> {
   const row = (await db.select().from(appSettings).where(isSetting)).at(0);
-  holder.clankiPhoneAddress = phoneAddressSchema.safeParse(row?.value).data ?? null;
+  holder.clankiPhoneAddress = parseOrNull(phoneAddressSchema, row?.value);
 }
 
 /** Works at once: requests to the previous address are refused from now on. */

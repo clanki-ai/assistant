@@ -23,7 +23,8 @@ export type SignInOptions = {
 export type AgentTool = {
   name: string;
   description: string;
-  inputSchema: z.ZodObject;
+  /** Of any library that can also describe it as the JSON Schema of an object. */
+  inputSchema: Pick<z.ZodType, "~standard">;
   /** Never runs before the user approved this call. */
   needsApproval: boolean;
   /** Receives input that passed `inputSchema`. The result is sent to the model as JSON. */

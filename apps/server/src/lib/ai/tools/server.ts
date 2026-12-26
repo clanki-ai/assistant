@@ -27,26 +27,30 @@ import {
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
 import type { Db } from "@clanki/db/service";
+import { toToolInput } from "@clanki/contracts/tool-input";
 import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
 
 const noInputSchema = z.object({});
 
-function defineTool<Schema extends z.ZodObject>(definition: {
+function defineTool<Input>(definition: {
   name: string;
   description: string;
-  inputSchema: Schema;
+  inputSchema: Pick<z.ZodType<Input>, "~standard">;
   needsApproval?: true;
-  run: (input: z.output<Schema>) => Promise<unknown>;
+  run: (input: Input) => Promise<unknown>;
 }): AgentTool {
   const { run, needsApproval = false, ...tool } = definition;
   return {
     ...tool,
     needsApproval,
     execute: async (input) => {
-      const parsed = tool.inputSchema.parse(input);
-      return runAgentTool(() => run(parsed));
+      const parsed = await tool.inputSchema["~standard"].validate(input);
+      if (parsed.issues) {
+        throw new TypeError(`${tool.name} got input that does not match its schema`);
+      }
+      return runAgentTool(() => run(parsed.value));
     },
   };
 }
@@ -71,7 +75,7 @@ export function createAgentTools(
       name: "create_entity",
       description:
         "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
-      inputSchema: createEntitySchema,
+      inputSchema: toToolInput(createEntitySchema),
       needsApproval: true,
       run: (input) => createEntity(input),
     }),
@@ -79,7 +83,7 @@ export function createAgentTools(
       name: "modify_entity",
       description:
         "Add columns to an existing entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
-      inputSchema: updateEntitySchema,
+      inputSchema: toToolInput(updateEntitySchema),
       needsApproval: true,
       run: (input) => updateEntity(input),
     }),
@@ -93,7 +97,7 @@ export function createAgentTools(
       name: "create_link",
       description:
         "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities.",
-      inputSchema: createLinkSchema,
+      inputSchema: toToolInput(createLinkSchema),
       needsApproval: true,
       run: (input) => createLink(input),
     }),
@@ -101,28 +105,28 @@ export function createAgentTools(
       name: "insert_rows",
       description:
         "Insert one or more rows into an existing entity table (up to 100 rows). Each row must provide values for required columns and valid foreign-key ids for link columns.",
-      inputSchema: insertRowsSchema,
+      inputSchema: toToolInput(insertRowsSchema),
       run: ({ entity, rows }) => writeRows(() => insertRows(entity, rows)),
     }),
     defineTool({
       name: "list_rows",
       description:
         "Read rows from an existing entity table. Supports optional equality filters, sorting by a column, and a result limit (default 100, max 1000).",
-      inputSchema: listRowsSchema,
+      inputSchema: toToolInput(listRowsSchema),
       run: ({ entity, ...options }) => listRows(entity, options),
     }),
     defineTool({
       name: "update_row",
       description:
         "Update an existing row in a user-managed entity table by id. Provide only the columns to change; at least one value is required. Cannot modify integration-managed tables (e.g. email, person). Foreign-key link columns must reference existing target rows.",
-      inputSchema: updateRowSchema,
+      inputSchema: toToolInput(updateRowSchema),
       run: ({ entity, rowId, values }) => writeRows(() => updateRow(entity, rowId, values)),
     }),
     defineTool({
       name: "delete_row",
       description:
         "Delete an existing row from a user-managed entity table by id. Cannot modify integration-managed tables (e.g. email, person). Fails if other rows still reference this row through link columns.",
-      inputSchema: deleteRowSchema,
+      inputSchema: toToolInput(deleteRowSchema),
       run: ({ entity, rowId }) => writeRows(() => deleteRow(entity, rowId)),
     }),
     defineTool({
@@ -135,7 +139,7 @@ export function createAgentTools(
       name: "get_automation",
       description:
         "Get the full definition of an automation by id, including trigger, steps, enabled state, and metadata.",
-      inputSchema: automationIdSchema,
+      inputSchema: toToolInput(automationIdSchema),
       run: ({ id }) => runEffect(requireAutomation(id, userId)),
     }),
     defineTool({
@@ -150,7 +154,7 @@ Step types (each needs a unique lowercase key):
 - webhook: POST/PUT/PATCH to a URL.
 
 Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...] }.`,
-      inputSchema: createAutomationSchema,
+      inputSchema: toToolInput(createAutomationSchema),
       needsApproval: true,
       run: (input) => createAutomation(userId, input),
     }),
@@ -158,14 +162,14 @@ Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...]
       name: "update_automation",
       description:
         "Update an existing automation by id. Provide only the fields to change: name, description, enabled, and/or definition (trigger + steps).",
-      inputSchema: updateAutomationToolSchema,
+      inputSchema: toToolInput(updateAutomationToolSchema),
       needsApproval: true,
       run: ({ id, ...updates }) => runEffect(updateAutomation(id, userId, updates)),
     }),
     defineTool({
       name: "delete_automation",
       description: "Permanently delete an automation by id.",
-      inputSchema: automationIdSchema,
+      inputSchema: toToolInput(automationIdSchema),
       needsApproval: true,
       run: async ({ id }) => {
         await runEffect(deleteAutomation(id, userId));

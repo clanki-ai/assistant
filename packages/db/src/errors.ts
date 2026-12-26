@@ -28,7 +28,9 @@ export function removeStatementValues(thing: unknown, seen = new Set<unknown>())
   if (cleaned !== message) {
     thing.message = cleaned;
     // The stack starts with the message. The rest of it says where the statement was.
-    thing.stack = stack && withoutStatementValues(stack.replace(message, () => cleaned));
+    if (stack !== undefined) {
+      thing.stack = withoutStatementValues(stack.replace(message, () => cleaned));
+    }
   }
   if (thing instanceof DrizzleQueryError) {
     thing.params = [];

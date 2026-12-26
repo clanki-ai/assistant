@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { exchangeForSession } from "#/lib/auth/exchange.ts";
 import { createFailureLimiter } from "#/lib/auth/limiter.ts";
@@ -13,6 +13,7 @@ import { createSession, findSession } from "#/lib/auth/sessions.ts";
 import { rejectUntrustedRequest } from "#/lib/request-guard.ts";
 import { callApi } from "#/test/api.ts";
 import { deviceSchema, pairingLinkSchema } from "@clanki/contracts/api/devices";
+import { apiSuccessSchema } from "@clanki/contracts/api/schemas";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { devicesRoute } from "./devices.ts";
@@ -52,13 +53,14 @@ async function open(credential: { secret: string } | { link: string }): Promise<
   return /[=]([^;]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1] ?? "";
 }
 
-async function readData<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
-  return z.object({ data: schema }).parse(await response.json()).data;
+async function readData<T>(response: Response, schema: Schema.Codec<T, unknown>): Promise<T> {
+  return Schema.decodeUnknownSync(apiSuccessSchema(schema))(await response.json()).data;
 }
 const createLink = async () => readData(await callApi(linksRoute, "POST"), pairingLinkSchema);
 const getToken = (href: string) => new URL(href).hash.slice(1);
 const pair = async () => open({ link: getToken((await createLink()).href) });
-const listDevices = async () => readData(await callApi(devicesRoute, "GET"), z.array(deviceSchema));
+const listDevices = async () =>
+  readData(await callApi(devicesRoute, "GET"), Schema.Array(deviceSchema));
 const saveAddress = (address: unknown) => callApi(addressRoute, "PUT", { body: { address } });
 
 beforeEach(async () => {

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { parseApiBody, parseApiQuery, parseJsonBody, runApiHandler } from "./response.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { testSession } from "#/test/session.ts";
+import { createAutomationSchema } from "@clanki/contracts/automations/types";
 import { AppError } from "@clanki/contracts/errors";
+import { updateEntitySchema } from "@clanki/contracts/ontology/types";
 
 let session: Session | null;
 vi.mock(import("#/lib/auth-session.ts"), () => ({
@@ -13,6 +15,9 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
 beforeEach(() => {
   session = testSession;
 });
+
+const toRequest = (body: unknown) =>
+  new Request("http://localhost/api/entities", { method: "POST", body: JSON.stringify(body) });
 
 describe("parseJsonBody", () => {
   it("throws AppError for malformed JSON", async () => {
@@ -43,24 +48,38 @@ describe("parseJsonBody", () => {
 });
 
 describe("parseApiBody", () => {
-  const schema = z.object({ name: z.string() });
+  const trigger = { type: "row.created", entity: "book" };
+  const mail = { name: "Mail", definition: { version: 1, trigger, steps: [{ type: "mail" }] } };
 
-  it("throws AppError for schema validation failures", async () => {
-    const request = new Request("http://localhost/api/entities", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: 123 }),
-    });
+  it.each([
+    ["a field that is missing", { name: "book" }, "addColumns: Missing key"],
+    [
+      "a field that it does not know",
+      { name: "book", addColumns: [{ name: "a", type: "text" }], drop: 1 },
+      "drop: Unrecognized key",
+    ],
+    [
+      "a value",
+      { name: "book", addColumns: [{ name: "a", type: 1 }] },
+      'addColumns.0.type: Expected "text" | "integer" | "real" | "boolean"',
+    ],
+    // Our own words are for the user, who does not know the names of fields.
+    ["what the user chose", { name: "book", addColumns: [] }, "At least one column is required"],
+  ])("says what is wrong with %s", async (_, body, message) => {
+    await expect(parseApiBody(toRequest(body), updateEntitySchema)).rejects.toStrictEqual(
+      new AppError(message, "validation_error", 400),
+    );
+  });
 
-    await expect(parseApiBody(request, schema)).rejects.toMatchObject({
-      code: "validation_error",
-      status: 400,
-    });
+  it("says which kinds of an object it knows", async () => {
+    await expect(parseApiBody(toRequest(mail), createAutomationSchema)).rejects.toThrow(
+      'definition.steps.0: Expected "type" to be "run_agent" | "insert_row" | "update_row" | "upsert_row" | "webhook"',
+    );
   });
 });
 
 describe("parseApiQuery", () => {
-  const schema = z.object({ limit: z.coerce.number().int().positive().optional() });
+  const schema = Schema.Struct({ limit: Schema.FiniteFromString.check(Schema.isGreaterThan(0)) });
 
   it("throws AppError for invalid query data", () => {
     expect(() => parseApiQuery(schema, new URLSearchParams("limit=-1"))).toThrow(

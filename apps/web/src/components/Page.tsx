@@ -17,11 +17,13 @@ export function PageBar({ children }: { children?: React.ReactNode }) {
 }
 
 type PageProps = {
-  backTo?: {
-    to: string;
-    params?: Record<string, string>;
-    label: string;
-  };
+  backTo?:
+    | {
+        to: string;
+        params?: Record<string, string>;
+        label: string;
+      }
+    | undefined;
   children: React.ReactNode;
 };
 
@@ -32,7 +34,7 @@ export function Page({ backTo, children }: PageProps) {
         {backTo ? (
           <Link
             to={backTo.to}
-            params={backTo.params}
+            params={backTo.params ?? {}}
             aria-label={backTo.label}
             className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
           >

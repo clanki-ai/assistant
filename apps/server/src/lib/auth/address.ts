@@ -5,6 +5,7 @@ import { renderUnicodeCompact } from "uqr";
 
 import { getConfig, type AppConfig } from "#/config/index.ts";
 import { phoneAddressSchema } from "@clanki/contracts/api/devices";
+import { parseOrNull } from "@clanki/contracts/parse";
 import { getDb } from "@clanki/db";
 
 import { createOneTimeLink, LINK_LIFETIME_MINUTES } from "./links.ts";
@@ -36,7 +37,7 @@ export async function printWayIn(): Promise<void> {
 
 export function describeLink(link: string): string {
   // Only an address that a phone can open.
-  const code = phoneAddressSchema.safeParse(new URL(link).origin).success
+  const code = parseOrNull(phoneAddressSchema, new URL(link).origin)
     ? `\n${renderUnicodeCompact(link)}\n`
     : "";
   return `\nOpen Clanki in your browser. This link works once, for ${LINK_LIFETIME_MINUTES} minutes:\n\n  ${link}\n${code}\n`;

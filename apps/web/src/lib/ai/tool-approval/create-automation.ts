@@ -1,16 +1,17 @@
 import { createAutomationSchema } from "@clanki/contracts/automations/types";
+import { parseOrNull } from "@clanki/contracts/parse";
 
 import type { CreateAutomationApprovalDetails } from "./types.ts";
 
 export function parseCreateAutomationApprovalDetails(
   input: unknown,
 ): CreateAutomationApprovalDetails | null {
-  const parsed = createAutomationSchema.safeParse(input);
-  if (!parsed.success) {
+  const parsed = parseOrNull(createAutomationSchema, input);
+  if (!parsed) {
     return null;
   }
 
-  const { name, enabled, definition } = parsed.data;
+  const { name, enabled, definition } = parsed;
   return {
     kind: "create_automation",
     name,
@@ -18,7 +19,7 @@ export function parseCreateAutomationApprovalDetails(
     triggerType: definition.trigger.type,
     triggerEntity: definition.trigger.entity,
     stepCount: definition.steps.length,
-    input: parsed.data,
+    input: parsed,
   };
 }
 

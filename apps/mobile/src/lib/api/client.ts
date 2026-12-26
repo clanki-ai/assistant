@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type * as Schema from "effect/Schema";
 
 import {
   type ApiContract,
@@ -8,6 +8,7 @@ import {
   type Method,
 } from "@clanki/contracts/api/contract";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
+import { parseOrNull } from "@clanki/contracts/parse";
 
 /** The `fetch` of Expo, which is the global one, waits forever by itself. */
 const TIMEOUT_MS = 10_000;
@@ -113,10 +114,8 @@ function parseJson(text: string): unknown {
 }
 
 function toFailure(body: unknown): ApiError {
-  const failure = apiFailureSchema.safeParse(body);
-  return failure.success
-    ? new ApiError(failure.data.error.code, failure.data.error.message)
-    : unreadable();
+  const failure = parseOrNull(apiFailureSchema, body);
+  return failure ? new ApiError(failure.error.code, failure.error.message) : unreadable();
 }
 
 /** Calls an endpoint through its contract, and explains every failure in the same way. */
@@ -135,19 +134,19 @@ export async function apiRequest<
   const { ok, text } = await sendAndRead(server, path, init);
   // Such as 204, when there is nothing to tell.
   const body = ok && text === "" ? { data: undefined } : parseJson(text);
-  const success = apiSuccessSchema(endpoint.data).safeParse(body);
-  if (!ok || !success.success) {
+  const success = parseOrNull(apiSuccessSchema(endpoint.data), body);
+  if (!ok || !success) {
     throw toFailure(body);
   }
-  return success.data.data;
+  return success.data;
 }
 
-function parseEvent<T>(eventSchema: z.ZodType<T>, text: string): T {
-  const event = eventSchema.safeParse(parseJson(text));
-  if (!event.success) {
+function parseEvent<T>(eventSchema: Schema.Decoder<T>, text: string): T {
+  const event = parseOrNull(eventSchema, parseJson(text));
+  if (event === null) {
     throw unreadable();
   }
-  return event.data;
+  return event;
 }
 
 /** The server sends something every 20 seconds, so a longer silence means that it is gone. */
@@ -157,7 +156,7 @@ const SILENCE_MS = 45_000;
 export async function* apiEvents<T>(
   server: Server,
   path: string,
-  eventSchema: z.ZodType<T>,
+  eventSchema: Schema.Decoder<T>,
   signal: AbortSignal,
 ): AsyncGenerator<T, void> {
   if (signal.aborted) {

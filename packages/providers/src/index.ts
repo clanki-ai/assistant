@@ -16,7 +16,19 @@ export {
   type ToolCallState,
   type ToolCallStore,
 } from "./tool-calls.ts";
-export type * from "./types.ts";
+export type {
+  AgentSession,
+  AgentTool,
+  AiProvider,
+  GenerateOptions,
+  ImageType,
+  ProviderModel,
+  SessionEvent,
+  SessionOptions,
+  SignInOptions,
+  ToolOutcome,
+  UserMessage,
+} from "./types.ts";
 
 type ProviderOptions = {
   /** Holds conversations. Belongs to one installation or checkout. */

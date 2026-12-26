@@ -254,15 +254,16 @@ export class ToolGate {
   }
 
   private async record(id: string, tool: AgentTool, args: unknown): Promise<Opened> {
-    const parsed = tool.inputSchema.safeParse(args);
-    if (!parsed.success) {
-      return { refused: `Invalid input: ${parsed.error.message}` };
+    const result = tool.inputSchema["~standard"].validate(args);
+    const parsed = result instanceof Promise ? await result : result;
+    if (parsed.issues) {
+      return { refused: `Invalid input: ${JSON.stringify(parsed.issues, null, 2)}` };
     }
 
     const { store, sessionId, emit, signal } = this.options;
     const { name, needsApproval } = tool;
     // Nobody else gets this copy, so what runs stays what was recorded and shown.
-    const input = structuredClone(parsed.data);
+    const input = structuredClone(parsed.value);
     const state = needsApproval ? "waiting" : "ready";
     if (!(await store.add({ sessionId, callId: id, name, input: structuredClone(input), state }))) {
       return { refused: "This call was already made. Check whether it took effect." };

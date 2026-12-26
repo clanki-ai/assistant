@@ -6,7 +6,7 @@ import { z } from "zod";
 import { apiRequest, unreadable } from "#/lib/api/client.ts";
 import type { PairingLink } from "#/lib/pairing-link.ts";
 import { sessionApi } from "@clanki/contracts/api/endpoints";
-import { parseJsonRecord } from "@clanki/contracts/zod/json";
+import { parseJsonRecord } from "@clanki/contracts/parse";
 
 const KEY = "session";
 /** Never leaves this phone, also not in a backup. */

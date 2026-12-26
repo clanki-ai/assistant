@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import { getDb } from "@clanki/db";
 import { query } from "@clanki/db/service";
 import { automations } from "@clanki/db/schema";
-import { parseUnknown } from "@clanki/contracts/zod/json";
+import { parseUnknown } from "@clanki/contracts/parse";
 
 import { attempt } from "@clanki/contracts/effect";
 import { AppError } from "@clanki/contracts/errors";

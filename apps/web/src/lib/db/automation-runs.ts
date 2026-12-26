@@ -4,6 +4,7 @@ import { queryCollectionOptions } from "@tanstack/query-db-collection";
 import { automationRunsQueryOptions } from "#/lib/automations/api.ts";
 import { ignoreApiError } from "#/lib/api/client.ts";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
+import { toRowSchema } from "./row-schema.ts";
 import { automationRunRecordSchema } from "@clanki/contracts/automations/types";
 
 const automationRunsCollections = new Map<
@@ -17,7 +18,7 @@ function createAutomationRunsCollection(automationId: number) {
       id: `automation-runs:${automationId}`,
       ...automationRunsQueryOptions(automationId),
       queryClient: getQueryClient(),
-      schema: automationRunRecordSchema,
+      schema: toRowSchema(automationRunRecordSchema),
       getKey: (item) => item.id,
     }),
   );

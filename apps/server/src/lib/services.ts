@@ -19,7 +19,9 @@ let runtime = ManagedRuntime.make(layer);
 let isReplaced = false;
 
 /** On `globalThis`, so that a dev-server reload can stop the services of the previous version. */
-const holder = globalThis as typeof globalThis & { clankiReplaceServices?: typeof replace };
+const holder = globalThis as typeof globalThis & {
+  clankiReplaceServices?: typeof replace | undefined;
+};
 
 /** Requests can still hold this version of the code. They must not start its services again. */
 async function replace(): Promise<void> {

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { z } from "zod";
 
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { QrCode } from "#/components/settings/QrCode.tsx";
@@ -14,7 +13,7 @@ import {
   savePhoneAddress,
   tailscaleQueryOptions,
 } from "#/lib/devices.ts";
-import type { Device, pairingLinkSchema } from "@clanki/contracts/api/devices";
+import type { Device, PairingLink } from "@clanki/contracts/api/devices";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,10 +24,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
-type PairingLink = z.infer<typeof pairingLinkSchema>;
-
 /** Where phones find this Clanki. Only the desktop app changes that, and lets phones in. */
-export function PhoneAccess({ devices, isDesktop }: { devices: Device[]; isDesktop: boolean }) {
+export function PhoneAccess({
+  devices,
+  isDesktop,
+}: {
+  devices: readonly Device[];
+  isDesktop: boolean;
+}) {
   const { data: access, error } = useQuery(phoneAccessQueryOptions);
   const { data: tailscale, error: tailscaleError } = useQuery({
     ...tailscaleQueryOptions,

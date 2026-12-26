@@ -1,4 +1,6 @@
-import type { z } from "zod";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as SchemaIssue from "effect/SchemaIssue";
 
 import { AppError, isAppError } from "@clanki/contracts/errors";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
@@ -6,14 +8,31 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-/** Holds its data, so that the compiler can compare it with the contract of the route. */
+/**
+ * Holds its data, so that the compiler can compare it with the contract of the route. It has no body
+ * until `defineRoute()` writes that with `writeAnswer()`.
+ */
 export class ApiResponse<Data> extends Response {
   readonly data: Data;
 
-  constructor(data: Data, body: string | null, init: ResponseInit) {
-    super(body, init);
+  constructor(data: Data, init: ResponseInit) {
+    super(null, init);
     this.data = data;
   }
+}
+
+/** Sends what the schema makes of the data, such as text of a date, and no other fields. */
+export function writeAnswer<Data>(
+  { data, status, headers }: ApiResponse<Data>,
+  schema: Schema.Codec<Data, unknown>,
+): Response {
+  if (status === 204) {
+    return new Response(null, { status, headers });
+  }
+  const encoded = Schema.encodeResult(schema)(data);
+  return Result.isSuccess(encoded)
+    ? Response.json({ data: encoded.success }, { status, headers })
+    : handleApiError(new Error(`The answer does not match its schema: ${encoded.failure.message}`));
 }
 
 export class ApiErrorResponse extends Response {
@@ -26,11 +45,11 @@ export class ApiErrorResponse extends Response {
 }
 
 export function apiSuccess<const Data>(data: Data, status = 200): ApiResponse<Data> {
-  return new ApiResponse(data, JSON.stringify({ data }), { status, headers: JSON_HEADERS });
+  return new ApiResponse(data, { status, headers: JSON_HEADERS });
 }
 
 export function apiNoContent(headers: Record<string, string>): ApiResponse<undefined> {
-  return new ApiResponse(undefined, null, { status: 204, headers });
+  return new ApiResponse(undefined, { status: 204, headers });
 }
 
 export function apiError(code: string, message: string, status: number): ApiErrorResponse {
@@ -72,34 +91,53 @@ export async function parseJsonBody(request: Request, maxBytes?: number): Promis
   }
 }
 
-function throwValidationError({ error }: z.ZodSafeParseError<unknown>): never {
-  throw new AppError(error.issues[0]?.message ?? "Invalid request", "validation_error", 400);
+/**
+ * Says what is wrong first. Our own messages are for the user, who sees them in the app as they are.
+ * Those of Effect do not name the field, so they get its place in the request.
+ */
+function describeIssue(issue: SchemaIssue.Issue): string {
+  const ownMessages = new Set<string>();
+  const { issues } = SchemaIssue.makeFormatterStandardSchemaV1({
+    checkHook: (check) => {
+      const message = SchemaIssue.defaultCheckHook(check);
+      if (message !== undefined) {
+        ownMessages.add(message);
+      }
+      return message;
+    },
+    leafHook: (leaf) => {
+      const message = SchemaIssue.defaultLeafHook(leaf);
+      if ("annotations" in leaf && leaf.annotations?.message === message) {
+        ownMessages.add(message);
+      }
+      return message;
+    },
+  })(issue);
+  const [{ message, path = [] } = { message: "Invalid request" }] = issues;
+  return path.length === 0 || ownMessages.has(message)
+    ? message
+    : `${path.map(String).join(".")}: ${message}`;
+}
+
+function parseRequest<T>(schema: Schema.Decoder<T>, value: unknown): T {
+  const result = Schema.decodeUnknownResult(schema)(value);
+  if (Result.isFailure(result)) {
+    throw new AppError(describeIssue(result.failure.issue), "validation_error", 400);
+  }
+  return result.success;
 }
 
 export async function parseApiBody<T>(
   request: Request,
-  schema: z.ZodType<T>,
+  schema: Schema.Decoder<T>,
   maxBytes?: number,
 ): Promise<T> {
-  const body = await parseJsonBody(request, maxBytes);
-  const parsed = schema.safeParse(body);
-
-  if (!parsed.success) {
-    throwValidationError(parsed);
-  }
-
-  return parsed.data;
+  return parseRequest(schema, await parseJsonBody(request, maxBytes));
 }
 
 /** Of a name that is there more than once, the first counts. */
-export function parseApiQuery<T>(schema: z.ZodType<T>, query: URLSearchParams): T {
-  const parsed = schema.safeParse(Object.fromEntries([...query].toReversed()));
-
-  if (!parsed.success) {
-    throwValidationError(parsed);
-  }
-
-  return parsed.data;
+export function parseApiQuery<T>(schema: Schema.Decoder<T>, query: URLSearchParams): T {
+  return parseRequest(schema, Object.fromEntries([...query].toReversed()));
 }
 
 export async function runApiHandler<Answer extends Response>(

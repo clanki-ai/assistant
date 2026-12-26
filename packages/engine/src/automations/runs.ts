@@ -5,7 +5,7 @@ import { getDb } from "@clanki/db";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "../jobs/index.ts";
 import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
-import { parseUnknown } from "@clanki/contracts/zod/json";
+import { parseUnknown } from "@clanki/contracts/parse";
 
 import { isRecord } from "./is-record.ts";
 import { automationRunJob, type AutomationRunJob } from "./job.ts";

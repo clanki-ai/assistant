@@ -1,5 +1,4 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
 import {
@@ -9,7 +8,7 @@ import {
   signInCodeApi,
   signOutApi,
 } from "@clanki/contracts/api/endpoints";
-import type { chooseModelSchema } from "@clanki/contracts/api/schemas";
+import type { ModelChoice } from "@clanki/contracts/api/schemas";
 
 export const aiProvidersQueryOptions = queryOptions({
   queryKey: ["ai-providers"],
@@ -27,7 +26,7 @@ export const aiModelsQueryOptions = (provider: string) =>
 export const chooseProvider = (provider: string) =>
   apiRequest(aiProvidersApi, "PATCH", { body: { provider } });
 
-export const chooseModel = (provider: string, choice: z.infer<typeof chooseModelSchema>) =>
+export const chooseModel = (provider: string, choice: ModelChoice) =>
   apiRequest(modelsApi, "PATCH", { params: { provider }, body: choice });
 
 export const startSignIn = (provider: string) =>

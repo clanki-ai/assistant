@@ -70,7 +70,7 @@ async function loadRowMutationContext(entityName: string) {
 async function validateRowsForInsert(
   columns: TableColumnInfo[],
   foreignKeys: OutboundForeignKey[],
-  rows: RowValues[],
+  rows: readonly RowValues[],
 ) {
   const normalized: RowRecord[] = [];
 
@@ -247,7 +247,7 @@ async function findExternalRowId(externalKey: ExternalKey): Promise<number | nul
 
 async function writeNewRows(
   entityName: string,
-  rows: RowValues[],
+  rows: readonly RowValues[],
   { externalKey, ...options }: RowMutationOptions,
 ): Promise<SavedRow[]> {
   const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
@@ -335,7 +335,10 @@ async function writeRowDeletion(
   );
 }
 
-export async function insertRows(entityName: string, rows: RowValues[]): Promise<SavedRow[]> {
+export async function insertRows(
+  entityName: string,
+  rows: readonly RowValues[],
+): Promise<SavedRow[]> {
   return oneAtATime(() => writeNewRows(entityName, rows, {}));
 }
 

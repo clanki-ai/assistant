@@ -1,7 +1,9 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
+
+import { strictStruct } from "../schema.ts";
 
 /** Why the phone cannot reach this computer through Tailscale. The page has the words. */
-const tailscaleProblemSchema = z.enum([
+const tailscaleProblemSchema = Schema.Literals([
   "not-installed",
   "signed-out",
   "stopped",
@@ -12,32 +14,32 @@ const tailscaleProblemSchema = z.enum([
   "left-behind",
   "failed",
 ]);
-export type TailscaleProblem = z.infer<typeof tailscaleProblemSchema>;
+export type TailscaleProblem = typeof tailscaleProblemSchema.Type;
 
-export const tailscaleStateSchema = z.object({
-  isOn: z.boolean(),
+export const tailscaleStateSchema = Schema.Struct({
+  isOn: Schema.Boolean,
   /** Where phones find this computer, once that works. */
-  address: z.string().nullable(),
-  problem: tailscaleProblemSchema.nullable(),
+  address: Schema.NullOr(Schema.String),
+  problem: Schema.NullOr(tailscaleProblemSchema),
 });
-export type TailscaleState = z.infer<typeof tailscaleStateSchema>;
+export type TailscaleState = typeof tailscaleStateSchema.Type;
 
-export const switchTailscaleSchema = z.strictObject({ isOn: z.boolean() });
+export const switchTailscaleSchema = strictStruct({ isOn: Schema.Boolean });
 
 /**
  * What the server asks the desktop app, over the channel between their processes. It has no address,
  * port or program: the desktop app decides those itself.
  */
-export const tailscaleRequestSchema = z.strictObject({
-  type: z.literal("tailscale"),
-  id: z.number().int(),
-  action: z.enum(["check", "on", "off"]),
+export const tailscaleRequestSchema = strictStruct({
+  type: Schema.Literal("tailscale"),
+  id: Schema.Int,
+  action: Schema.Literals(["check", "on", "off"]),
 });
-export type TailscaleRequest = z.infer<typeof tailscaleRequestSchema>;
+export type TailscaleRequest = typeof tailscaleRequestSchema.Type;
 
-export const tailscaleReplySchema = z.object({
-  type: z.literal("tailscale"),
-  id: z.number().int(),
+export const tailscaleReplySchema = Schema.Struct({
+  type: Schema.Literal("tailscale"),
+  id: Schema.Int,
   state: tailscaleStateSchema,
 });
-export type TailscaleReply = z.infer<typeof tailscaleReplySchema>;
+export type TailscaleReply = typeof tailscaleReplySchema.Type;

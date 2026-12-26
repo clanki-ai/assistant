@@ -1,31 +1,30 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 /** The vendor's program on this machine, for vendors that have one. */
-const programSchema = z.object({ name: z.string(), version: z.string() });
+const programSchema = Schema.Struct({ name: Schema.String, version: Schema.String });
 
-const problemSchema = z.object({
+const problemFields = {
   /** What is wrong and what to do about it, in words for the user. */
-  message: z.string(),
-  program: programSchema.optional(),
-});
+  message: Schema.String,
+  program: Schema.optionalKey(programSchema),
+};
 
 /** How a provider is doing on the machine that runs this, for every vendor. */
-export const providerStatusSchema = z.discriminatedUnion("state", [
-  z.object({
-    state: z.literal("ready"),
-    program: programSchema.optional(),
+export const providerStatusSchema = Schema.Union([
+  Schema.Struct({
+    state: Schema.Literal("ready"),
+    program: Schema.optionalKey(programSchema),
     /** The kind of login, in the vendor's own words. */
-    login: z.string().optional(),
+    login: Schema.optionalKey(Schema.String),
     /** Only what the vendor reports for display. */
-    account: z.string().optional(),
-    /** Can be text when it comes from JSON. */
-    expiresAt: z.coerce.date().optional(),
+    account: Schema.optionalKey(Schema.String),
+    expiresAt: Schema.optionalKey(Schema.DateFromString),
   }),
-  problemSchema.extend({ state: z.literal("signed-out") }),
+  Schema.Struct({ state: Schema.Literal("signed-out"), ...problemFields }),
   /** It cannot run here: its program is missing or not supported. */
-  problemSchema.extend({ state: z.literal("unavailable") }),
+  Schema.Struct({ state: Schema.Literal("unavailable"), ...problemFields }),
   /** It did not answer in time, or something unexpected went wrong. */
-  problemSchema.extend({ state: z.literal("unknown") }),
+  Schema.Struct({ state: Schema.Literal("unknown"), ...problemFields }),
 ]);
 
-export type ProviderStatus = z.infer<typeof providerStatusSchema>;
+export type ProviderStatus = typeof providerStatusSchema.Type;
