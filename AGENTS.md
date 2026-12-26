@@ -31,6 +31,10 @@ Extend `scripts/smoke.ts` when a change adds something that every user depends o
 
 ## Run and verify your change
 
+Passing checks are not enough: run the change and look at the result before you call it done. Verify
+a server change with requests to a running server, a change the user sees in a headless browser, and
+a desktop change in the desktop app. Say in the pull request what you ran and what it showed.
+
 Start a server with an empty database on a free port, let a headless browser in with a one-time link,
 and look at a page:
 
