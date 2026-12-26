@@ -74,7 +74,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   is `apps/web/src/lib/auth-policy.ts`.
 - Parse unknown data (JSON, requests, responses, storage) with Zod and infer the types. No casts.
 - Write rows only through the rows module, so that the automation runs they start are saved with them.
-- Write several statements atomically, in one `db.batch()`.
+- Write several statements atomically, in one `db.batch()`. `db.transaction()` throws, because it can
+  lose writes after the database was busy.
 - Background jobs run at least once, so handlers must cope with repeats.
 - The AI may use only Clanki's own tools. A tool that needs approval runs only after a recorded
   approval, once, with the recorded input. The tests must still prove this after an AI SDK upgrade.

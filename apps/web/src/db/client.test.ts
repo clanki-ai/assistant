@@ -1,13 +1,14 @@
 import { chmodSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { createClient } from "@libsql/client";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { user } from "#/db/auth-schema.ts";
 import { getDb } from "#/db/index.ts";
 import { automations } from "#/db/schema.ts";
-import { createTestUser, openTestDatabase } from "#/test/database.ts";
+import { createTestUser, lockDatabase, openTestDatabase } from "#/test/database.ts";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 
@@ -50,6 +51,29 @@ describe("local database", () => {
 
     expect(modes().map(([name]) => name)).toContain("test.db-wal");
     expect(modes().filter(([, mode]) => mode !== 0o600)).toEqual([]);
+  });
+
+  // libSQL reports such writes as done, but does not save them.
+  it("saves what is written after the database was busy", { timeout: 20_000 }, async () => {
+    const file = join(database.directory, "test.db");
+    await database.db.run(sql`CREATE TABLE film (title TEXT)`);
+    const { released } = await lockDatabase(file, 5_500);
+    const add = (title: string) => database.db.run(sql`INSERT INTO film VALUES (${title})`);
+    await expect(add("during")).rejects.toThrow("Failed query");
+    await released;
+
+    await add("after");
+    await database.db.batch([add("in a batch")]);
+
+    const other = createClient({ url: `file:${file}` });
+    const { rows } = await other.execute("SELECT title FROM film");
+    other.close();
+    expect(rows.map(({ title }) => title)).toEqual(["after", "in a batch"]);
+    expect(await database.db.get(sql`PRAGMA secure_delete`)).toEqual({ secure_delete: 1 });
+  });
+
+  it("refuses transactions, which could lose a write after the database was busy", async () => {
+    await expect(database.db.transaction(() => Promise.resolve())).rejects.toThrow("db.batch()");
   });
 
   it("deletes a user's automations with the user", async () => {
