@@ -5,6 +5,7 @@ import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
+import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { chatImageSource } from "#/lib/api/chats.ts";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -14,13 +15,16 @@ import {
   getAssistantActivity,
   TOOL_STATE_LABELS,
 } from "#/lib/activity.ts";
+import type { Approvals } from "#/lib/use-approvals.ts";
 import type { ChatMessage as Message, ChatPart } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 
 /** What the user can fix in the settings of Clanki. */
 const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
-export function ChatMessage({ chatId, message }: { chatId: string; message: Message }) {
+type ChatMessageProps = { chatId: string; message: Message; approvals: Approvals };
+
+export function ChatMessage({ chatId, message, approvals }: ChatMessageProps) {
   const isUser = message.role === "user";
   const activity = getAssistantActivity(message);
   return (
@@ -28,7 +32,7 @@ export function ChatMessage({ chatId, message }: { chatId: string; message: Mess
       {activity ? <Activity activity={activity} /> : null}
       {message.parts.map((part, index) => (
         // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
-        <Part key={index} chatId={chatId} part={part} isUser={isUser} />
+        <Part key={index} chatId={chatId} part={part} isUser={isUser} approvals={approvals} />
       ))}
       {message.status === "stopped" ? <BodyText isMuted>You stopped this answer.</BodyText> : null}
       <ErrorAlert
@@ -40,27 +44,15 @@ export function ChatMessage({ chatId, message }: { chatId: string; message: Mess
   );
 }
 
-function Part({ chatId, part, isUser }: { chatId: string; part: ChatPart; isUser: boolean }) {
+type PartProps = { chatId: string; part: ChatPart; isUser: boolean; approvals: Approvals };
+
+function Part({ chatId, part, isUser, approvals }: PartProps) {
   const colors = useColors();
   if (part.type === "image") {
     return <Attachment chatId={chatId} imageId={part.id} />;
   }
   if (part.type === "tool-call" && part.state === "waiting") {
-    return (
-      <View
-        style={{
-          padding: 16,
-          borderRadius: 14,
-          borderCurve: "continuous",
-          backgroundColor: colors.card,
-        }}
-      >
-        <BodyText>
-          Clanki asks for your approval: {formatToolLabel(part.name)}. Answer in Clanki on your
-          computer.
-        </BodyText>
-      </View>
-    );
+    return <ToolApprovalCard call={part} approvals={approvals} />;
   }
   if (part.type !== "text" || part.text.trim() === "") {
     return null;
