@@ -1,60 +1,46 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 
 import { setThemeMode, useThemeMode } from "#/lib/theme-mode.ts";
-import type { ThemeMode } from "#/lib/theme.ts";
-import type { VariantProps } from "class-variance-authority";
-import { Button, type buttonVariants } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-function ThemeMenuItems({ mode }: { mode: ThemeMode }) {
-  return (
-    <DropdownMenuRadioGroup value={mode} onValueChange={setThemeMode}>
-      <DropdownMenuLabel>Theme</DropdownMenuLabel>
-      <DropdownMenuRadioItem value="light">
-        <Sun aria-hidden />
-        Light
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="dark">
-        <Moon aria-hidden />
-        Dark
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="auto">
-        <Monitor aria-hidden />
-        System
-      </DropdownMenuRadioItem>
-    </DropdownMenuRadioGroup>
-  );
+const options = [
+  { mode: "light", label: "Light", Icon: Sun },
+  { mode: "dark", label: "Dark", Icon: Moon },
+  { mode: "auto", label: "System", Icon: Monitor },
+] as const;
+
+// Pressing the selected option again clears the group, but a theme is always selected.
+function selectMode([value]: string[]) {
+  const option = options.find(({ mode }) => mode === value);
+  if (option) {
+    setThemeMode(option.mode);
+  }
 }
 
-function themeModeLabel(mode: ThemeMode) {
-  return mode === "auto" ? "System" : mode === "dark" ? "Dark" : "Light";
-}
-
-export function ThemeToggle({
-  variant = "ghost",
-}: Pick<VariantProps<typeof buttonVariants>, "variant">) {
-  const mode = useThemeMode();
-  const label = `Theme: ${themeModeLabel(mode)}. Open theme menu.`;
+export function ThemeToggle() {
+  const selected = useThemeMode();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button type="button" variant={variant} size="sm" aria-label={label} title={label} />
-        }
-      >
-        {themeModeLabel(mode)}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
-        <ThemeMenuItems mode={mode} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ToggleGroup
+      aria-label="Theme"
+      size="sm"
+      spacing={0.5}
+      className="rounded-2xl border p-0.5"
+      value={[selected]}
+      onValueChange={selectMode}
+    >
+      {options.map(({ mode, label, Icon }) => (
+        <ToggleGroupItem
+          key={mode}
+          value={mode}
+          aria-label={label}
+          title={label}
+          className="text-muted-foreground aria-pressed:text-foreground"
+        >
+          <Icon aria-hidden />
+          {mode === selected && label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }
