@@ -12,7 +12,6 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { automationsQueryKey } from "#/lib/automations/api.ts";
-import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { getQueryClient } from "#/lib/query-client.ts";
@@ -54,11 +53,11 @@ function AutomationDetailPage() {
   const { id: idParam } = Route.useParams();
   const automationId = parseAutomationId(idParam);
 
-  const { data: automationPage, isReady } = useLiveQuery(
+  const { data: automation, isReady } = useLiveQuery(
     (q) =>
       q
-        .from({ automation: automationCollection })
-        .where(({ automation }) => eq(automation.id, automationId ?? -1))
+        .from({ row: automationCollection })
+        .where(({ row }) => eq(row.id, automationId ?? -1))
         .findOne(),
     [automationId],
   );
@@ -85,25 +84,25 @@ function AutomationDetailPage() {
   };
 
   const handleToggleEnabled = () => {
-    if (!automationPage) {
+    if (!automation) {
       return;
     }
 
     setFailure(null);
-    const title = `Could not ${automationPage.enabled ? "disable" : "enable"} the automation`;
-    const tx = automationCollection.update(automationPage.id, (draft) => {
+    const title = `Could not ${automation.enabled ? "disable" : "enable"} the automation`;
+    const tx = automationCollection.update(automation.id, (draft) => {
       draft.enabled = !draft.enabled;
     });
     void tx.isPersisted.promise.catch((error: unknown) => fail(title, error));
   };
 
   const handleDelete = () => {
-    if (!automationPage) {
+    if (!automation) {
       return;
     }
 
     void runAction("delete", "Could not delete the automation", async () => {
-      const tx = automationCollection.delete(automationPage.id);
+      const tx = automationCollection.delete(automation.id);
       await tx.isPersisted.promise;
       await router.navigate({ to: "/automations" });
     });
@@ -111,7 +110,7 @@ function AutomationDetailPage() {
 
   const isBusy = busyAction !== null;
 
-  if (!automationPage) {
+  if (!automation) {
     return (
       <CollectionStatusPage
         backTo={automationBackTo}
@@ -119,11 +118,6 @@ function AutomationDetailPage() {
       />
     );
   }
-
-  const automation = {
-    ...automationPage,
-    definition: asAutomationDefinition(automationPage.definition),
-  };
 
   return (
     <Page backTo={automationBackTo}>

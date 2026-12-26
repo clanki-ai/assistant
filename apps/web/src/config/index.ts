@@ -160,11 +160,11 @@ const CREDENTIAL_KEY_ADVICE =
   "Restore it from a backup, or delete it. Then you only have to enter the app password of Gmail again; your mail and other data stay.";
 
 /** Encrypts the credentials in the database. */
-export function getCredentialSecret(config: AppConfig = getConfig()): string {
+export function getCredentialSecret(config: AppConfig): string {
   return loadOrCreateSecret(resolve(config.dataDir, CREDENTIAL_KEY_FILE), CREDENTIAL_KEY_ADVICE);
 }
 
 /** The same, but null when it does not exist. The credentials that need it are then lost. */
-export function findCredentialSecret(config: AppConfig = getConfig()): string | null {
+export function findCredentialSecret(config: AppConfig): string | null {
   return loadSecret(resolve(config.dataDir, CREDENTIAL_KEY_FILE), CREDENTIAL_KEY_ADVICE);
 }

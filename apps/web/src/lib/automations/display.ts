@@ -5,23 +5,17 @@ import {
 } from "@clanki/contracts/ontology/types";
 
 import type {
-  AutomationDefinition,
   AutomationRunStatus,
   AutomationStep,
   FilterClause,
   StepCondition,
 } from "@clanki/contracts/automations/types";
-import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 
 const TRIGGER_LABELS: Record<OntologyEventType, string> = {
   "row.created": "Row created",
   "row.updated": "Row updated",
   "row.deleted": "Row deleted",
 };
-
-export function asAutomationDefinition(value: unknown): AutomationDefinition {
-  return automationDefinitionSchema.parse(value);
-}
 
 export function asOntologyEvent(value: unknown): OntologyEvent {
   return ontologyEventSchema.parse(value);

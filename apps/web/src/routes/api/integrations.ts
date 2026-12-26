@@ -17,12 +17,7 @@ export const Route = createFileRoute("/api/integrations")({
         ),
       POST: async ({ request }) =>
         runAuthenticatedApiHandler(request, async (userId) => {
-          const input = await parseApiBody(
-            request,
-            connectMailboxSchema,
-            undefined,
-            MAX_BODY_BYTES,
-          );
+          const input = await parseApiBody(request, connectMailboxSchema, MAX_BODY_BYTES);
           const id = await getMail().connect(userId, input);
           return apiSuccess(await requireIntegration(id, userId), 201);
         }),

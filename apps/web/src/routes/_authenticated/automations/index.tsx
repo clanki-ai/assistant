@@ -9,7 +9,6 @@ import {
 } from "#/components/collection/CollectionPage.tsx";
 import { Page } from "#/components/Page.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
-import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
@@ -46,15 +45,11 @@ function AutomationsIndexRoute() {
 }
 
 function AutomationsIndexPage() {
-  const { data: automationPages, isReady } = useLiveQuery((q) =>
+  const { data: automations, isReady } = useLiveQuery((q) =>
     q
       .from({ automation: automationCollection })
       .orderBy(({ automation }) => automation.updatedAt, "desc"),
   );
-  const automations = automationPages.map((automation) => ({
-    ...automation,
-    definition: asAutomationDefinition(automation.definition),
-  }));
 
   return (
     <Page>

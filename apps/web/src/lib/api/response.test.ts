@@ -59,13 +59,4 @@ describe("runApiHandler", () => {
       error: { code: "not_found", message: "Not found" },
     });
   });
-
-  it("passes through Response instances thrown by the handler", async () => {
-    const response = await runApiHandler(() => {
-      throw new Response("upstream", { status: 418 });
-    });
-
-    expect(response.status).toBe(418);
-    await expect(response.text()).resolves.toBe("upstream");
-  });
 });

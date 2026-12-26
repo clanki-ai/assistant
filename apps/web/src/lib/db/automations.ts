@@ -3,7 +3,6 @@ import { queryCollectionOptions } from "@tanstack/query-db-collection";
 
 import {
   automationsQueryOptions,
-  automationsStaleTimeMs,
   patchAutomation,
   removeAutomation,
 } from "#/lib/automations/api.ts";
@@ -18,7 +17,6 @@ export const automationCollection = createCollection(
     id: "automations",
     ...automationsQueryOptions(),
     queryClient: getQueryClient(),
-    staleTime: automationsStaleTimeMs,
     schema: automationRecordSchema,
     getKey: (item) => item.id,
     onUpdate: async ({ transaction }) => {

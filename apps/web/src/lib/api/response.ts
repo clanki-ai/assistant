@@ -39,45 +39,30 @@ export async function parseJsonBody(request: Request, maxBytes?: number): Promis
   }
 }
 
-function validationErrorMessage(
-  result: z.ZodSafeParseError<unknown>,
-  fallbackMessage: string,
-): string {
-  return result.error.issues[0]?.message ?? fallbackMessage;
-}
-
-function throwValidationError(
-  result: z.ZodSafeParseError<unknown>,
-  fallbackMessage: string,
-): never {
-  throw new AppError(validationErrorMessage(result, fallbackMessage), "validation_error", 400);
+function throwValidationError({ error }: z.ZodSafeParseError<unknown>): never {
+  throw new AppError(error.issues[0]?.message ?? "Invalid request", "validation_error", 400);
 }
 
 export async function parseApiBody<T>(
   request: Request,
   schema: z.ZodType<T>,
-  fallbackMessage = "Invalid request body",
   maxBytes?: number,
 ): Promise<T> {
   const body = await parseJsonBody(request, maxBytes);
   const parsed = schema.safeParse(body);
 
   if (!parsed.success) {
-    throwValidationError(parsed, fallbackMessage);
+    throwValidationError(parsed);
   }
 
   return parsed.data;
 }
 
-export function parseApiQuery<T>(
-  schema: z.ZodType<T>,
-  query: unknown,
-  fallbackMessage = "Invalid query parameters",
-): T {
+export function parseApiQuery<T>(schema: z.ZodType<T>, query: unknown): T {
   const parsed = schema.safeParse(query);
 
   if (!parsed.success) {
-    throwValidationError(parsed, fallbackMessage);
+    throwValidationError(parsed);
   }
 
   return parsed.data;
@@ -87,10 +72,6 @@ export async function runApiHandler(fn: () => Promise<Response>): Promise<Respon
   try {
     return await fn();
   } catch (error) {
-    if (error instanceof Response) {
-      return error;
-    }
-
     return handleApiError(error);
   }
 }
