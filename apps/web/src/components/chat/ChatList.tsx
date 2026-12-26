@@ -48,7 +48,7 @@ export function ChatList({ onOpen }: { onOpen: () => void }) {
             <SidebarMenuButton
               isActive={pathname === `/chats/${chat.id}`}
               render={<Link to="/chats/$chatId" params={{ chatId: chat.id }} onClick={onOpen} />}
-              className="pr-8"
+              className="pr-8 pointer-coarse:pr-11"
             >
               {chat.activity === "idle" ? null : (
                 <span

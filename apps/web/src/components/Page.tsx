@@ -8,7 +8,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 export function PageBar({ children }: { children?: React.ReactNode }) {
   return (
     <div className="sticky top-0 z-10 shrink-0 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
-      <div className="flex h-12 items-center gap-1 px-3">
+      <div className="flex h-12 items-center gap-1 px-3 pointer-coarse:px-1">
         <SidebarTrigger />
         {children}
       </div>

@@ -20,6 +20,7 @@ import {
   formatCellValue,
   formatEntityDate,
   getEntityListColumns,
+  getRowPrimaryColumn,
   getRowPrimaryLabel,
 } from "#/lib/entities/display.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +91,9 @@ function EntityDetailPage() {
     (column) => !column.name.endsWith("_id"),
   );
   const tableColumns = getEntityListColumns(entity.columns);
+  // A card already has these in its title.
+  const titleColumn = getRowPrimaryColumn(entity.columns);
+  const cardColumns = displayColumns.filter(({ name }) => name !== "id" && name !== titleColumn);
   const isLoadingRows = !allCollectionsReady(rowsReady, linksReady);
 
   return (
@@ -143,7 +147,7 @@ function EntityDetailPage() {
                             <Link
                               to="/entities/$entity"
                               params={{ entity: link.target }}
-                              className="font-medium"
+                              className="touch-target font-medium"
                             >
                               {link.target}
                             </Link>
@@ -159,7 +163,7 @@ function EntityDetailPage() {
                             <Link
                               to="/entities/$entity"
                               params={{ entity: link.source }}
-                              className="font-medium"
+                              className="touch-target font-medium"
                             >
                               {link.source}
                             </Link>
@@ -212,10 +216,10 @@ function EntityDetailPage() {
                           </CardTitle>
                           <CardDescription>id {row.id}</CardDescription>
                         </CardHeader>
-                        {displayColumns.length > 0 ? (
+                        {cardColumns.length > 0 ? (
                           <CardContent className="pt-0">
                             <dl className="grid grid-cols-1 gap-2">
-                              {displayColumns.slice(0, 3).map((column) => (
+                              {cardColumns.slice(0, 3).map((column) => (
                                 <div
                                   key={column.name}
                                   className="flex items-baseline justify-between gap-3 text-xs"
@@ -254,7 +258,7 @@ function EntityDetailPage() {
                                 <Link
                                   to="/entities/$entity/$rowId"
                                   params={{ entity: entity.name, rowId: String(row.id) }}
-                                  className="font-medium"
+                                  className="touch-target font-medium"
                                 >
                                   {formatCellValue(row[column.name])}
                                 </Link>

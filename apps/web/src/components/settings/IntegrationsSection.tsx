@@ -123,7 +123,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 pointer-coarse:items-center">
         {status === "error" ? (
           <Button type="button" size="sm" onClick={() => setIsReplacingKey(true)}>
             Enter a new app password

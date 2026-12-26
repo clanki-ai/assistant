@@ -34,7 +34,7 @@ export function ReasoningPanel({
       <div className="flex items-start gap-1">
         <button
           type="button"
-          className="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+          className="touch-target mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground/70 transition-colors hover:text-muted-foreground"
           aria-expanded={expanded}
           aria-label={expanded ? "Collapse reasoning" : "Expand reasoning"}
           onClick={() => onExpandedChange(!expanded)}
@@ -62,7 +62,7 @@ export function ReasoningPanel({
         ) : (
           <button
             type="button"
-            className="min-w-0 flex-1 py-0.5 text-left text-muted-foreground transition-colors hover:text-foreground/70"
+            className="touch-target min-w-0 flex-1 py-0.5 text-left text-muted-foreground transition-colors hover:text-foreground/70"
             aria-expanded={expanded}
             onClick={() => onExpandedChange(true)}
           >

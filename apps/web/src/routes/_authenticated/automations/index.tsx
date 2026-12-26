@@ -87,7 +87,7 @@ function AutomationsIndexPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="m-0 truncate font-heading text-lg font-medium">
+                          <h2 className="m-0 font-heading md:truncate text-lg font-medium">
                             {automation.name}
                           </h2>
                           <EnabledBadge enabled={automation.enabled} />
