@@ -1,11 +1,11 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import {
-  ClientCollectionRoute,
   CollectionStatusPage,
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
+import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { Page } from "#/components/Page.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
@@ -38,21 +38,13 @@ export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   component: AutomationRunsRoute,
 });
 
-function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
-}
-
 function AutomationRunsRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={<CollectionStatusPage backTo={automationsBackTo} message="Loading runs…" />}
     >
       <AutomationRunsPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
 }
 

@@ -1,18 +1,6 @@
-import type { z } from "zod";
-
 import { updateAutomationToolSchema } from "@clanki/contracts/automations/types";
 
 import type { UpdateAutomationApprovalDetails } from "./types.ts";
-
-function updateAutomationApprovalDetailsFromInput(
-  input: z.output<typeof updateAutomationToolSchema>,
-): UpdateAutomationApprovalDetails {
-  return {
-    kind: "update_automation",
-    id: input.id,
-    input,
-  };
-}
 
 export function parseUpdateAutomationApprovalDetails(
   input: unknown,
@@ -22,7 +10,7 @@ export function parseUpdateAutomationApprovalDetails(
     return null;
   }
 
-  return updateAutomationApprovalDetailsFromInput(parsed.data);
+  return { kind: "update_automation", id: parsed.data.id, input: parsed.data };
 }
 
 export function getUpdateAutomationApprovalTitle(details: UpdateAutomationApprovalDetails) {

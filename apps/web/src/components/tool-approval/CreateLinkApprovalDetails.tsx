@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 
-import type { CreateLinkApprovalDetails } from "#/lib/ai/tool-approval/index.ts";
+import type { CreateLinkApprovalDetails } from "#/lib/ai/tool-approval/types.ts";
 
 type CreateLinkApprovalDetailsProps = {
   details: CreateLinkApprovalDetails;

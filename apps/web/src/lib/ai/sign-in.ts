@@ -1,6 +1,7 @@
 import { AiError, type AiProvider, type ProviderName } from "@clanki/providers";
 import { z } from "zod";
 
+import type { SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
@@ -31,10 +32,11 @@ const signIns = holder.clankiSignIns;
 /** Why the last one failed, or null. A sign-in can be over before the page asks how it went. */
 const outcomes = holder.clankiSignInOutcomes;
 
-export type SignInStep = { url: string; needsCode: boolean };
-
 /** Starts over when a sign-in was already going on. Returns the page that the user has to open. */
-export async function startSignIn(name: ProviderName, provider: AiProvider): Promise<SignInStep> {
+export async function startSignIn(
+  name: ProviderName,
+  provider: AiProvider,
+): Promise<SignInStepInfo> {
   await cancelSignIn(name);
   outcomes.delete(name);
 
@@ -91,7 +93,7 @@ export async function startSignIn(name: ProviderName, provider: AiProvider): Pro
 }
 
 /** The sign-in that waits for the user, for a page that was opened again meanwhile. */
-export function getSignInStep(name: ProviderName): SignInStep | null {
+export function getSignInStep(name: ProviderName): SignInStepInfo | null {
   const signIn = signIns.get(name);
   return signIn?.url ? { url: signIn.url, needsCode: signIn.needsCode } : null;
 }

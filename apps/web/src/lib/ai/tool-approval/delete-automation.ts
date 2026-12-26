@@ -1,18 +1,6 @@
-import type { z } from "zod";
-
 import { automationIdSchema } from "@clanki/contracts/automations/types";
 
 import type { DeleteAutomationApprovalDetails } from "./types.ts";
-
-function deleteAutomationApprovalDetailsFromInput(
-  input: z.output<typeof automationIdSchema>,
-): DeleteAutomationApprovalDetails {
-  return {
-    kind: "delete_automation",
-    id: input.id,
-    input,
-  };
-}
 
 export function parseDeleteAutomationApprovalDetails(
   input: unknown,
@@ -22,7 +10,7 @@ export function parseDeleteAutomationApprovalDetails(
     return null;
   }
 
-  return deleteAutomationApprovalDetailsFromInput(parsed.data);
+  return { kind: "delete_automation", id: parsed.data.id, input: parsed.data };
 }
 
 export function getDeleteAutomationApprovalTitle(details: DeleteAutomationApprovalDetails) {

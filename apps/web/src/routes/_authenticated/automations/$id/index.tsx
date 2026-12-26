@@ -1,12 +1,10 @@
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouter, ClientOnly } from "@tanstack/react-router";
 import { History, Power, Trash2 } from "lucide-react";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
-import {
-  ClientCollectionRoute,
-  CollectionStatusPage,
-} from "#/components/collection/CollectionPage.tsx";
+import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
+import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { Page } from "#/components/Page.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
@@ -28,20 +26,12 @@ export const Route = createFileRoute("/_authenticated/automations/$id/")({
 
 function AutomationDetailRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={<CollectionStatusPage backTo={automationBackTo} message="Loading automation…" />}
     >
       <AutomationDetailPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
-}
-
-function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
 }
 
 async function refreshAutomations() {

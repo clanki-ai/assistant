@@ -6,7 +6,8 @@ import {
   requireChosenProvider,
   requireProviderName,
 } from "#/lib/ai/index.ts";
-import { createAgentTools, AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
+import { AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
+import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 

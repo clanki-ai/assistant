@@ -1,4 +1,4 @@
-import type { CreateEntityApprovalDetails } from "#/lib/ai/tool-approval/index.ts";
+import type { CreateEntityApprovalDetails } from "#/lib/ai/tool-approval/types.ts";
 
 import { ColumnList } from "./ColumnList.tsx";
 

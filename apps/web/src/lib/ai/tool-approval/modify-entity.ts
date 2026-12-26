@@ -1,22 +1,6 @@
-import type { z } from "zod";
-
 import { updateEntitySchema } from "@clanki/contracts/ontology/types";
 
 import type { ModifyEntityApprovalDetails } from "./types.ts";
-
-function modifyEntityApprovalDetailsFromInput(
-  input: z.output<typeof updateEntitySchema>,
-): ModifyEntityApprovalDetails {
-  return {
-    kind: "modify_entity",
-    name: input.name,
-    addColumns: input.addColumns.map((column) => ({
-      name: column.name,
-      type: column.type,
-      required: column.required,
-    })),
-  };
-}
 
 export function parseModifyEntityApprovalDetails(
   input: unknown,
@@ -26,7 +10,7 @@ export function parseModifyEntityApprovalDetails(
     return null;
   }
 
-  return modifyEntityApprovalDetailsFromInput(parsed.data);
+  return { kind: "modify_entity", ...parsed.data };
 }
 
 export function getModifyEntityApprovalTitle(details: ModifyEntityApprovalDetails) {
