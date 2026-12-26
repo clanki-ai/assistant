@@ -1,6 +1,6 @@
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { RowRecord } from "./row-validation.ts";
+import type { SavedRow } from "./row-validation.ts";
 import type {
   ExternalKey,
   OntologyEvent,
@@ -25,7 +25,7 @@ export function subscribeToRowEvents(name: string, subscriber: RowEventSubscribe
 export function createRowEvent(
   type: OntologyEventType,
   entity: string,
-  row: RowRecord & { id: number },
+  row: SavedRow,
   external?: ExternalKey,
 ): OntologyEvent {
   return {
