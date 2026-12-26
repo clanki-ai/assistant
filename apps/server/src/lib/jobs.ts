@@ -17,9 +17,9 @@ export const jobRunnerLayer = JobRunner.layer<AiProviders | Db | MailSettings | 
   handlers: [
     handleJob(automationRunJob, {
       run: Effect.fnUntraced(function* (job, context) {
-        const runEffect = Effect.runPromiseWith(yield* Effect.context<AiProviders | Db>());
-        yield* executeAutomationRun(job, context, ({ signal, ...options }) =>
-          runEffect(generateStructured(options), { signal }),
+        const services = yield* Effect.context<AiProviders | Db>();
+        yield* executeAutomationRun(job, context, (options) =>
+          Effect.provideContext(generateStructured(options), services),
         );
       }),
       onFailed: recordAutomationRunFailure,

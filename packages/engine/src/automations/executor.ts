@@ -1,7 +1,13 @@
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 
 import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
-import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "@clanki/contracts/errors";
+import {
+  AI_NOT_CONFIGURED,
+  AiPermanentError,
+  type AppError,
+  isAppError,
+} from "@clanki/contracts/errors";
 import { insertRows, listRows, updateRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
@@ -19,8 +25,7 @@ export type GenerateStructured = (options: {
   systemPrompt: string;
   prompt: string;
   schema: Record<string, unknown>;
-  signal: AbortSignal;
-}) => Promise<unknown>;
+}) => Effect.Effect<unknown, AppError>;
 
 type StepOptions = {
   userId: string;
@@ -44,20 +49,6 @@ function toAnswerError({ key }: AgentStep, cause: unknown): NonRetryableJobError
   return new StepFailed(message, { cause });
 }
 
-/** An interruption waits until the vendor's program has ended, or a new try could run next to it. */
-const ask = (
-  step: AgentStep,
-  generate: GenerateStructured,
-  question: Omit<Parameters<GenerateStructured>[0], "signal">,
-) =>
-  Effect.callback<unknown, NonRetryableJobError | StepFailed>((resume, signal) => {
-    const asking = generate({ ...question, signal }).then(
-      (answer) => resume(Effect.succeed(answer)),
-      (error: unknown) => resume(Effect.fail(toAnswerError(step, error))),
-    );
-    return Effect.promise(() => asking);
-  });
-
 const runAgent = Effect.fnUntraced(function* (
   step: AgentStep,
   context: RunContext,
@@ -79,12 +70,17 @@ const runAgent = Effect.fnUntraced(function* (
   }
 
   const contextBlock = yield* buildAgentContextPrompt(context, step.context);
-  const answer = yield* Effect.interruptible(
-    ask(step, generate, {
-      systemPrompt: "You extract structured data from trigger events.",
-      prompt: contextBlock ? `${step.prompt}\n\n${contextBlock}` : step.prompt,
-      schema: toStructuredOutputJsonSchema(outputSchema),
-    }),
+  const answer = yield* generate({
+    systemPrompt: "You extract structured data from trigger events.",
+    prompt: contextBlock ? `${step.prompt}\n\n${contextBlock}` : step.prompt,
+    schema: toStructuredOutputJsonSchema(outputSchema),
+  }).pipe(
+    Effect.interruptible,
+    Effect.catchCause((cause) =>
+      Cause.hasInterrupts(cause)
+        ? Effect.interrupt
+        : Effect.fail(toAnswerError(step, Cause.squash(cause))),
+    ),
   );
   return yield* parseAgentOutput(answer, outputSchema).pipe(
     Effect.mapError((error) => toAnswerError(step, new Error(error.message))),

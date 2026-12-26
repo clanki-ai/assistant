@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 
 import { expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
@@ -187,10 +188,10 @@ describe("executeAutomationRun", () => {
     Effect.gen(function* () {
       const { execute, loadRun } = yield* triggerRun([askStep]);
 
-      generate.mockResolvedValueOnce({ label: 7 });
+      generate.mockReturnValueOnce(Effect.succeed({ label: 7 }));
       expect((yield* Effect.flip(execute)).message).toMatch(/"ask"/);
 
-      generate.mockResolvedValueOnce({ label: "bill" });
+      generate.mockReturnValueOnce(Effect.succeed({ label: "bill" }));
       yield* execute;
 
       expect(yield* loadRun).toMatchObject({ stepResults: { ask: { label: "bill" } } });
@@ -201,18 +202,20 @@ describe("executeAutomationRun", () => {
   it.effect("waits until the AI has stopped when it is interrupted", () =>
     Effect.gen(function* () {
       const { execute } = yield* triggerRun([askStep]);
-      const asked = Promise.withResolvers<undefined>();
+      const asked = yield* Deferred.make<true>();
       const hasStopped = vi.fn<() => void>();
-      generate.mockImplementationOnce(async ({ signal }) => {
-        asked.resolve(undefined);
-        await once(signal, "abort");
-        // As a program that needs a moment to end.
-        await runWithDb(listRows("order"));
-        hasStopped();
-        throw new Error("stopped");
-      });
+      // As a program that needs a moment to end.
+      const stop = Effect.promise(() => runWithDb(listRows("order"))).pipe(
+        Effect.tap(() => Effect.sync(hasStopped)),
+      );
+      generate.mockReturnValueOnce(
+        Deferred.succeed(asked, true).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => stop),
+        ),
+      );
       const running = yield* Effect.forkChild(execute);
-      yield* Effect.promise(() => asked.promise);
+      yield* Deferred.await(asked);
 
       yield* Fiber.interrupt(running);
 
@@ -228,7 +231,9 @@ describe("executeAutomationRun", () => {
         new AiPermanentError("Not signed in"),
       ];
       for (const cause of causes) {
-        generate.mockRejectedValueOnce(cause);
+        generate.mockReturnValueOnce(
+          cause instanceof AppError ? Effect.fail(cause) : Effect.die(cause),
+        );
         const error = yield* Effect.flip(execute);
         expect(error).toBeInstanceOf(NonRetryableJobError);
         expect(error.message).toContain(cause.message);
