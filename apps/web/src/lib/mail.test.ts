@@ -45,6 +45,7 @@ import { upsertRow } from "#/lib/ontology/rows.ts";
 import { Route as integrationsRoute } from "#/routes/api/integrations.ts";
 import { Route as integrationRoute } from "#/routes/api/integrations/$id.ts";
 import { Route as syncRoute } from "#/routes/api/integrations/$id/sync.ts";
+import { Route as noticeRoute } from "#/routes/api/integrations/gmail-notice.ts";
 import { callApi } from "#/test/api.ts";
 import { createTestUser, lockDatabase, openTestDatabase } from "#/test/database.ts";
 
@@ -450,7 +451,7 @@ it("goes on where it stopped when the Gmail address is written in another way", 
   expect(await getIntegration()).toMatchObject({ data: { address: server.address } });
 });
 
-it("goes on with mail that was imported through Google's API", async () => {
+it("goes on with mail that was imported through Google's API, and shows the notice once", async () => {
   await stop();
   database.dispose();
   database = await openTestDatabase({
@@ -478,6 +479,9 @@ it("goes on with mail that was imported through Google's API", async () => {
 
   // Not "a0", which is older than the last sync and was not imported then.
   expect(await listMail()).toEqual(["Parcel a1", "Parcel a2"]);
+  expect(await read(callApi(noticeRoute, "GET"))).toEqual({ data: true });
+  await read(callApi(noticeRoute, "DELETE"));
+  expect(await read(callApi(noticeRoute, "GET"))).toEqual({ data: false });
 });
 
 it("takes a new key for the same mailbox, but no second mailbox", async () => {
