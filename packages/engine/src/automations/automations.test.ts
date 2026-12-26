@@ -23,7 +23,7 @@ const sampleEvent: OntologyEvent = {
     body_text: "Tracking 1Z999",
   },
   source: { type: "integration", userId: "user-1", integrationId: 2 },
-  occurredAt: new Date().toISOString(),
+  occurredAt: "2026-01-01T00:00:00.000Z",
 };
 
 describe("matchesFilter", () => {

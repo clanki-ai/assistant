@@ -132,6 +132,8 @@ const createEntity = (name: string, headers: OutgoingHttpHeaders) =>
     body: JSON.stringify({ name }),
   });
 
+// Starts the built server, which takes a while on a busy machine.
+// oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- see above
 beforeAll(async () => {
   port = await findFreePort();
   origin = `http://127.0.0.1:${port}`;
@@ -310,6 +312,7 @@ describe("server", () => {
     cookie = toCookie((await openSession(await getLink(), {})).cookies);
   });
 
+  // oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- starts the server twice more
   it("lets only one process use the data directory, until that process dies", async () => {
     const second = startServer(await findFreePort());
     await vi.waitFor(() => expect(second.exitCode).toBe(1), { timeout: 20_000 });

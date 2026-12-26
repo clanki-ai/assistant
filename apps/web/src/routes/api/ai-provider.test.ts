@@ -1,5 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
-
 import type { AiProvider, ProviderName } from "@clanki/providers";
 import { createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -97,8 +95,11 @@ it("tells how a sign-in ended that was over before the page asked", async () => 
     }),
   );
   await callApi(signInRoute, "POST", { params });
-  await sleep(10);
-  const failed = await callApi(signInRoute, "GET", { params });
+  const failed = await vi.waitFor(async () => {
+    const response = await callApi(signInRoute, "GET", { params });
+    expect(response.status).toBe(502);
+    return response;
+  });
 
   expect(failed.status).toBe(502);
   expect(await failed.text()).not.toContain("secret");

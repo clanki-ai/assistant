@@ -1,3 +1,4 @@
+/* oxlint-disable clanki/no-real-time-wait-in-tests -- renewals run on a real server, and some tests check that nothing happens for a while */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";

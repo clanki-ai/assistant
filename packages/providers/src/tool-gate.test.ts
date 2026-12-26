@@ -1,4 +1,4 @@
-import { setTimeout } from "node:timers/promises";
+import { setImmediate } from "node:timers/promises";
 
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -14,17 +14,17 @@ const call = (id: string | undefined, rowId: unknown = "row-1", name = "delete_r
   args: { id: rowId },
 });
 
-/** Takes a while, like a database. */
+/** Answers later, like a database. */
 class SlowStore extends MemoryToolCallStore {
   override async add(...args: Parameters<MemoryToolCallStore["add"]>) {
     const added = await super.add(...args);
-    await setTimeout(20);
+    await setImmediate();
     return added;
   }
 
   override async move(...args: Parameters<MemoryToolCallStore["move"]>) {
     const moved = await super.move(...args);
-    await setTimeout(20);
+    await setImmediate();
     return moved;
   }
 }
@@ -272,11 +272,14 @@ describe("ToolGate", () => {
     });
 
     it("waits for a tool that is running", async () => {
-      deleteRow.mockImplementationOnce(() => setTimeout(30, "deleted"));
+      const tool = Promise.withResolvers<unknown>();
+      deleteRow.mockReturnValueOnce(tool.promise);
       const running = runApproved("call-1");
       await vi.waitFor(() => expect(deleteRow).toHaveBeenCalled());
 
-      await stop();
+      const stopped = stop();
+      tool.resolve("deleted");
+      await stopped;
 
       expect(states()).toStrictEqual(["finished"]);
       expect(outcomes()).toStrictEqual(["finished"]);
