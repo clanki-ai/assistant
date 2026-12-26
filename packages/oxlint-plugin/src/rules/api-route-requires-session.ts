@@ -28,24 +28,87 @@ function checksSession(value: unknown): boolean {
   return Object.entries(value).some(([key, child]) => key !== "parent" && checksSession(child));
 }
 
-/** The lint config scopes this to the API routes. */
+const shapeMessage =
+  "Write an API route as `export const filmsRoute = defineRoute(path, { GET: … })`, with every handler in place. In another shape, its session checks cannot be checked.";
+
+function isRouteDefinition(node: ESTree.Node | null | undefined): node is ESTree.CallExpression {
+  return (
+    node?.type === "CallExpression" &&
+    node.callee.type === "Identifier" &&
+    node.callee.name === "defineRoute"
+  );
+}
+
+/**
+ * For the API routes and the list of them. A route has only one shape, so that no handler can escape
+ * this rule. The lint config says which files these are.
+ */
 export const apiRouteRequiresSession = defineRule({
   meta: {
     type: "problem",
     docs: { description: "Require every API handler to check the session itself." },
   },
   create(context) {
+    const reportShape = (node: ESTree.Node) => context.report({ node, message: shapeMessage });
+    const isList = context.filename.endsWith("api/routes.ts");
+    const importedRoutes = new Set<string>();
+
     return {
+      ImportDeclaration(node) {
+        for (const specifier of node.specifiers) {
+          if (isList && node.source.value.startsWith("./routes/")) {
+            importedRoutes.add(specifier.local.name);
+          }
+        }
+      },
+      Identifier(node) {
+        if (node.name !== "defineRoute") {
+          return;
+        }
+        const { parent } = node;
+        const isImport = parent.type === "ImportSpecifier" && parent.local.name === "defineRoute";
+        const isCall = isRouteDefinition(parent) && parent.callee === node;
+        if (!isImport && !isCall) {
+          reportShape(node);
+        }
+      },
+      ExportNamedDeclaration(node) {
+        if (isList || node.exportKind === "type") {
+          return;
+        }
+        const { declaration } = node;
+        if (
+          declaration?.type !== "VariableDeclaration" ||
+          !declaration.declarations.every(({ init }) => isRouteDefinition(init))
+        ) {
+          reportShape(node);
+        }
+      },
+      ExportDefaultDeclaration: reportShape,
+      ExportAllDeclaration: reportShape,
+      ArrayExpression(node) {
+        if (!isList) {
+          return;
+        }
+        for (const element of node.elements) {
+          if (element?.type !== "Identifier" || !importedRoutes.has(element.name)) {
+            reportShape(element ?? node);
+          }
+        }
+      },
       CallExpression(node) {
-        if (node.callee.type !== "Identifier" || node.callee.name !== "defineRoute") {
+        if (!isRouteDefinition(node)) {
           return;
         }
         const handlers = node.arguments.at(1);
         if (handlers?.type !== "ObjectExpression") {
+          reportShape(node);
           return;
         }
         for (const handler of handlers.properties) {
-          if (handler.type === "Property" && !checksSession(handler.value)) {
+          if (handler.type !== "Property" || !isFunction(handler.value)) {
+            reportShape(handler);
+          } else if (!checksSession(handler.value)) {
             context.report({
               node: handler.key,
               message:
@@ -57,3 +120,7 @@ export const apiRouteRequiresSession = defineRule({
     };
   },
 });
+
+function isFunction(node: ESTree.Node): boolean {
+  return node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression";
+}
