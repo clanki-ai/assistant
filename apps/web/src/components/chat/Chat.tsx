@@ -18,6 +18,7 @@ import {
 } from "@clanki/contracts/chats/images";
 import type { ChatMessage, ChatPart, UserMessageInput } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
+import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,7 +78,7 @@ function ErrorAlert({ code, message }: { code: string; message: string }) {
         {PROVIDER_ERRORS.has(code) ? (
           <>
             {" "}
-            <Link to="." search={{ settings: "providers" }}>
+            <Link to="." search={{ settings: "providers" }} className="touch-target">
               Open settings
             </Link>
           </>
@@ -124,8 +125,10 @@ function ChatMessageRow({
               <div
                 // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
                 key={index}
-                className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                  isUser ? "bg-primary text-primary-foreground" : "text-foreground"
+                className={`rounded-2xl py-2.5 text-sm leading-relaxed ${
+                  isUser
+                    ? "max-w-[90%] bg-primary px-4 text-primary-foreground"
+                    : "max-w-full px-1 text-foreground md:max-w-[90%] md:px-4"
                 }`}
               >
                 <MarkdownContent content={part.text} variant={isUser ? "user" : "assistant"} />
@@ -177,6 +180,7 @@ export function Chat({ chatId }: { chatId?: string }) {
   const pendingImagesRef = useRef(pendingImages);
   pendingImagesRef.current = pendingImages;
 
+  const visibleArea = useVisibleArea();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { chat, error: loadError, isRunning } = useChat(chatId);
@@ -246,6 +250,26 @@ export function Chat({ chatId }: { chatId?: string }) {
     virtualizer.scrollToEnd();
     setDidInitialScroll(true);
   }, [didInitialScroll, messages.length, virtualizer]);
+
+  // An on-screen keyboard takes space from the end, where the newest message is.
+  useEffect(() => {
+    const list = parentRef.current;
+    let height = list?.clientHeight ?? 0;
+    const observer = new ResizeObserver(() => {
+      if (!list) {
+        return;
+      }
+      const wasAtEnd = list.scrollHeight - list.scrollTop - height <= SCROLL_END_THRESHOLD;
+      height = list.clientHeight;
+      if (wasAtEnd) {
+        list.scrollTo({ top: list.scrollHeight });
+      }
+    });
+    if (list) {
+      observer.observe(list);
+    }
+    return () => observer.disconnect();
+  }, []);
 
   const removePendingImage = (id: string) => {
     setPendingImages((current) => {
@@ -317,7 +341,14 @@ export function Chat({ chatId }: { chatId?: string }) {
   };
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div
+      className="flex h-dvh flex-col"
+      style={
+        visibleArea
+          ? { height: visibleArea.height, transform: `translateY(${visibleArea.top}px)` }
+          : undefined
+      }
+    >
       <PageBar>
         <h1 className="m-0 truncate text-sm font-medium">
           {chatId ? (chat?.title ?? "") : "New chat"}
@@ -400,7 +431,7 @@ export function Chat({ chatId }: { chatId?: string }) {
 
       <form
         onSubmit={handleSubmit}
-        className="shrink-0 border-t border-border bg-background px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="shrink-0 border-t border-border bg-background px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pt-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="mx-auto flex max-w-2xl flex-col gap-2">
           {attachmentError ? (
@@ -436,7 +467,7 @@ export function Chat({ chatId }: { chatId?: string }) {
             </div>
           ) : null}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pointer-coarse:-ml-2.5">
             <input
               ref={fileInputRef}
               type="file"
@@ -463,6 +494,7 @@ export function Chat({ chatId }: { chatId?: string }) {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Message Clanki…"
+              enterKeyHint="send"
               disabled={isBusy}
               className="flex-1"
             />

@@ -12,6 +12,7 @@ import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -111,60 +112,104 @@ function AutomationRunsPage() {
               </CardContent>
             </Card>
           ) : (
-            <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Started</TableHead>
-                      <TableHead>Finished</TableHead>
-                      <TableHead>Trigger row</TableHead>
-                      <TableHead>Error</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {runs.map((run) => (
-                      <TableRow key={run.id}>
-                        <TableCell>
-                          <RunStatusBadge status={run.status} />
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">
-                          {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">
-                          {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          <span className="inline-flex flex-wrap items-center gap-1.5">
-                            <EntityButton name={run.triggerSnapshot.entity} />
-                            <Link
-                              to="/entities/$entity/$rowId"
-                              params={{
-                                entity: run.triggerSnapshot.entity,
-                                rowId: String(run.triggerSnapshot.rowId),
-                              }}
-                              className="font-mono text-muted-foreground underline-offset-4 hover:underline"
-                            >
-                              #{run.triggerSnapshot.rowId}
-                            </Link>
-                          </span>
-                        </TableCell>
-                        <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
-                          {run.error ?? "—"}
-                        </TableCell>
+            <>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
+                {runs.map((run) => (
+                  <li key={run.id}>
+                    <RunCard run={run} />
+                  </li>
+                ))}
+              </ul>
+              <Card className="hidden overflow-hidden md:block">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Started</TableHead>
+                        <TableHead>Finished</TableHead>
+                        <TableHead>Trigger row</TableHead>
+                        <TableHead>Error</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </Card>
+                    </TableHeader>
+                    <TableBody>
+                      {runs.map((run) => (
+                        <TableRow key={run.id}>
+                          <TableCell>
+                            <RunStatusBadge status={run.status} />
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-sm">
+                            {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-sm">
+                            {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            <TriggerRow event={run.triggerSnapshot} />
+                          </TableCell>
+                          <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
+                            {run.error ?? "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </Card>
+            </>
           )
         ) : (
           <CollectionStatusCard message="Loading runs…" />
         )}
       </div>
     </Page>
+  );
+}
+
+/** A run on a screen that is too narrow for the table. */
+function RunCard({
+  run,
+}: {
+  run: {
+    status: AutomationRunStatus;
+    triggerSnapshot: OntologyEvent;
+    startedAt: Date | null;
+    finishedAt: Date | null;
+    error: string | null;
+  };
+}) {
+  return (
+    <Card size="sm">
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <RunStatusBadge status={run.status} />
+          <TriggerRow event={run.triggerSnapshot} />
+        </div>
+        <p className="m-0 text-xs text-muted-foreground">
+          {run.startedAt ? `Started ${formatEntityDate(run.startedAt)}` : "Not started"}
+          {run.finishedAt ? ` · Finished ${formatEntityDate(run.finishedAt)}` : ""}
+        </p>
+        {run.error ? <p className="m-0 text-sm text-destructive">{run.error}</p> : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TriggerRow({ event }: { event: OntologyEvent }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <EntityButton name={event.entity} />
+      <Link
+        to="/entities/$entity/$rowId"
+        params={{
+          entity: event.entity,
+          rowId: String(event.rowId),
+        }}
+        className="touch-target font-mono text-muted-foreground underline-offset-4 hover:underline"
+      >
+        #{event.rowId}
+      </Link>
+    </span>
   );
 }
 

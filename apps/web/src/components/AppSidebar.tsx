@@ -30,7 +30,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <SidebarHeader className="pl-[calc(0.5rem+env(safe-area-inset-left))] pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex h-8 items-center px-3 font-heading text-base font-semibold">
           Clanki
         </div>
@@ -47,14 +47,14 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="pl-[env(safe-area-inset-left)]">
         <SidebarGroup>
           <SidebarGroupLabel>Chats</SidebarGroupLabel>
           <ChatList onOpen={closeSheet} />
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <SidebarFooter className="pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <SidebarMenu>
           {PAGES.map(({ to, label, icon: Icon }) => (
             <SidebarMenuItem key={to}>

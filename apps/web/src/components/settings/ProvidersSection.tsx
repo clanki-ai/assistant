@@ -341,7 +341,7 @@ function ModelChoice({ provider: { name, models, status } }: { provider: Provide
             <label key={purpose} className="flex flex-col gap-1.5 text-muted-foreground">
               {label}
               <select
-                className="h-9 w-full rounded-xl border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                className="h-9 w-full pointer-coarse:h-11 pointer-coarse:text-base rounded-xl border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 value={chosen ?? ""}
                 disabled={!available || choose.isPending}
                 onChange={({ target }) => choose.mutate({ purpose, model: target.value || null })}

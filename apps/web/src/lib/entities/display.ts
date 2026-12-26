@@ -28,12 +28,17 @@ export function formatCellValue(value: unknown) {
   return "—";
 }
 
+/** The column that names a row, if there is one. */
+export function getRowPrimaryColumn(columns: EntityColumn[]): string | undefined {
+  return columns.find((column) => column.type === "text" && column.name !== "id")?.name;
+}
+
 export function getRowPrimaryLabel(
   row: Partial<Record<string, string | number | boolean | null>>,
   columns: EntityColumn[],
 ) {
-  const textColumn = columns.find((column) => column.type === "text" && column.name !== "id");
-  const label = textColumn && row[textColumn.name];
+  const column = getRowPrimaryColumn(columns);
+  const label = column && row[column];
   if (label !== undefined && label !== null) {
     return String(label);
   }

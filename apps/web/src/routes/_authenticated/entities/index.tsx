@@ -103,7 +103,7 @@ function EntitiesIndexPage() {
                     className="block px-4 py-4 no-underline transition-colors hover:bg-muted/40"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <h2 className="m-0 truncate font-heading text-lg font-medium">
+                      <h2 className="m-0 min-w-0 font-heading md:truncate text-lg font-medium">
                         {entity.name}
                       </h2>
                       <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

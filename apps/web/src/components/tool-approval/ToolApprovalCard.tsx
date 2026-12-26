@@ -33,7 +33,7 @@ export function ToolApprovalCard({ call, disabled, onDecide, className }: ToolAp
   const description = getToolApprovalDescription(details);
 
   return (
-    <Card className={cn("w-full max-w-[90%]", className)}>
+    <Card className={cn("w-full md:max-w-[90%]", className)}>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}

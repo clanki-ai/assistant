@@ -126,7 +126,7 @@ function EntityRowPage() {
                         <Link
                           to="/entities/$entity/$rowId"
                           params={{ entity: link.target, rowId: String(value) }}
-                          className="break-all font-medium"
+                          className="touch-target font-medium md:break-all"
                         >
                           {formatCellValue(value)}
                           <span className="font-normal text-muted-foreground">
@@ -139,7 +139,7 @@ function EntityRowPage() {
                           {formatCellValue(value)}
                         </pre>
                       ) : (
-                        <span className="break-all">{formatCellValue(value)}</span>
+                        <span className="md:break-all">{formatCellValue(value)}</span>
                       )}
                     </div>
                   </div>

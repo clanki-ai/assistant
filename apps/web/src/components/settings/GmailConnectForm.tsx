@@ -89,7 +89,7 @@ export function GmailConnectForm({
         </Step>
         <Step number={3}>
           <label htmlFor={`${id}-key`}>Paste the app password</label>
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-sm:flex-col max-sm:items-start">
             <Input
               ref={keyInput}
               id={`${id}-key`}

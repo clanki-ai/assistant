@@ -7,6 +7,7 @@ const STYLE = `
   h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
   code { overflow-wrap: anywhere; }
   a { display: inline-block; margin-top: 0.5rem; padding: 0.4rem 1rem; border: 1px solid; border-radius: 1rem; color: inherit; text-decoration: none; }
+  @media (pointer: coarse) { a { padding-block: 0.7rem; } }
 `;
 
 function escapeHtml(text: string): string {

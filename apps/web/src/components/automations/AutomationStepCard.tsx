@@ -122,10 +122,10 @@ function FieldMappingTable({ group }: { group: StepFieldMappingGroup }) {
         <TableBody>
           {group.mappings.map((mapping) => (
             <TableRow key={`${group.title}-${mapping.field}`}>
-              <TableCell className="px-3 py-2 align-top font-mono text-xs text-foreground">
+              <TableCell className="px-3 py-2 align-top font-mono text-xs whitespace-normal text-foreground md:whitespace-nowrap">
                 {mapping.field}
               </TableCell>
-              <TableCell className="px-3 py-2 align-top font-mono text-xs break-all text-muted-foreground">
+              <TableCell className="px-3 py-2 align-top font-mono text-xs whitespace-normal text-muted-foreground md:whitespace-nowrap md:break-all">
                 {mapping.value}
               </TableCell>
             </TableRow>
