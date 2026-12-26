@@ -1,6 +1,6 @@
 import type { ListItem, Nodes, PhrasingContent, Table } from "mdast";
 import { createContext, type ReactNode, use } from "react";
-import { Linking, ScrollView, Text, type TextStyle, View } from "react-native";
+import { Alert, Linking, ScrollView, Text, type TextStyle, View } from "react-native";
 
 import { parseMarkdown, toPlainText, toSafeLink } from "#/lib/markdown.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -25,6 +25,17 @@ function ParagraphText({ children, style }: { children: ReactNode; style?: TextS
   );
 }
 
+/** The text of a link can name another address than the one it opens. */
+function askToOpen(link: string) {
+  const { host } = new URL(link);
+  const open = () =>
+    Linking.openURL(link).catch(() => Alert.alert("Could not open the link", link));
+  Alert.alert(host ? `Open ${host}?` : "Write a mail?", link, [
+    { text: "Cancel", style: "cancel" },
+    { text: "Open", onPress: () => void open() },
+  ]);
+}
+
 function LinkText({ address, children }: { address: string; children: ReactNode }) {
   const link = toSafeLink(address);
   if (link === null) {
@@ -33,7 +44,7 @@ function LinkText({ address, children }: { address: string; children: ReactNode 
   return (
     <Text
       accessibilityRole="link"
-      onPress={() => void Linking.openURL(link)}
+      onPress={() => askToOpen(link)}
       style={{ textDecorationLine: "underline" }}
     >
       {children}
