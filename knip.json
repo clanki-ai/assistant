@@ -21,6 +21,9 @@
       "project": ["**/*.ts!", "!src/testing/**!"],
       "ignoreIssues": { "src/testing/**": ["exports"] }
     },
+    "packages/ontology": {
+      "includeEntryExports": true
+    },
     "packages/providers": {
       "entry": ["scripts/chat.ts!"],
       "project": ["**/*.ts!", "!src/**/testing/**!"]

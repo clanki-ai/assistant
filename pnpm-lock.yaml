@@ -254,6 +254,9 @@ importers:
       '@clanki/home':
         specifier: workspace:*
         version: link:../../packages/home
+      '@clanki/ontology':
+        specifier: workspace:*
+        version: link:../../packages/ontology
       '@clanki/providers':
         specifier: workspace:*
         version: link:../../packages/providers
@@ -436,6 +439,25 @@ importers:
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
 
   packages/home:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.0.1
+        version: 26.0.1
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
+
+  packages/ontology:
+    dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@clanki/db':
+        specifier: workspace:*
+        version: link:../db
+      drizzle-orm:
+        specifier: ^0.45.2
+        version: 0.45.2(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)
     devDependencies:
       '@types/node':
         specifier: ^26.0.1

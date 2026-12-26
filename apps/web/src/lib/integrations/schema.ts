@@ -4,10 +4,10 @@ import { getDb } from "@clanki/db";
 
 import type { IntegrationContract } from "./contracts/types.ts";
 import { AppError } from "@clanki/contracts/errors";
-import { createEntity, getEntityByName, markEntityManagedBy } from "#/lib/ontology/entities.ts";
-import { createLink, listLinks } from "#/lib/ontology/links.ts";
-import { getEntityColumns } from "#/lib/ontology/introspect.ts";
-import { buildAddColumnSql } from "#/lib/ontology/ddl.ts";
+import { createEntity, getEntityByName, markEntityManagedBy } from "@clanki/ontology/entities";
+import { createLink, listLinks } from "@clanki/ontology/links";
+import { getEntityColumns } from "@clanki/ontology/introspect";
+import { buildAddColumnSql } from "@clanki/ontology/ddl";
 import { findMissingContractColumns } from "./schema-validation.ts";
 
 async function ensureContractEntity(

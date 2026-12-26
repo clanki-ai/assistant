@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
-import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
+import { createEntity, listEntities, updateEntity } from "@clanki/ontology/entities";
 import { createEntitySchema, updateEntitySchema } from "@clanki/contracts/ontology/types";
 
 export const Route = createFileRoute("/api/entities")({

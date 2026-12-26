@@ -3,8 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@clanki/db";
 import { integrations } from "@clanki/db/schema";
 import type { ReportError } from "@clanki/contracts/errors";
-import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
-import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
+import { deleteRowByExternalKey, upsertRow } from "@clanki/ontology/rows";
+import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
