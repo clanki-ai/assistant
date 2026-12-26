@@ -32,7 +32,7 @@ packages/
   providers/      AI vendors: sign-in, models and agent sessions
 ```
 
-The product is called Clanki. The word "ontology", its old name, is only for the data model: this package, and the `ontology_` tables, whose prefix also keeps their names apart from those of entities.
+The product is called Clanki. The word "ontology", its old name, is only for the data model: this package, and the `ontology_` tables.
 
 Packages are named `@clanki/*`. They export TypeScript source and have no build step of their own.
 
@@ -80,6 +80,12 @@ Pages use only `/api`, and Start sends an empty page for each of them (`defaultS
 - **`lib/runtime.ts`** connects these at startup.
 
 No integration has its own trigger yet: Gmail writes rows, and automations react to those.
+
+### Tables of entities
+
+The rows of an entity `film` are in the table `entity_film`, so an entity can have any name without touching a table of Clanki or SQLite. `entityTableName()` in `entity-tables.ts` of `packages/db` is the only place that adds the prefix, and only SQL uses the result: the API, links, automations and external ids all use `film`. Never give a table or index of Clanki a name that starts with `entity_`.
+
+A database from before the prefix gets it in `prefixEntityTables()`, right after the migrations. That cannot be an SQL migration, because SQLite cannot rename tables whose names it has to look up.
 
 ### Row events
 

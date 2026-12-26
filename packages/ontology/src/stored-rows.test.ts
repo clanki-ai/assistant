@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { integrationExternalIds, integrations } from "@clanki/db/schema";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
-import { createEntity } from "./entities.ts";
+import { createEntity, updateEntity } from "./entities.ts";
 import { subscribeToRowEvents } from "./events.ts";
 import { createLink } from "./links.ts";
 import {
@@ -165,12 +165,51 @@ describe("row events", () => {
   });
 });
 
-it.each(["user", "jobs", "ontology_entities", "sqlite_stats"])(
-  "does not let an entity take the internal table name %s",
-  async (name) => {
-    await expect(createEntity({ name, columns: [] })).rejects.toMatchObject({
-      code: "reserved_entity",
-      status: 400,
-    });
-  },
-);
+describe("names of entities", () => {
+  it("can be those of internal tables, without reaching them", async () => {
+    const { db } = database;
+    const tables = await db.all<{ name: string }>(
+      // Not the one where every first insert into an entity adds its last row id.
+      sql`SELECT name FROM sqlite_schema WHERE type = 'table' AND name <> 'sqlite_sequence'`,
+    );
+    const names = [...tables.map(({ name }) => name), "sqlite_master", "sqlite_schema"];
+    expect(new Set(names)).toContain("stored_credentials");
+
+    for (const name of names) {
+      await expect(listRows(name)).rejects.toMatchObject({ code: "entity_not_found" });
+      await expect(insertRows(name, [{}])).rejects.toMatchObject({ code: "entity_not_found" });
+      const internal = sql.identifier(name);
+      const count = () => db.all(sql`SELECT count(*) FROM ${internal}`);
+
+      await createEntity({ name, columns: [{ name: "note", type: "text", required: false }] });
+      const before = await count();
+      await insertRows(name, [{ note: "a" }, { note: "b" }]);
+      await updateRow(name, 1, { note: "c" });
+      await deleteRow(name, 2);
+
+      expect(await listRows(name)).toStrictEqual([{ id: 1, note: "c" }]);
+      expect(await count()).toStrictEqual(before);
+    }
+  });
+
+  it.each(["select", 'we"ird', "it's; DROP TABLE jobs --", "ünï code", "sqlite_x"])(
+    "can be %s",
+    async (name) => {
+      await createEntity({ name, columns: [] });
+      await createEntity({ name: `${name} 2`, columns: [] });
+      await createLink({ source: `${name} 2`, target: name, linkName: "parent", required: false });
+      await updateEntity({
+        name,
+        addColumns: [{ name: "note", type: "text", required: false }],
+      });
+
+      await insertRows(name, [{ note: "a" }]);
+      await insertRows(`${name} 2`, [{ parent_id: 1 }]);
+
+      expect(await listRows(name, { filters: { note: "a" } })).toStrictEqual([
+        { id: 1, note: "a" },
+      ]);
+      await expect(deleteRow(name, 1)).rejects.toMatchObject({ code: "row_referenced" });
+    },
+  );
+});

@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { getDb } from "@clanki/db";
 
-import { quoteIdentifier } from "./ddl.ts";
+import { entityTableSql } from "./ddl.ts";
 import type { TableColumnInfo } from "./row-validation.ts";
 import { sqliteTypeToColumnType } from "./sqlite-type.ts";
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
@@ -18,9 +18,9 @@ export type TableInfoRow = {
 
 export async function readTableInfo(
   db: ReturnType<typeof getDb>,
-  tableName: string,
+  entityName: string,
 ): Promise<TableInfoRow[]> {
-  return db.all<TableInfoRow>(sql.raw(`PRAGMA table_info(${quoteIdentifier(tableName)})`));
+  return db.all<TableInfoRow>(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`));
 }
 
 export function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {
@@ -43,16 +43,16 @@ export function tableInfoRowToTableColumnInfo(row: TableInfoRow): TableColumnInf
 
 export async function getEntityColumns(
   db: ReturnType<typeof getDb>,
-  tableName: string,
+  entityName: string,
 ): Promise<EntityColumn[]> {
-  const rows = await readTableInfo(db, tableName);
+  const rows = await readTableInfo(db, entityName);
   return rows.map((row) => tableInfoRowToEntityColumn(row));
 }
 
 export async function getTableColumns(
   db: ReturnType<typeof getDb>,
-  tableName: string,
+  entityName: string,
 ): Promise<TableColumnInfo[]> {
-  const rows = await readTableInfo(db, tableName);
+  const rows = await readTableInfo(db, entityName);
   return rows.map((row) => tableInfoRowToTableColumnInfo(row));
 }
