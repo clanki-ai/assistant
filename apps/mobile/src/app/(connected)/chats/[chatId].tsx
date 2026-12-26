@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { isRunning as isChatRunning } from "@clanki/client/data/chats";
+import { type ClientError, Refused, Unreachable, Unreadable } from "@clanki/client/errors";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ChatMessage } from "#/components/chat-message.tsx";
@@ -11,11 +13,9 @@ import { Composer } from "#/components/composer.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
-import { hasErrorCode } from "#/lib/api/client.ts";
 import { useApprovals } from "#/lib/use-approvals.ts";
 import { useChat } from "#/lib/use-chat.ts";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
-import { findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
 
 const END_THRESHOLD = 40;
@@ -30,16 +30,19 @@ export default function ChatScreen() {
   const list = useRef<FlatList<Message>>(null);
   const [isAtEnd, setIsAtEnd] = useState(true);
   const [draft, setDraft] = useState("");
-  const { chat, error, load, send, isSending, sendError, stop } = useChat(chatId, (text, id) => {
-    // It can come a while after a failure, when the user went on writing.
-    setDraft((current) => (current.trim() === text ? "" : current));
-    list.current?.scrollToOffset({ offset: 0 });
-    router.setParams({ chatId: id });
-  });
+  const { chat, error, load, isLoading, send, isSending, sendError, stop } = useChat(
+    chatId,
+    (text, id) => {
+      // It can come a while after a failure, when the user went on writing.
+      setDraft((current) => (current.trim() === text ? "" : current));
+      list.current?.scrollToOffset({ offset: 0 });
+      router.setParams({ chatId: id });
+    },
+  );
 
   const approvals = useApprovals(chatId, chat, load);
 
-  const isRunning = chat !== null && findRunningMessage(chat) !== undefined;
+  const isRunning = chat !== undefined && isChatRunning(chat);
   const bottomSpace = Math.max(insets.bottom, 12);
   return (
     <KeyboardAvoidingView
@@ -86,7 +89,7 @@ export default function ChatScreen() {
           title="Could not load the chat"
           // Most often for the same reason as a message that was not sent, and there is little space.
           error={sendError ? null : error}
-          isRetrying={false}
+          isRetrying={isLoading}
           onRetry={load}
         />
         <SendError
@@ -105,18 +108,22 @@ export default function ChatScreen() {
             stop.reset();
             send(draft.trim());
           }}
-          onStop={() => stop.mutate()}
+          onStop={() => {
+            if (chatId !== null) {
+              stop.run(chatId);
+            }
+          }}
         />
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-type SendErrorProps = { error: Error | null; isNewChat: boolean; onOpenChats: () => void };
+type SendErrorProps = { error: ClientError | null; isNewChat: boolean; onOpenChats: () => void };
 
 function SendError({ error, isNewChat, onOpenChats }: SendErrorProps) {
   // Another chat looks for the message by itself. Without an ID, only the user can.
-  if (isNewChat && (hasErrorCode(error, "unreachable") || hasErrorCode(error, "unreadable"))) {
+  if (isNewChat && (error instanceof Unreachable || error instanceof Unreadable)) {
     return (
       <ErrorAlert
         title="Your message may have arrived"
@@ -129,7 +136,7 @@ function SendError({ error, isNewChat, onOpenChats }: SendErrorProps) {
     <ErrorAlert
       title="Could not send the message"
       error={error}
-      action={hasErrorCode(error, AI_NOT_CONFIGURED) ? <SetupHint /> : null}
+      action={error instanceof Refused && error.code === AI_NOT_CONFIGURED ? <SetupHint /> : null}
     />
   );
 }

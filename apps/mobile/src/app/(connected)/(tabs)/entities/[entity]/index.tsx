@@ -1,23 +1,48 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 
+import {
+  entitiesQuery,
+  loadOlderRows,
+  reloadEntities,
+  reloadRowList,
+  rowListQuery,
+} from "@clanki/client/data/entities";
+import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { formatValue, getRowTitle } from "#/lib/row-display.ts";
-import { useRows } from "#/lib/use-entities.ts";
-import { useRefresh } from "#/lib/use-refresh.ts";
+import { formatValue, getListColumns, getRowTitle } from "#/lib/row-display.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 /** The rows of one entity, with the newest first. */
 export default function RowsScreen() {
   const { entity: name } = useLocalSearchParams<{ entity: string }>();
   const router = useRouter();
-  const { entities, columns, rows } = useRows(name);
-  const { isRefreshing, refresh } = useRefresh(() =>
-    // Without the columns, the rows load by themselves as soon as those are known.
-    Promise.all([entities.refetch(), columns ? rows.refetch() : null]),
-  );
+  const entities = useScreenQuery(entitiesQuery());
+  const entity = entities.data?.find((candidate) => candidate.name === name);
+  const columns = entity && getListColumns(entity.columns);
+  const list = columns && {
+    entity: name,
+    columns: ["id", columns.title, ...columns.details]
+      .filter((column) => column !== undefined)
+      .join(","),
+  };
+  const rows = useScreenQuery(list ? rowListQuery(list.entity, list.columns) : null);
+  const reloadAll = useMutation(reloadRowList);
+  // The rows load by themselves as soon as their columns are known.
+  const reloadColumns = useMutation(reloadEntities);
+  const older = useMutation(loadOlderRows);
+
+  const refresh = () => {
+    older.reset();
+    if (list) {
+      reloadAll.run(list);
+    } else {
+      reloadColumns.run();
+    }
+  };
 
   const title = <Stack.Screen options={{ title: name }} />;
   if (entities.data && !columns) {
@@ -30,15 +55,17 @@ export default function RowsScreen() {
   }
 
   const loadMore = () => {
-    if (rows.hasNextPage && !rows.isFetching) {
-      void rows.fetchNextPage();
+    const last = rows.data?.rows.at(-1);
+    // Also while the rows are loaded again, because the list tells only once that its end is reached.
+    if (list && last && rows.data?.hasMore && !older.isPending) {
+      older.run({ ...list, before: last.id });
     }
   };
   return (
     <>
       {title}
       <ItemList
-        items={rows.data?.pages.flat()}
+        items={rows.data?.rows}
         getKey={({ id }) => String(id)}
         renderItem={(row) => (
           <ListRow
@@ -54,21 +81,21 @@ export default function RowsScreen() {
         )}
         emptyText="No rows yet"
         errorTitle={`Could not load the rows of ${name}`}
-        error={entities.error ?? (rows.isFetchNextPageError ? null : rows.error)}
-        isRefreshing={isRefreshing}
+        error={entities.error ?? rows.error}
+        isRefreshing={reloadAll.isPending || reloadColumns.isPending}
         onRefresh={refresh}
         // After an error, only the button tries again.
-        onEndReached={rows.isFetchNextPageError ? undefined : loadMore}
+        onEndReached={older.error ? undefined : loadMore}
         footer={
-          rows.isFetchingNextPage || rows.isFetchNextPageError ? (
+          older.isPending || older.error ? (
             <View style={{ padding: 20 }}>
-              {rows.isFetchingNextPage ? (
+              {older.isPending ? (
                 <ActivityIndicator accessibilityLabel="Loading more rows" />
               ) : (
                 <LoadError
                   title="Could not load more rows"
-                  error={rows.error}
-                  isRetrying={rows.isFetching}
+                  error={older.error}
+                  isRetrying={false}
                   onRetry={loadMore}
                 />
               )}

@@ -1,7 +1,9 @@
 import { Stack, useRouter } from "expo-router";
 
+import { chatsQuery, reloadChats } from "@clanki/client/data/chats";
+import { useMutation } from "@clanki/client/react";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
-import { useChats } from "#/lib/use-chats.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 const ACTIVITY_LABELS = {
   idle: [],
@@ -11,7 +13,8 @@ const ACTIVITY_LABELS = {
 
 export default function ChatsScreen() {
   const router = useRouter();
-  const { chats, error, isRefreshing, refresh } = useChats();
+  const { data: chats, error } = useScreenQuery(chatsQuery());
+  const refresh = useMutation(reloadChats);
 
   const open = (chatId: string) => router.push({ pathname: "/chats/[chatId]", params: { chatId } });
 
@@ -32,7 +35,7 @@ export default function ChatsScreen() {
         />
       </Stack.Toolbar>
       <ItemList
-        items={chats ?? undefined}
+        items={chats}
         getKey={({ id }) => id}
         renderItem={({ id, title, activity }) => (
           <ListRow title={title} details={ACTIVITY_LABELS[activity]} onPress={() => open(id)} />
@@ -40,8 +43,8 @@ export default function ChatsScreen() {
         emptyText="No chats yet"
         errorTitle="Could not load the chats"
         error={error}
-        isRefreshing={isRefreshing}
-        onRefresh={refresh}
+        isRefreshing={refresh.isPending}
+        onRefresh={refresh.run}
       />
     </>
   );

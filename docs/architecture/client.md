@@ -1,8 +1,8 @@
 # Data in the apps
 
-How the web app, and later the phone app, get data from the server, show it and change it. `packages/client` holds everything of this that does not depend on the app. It is built on [Effect](https://effect.website), and it is part of [#255](https://github.com/clanki-ai/ontology/issues/255). Read [Effect on the server](effect.md) first for functions, errors, schemas and checks, which are the same here.
+How the web app and the phone app get data from the server, show it and change it. `packages/client` holds everything of this that does not depend on the app. It is built on [Effect](https://effect.website), and it is part of [#255](https://github.com/clanki-ai/ontology/issues/255). Read [Effect on the server](effect.md) first for functions, errors, schemas and checks, which are the same here.
 
-All pages of the web app use it. The chat pages are a good example: `data/chats.ts` of `packages/client`, and `components/chat/` of `apps/web`.
+All pages of both apps use it. The chat pages are a good example: `data/chats.ts` of `packages/client`, with `components/chat/` of `apps/web` and `lib/use-chat.ts` of `apps/mobile`.
 
 ## Where code goes
 
@@ -11,10 +11,10 @@ All pages of the web app use it. The chat pages are a good example: `data/chats.
 | The queries and writes of one area, such as chats                 | `packages/client/src/data/<area>.ts` |
 | What a component does with them: `useQuery()`, `useMutation()`    | the component                        |
 | What differs between the apps: address, sign-in, reporting errors | the `Platform` layer of the app      |
-| The one client of the app                                         | `lib/client.ts` of `apps/web`        |
+| The one client of the app, with its `Platform`                    | `lib/client.ts` of each app          |
 | Names, dates, order and colours: how data looks                   | the app, in functions without Effect |
 
-- **The web app has no code in Effect**, except `lib/client.ts`. A component gets a query or a write from `data/`, and never makes one itself.
+- **The apps have no code in Effect**, except `lib/client.ts` and what that puts together: in the phone app, `lib/session.ts` and `lib/saved-answers.ts`. A component gets a query or a write from `data/`, and never makes one itself.
 - **`packages/client` knows no browser**: no `window`, `document`, cookies or storage. Its TypeScript does not know them either.
 - Each endpoint has one query, in one file. Two areas that need the same data import the same query.
 
@@ -43,6 +43,7 @@ export const automationRunsQuery = defineQuery((id: number) => ({
 | `refreshOnReturn` | `false`: do not load it again when the user comes back to the app. For slow answers only | Loads what is stale                |
 | `refreshEvery`    | Gets the data, and returns how long to wait before loading it again, or `null`           | Only loads when something asks for |
 | `live`            | Follows [events of the server](#a-live-subscription)                                     | No events                          |
+| `saved`           | Keeps the data [when the app closes](#data-that-stays-when-the-app-closes)               | Gone when the app closes           |
 
 `refreshEvery` and `live` only work while a component shows the data. `refreshEvery` also waits while nobody can see the app.
 
@@ -58,6 +59,8 @@ export const automationRunsQuery = defineQuery((id: number) => ({
   }));
   ```
 
+- **When there is more than one page**, the query has what the user loaded so far, and a write adds the next page: `rowListQuery()` and `loadOlderRows()` in `data/entities.ts`. `load` can be a function, which gets the data that is there now. So loading a list again brings back all of it, and not only the first page.
+- **When the server needs longer than usual**, such as for starting a program, add `allowTime("1 minute")` to the request. It only counts in an app that has a time limit.
 - **When loading one thing changes another**, invalidate that in `load`, with `Effect.tap(() => invalidate(otherQuery()))`.
 
 ## In a component
@@ -98,6 +101,11 @@ There are five states. Each screen shows all of them, in this order:
 - `isLoading` is also true while old data is loaded again. Use it for a button that refreshes, not to hide the data.
 - Keep the refresh button of a page that has one, and do not add one to other pages. A query that got no answer goes on trying by itself, and the others try again when the user comes back.
 - `useQuery(null)` loads nothing, for a query that has to wait for something.
+- `reload(query())` loads it again and waits for that. Where the user pulls a list down or presses "Try again", run it with `useMutation()`. Then `isPending` tells about what the user asked for, and not about what happens by itself. It also shows an error at once, and not after the second attempt.
+
+### In the phone app
+
+Use `useScreenQuery()` of `apps/mobile` instead of `useQuery()`. A screen of the phone app stays there below the ones that open from it, and in the background. While nobody can see it, `useScreenQuery()` keeps its data as it is, and loads and follows nothing. When it is back, it loads what is old.
 
 ### Errors
 
@@ -232,14 +240,15 @@ Data that changes by itself but has no events uses `refreshEvery`.
 
 ## The session
 
-The server decides who has a session. The client only notices: a request that is refused with `unauthorized` ends the session of this device, whichever request it was. Then all requests and subscriptions stop, all data is forgotten, and `useSessionEnded()` becomes true. In the web app `SessionGuard` leads to the page that asks for a link.
+The server decides who has a session. The client only notices: a request that is refused with `unauthorized` ends the session of this device, whichever request it was. Then all requests and subscriptions stop, all data is forgotten, and `useSessionEnded()` becomes true. In the web app `SessionGuard` leads to the page that asks for a link. In the phone app the screens of `(connected)` go away.
 
-`data/session.ts` has `checkSession`, `openSession()` and `signOut()`. An app that comes back into view calls `client.resume()`, which checks the session and loads what is old. It calls `client.pause()` when nobody can see it.
+`data/session.ts` has `checkSession`, `openSession()`, `signOut()`, and `leaveSession` for when the server cannot be told. The web app calls `client.resume()` when it comes back into view, which checks the session and loads what is old. It calls `client.pause()` when nobody can see it. The phone app has `useScreenQuery()` for this, because iOS ends its connections in the background, also the live ones.
 
 What an app has to provide is `Platform`:
 
 - `connection`: which server, and whether a cookie or a token shows the session
-- `keep` and `forget`: where the token is, for an app without cookies
+- `keep` and `forget`: where the token is, for an app without cookies. `forget` hears whether the user signed out or the server refused, so that the app can explain it
+- `timeout`: how long a request may take, for an app whose `fetch` waits forever
 - `unreachable`: what to tell the user when the server does not answer
 - `reportError`: where mistakes in our own code go
 
@@ -272,19 +281,29 @@ it.effect("takes a deleted automation off the list", () =>
 - **What to test for an area**: that each write changes what is on the screen, that an optimistic one is taken back, and how live data follows events. **What not to test again**: loading, retries, polling and the session, which `cache.test.ts` and `request.test.ts` cover for all queries.
 - Check the five states of a page in a browser, as AGENTS.md describes.
 
+## Data that stays when the app closes
+
+A query with `saved` shows what it had the last time, while it loads:
+
+```ts
+export const chatsQuery = defineQuery(() => ({
+  load: request(chatsApi, "GET"),
+  saved: { name: "chats", schema: chatsApi.endpoints.GET.data },
+}));
+```
+
+- Only an app with a `SavedAnswers` layer keeps anything. The phone app has files, in `lib/saved-answers.ts`. The web app has none, so there `saved` does nothing.
+- Saved data is always old, so the query loads as well. When that fails, the user sees the error above the saved data, as for every refresh.
+- The query saves after it loaded, and after a live subscription ended. What a write changes is saved with the next load.
+- Data that does not match the schema is from another version of the app, and is left out. So a change of a schema needs nothing else.
+- Everything is deleted when the session ends, whoever ended it.
+- Use it for what the user wants to read without a connection, and not for the state of the server, such as the devices.
+
 ## Why it is made this way
 
 - **A small cache of our own**, in `cache.ts`. Effect 4 has `effect/reactivity`, which is marked unstable, and `effect/ui/Query`, which is marked experimental. They would add about 12 kB and 39 kB to a page. With the first, the rules above would still be ours to write. With only stable modules, an upgrade of Effect cannot break every page at once. Nothing outside of `cache.ts` and `react.ts` knows how it works, so it can be replaced later.
 - **No `Stream`** for the events. It adds about 7 kB, and one callback does the same here.
 - **`fetch`, and not `effect/http`**, which is unstable too. Only `request.ts` calls it.
-
-### Data that stays when the app closes
-
-This is not built yet, but its place is ready. An app provides `SavedAnswers`, in `saved.ts`: IndexedDB in the web app, and SQLite in the phone app. By default it saves nothing. The one who builds it adds an option to `defineQuery()` with a name and the schema of the data, for the queries that are worth it, and calls it in `makeEntry()` of `cache.ts`:
-
-- **`read`** where the first load starts without data. Decode what comes back with the schema. When that fails, it is from another version: ignore it. Show it as stale data, so that the load goes on. Never let it replace an answer that came first.
-- **`write`** where a load succeeded, encoded with the same schema.
-- **`clear`** is called already, whenever the session ends.
 
 ## Checks
 
@@ -292,6 +311,6 @@ All checks of [the server](effect.md#checks) run here too. What is different for
 
 - **Running effects** is only for `client.ts` of `packages/client`. Elsewhere, give the effect to `useMutation()` or `client.run()`.
 - **The rules of hooks** are off for code in Effect, where `use()` of a service looks like a hook, but on in `react.ts` of `packages/client`.
-- **`void` in front of an effect** is refused in the web app for what comes from `@clanki/client`. For promises, such as `void navigate()`, it is fine.
+- **`void` in front of an effect** is refused in the apps for what comes from `@clanki/client`. For promises, such as `void navigate()`, it is fine.
 - **An event handler that returns an effect** does nothing. TypeScript allows it, and the rule `strict-void-return` does not.
 - **`fetch`, `EventSource` and the like** are only for `request.ts`.

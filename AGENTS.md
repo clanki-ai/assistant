@@ -91,7 +91,7 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - Every API route needs a session and passes the Host and Origin checks. The only place for exceptions
   is `apps/server/src/lib/auth-policy.ts`.
 - Parse unknown data (JSON, requests, responses, storage) with a schema and infer the types. No casts.
-  Use Effect Schema. Only the phone app, the desktop app and some packages still have schemas in Zod.
+  Use Effect Schema. Only the desktop app and some packages still have schemas in Zod.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to
   load must never look empty.
 - Write rows only through the rows module, so that the automation runs they start are saved with them.
@@ -99,7 +99,7 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   lose writes after the database was busy.
 - Server code uses Effect. Follow [the patterns](docs/architecture/effect.md) for services, errors,
   routes and tests, and for where Effect and promises meet.
-- The web app gets and changes data with `packages/client`. Follow
+- The web app and the phone app get and change data with `packages/client`. Follow
   [the patterns](docs/architecture/client.md) for queries, writes, live data, errors and tests.
 - Background jobs run at least once, so handlers must cope with repeats.
 - The AI may use only Clanki's own tools. A tool that needs approval runs only after a recorded

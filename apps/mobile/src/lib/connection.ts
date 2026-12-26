@@ -1,6 +1,10 @@
-import { createContext, use } from "react";
+import { createContext, use, useSyncExternalStore } from "react";
 
-import type { Session } from "#/lib/session.ts";
+import { client } from "#/lib/client.ts";
+import { getSession, type Session } from "#/lib/session.ts";
+
+/** Null when this phone is not connected. */
+export const useSession = () => useSyncExternalStore(client.session.subscribe, getSession);
 
 export const ConnectionContext = createContext<Session | null>(null);
 
