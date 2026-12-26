@@ -8,7 +8,7 @@ import {
   type AppError,
   isAppError,
 } from "@clanki/contracts/errors";
-import { insertRows, listRows, updateRow } from "@clanki/ontology/rows";
+import { insertRows, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
@@ -119,17 +119,7 @@ const runUpsertRow = Effect.fnUntraced(function* (
   const matchOn = resolveRowValues(context, step.matchOn);
   const values = { ...matchOn, ...resolveRowValues(context, step.values) };
 
-  const existing = yield* listRows(step.entity, { filters: matchOn, limit: 1 });
-  const existingRow = existing.at(0);
-
-  if (existingRow) {
-    const row = yield* updateRow(step.entity, existingRow.id, values);
-    return { row, created: false };
-  }
-
-  const [row] = yield* insertRows(step.entity, [values]);
-
-  return { row, created: true };
+  return yield* upsertMatchingRow(step.entity, matchOn, values);
 });
 
 const WEBHOOK_TIMEOUT = "10 minutes";

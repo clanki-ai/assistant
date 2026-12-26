@@ -356,6 +356,21 @@ export const insertRows = (entityName: string, rows: readonly RowValues[]) =>
 export const updateRow = (entityName: string, rowId: number, values: RowValues) =>
   oneAtATime(writeRowChanges(entityName, rowId, values, {}));
 
+/** Changes the first row with these values, or adds one when there is none. */
+export const upsertMatchingRow = Effect.fnUntraced(function* (
+  entityName: string,
+  matchOn: RowValues,
+  values: RowValues,
+) {
+  const [existing] = yield* listRows(entityName, { filters: matchOn, limit: 1 });
+  if (existing) {
+    const row = yield* writeRowChanges(entityName, existing.id, values, {});
+    return { row, created: false };
+  }
+  const [row] = yield* writeNewRows(entityName, [values], {});
+  return { row, created: true };
+}, oneAtATime);
+
 /** Writes the row for an item of an integration: a new one, or the one it made before. */
 export const upsertRow = Effect.fnUntraced(function* (
   entityName: string,
