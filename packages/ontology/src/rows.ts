@@ -209,8 +209,12 @@ const listRowRecords = (entityName: string, options: NormalizedListRowsOptions) 
     }
     return sql`${columnSql} = ${value}`;
   });
+  if (options.beforeId !== undefined) {
+    whereClauses.push(sql`id < ${options.beforeId}`);
+  }
 
-  let statement = sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))}`;
+  const selected = options.columns?.map((name) => quoteIdentifier(name)).join(", ") ?? "*";
+  let statement = sql`SELECT ${sql.raw(selected)} FROM ${sql.raw(entityTableSql(entityName))}`;
   if (whereClauses.length > 0) {
     statement = sql`${statement} WHERE ${sql.join(whereClauses, sql` AND `)}`;
   }
