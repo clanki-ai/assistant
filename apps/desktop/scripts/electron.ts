@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { constants, cpSync, existsSync, renameSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -24,7 +24,11 @@ export function getNamedCopy(path: string, hidden: boolean): string {
   if (!existsSync(copy)) {
     // Gets its name when it is complete. Another run may be first, and then its copy is used.
     const draft = `${copy}.${process.pid}`;
-    execFileSync("cp", ["-cR", bundle, draft]);
+    cpSync(bundle, draft, {
+      recursive: true,
+      verbatimSymlinks: true,
+      mode: constants.COPYFILE_FICLONE,
+    });
     const set = (key: string, type: string, value: string) =>
       execFileSync("/usr/bin/plutil", [
         "-replace",
