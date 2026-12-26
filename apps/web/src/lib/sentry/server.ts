@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/node";
 
+import { withoutAccess } from "./access.ts";
+
 /** Without a DSN nothing is initialised, and capturing errors only logs them. */
 export function initServerSentry({ dsn, release }: { dsn?: string; release?: string }): void {
   if (!dsn || Sentry.isInitialized()) {
@@ -7,6 +9,7 @@ export function initServerSentry({ dsn, release }: { dsn?: string; release?: str
   }
 
   Sentry.init({
+    beforeSend: withoutAccess,
     dsn,
     release,
     environment: import.meta.env.PROD ? "production" : "development",

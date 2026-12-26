@@ -8,6 +8,7 @@ import {
 } from "@sentry/react";
 
 import { getSentryClientOptions } from "#/lib/sentry/config.ts";
+import { removeLinkTokens } from "#/lib/sentry/link-token.ts";
 import { registerReportIssueHooks } from "#/lib/sentry/report-issue.ts";
 
 export default function SentryClient() {
@@ -22,7 +23,10 @@ export default function SentryClient() {
     initialized.current = true;
     const origin = window.location.origin;
 
+    // Errors, traces and what goes with a replay. Breadcrumbs also go into the replay itself.
+    Sentry.addEventProcessor(removeLinkTokens);
     Sentry.init({
+      beforeBreadcrumb: removeLinkTokens,
       ...getSentryClientOptions(),
       integrations: [
         tanstackRouterBrowserTracingIntegration(router),
@@ -30,6 +34,7 @@ export default function SentryClient() {
           networkDetailAllowUrls: [origin, /\/api\//],
           networkDetailDenyUrls: [/\/api\/session/],
           networkCaptureBodies: true,
+          beforeAddRecordingEvent: removeLinkTokens,
         }),
         feedbackIntegration({
           autoInject: false,
