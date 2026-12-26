@@ -121,8 +121,7 @@ export const exchangeForSession = Effect.fnUntraced(function* (
     return response;
   }
 
-  const cookie = readSessionCookie(request, auth.trustedOrigins) ?? "";
-  const previous = yield* findSession(cookie, "cookie");
+  const previous = yield* findSession(readSessionCookie(request, auth.trustedOrigins), "cookie");
   const token = yield* createSession(
     usesSecret ? "desktop" : "browser",
     describeDevice(request.headers.get("user-agent")),

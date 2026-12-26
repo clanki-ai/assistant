@@ -368,7 +368,7 @@ function publish(turn: Turn, event: TurnEvent) {
  */
 function describeUnfinishedCalls(previous: ChatMessage | undefined): string | undefined {
   const calls = previous?.parts.filter((part) => part.type === "tool-call") ?? [];
-  if (!previous || previous.status === "done" || calls.length === 0) {
+  if (previous?.status === "done" || calls.length === 0) {
     return undefined;
   }
   const outcomes = calls.map(({ name, state }) => {

@@ -54,10 +54,8 @@ const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
 /** The session that a later request with this cookie has. */
 function openSession(setCookie: string, origin = LOCAL) {
   const request = new Request(origin, { headers: { cookie: toCookieHeader(setCookie) } });
-  return runEffect(findSession(readSessionCookie(request, auth.trustedOrigins) ?? "", "cookie"));
+  return runEffect(findSession(readSessionCookie(request, auth.trustedOrigins), "cookie"));
 }
-
-const passDays = (days: number) => vi.setSystemTime(Date.now() + days * 24 * 60 * 60 * 1000);
 
 describe("one-time links", () => {
   it("open one session, also when used several times at once", async () => {
@@ -166,16 +164,6 @@ it("slows down after 10 failures in a minute, but never refuses what is correct"
 });
 
 describe("sessions", () => {
-  it("last while they are used, and end after 30 days without", async () => {
-    const cookie = await exchange({ link: await createLink() });
-    passDays(29);
-    expect(await openSession(cookie)).not.toBeNull();
-    passDays(29);
-    expect(await openSession(cookie)).not.toBeNull();
-    passDays(30);
-    expect(await openSession(cookie)).toBeNull();
-  });
-
   it("replace the one the browser had", async () => {
     const first = await exchange({ link: await createLink() });
     const headers = { cookie: toCookieHeader(first) };

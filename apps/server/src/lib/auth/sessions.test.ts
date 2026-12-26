@@ -39,6 +39,8 @@ it.effect("refuses a session from the moment that it was not used for 30 days", 
 
     yield* TestClock.adjust("29 days");
     expect(yield* findSession(token, "cookie")).toMatchObject({ kind: "browser" });
+    yield* TestClock.adjust("29 days");
+    expect(yield* findSession(token, "cookie")).toMatchObject({ kind: "browser" });
     yield* TestClock.adjust("30 days");
     expect(yield* findSession(token, "cookie")).toBeNull();
     expect(yield* listSessions).toStrictEqual([]);

@@ -58,7 +58,5 @@ export function initServerSentry({
 }
 
 export async function flushServerSentry(): Promise<void> {
-  if (Sentry.isInitialized()) {
-    await Sentry.flush(STOP_LIMITS.sentry);
-  }
+  await Sentry.flush(STOP_LIMITS.sentry);
 }

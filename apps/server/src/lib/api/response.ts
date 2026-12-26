@@ -7,8 +7,6 @@ import { AppError, isAppError } from "@clanki/contracts/errors";
 import { requireSession } from "#/lib/api/authenticated.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
 /**
  * Holds its data, so that the compiler can compare it with the contract of the route. It has no body
  * until `defineRoute()` writes that with `writeAnswer()`.
@@ -40,13 +38,13 @@ export class ApiErrorResponse extends Response {
   readonly error: { code: string; message: string };
 
   constructor(error: { code: string; message: string }, status: number) {
-    super(JSON.stringify({ error }), { status, headers: JSON_HEADERS });
+    super(JSON.stringify({ error }), { status, headers: { "Content-Type": "application/json" } });
     this.error = error;
   }
 }
 
 export function apiSuccess<const Data>(data: Data, status = 200): ApiResponse<Data> {
-  return new ApiResponse(data, { status, headers: JSON_HEADERS });
+  return new ApiResponse(data, { status });
 }
 
 export function apiNoContent(headers: Record<string, string>): ApiResponse<undefined> {

@@ -28,7 +28,5 @@ export function hashSecret(secret: string): string {
 
 /** Takes equally long whatever the difference is. */
 export function matchesHash(secret: string, hash: string): boolean {
-  const actual = Buffer.from(hashSecret(secret));
-  const expected = Buffer.from(hash);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+  return timingSafeEqual(Buffer.from(hashSecret(secret)), Buffer.from(hash));
 }

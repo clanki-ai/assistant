@@ -87,20 +87,14 @@ export async function runEffect<A, E>(
   throw Cause.hasInterruptsOnly(exit.cause) ? new Interrupted() : Cause.squash(exit.cause);
 }
 
-/** Starts all services now, so that one that cannot start stops the server from starting. */
+/** Starts all services now, in the place of those of the previous version. */
 export async function startServices(): Promise<void> {
   const previous = holder.clankiReplaceServices;
   holder.clankiReplaceServices = replace;
   if (previous !== replace) {
     await previous?.();
   }
-  try {
-    await runtime.context();
-  } catch (error) {
-    // A runtime keeps its failure, and the next request starts the server again.
-    await stopServices();
-    throw error;
-  }
+  await runtime.context();
 }
 
 /** Interrupts everything that runs, and waits for its cleanup. */
