@@ -107,7 +107,7 @@ const upsertRowStepSchema = automationStepBaseSchema.extend({
 const webhookStepSchema = automationStepBaseSchema.extend({
   type: z.literal("webhook"),
   url: z.url(),
-  method: z.enum(["POST", "PUT", "PATCH"]).optional().default("POST"),
+  method: z.enum(["POST", "PUT", "PATCH"]).default("POST"),
   headers: z.record(z.string(), z.string()).optional(),
 });
 
@@ -133,7 +133,7 @@ export const automationDefinitionSchema = z.object({
 export const createAutomationSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2000).optional(),
-  enabled: z.boolean().optional().default(true),
+  enabled: z.boolean().default(true),
   definition: automationDefinitionSchema,
 });
 
