@@ -29,7 +29,7 @@ class EntityExists extends AppError {
   }
 }
 
-class ColumnExists extends AppError {
+export class ColumnExists extends AppError {
   readonly _tag = "ColumnExists";
 
   constructor(columnName: string, entityName: string) {
@@ -46,11 +46,23 @@ class InvalidEntity extends AppError {
   }
 }
 
-const hasRows = (entityName: string) =>
-  Effect.map(
-    query((db) => db.all(sql.raw(`SELECT 1 FROM ${entityTableSql(entityName)} LIMIT 1`))),
-    (rows) => rows.length > 0,
+/** SQLite cannot add a required column to a table with rows, because they have no value for it. */
+export const refuseRequiredColumnWithRows = Effect.fnUntraced(function* (
+  entityName: string,
+  columnName: string,
+) {
+  const rows = yield* query((db) =>
+    db.all(sql.raw(`SELECT 1 FROM ${entityTableSql(entityName)} LIMIT 1`)),
   );
+  if (rows.length > 0) {
+    return yield* Effect.fail(
+      new InvalidEntity(
+        `Cannot add required column "${columnName}" to "${entityName}" because the table already has rows`,
+        "unsupported_modification",
+      ),
+    );
+  }
+});
 
 export type EntityWithColumns = typeof ontologyEntities.$inferSelect & { columns: EntityColumn[] };
 
@@ -87,8 +99,20 @@ export const requireEntityByName = Effect.fnUntraced(function* (name: string) {
   );
 });
 
-const duplicateColumn = (name: string) =>
-  new InvalidEntity(`Duplicate column "${name}"`, "duplicate_column");
+const checkNewColumnNames = Effect.fnUntraced(function* (columns: readonly EntityColumn[]) {
+  const names = new Set<string>();
+  for (const { name } of columns) {
+    if (name === "id") {
+      return yield* Effect.fail(new InvalidEntity('Column "id" is reserved', "reserved_column"));
+    }
+    if (names.has(name)) {
+      return yield* Effect.fail(
+        new InvalidEntity(`Duplicate column "${name}"`, "duplicate_column"),
+      );
+    }
+    names.add(name);
+  }
+});
 
 export const createEntity = Effect.fnUntraced(function* (
   input: CreateEntityInput,
@@ -98,13 +122,7 @@ export const createEntity = Effect.fnUntraced(function* (
     return yield* Effect.fail(new EntityExists(input.name));
   }
 
-  const columnNames = new Set<string>();
-  for (const column of input.columns) {
-    if (columnNames.has(column.name)) {
-      return yield* Effect.fail(duplicateColumn(column.name));
-    }
-    columnNames.add(column.name);
-  }
+  yield* checkNewColumnNames(input.columns);
 
   const [[entity]] = yield* query((db) =>
     db.batch([
@@ -139,33 +157,17 @@ export const addColumns = (entityName: string, columns: readonly EntityColumn[])
 export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInput) {
   const entity = yield* requireEntityByName(input.name);
 
+  yield* checkNewColumnNames(input.addColumns);
   const existingColumns = yield* getEntityColumns(entity.name);
   const existingColumnNames = new Set(existingColumns.map((column) => column.name));
-
-  const newColumnNames = new Set<string>();
-  for (const column of input.addColumns) {
-    if (column.name === "id") {
-      return yield* Effect.fail(new InvalidEntity('Column "id" is reserved', "reserved_column"));
-    }
-
-    if (newColumnNames.has(column.name)) {
-      return yield* Effect.fail(duplicateColumn(column.name));
-    }
-    newColumnNames.add(column.name);
-
-    if (existingColumnNames.has(column.name)) {
-      return yield* Effect.fail(new ColumnExists(column.name, input.name));
-    }
+  const existing = input.addColumns.find((column) => existingColumnNames.has(column.name));
+  if (existing) {
+    return yield* Effect.fail(new ColumnExists(existing.name, input.name));
   }
 
   const required = input.addColumns.find((column) => column.required);
-  if (required && (yield* hasRows(entity.name))) {
-    return yield* Effect.fail(
-      new InvalidEntity(
-        `Cannot add required column "${required.name}" to "${input.name}" because the table already has rows`,
-        "unsupported_modification",
-      ),
-    );
+  if (required) {
+    yield* refuseRequiredColumnWithRows(entity.name, required.name);
   }
 
   yield* addColumns(entity.name, input.addColumns);

@@ -222,6 +222,38 @@ describe("row events", () => {
   });
 });
 
+describe("entities and links that do not fit", () => {
+  it.each<[string, () => Promise<unknown>, string]>([
+    [
+      "an entity with its own id",
+      () => runWithDb(createEntity({ name: "actor", columns: [textColumn("id")] })),
+      "reserved_column",
+    ],
+    [
+      "a link in place of a column",
+      () =>
+        runWithDb(
+          createLink({ source: "film", target: "studio", linkName: "made_by", required: false }),
+        ),
+      "column_exists",
+    ],
+    [
+      "a required link from an entity with rows",
+      () =>
+        runWithDb(
+          createLink({ source: "film", target: "studio", linkName: "shot_at", required: true }),
+        ),
+      "unsupported_modification",
+    ],
+  ])("refuses %s", async (_, change, code) => {
+    await runWithDb(createEntity({ name: "studio", columns: [] }));
+    await runWithDb(createEntity({ name: "film", columns: [textColumn("made_by_id")] }));
+    await runWithDb(insertRows("film", [{}]));
+
+    await expect(change()).rejects.toMatchObject({ code });
+  });
+});
+
 describe("names of entities", () => {
   it("can be those of internal tables, without reaching them", async () => {
     const { db } = database;

@@ -7,7 +7,13 @@ import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
 import { buildAddForeignKeyColumnSql } from "./ddl.ts";
-import { EntityNotFound, getEntityByName } from "./entities.ts";
+import {
+  ColumnExists,
+  EntityNotFound,
+  getEntityByName,
+  refuseRequiredColumnWithRows,
+} from "./entities.ts";
+import { getEntityColumns } from "./introspect.ts";
 
 class SelfLink extends AppError {
   readonly _tag = "SelfLink";
@@ -77,6 +83,14 @@ export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
   }
 
   const columnName = linkColumnName(input.linkName);
+  const columns = yield* getEntityColumns(sourceEntity.name);
+  if (columns.some((column) => column.name === columnName)) {
+    return yield* Effect.fail(new ColumnExists(columnName, input.source));
+  }
+  if (input.required) {
+    yield* refuseRequiredColumnWithRows(sourceEntity.name, columnName);
+  }
+
   const alterTableSql = buildAddForeignKeyColumnSql(
     sourceEntity.name,
     columnName,
