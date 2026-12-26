@@ -74,8 +74,8 @@ pnpm --filter @clanki/mobile start --port 8420 & metro=$!
 curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:8420/status
 device open ai.clanki.app.dev --relaunch --metro-port 8420 && device wait text "Or paste a link"
 device fill 'label="Pairing link"' "$(pnpm --silent clanki link)" --settle
-for _ in ask confirm; do device press 'role="button" label="Connect"' --settle; done
-device wait text "Connected to" && device screenshot "$CLANKI_HOME/app.png"; kill $metro
+device press 'label="Connect"' --settle && device press 'label="Yes, connect"' --settle
+device wait 'label="New chat"' && device screenshot "$CLANKI_HOME/app.png"; kill $metro
 ```
 
 A pull request that changes what the user sees shows it before and after, at the same size and in the

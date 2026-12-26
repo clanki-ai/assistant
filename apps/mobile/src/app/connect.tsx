@@ -17,7 +17,7 @@ function confirmServer({ origin }: PairingLink): Promise<boolean> {
   return new Promise((resolve) => {
     Alert.alert("Connect to this server?", new URL(origin).host, [
       { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-      { text: "Connect", onPress: () => resolve(true) },
+      { text: "Yes, connect", onPress: () => resolve(true) },
     ]);
   });
 }
