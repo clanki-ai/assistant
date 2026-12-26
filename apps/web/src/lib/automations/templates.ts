@@ -1,6 +1,6 @@
-import type { RowValues } from "#/lib/ontology/types.ts";
+import type { RowValues } from "@clanki/contracts/ontology/types";
 
-import type { RunContext } from "./types.ts";
+import type { RunContext } from "@clanki/contracts/automations/types";
 
 export const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
 

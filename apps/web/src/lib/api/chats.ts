@@ -2,13 +2,13 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
-import { findRunningMessage } from "#/lib/chats/turn-events.ts";
+import { findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
   chatSchema,
   chatSummarySchema,
   type UserMessageInput,
-} from "#/lib/chats/types.ts";
+} from "@clanki/contracts/chats/types";
 
 const PATH = "/api/chats";
 const nothing = z.unknown();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { OntologyEvent } from "#/lib/ontology/types.ts";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
@@ -9,7 +9,7 @@ import { matchesFilter } from "./filters.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
-import { automationStepSchema, type RunContext } from "./types.ts";
+import { automationStepSchema, type RunContext } from "@clanki/contracts/automations/types";
 import { validateAutomationDefinition } from "./validation.ts";
 
 const sampleEvent: OntologyEvent = {

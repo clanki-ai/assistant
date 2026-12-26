@@ -318,7 +318,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/desktop/src/log.ts", "apps/web/src/lib/log.ts"],
+        files: ["apps/desktop/src/log.ts", "packages/contracts/src/log.ts"],
         rules: { "eslint/no-console": "off" },
       },
       {

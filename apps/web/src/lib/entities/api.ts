@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
-import { entityColumnSchema, rowValueSchema } from "#/lib/ontology/types.ts";
+import { entityColumnSchema, rowValueSchema } from "@clanki/contracts/ontology/types";
 
 export const entityRecordSchema = z.object({
   id: z.number(),

@@ -2,7 +2,7 @@ import {
   ontologyEventSchema,
   type OntologyEvent,
   type OntologyEventType,
-} from "#/lib/ontology/types.ts";
+} from "@clanki/contracts/ontology/types";
 
 import type {
   AutomationDefinition,
@@ -10,8 +10,8 @@ import type {
   AutomationStep,
   FilterClause,
   StepCondition,
-} from "./types.ts";
-import { automationDefinitionSchema } from "./types.ts";
+} from "@clanki/contracts/automations/types";
+import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 
 const TRIGGER_LABELS: Record<OntologyEventType, string> = {
   "row.created": "Row created",

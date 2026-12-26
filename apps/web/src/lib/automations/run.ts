@@ -1,5 +1,5 @@
 import { NonRetryableJobError, type JobContext } from "#/jobs/index.ts";
-import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "#/lib/errors.ts";
+import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "@clanki/contracts/errors";
 
 import { executeAutomationStep, type GenerateStructured } from "./executor.ts";
 import type { AutomationRunJob } from "./job.ts";
@@ -12,8 +12,8 @@ import {
   markAutomationRunSuccess,
   persistAutomationRunStepResults,
 } from "./runs.ts";
-import type { AutomationStep } from "./types.ts";
-import { log } from "#/lib/log.ts";
+import type { AutomationStep } from "@clanki/contracts/automations/types";
+import { log } from "@clanki/contracts/log";
 
 function toStepError(step: AutomationStep, error: unknown): Error {
   const message = error instanceof Error ? error.message : "Automation step failed";

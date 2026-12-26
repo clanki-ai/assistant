@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-import { jsonRecordSchema } from "#/lib/zod/json.ts";
+import { jsonRecordSchema } from "../zod/json.ts";
 import {
   identifierSchema,
   ontologyEventTypeSchema,
   rowValueSchema,
   type OntologyEvent,
-} from "#/lib/ontology/types.ts";
+} from "../ontology/types.ts";
 
 export const filterOpSchema = z.enum([
   "eq",

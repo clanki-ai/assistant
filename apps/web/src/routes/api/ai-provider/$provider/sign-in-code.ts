@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { requireProviderName } from "#/lib/ai/index.ts";
 import { submitSignInCode } from "#/lib/ai/sign-in.ts";
-import { signInCodeSchema } from "#/lib/api/schemas.ts";
+import { signInCodeSchema } from "@clanki/contracts/api/schemas";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
 

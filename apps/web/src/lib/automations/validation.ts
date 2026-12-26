@@ -1,8 +1,8 @@
-import { isCoreTypeName } from "#/lib/ontology/types.ts";
+import { isCoreTypeName } from "@clanki/contracts/ontology/types";
 
 import { AutomationError } from "./errors.ts";
 import { validateAutomationReferences } from "./reference-validation.ts";
-import type { AutomationDefinition, AutomationStep } from "./types.ts";
+import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 
 function collectActionEntities(steps: AutomationStep[]): string[] {
   const entities: string[] = [];

@@ -1,5 +1,5 @@
-import type { IntegrationType } from "#/lib/integrations/types.ts";
-import type { CoreTypeName, EntityColumn } from "#/lib/ontology/types.ts";
+import type { IntegrationType } from "@clanki/contracts/integrations/types";
+import type { CoreTypeName, EntityColumn } from "@clanki/contracts/ontology/types";
 
 export type IntegrationContractEntity = {
   name: CoreTypeName;

@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
 import { chooseAiProvider, loadAiSettings } from "#/lib/ai/settings.ts";
 import { getSignInStep } from "#/lib/ai/sign-in.ts";
-import { chooseProviderSchema, type ProviderInfo } from "#/lib/api/schemas.ts";
+import { chooseProviderSchema, type ProviderInfo } from "@clanki/contracts/api/schemas";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
 

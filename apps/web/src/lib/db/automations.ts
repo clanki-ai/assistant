@@ -7,7 +7,10 @@ import {
   patchAutomation,
   removeAutomation,
 } from "#/lib/automations/api.ts";
-import { automationRecordSchema, updateAutomationSchema } from "#/lib/automations/types.ts";
+import {
+  automationRecordSchema,
+  updateAutomationSchema,
+} from "@clanki/contracts/automations/types";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
 export const automationCollection = createCollection(

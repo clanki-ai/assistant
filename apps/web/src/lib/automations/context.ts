@@ -1,7 +1,7 @@
 import { listRows } from "#/lib/ontology/rows.ts";
 
 import { getRunContextValue, resolveTemplateString } from "./templates.ts";
-import type { AgentContextItem, RunContext } from "./types.ts";
+import type { AgentContextItem, RunContext } from "@clanki/contracts/automations/types";
 
 const DEFAULT_EXCLUDED_FIELDS = new Set(["body_html"]);
 const DEFAULT_MAX_FIELD_LENGTH = 8_000;

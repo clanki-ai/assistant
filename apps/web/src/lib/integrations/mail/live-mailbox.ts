@@ -4,13 +4,13 @@ import { UnreadableCredentialError, type CredentialStore } from "#/db/credential
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
 import { enqueueJob } from "#/jobs/index.ts";
-import { isAppError, type ReportError } from "#/lib/errors.ts";
+import { isAppError, type ReportError } from "@clanki/contracts/errors";
 
 import { connectMail, type MailConnection } from "./connection.ts";
 import { MailError, toMailError } from "./errors.ts";
 import { mailSyncJob } from "./job.ts";
 import type { LoginKind, LoginLimit } from "./login-limit.ts";
-import type { MailProblem, MailProvider } from "./provider.ts";
+import type { MailProblem, MailProvider } from "@clanki/contracts/integrations/mail/provider";
 import { findMailbox } from "./store.ts";
 import { createReadingState, saveReceivedBytes, syncMailbox } from "./sync.ts";
 

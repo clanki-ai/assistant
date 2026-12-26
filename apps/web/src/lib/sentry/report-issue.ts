@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/react";
 import { getFeedback, getReplay } from "@sentry/react";
-import { log } from "#/lib/log.ts";
+import { log } from "@clanki/contracts/log";
 
 let activeDialog: { open: () => void; close: () => void; removeFromDom: () => void } | null = null;
 

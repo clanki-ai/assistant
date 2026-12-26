@@ -4,7 +4,7 @@ import {
   getToolApprovalTitle,
   parseToolApprovalDetails,
 } from "#/lib/ai/tool-approval/index.ts";
-import type { ToolCallPart } from "#/lib/chats/types.ts";
+import type { ToolCallPart } from "@clanki/contracts/chats/types";
 import { Button } from "@/components/ui/button";
 import {
   Card,

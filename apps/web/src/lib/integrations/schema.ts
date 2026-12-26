@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "#/db/index.ts";
 
 import type { IntegrationContract } from "./contracts/types.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { createEntity, getEntityByName, markEntityManagedBy } from "#/lib/ontology/entities.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { getEntityColumns } from "#/lib/ontology/introspect.ts";

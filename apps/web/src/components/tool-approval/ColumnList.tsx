@@ -1,5 +1,5 @@
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
-import type { EntityColumn } from "#/lib/ontology/types.ts";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 type ColumnListProps = {
   columns: EntityColumn[];

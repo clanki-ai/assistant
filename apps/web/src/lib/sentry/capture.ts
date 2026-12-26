@@ -1,8 +1,8 @@
 import { captureException } from "@sentry/node";
 
 import { removeStatementValues } from "#/db/errors.ts";
-import { isAppError } from "#/lib/errors.ts";
-import { log } from "#/lib/log.ts";
+import { isAppError } from "@clanki/contracts/errors";
+import { log } from "@clanki/contracts/log";
 
 export function captureUnexpectedError(error: unknown, context?: Record<string, unknown>): void {
   if (isAppError(error)) {

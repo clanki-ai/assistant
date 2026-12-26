@@ -9,8 +9,8 @@ import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
 import { integrationsCollection, refreshIntegrations } from "#/lib/db/integrations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { disconnectIntegration, syncIntegrationNow } from "#/lib/integrations/client.ts";
-import { gmail } from "#/lib/integrations/mail/provider.ts";
-import type { IntegrationRecord } from "#/lib/integrations/types.ts";
+import { gmail } from "@clanki/contracts/integrations/mail/provider";
+import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,

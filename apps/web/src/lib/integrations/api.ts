@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
 
-import { integrationRecordSchema } from "./types.ts";
+import { integrationRecordSchema } from "@clanki/contracts/integrations/types";
 
 export const integrationsStaleTimeMs = 30_000;
 

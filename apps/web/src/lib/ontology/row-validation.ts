@@ -1,4 +1,4 @@
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { classifySqliteStorageKind } from "./sqlite-type.ts";
 
 export type TableColumnInfo = {

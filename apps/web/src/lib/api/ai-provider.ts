@@ -7,7 +7,7 @@ import {
   modelsSchema,
   providerInfoSchema,
   signInStepSchema,
-} from "#/lib/api/schemas.ts";
+} from "@clanki/contracts/api/schemas";
 
 const PATH = "/api/ai-provider";
 const nothing = z.unknown();

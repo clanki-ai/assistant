@@ -2,9 +2,13 @@ import { and, asc, eq, isNotNull, type SQL } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { imapMailboxes, imapMessages, integrations } from "#/db/schema.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
-import { integrationStatusSchema, integrationTypeSchema, type IntegrationRecord } from "./types.ts";
+import {
+  integrationStatusSchema,
+  integrationTypeSchema,
+  type IntegrationRecord,
+} from "@clanki/contracts/integrations/types";
 
 async function findIntegrations(where: SQL | undefined): Promise<IntegrationRecord[]> {
   const rows = await getDb()

@@ -2,10 +2,10 @@ import { eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrations } from "#/db/schema.ts";
-import type { ReportError } from "#/lib/errors.ts";
+import type { ReportError } from "@clanki/contracts/errors";
 import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
-import { parseJsonRecord } from "#/lib/zod/json.ts";
+import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
 import { MailError } from "./errors.ts";
@@ -17,7 +17,7 @@ import {
   toEmailRow,
   type EmailRow,
 } from "./message.ts";
-import type { MailProvider } from "./provider.ts";
+import type { MailProvider } from "@clanki/contracts/integrations/mail/provider";
 import { createSyncRun, type SyncRun } from "./runs.ts";
 import {
   findMailbox,
@@ -33,7 +33,7 @@ import {
   type PresentMessage,
   type TrackedMessage,
 } from "./store.ts";
-import { mailOptionsSchema } from "./types.ts";
+import { mailOptionsSchema } from "@clanki/contracts/integrations/mail/types";
 
 /** Leaves room for the user's own mail program, which shares the limits of the service. */
 const PAUSE_BETWEEN_MESSAGES_MS = 20;

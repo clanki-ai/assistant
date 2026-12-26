@@ -12,7 +12,7 @@ import {
   type JobHandler,
   type Schedule,
 } from "./types.ts";
-import { log } from "#/lib/log.ts";
+import { log } from "@clanki/contracts/log";
 
 const FAILED_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RETRY_DELAY_MS = 60 * 60 * 1000;

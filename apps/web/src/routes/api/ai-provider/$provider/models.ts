@@ -3,10 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
 import { chooseAiModel } from "#/lib/ai/settings.ts";
-import { chooseModelSchema } from "#/lib/api/schemas.ts";
+import { chooseModelSchema } from "@clanki/contracts/api/schemas";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 export const Route = createFileRoute("/api/ai-provider/$provider/models")({

@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { findChatRow } from "#/lib/chats/store.ts";
 import { followChat } from "#/lib/chats/turns.ts";
-import type { ChatStreamEvent } from "#/lib/chats/types.ts";
+import type { ChatStreamEvent } from "@clanki/contracts/chats/types";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** Shows a connection that is gone, and keeps proxies from ending a quiet one. */

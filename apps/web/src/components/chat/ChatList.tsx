@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { chatQueryOptions, chatsQueryOptions, deleteChat } from "#/lib/api/chats.ts";
-import type { ChatSummary } from "#/lib/chats/types.ts";
+import type { ChatSummary } from "@clanki/contracts/chats/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,

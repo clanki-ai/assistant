@@ -7,7 +7,7 @@ import {
   automationRunStatusSchema,
   updateAutomationSchema,
   type UpdateAutomationInput,
-} from "./types.ts";
+} from "@clanki/contracts/automations/types";
 
 export const automationsQueryKey = ["automations"] as const;
 

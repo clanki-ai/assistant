@@ -2,7 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { automations } from "#/db/schema.ts";
-import { parseUnknown } from "#/lib/zod/json.ts";
+import { parseUnknown } from "@clanki/contracts/zod/json";
 
 import { AutomationError } from "./errors.ts";
 import type {
@@ -10,8 +10,8 @@ import type {
   AutomationRecord,
   CreateAutomationInput,
   UpdateAutomationInput,
-} from "./types.ts";
-import { automationDefinitionSchema } from "./types.ts";
+} from "@clanki/contracts/automations/types";
+import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 import { validateAutomationDefinition } from "./validation.ts";
 
 function parseDefinition(value: string): AutomationDefinition {

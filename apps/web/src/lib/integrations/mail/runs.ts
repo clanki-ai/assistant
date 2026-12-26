@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns } from "#/db/schema.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
 import { emptyStats } from "../sync-runs.ts";
 

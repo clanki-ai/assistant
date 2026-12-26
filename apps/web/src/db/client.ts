@@ -13,7 +13,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { z } from "zod";
 
-import { log } from "#/lib/log.ts";
+import { log } from "@clanki/contracts/log";
 
 import { ensurePrivateDatabaseFile } from "./private-file.ts";
 import * as schema from "./schema.ts";

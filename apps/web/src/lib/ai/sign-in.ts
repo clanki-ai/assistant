@@ -1,7 +1,7 @@
 import { AiError, type AiProvider, type ProviderName } from "@clanki/providers";
 import { z } from "zod";
 
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 const SIGN_IN_LIMIT_MS = 10 * 60_000;

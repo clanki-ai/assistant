@@ -15,9 +15,9 @@ import {
   ChatImageError,
   MAX_CHAT_IMAGES_PER_MESSAGE,
   readChatImage,
-} from "#/lib/chats/images.ts";
-import type { ChatMessage, ChatPart, UserMessageInput } from "#/lib/chats/types.ts";
-import { AI_NOT_CONFIGURED } from "#/lib/errors.ts";
+} from "@clanki/contracts/chats/images";
+import type { ChatMessage, ChatPart, UserMessageInput } from "@clanki/contracts/chats/types";
+import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

@@ -1,8 +1,8 @@
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { ReportError } from "#/lib/errors.ts";
+import type { ReportError } from "@clanki/contracts/errors";
 import { subscribeToRowEvents } from "#/lib/ontology/events.ts";
-import type { OntologyEvent, OntologyEventSource } from "#/lib/ontology/types.ts";
+import type { OntologyEvent, OntologyEventSource } from "@clanki/contracts/ontology/types";
 
 import { matchesFilter } from "./filters.ts";
 import { listEnabledAutomationsForTrigger } from "./registry.ts";

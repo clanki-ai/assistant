@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { findMissingContractColumns } from "./schema-validation.ts";
 
 describe("findMissingContractColumns", () => {

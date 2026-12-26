@@ -8,7 +8,7 @@ import {
   STEP_VISUAL_STYLES,
   type StepFieldMappingGroup,
 } from "#/lib/automations/display.ts";
-import type { AutomationStep } from "#/lib/automations/types.ts";
+import type { AutomationStep } from "@clanki/contracts/automations/types";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,

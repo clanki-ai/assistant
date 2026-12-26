@@ -9,7 +9,7 @@ import {
 
 import { getConfig } from "#/config/index.ts";
 import type { GenerateStructured } from "#/lib/automations/executor.ts";
-import { AI_NOT_CONFIGURED, AiPermanentError, AppError } from "#/lib/errors.ts";
+import { AI_NOT_CONFIGURED, AiPermanentError, AppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { type AiPurpose, loadAiSettings } from "./settings.ts";

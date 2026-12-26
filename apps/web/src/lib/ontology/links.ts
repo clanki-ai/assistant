@@ -4,9 +4,9 @@ import { getDb } from "#/db/index.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
 import { buildAddForeignKeyColumnSql } from "./ddl.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { getEntityByName } from "./entities.ts";
-import { linkColumnName, type CreateLinkInput } from "./types.ts";
+import { linkColumnName, type CreateLinkInput } from "@clanki/contracts/ontology/types";
 
 export type OutboundForeignKey = {
   columnName: string;

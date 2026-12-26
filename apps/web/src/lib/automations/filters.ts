@@ -1,6 +1,6 @@
-import type { OntologyEvent } from "#/lib/ontology/types.ts";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
-import type { FilterClause, FilterDSL } from "./types.ts";
+import type { FilterClause, FilterDSL } from "@clanki/contracts/automations/types";
 
 function getFieldValue(row: Record<string, unknown>, field: string): unknown {
   return row[field];

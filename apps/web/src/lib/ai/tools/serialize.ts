@@ -1,4 +1,4 @@
-import type { AutomationRecord } from "#/lib/automations/types.ts";
+import type { AutomationRecord } from "@clanki/contracts/automations/types";
 
 type WithCreatedAt = {
   createdAt: Date;

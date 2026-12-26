@@ -1,7 +1,7 @@
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { validateRowValue, type RowRecord, type TableColumnInfo } from "./row-validation.ts";
 import { isIntegerSqliteType, isRealSqliteType } from "./sqlite-type.ts";
-import type { ListRowsOptions, ListRowsQuery, RowValues } from "./types.ts";
+import type { ListRowsOptions, ListRowsQuery, RowValues } from "@clanki/contracts/ontology/types";
 
 export type NormalizedListRowsOptions = {
   sortColumn: string;

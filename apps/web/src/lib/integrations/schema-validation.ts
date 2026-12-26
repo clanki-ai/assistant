@@ -1,5 +1,5 @@
-import { AppError } from "#/lib/errors.ts";
-import type { EntityColumn } from "#/lib/ontology/types.ts";
+import { AppError } from "@clanki/contracts/errors";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 export function findMissingContractColumns(
   existingColumns: EntityColumn[],

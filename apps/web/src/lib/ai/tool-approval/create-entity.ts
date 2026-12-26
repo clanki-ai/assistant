@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { createEntitySchema } from "#/lib/ontology/types.ts";
+import { createEntitySchema } from "@clanki/contracts/ontology/types";
 
 import type { CreateEntityApprovalDetails } from "./types.ts";
 

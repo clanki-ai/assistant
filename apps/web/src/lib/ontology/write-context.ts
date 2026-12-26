@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import type { OntologyEventSource } from "./types.ts";
+import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
 
 /** Who or what is writing rows. Ends up in the events of those rows. */
 export type RowWriteContext = {

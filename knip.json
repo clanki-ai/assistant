@@ -14,6 +14,9 @@
       "ignore": ["src/components/ui/**"],
       "ignoreBinaries": ["openssl"]
     },
+    "packages/contracts": {
+      "includeEntryExports": true
+    },
     "packages/providers": {
       "entry": ["scripts/chat.ts!"],
       "project": ["**/*.ts!", "!src/**/testing/**!"]

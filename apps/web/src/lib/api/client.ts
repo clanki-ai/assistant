@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { apiFailureSchema, apiSuccessSchema } from "#/lib/api/schemas.ts";
+import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
 
 /** An error that the server answered with. */
 export class ApiError extends Error {

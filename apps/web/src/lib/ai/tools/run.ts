@@ -1,4 +1,4 @@
-import { isAppError } from "#/lib/errors.ts";
+import { isAppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** The model gets the message of an error, so details of unexpected ones are only reported. */

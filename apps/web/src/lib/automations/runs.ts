@@ -4,8 +4,8 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { getDb } from "#/db/index.ts";
 import { automationRuns, automations } from "#/db/schema.ts";
 import { enqueueJob } from "#/jobs/index.ts";
-import { ontologyEventSchema, type OntologyEvent } from "#/lib/ontology/types.ts";
-import { parseUnknown } from "#/lib/zod/json.ts";
+import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
+import { parseUnknown } from "@clanki/contracts/zod/json";
 
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
@@ -13,8 +13,11 @@ import type {
   AutomationRecord,
   AutomationRunRecord,
   AutomationRunStatus,
-} from "./types.ts";
-import { automationDefinitionSchema, automationRunStatusSchema } from "./types.ts";
+} from "@clanki/contracts/automations/types";
+import {
+  automationDefinitionSchema,
+  automationRunStatusSchema,
+} from "@clanki/contracts/automations/types";
 
 function parseDefinitionSnapshot(value: string): AutomationDefinition {
   const parsed: unknown = JSON.parse(value);

@@ -4,7 +4,7 @@ import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntFromNumber } from "#/lib/api/params.ts";
 import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
 import { deleteRow, updateRow } from "#/lib/ontology/rows.ts";
-import { updateRowBodySchema } from "#/lib/ontology/types.ts";
+import { updateRowBodySchema } from "@clanki/contracts/ontology/types";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
 export const Route = createFileRoute("/api/entities/$entity/rows/$rowId")({

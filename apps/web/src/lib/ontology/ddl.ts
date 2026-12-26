@@ -1,4 +1,4 @@
-import type { ColumnType, EntityColumn } from "./types.ts";
+import type { ColumnType, EntityColumn } from "@clanki/contracts/ontology/types";
 
 export function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;

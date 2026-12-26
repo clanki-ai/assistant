@@ -1,4 +1,4 @@
-import type { ColumnType } from "./types.ts";
+import type { ColumnType } from "@clanki/contracts/ontology/types";
 
 export type SqliteStorageKind = "text" | "integer" | "real";
 
