@@ -62,20 +62,20 @@ export async function createTestUser(db: Database): Promise<string> {
 
 const LOCK_SCRIPT = `
   import { createClient } from "@libsql/client";
-  import { setTimeout as sleep } from "node:timers/promises";
-  const [url, ms] = process.argv.slice(1);
+  import { once } from "node:events";
+  const [url] = process.argv.slice(1);
   const transaction = await createClient({ url, timeout: 5_000 }).transaction("write");
   console.log("locked");
-  await sleep(Number(ms));
+  await once(process.stdin.resume(), "end");
   await transaction.commit();
 `;
 
-/** Lets another process hold the write lock of a database. Returns once it has it. */
-export async function lockDatabase(file: string, ms: number) {
-  const args = ["--input-type=module", "-e", LOCK_SCRIPT, `file:${file}`, String(ms)];
+/** Lets another process hold the write lock of a database until `release`. Returns once it has it. */
+export async function lockDatabase(file: string) {
+  const args = ["--input-type=module", "-e", LOCK_SCRIPT, `file:${file}`];
   const child = spawn(process.execPath, args, {
     cwd: import.meta.dirname,
-    stdio: ["ignore", "pipe", "inherit"],
+    stdio: ["pipe", "pipe", "inherit"],
   });
   const released = once(child, "close");
   const isLocked = await Promise.race([
@@ -85,5 +85,10 @@ export async function lockDatabase(file: string, ms: number) {
   if (!isLocked) {
     throw new Error("The other process could not lock the database");
   }
-  return { released };
+  return {
+    release: async () => {
+      child.stdin.end();
+      await released;
+    },
+  };
 }
