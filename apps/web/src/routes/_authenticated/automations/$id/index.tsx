@@ -1,18 +1,22 @@
-import { Link, createFileRoute, useRouter, ClientOnly } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { History, Power, Trash2 } from "lucide-react";
-import { eq, useLiveQuery } from "@tanstack/react-db";
-import { useState } from "react";
 
+import { preload } from "@clanki/client/cache";
+import {
+  automationsQuery,
+  deleteAutomation,
+  refreshAutomations,
+  updateAutomation,
+} from "@clanki/client/data/automations";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { Page } from "#/components/Page.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
-import { automationsQueryKey } from "#/lib/automations/api.ts";
-import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
+import { client } from "#/lib/client.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { getQueryClient } from "#/lib/query-client.ts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -20,91 +24,29 @@ import { cn } from "@/lib/utils";
 const automationBackTo = { to: "/automations" as const, label: "Back to automations" };
 
 export const Route = createFileRoute("/_authenticated/automations/$id/")({
-  loader: () => prefetchAutomations(),
-  component: AutomationDetailRoute,
+  loader: () => client.run(preload(automationsQuery())),
+  component: AutomationDetailPage,
 });
 
-function AutomationDetailRoute() {
-  return (
-    <ClientOnly
-      fallback={<CollectionStatusPage backTo={automationBackTo} message="Loading automation…" />}
-    >
-      <AutomationDetailPage />
-    </ClientOnly>
-  );
-}
-
-async function refreshAutomations() {
-  await getQueryClient().refetchQueries({ queryKey: automationsQueryKey }, { throwOnError: true });
-}
-
 function AutomationDetailPage() {
-  const router = useRouter();
-  const { id: idParam } = Route.useParams();
-  const automationId = parseAutomationId(idParam);
-
-  const { data: automation, isReady } = useLiveQuery(
-    (q) =>
-      q
-        .from({ row: automationCollection })
-        .where(({ row }) => eq(row.id, automationId ?? -1))
-        .findOne(),
-    [automationId],
-  );
-
-  const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [failure, setFailure] = useState<{ title: string; error: string } | null>(null);
-  const fail = (title: string, error: unknown) =>
-    setFailure({ title, error: error instanceof Error ? error.message : "Something went wrong" });
-
-  const runAction = async (
-    actionKey: string,
-    failureTitle: string,
-    action: () => Promise<void>,
-  ) => {
-    setBusyAction(actionKey);
-    setFailure(null);
-
-    try {
-      await action();
-    } catch (error) {
-      fail(failureTitle, error);
-    }
-    setBusyAction(null);
-  };
-
-  const handleToggleEnabled = () => {
-    if (!automation) {
-      return;
-    }
-
-    setFailure(null);
-    const title = `Could not ${automation.enabled ? "disable" : "enable"} the automation`;
-    const tx = automationCollection.update(automation.id, (draft) => {
-      draft.enabled = !draft.enabled;
-    });
-    void tx.isPersisted.promise.catch((error: unknown) => fail(title, error));
-  };
-
-  const handleDelete = () => {
-    if (!automation) {
-      return;
-    }
-
-    void runAction("delete", "Could not delete the automation", async () => {
-      const tx = automationCollection.delete(automation.id);
-      await tx.isPersisted.promise;
-      await router.navigate({ to: "/automations" });
-    });
-  };
-
-  const isBusy = busyAction !== null;
+  const navigate = useNavigate();
+  const { id } = Route.useParams();
+  const automationId = parseAutomationId(id);
+  const { data: automations, error, isLoading } = useQuery(automationsQuery());
+  const automation = automations?.find((candidate) => candidate.id === automationId);
+  const save = useMutation(updateAutomation);
+  const remove = useMutation(deleteAutomation);
+  const refresh = useMutation(refreshAutomations);
 
   if (!automation) {
-    return (
+    return error ? (
+      <Page backTo={automationBackTo}>
+        <ErrorAlert title="Could not load the automation" error={error} />
+      </Page>
+    ) : (
       <CollectionStatusPage
         backTo={automationBackTo}
-        message={isReady ? "Automation not found." : "Loading automation…"}
+        message={automations ? "Automation not found." : "Loading automation…"}
       />
     );
   }
@@ -125,15 +67,17 @@ function AutomationDetailPage() {
           </p>
         </div>
 
-        {failure ? <ErrorAlert {...failure} /> : null}
+        <ErrorAlert title="Could not refresh the automation" error={error} />
+        <ErrorAlert title="Could not enable or disable the automation" error={save.error} />
+        <ErrorAlert title="Could not delete the automation" error={remove.error} />
 
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             variant={automation.enabled ? "default" : "outline"}
             size="sm"
-            disabled={isBusy}
-            onClick={handleToggleEnabled}
+            disabled={remove.isPending}
+            onClick={() => save.run({ id: automation.id, input: { enabled: !automation.enabled } })}
             className={cn(!automation.enabled && "text-muted-foreground")}
           >
             <Power className="size-4" aria-hidden />
@@ -151,20 +95,22 @@ function AutomationDetailPage() {
             type="button"
             variant="destructive"
             size="sm"
-            disabled={isBusy}
-            onClick={handleDelete}
+            disabled={remove.isPending}
+            onClick={() =>
+              remove.run(automation.id, {
+                onSuccess: () => void navigate({ to: "/automations" }),
+              })
+            }
           >
             <Trash2 className="size-4" aria-hidden />
-            {busyAction === "delete" ? "Deleting…" : "Delete"}
+            {remove.isPending ? "Deleting…" : "Delete"}
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={isBusy}
-            onClick={() =>
-              void runAction("refresh", "Could not refresh the automation", refreshAutomations)
-            }
+            disabled={remove.isPending || isLoading}
+            onClick={() => refresh.run()}
           >
             Refresh
           </Button>

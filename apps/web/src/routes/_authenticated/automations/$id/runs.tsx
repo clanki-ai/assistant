@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute, ClientOnly } from "@tanstack/react-router";
-import { eq, useLiveQuery } from "@tanstack/react-db";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
+import { preload } from "@clanki/client/cache";
+import { automationRunsQuery, automationsQuery } from "@clanki/client/data/automations";
+import { useQuery } from "@clanki/client/react";
 import {
   CollectionStatusPage,
   CollectionStatusCard,
@@ -10,11 +11,10 @@ import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
-import { automationRunsQueryOptions } from "#/lib/automations/api.ts";
+import { ignoreApiError } from "#/lib/api/client.ts";
 import { formatRunStatusLabel } from "#/lib/automations/display.ts";
-import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
-import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
-import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
+import { client } from "#/lib/client.ts";
+import type { AutomationRunRecord, AutomationRunStatus } from "@clanki/contracts/automations/types";
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
@@ -34,48 +34,35 @@ export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   loader: async ({ params }) => {
     const automationId = parseAutomationId(params.id);
     await Promise.all([
-      prefetchAutomations(),
-      automationId === null ? Promise.resolve() : prefetchAutomationRuns(automationId),
+      client.run(preload(automationsQuery())),
+      automationId === null
+        ? null
+        : client
+            .run(preload(automationRunsQuery(automationId)))
+            .catch(ignoreApiError("automation_not_found")),
     ]);
   },
-  component: AutomationRunsRoute,
+  component: AutomationRunsPage,
 });
 
-function AutomationRunsRoute() {
-  return (
-    <ClientOnly
-      fallback={<CollectionStatusPage backTo={automationsBackTo} message="Loading runs…" />}
-    >
-      <AutomationRunsPage />
-    </ClientOnly>
-  );
-}
-
 function AutomationRunsPage() {
-  const { id: idParam } = Route.useParams();
-  const automationId = parseAutomationId(idParam);
-  const runsCollection = getAutomationRunsCollection(automationId ?? -1);
-
-  const { data: automation, isReady: automationReady } = useLiveQuery(
-    (q) =>
-      q
-        .from({ record: automationCollection })
-        .where(({ record }) => eq(record.id, automationId ?? -1))
-        .findOne(),
-    [automationId],
+  const { id } = Route.useParams();
+  const automationId = parseAutomationId(id);
+  const { data: automations, error: automationsError } = useQuery(automationsQuery());
+  const { data: runs, error: runsError } = useQuery(
+    automationId === null ? null : automationRunsQuery(automationId),
   );
-  const { data: runs, isReady: runsReady } = useLiveQuery(
-    (q) => q.from({ run: runsCollection }).orderBy(({ run }) => run.id, "desc"),
-    [runsCollection],
-  );
-  // The collection keeps the runs it had when loading them again fails, and does not say so.
-  const { error: runsError } = useQuery(automationRunsQueryOptions(automationId ?? -1));
+  const automation = automations?.find((candidate) => candidate.id === automationId);
 
   if (!automation) {
-    return (
+    return automationsError ? (
+      <Page backTo={automationsBackTo}>
+        <ErrorAlert title="Could not load the automation" error={automationsError} />
+      </Page>
+    ) : (
       <CollectionStatusPage
         backTo={automationsBackTo}
-        message={automationReady ? "Automation not found." : "Loading runs…"}
+        message={automations ? "Automation not found." : "Loading runs…"}
       />
     );
   }
@@ -96,65 +83,18 @@ function AutomationRunsPage() {
           <p className="m-0 text-sm text-muted-foreground">{automation.name}</p>
         </div>
 
-        <ErrorAlert title="Could not load the runs" error={runsError} />
-
-        {runsReady ? (
-          runs.length === 0 ? (
-            runsError ? null : (
-              <Card>
-                <CardContent className="py-6 text-sm text-muted-foreground">
-                  No runs yet. Runs appear when a matching row event triggers this automation.
-                </CardContent>
-              </Card>
-            )
-          ) : (
-            <>
-              <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
-                {runs.map((run) => (
-                  <li key={run.id}>
-                    <RunCard run={run} />
-                  </li>
-                ))}
-              </ul>
-              <Card className="hidden overflow-hidden md:block">
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Started</TableHead>
-                        <TableHead>Finished</TableHead>
-                        <TableHead>Trigger row</TableHead>
-                        <TableHead>Error</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {runs.map((run) => (
-                        <TableRow key={run.id}>
-                          <TableCell>
-                            <RunStatusBadge status={run.status} />
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-sm">
-                            {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-sm">
-                            {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            <TriggerRow event={run.triggerSnapshot} />
-                          </TableCell>
-                          <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
-                            {run.error ?? "—"}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </Card>
-            </>
+        <ErrorAlert title={`Could not ${runs ? "refresh" : "load"} the runs`} error={runsError} />
+        {runs ? (
+          runs.length > 0 ? (
+            <RunList runs={runs} />
+          ) : runsError ? null : (
+            <Card>
+              <CardContent className="py-6 text-sm text-muted-foreground">
+                No runs yet. Runs appear when a matching row event triggers this automation.
+              </CardContent>
+            </Card>
           )
-        ) : (
+        ) : runsError ? null : (
           <CollectionStatusCard message="Loading runs…" />
         )}
       </div>
@@ -162,18 +102,60 @@ function AutomationRunsPage() {
   );
 }
 
+function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
+  const newestFirst = runs.toSorted((a, b) => b.id - a.id);
+
+  return (
+    <>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
+        {newestFirst.map((run) => (
+          <li key={run.id}>
+            <RunCard run={run} />
+          </li>
+        ))}
+      </ul>
+      <Card className="hidden overflow-hidden md:block">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Status</TableHead>
+                <TableHead>Started</TableHead>
+                <TableHead>Finished</TableHead>
+                <TableHead>Trigger row</TableHead>
+                <TableHead>Error</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {newestFirst.map((run) => (
+                <TableRow key={run.id}>
+                  <TableCell>
+                    <RunStatusBadge status={run.status} />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    <TriggerRow event={run.triggerSnapshot} />
+                  </TableCell>
+                  <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
+                    {run.error ?? "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+    </>
+  );
+}
+
 /** A run on a screen that is too narrow for the table. */
-function RunCard({
-  run,
-}: {
-  run: {
-    status: AutomationRunStatus;
-    triggerSnapshot: OntologyEvent;
-    startedAt: Date | null;
-    finishedAt: Date | null;
-    error: string | null;
-  };
-}) {
+function RunCard({ run }: { run: AutomationRunRecord }) {
   return (
     <Card size="sm">
       <CardContent className="flex flex-col gap-3">
