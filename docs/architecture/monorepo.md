@@ -71,7 +71,7 @@ Paths are inside `apps/web/src`.
 
 ## How today's code keeps to these rules
 
-The lint rule in `scripts/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too. `@clanki/providers/status`, the shape of a provider's status, counts as `contracts` because the browser reads it. When a step moves files, remove their lines from the rule.
+The lint rule in `scripts/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`. When a step moves files, remove their lines from the rule.
 
 `client.tsx`, `start.ts`, `lib/auth-middleware.ts` and `lib/script-nonce.ts` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Step 7 removes them.
 
@@ -99,7 +99,7 @@ One pull request or more per step, and the app works after each. Every step must
 3. **Extract `contracts`.** Also verify: no server code ends up in the browser build.
 4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.
 5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again.
-6. **Use `packages/providers`.** Done: it replaced TanStack AI, and chats moved from the browser's storage to the database. Left: the browser imports the schema in `@clanki/providers/status`, which belongs in `contracts`.
+6. ~~**Use `packages/providers`.**~~ Done: it replaced TanStack AI, and chats moved from the browser's storage to the database.
 7. **Create `apps/server` and drop TanStack Start.** First put all API handlers behind one `createApp()` that Start calls, as a separate pull request. Then let the new server call it and serve the web build. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.
 9. **Package for `npx clanki`.** Bundle the server with `vp pack`. Keep libSQL and the Grok SDK outside the bundle, because they find their binaries on disk, and leave source maps out. Also verify in CI: the packed file installs in an empty folder and starts.
