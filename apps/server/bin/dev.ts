@@ -37,6 +37,9 @@ process.env.NODE_ENV = "development";
 
 let vite: ViteDevServer;
 
+const toGlob = (folder: string) =>
+  `${normalizePath(folder).replaceAll(/[\\$^*+?.()[\]{}|!@]/g, String.raw`\$&`)}/**`;
+
 /** Vite only logs an error when it runs inside another server, which leaves an empty 200. */
 const answerWithError: Connect.ErrorHandleFunction = (
   error: Rollup.RollupError,
@@ -52,7 +55,7 @@ const answerWithError: Connect.ErrorHandleFunction = (
 };
 
 async function createSite(server: Server): Promise<Site> {
-  const dataDir = normalizePath(getConfig().dataDir);
+  const { clankiHome, dataDir } = getConfig();
   vite = await createServer({
     root: web,
     configFile: join(web, "vite.config.ts"),
@@ -63,8 +66,8 @@ async function createSite(server: Server): Promise<Site> {
       cors: false,
       // It sends its pages itself, so they do not get the headers of ours.
       headers: { "X-Frame-Options": "DENY" },
-      // In a git worktree the data folder is in the project. Added to the list in `vite.config.ts`.
-      fs: { deny: [`${dataDir.replaceAll(/[\\$^*+?.()[\]{}|!@]/g, String.raw`\$&`)}/**`] },
+      // In a git worktree they are in the project. Added to the list in `vite.config.ts`.
+      fs: { deny: [toGlob(clankiHome), toGlob(dataDir)] },
     },
   });
   // Before the last one, with which Vite logs the error and shows it in the browser.
