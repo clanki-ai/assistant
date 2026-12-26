@@ -284,6 +284,12 @@ describe("server", () => {
       expect(await send("GET", "/src/routes/__root.tsx")).toMatchObject({ status: 200 });
     });
 
+    it("lets no page of another local server read the source", async () => {
+      const headers = { origin: "http://localhost:9999" };
+      const answer = await send("GET", "/src/routes/__root.tsx", { headers });
+      expect(answer.headers).not.toHaveProperty("access-control-allow-origin");
+    });
+
     it.each(["", "?raw", "?url", "?import", "?import&raw", "?inline", "?url&inline"])(
       "does not serve private files with the query '%s'",
       async (query) => {

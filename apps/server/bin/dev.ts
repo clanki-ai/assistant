@@ -37,6 +37,8 @@ async function createSite(server: Server): Promise<Site> {
     server: {
       middlewareMode: true,
       ws: { server },
+      // Its default lets pages of every other local server read the source.
+      cors: false,
       // It sends its pages itself, so they do not get the headers of ours.
       headers: { "X-Frame-Options": "DENY" },
       // In a git worktree the data folder is in the project. Added to the list in `vite.config.ts`.
