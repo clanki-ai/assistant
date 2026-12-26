@@ -2,7 +2,7 @@ import { join, relative, sep } from "node:path";
 
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-const source = join(import.meta.dirname, "../../../../apps/web/src");
+export const source = join(import.meta.dirname, "../../../../apps/web/src");
 const packagesFolder = join(import.meta.dirname, "../../..");
 
 /**
@@ -68,7 +68,7 @@ const allowedTypes: Partial<Record<string, string[]>> = { engine: ["providers"] 
 /** Only the apps report errors and know the web framework. */
 const appLibraries = /^@sentry\/|^@tanstack\/react-(?:start|router)/;
 
-function destinationOf(file: string): string | undefined {
+export function destinationOf(file: string): string | undefined {
   const packagePath = relative(packagesFolder, file);
   if (!packagePath.startsWith("..")) {
     return packagePath.split(sep)[0];
