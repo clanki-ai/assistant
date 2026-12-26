@@ -54,14 +54,14 @@ describe("local database", () => {
   });
 
   // libSQL reports such writes as done, but does not save them.
-  // oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- the lock has to outlast the 5 s busy timeout
+  // oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- the write gives up only after the 5 s busy timeout
   it("saves what is written after the database was busy", { timeout: 20_000 }, async () => {
     const file = join(database.directory, "test.db");
     await database.db.run(sql`CREATE TABLE film (title TEXT)`);
-    const { released } = await lockDatabase(file, 5_500);
+    const { release } = await lockDatabase(file);
     const add = (title: string) => database.db.run(sql`INSERT INTO film VALUES (${title})`);
     await expect(add("during")).rejects.toThrow("Failed query");
-    await released;
+    await release();
 
     await add("after");
     await database.db.batch([add("in a batch")]);
