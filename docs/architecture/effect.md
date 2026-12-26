@@ -69,6 +69,28 @@ Layer.mergeAll(Feeds.layer, Digests.layer.pipe(Layer.provide(Feeds.layer)))
   .pipe(Layer.provideMerge(Db.layer));
 ```
 
+### Services that run work
+
+A layer only gets a service ready. It must not begin work, such as taking jobs: the layers are built before `startRuntime()` cleans up after the previous run (`failInterruptedSyncRuns()`, `endInterruptedAnswers()`), which would then mark the new work as failed. Give the service a `start`, and keep what it starts in a `FiberSet` or `FiberMap` of the layer, so that it stops with the services:
+
+```ts
+export class Jobs extends Context.Service<Jobs, { readonly start: Effect.Effect<void> }>()(
+  "@clanki/engine/Jobs",
+) {
+  static readonly layer = Layer.effect(
+    this,
+    Effect.gen(function* () {
+      const fibers = yield* FiberSet.make();
+      const db = yield* Effect.context<Db>();
+      const work = Effect.provideContext(takeJobs, db);
+      return { start: Effect.asVoid(FiberSet.run(fibers, work)) };
+    }),
+  );
+}
+```
+
+`startRuntime()` starts it after the cleanup, where it starts the job runner now: `await runEffect(Jobs.use(({ start }) => start))`.
+
 ## Cancellation and cleanup
 
 Stop work by interrupting its fiber, and wait for that: `Fiber.interrupt()`, or `FiberMap.remove()` for work with a key. Clean up with `Effect.acquireUseRelease()`, `Effect.ensuring()` or `Effect.onInterrupt()`. Interruption skips everything else that would come after it. So code that must still save its outcome is `Effect.uninterruptible`, with `Effect.interruptible` around only the wait. `readAnswer()` does this.
@@ -114,9 +136,38 @@ PATCH: async ({ request, params, readBody }) =>
   ),
 ```
 
-**From Effect into promises** there is `attempt()` in `@clanki/contracts/effect`, for our own code that throws `AppError`. It fails with one error, `CallFailed`, with the same status, code and message. For anything else, use `Effect.promise()`, or `Effect.tryPromise()` when an error is expected.
+**From Effect into promises** there is `attempt()` in `@clanki/contracts/effect`, for our own code that throws `AppError`. It fails with one error, `CallFailed`, with the same status, code and message. For anything else, it depends on which rejections you expect:
 
-**A callback that others call**, such as a tool of the assistant, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`. Packages do this too, because only the server has `runEffect()`.
+- none: `Effect.promise()`
+- all, because it is a call to something outside of Clanki: `Effect.tryPromise()`, with a `catch` that makes one error of them
+- some: `Effect.promise()`, and take the expected ones out of the defects with `Effect.catchDefect()`
+
+The last one is for the AI providers. They reject with `AiError`, which is no `AppError` and has no `_tag`, so `attempt()` takes it for unexpected and `catchTag()` cannot find it. `decideToolCall()` expects one of its codes:
+
+```ts
+const decide = Effect.promise(() => session.decide(callId, approved)).pipe(
+  Effect.catchDefect((error) =>
+    error instanceof AiError && error.code === "approval-refused"
+      ? Effect.fail(new ApprovalRefused({ message: error.message, cause: error }))
+      : Effect.die(error),
+  ),
+);
+```
+
+When the providers move to Effect, `AiError` goes away. Each code that somebody handles, such as `sign-in-required`, becomes a class of its own that extends `AppError`, with a `_tag`. `failed` becomes a defect. An `AppError` is not reported, so report `containment` where it happens.
+
+**A callback that others call**, such as a tool of the assistant, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`.
+
+**Code with promises in a package** that calls a function in Effect has no services around it, and only the server has `runEffect()`. Let the server hand it over, as `createAgentTools()` gets it:
+
+```ts
+export async function runJob(
+  job: Job,
+  runEffect: <A, E>(effect: Effect.Effect<A, E, Db>) => Promise<A>,
+) {
+  const automation = await runEffect(requireAutomation(job.automationId, job.userId));
+}
+```
 
 When the last caller with promises is gone, remove its `runEffect()` or `attempt()`.
 
@@ -157,7 +208,7 @@ Test routes as before, with `callApi()` and the normal `it`, and end with `await
 
 - **The rules of Effect itself**, from `@effect/tsgo`, in `effect.oxlintrc.json`: its correctness and anti-pattern rules. They know the types, so they find an effect that nobody runs, `yield` without `*`, a missing `return` before `yield* Effect.fail()`, `try` and timers inside an effect, errors of type `unknown` or `Error`, a layer that is provided outside of `lib/services.ts`, and unstable APIs. Tests may use unstable ones, because `@effect/vitest` is.
 - **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts` and tests, so that everything uses the same services and stops with the server.
-- **Three rules of our own**, in `packages/oxlint-plugin`: no `throw` in a generator, no `getDb()` in an effect, and no `Effect.ignore` or `Effect.catch(() => …)` that drops an error without a look at it.
+- **Four rules of our own**, in `packages/oxlint-plugin`: no `throw` in a generator, no `getDb()` in an effect, no `void` in front of what can be an effect, which hides from the other rules that nobody runs it, and no `Effect.ignore` or `Effect.catch(() => …)` that drops an error without a look at it.
 - **Sessions**: the rule that every route checks the session ignores a check in an effect that nobody runs.
 - **Importing `effect`** as a whole.
 

@@ -124,7 +124,10 @@ const reserve = Effect.fnUntraced(function* <T, E, R>(
       return Effect.void;
     }),
     () => work,
-    () => Effect.sync(() => void busyChats.delete(chatId)),
+    () =>
+      Effect.sync(() => {
+        busyChats.delete(chatId);
+      }),
   );
 });
 
@@ -412,7 +415,9 @@ export const followChat = Effect.fnUntraced(function* (
       }
     };
     turn.listeners.add(listener);
-    return Effect.sync(() => void turn.listeners.delete(listener));
+    return Effect.sync(() => {
+      turn.listeners.delete(listener);
+    });
   });
 });
 

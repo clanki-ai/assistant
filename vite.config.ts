@@ -435,8 +435,20 @@ export default defineConfig({
       {
         // For Effect. Without React, `use()` of a service looks like a hook. `return yield*` of an error
         // looks like a returned value, which the compiler (`noImplicitReturns`) knows better.
+        // `Effect.map(Feeds, …)` looks like the `map()` of an array.
         files: ["apps/server/**", "packages/**"],
-        rules: { "react/rules-of-hooks": "off", "typescript/consistent-return": "off" },
+        rules: {
+          "clanki/no-void-effect": "error",
+          "react/rules-of-hooks": "off",
+          "typescript/consistent-return": "off",
+          "unicorn/no-array-callback-reference": "off",
+          "unicorn/no-array-method-this-argument": "off",
+        },
+      },
+      {
+        // An effect that a test forgets does not reach anyone.
+        files: ["**/*.test.ts", "**/testing/**"],
+        rules: { "clanki/no-void-effect": "off" },
       },
       {
         files: ["apps/server/**", "packages/**"],

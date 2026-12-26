@@ -1,5 +1,5 @@
 {
-  // The rules for code in Effect, for `pnpm check:effect`. See `docs/architecture/effect.md`.
+  // The rules for code in Effect, which `pnpm check` runs. See `docs/architecture/effect.md`.
   // Not in `vite.config.ts`, because only the Oxlint of `@effect/tsgo` knows them, and editors and
   // plain `vp check` would refuse that configuration.
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
