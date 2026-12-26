@@ -16,7 +16,7 @@ import type { AgentOptions, ModelSelection, SDKCustomTool, SDKModel } from "./sd
 import { ToolGuard } from "./tool-guard.ts";
 import { TurnStore } from "./turn-store.ts";
 
-export type GrokOptions = {
+type GrokOptions = {
   /** Holds the conversations. */
   dataDirectory: string;
   /** Holds the sign-in, which belongs to Clanki: other programs on this machine have their own. */

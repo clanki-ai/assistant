@@ -307,9 +307,6 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
       "vite-plus/vitest-matcher-types": "error",
     },
-    env: {
-      builtin: true,
-    },
     ignorePatterns: ["**/dist/**", "**/node_modules/**", "**/routeTree.gen.ts"],
     overrides: [
       {

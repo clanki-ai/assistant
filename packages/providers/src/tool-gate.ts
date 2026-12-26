@@ -13,8 +13,7 @@ export type ToolResult = { text: string; isError: boolean };
 type OpenCall = {
   id: string;
   tool: AgentTool;
-  args: unknown;
-  /** What runs: `args` after validation. */
+  /** What runs: the vendor's arguments after validation. */
   input: unknown;
   approval: PromiseWithResolvers<boolean>;
   /** Set as soon as the tool is done, also when that could not be saved. */
@@ -56,10 +55,6 @@ export class ToolGate {
   constructor(options: ToolGate["options"] & { tools: readonly AgentTool[] }) {
     this.options = options;
     this.tools = new Map(options.tools.map((tool) => [tool.name, tool]));
-  }
-
-  has(toolName: string) {
-    return this.tools.has(toolName);
   }
 
   /** Waits until the call may run. For an SDK that asks before it calls the handler. */
@@ -277,7 +272,7 @@ export class ToolGate {
     }
 
     const approval = Promise.withResolvers<boolean>();
-    const call: OpenCall = { id, tool, args, input, approval };
+    const call: OpenCall = { id, tool, input, approval };
     this.unstarted.set(id, call);
     if (!needsApproval) {
       call.approval.resolve(true);

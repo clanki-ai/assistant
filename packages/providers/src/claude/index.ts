@@ -30,7 +30,7 @@ import {
   signOutOfClaude,
 } from "./program.ts";
 
-export type ClaudeOptions = {
+type ClaudeOptions = {
   /** Holds the empty folder that the agent runs in. Sessions are tied to its path. */
   dataDirectory: string;
   /** Path of the `claude` program, when it should not be looked up. */

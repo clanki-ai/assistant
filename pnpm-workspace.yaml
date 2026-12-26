@@ -17,12 +17,9 @@ overrides:
 
 # Install scripts that may run. pnpm refuses the ones not listed here.
 allowBuilds:
-  "@google/genai": false
-  "@openrouter/sdk": false
   "@sentry/cli": true
   esbuild: true
   lightningcss: true
-  protobufjs: false
 
 # Installs first when dependencies are missing or changed, such as after a rebase.
 verifyDepsBeforeRun: install
