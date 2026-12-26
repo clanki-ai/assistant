@@ -109,7 +109,7 @@ const run = promisify(execFile);
 
 /** What `pnpm clanki link` prints while the server runs. */
 async function getLink(): Promise<string> {
-  const { stdout } = await run(process.execPath, ["scripts/clanki.ts", "link"], {
+  const { stdout } = await run(process.execPath, ["../server/scripts/clanki.ts", "link"], {
     cwd: project,
     env: { PATH: process.env.PATH, DATA_DIR: join(directory, "data") },
   });
