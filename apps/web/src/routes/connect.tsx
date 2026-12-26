@@ -42,6 +42,7 @@ function ConnectPage() {
   useThemeMode();
 
   // The router misses a link that is opened in this tab before it has started.
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- see above
   useEffect(() => {
     if (window.location.hash) {
       window.location.reload();

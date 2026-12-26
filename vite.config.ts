@@ -305,7 +305,10 @@ export default defineConfig({
       "vitest/prefer-todo": "error",
       "clanki/no-db-transaction": "error",
       "clanki/no-em-dash-copy": "error",
+      "clanki/no-hookless-use-function": "error",
+      "clanki/no-manual-memo": "error",
       "clanki/no-test-in-loop": "error",
+      "clanki/no-unreasoned-state-sync": "error",
       "clanki/package-boundaries": "error",
       "clanki/require-suppression-reason": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
@@ -369,6 +372,8 @@ export default defineConfig({
         // Written by the shadcn CLI, which overwrites changes made here.
         files: ["apps/web/src/components/ui/**", "apps/web/src/hooks/use-mobile.ts"],
         rules: {
+          "clanki/no-manual-memo": "off",
+          "clanki/no-unreasoned-state-sync": "off",
           "eslint/arrow-body-style": "off",
           "eslint/no-implicit-coercion": "off",
           "eslint/no-param-reassign": "off",

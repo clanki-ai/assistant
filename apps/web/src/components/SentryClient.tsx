@@ -15,6 +15,7 @@ export function SentryClient() {
   const router = useRouter();
   const initialized = useRef(false);
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- starts Sentry once in the browser
   useEffect(() => {
     if (initialized.current) {
       return;

@@ -211,7 +211,10 @@ export function Chat({ chatId }: { chatId?: string }) {
   const isBusy = isRunning || send.isPending;
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isBusy;
 
+  // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
+  // oxlint-disable-next-line clanki/no-manual-memo -- see above
   const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
+  // oxlint-disable-next-line clanki/no-manual-memo -- see above
   const estimateSize = useCallback(
     (index: number) => estimateMessageSize(messages[index]),
     [messages],
@@ -233,6 +236,7 @@ export function Chat({ chatId }: { chatId?: string }) {
   const virtualItems = virtualizer.getVirtualItems();
   const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- frees the image previews on unmount
   useEffect(
     () => () => {
       for (const attachment of pendingImagesRef.current) {
@@ -242,6 +246,7 @@ export function Chat({ chatId }: { chatId?: string }) {
     [],
   );
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- scrolls the virtualizer once its first messages are measured
   useLayoutEffect(() => {
     if (didInitialScroll || messages.length === 0) {
       return;
@@ -252,6 +257,7 @@ export function Chat({ chatId }: { chatId?: string }) {
   }, [didInitialScroll, messages.length, virtualizer]);
 
   // An on-screen keyboard takes space from the end, where the newest message is.
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- keeps the end in view when the list shrinks
   useEffect(() => {
     const list = parentRef.current;
     let height = list?.clientHeight ?? 0;

@@ -47,8 +47,10 @@ export function setThemeMode(mode: ThemeMode) {
 export function useThemeMode() {
   const mode = useSyncExternalStore<ThemeMode>(subscribeToMode, readStoredMode, () => "auto");
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- applies the stored mode to the page
   useEffect(() => applyThemeMode(readStoredMode()), []);
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- follows the system theme in auto mode
   useEffect(() => {
     if (mode !== "auto") {
       // oxlint-disable-next-line unicorn/no-useless-undefined -- the other path returns a function

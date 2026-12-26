@@ -38,6 +38,7 @@ export function useChat(chatId: string | undefined) {
   const { data: chat, error } = useQuery(chatId ? options : { ...options, queryFn: skipToken });
   const isRunning = chat !== undefined && findRunningMessage(chat) !== undefined;
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- follows the answer through an event source
   useEffect(() => {
     if (!chatId || !isRunning) {
       // oxlint-disable-next-line unicorn/no-useless-undefined -- the other path returns a function

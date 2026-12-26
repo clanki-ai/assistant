@@ -13,6 +13,7 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   });
   const hasEnded = session === null;
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- leaves the page when the session ends
   useEffect(() => {
     if (hasEnded) {
       // Loads a new page, which also forgets the data of the ended session.

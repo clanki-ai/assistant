@@ -241,6 +241,7 @@ function SignInSteps({
 
   // One long request, which answers when the user is done.
   const { mutate: wait } = outcome;
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- holds the request while the sign-in is shown
   useEffect(() => {
     const left = new AbortController();
     wait(left.signal);

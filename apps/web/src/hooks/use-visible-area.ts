@@ -11,6 +11,7 @@ const MIN_KEYBOARD_HEIGHT = 120;
 export function useVisibleArea(): { top: number; height: number } | null {
   const [area, setArea] = useState<{ top: number; height: number } | null>(null);
 
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- follows the visual viewport
   useEffect(() => {
     const viewport = window.visualViewport;
     const left = new AbortController();
