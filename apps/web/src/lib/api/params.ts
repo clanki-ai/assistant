@@ -1,4 +1,4 @@
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
 export function parsePositiveIntParam(raw: string): number | null {
   return parsePositiveIntFromNumber(raw);

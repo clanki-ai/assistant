@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { parseListRowsQueryParams } from "./row-query.ts";
 import {
   shouldCheckForeignKey,
@@ -16,7 +16,7 @@ import {
   MAX_INSERT_ROWS,
   updateRowBodySchema,
   updateRowSchema,
-} from "./types.ts";
+} from "@clanki/contracts/ontology/types";
 
 const emailColumn: TableColumnInfo = {
   name: "email",

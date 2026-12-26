@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseJsonRecord } from "#/lib/zod/json.ts";
+import { parseJsonRecord } from "./json.ts";
 
 describe("parseJsonRecord", () => {
   it("parses valid JSON objects", () => {

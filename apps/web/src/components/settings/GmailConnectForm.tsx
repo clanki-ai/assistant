@@ -4,7 +4,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 
 import { refreshIntegrations } from "#/lib/db/integrations.ts";
 import { connectGmail } from "#/lib/integrations/client.ts";
-import { gmail } from "#/lib/integrations/mail/provider.ts";
+import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

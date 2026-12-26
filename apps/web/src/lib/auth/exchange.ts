@@ -3,9 +3,9 @@ import { z } from "zod";
 import type { AppConfig } from "#/config/index.ts";
 import type { Database } from "#/db/index.ts";
 import { readSmallBody } from "#/lib/api/response.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
-import { parseJsonRecord } from "#/lib/zod/json.ts";
+import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
 import { formatSessionCookie, readSessionCookie } from "./cookie.ts";
 import type { createFailureLimiter } from "./limiter.ts";

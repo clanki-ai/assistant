@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { createAutomationSchema } from "#/lib/automations/types.ts";
+import { createAutomationSchema } from "@clanki/contracts/automations/types";
 
 import type { CreateAutomationApprovalDetails } from "./types.ts";
 

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { updateAutomationToolSchema } from "#/lib/automations/types.ts";
+import { updateAutomationToolSchema } from "@clanki/contracts/automations/types";
 
 import type { UpdateAutomationApprovalDetails } from "./types.ts";
 

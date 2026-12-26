@@ -8,7 +8,7 @@ import {
   requireAutomation,
   updateAutomation,
 } from "#/lib/automations/registry.ts";
-import { updateAutomationSchema } from "#/lib/automations/types.ts";
+import { updateAutomationSchema } from "@clanki/contracts/automations/types";
 
 export const Route = createFileRoute("/api/automations/$id")({
   server: {

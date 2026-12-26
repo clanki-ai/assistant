@@ -1,4 +1,4 @@
-import type { EntityColumn } from "#/lib/ontology/types.ts";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 export function formatCellValue(value: unknown) {
   if (value === null || value === undefined) {

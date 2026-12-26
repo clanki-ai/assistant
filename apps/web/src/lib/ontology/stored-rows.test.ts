@@ -15,7 +15,7 @@ import {
   updateRow,
   upsertRow,
 } from "./rows.ts";
-import type { OntologyEvent } from "./types.ts";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let events: OntologyEvent[];

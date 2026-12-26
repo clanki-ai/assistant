@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { jsonRecordSchema } from "#/lib/zod/json.ts";
+import { jsonRecordSchema } from "../zod/json.ts";
 
 export const identifierSchema = z
   .string()

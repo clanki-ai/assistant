@@ -13,7 +13,7 @@ import {
   submitSignInCode,
   waitForSignIn,
 } from "#/lib/api/ai-provider.ts";
-import type { ProviderInfo, SignInStepInfo } from "#/lib/api/schemas.ts";
+import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { AppError, isAppError } from "#/lib/errors.ts";
+import { AppError, isAppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 export function apiSuccess(data: unknown, status = 200) {

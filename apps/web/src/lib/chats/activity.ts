@@ -1,4 +1,4 @@
-import type { ChatMessage, ToolCallPart } from "./types.ts";
+import type { ChatMessage, ToolCallPart } from "@clanki/contracts/chats/types";
 
 type AssistantActivityPhase = "idle" | "thinking" | "planning" | "complete";
 

@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import { createClient } from "@libsql/client";
 
-import { log } from "#/lib/log.ts";
+import { log } from "@clanki/contracts/log";
 
 /** SQLite finds these by the name of the database, so they must never end up next to another one. */
 const COMPANIONS = ["-wal", "-shm", "-journal"];

@@ -1,6 +1,6 @@
 import { Hash, Sigma, ToggleLeft, Type } from "lucide-react";
 
-import type { ColumnType } from "#/lib/ontology/types.ts";
+import type { ColumnType } from "@clanki/contracts/ontology/types";
 import { cn } from "@/lib/utils";
 
 const columnTypeConfig = {

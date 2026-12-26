@@ -7,7 +7,7 @@ import {
   getActivityLabel,
   isActiveToolCall,
 } from "#/lib/chats/activity.ts";
-import type { ToolCallPart } from "#/lib/chats/types.ts";
+import type { ToolCallPart } from "@clanki/contracts/chats/types";
 import { cn } from "@/lib/utils";
 
 type ReasoningPanelProps = {

@@ -13,7 +13,7 @@ import {
   automationIdSchema,
   createAutomationSchema,
   updateAutomationToolSchema,
-} from "#/lib/automations/types.ts";
+} from "@clanki/contracts/automations/types";
 import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
 import { createLink, listLinks } from "#/lib/ontology/links.ts";
 import { deleteRow, insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
@@ -25,7 +25,7 @@ import {
   listRowsSchema,
   updateEntitySchema,
   updateRowSchema,
-} from "#/lib/ontology/types.ts";
+} from "@clanki/contracts/ontology/types";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
 import { runAgentTool } from "./run.ts";

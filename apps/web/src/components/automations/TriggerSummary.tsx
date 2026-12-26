@@ -1,6 +1,6 @@
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { formatFilterClause, formatTriggerLabel } from "#/lib/automations/display.ts";
-import type { AutomationDefinition } from "#/lib/automations/types.ts";
+import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 
 type TriggerSummaryProps = {
   trigger: AutomationDefinition["trigger"];

@@ -2,11 +2,11 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "#/db/schema.ts";
-import type { ReportError } from "#/lib/errors.ts";
+import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity } from "#/lib/ontology/entities.ts";
 import { subscribeToRowEvents } from "#/lib/ontology/events.ts";
 import { insertRows, listRows } from "#/lib/ontology/rows.ts";
-import type { OntologyEventSource } from "#/lib/ontology/types.ts";
+import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 import { createTestUser, openTestDatabase } from "#/test/database.ts";
 

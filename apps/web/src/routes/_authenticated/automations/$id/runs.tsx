@@ -11,7 +11,7 @@ import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
-import type { AutomationRunStatus } from "#/lib/automations/types.ts";
+import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";

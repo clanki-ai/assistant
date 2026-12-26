@@ -1,6 +1,6 @@
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { formatStepTypeLabel } from "#/lib/automations/display.ts";
-import type { AutomationStep } from "#/lib/automations/types.ts";
+import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 type StepSummaryProps = {
   step: AutomationStep;

@@ -2,8 +2,12 @@ import { type QueryClient, skipToken, useQuery, useQueryClient } from "@tanstack
 import { useEffect } from "react";
 
 import { chatPath, chatQueryOptions, chatsQueryOptions } from "#/lib/api/chats.ts";
-import { applyTurnEvent, findRunningMessage } from "#/lib/chats/turn-events.ts";
-import { type Chat, type ChatStreamEvent, chatStreamEventSchema } from "#/lib/chats/types.ts";
+import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
+import {
+  type Chat,
+  type ChatStreamEvent,
+  chatStreamEventSchema,
+} from "@clanki/contracts/chats/types";
 
 /** Puts the newest state of a chat in place, whatever other requests are still under way. */
 export async function showChat(queryClient: QueryClient, chat: Chat) {

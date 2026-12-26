@@ -1,7 +1,11 @@
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { RowRecord } from "./row-validation.ts";
-import type { ExternalKey, OntologyEvent, OntologyEventType } from "./types.ts";
+import type {
+  ExternalKey,
+  OntologyEvent,
+  OntologyEventType,
+} from "@clanki/contracts/ontology/types";
 import { getRowWriteContext } from "./write-context.ts";
 
 /**

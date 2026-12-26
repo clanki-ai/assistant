@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
-import type { MailProblem, MailProvider } from "./provider.ts";
+import type { MailProblem, MailProvider } from "@clanki/contracts/integrations/mail/provider";
 
 const STATUS: Record<MailProblem["code"], number> = {
   mail_key_refused: 422,

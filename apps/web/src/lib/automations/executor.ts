@@ -1,4 +1,4 @@
-import { AiPermanentError, isAppError } from "#/lib/errors.ts";
+import { AiPermanentError, isAppError } from "@clanki/contracts/errors";
 import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
 
@@ -8,7 +8,7 @@ import { formatUpstreamError } from "./diagnostics.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowValues, resolveTemplateString } from "./templates.ts";
-import type { AutomationStep, RunContext } from "./types.ts";
+import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
 
 /** Has a model answer in the shape of a JSON Schema. The answer is not checked yet. */
 export type GenerateStructured = (options: {

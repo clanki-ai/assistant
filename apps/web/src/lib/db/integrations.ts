@@ -6,7 +6,7 @@ import {
   integrationsQueryOptions,
   integrationsStaleTimeMs,
 } from "#/lib/integrations/api.ts";
-import { integrationRecordSchema } from "#/lib/integrations/types.ts";
+import { integrationRecordSchema } from "@clanki/contracts/integrations/types";
 import { getQueryClient } from "#/lib/query-client.ts";
 
 export const integrationsCollection = createCollection(

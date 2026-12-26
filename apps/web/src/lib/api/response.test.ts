@@ -8,7 +8,7 @@ import {
   parseJsonBody,
   runApiHandler,
 } from "./response.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
 describe("parseJsonBody", () => {
   it("returns parsed JSON for valid bodies", async () => {

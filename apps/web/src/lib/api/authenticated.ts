@@ -1,6 +1,6 @@
 import { runApiHandler } from "#/lib/api/response.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
 export async function requireUserId(request: Request): Promise<string> {
   const session = await getSessionFromRequest(request);

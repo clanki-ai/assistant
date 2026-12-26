@@ -2,7 +2,7 @@ import { findCredentialSecret, getConfig, getCredentialSecret } from "#/config/i
 import { createCredentialStore } from "#/db/credentials.ts";
 import type { MailSettings } from "#/lib/integrations/mail/live-mailbox.ts";
 import { createMailSync, type MailSync } from "#/lib/integrations/mail/mail-sync.ts";
-import { gmail } from "#/lib/integrations/mail/provider.ts";
+import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** On `globalThis`, so that a dev-server reload can end the connections of the previous version. */

@@ -5,14 +5,14 @@ import { isInternalTableName } from "#/db/internal-tables.ts";
 import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
 
 import { buildAddColumnSql, buildCreateTableSql, quoteIdentifier } from "./ddl.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { getEntityColumns } from "./introspect.ts";
 import {
   isCoreTypeName,
   type CreateEntityInput,
   type EntityColumn,
   type UpdateEntityInput,
-} from "./types.ts";
+} from "@clanki/contracts/ontology/types";
 
 type TableCountRow = {
   count: number;

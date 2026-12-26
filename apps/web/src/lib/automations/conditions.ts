@@ -1,4 +1,4 @@
-import type { RunContext, StepCondition } from "./types.ts";
+import type { RunContext, StepCondition } from "@clanki/contracts/automations/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

@@ -1,6 +1,10 @@
 import { readApiResponse } from "#/lib/api/client.ts";
-import { apiFailureSchema, sessionInfoSchema, type SessionInfo } from "#/lib/api/schemas.ts";
-import { parseUnknownOrNull } from "#/lib/zod/json.ts";
+import {
+  apiFailureSchema,
+  sessionInfoSchema,
+  type SessionInfo,
+} from "@clanki/contracts/api/schemas";
+import { parseUnknownOrNull } from "@clanki/contracts/zod/json";
 
 const PATH = "/api/session";
 

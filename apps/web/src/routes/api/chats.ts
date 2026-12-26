@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
 import { createChat, listChats } from "#/lib/chats/turns.ts";
-import { userMessageSchema } from "#/lib/chats/types.ts";
+import { userMessageSchema } from "@clanki/contracts/chats/types";
 
 export const Route = createFileRoute("/api/chats")({
   server: {

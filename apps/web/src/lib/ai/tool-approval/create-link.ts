@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { createLinkSchema, linkColumnName } from "#/lib/ontology/types.ts";
+import { createLinkSchema, linkColumnName } from "@clanki/contracts/ontology/types";
 
 import type { CreateLinkApprovalDetails } from "./types.ts";
 

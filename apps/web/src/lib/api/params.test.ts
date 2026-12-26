@@ -6,7 +6,7 @@ import {
   requirePositiveIntFromNumber,
   requirePositiveIntParam,
 } from "./params.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
 describe("parsePositiveIntParam", () => {
   it("parses valid positive integers", () => {

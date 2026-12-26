@@ -2,7 +2,7 @@ import { ImapFlow, type FetchQueryObject } from "imapflow";
 import { z } from "zod";
 
 import { MailError, toMailError } from "./errors.ts";
-import type { MailProvider } from "./provider.ts";
+import type { MailProvider } from "@clanki/contracts/integrations/mail/provider";
 
 /** Of each header and each text of a message. What is longer is cut off. */
 const MAX_HEADER_BYTES = 256 * 1024;

@@ -9,9 +9,9 @@ import {
   chats,
   chatToolCalls as toolCalls,
 } from "#/db/schema.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
-import { closeToolCall, INTERRUPTED } from "./turn-events.ts";
+import { closeToolCall, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
   type ChatMessage,
@@ -19,7 +19,7 @@ import {
   type StoredPart,
   storedPartSchema,
   type UserMessageInput,
-} from "./types.ts";
+} from "@clanki/contracts/chats/types";
 
 /** Saves every state before the gate acts on it. See `ToolGate` in `@clanki/providers`. */
 export const chatToolCallStore: ToolCallStore = {

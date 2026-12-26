@@ -1,6 +1,6 @@
 import { AutomationError } from "./errors.ts";
 import { extractTemplatePaths } from "./templates.ts";
-import type { AutomationDefinition, AutomationStep } from "./types.ts";
+import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 
 type ReferenceLocation = string;
 

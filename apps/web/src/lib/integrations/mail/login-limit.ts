@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { getDb } from "#/db/index.ts";
 import { appSettings } from "#/db/schema.ts";
-import { parseJsonRecord } from "#/lib/zod/json.ts";
+import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
 const HOUR_MS = 60 * 60_000;
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type TLSSocket } from "node:tls";
 
-import { gmail } from "../provider.ts";
+import { gmail } from "@clanki/contracts/integrations/mail/provider";
 
 type FakePart = {
   type: string;

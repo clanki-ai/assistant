@@ -5,7 +5,7 @@ import type { getDb } from "#/db/index.ts";
 import { quoteIdentifier } from "./ddl.ts";
 import type { TableColumnInfo } from "./row-validation.ts";
 import { sqliteTypeToColumnType } from "./sqlite-type.ts";
-import type { EntityColumn } from "./types.ts";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 export type TableInfoRow = {
   cid: number;

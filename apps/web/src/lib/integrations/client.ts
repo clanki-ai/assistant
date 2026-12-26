@@ -2,8 +2,11 @@ import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
 
-import type { ConnectMailboxInput } from "./mail/types.ts";
-import { integrationRecordSchema, integrationSyncRunRecordSchema } from "./types.ts";
+import type { ConnectMailboxInput } from "@clanki/contracts/integrations/mail/types";
+import {
+  integrationRecordSchema,
+  integrationSyncRunRecordSchema,
+} from "@clanki/contracts/integrations/types";
 
 /** Tests the key first, and fails with an explanation for the user when Google refuses it. */
 export function connectGmail({ address, key }: { address: string; key: string }) {

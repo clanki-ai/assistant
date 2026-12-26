@@ -1,5 +1,6 @@
-import { providerStatusSchema } from "@clanki/contracts/providers/status";
 import { z } from "zod";
+
+import { providerStatusSchema } from "../providers/status.ts";
 
 export const apiFailureSchema = z.object({
   error: z.object({

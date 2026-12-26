@@ -21,7 +21,7 @@ import { failInterruptedSyncRuns } from "#/lib/integrations/sync-runs.ts";
 import { getMail, startMail, stopMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
-import { log } from "#/lib/log.ts";
+import { log } from "@clanki/contracts/log";
 
 /**
  * Kept on `globalThis` so a dev-server reload can stop the runner of the previous

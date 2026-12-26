@@ -27,7 +27,7 @@ import { createJobRunner, handleJob, type JobRunner } from "#/jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
 import { createAutomation } from "#/lib/automations/registry.ts";
 import { listAutomationRuns } from "#/lib/automations/runs.ts";
-import type { ReportError } from "#/lib/errors.ts";
+import type { ReportError } from "@clanki/contracts/errors";
 import { gmailContract } from "#/lib/integrations/contracts/gmail.ts";
 import { mailSyncJob } from "#/lib/integrations/mail/job.ts";
 import { createLoginLimit } from "#/lib/integrations/mail/login-limit.ts";

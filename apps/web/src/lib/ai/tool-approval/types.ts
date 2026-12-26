@@ -1,12 +1,12 @@
 import type { z } from "zod";
 
-import type { EntityColumn } from "#/lib/ontology/types.ts";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 import type {
   automationIdSchema,
   createAutomationSchema,
   updateAutomationToolSchema,
-} from "#/lib/automations/types.ts";
+} from "@clanki/contracts/automations/types";
 
 export type CreateEntityApprovalDetails = {
   kind: "create_entity";

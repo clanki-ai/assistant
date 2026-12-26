@@ -2,14 +2,14 @@ import { eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { integrationSyncRuns } from "#/db/schema.ts";
-import { AppError } from "#/lib/errors.ts";
-import { parseJsonRecord } from "#/lib/zod/json.ts";
+import { AppError } from "@clanki/contracts/errors";
+import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
 import {
   integrationSyncRunRecordSchema,
   type IntegrationSyncRunRecord,
   type SyncStats,
-} from "./types.ts";
+} from "@clanki/contracts/integrations/types";
 
 export const emptyStats = (): SyncStats => ({
   fetched: 0,

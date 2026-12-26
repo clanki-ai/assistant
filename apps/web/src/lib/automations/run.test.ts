@@ -3,7 +3,12 @@ import { createServer } from "node:http";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { AI_NOT_CONFIGURED, AiPermanentError, AppError, type ReportError } from "#/lib/errors.ts";
+import {
+  AI_NOT_CONFIGURED,
+  AiPermanentError,
+  AppError,
+  type ReportError,
+} from "@clanki/contracts/errors";
 import { createEntity } from "#/lib/ontology/entities.ts";
 import { insertRows } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
@@ -15,7 +20,7 @@ import { createAutomation } from "./registry.ts";
 import type { GenerateStructured } from "./executor.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
 import { listAutomationRuns } from "./runs.ts";
-import type { AutomationStep } from "./types.ts";
+import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let userId: string;

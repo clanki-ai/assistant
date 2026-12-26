@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { getDb } from "#/db/index.ts";
 import { imapMailboxes, integrations } from "#/db/schema.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 
 import { gmailContract } from "../contracts/gmail.ts";
 import { ensureIntegrationSchema } from "../schema.ts";
@@ -15,7 +15,7 @@ import {
 } from "./live-mailbox.ts";
 import { createLoginLimit } from "./login-limit.ts";
 import { findMailbox, listMailboxIds } from "./store.ts";
-import type { ConnectMailboxInput } from "./types.ts";
+import type { ConnectMailboxInput } from "@clanki/contracts/integrations/mail/types";
 
 export type MailSyncOptions = Omit<MailSettings, "logins"> & {
   logins?: MailSettings["logins"];

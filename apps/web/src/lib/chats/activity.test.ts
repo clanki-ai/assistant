@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { getAssistantActivity } from "./activity.ts";
-import type { ChatMessage, ChatPart } from "./types.ts";
+import type { ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
 
 const answer = (status: ChatMessage["status"], ...parts: ChatPart[]): ChatMessage => ({
   id: 1,

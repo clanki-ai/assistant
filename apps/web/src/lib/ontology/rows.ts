@@ -5,7 +5,7 @@ import { getDb } from "#/db/index.ts";
 import { integrationExternalIds } from "#/db/schema.ts";
 
 import { quoteIdentifier } from "./ddl.ts";
-import { AppError } from "#/lib/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import { requireEntityByName } from "./entities.ts";
 import { createRowEvent, publishRowEvents } from "./events.ts";
 import { getTableColumns } from "./introspect.ts";
@@ -28,7 +28,7 @@ import type {
   ListRowsQuery,
   OntologyEvent,
   RowValues,
-} from "./types.ts";
+} from "@clanki/contracts/ontology/types";
 
 type RowMutationOptions = {
   allowIntegrationManaged?: boolean;
