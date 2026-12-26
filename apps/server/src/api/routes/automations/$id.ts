@@ -1,16 +1,16 @@
 import { defineRoute } from "#/api/route.ts";
+import { automationApi } from "@clanki/contracts/api/endpoints";
 
 import { requireUserId } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
-import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
+import { apiSuccess, runApiHandler } from "#/lib/api/response.ts";
 import {
   deleteAutomation,
   requireAutomation,
   updateAutomation,
 } from "@clanki/engine/automations/registry";
-import { updateAutomationSchema } from "@clanki/contracts/automations/types";
 
-export const automationRoute = defineRoute("/api/automations/$id", {
+export const automationRoute = defineRoute(automationApi, {
   GET: async ({ request, params }) =>
     runApiHandler(async () => {
       const userId = await requireUserId(request);
@@ -18,11 +18,11 @@ export const automationRoute = defineRoute("/api/automations/$id", {
       const automation = await requireAutomation(id, userId);
       return apiSuccess(automation);
     }),
-  PATCH: async ({ request, params }) =>
+  PATCH: async ({ request, params, readBody }) =>
     runApiHandler(async () => {
       const userId = await requireUserId(request);
       const id = requirePositiveIntParam(params.id, "automation id");
-      const body = await parseApiBody(request, updateAutomationSchema);
+      const body = await readBody();
       const automation = await updateAutomation(id, userId, body);
       return apiSuccess(automation);
     }),

@@ -1,14 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
-import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
 import { getQueryClient } from "#/lib/query-client.ts";
 
-import { integrationRecordSchema } from "@clanki/contracts/integrations/types";
+import { integrationsApi } from "@clanki/contracts/api/endpoints";
 
 export const integrationsQueryOptions = queryOptions({
   queryKey: ["integrations"],
-  queryFn: () => apiRequest("/api/integrations", z.array(integrationRecordSchema)),
+  queryFn: () => apiRequest(integrationsApi, "GET"),
 });
 
 /** Re-fetch integration state after a mutation with server-side side effects. */

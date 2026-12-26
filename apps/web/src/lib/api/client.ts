@@ -1,5 +1,12 @@
 import type { z } from "zod";
 
+import {
+  buildRequest,
+  type ApiContract,
+  type EndpointTypes,
+  type InputArgument,
+  type Method,
+} from "@clanki/contracts/api/contract";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
 
 /** A request that failed. The message is for the user. */
@@ -22,10 +29,9 @@ export function ignoreApiError(code: string) {
   };
 }
 
-/** Also explains that there was no answer. The message of the browser for that is not for users. */
-export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
+async function send(...[path, init]: Parameters<typeof fetch>): Promise<Response> {
   try {
-    return await fetch(path, init);
+    return await fetch(path, { ...init, credentials: "include" });
   } catch (error) {
     // Anything else, such as an aborted request, was asked for.
     if (error instanceof TypeError) {
@@ -39,14 +45,15 @@ export async function fetchApi(path: string, init?: RequestInit): Promise<Respon
   }
 }
 
-export async function readApiResponse<T>(response: Response, dataSchema: z.ZodType<T>): Promise<T> {
-  const body: unknown = await response.json().catch(() => null);
+async function readData<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
+  const body: unknown =
+    response.status === 204 ? { data: undefined } : await response.json().catch(() => null);
   const failure = apiFailureSchema.safeParse(body);
   if (failure.success) {
     throw new ApiError(failure.data.error.code, failure.data.error.message);
   }
 
-  const success = apiSuccessSchema(dataSchema).safeParse(body);
+  const success = apiSuccessSchema(schema).safeParse(body);
   if (!response.ok || !success.success) {
     throw new ApiError("unreadable", "The server gave an answer that Clanki cannot read.");
   }
@@ -54,21 +61,17 @@ export async function readApiResponse<T>(response: Response, dataSchema: z.ZodTy
   return success.data.data;
 }
 
-export async function apiRequest<T>(
-  path: string,
-  dataSchema: z.ZodType<T>,
-  init?: RequestInit,
-): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (Boolean(init?.body) && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const response = await fetchApi(path, {
-    ...init,
-    headers,
-    credentials: "include",
-  });
-
-  return readApiResponse(response, dataSchema);
+/** Calls an endpoint through its contract, and checks the answer against it. */
+export async function apiRequest<
+  Path extends string,
+  Types extends Record<keyof Types, EndpointTypes>,
+  M extends keyof Types & Method,
+>(
+  contract: ApiContract<Path, Types>,
+  method: M,
+  ...input: InputArgument<Path, Types[M]>
+): Promise<Types[M]["data"]> {
+  const { path, init } = buildRequest(contract, method, ...input);
+  const { [method]: endpoint } = contract.endpoints;
+  return readData(await send(path, init), endpoint.data);
 }

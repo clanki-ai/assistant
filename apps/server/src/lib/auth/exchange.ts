@@ -1,8 +1,7 @@
-import { z } from "zod";
-
 import type { AppConfig } from "#/config/index.ts";
 import type { Database } from "@clanki/db";
-import { readSmallBody } from "#/lib/api/response.ts";
+import { apiNoContent, apiSuccess, readSmallBody, type ApiResponse } from "#/lib/api/response.ts";
+import { credentialSchema, type SessionOpened } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord } from "@clanki/contracts/zod/json";
@@ -15,15 +14,6 @@ import { createSession, deleteSession, findSession } from "./sessions.ts";
 import { hashSecret, matchesHash } from "./tokens.ts";
 
 const MAX_BODY_BYTES = 1_024;
-
-const credentialSchema = z.union([
-  z.strictObject({
-    link: z.string(),
-    /** Only the phone app says this. A fixed list, because the devices list shows it. */
-    app: z.enum(["iPhone", "iPad"]).optional(),
-  }),
-  z.strictObject({ secret: z.string() }),
-]);
 
 type ExchangeOptions = {
   db: Database;
@@ -40,7 +30,7 @@ type ExchangeOptions = {
 export async function exchangeForSession(
   request: Request,
   { db, auth, getLocalSecret, limiter }: ExchangeOptions,
-): Promise<Response> {
+): Promise<ApiResponse<SessionOpened>> {
   // A web page cannot send this type to another site without asking, which is refused.
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
     throw new AppError("Send JSON", "unsupported_media_type", 415);
@@ -76,7 +66,9 @@ export async function exchangeForSession(
 
   if (app) {
     const token = await createSession(db, "app", app);
-    return Response.json({ data: { token } }, { headers: { "cache-control": "no-store" } });
+    const response = apiSuccess({ token });
+    response.headers.set("cache-control", "no-store");
+    return response;
   }
 
   const cookie = readSessionCookie(request, auth.trustedOrigins) ?? "";
@@ -89,9 +81,8 @@ export async function exchangeForSession(
   if (previous) {
     await deleteSession(db, previous.id);
   }
-  return new Response(null, {
-    status: 204,
-    headers: { "set-cookie": formatSessionCookie(request, auth.trustedOrigins, token) },
+  return apiNoContent({
+    "set-cookie": formatSessionCookie(request, auth.trustedOrigins, token),
   });
 }
 

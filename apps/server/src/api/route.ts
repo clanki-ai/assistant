@@ -1,15 +1,31 @@
-const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-type Method = (typeof METHODS)[number];
+import {
+  METHODS,
+  type ApiContract,
+  type EndpointTypes,
+  type Method,
+  type PathParams,
+} from "@clanki/contracts/api/contract";
+import {
+  parseApiBody,
+  parseApiQuery,
+  type ApiErrorResponse,
+  type ApiResponse,
+} from "#/lib/api/response.ts";
 
-/** The names behind a `$` in a path: `"id"` for `/api/chats/$id/stop`. */
-type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest}`
-  ? ParamNames<Start> | ParamNames<Rest>
-  : Path extends `$${infer Name}`
-    ? Name
-    : never;
-type Params<Path extends string> = Record<ParamNames<Path>, string>;
+/** `ApiResponse` holds its data, which is compared with the schema. Of `notJson` nothing is known. */
+type Answer<Data> = [Data] extends [never] ? Response : ApiResponse<Data> | ApiErrorResponse;
 
-type Handler<P> = (context: { request: Request; params: P }) => Promise<Response>;
+type Context<Path extends string, T extends EndpointTypes> = {
+  request: Request;
+  params: PathParams<Path>;
+  /** Checks the session again, which can end while the sender holds back the rest of the body. */
+  readBody: (maxBytes?: number) => Promise<T["body"]>;
+  readQuery: () => T["query"];
+};
+
+type Handlers<Path extends string, Types extends Record<keyof Types, EndpointTypes>> = {
+  [M in keyof Types]: (context: Context<Path, Types[M]>) => Promise<Answer<Types[M]["data"]>>;
+};
 
 export type ApiRoute = {
   path: string;
@@ -27,27 +43,39 @@ function isParam(segment: string): boolean {
 function hasParamsOf<Path extends string>(
   path: Path,
   params: Record<string, string>,
-): params is Params<Path> {
+): params is PathParams<Path> {
   return path
     .split("/")
     .filter((segment) => isParam(segment))
     .every((segment) => Object.hasOwn(params, segment.slice(1)));
 }
 
-/** An address of the API, such as `/api/chats/$chatId`, and what answers each method there. */
-export function defineRoute<Path extends string>(
-  path: Path,
-  handlers: Partial<Record<Method, Handler<Params<Path>>>>,
+function hasMethod<Endpoints extends object>(
+  endpoints: Endpoints,
+  method: PropertyKey,
+): method is keyof Endpoints {
+  return Object.hasOwn(endpoints, method);
+}
+
+/** What answers each method of a contract. Clients call it through the same contract. */
+export function defineRoute<Path extends string, Types extends Record<keyof Types, EndpointTypes>>(
+  { path, endpoints }: ApiContract<Path, Types>,
+  handlers: Handlers<Path, Types>,
 ): ApiRoute {
   return {
     path,
-    methods: METHODS.filter((method) => handlers[method]),
+    methods: METHODS.filter((method) => hasMethod(endpoints, method)),
     handle: async (method, { request, params }) => {
-      const handler = handlers[method];
-      if (!handler || !hasParamsOf(path, params)) {
+      if (!hasMethod(endpoints, method) || !hasParamsOf(path, params)) {
         throw new Error(`${method} ${path} cannot answer this request.`);
       }
-      return handler({ request, params });
+      const { body, query } = endpoints[method];
+      return handlers[method]({
+        request,
+        params,
+        readBody: (maxBytes) => parseApiBody(request, body, maxBytes),
+        readQuery: () => parseApiQuery(query, new URL(request.url).searchParams),
+      });
     },
   };
 }

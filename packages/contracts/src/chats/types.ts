@@ -100,6 +100,9 @@ export const userMessageSchema = z
   })
   .refine(({ text, images }) => text.length > 0 || images.length > 0, "The message is empty");
 
+/** What runs is the recorded call, so there is no input here. */
+export const toolCallDecisionSchema = z.object({ approved: z.boolean() });
+
 export type ToolCallPart = z.infer<typeof toolCallPartSchema>;
 export type ChatPart = z.infer<typeof chatPartSchema>;
 export type StoredPart = z.infer<typeof storedPartSchema>;

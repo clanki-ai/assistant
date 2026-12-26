@@ -21,8 +21,3 @@ export function parseUnknown<T>(schema: z.ZodType<T>, value: unknown, message: s
   }
   return result.data;
 }
-
-export function parseUnknownOrNull<T>(schema: z.ZodType<T>, value: unknown): T | null {
-  const result = schema.safeParse(value);
-  return result.success ? result.data : null;
-}

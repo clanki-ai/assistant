@@ -1,4 +1,5 @@
 import { defineRoute } from "#/api/route.ts";
+import { chatEventsApi } from "@clanki/contracts/api/endpoints";
 
 import { requireSession } from "#/lib/api/authenticated.ts";
 import { runApiHandler } from "#/lib/api/response.ts";
@@ -15,7 +16,7 @@ const HEARTBEAT_MS = 20_000;
 /** How much may wait for a browser that does not keep up. */
 const MAX_WAITING_BYTES = 4_000_000;
 
-export const chatEventsRoute = defineRoute("/api/chats/$chatId/events", {
+export const chatEventsRoute = defineRoute(chatEventsApi, {
   /** The running answer as server-sent events. Ends with the answer, or with the session. */
   GET: async ({ request, params }) =>
     runApiHandler(async () => {

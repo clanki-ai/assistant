@@ -1,4 +1,4 @@
-import { runApiHandler } from "#/lib/api/response.ts";
+import { runApiHandler, type ApiErrorResponse } from "#/lib/api/response.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { AppError } from "@clanki/contracts/errors";
@@ -17,18 +17,18 @@ export async function requireUserId(request: Request): Promise<string> {
 }
 
 /** Checks the session itself, so a gap in the request middleware does not expose data. */
-export async function runAuthenticatedApiHandler(
+export async function runAuthenticatedApiHandler<Answer extends Response>(
   request: Request,
-  fn: (userId: string) => Promise<Response>,
-): Promise<Response> {
+  fn: (userId: string) => Promise<Answer>,
+): Promise<Answer | ApiErrorResponse> {
   return runApiHandler(async () => fn(await requireUserId(request)));
 }
 
 /** Refuses every session but that of the desktop app, on the computer that runs Clanki. */
-export async function runDesktopApiHandler(
+export async function runDesktopApiHandler<Answer extends Response>(
   request: Request,
-  fn: () => Promise<Response>,
-): Promise<Response> {
+  fn: () => Promise<Answer>,
+): Promise<Answer | ApiErrorResponse> {
   return runApiHandler(async () => {
     if ((await requireSession(request)).kind !== "desktop") {
       throw new AppError("Only the desktop app can do this", "forbidden", 403);

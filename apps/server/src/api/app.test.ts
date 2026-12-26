@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
 
+import { defineApi, endpoint, notJson } from "@clanki/contracts/api/contract";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { testSession } from "#/test/session.ts";
 
@@ -10,16 +12,19 @@ const getSession = vi.fn<() => Promise<typeof testSession | null>>();
 vi.mock(import("#/lib/auth-session.ts"), () => ({ getSessionFromRequest: () => getSession() }));
 
 const answer = (data: unknown) => Promise.resolve(apiSuccess(data));
+const GET = endpoint({ data: z.unknown() });
 const cancel = vi.fn<() => void>();
 const app = createApp([
-  defineRoute("/api/films/$id", {
+  defineRoute(defineApi("/api/films/$id", { GET, DELETE: GET }), {
     GET: ({ params }) => answer(params.id),
     DELETE: () => answer("deleted"),
   }),
-  defineRoute("/api/films/newest", { GET: () => answer("the newest") }),
-  defineRoute("/api/films/$id/actors/$actor", { GET: ({ params }) => answer(params) }),
-  defineRoute("/api/session", { GET: () => answer("open to all") }),
-  defineRoute("/api/events", {
+  defineRoute(defineApi("/api/films/newest", { GET }), { GET: () => answer("the newest") }),
+  defineRoute(defineApi("/api/films/$id/actors/$actor", { GET }), {
+    GET: ({ params }) => answer(params),
+  }),
+  defineRoute(defineApi("/api/session", { GET }), { GET: () => answer("open to all") }),
+  defineRoute(defineApi("/api/events", { GET: endpoint({ data: notJson }) }), {
     GET: () =>
       Promise.resolve(
         new Response(new ReadableStream({ cancel }), { headers: { "x-kind": "events" } }),

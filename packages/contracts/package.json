@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./api/contract": "./src/api/contract.ts",
     "./api/devices": "./src/api/devices.ts",
+    "./api/endpoints": "./src/api/endpoints.ts",
     "./api/schemas": "./src/api/schemas.ts",
     "./automations/types": "./src/automations/types.ts",
     "./chats/images": "./src/chats/images.ts",

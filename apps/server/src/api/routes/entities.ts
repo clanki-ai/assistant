@@ -1,25 +1,25 @@
 import { defineRoute } from "#/api/route.ts";
+import { entitiesApi } from "@clanki/contracts/api/endpoints";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
-import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
+import { apiSuccess } from "#/lib/api/response.ts";
 import { createEntity, listEntities, updateEntity } from "@clanki/ontology/entities";
-import { createEntitySchema, updateEntitySchema } from "@clanki/contracts/ontology/types";
 
-export const entitiesRoute = defineRoute("/api/entities", {
+export const entitiesRoute = defineRoute(entitiesApi, {
   GET: async ({ request }) =>
     runAuthenticatedApiHandler(request, async () => {
       const entities = await listEntities();
       return apiSuccess(entities);
     }),
-  POST: async ({ request }) =>
+  POST: async ({ request, readBody }) =>
     runAuthenticatedApiHandler(request, async () => {
-      const body = await parseApiBody(request, createEntitySchema);
+      const body = await readBody();
       const entity = await createEntity(body);
       return apiSuccess(entity, 201);
     }),
-  PATCH: async ({ request }) =>
+  PATCH: async ({ request, readBody }) =>
     runAuthenticatedApiHandler(request, async () => {
-      const body = await parseApiBody(request, updateEntitySchema);
+      const body = await readBody();
       const entity = await updateEntity(body);
       return apiSuccess(entity);
     }),

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import * as contracts from "@clanki/contracts/api/endpoints";
 import { isProtectedApiPath } from "#/lib/auth-policy.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { answer } from "#/server.ts";
@@ -30,6 +31,14 @@ const createRequest = (method: string, path: string, headers = {}, host = "127.0
 const send = (...args: Parameters<typeof createRequest>) => answer(createRequest(...args), site);
 
 const everyMethod = routes.flatMap((route) => route.methods.map((method) => ({ route, method })));
+
+it("answers every contract that clients can call", () => {
+  expect(routes.map(({ path }) => path).toSorted()).toStrictEqual(
+    Object.values(contracts)
+      .map(({ path }) => path)
+      .toSorted(),
+  );
+});
 
 it("leaves only the session itself open", () => {
   const open = routes.filter((route) => !isProtected(route));

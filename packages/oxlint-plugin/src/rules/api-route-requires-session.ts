@@ -29,7 +29,7 @@ function checksSession(value: unknown): boolean {
 }
 
 const shapeMessage =
-  "Write an API route as `export const filmsRoute = defineRoute(path, { GET: … })`, with every handler in place. In another shape, its session checks cannot be checked.";
+  "Write an API route as `export const filmsRoute = defineRoute(filmsApi, { GET: … })`, with every handler in place. In another shape, its session checks cannot be checked.";
 
 function isRouteDefinition(node: ESTree.Node | null | undefined): node is ESTree.CallExpression {
   return (

@@ -1,20 +1,19 @@
 import { queryOptions } from "@tanstack/react-query";
-import { z } from "zod";
 
-import { fetchApi, readApiResponse } from "#/lib/api/client.ts";
-import {
-  apiFailureSchema,
-  sessionInfoSchema,
-  type SessionInfo,
-} from "@clanki/contracts/api/schemas";
-import { parseUnknownOrNull } from "@clanki/contracts/zod/json";
-
-const PATH = "/api/session";
+import { ApiError, apiRequest } from "#/lib/api/client.ts";
+import { sessionApi, sessionsApi } from "@clanki/contracts/api/endpoints";
+import type { SessionInfo } from "@clanki/contracts/api/schemas";
 
 /** Null without access. Only decides which page to show: the server checks every request itself. */
 export async function fetchSession(): Promise<SessionInfo | null> {
-  const response = await fetchApi(PATH);
-  return response.status === 401 ? null : readApiResponse(response, sessionInfoSchema);
+  try {
+    return await apiRequest(sessionApi, "GET");
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "unauthorized") {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export const sessionQueryOptions = queryOptions({
@@ -25,24 +24,18 @@ export const sessionQueryOptions = queryOptions({
 
 /** Opens a session for this browser. Returns why it could not, or null when it did. */
 export async function redeemLink(token: string): Promise<string | null> {
-  const response = await fetchApi(PATH, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ link: token }),
-  });
-  if (response.ok) {
+  try {
+    await apiRequest(sessionApi, "POST", { body: { link: token } });
     return null;
+  } catch (error) {
+    if (error instanceof ApiError && error.code !== "unreachable") {
+      return error.message;
+    }
+    throw error;
   }
-  const body: unknown = await response.json().catch(() => null);
-  return (
-    parseUnknownOrNull(apiFailureSchema, body)?.error.message ?? "The link could not be checked."
-  );
 }
 
 /** Ends the session of this browser, or everything that has access. */
 export async function signOut({ everywhere = false } = {}): Promise<void> {
-  const response = await fetchApi(everywhere ? "/api/sessions" : PATH, { method: "DELETE" });
-  if (!response.ok) {
-    await readApiResponse(response, z.unknown());
-  }
+  await (everywhere ? apiRequest(sessionsApi, "DELETE") : apiRequest(sessionApi, "DELETE"));
 }

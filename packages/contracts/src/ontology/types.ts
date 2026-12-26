@@ -23,10 +23,28 @@ export function isCoreTypeName(name: string): boolean {
 
 const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
 
-export const entityColumnSchema = z.object({
+const entityColumnSchema = z.object({
   name: identifierSchema,
   type: columnTypeSchema,
   required: z.boolean().default(false),
+});
+
+export const entityRecordSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  managedBy: z.string().nullable(),
+  contractVersion: z.number().nullable(),
+  createdAt: z.coerce.date(),
+  columns: z.array(entityColumnSchema),
+});
+
+export const linkRecordSchema = z.object({
+  id: z.number(),
+  source: z.string().nullable(),
+  target: z.string().nullable(),
+  linkName: z.string(),
+  columnName: z.string(),
+  createdAt: z.coerce.date(),
 });
 
 export const createEntitySchema = z.object({
@@ -52,6 +70,8 @@ export const createLinkSchema = z.object({
 });
 
 export const rowValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+export const rowRecordSchema = z.object({ id: z.number() }).catchall(rowValueSchema);
 
 const rowValuesSchema = z.record(z.string(), rowValueSchema);
 
@@ -101,7 +121,7 @@ export const listRowsSchema = z.object({
 export const listRowsQuerySchema = z.object({
   sort: identifierSchema.optional(),
   order: listRowsOrderSchema.default("asc"),
-  limit: z.coerce.number().int().min(1).max(1000).default(100),
+  limit: z.coerce.number<number>().int().min(1).max(1000).default(100),
 });
 
 export type ColumnType = z.infer<typeof columnTypeSchema>;

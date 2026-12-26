@@ -63,7 +63,7 @@ describe("parseApiQuery", () => {
   const schema = z.object({ limit: z.coerce.number().int().positive().optional() });
 
   it("throws AppError for invalid query data", () => {
-    expect(() => parseApiQuery(schema, { limit: "-1" })).toThrow(
+    expect(() => parseApiQuery(schema, new URLSearchParams("limit=-1"))).toThrow(
       expect.objectContaining({
         code: "validation_error",
         status: 400,
