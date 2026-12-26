@@ -5,20 +5,18 @@ import { cn } from "@/lib/utils";
 
 type EntityButtonProps = {
   name: string;
-  className?: string;
   size?: "xs" | "sm";
   /** Use when rendered inside another link (e.g. automation list rows). */
   nested?: boolean;
 };
 
-const buttonClassName = (size: "xs" | "sm", className?: string) =>
+const buttonClassName = (size: "xs" | "sm") =>
   cn(
     "touch-target inline-flex max-w-full shrink-0 items-center gap-1 rounded-2xl border border-border bg-muted/50 align-middle font-mono font-medium text-foreground no-underline transition-colors hover:bg-muted",
     size === "xs" ? "h-5 px-2 text-xs" : "h-6 px-2.5 text-xs",
-    className,
   );
 
-export function EntityButton({ name, className, size = "xs", nested = false }: EntityButtonProps) {
+export function EntityButton({ name, size = "xs", nested = false }: EntityButtonProps) {
   const router = useRouter();
   const content = (
     <>
@@ -35,7 +33,7 @@ export function EntityButton({ name, className, size = "xs", nested = false }: E
       <button
         type="button"
         aria-label={`View ${name} entity`}
-        className={buttonClassName(size, className)}
+        className={buttonClassName(size)}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -52,7 +50,7 @@ export function EntityButton({ name, className, size = "xs", nested = false }: E
       to="/entities/$entity"
       params={{ entity: name }}
       aria-label={`View ${name} entity`}
-      className={buttonClassName(size, className)}
+      className={buttonClassName(size)}
     >
       {content}
     </Link>

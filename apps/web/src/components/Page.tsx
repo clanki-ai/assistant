@@ -20,7 +20,7 @@ type PageProps = {
   backTo?: {
     to: string;
     params?: Record<string, string>;
-    label?: string;
+    label: string;
   };
   children: React.ReactNode;
 };
@@ -33,7 +33,7 @@ export function Page({ backTo, children }: PageProps) {
           <Link
             to={backTo.to}
             params={backTo.params}
-            aria-label={backTo.label ?? "Go back"}
+            aria-label={backTo.label}
             className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
           >
             <ChevronLeft aria-hidden />

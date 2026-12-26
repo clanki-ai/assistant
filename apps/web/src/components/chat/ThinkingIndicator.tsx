@@ -1,13 +1,9 @@
 const THINKING_TEXT = "Thinking";
 const WAVE_STAGGER_S = 0.12;
 
-type ThinkingIndicatorProps = {
-  className?: string;
-};
-
-export function ThinkingIndicator({ className }: ThinkingIndicatorProps) {
+export function ThinkingIndicator() {
   return (
-    <p role="status" aria-live="polite" className={className}>
+    <p role="status" aria-live="polite" className="m-0 text-xs">
       <span className="thinking-indicator" aria-hidden>
         {THINKING_TEXT.split("").map((char, index) => (
           <span

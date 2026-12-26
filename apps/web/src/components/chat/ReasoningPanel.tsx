@@ -14,21 +14,19 @@ type ReasoningPanelProps = {
   activity: AssistantActivity;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
-  className?: string;
 };
 
 export function ReasoningPanel({
   activity: { thinking, toolCalls, phase },
   expanded,
   onExpandedChange,
-  className,
 }: ReasoningPanelProps) {
   const statusLabel = getActivityLabel(phase);
   const showThinkingAnimation = phase === "thinking" && !thinking;
 
   return (
     <section
-      className={cn("w-full max-w-[90%] text-xs leading-relaxed text-muted-foreground", className)}
+      className="w-full max-w-[90%] text-xs leading-relaxed text-muted-foreground"
       aria-label="Assistant reasoning"
     >
       <div className="flex items-start gap-1">
@@ -52,7 +50,7 @@ export function ReasoningPanel({
                 {thinking}
               </pre>
             ) : showThinkingAnimation ? (
-              <ThinkingIndicator className="m-0 text-xs" />
+              <ThinkingIndicator />
             ) : (
               <p className="m-0">{statusLabel}</p>
             )}
@@ -66,11 +64,7 @@ export function ReasoningPanel({
             aria-expanded={expanded}
             onClick={() => onExpandedChange(true)}
           >
-            {showThinkingAnimation ? (
-              <ThinkingIndicator className="m-0 text-xs" />
-            ) : (
-              <span>{statusLabel}</span>
-            )}
+            {showThinkingAnimation ? <ThinkingIndicator /> : <span>{statusLabel}</span>}
           </button>
         )}
       </div>

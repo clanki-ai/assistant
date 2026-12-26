@@ -65,10 +65,7 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
 
         {step.type === "update_row" ? (
           <p className="m-0 text-xs text-muted-foreground">
-            Row id{" "}
-            <span className="font-mono text-foreground">
-              {typeof step.rowId === "number" ? step.rowId : step.rowId}
-            </span>
+            Row id <span className="font-mono text-foreground">{step.rowId}</span>
           </p>
         ) : null}
 

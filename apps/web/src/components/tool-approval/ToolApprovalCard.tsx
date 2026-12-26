@@ -14,7 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
 import { CreateEntityApprovalDetailsView } from "./CreateEntityApprovalDetails.tsx";
 import { CreateLinkApprovalDetailsView } from "./CreateLinkApprovalDetails.tsx";
@@ -24,16 +23,15 @@ type ToolApprovalCardProps = {
   call: ToolCallPart;
   disabled: boolean;
   onDecide: (approved: boolean) => void;
-  className?: string;
 };
 
-export function ToolApprovalCard({ call, disabled, onDecide, className }: ToolApprovalCardProps) {
+export function ToolApprovalCard({ call, disabled, onDecide }: ToolApprovalCardProps) {
   const details = parseToolApprovalDetails(call.name, call.input);
   const title = getToolApprovalTitle(call.name, details);
   const description = getToolApprovalDescription(details);
 
   return (
-    <Card className={cn("w-full md:max-w-[90%]", className)}>
+    <Card className="w-full md:max-w-[90%]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
