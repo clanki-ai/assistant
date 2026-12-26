@@ -325,7 +325,7 @@ function makeEntry<A>(
     preload: Effect.gen(function* () {
       for (;;) {
         // Old data will do: the screen that opens loads it again.
-        if (base !== undefined && loadedAt !== null) {
+        if (base !== undefined) {
           return base;
         }
         const exit = yield* Fiber.await(startLoad());

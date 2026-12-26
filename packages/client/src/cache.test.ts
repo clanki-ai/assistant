@@ -119,7 +119,7 @@ it.effect("does not show an answer from before a write", () =>
   }).pipe(Effect.provide(services)),
 );
 
-it.effect("loads what a write made old for the next screen, for each query of the family", () =>
+it.effect("opens the next screen with what a write made old, and loads that again", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     const filmQuery = defineQuery((id: string) => ({
@@ -131,6 +131,8 @@ it.effect("loads what a write made old for the next screen, for each query of th
     yield* invalidate(filmQuery);
     expect(server.requests).toHaveLength(2);
     yield* Effect.all([preload(filmQuery("1")), preload(filmQuery("2"))]);
+    expect(server.requests).toHaveLength(2);
+    yield* Effect.all([open(filmQuery("1")), open(filmQuery("2"))]);
     expect(server.requests).toHaveLength(4);
   }).pipe(Effect.provide(services)),
 );
