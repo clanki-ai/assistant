@@ -49,6 +49,8 @@ async function deleteTranscripts(directory: string, sessionId: string): Promise<
   );
 }
 
+const findDefaultModel = (models: SDKModel[]) => models.find(({ id }) => id.startsWith("grok"));
+
 /**
  * Finds a model by id or alias, with its default settings. The first Grok model when left out.
  *
@@ -57,7 +59,7 @@ async function deleteTranscripts(directory: string, sessionId: string): Promise<
 export function selectModel(models: SDKModel[], requested?: string): ModelSelection {
   const model = requested
     ? models.find(({ id, aliases }) => id === requested || aliases?.includes(requested))
-    : models.find(({ id }) => id.startsWith("grok"));
+    : findDefaultModel(models);
 
   if (!model) {
     const available = models.map(({ id }) => id).join(", ") || "none";
@@ -333,7 +335,12 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       const models = await sdk.models.list({ apiKey }).catch((error: unknown) => {
         throw toGrokError(sdk, error);
       });
-      return models.map(({ id, displayName }) => ({ id, name: displayName }));
+      const defaultModel = findDefaultModel(models);
+      return models.map((model) => ({
+        id: model.id,
+        name: model.displayName,
+        isDefault: model === defaultModel,
+      }));
     },
 
     openSession(session: SessionOptions) {
