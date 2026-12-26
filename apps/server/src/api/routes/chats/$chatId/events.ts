@@ -69,7 +69,7 @@ export const chatEventsRoute = defineRoute(chatEventsApi, {
         new ByteLengthQueuingStrategy({ highWaterMark: MAX_WAITING_BYTES }),
       );
       return new Response(stream, {
-        headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
+        headers: { "Content-Type": "text/event-stream" },
       });
     }),
 });

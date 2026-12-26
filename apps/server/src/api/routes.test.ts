@@ -73,6 +73,18 @@ it.each(everyMethod.filter(({ method }) => method !== "GET"))(
   },
 );
 
+it.each([...everyMethod, { method: "GET", route: { path: "/api/nope" } }])(
+  "$method $route.path lets no client save its answer, also when it refuses",
+  async ({ route, method }) => {
+    const path = fill(route.path);
+    const refusals = [await send(method, path), await send(method, path, {}, "192.0.2.1:3000")];
+    session = testSession;
+    for (const response of [...refusals, await send(method, path)]) {
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  },
+);
+
 it("refuses other hosts before it sends the page or a file", async () => {
   expect(await (await send("GET", "/connect")).text()).toBe(PAGE);
   expect((await send("GET", "/connect", {}, "192.0.2.1:3000")).status).toBe(421);

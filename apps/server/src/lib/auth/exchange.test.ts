@@ -101,7 +101,6 @@ describe("the phone app", () => {
     );
 
     expect(response.headers.get("set-cookie")).toBeNull();
-    expect(response.headers.get("cache-control")).toBe("no-store");
     const { data } = z
       .object({ data: z.object({ token: z.string() }) })
       .parse(await response.json());

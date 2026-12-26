@@ -66,9 +66,7 @@ export async function exchangeForSession(
 
   if (app) {
     const token = await createSession(db, "app", app);
-    const response = apiSuccess({ token });
-    response.headers.set("cache-control", "no-store");
-    return response;
+    return apiSuccess({ token });
   }
 
   const cookie = readSessionCookie(request, auth.trustedOrigins) ?? "";
