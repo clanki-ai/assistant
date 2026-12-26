@@ -94,6 +94,10 @@ const config = defineConfig({
     include: ["src/**/*.test.ts"],
   },
   envDir: repository,
+  // Tests set this for the servers they start. Servers that share a cache replace each other's files
+  // while pages still load them ("Outdated Optimize Dep"). Has to be in a `node_modules` folder, or the
+  // React Compiler goes through every dependency.
+  cacheDir: process.env.CLANKI_VITE_CACHE,
   resolve: { tsconfigPaths: true },
   // The server's own address contains the port, so do not silently move to another one.
   server: { host, port, strictPort: true, fs: { deny: privateFiles } },
