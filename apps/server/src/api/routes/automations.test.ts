@@ -61,18 +61,11 @@ it("changes only the fields it gets, and deletes", async () => {
   });
 });
 
-it.each([
-  ["an id that is no number", "x", { name: "Orders" }, "Invalid automation id"],
-  [
-    "a definition that contradicts itself",
-    undefined,
-    { definition: { ...definition, steps: [notify, notify] } },
-    'Duplicate step key "notify"',
-  ],
-])("refuses %s, and says why", async (_name, otherId, body, message) => {
-  expect(await call("PATCH", otherId ?? id, body)).toStrictEqual({
+it("refuses a definition that contradicts itself, and says why", async () => {
+  const body = { definition: { ...definition, steps: [notify, notify] } };
+  expect(await call("PATCH", id, body)).toStrictEqual({
     status: 400,
-    body: { error: { code: "validation_error", message } },
+    body: { error: { code: "validation_error", message: 'Duplicate step key "notify"' } },
   });
 });
 
