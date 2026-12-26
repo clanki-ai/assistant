@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { parseUnknown, jsonRecordSchema } from "@clanki/contracts/zod/json";
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -22,11 +20,8 @@ function propertySchemaFromJsonSchema(property: unknown): z.ZodType {
       return z.boolean();
     case "null":
       return z.null();
-    case "array": {
-      const hasItems = Boolean(property.items);
-      const itemSchema = hasItems ? propertySchemaFromJsonSchema(property.items) : z.unknown();
-      return z.array(itemSchema);
-    }
+    case "array":
+      return z.array(propertySchemaFromJsonSchema(property.items));
     case "object":
       return buildZodSchemaFromOutputSchema(property);
     default:
@@ -57,7 +52,7 @@ function resolvePropertyEntries(schema: Record<string, unknown>): {
   return { properties, required };
 }
 
-function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>): z.ZodType {
+function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>) {
   const { properties, required } = resolvePropertyEntries(schema);
   const shape: Record<string, z.ZodType> = {};
 
@@ -94,5 +89,5 @@ export function parseAgentOutput(
     throw new Error(message);
   }
 
-  return parseUnknown(jsonRecordSchema, parsed.data, "Agent output was not a JSON object");
+  return parsed.data;
 }

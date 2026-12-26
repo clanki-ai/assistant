@@ -52,9 +52,5 @@ function evaluateClause(row: Record<string, unknown>, clause: FilterClause): boo
 }
 
 export function matchesFilter(filter: FilterDSL | undefined, event: OntologyEvent): boolean {
-  if (!filter?.all || filter.all.length === 0) {
-    return true;
-  }
-
-  return filter.all.every((clause) => evaluateClause(event.row, clause));
+  return filter?.all?.every((clause) => evaluateClause(event.row, clause)) ?? true;
 }

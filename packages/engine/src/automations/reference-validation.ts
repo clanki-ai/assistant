@@ -83,11 +83,7 @@ function validateRowMutationOutputPath(
   }
 
   if (first === "row") {
-    if (rest.length === 0) {
-      return;
-    }
-
-    if (rest.length === 1) {
+    if (rest.length <= 1) {
       return;
     }
 

@@ -6,9 +6,6 @@ import type { AgentContextItem, RunContext } from "@clanki/contracts/automations
 const DEFAULT_EXCLUDED_FIELDS = new Set(["body_html"]);
 const DEFAULT_MAX_FIELD_LENGTH = 8_000;
 
-const RUN_CONTEXT_PATH_PATTERN =
-  /^(trigger(\.[a-zA-Z0-9_]+)*|steps\.[a-z][a-z0-9_-]*(\.[a-zA-Z0-9_]+)*)$/;
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -77,25 +74,14 @@ async function resolveEntityRowContextValue(
   return shapeContextValue(row, item);
 }
 
-function validateAgentContextPath(path: string): void {
-  if (!RUN_CONTEXT_PATH_PATTERN.test(path)) {
-    throw new Error(`Invalid agent context path "${path}"`);
-  }
-}
-
 export async function buildAgentContextPrompt(
   context: RunContext,
   items: AgentContextItem[],
 ): Promise<string> {
-  if (items.length === 0) {
-    return "";
-  }
-
   const sections: string[] = [];
 
   for (const item of items) {
     if (item.source === "path") {
-      validateAgentContextPath(item.path);
       const value = getRunContextValue(context, item.path);
       if (value === undefined) {
         continue;
