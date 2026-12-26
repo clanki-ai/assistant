@@ -5,9 +5,7 @@ export function findMissingContractColumns(
   existingColumns: EntityColumn[],
   contractColumns: EntityColumn[],
 ): EntityColumn[] {
-  const existingByName = new Map(
-    existingColumns.filter((column) => column.name !== "id").map((column) => [column.name, column]),
-  );
+  const existingByName = new Map(existingColumns.map((column) => [column.name, column]));
 
   const missing: EntityColumn[] = [];
 
