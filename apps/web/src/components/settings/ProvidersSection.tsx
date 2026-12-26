@@ -1,19 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
-import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import {
-  aiModelsQueryOptions,
-  aiProvidersQueryOptions,
   cancelSignIn,
+  checkProviders,
   chooseModel,
   chooseProvider,
-  signOut,
+  modelsQuery,
+  providersQuery,
+  signOutOfProvider,
   startSignIn,
   submitSignInCode,
   waitForSignIn,
-} from "#/lib/api/ai-provider.ts";
+} from "@clanki/client/data/ai-provider";
+import { useMutation, useQuery } from "@clanki/client/react";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -48,12 +49,15 @@ import {
 } from "@/components/ui/select";
 
 export function ProvidersSection() {
-  // Checked each time the section opens, and never by itself after that.
-  const { data, error, isFetching, refetch } = useQuery({
-    ...aiProvidersQueryOptions,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-  });
+  const { data, error, isLoading } = useQuery(providersQuery());
+  const check = useMutation(checkProviders);
+  const checkNow = useEffectEvent(() => check.run());
+
+  // Each time the section opens, and never by itself after that.
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the server for the state of now
+  useEffect(() => {
+    checkNow();
+  }, []);
 
   return (
     <>
@@ -65,10 +69,10 @@ export function ProvidersSection() {
           type="button"
           size="sm"
           variant="outline"
-          disabled={isFetching}
-          onClick={() => void refetch()}
+          disabled={isLoading}
+          onClick={() => check.run()}
         >
-          <RefreshCw className={isFetching ? "animate-spin" : ""} aria-hidden />
+          <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden />
           Check again
         </Button>
       </div>
@@ -110,15 +114,11 @@ function describeStatus(status: ProviderInfo["status"]): string {
 
 function ProviderCard({ provider }: { provider: ProviderInfo }) {
   const { name, displayName, status, isChosen } = provider;
-  const queryClient = useQueryClient();
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: aiProvidersQueryOptions.queryKey });
-
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [signIn, setSignIn] = useState<SignInStepInfo | null>(provider.signIn);
-  const choose = useMutation({ mutationFn: () => chooseProvider(name), onSuccess: refresh });
-  const leave = useMutation({ mutationFn: () => signOut(name), onSuccess: refresh });
-  const start = useMutation({ mutationFn: () => startSignIn(name), onSuccess: setSignIn });
+  const choose = useMutation(chooseProvider);
+  const leave = useMutation(signOutOfProvider);
+  const start = useMutation(startSignIn);
 
   const badge = STATE_BADGES[status.state];
   const canSignIn = status.state === "signed-out";
@@ -146,14 +146,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         <CardContent className="flex flex-col gap-3">
           {isChosen ? <ModelChoice provider={provider} /> : null}
           {signIn ? (
-            <SignInSteps
-              provider={provider}
-              step={signIn}
-              onEnd={() => {
-                setSignIn(null);
-                void refresh();
-              }}
-            />
+            <SignInSteps provider={provider} step={signIn} onEnd={() => setSignIn(null)} />
           ) : null}
         </CardContent>
       ) : null}
@@ -170,7 +163,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
               type="button"
               size="sm"
               disabled={start.isPending}
-              onClick={() => start.mutate()}
+              onClick={() => start.run(name, { onSuccess: setSignIn })}
             >
               {start.isPending ? "Starting…" : "Sign in"}
             </Button>
@@ -181,7 +174,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
               size="sm"
               variant={status.state === "ready" ? "default" : "outline"}
               disabled={choose.isPending || status.state === "unavailable"}
-              onClick={() => choose.mutate()}
+              onClick={() => choose.run(name)}
             >
               Use this provider
             </Button>
@@ -192,7 +185,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
               size="sm"
               variant="outline"
               disabled={leave.isPending}
-              onClick={() => (provider.sharesSignIn ? setConfirmingSignOut(true) : leave.mutate())}
+              onClick={() => (provider.sharesSignIn ? setConfirmingSignOut(true) : leave.run(name))}
             >
               Sign out
             </Button>
@@ -214,7 +207,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
             <AlertDialogAction
               onClick={() => {
                 setConfirmingSignOut(false);
-                leave.mutate();
+                leave.run(name);
               }}
             >
               Sign out
@@ -237,21 +230,18 @@ function SignInSteps({
   onEnd: () => void;
 }) {
   const [code, setCode] = useState("");
-  const submit = useMutation({ mutationFn: () => submitSignInCode(name, code) });
-  const cancel = useMutation({ mutationFn: () => cancelSignIn(name), onSuccess: onEnd });
-  const outcome = useMutation({
-    mutationFn: (signal: AbortSignal) => waitForSignIn(name, signal),
-    onSuccess: onEnd,
-  });
+  const submit = useMutation(submitSignInCode);
+  const cancel = useMutation(cancelSignIn);
+  const outcome = useMutation(waitForSignIn);
+  const wait = useEffectEvent(() => outcome.run(name, { onSuccess: onEnd }));
+  const stopWaiting = useEffectEvent(() => outcome.cancel());
 
   // One long request, which answers when the user is done.
-  const { mutate: wait } = outcome;
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- holds the request while the sign-in is shown
   useEffect(() => {
-    const left = new AbortController();
-    wait(left.signal);
-    return () => left.abort();
-  }, [wait]);
+    wait();
+    return () => stopWaiting();
+  }, []);
 
   if (outcome.error && !cancel.isPending) {
     return (
@@ -282,7 +272,7 @@ function SignInSteps({
           className="flex w-full flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            submit.mutate();
+            submit.run({ provider: name, code });
           }}
         >
           <label htmlFor={`${name}-code`}>2. Paste the code that the page shows.</label>
@@ -313,7 +303,7 @@ function SignInSteps({
         size="sm"
         variant="ghost"
         disabled={cancel.isPending}
-        onClick={() => cancel.mutate()}
+        onClick={() => cancel.run(name, { onSuccess: onEnd })}
       >
         Cancel
       </Button>
@@ -327,15 +317,8 @@ const MODEL_PURPOSES = [
 ] as const;
 
 function ModelChoice({ provider: { name, models, status } }: { provider: ProviderInfo }) {
-  const queryClient = useQueryClient();
-  const { data: available, error } = useQuery({
-    ...aiModelsQueryOptions(name),
-    enabled: status.state === "ready",
-  });
-  const choose = useMutation({
-    mutationFn: (choice: Parameters<typeof chooseModel>[1]) => chooseModel(name, choice),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiProvidersQueryOptions.queryKey }),
-  });
+  const { data: available, error } = useQuery(status.state === "ready" ? modelsQuery(name) : null);
+  const choose = useMutation(chooseModel);
 
   return (
     <>
@@ -363,7 +346,7 @@ function ModelChoice({ provider: { name, models, status } }: { provider: Provide
                 disabled={!available || choose.isPending}
                 onValueChange={(model) => {
                   if (model && model !== chosen) {
-                    choose.mutate({ purpose, model });
+                    choose.run({ provider: name, purpose, model });
                   }
                 }}
               >

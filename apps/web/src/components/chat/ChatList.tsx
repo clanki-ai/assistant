@@ -1,10 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { chatsQuery, deleteChat } from "@clanki/client/data/chats";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { chatQueryOptions, chatsQueryOptions, deleteChat } from "#/lib/api/chats.ts";
 import type { ChatSummary } from "@clanki/contracts/chats/types";
 import {
   AlertDialog,
@@ -28,17 +28,24 @@ const ACTIVITY_LABELS = { running: "Answering", waiting: "Waiting for your appro
 
 export function ChatList({ onOpen }: { onOpen: () => void }) {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { data: chats, error } = useQuery(chatsQueryOptions);
+  const { data: chats, error } = useQuery(chatsQuery());
   const [deleting, setDeleting] = useState<ChatSummary | null>(null);
 
   if (!chats) {
     return <ErrorAlert title="Could not load the chats" error={error} />;
   }
   if (chats.length === 0) {
-    return <p className="m-0 px-3 text-sm text-muted-foreground">No chats yet</p>;
+    return error ? (
+      <ErrorAlert title="Could not refresh the chats" error={error} />
+    ) : (
+      <p className="m-0 px-3 text-sm text-muted-foreground">No chats yet</p>
+    );
   }
   return (
     <>
+      <div className="pb-2 empty:hidden">
+        <ErrorAlert title="Could not refresh the chats" error={error} />
+      </div>
       <SidebarMenu>
         {chats.map((chat) => (
           <SidebarMenuItem key={chat.id}>
@@ -79,20 +86,15 @@ export function ChatList({ onOpen }: { onOpen: () => void }) {
 }
 
 function DeleteChatDialog({ chat, onClose }: { chat: ChatSummary; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const remove = useMutation({
-    mutationFn: () => deleteChat(chat.id),
-    onSuccess: async () => {
-      if (pathname === `/chats/${chat.id}`) {
-        await navigate({ to: "/" });
-      }
-      queryClient.removeQueries({ queryKey: chatQueryOptions(chat.id).queryKey });
-      await queryClient.invalidateQueries({ queryKey: chatsQueryOptions.queryKey });
-      onClose();
-    },
-  });
+  const remove = useMutation(deleteChat);
+  const handleDeleted = () => {
+    if (pathname === `/chats/${chat.id}`) {
+      void navigate({ to: "/" });
+    }
+    onClose();
+  };
 
   return (
     <AlertDialog open onOpenChange={onClose}>
@@ -106,7 +108,10 @@ function DeleteChatDialog({ chat, onClose }: { chat: ChatSummary; onClose: () =>
         <ErrorAlert title="Could not delete the chat" error={remove.error} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <AlertDialogAction
+            disabled={remove.isPending}
+            onClick={() => remove.run(chat.id, { onSuccess: handleDeleted })}
+          >
             Delete
           </AlertDialogAction>
         </AlertDialogFooter>

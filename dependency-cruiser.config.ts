@@ -4,6 +4,7 @@ import type { IConfiguration, ICruiseOptions, IForbiddenRuleType } from "depende
 const mayImport: Record<string, string[]> = {
   "packages/home": [],
   "packages/contracts": [],
+  "packages/client": ["packages/contracts"],
   "packages/db": ["packages/contracts"],
   "packages/ontology": ["packages/db", "packages/contracts"],
   "packages/engine": ["packages/ontology", "packages/db", "packages/contracts"],
@@ -24,9 +25,9 @@ const mayImport: Record<string, string[]> = {
     "packages/integrations",
     "packages/providers",
   ],
-  "apps/web": ["packages/contracts"],
+  "apps/web": ["packages/client", "packages/contracts"],
   "apps/desktop": ["packages/home", "packages/contracts"],
-  "apps/mobile": ["packages/contracts"],
+  "apps/mobile": ["packages/client", "packages/contracts"],
 };
 const mayImportTypes: Record<string, string[]> = { "packages/engine": ["packages/providers"] };
 
@@ -67,10 +68,10 @@ const forbidden: IForbiddenRuleType[] = [
     to: {},
   },
   {
-    name: "contracts-without-node",
-    comment: "The browser and the phone use `contracts` too, and do not have what Node provides.",
+    name: "client-code-without-node",
+    comment: "The browser and the phone use these, and do not have what Node provides.",
     severity: "error",
-    from: { path: "^packages/contracts/" },
+    from: { path: "^packages/(client|contracts)/" },
     to: { dependencyTypes: ["core"] },
   },
   {

@@ -1,0 +1,29 @@
+{
+  "name": "@clanki/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./cache": "./src/cache.ts",
+    "./client": "./src/client.ts",
+    "./data/*": "./src/data/*.ts",
+    "./errors": "./src/errors.ts",
+    "./platform": "./src/platform.ts",
+    "./react": "./src/react.ts",
+    "./request": "./src/request.ts"
+  },
+  "dependencies": {
+    "@clanki/contracts": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "^26.0.1",
+    "@types/react": "^19.2.17",
+    "react": "^19.2.7",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  }
+}

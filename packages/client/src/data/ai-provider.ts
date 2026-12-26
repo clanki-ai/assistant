@@ -1,0 +1,58 @@
+import * as Effect from "effect/Effect";
+
+import {
+  aiProvidersApi,
+  modelsApi,
+  signInApi,
+  signInCodeApi,
+  signOutApi,
+} from "@clanki/contracts/api/endpoints";
+import type { ModelChoice } from "@clanki/contracts/api/schemas";
+
+import { defineQuery, invalidate, optimistic } from "../cache.ts";
+import { request } from "../request.ts";
+
+/** Asking starts the program of every provider, so not each time that a chat opens. */
+export const providersQuery = defineQuery(() => ({
+  load: request(aiProvidersApi, "GET"),
+  staleAfter: "10 minutes",
+  refreshOnReturn: false,
+}));
+
+export const modelsQuery = defineQuery((provider: string) => ({
+  load: request(modelsApi, "GET", { params: { provider } }),
+  staleAfter: "10 minutes",
+}));
+
+export const checkProviders = invalidate(providersQuery());
+
+export const chooseProvider = (provider: string) =>
+  request(aiProvidersApi, "PATCH", { body: { provider } }).pipe(Effect.andThen(checkProviders));
+
+export const chooseModel = ({ provider, ...choice }: ModelChoice & { provider: string }) =>
+  optimistic(
+    providersQuery(),
+    (providers) =>
+      providers.map((current) =>
+        current.name === provider
+          ? { ...current, models: { ...current.models, [choice.purpose]: choice.model } }
+          : current,
+      ),
+    request(modelsApi, "PATCH", { params: { provider }, body: choice }),
+  );
+
+export const startSignIn = (provider: string) =>
+  request(signInApi, "POST", { params: { provider } });
+
+/** Answers when the sign-in is over, which can take minutes. */
+export const waitForSignIn = (provider: string) =>
+  request(signInApi, "GET", { params: { provider } }).pipe(Effect.andThen(checkProviders));
+
+export const cancelSignIn = (provider: string) =>
+  request(signInApi, "DELETE", { params: { provider } }).pipe(Effect.andThen(checkProviders));
+
+export const submitSignInCode = ({ provider, code }: { provider: string; code: string }) =>
+  request(signInCodeApi, "POST", { params: { provider }, body: { code } });
+
+export const signOutOfProvider = (provider: string) =>
+  request(signOutApi, "POST", { params: { provider } }).pipe(Effect.andThen(checkProviders));

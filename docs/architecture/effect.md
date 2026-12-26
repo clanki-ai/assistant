@@ -1,5 +1,7 @@
 # Effect on the server
 
+For the web app and the phone app, read this first and then [data in the apps](client.md).
+
 The server moves to [Effect](https://effect.website) piece by piece, for [#255](https://github.com/clanki-ai/ontology/issues/255). Until that is done, code in Effect and code with promises call each other at the two places below. Chat turns (`lib/chats/turns.ts`) and the route of one automation (`api/routes/automations/$id.ts`) are the examples to follow.
 
 Every package takes `effect` from the catalog in `pnpm-workspace.yaml`, so that there is one version. Its documentation comes with it, in `node_modules/effect/AGENTS.md`. Trust that over what you remember, because version 4 renamed a lot. Prefer what is marked `@stability stable`.
@@ -280,7 +282,7 @@ The schemas in `packages/contracts` check what comes from outside, and describe 
 `pnpm check` catches the mistakes that compile but do not work as they look. Fix the code instead of turning a rule off; when a rule is wrong about good code, change it for everyone.
 
 - **The rules of Effect itself**, from `@effect/tsgo`, in `effect.oxlintrc.json`: its correctness and anti-pattern rules. They know the types, so they find an effect that nobody runs, `yield` without `*`, a missing `return` before `yield* Effect.fail()`, `try` and timers inside an effect, errors of type `unknown` or `Error`, a layer that is provided outside of `lib/services.ts`, and unstable APIs. Tests may use unstable ones, because `@effect/vitest` is.
-- **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts`, tests, and the test helpers and scripts of packages, so that everything uses the same services and stops with the server.
+- **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts`, tests, and the test helpers and scripts of packages, so that everything uses the same services and stops with the server. The apps have [one place of their own](client.md#checks).
 - **Four rules of our own**, in `packages/oxlint-plugin`: no `throw` in a generator, no `getDb()` in an effect, no `void` in front of what can be an effect, which hides from the other rules that nobody runs it, and no `Effect.ignore` or `Effect.catch(() => …)` that drops an error without a look at it.
 - **Sessions**: the rule that every route checks the session ignores a check in an effect that nobody runs.
 - **Importing `effect`** as a whole.

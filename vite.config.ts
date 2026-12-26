@@ -2,10 +2,22 @@ import { defineConfig } from "vite-plus";
 import { configDefaults } from "vite-plus/test/config";
 
 const useSharedClient =
-  "Make requests through `lib/api/client.ts`, which checks the response and explains failures to the user.";
+  "Make requests with `request()` of `@clanki/client`, which checks the response and explains failures to the user. The phone app has its own `lib/api/client.ts` for now.";
+
+const runWithTheClient =
+  "Give the effect to `useMutation()` or `defineQuery()`, or to `client.run()` outside of components, so that it has its services.";
 
 const runAtTheEdges =
   "Return the effect, and let the route wrapper or `runEffect()` run it with the services of the server. In a callback, use `Effect.runPromiseWith()`.";
+
+function restrictRunning(message: string) {
+  return [
+    ...["runPromise", "runPromiseExit", "runSync", "runSyncExit", "runFork", "runCallback"].map(
+      (property) => ({ object: "Effect", property, message }),
+    ),
+    { object: "ManagedRuntime", property: "make", message },
+  ];
+}
 
 export default defineConfig({
   // `vp run` caches these, and CI keeps the cache between runs. Commands run directly are not cached.
@@ -300,7 +312,10 @@ export default defineConfig({
       "vitest/no-import-node-test": "error",
       "vitest/no-interpolation-in-snapshots": "error",
       "vitest/no-mocks-import": "error",
-      "vitest/no-standalone-expect": ["error", { additionalTestBlockFunctions: ["it.effect"] }],
+      "vitest/no-standalone-expect": [
+        "error",
+        { additionalTestBlockFunctions: ["it.effect", "it.effect.each"] },
+      ],
       "vitest/no-test-prefixes": "error",
       "vitest/no-test-return-statement": "error",
       "vitest/no-unneeded-async-expect-function": "error",
@@ -374,7 +389,7 @@ export default defineConfig({
         rules: { "node/no-process-env": "off" },
       },
       {
-        files: ["apps/web/src/**", "apps/mobile/**"],
+        files: ["apps/web/src/**", "apps/mobile/**", "packages/client/src/**"],
         rules: {
           "eslint/no-restricted-globals": [
             "error",
@@ -393,11 +408,11 @@ export default defineConfig({
         },
       },
       {
-        // The shared clients, the event stream of a chat, which they cannot read, and tests.
+        // The shared client, the one of the phone app, and tests.
         files: [
-          "apps/{web,mobile}/src/lib/api/client.ts",
-          "apps/web/src/components/chat/use-chat.ts",
-          "apps/{web,mobile}/**/*.{test,spec}.{ts,tsx}",
+          "packages/client/src/request.ts",
+          "apps/mobile/src/lib/api/client.ts",
+          "{apps/web,apps/mobile,packages/client}/**/*.{test,spec}.{ts,tsx}",
         ],
         rules: {
           "eslint/no-restricted-globals": "off",
@@ -447,31 +462,39 @@ export default defineConfig({
         },
       },
       {
+        // These are hooks.
+        files: ["packages/client/src/react.ts"],
+        rules: { "react/rules-of-hooks": "error" },
+      },
+      {
         // An effect that a test forgets does not reach anyone.
         files: ["**/*.test.ts", "**/testing/**"],
         rules: { "clanki/no-void-effect": "off" },
       },
       {
         files: ["apps/server/**", "packages/**"],
+        rules: { "eslint/no-restricted-properties": ["error", ...restrictRunning(runAtTheEdges)] },
+      },
+      {
+        files: ["apps/web/src/**", "packages/client/src/**"],
         rules: {
           "eslint/no-restricted-properties": [
             "error",
-            ...[
-              "runPromise",
-              "runPromiseExit",
-              "runSync",
-              "runSyncExit",
-              "runFork",
-              "runCallback",
-            ].map((property) => ({ object: "Effect", property, message: runAtTheEdges })),
-            { object: "ManagedRuntime", property: "make", message: runAtTheEdges },
+            ...restrictRunning(runWithTheClient),
+            { property: "sendBeacon", message: useSharedClient },
           ],
         },
+      },
+      {
+        // The rest that has `void` there is a promise, such as `navigate()`.
+        files: ["apps/web/src/**"],
+        rules: { "clanki/no-void-effect": ["error", { from: "@clanki/client/" }] },
       },
       {
         // Starts the services and runs effects with them. Tests and scripts do so for what they need.
         files: [
           "apps/server/src/lib/services.ts",
+          "packages/client/src/client.ts",
           "{apps/server,packages}/**/*.test.ts",
           "packages/**/testing/**",
           "packages/*/scripts/**",

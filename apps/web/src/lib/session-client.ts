@@ -1,34 +1,22 @@
-import { queryOptions } from "@tanstack/react-query";
-
-import { ApiError, apiRequest } from "#/lib/api/client.ts";
-import { sessionApi, sessionsApi } from "@clanki/contracts/api/endpoints";
+import { checkSession, openSession, signOut as endSession } from "@clanki/client/data/session";
+import { isClientError, Unreachable } from "@clanki/client/errors";
 import type { SessionInfo } from "@clanki/contracts/api/schemas";
+import { client } from "#/lib/client.ts";
+
+// The session, for routes and for pages that still use React Query.
 
 /** Null without access. Only decides which page to show: the server checks every request itself. */
-export async function fetchSession(): Promise<SessionInfo | null> {
-  try {
-    return await apiRequest(sessionApi, "GET");
-  } catch (error) {
-    if (error instanceof ApiError && error.code === "unauthorized") {
-      return null;
-    }
-    throw error;
-  }
+export function fetchSession(): Promise<SessionInfo | null> {
+  return client.run(checkSession);
 }
 
-export const sessionQueryOptions = queryOptions({
-  queryKey: ["session"],
-  queryFn: fetchSession,
-  staleTime: 0,
-});
-
 /** Opens a session for this browser. Returns why it could not, or null when it did. */
-export async function redeemLink(token: string): Promise<string | null> {
+export async function redeemLink(link: string): Promise<string | null> {
   try {
-    await apiRequest(sessionApi, "POST", { body: { link: token } });
+    await client.run(openSession({ link }));
     return null;
   } catch (error) {
-    if (error instanceof ApiError && error.code !== "unreachable") {
+    if (isClientError(error) && !(error instanceof Unreachable)) {
       return error.message;
     }
     throw error;
@@ -36,6 +24,6 @@ export async function redeemLink(token: string): Promise<string | null> {
 }
 
 /** Ends the session of this browser, or everything that has access. */
-export async function signOut({ everywhere = false } = {}): Promise<void> {
-  await (everywhere ? apiRequest(sessionsApi, "DELETE") : apiRequest(sessionApi, "DELETE"));
+export function signOut(options: { everywhere?: boolean }): Promise<void> {
+  return client.run(endSession(options));
 }
