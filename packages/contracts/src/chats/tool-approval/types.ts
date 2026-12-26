@@ -1,63 +1,26 @@
-import type { EntityColumn } from "../../ontology/types.ts";
-
 import type {
   automationIdSchema,
-  createAutomationSchema,
+  CreateAutomationInput,
   updateAutomationToolSchema,
 } from "../../automations/types.ts";
+import type {
+  CreateEntityInput,
+  CreateLinkInput,
+  UpdateEntityInput,
+} from "../../ontology/types.ts";
 
-export type CreateEntityApprovalDetails = {
-  kind: "create_entity";
-  name: string;
-  columns: readonly EntityColumn[];
-};
-
-export type ModifyEntityApprovalDetails = {
-  kind: "modify_entity";
-  name: string;
-  addColumns: readonly EntityColumn[];
-};
-
+export type CreateEntityApprovalDetails = { kind: "create_entity" } & CreateEntityInput;
+export type ModifyEntityApprovalDetails = { kind: "modify_entity" } & UpdateEntityInput;
 export type CreateLinkApprovalDetails = {
   kind: "create_link";
-  source: string;
-  target: string;
-  linkName: string;
   columnName: string;
-  required: boolean;
-};
-
-export type CreateAutomationApprovalDetails = {
-  kind: "create_automation";
-  name: string;
-  enabled: boolean;
-  triggerType: string;
-  triggerEntity: string;
-  stepCount: number;
-  input: typeof createAutomationSchema.Type;
-};
-
-export type UpdateAutomationApprovalDetails = {
-  kind: "update_automation";
-  id: number;
-  input: typeof updateAutomationToolSchema.Type;
-};
-
-export type DeleteAutomationApprovalDetails = {
-  kind: "delete_automation";
-  id: number;
-  input: typeof automationIdSchema.Type;
-};
-
-type FallbackApprovalDetails = {
-  kind: "fallback";
-};
+} & CreateLinkInput;
 
 export type ToolApprovalDetails =
   | CreateEntityApprovalDetails
   | ModifyEntityApprovalDetails
   | CreateLinkApprovalDetails
-  | CreateAutomationApprovalDetails
-  | UpdateAutomationApprovalDetails
-  | DeleteAutomationApprovalDetails
-  | FallbackApprovalDetails;
+  | { kind: "create_automation"; input: CreateAutomationInput }
+  | { kind: "update_automation"; input: typeof updateAutomationToolSchema.Type }
+  | { kind: "delete_automation"; input: typeof automationIdSchema.Type }
+  | { kind: "fallback" };

@@ -1,35 +1,51 @@
-import { parseCreateAutomationApprovalDetails } from "./create-automation.ts";
-import { parseCreateEntityApprovalDetails } from "./create-entity.ts";
-import { parseCreateLinkApprovalDetails } from "./create-link.ts";
-import { parseDeleteAutomationApprovalDetails } from "./delete-automation.ts";
-import { parseModifyEntityApprovalDetails } from "./modify-entity.ts";
-import { parseUpdateAutomationApprovalDetails } from "./update-automation.ts";
+import {
+  automationIdSchema,
+  createAutomationSchema,
+  updateAutomationToolSchema,
+} from "../../automations/types.ts";
+import {
+  createEntitySchema,
+  createLinkSchema,
+  linkColumnName,
+  updateEntitySchema,
+} from "../../ontology/types.ts";
+import { parseOrNull } from "../../parse.ts";
+
 import type { ToolApprovalDetails } from "./types.ts";
 
+function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails | null {
+  switch (toolName) {
+    case "create_entity": {
+      const parsed = parseOrNull(createEntitySchema, input);
+      return parsed && { kind: "create_entity", ...parsed };
+    }
+    case "modify_entity": {
+      const parsed = parseOrNull(updateEntitySchema, input);
+      return parsed && { kind: "modify_entity", ...parsed };
+    }
+    case "create_link": {
+      const parsed = parseOrNull(createLinkSchema, input);
+      return (
+        parsed && { kind: "create_link", ...parsed, columnName: linkColumnName(parsed.linkName) }
+      );
+    }
+    case "create_automation": {
+      const parsed = parseOrNull(createAutomationSchema, input);
+      return parsed && { kind: "create_automation", input: parsed };
+    }
+    case "update_automation": {
+      const parsed = parseOrNull(updateAutomationToolSchema, input);
+      return parsed && { kind: "update_automation", input: parsed };
+    }
+    case "delete_automation": {
+      const parsed = parseOrNull(automationIdSchema, input);
+      return parsed && { kind: "delete_automation", input: parsed };
+    }
+    default:
+      return null;
+  }
+}
+
 export function parseToolApprovalDetails(toolName: string, input: unknown): ToolApprovalDetails {
-  if (toolName === "create_entity") {
-    return parseCreateEntityApprovalDetails(input) ?? { kind: "fallback" };
-  }
-
-  if (toolName === "modify_entity") {
-    return parseModifyEntityApprovalDetails(input) ?? { kind: "fallback" };
-  }
-
-  if (toolName === "create_link") {
-    return parseCreateLinkApprovalDetails(input) ?? { kind: "fallback" };
-  }
-
-  if (toolName === "create_automation") {
-    return parseCreateAutomationApprovalDetails(input) ?? { kind: "fallback" };
-  }
-
-  if (toolName === "update_automation") {
-    return parseUpdateAutomationApprovalDetails(input) ?? { kind: "fallback" };
-  }
-
-  if (toolName === "delete_automation") {
-    return parseDeleteAutomationApprovalDetails(input) ?? { kind: "fallback" };
-  }
-
-  return { kind: "fallback" };
+  return parseKnownTool(toolName, input) ?? { kind: "fallback" };
 }

@@ -1,26 +1,20 @@
-import { getCreateAutomationApprovalTitle } from "./create-automation.ts";
-import { getCreateEntityApprovalTitle } from "./create-entity.ts";
-import { getCreateLinkApprovalTitle } from "./create-link.ts";
-import { getDeleteAutomationApprovalTitle } from "./delete-automation.ts";
-import { getModifyEntityApprovalTitle } from "./modify-entity.ts";
-import { getUpdateAutomationApprovalTitle } from "./update-automation.ts";
 import type { ToolApprovalDetails } from "./types.ts";
 
 export function getToolApprovalTitle(toolName: string, details: ToolApprovalDetails) {
   switch (details.kind) {
     case "create_entity":
-      return getCreateEntityApprovalTitle(details);
+      return `Create entity “${details.name}”?`;
     case "modify_entity":
-      return getModifyEntityApprovalTitle(details);
+      return `Add columns to “${details.name}”?`;
     case "create_link":
-      return getCreateLinkApprovalTitle(details);
+      return `Create link on “${details.source}”?`;
     case "create_automation":
-      return getCreateAutomationApprovalTitle(details);
+      return `Create automation “${details.input.name}”?`;
     case "update_automation":
-      return getUpdateAutomationApprovalTitle(details);
+      return `Update automation #${details.input.id}?`;
     case "delete_automation":
-      return getDeleteAutomationApprovalTitle(details);
-    default:
+      return `Delete automation #${details.input.id}?`;
+    case "fallback":
       return `Approve ${toolName.replaceAll("_", " ")}?`;
   }
 }
