@@ -12,7 +12,7 @@ import { createToken, formatToken, hashSecret, matchesHash, parseToken } from ".
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * DAY_MS;
 
-export type Session = Omit<typeof sessions.$inferSelect, "secretHash">;
+export type Session = Omit<typeof sessions.$inferSelect, "secretHash" | "pushToken">;
 
 export const createSession = Effect.fnUntraced(function* (
   kind: Session["kind"],
@@ -60,7 +60,7 @@ export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "b
     return null;
   }
 
-  const { secretHash: _secretHash, ...rest } = row;
+  const { secretHash: _secretHash, pushToken: _pushToken, ...rest } = row;
   const session: Session = rest;
   const expiresAt = new Date(now + SESSION_LIFETIME_MS);
   if (expiresAt.getTime() - session.expiresAt.getTime() < DAY_MS) {
@@ -75,7 +75,7 @@ export const listSessions = Effect.gen(function* () {
   const rows = yield* query((db) =>
     db.select().from(sessions).where(gt(sessions.expiresAt, now)).orderBy(desc(sessions.createdAt)),
   );
-  return rows.map(({ secretHash: _secretHash, ...session }) => ({
+  return rows.map(({ secretHash: _secretHash, pushToken: _pushToken, ...session }) => ({
     ...session,
     lastUsedAt: new Date(session.expiresAt.getTime() - SESSION_LIFETIME_MS),
   }));

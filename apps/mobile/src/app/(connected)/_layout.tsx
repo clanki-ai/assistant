@@ -1,7 +1,13 @@
 import { Stack } from "expo-router";
 
 import { ConnectionContext, useSession } from "#/lib/connection.ts";
+import { useNotifications } from "#/lib/notifications.ts";
 import { useColors } from "#/lib/theme.ts";
+
+function Notifications() {
+  useNotifications();
+  return null;
+}
 
 export default function ConnectedLayout() {
   const session = useSession();
@@ -11,6 +17,7 @@ export default function ConnectedLayout() {
   }
   return (
     <ConnectionContext value={session}>
+      <Notifications />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ title: "Chats", headerShown: false }} />
         <Stack.Screen

@@ -8,6 +8,14 @@ import type { MailSettings } from "@clanki/integrations/mail/settings";
 import * as Effect from "effect/Effect";
 
 import { generateStructured } from "#/lib/ai/generate.ts";
+import {
+  checkReceipt,
+  notificationJob,
+  phoneNotificationJob,
+  receiptJob,
+  sendToPhone,
+  sendToPhones,
+} from "#/lib/notifications.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
@@ -23,6 +31,9 @@ export const jobRunnerLayer = JobRunner.layer<Db | MailSettings | MailSync>({
       onFailed: recordAutomationRunFailure,
     }),
     handleJob(mailSyncJob, { run: runMailSyncJob }),
+    handleJob(notificationJob, { run: sendToPhones }),
+    handleJob(phoneNotificationJob, { run: sendToPhone }),
+    handleJob(receiptJob, { run: checkReceipt }),
   ],
   // Also expected errors: nobody waits for the answer of a job.
   onError: captureError,

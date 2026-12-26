@@ -31,6 +31,7 @@ const config: ExpoConfig = {
         microphonePermission: false,
       },
     ],
+    "expo-notifications",
     ["expo-dev-client", { toolsButton: false, addGeneratedScheme: !isRelease }],
   ],
   experiments: { reactCompiler: true },

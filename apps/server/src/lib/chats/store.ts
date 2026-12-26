@@ -13,6 +13,7 @@ import {
 import { Db, query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
+import { notifyPhones } from "#/lib/notifications.ts";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
@@ -215,6 +216,7 @@ export const saveAnswer = (
         .where(eq(messages.id, answer.id)),
       db.update(chats).set({ isSaved, updatedAt: new Date() }).where(eq(chats.id, chatId)),
       ...closeToolCalls(db, chatId),
+      ...(answer.status === "done" ? [notifyPhones(db, { chatId, about: "answer" })] : []),
     ]),
   );
 

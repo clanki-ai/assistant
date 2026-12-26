@@ -19,7 +19,8 @@
     "./testing": "./src/testing/database.ts"
   },
   "scripts": {
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "postdb:generate": "ls drizzle/meta/*_snapshot.json | sed '$d' | xargs rm -f"
   },
   "dependencies": {
     "@clanki/contracts": "workspace:*",

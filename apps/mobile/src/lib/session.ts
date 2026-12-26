@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { File, Paths } from "expo-file-system";
+import { unregisterForNotificationsAsync } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 
 import type { SessionEnd } from "@clanki/client/platform";
@@ -47,6 +48,8 @@ export const keepSession = (opened: Session) =>
 
 export const forgetSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   yield* Effect.promise(() => SecureStore.deleteItemAsync(KEY));
+  // The server cannot always be told, and must not reach this phone any more.
+  yield* Effect.promise(() => unregisterForNotificationsAsync());
   // Several requests can find out, and only the first knows the server.
   if (session) {
     const { host } = new URL(session.origin);

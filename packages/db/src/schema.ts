@@ -31,6 +31,8 @@ export const sessions = sqliteTable("sessions", {
   device: text(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  /** Where Expo sends the notifications of a phone. Null when they are off. */
+  pushToken: text("push_token").unique(),
 });
 
 export const oneTimeLinks = sqliteTable("one_time_links", {

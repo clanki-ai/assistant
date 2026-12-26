@@ -9,6 +9,7 @@ import { Button } from "#/components/button.tsx";
 import { DeviceList } from "#/components/device-list.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
+import { NotificationSettings } from "#/components/notification-settings.tsx";
 import { Page } from "#/components/page.tsx";
 import { useConnection } from "#/lib/connection.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -51,6 +52,7 @@ export default function SettingsScreen() {
       {info && !error ? (
         <>
           <AiSettings />
+          <NotificationSettings />
           <DeviceList />
         </>
       ) : null}
