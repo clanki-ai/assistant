@@ -40,9 +40,6 @@ export type Turn = {
   block: Block;
 };
 
-/** Interruption ends the vendor's run and process, and waits for that, but not forever. */
-export type RunTurn = (turn: Turn) => Effect.Effect<void, AiError>;
-
 type RunningTurn = { gate: ToolGate; stop: Effect.Effect<undefined> };
 
 /** Everything about a session that does not depend on the vendor. */
@@ -58,7 +55,8 @@ export function createSession({
   options: Pick<SessionOptions, "tools" | "toolCalls" | "mustExist">;
   /** Whether the vendor has the conversation. */
   exists: Effect.Effect<boolean, AiError>;
-  runTurn: RunTurn;
+  /** Interruption ends the vendor's run and process, and waits for that, but not forever. */
+  runTurn: (turn: Turn) => Effect.Effect<void, AiError>;
 }): AgentSession {
   let isSaved = options.mustExist ?? false;
   let running: RunningTurn | undefined;

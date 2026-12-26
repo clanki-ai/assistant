@@ -8,24 +8,13 @@ import { checkStatus } from "./status.ts";
 import type { AiProvider } from "./types.ts";
 
 export { type AiError, ToolFailed } from "./errors.ts";
-export {
-  MemoryToolCallStore,
-  type ToolCallKey,
-  type ToolCallRecord,
-  type ToolCallState,
-  type ToolCallStore,
-} from "./tool-calls.ts";
+export { MemoryToolCallStore, type ToolCallStore } from "./tool-calls.ts";
 export type {
   AgentSession,
   AgentTool,
   AiProvider,
   GenerateOptions,
-  ImageType,
-  ProviderModel,
   SessionEvent,
-  SessionOptions,
-  SignInOptions,
-  ToolOutcome,
   UserMessage,
 } from "./types.ts";
 
