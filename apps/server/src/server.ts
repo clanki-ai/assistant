@@ -1,6 +1,7 @@
 import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
 import { getConfig } from "#/config/index.ts";
+import { isApiPath } from "#/lib/auth-policy.ts";
 import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
 import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
@@ -30,17 +31,27 @@ async function respond(request: Request, site: Site): Promise<Response> {
   }
 }
 
-/** Answers every request of the server. Checks where it comes from before anything else sees it. */
+/** Checks where a request comes from before anything else sees it. */
+async function checkAndRespond(request: Request, site: Site): Promise<Response> {
+  const rejection =
+    redirectFromLocalhost(request, getConfig()) ??
+    rejectUntrustedRequest(request, getTrustedOrigins());
+  if (rejection) {
+    return rejection;
+  }
+  setClientIp(request);
+  return withPagePolicy(await respond(request, site), site.inlineScripts);
+}
+
+/** Answers every request of the server. */
 export async function answer(request: Request, site: Site): Promise<Response> {
   try {
-    const rejection =
-      redirectFromLocalhost(request, getConfig()) ??
-      rejectUntrustedRequest(request, getTrustedOrigins());
-    if (rejection) {
-      return rejection;
+    const response = await checkAndRespond(request, site);
+    if (isApiPath(new URL(request.url).pathname)) {
+      // Clients may otherwise save the data of the user, with the session that they sent for it.
+      response.headers.set("cache-control", "no-store");
     }
-    setClientIp(request);
-    return withPagePolicy(await respond(request, site), site.inlineScripts);
+    return response;
   } catch (error) {
     captureUnexpectedError(error, { source: "request" });
     throw error;
