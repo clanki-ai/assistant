@@ -123,7 +123,9 @@ describe("rows in the database", () => {
     await expect(runWithDb(insertRows("book", [{ written_by_id: 99 }]))).rejects.toMatchObject({
       code: "foreign_key_not_found",
     });
-    await runWithDb(insertRows("book", [{ written_by_id: author.id }]));
+    await runWithDb(
+      insertRows("book", [{ written_by_id: author.id }, { written_by_id: null }, {}]),
+    );
     await expect(runWithDb(deleteRow("author", author.id))).rejects.toMatchObject({
       code: "row_referenced",
     });

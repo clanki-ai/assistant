@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./ddl": "./src/ddl.ts",
     "./entities": "./src/entities.ts",
     "./events": "./src/events.ts",
     "./introspect": "./src/introspect.ts",

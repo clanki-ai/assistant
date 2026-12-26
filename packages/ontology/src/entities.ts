@@ -2,13 +2,12 @@ import { asc, eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
-import {
-  isCoreTypeName,
-  type CreateEntityInput,
-  type EntityColumn,
-  type UpdateEntityInput,
+import type {
+  CreateEntityInput,
+  EntityColumn,
+  UpdateEntityInput,
 } from "@clanki/contracts/ontology/types";
-import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
+import { ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
 import { buildAddColumnSql, buildCreateTableSql, entityTableSql } from "./ddl.ts";
@@ -99,12 +98,6 @@ export const createEntity = Effect.fnUntraced(function* (
     return yield* Effect.fail(new EntityExists(input.name));
   }
 
-  if (!options.managedBy && isCoreTypeName(input.name)) {
-    return yield* Effect.fail(
-      new InvalidEntity(`Entity "${input.name}" is reserved for integrations`, "reserved_entity"),
-    );
-  }
-
   const columnNames = new Set<string>();
   for (const column of input.columns) {
     if (columnNames.has(column.name)) {
@@ -132,20 +125,22 @@ export const createEntity = Effect.fnUntraced(function* (
   return yield* withColumns(entity);
 });
 
+/** Adds columns, all or none, without a check that they fit the entity. */
+export const addColumns = (entityName: string, columns: readonly EntityColumn[]) =>
+  query(async (db) => {
+    const [first, ...rest] = columns.map((column) =>
+      db.run(sql.raw(buildAddColumnSql(entityName, column))),
+    );
+    if (first) {
+      await db.batch([first, ...rest]);
+    }
+  });
+
 export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInput) {
   const entity = yield* requireEntityByName(input.name);
 
   const existingColumns = yield* getEntityColumns(entity.name);
-  const linkRows = yield* query((db) =>
-    db
-      .select({ columnName: ontologyLinks.columnName })
-      .from(ontologyLinks)
-      .where(eq(ontologyLinks.sourceEntityId, entity.id)),
-  );
-  const existingColumnNames = new Set([
-    ...existingColumns.map((column) => column.name),
-    ...linkRows.map((link) => link.columnName),
-  ]);
+  const existingColumnNames = new Set(existingColumns.map((column) => column.name));
 
   const newColumnNames = new Set<string>();
   for (const column of input.addColumns) {
@@ -173,32 +168,18 @@ export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInpu
     );
   }
 
-  const [firstColumn, ...remainingColumns] = input.addColumns;
-  if (!firstColumn) {
-    return yield* Effect.fail(
-      new InvalidEntity("At least one column is required", "missing_column"),
-    );
-  }
-
-  yield* query((db) =>
-    db.batch([
-      db.run(sql.raw(buildAddColumnSql(entity.name, firstColumn))),
-      ...remainingColumns.map((column) => db.run(sql.raw(buildAddColumnSql(entity.name, column)))),
-    ]),
-  );
+  yield* addColumns(entity.name, input.addColumns);
   return yield* withColumns(entity);
 });
 
-export const markEntityManagedBy = Effect.fnUntraced(function* (
+export const markEntityManagedBy = (
   entityName: string,
   managedBy: string,
   contractVersion: number,
-) {
-  const entity = yield* requireEntityByName(entityName);
-  yield* query((db) =>
+) =>
+  query((db) =>
     db
       .update(ontologyEntities)
       .set({ managedBy, contractVersion })
-      .where(eq(ontologyEntities.id, entity.id)),
+      .where(eq(ontologyEntities.name, entityName)),
   );
-});
