@@ -236,9 +236,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
           {
             signal: turn.signal,
             ...(input.schema ? { outputSchema: toJsonObject(input.schema) } : {}),
-            ...(input.maxSteps !== undefined && input.maxSteps !== 0
-              ? { limits: { maxSteps: input.maxSteps } }
-              : {}),
+            ...(input.maxSteps === undefined ? {} : { limits: { maxSteps: input.maxSteps } }),
             onDelta: ({ update }) => {
               guard.checkUpdate(update);
               if (turn.signal.aborted) {
