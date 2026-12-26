@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { ontologyEntities, ontologyLinks } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
 
 import { buildAddForeignKeyColumnSql } from "./ddl.ts";
 import { AppError } from "@clanki/contracts/errors";

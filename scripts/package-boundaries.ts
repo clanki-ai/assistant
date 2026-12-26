@@ -30,9 +30,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/sentry/addresses.", "web"],
   ["lib/sentry/report-issue.ts", "web"],
 
-  ["db/", "db"],
-  ["jobs/schema.ts", "db"],
-  ["test/database.ts", "db"],
   ["test/session.ts", "server"],
   ["lib/ontology/", "ontology"],
   ["lib/automations/", "engine"],

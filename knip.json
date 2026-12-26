@@ -17,6 +17,11 @@
     "packages/contracts": {
       "includeEntryExports": true
     },
+    "packages/db": {
+      "includeEntryExports": true,
+      "project": ["**/*.ts!", "!src/testing/**!"],
+      "ignoreIssues": { "src/testing/**": ["exports"] }
+    },
     "packages/providers": {
       "entry": ["scripts/chat.ts!"],
       "project": ["**/*.ts!", "!src/**/testing/**!"]

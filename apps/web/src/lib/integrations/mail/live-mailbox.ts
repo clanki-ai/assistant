@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 
-import { UnreadableCredentialError, type CredentialStore } from "#/db/credentials.ts";
-import { getDb } from "#/db/index.ts";
-import { integrations } from "#/db/schema.ts";
+import { UnreadableCredentialError, type CredentialStore } from "@clanki/db/credentials";
+import { getDb } from "@clanki/db";
+import { integrations } from "@clanki/db/schema";
 import { enqueueJob } from "#/jobs/index.ts";
 import { isAppError, type ReportError } from "@clanki/contracts/errors";
 

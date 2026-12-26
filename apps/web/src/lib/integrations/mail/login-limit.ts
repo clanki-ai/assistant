@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { getDb } from "#/db/index.ts";
-import { appSettings } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { appSettings } from "@clanki/db/schema";
 import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
 const HOUR_MS = 60 * 60_000;

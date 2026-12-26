@@ -22,7 +22,7 @@ import {
   imapMessages,
   integrationSyncRuns,
   storedCredentials,
-} from "#/db/schema.ts";
+} from "@clanki/db/schema";
 import { createJobRunner, handleJob, type JobRunner } from "#/jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
 import { createAutomation } from "#/lib/automations/registry.ts";
@@ -47,7 +47,7 @@ import { Route as integrationRoute } from "#/routes/api/integrations/$id.ts";
 import { Route as syncRoute } from "#/routes/api/integrations/$id/sync.ts";
 import { Route as noticeRoute } from "#/routes/api/integrations/gmail-notice.ts";
 import { callApi } from "#/test/api.ts";
-import { createTestUser, lockDatabase, openTestDatabase } from "#/test/database.ts";
+import { createTestUser, lockDatabase, openTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
 vi.mock(import("#/lib/auth-session.ts"), () => ({

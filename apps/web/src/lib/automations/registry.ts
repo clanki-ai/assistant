@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { automations } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { automations } from "@clanki/db/schema";
 import { parseUnknown } from "@clanki/contracts/zod/json";
 
 import { AutomationError } from "./errors.ts";

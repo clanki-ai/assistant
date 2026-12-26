@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { integrationSyncRuns } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { integrationSyncRuns } from "@clanki/db/schema";
 import { AppError } from "@clanki/contracts/errors";
 import { parseJsonRecord } from "@clanki/contracts/zod/json";
 

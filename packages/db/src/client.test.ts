@@ -5,10 +5,10 @@ import { createClient } from "@libsql/client";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { user } from "#/db/auth-schema.ts";
-import { getDb } from "#/db/index.ts";
-import { automations } from "#/db/schema.ts";
-import { createTestUser, lockDatabase, openTestDatabase } from "#/test/database.ts";
+import { user } from "./auth-schema.ts";
+import { getDb } from "./index.ts";
+import { automations } from "./schema.ts";
+import { createTestUser, lockDatabase, openTestDatabase } from "./testing/database.ts";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { getConfig, type AppConfig } from "#/config/index.ts";
-import { getDb } from "#/db/index.ts";
+import { getDb } from "@clanki/db";
 
 import { createOneTimeLink, LINK_LIFETIME_MINUTES } from "./links.ts";
 

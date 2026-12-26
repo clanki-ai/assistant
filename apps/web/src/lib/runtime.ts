@@ -2,10 +2,11 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { getConfig, getLocalSecret } from "#/config/index.ts";
-import { carryOverDatabase } from "#/db/carry-over.ts";
-import { closeDatabase, initDatabase } from "#/db/index.ts";
-import { lockDataDirectory } from "#/db/lock.ts";
-import { ensurePrivateDirectory } from "#/db/private-file.ts";
+import { carryOverDatabase } from "@clanki/db/carry-over";
+import { closeDatabase, initDatabase } from "@clanki/db";
+import { lockDataDirectory } from "@clanki/db/lock";
+import { migrationsFolder as sourceMigrations } from "@clanki/db/migrations";
+import { ensurePrivateDirectory } from "@clanki/db/private-file";
 import { createJobRunner, handleJob, type JobRunner } from "#/jobs/index.ts";
 import { generateStructured } from "#/lib/ai/index.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
@@ -81,9 +82,7 @@ async function start(migrationsFolder: string): Promise<void> {
 }
 
 /** Opens the database, applies migrations and starts background jobs. Later calls share the first. */
-export function startRuntime(
-  migrationsFolder = join(import.meta.dirname, "../../drizzle"),
-): Promise<void> {
+export function startRuntime(migrationsFolder = sourceMigrations): Promise<void> {
   started ??= start(migrationsFolder).catch((error: unknown) => {
     started = undefined;
     throw error;

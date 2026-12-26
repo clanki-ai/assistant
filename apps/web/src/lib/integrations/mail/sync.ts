@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { integrations } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { integrations } from "@clanki/db/schema";
 import type { ReportError } from "@clanki/contracts/errors";
 import { deleteRowByExternalKey, upsertRow } from "#/lib/ontology/rows.ts";
 import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";

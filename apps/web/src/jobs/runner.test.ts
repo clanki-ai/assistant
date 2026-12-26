@@ -5,8 +5,8 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import type { Database } from "#/db/index.ts";
-import { openTestDatabase } from "#/test/database.ts";
+import type { Database } from "@clanki/db";
+import { openTestDatabase } from "@clanki/db/testing";
 
 import {
   createJobRunner,
@@ -18,7 +18,7 @@ import {
   type JobType,
   type Schedule,
 } from "./index.ts";
-import { jobs } from "./schema.ts";
+import { jobs } from "@clanki/db/jobs-schema";
 
 const greet: JobType<{ name: string }> = {
   name: "greet",

@@ -5,7 +5,7 @@ import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { chatToolCalls } from "#/db/schema.ts";
+import { chatToolCalls } from "@clanki/db/schema";
 import { chooseAiProvider } from "#/lib/ai/settings.ts";
 import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
 import { createAutomation } from "#/lib/automations/registry.ts";
@@ -17,7 +17,7 @@ import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity, listEntities } from "#/lib/ontology/entities.ts";
 import { listRows } from "#/lib/ontology/rows.ts";
 import { callApi } from "#/test/api.ts";
-import { createTestUser, openTestDatabase } from "#/test/database.ts";
+import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
 import { Route as chatsRoute } from "./chats.ts";

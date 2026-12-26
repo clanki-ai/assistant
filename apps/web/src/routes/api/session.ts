@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { getConfig, getLocalSecret } from "#/config/index.ts";
-import { getDb } from "#/db/index.ts";
+import { getDb } from "@clanki/db";
 import { apiError, apiSuccess, runApiHandler } from "#/lib/api/response.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { formatSessionCookie } from "#/lib/auth/cookie.ts";

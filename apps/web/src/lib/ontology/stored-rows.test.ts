@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { integrationExternalIds, integrations } from "#/db/schema.ts";
-import { createTestUser, openTestDatabase } from "#/test/database.ts";
+import { integrationExternalIds, integrations } from "@clanki/db/schema";
+import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { createEntity } from "./entities.ts";
 import { subscribeToRowEvents } from "./events.ts";

@@ -1,7 +1,7 @@
 import { and, eq, gt, lte } from "drizzle-orm";
 
-import { oneTimeLinks } from "#/db/auth-schema.ts";
-import type { Database } from "#/db/index.ts";
+import { oneTimeLinks } from "@clanki/db/auth-schema";
+import type { Database } from "@clanki/db";
 
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 

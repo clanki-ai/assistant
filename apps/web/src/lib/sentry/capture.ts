@@ -1,6 +1,6 @@
 import { captureException } from "@sentry/node";
 
-import { removeStatementValues } from "#/db/errors.ts";
+import { removeStatementValues } from "@clanki/db/errors";
 import { isAppError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
 

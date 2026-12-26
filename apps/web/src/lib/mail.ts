@@ -1,5 +1,5 @@
 import { findCredentialSecret, getConfig, getCredentialSecret } from "#/config/index.ts";
-import { createCredentialStore } from "#/db/credentials.ts";
+import { createCredentialStore } from "@clanki/db/credentials";
 import type { MailSettings } from "#/lib/integrations/mail/live-mailbox.ts";
 import { createMailSync, type MailSync } from "#/lib/integrations/mail/mail-sync.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";

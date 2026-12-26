@@ -1,8 +1,8 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { getDb } from "#/db/index.ts";
-import { integrationExternalIds } from "#/db/schema.ts";
+import { getDb } from "@clanki/db";
+import { integrationExternalIds } from "@clanki/db/schema";
 
 import { quoteIdentifier } from "./ddl.ts";
 import { AppError } from "@clanki/contracts/errors";

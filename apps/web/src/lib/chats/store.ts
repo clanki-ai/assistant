@@ -2,13 +2,13 @@ import type { ToolCallKey, ToolCallRecord, ToolCallState, ToolCallStore } from "
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { getDb } from "#/db/index.ts";
+import { getDb } from "@clanki/db";
 import {
   chatImages,
   chatMessages as messages,
   chats,
   chatToolCalls as toolCalls,
-} from "#/db/schema.ts";
+} from "@clanki/db/schema";
 import { AppError } from "@clanki/contracts/errors";
 
 import { closeToolCall, INTERRUPTED } from "@clanki/contracts/chats/turn-events";

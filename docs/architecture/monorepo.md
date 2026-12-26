@@ -6,7 +6,7 @@ Clanki is greenfield: breaking changes are fine, and no old data or behavior has
 
 ## Where we are
 
-Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, and `packages/contracts`. It still runs on TanStack Start, which serves both.
+Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts` and `packages/db`. It still runs on TanStack Start, which serves both.
 
 Being built in other threads:
 
@@ -57,12 +57,11 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 ### Where today's code goes
 
-Paths are inside `apps/web/src`. The code of `contracts` has already moved.
+Paths are inside `apps/web/src`. The code of `contracts` and `db` has already moved.
 
 | Code                                                                                                                                                                                     | Goes to        |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `session-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval` | stays in `web` |
-| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                    | `db`           |
 | `lib/ontology`                                                                                                                                                                           | `ontology`     |
 | `lib/automations`, the runner and queue in `jobs/`                                                                                                                                       | `engine`       |
 | `lib/integrations`, without `client.ts` and `api.ts`                                                                                                                                     | `integrations` |
@@ -96,7 +95,7 @@ One pull request or more per step, and the app works after each. Every step must
 1. ~~**Make imports follow the rules, in place.**~~ Done.
 2. ~~**Replace the server functions** with API endpoints and a session endpoint.~~ Done.
 3. ~~**Extract `contracts`.**~~ Done.
-4. **Extract `db`**, with its migrations and the test database helper. Also verify: an empty folder and an existing database both migrate, in development and in the built server.
+4. ~~**Extract `db`**, with its migrations and the test database helper.~~ Done.
 5. **Extract `ontology`, then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again.
 6. ~~**Use `packages/providers`.**~~ Done: it replaced TanStack AI, and chats moved from the browser's storage to the database.
 7. **Create `apps/server` and drop TanStack Start.** First put all API handlers behind one `createApp()` that Start calls, as a separate pull request. Then let the new server call it and serve the web build. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
@@ -119,7 +118,7 @@ Later and separately: offline caching and mobile.
   - `data/`: the database, `clanki.db`, and local secret of the web server, desktop and `npx clanki`. A database with its old name, `ontology.db`, is renamed at the start. `credential-key` encrypts the credentials in that database
   - `logs/`
 - **Every checkout uses `~/.clanki`** too. Git worktrees, where agents work, get their own `CLANKI_HOME` in `.env` from `scripts/setup-worktree.ts`; the app does not know about worktrees.
-- **Credentials of other services are encrypted in the database,** by the store in `db/credentials.ts`. Its key is a file next to the database, also for the desktop app: in the keychain of the system, `pnpm start` and `npx clanki` could not read it.
+- **Credentials of other services are encrypted in the database,** by the store in `credentials.ts` of `packages/db`. Its key is a file next to the database, also for the desktop app: in the keychain of the system, `pnpm start` and `npx clanki` could not read it.
 - **One server per data folder.** A lock enforces it, so `npx clanki` and desktop cannot run at the same time on the same data.
 
 Still to check: whether Anthropic's terms allow personal subscriptions in other apps.
