@@ -1,4 +1,5 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import {
   request as httpRequest,
@@ -11,7 +12,7 @@ import { promisify } from "node:util";
 
 import { createClient } from "@libsql/client";
 import { resolveConfig } from "vite";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // Inside the project, where the development server would serve it, and with a name
 // that means something else when read as a glob.
@@ -19,6 +20,9 @@ const project = join(import.meta.dirname, "..");
 const repository = join(project, "../..");
 const directory = mkdtempSync(join(project, "node_modules", ".clanki-[test]-(1)-"));
 const children: ChildProcess[] = [];
+const servers: Array<{ output: string }> = [];
+/** Requests and commands without an answer yet, to explain a test that takes too long. */
+const unfinished = new Set<{ name: string }>();
 let port: number;
 let origin: string;
 let cookie: string;
@@ -55,6 +59,7 @@ function startServer(serverPort: number) {
   children.push(child);
 
   const result = { child, output: "", exitCode: undefined as number | null | undefined };
+  servers.push(result);
   child.stdout.on("data", (chunk: Buffer) => {
     result.output += chunk.toString();
   });
@@ -67,13 +72,25 @@ function startServer(serverPort: number) {
   return result;
 }
 
+type Answer = { status: number; body: string; cookies: string[]; headers: IncomingHttpHeaders };
+
+async function track<T>(name: string, work: Promise<T>): Promise<T> {
+  const entry = { name };
+  unfinished.add(entry);
+  try {
+    return await work;
+  } finally {
+    unfinished.delete(entry);
+  }
+}
+
 /** Sends the path and headers exactly as given, unlike `fetch`, which rewrites them. */
 function send(
   method: string,
   path: string,
   { headers = {}, body }: { headers?: OutgoingHttpHeaders; body?: string } = {},
-): Promise<{ status: number; body: string; cookies: string[]; headers: IncomingHttpHeaders }> {
-  return new Promise((resolve, reject) => {
+): Promise<Answer> {
+  const answer = new Promise<Answer>((resolve, reject) => {
     httpRequest({ host: "127.0.0.1", port, method, path, headers }, (response) => {
       let text = "";
       response.on("data", (chunk: Buffer) => {
@@ -91,6 +108,7 @@ function send(
       .on("error", reject)
       .end(body);
   });
+  return track(`${method} ${path}`, answer);
 }
 
 const encodePath = (path: string) =>
@@ -99,21 +117,27 @@ const encodePath = (path: string) =>
     .map((part) => encodeURIComponent(part))
     .join("/");
 
-const waitUntilUp = () =>
-  vi.waitFor(async () => expect((await send("GET", "/api/entities")).status).toBe(401), {
-    timeout: 30_000,
-    interval: 100,
+async function waitUntilUp({ child }: ReturnType<typeof startServer>) {
+  const isUp = vi.waitFor(
+    async () => expect((await send("GET", "/api/entities")).status).toBe(401),
+    { timeout: 30_000, interval: 100 },
+  );
+  const hasStopped = once(child, "exit").then(() => {
+    throw new Error("The server stopped before it answered.");
   });
+  await Promise.race([isUp, hasStopped]);
+}
 
 // oxlint-disable-next-line typescript/strict-void-return -- `execFile` has its own promise version
 const run = promisify(execFile);
 
 /** What `pnpm clanki link` prints while the server runs. */
 async function getLink(): Promise<string> {
-  const { stdout } = await run(process.execPath, ["../server/scripts/clanki.ts", "link"], {
+  const command = run(process.execPath, ["../server/scripts/clanki.ts", "link"], {
     cwd: project,
     env: { PATH: process.env.PATH, DATA_DIR: join(directory, "data") },
   });
+  const { stdout } = await track("clanki link", command);
   return stdout.trim();
 }
 
@@ -139,10 +163,19 @@ beforeAll(async () => {
   port = await findFreePort();
   origin = `http://127.0.0.1:${port}`;
   server = startServer(port);
-  await waitUntilUp();
+  await waitUntilUp(server);
 
   cookie = toCookie((await openSession(await getLink(), { origin })).cookies);
 }, 40_000);
+
+beforeEach(({ onTestFailed }) => {
+  onTestFailed(() => {
+    console.error(`Unfinished: ${[...unfinished].map(({ name }) => name).join(", ") || "nothing"}`);
+    for (const [index, { output }] of servers.entries()) {
+      console.error(`Output of server ${index + 1}:\n${output}`);
+    }
+  });
+});
 
 afterAll(() => {
   for (const child of children) {
@@ -324,8 +357,7 @@ describe("server", () => {
     await vi.waitFor(() => expect(server.child.signalCode).toBe("SIGKILL"));
     // Another program could have taken the address of the link.
     await expect(getLink()).rejects.toThrow("Clanki is not running");
-    startServer(port);
-    await waitUntilUp();
+    await waitUntilUp(startServer(port));
     expect((await send("GET", "/api/entities", { headers: { cookie } })).status).toBe(200);
   }, 60_000);
 });
