@@ -1,9 +1,9 @@
-import { checkSession, openSession, signOut as endSession } from "@clanki/client/data/session";
+import { checkSession, openSession } from "@clanki/client/data/session";
 import { isClientError, Unreachable } from "@clanki/client/errors";
 import type { SessionInfo } from "@clanki/contracts/api/schemas";
 import { client } from "#/lib/client.ts";
 
-// The session, for routes and for pages that still use React Query.
+// The session, for routes.
 
 /** Null without access. Only decides which page to show: the server checks every request itself. */
 export function fetchSession(): Promise<SessionInfo | null> {
@@ -21,9 +21,4 @@ export async function redeemLink(link: string): Promise<string | null> {
     }
     throw error;
   }
-}
-
-/** Ends the session of this browser, or everything that has access. */
-export function signOut(options: { everywhere?: boolean }): Promise<void> {
-  return client.run(endSession(options));
 }
