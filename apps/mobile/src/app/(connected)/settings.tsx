@@ -3,8 +3,10 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
 import { ActivityIndicator, Alert } from "react-native";
 
+import { AiSettings } from "#/components/ai-settings.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
+import { DeviceList } from "#/components/device-list.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
@@ -67,6 +69,12 @@ export default function SettingsScreen() {
         isRetrying={check.isFetching}
         onRetry={() => void check.refetch()}
       />
+      {check.isSuccess && !error ? (
+        <>
+          <AiSettings />
+          <DeviceList />
+        </>
+      ) : null}
       <Button
         label={signOut.isPending ? "Signing out…" : "Sign out"}
         isDisabled={signOut.isPending}
