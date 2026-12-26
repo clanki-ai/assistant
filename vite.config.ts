@@ -1,6 +1,15 @@
 import { defineConfig } from "vite-plus";
+import { configDefaults } from "vite-plus/test/config";
 
 export default defineConfig({
+  // `vp run` caches these, and CI keeps the cache between runs. Commands run directly are not cached.
+  run: {
+    tasks: {
+      "check:code": "vp check",
+      "check:deps": "knip --no-config-hints && knip --production",
+      "check:tests": "vp test run",
+    },
+  },
   fmt: {
     ignorePatterns: ["**/routeTree.gen.ts"],
   },
@@ -385,6 +394,13 @@ export default defineConfig({
     ],
   },
   test: {
+    // CI tests only what a pull request affects (`--changed`), and everything when one of these changes.
+    // Version upgrades from the catalog change only the pnpm files.
+    forceRerunTriggers: [
+      ...configDefaults.forceRerunTriggers,
+      "**/pnpm-lock.yaml",
+      "**/pnpm-workspace.yaml",
+    ],
     projects: [
       "apps/*",
       "packages/*",
