@@ -66,16 +66,41 @@ export function unreadable() {
   return new ApiError("unreadable", "The server gave an answer that this app cannot read.");
 }
 
-async function sendAndRead(server: Server, path: string, init: RequestOptions) {
+/** A signal that aborts with the one of the caller, or after waiting for too long. */
+function limitWait(signal?: AbortSignal | null) {
   const gone = new AbortController();
-  const timeout = setTimeout(() => gone.abort(), server.timeoutMs ?? TIMEOUT_MS);
+  const stop = () => gone.abort();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  signal?.addEventListener("abort", stop);
+  if (signal?.aborted) {
+    stop();
+  }
+  return {
+    signal: gone.signal,
+    /** Starts the wait, or starts it again. */
+    wait: (milliseconds: number) => {
+      clearTimeout(timeout);
+      timeout = setTimeout(stop, milliseconds);
+    },
+    /** Also closes the connection, if there still is one. */
+    end: () => {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", stop);
+      stop();
+    },
+  };
+}
+
+async function sendAndRead(server: Server, path: string, init: RequestOptions) {
+  const limit = limitWait(init.signal);
+  limit.wait(server.timeoutMs ?? TIMEOUT_MS);
   try {
-    const response = await send(server, path, { ...init, signal: gone.signal });
+    const response = await send(server, path, { ...init, signal: limit.signal });
     return { ok: response.ok, text: await response.text() };
   } catch (error) {
     throw unreachable(error);
   } finally {
-    clearTimeout(timeout);
+    limit.end();
   }
 }
 
@@ -135,12 +160,13 @@ export async function* apiEvents<T>(
   eventSchema: z.ZodType<T>,
   signal: AbortSignal,
 ): AsyncGenerator<T, void> {
-  const gone = new AbortController();
-  const stop = () => gone.abort();
-  signal.addEventListener("abort", stop);
-  let timeout = setTimeout(stop, TIMEOUT_MS);
+  if (signal.aborted) {
+    return;
+  }
+  const limit = limitWait(signal);
+  limit.wait(TIMEOUT_MS);
   try {
-    const response = await send(server, path, { signal: gone.signal });
+    const response = await send(server, path, { signal: limit.signal });
     if (!response.ok || !response.body) {
       throw toFailure(parseJson(await response.text()));
     }
@@ -148,8 +174,7 @@ export async function* apiEvents<T>(
     const decoder = new TextDecoder();
     let text = "";
     for (;;) {
-      clearTimeout(timeout);
-      timeout = setTimeout(stop, SILENCE_MS);
+      limit.wait(SILENCE_MS);
       const { done, value } = await reader.read();
       if (done) {
         return;
@@ -167,8 +192,6 @@ export async function* apiEvents<T>(
   } catch (error) {
     throw error instanceof ApiError ? error : unreachable(error);
   } finally {
-    clearTimeout(timeout);
-    signal.removeEventListener("abort", stop);
-    stop();
+    limit.end();
   }
 }
