@@ -6,8 +6,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   chatQuery,
   decideToolCall,
+  getAssistantActivity,
   isRunning as isChatRunning,
   sendMessage,
+  SETUP_ERRORS,
   stopChat,
 } from "@clanki/client/data/chats";
 import type { ClientError } from "@clanki/client/errors";
@@ -16,11 +18,9 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
-import { getAssistantActivity } from "#/lib/chats/activity.ts";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import type { ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
-import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button } from "@/components/ui/button";
 
@@ -28,9 +28,6 @@ import { ChatComposer } from "./ChatComposer.tsx";
 import { ReasoningPanel } from "./ReasoningPanel.tsx";
 
 const SCROLL_END_THRESHOLD = 80;
-
-/** What the user can fix in the settings. The first two are of `SignInRequired` and `ProviderUnavailable`. */
-const PROVIDER_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
 function isVisiblePart(part: ChatPart) {
   switch (part.type) {
@@ -77,7 +74,7 @@ function AnswerError({
       title={title}
       error={error?.message}
       action={
-        error && "code" in error && PROVIDER_ERRORS.has(error.code) ? (
+        error && "code" in error && SETUP_ERRORS.has(error.code) ? (
           <Link to="." search={{ settings: "providers" }} className="touch-target">
             Open settings
           </Link>

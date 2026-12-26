@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { createContext, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import type { ClientServices, Query, QueryState } from "./cache.ts";
+import { type ClientServices, NOTHING, type Query, type QueryState } from "./cache.ts";
 import type { Client } from "./client.ts";
 import type { ClientError } from "./errors.ts";
 
@@ -25,9 +25,8 @@ export function useSessionEnded(): boolean {
   return useSyncExternalStore(session.subscribe, session.hasEnded);
 }
 
-const nothing: QueryState<never> = { data: undefined, error: null, isLoading: false };
 const doNothing = () => () => undefined;
-const noQuery = { getState: () => nothing, subscribe: doNothing, hold: doNothing };
+const noQuery = { getState: () => NOTHING, subscribe: doNothing, hold: doNothing };
 
 /**
  * The data of a query, kept up to date while the component is there. Null loads nothing. While

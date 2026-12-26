@@ -13,7 +13,7 @@ import {
   type PathParams,
 } from "@clanki/contracts/api/contract";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
-import { parseOrNull } from "@clanki/contracts/parse";
+import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 import { Cache, type ClientServices } from "./cache.ts";
 import { Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
@@ -70,16 +70,8 @@ const waitFor = (duration: Duration.Input) =>
       ),
   });
 
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
 function toRefusal(text: string): Refused | Unreadable {
-  const failure = parseOrNull(apiFailureSchema, parseJson(text));
+  const failure = parseOrNull(apiFailureSchema, parseJsonRecord(text));
   return failure ? new Refused(failure.error) : new Unreadable();
 }
 
@@ -127,7 +119,7 @@ export const requestAt = <
     }
     const { [method]: endpoint } = contract.endpoints;
     // Such as 204, when there is nothing to tell.
-    const body = text === "" ? { data: undefined } : parseJson(text);
+    const body = text === "" ? { data: undefined } : parseJsonRecord(text);
     const { data } = yield* Schema.decodeUnknownEffect(apiSuccessSchema(endpoint.data))(body).pipe(
       Effect.mapError(() => new Unreadable()),
     );
@@ -194,7 +186,7 @@ export const requestEvents = <Path extends string, Event>(
       for (const block of blocks) {
         // The other ones only show that the server is there.
         if (block.startsWith("data: ")) {
-          const event = parseOrNull(schema, parseJson(block.slice("data: ".length)));
+          const event = parseOrNull(schema, parseJsonRecord(block.slice("data: ".length)));
           if (event === null) {
             return yield* Effect.fail(new Unreadable());
           }

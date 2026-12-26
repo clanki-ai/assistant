@@ -9,7 +9,6 @@ import { defineApi, endpoint, noContent } from "@clanki/contracts/api/contract";
 
 import { openSession } from "./data/session.ts";
 import { allowTime, request } from "./request.ts";
-import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
 import {
   data,
@@ -56,23 +55,14 @@ describe("request", () => {
     }).pipe(Effect.provide(services)),
   );
 
-  it.effect("ends the session and what was saved when the server no longer knows it", () =>
+  it.effect("ends the session when the server no longer knows it", () =>
     Effect.gen(function* () {
-      const clear = vi.fn<() => void>();
       fakeServer().answer("GET /api/films", refusal("unauthorized", 401));
-      const error = yield* loadFilms.pipe(
-        Effect.flip,
-        Effect.provideService(SavedAnswers, {
-          read: () => Effect.void,
-          write: () => Effect.void,
-          clear: Effect.sync(clear),
-        }),
-      );
+      const error = yield* Effect.flip(loadFilms);
       const session = yield* Session;
       expect(error).toMatchObject({ _tag: "SessionEnded" });
       expect(session.hasEnded()).toBe(true);
       expect(forget).toHaveBeenCalledOnce();
-      expect(clear).toHaveBeenCalledOnce();
     }).pipe(Effect.provide(services)),
   );
 

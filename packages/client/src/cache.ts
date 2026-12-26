@@ -88,9 +88,8 @@ type AnyEntry = Pick<Entry<never>, "invalidate" | "forget" | "resume" | "clear">
 
 export type Query<A> = { readonly find: (cache: Cache["Service"]) => Entry<A> };
 type AnyQuery = { readonly find: (cache: Cache["Service"]) => AnyEntry };
-type AnyFamily = { readonly invalidateAll: (cache: Cache["Service"]) => void };
 
-const NOTHING: QueryState<never> = { data: undefined, error: null, isLoading: false };
+export const NOTHING: QueryState<never> = { data: undefined, error: null, isLoading: false };
 
 export class Cache extends Context.Service<
   Cache,
@@ -471,9 +470,7 @@ function makeEntry<A>(
 }
 
 /** What tells apart the data of one query, such as an id. */
-type Argument = string | number | boolean | null;
-
-type QueryFamily<Args extends readonly Argument[], A> = ((...args: Args) => Query<A>) & AnyFamily;
+type Argument = string | number;
 
 /**
  * Describes data of the server that screens show. `chatQuery("1")` is then one query, wherever it is
@@ -481,54 +478,37 @@ type QueryFamily<Args extends readonly Argument[], A> = ((...args: Args) => Quer
  */
 export function defineQuery<Args extends readonly Argument[], A>(
   describe: (...args: Args) => QueryOptions<A>,
-): QueryFamily<Args, A> {
+): (...args: Args) => Query<A> {
   // Each query has its own, so that TypeScript knows what is in it.
   const caches = new WeakMap<Cache["Service"], Map<string, Entry<A>>>();
-  const entriesOf = (cache: Cache["Service"]) => {
-    const entries = caches.get(cache) ?? new Map<string, Entry<A>>();
-    caches.set(cache, entries);
-    return entries;
-  };
 
-  const query = (...args: Args): Query<A> => {
+  return (...args) => {
     const key = JSON.stringify(args);
     return {
       find: (cache) => {
-        const entries = entriesOf(cache);
+        const entries = caches.get(cache) ?? new Map<string, Entry<A>>();
+        caches.set(cache, entries);
         const found = entries.get(key);
         if (found) {
           return found;
         }
-        const entry: Entry<A> = makeEntry(cache, key, describe(...args), {
-          take: () => {
-            entries.set(key, entry);
-            cache.entries.add(entry);
-          },
-          leave: () => {
-            entries.delete(key);
-            cache.entries.delete(entry);
-          },
-        });
-        entries.set(key, entry);
-        cache.entries.add(entry);
+        const take = () => {
+          entries.set(key, entry);
+          cache.entries.add(entry);
+        };
+        const leave = () => {
+          entries.delete(key);
+          cache.entries.delete(entry);
+        };
+        const entry: Entry<A> = makeEntry(cache, key, describe(...args), { take, leave });
+        take();
         return entry;
       },
     };
   };
-  return Object.assign(query, {
-    invalidateAll: (cache: Cache["Service"]) => {
-      for (const entry of entriesOf(cache).values()) {
-        entry.invalidate();
-      }
-    },
-  });
 }
 
-/**
- * The data, for a route that waits for it before it opens. Loads it only when there is none yet.
- *
- * @public The routes of the pages that move next use it.
- */
+/** The data, for a route that waits for it before it opens. Loads it only when there is none yet. */
 export const preload = <A>(query: Query<A>) =>
   Effect.flatMap(Cache, (cache) => query.find(cache).preload);
 
@@ -542,15 +522,9 @@ export const show = <A>(query: Query<A>, data: A) =>
 export const update = <A>(query: Query<A>, change: (data: A) => A) =>
   Effect.map(Cache, (cache) => query.find(cache).update(change));
 
-/** Loads it again: now when a screen shows it, and otherwise once one does. Takes a family for all. */
-export const invalidate = (query: AnyQuery | AnyFamily) =>
-  Effect.map(Cache, (cache) => {
-    if ("invalidateAll" in query) {
-      query.invalidateAll(cache);
-    } else {
-      query.find(cache).invalidate();
-    }
-  });
+/** Loads it again: now when a screen shows it, and otherwise once one does. */
+export const invalidate = (query: AnyQuery) =>
+  Effect.map(Cache, (cache) => query.find(cache).invalidate());
 
 /** Loads it again, and waits for that. For a screen that shows it, when the user asks. */
 export const reload = <A>(query: Query<A>) =>

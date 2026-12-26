@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 
-import { devicesQuery, reloadDevices, removeDevice } from "@clanki/client/data/account";
+import {
+  devicesQuery,
+  getDeviceName,
+  reloadDevices,
+  removeDevice,
+} from "@clanki/client/data/account";
 import { useMutation } from "@clanki/client/react";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -13,10 +18,6 @@ import type { Device } from "@clanki/contracts/api/devices";
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const minute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
-function getName({ kind, device }: Device): string {
-  return kind === "desktop" ? "Desktop app" : (device ?? "Browser");
-}
 
 export function DeviceList() {
   const devices = useScreenQuery(devicesQuery());
@@ -73,7 +74,7 @@ type DeviceRowProps = {
 
 function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRowProps) {
   const colors = useColors();
-  const name = getName(device);
+  const name = getDeviceName(device);
   // The desktop app would come back at once, and this phone has a button to sign out.
   const canRemove = device.kind !== "desktop" && !device.isCurrent;
 

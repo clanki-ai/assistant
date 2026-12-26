@@ -6,6 +6,7 @@ import {
   checkProviders,
   chooseModel,
   chooseProvider,
+  getChosenModel,
   modelsQuery,
   providersQuery,
   signOutOfProvider,
@@ -316,7 +317,8 @@ const MODEL_PURPOSES = [
   { purpose: "automation", label: "Automation model" },
 ] as const;
 
-function ModelChoice({ provider: { name, models, status } }: { provider: ProviderInfo }) {
+function ModelChoice({ provider }: { provider: ProviderInfo }) {
+  const { name, status } = provider;
   const { data: available, error } = useQuery(status.state === "ready" ? modelsQuery(name) : null);
   const choose = useMutation(chooseModel);
 
@@ -324,7 +326,7 @@ function ModelChoice({ provider: { name, models, status } }: { provider: Provide
     <>
       <div className="grid gap-3 sm:grid-cols-2">
         {MODEL_PURPOSES.map(({ purpose, label }) => {
-          const chosen = models[purpose] ?? available?.find(({ isDefault }) => isDefault)?.id;
+          const chosen = getChosenModel(provider, purpose, available);
           const items = available?.map(({ id, name: modelName }) => ({
             value: id,
             label: modelName,

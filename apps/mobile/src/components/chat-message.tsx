@@ -1,26 +1,24 @@
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
+import {
+  type AssistantActivity,
+  formatToolLabel,
+  getAssistantActivity,
+  SETUP_ERRORS,
+  TOOL_STATE_LABELS,
+} from "@clanki/client/data/chats";
+import { buildPath } from "@clanki/contracts/api/contract";
+import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
-import { chatImageSource } from "#/lib/chat-image.ts";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
-import {
-  type AssistantActivity,
-  formatToolLabel,
-  getAssistantActivity,
-  TOOL_STATE_LABELS,
-} from "#/lib/activity.ts";
 import type { Approvals } from "#/lib/use-approvals.ts";
 import type { ChatMessage as Message, ChatPart } from "@clanki/contracts/chats/types";
-import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
-
-/** What the user can fix in the settings of Clanki. */
-const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
 type ChatMessageProps = { chatId: string; message: Message; approvals: Approvals };
 
@@ -29,7 +27,7 @@ export function ChatMessage({ chatId, message, approvals }: ChatMessageProps) {
   const activity = getAssistantActivity(message);
   return (
     <View style={{ gap: 8, alignItems: isUser ? "flex-end" : "stretch" }}>
-      {activity ? <Activity activity={activity} /> : null}
+      {activity ? <Activity label={getLabel(message, activity)} activity={activity} /> : null}
       {message.parts.map((part, index) => (
         // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
         <Part key={index} chatId={chatId} part={part} isUser={isUser} approvals={approvals} />
@@ -42,6 +40,14 @@ export function ChatMessage({ chatId, message, approvals }: ChatMessageProps) {
       />
     </View>
   );
+}
+
+function getLabel({ parts }: Message, { isRunning, toolCalls }: AssistantActivity): string {
+  if (toolCalls.some(({ state }) => state === "waiting")) {
+    return "Waiting for your approval";
+  }
+  // The answer itself shows that the assistant is writing.
+  return isRunning && parts.at(-1)?.type !== "text" ? "Thinking…" : "Reasoning";
 }
 
 type PartProps = { chatId: string; part: ChatPart; isUser: boolean; approvals: Approvals };
@@ -77,7 +83,7 @@ function Part({ chatId, part, isUser, approvals }: PartProps) {
 
 function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
   const colors = useColors();
-  const session = useConnection();
+  const { origin, token } = useConnection();
   const [hasFailed, setHasFailed] = useState(false);
   if (hasFailed) {
     return <ErrorAlert title="Could not load the image" error="Open the chat again to retry." />;
@@ -85,7 +91,10 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
   return (
     <Image
       accessibilityLabel="Attachment"
-      source={chatImageSource(session, chatId, imageId)}
+      source={{
+        uri: `${origin}${buildPath(chatImageApi.path, { chatId, imageId })}`,
+        headers: { authorization: `Bearer ${token}` },
+      }}
       onError={() => setHasFailed(true)}
       resizeMode="contain"
       style={{ width: 220, height: 220, borderRadius: 20, backgroundColor: colors.card }}
@@ -94,7 +103,13 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
 }
 
 /** What the assistant did or does besides writing. Opens to show all of it. */
-function Activity({ activity: { label, thinking, toolCalls } }: { activity: AssistantActivity }) {
+function Activity({
+  label,
+  activity: { thinking, toolCalls },
+}: {
+  label: string;
+  activity: AssistantActivity;
+}) {
   const colors = useColors();
   const [isOpen, setIsOpen] = useState(false);
   const style = { color: colors.mutedText, fontSize: 15, lineHeight: 21 };

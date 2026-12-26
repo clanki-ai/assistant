@@ -2,7 +2,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 
-import { devicesQuery, removeDevice } from "@clanki/client/data/account";
+import { devicesQuery, getDeviceName, removeDevice } from "@clanki/client/data/account";
 import { signOut } from "@clanki/client/data/session";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -32,10 +32,6 @@ import {
 
 const route = getRouteApi("/_authenticated");
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-function getName({ kind, device }: Device): string {
-  return kind === "desktop" ? "Desktop app" : (device ?? "Browser");
-}
 
 export function AccountSection() {
   const { session } = route.useRouteContext();
@@ -96,7 +92,7 @@ function DeviceItem({
 }) {
   const [isConfirming, setIsConfirming] = useState(false);
   const remove = useMutation(removeDevice);
-  const name = getName(device);
+  const name = getDeviceName(device);
 
   return (
     <Item variant="outline" role="listitem">

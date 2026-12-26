@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
-import type { Chat } from "@clanki/contracts/chats/types";
+import type { Chat, ChatMessage } from "@clanki/contracts/chats/types";
 
 import { Session } from "../session.ts";
 import {
@@ -16,7 +16,7 @@ import {
   services,
   settle,
 } from "../testing/server.ts";
-import { chatQuery, chatsQuery, deleteChat, sendMessage } from "./chats.ts";
+import { chatQuery, chatsQuery, deleteChat, getAssistantActivity, sendMessage } from "./chats.ts";
 
 const EVENTS = "GET /api/chats/1/events";
 const makeChat = (status: "running" | "done", text = ""): Chat => ({
@@ -174,3 +174,29 @@ it.effect("takes a deleted chat off the list at once, and does not ask for it ag
     expect(server.requests.filter((name) => name === "GET /api/chats/1")).toHaveLength(1);
   }).pipe(Effect.provide(services)),
 );
+
+it("tells what the assistant does besides writing, without empty reasoning", () => {
+  const answer: ChatMessage = { id: 1, role: "assistant", status: "done", error: null, parts: [] };
+  const text = { type: "text", text: "Hi." } as const;
+  const call = {
+    type: "tool-call",
+    id: "call-1",
+    name: "list_entities",
+    input: {},
+    state: "finished",
+  } as const;
+  expect(getAssistantActivity({ ...answer, parts: [text] })).toBeNull();
+  expect(getAssistantActivity({ ...answer, status: "running" })).toMatchObject({ isRunning: true });
+  const parts = [
+    { type: "reasoning", text: "First." },
+    { type: "reasoning", text: " " },
+    call,
+    { type: "reasoning", text: "Then." },
+    text,
+  ] as const;
+  expect(getAssistantActivity({ ...answer, parts: [...parts] })).toStrictEqual({
+    isRunning: false,
+    thinking: "First.\n\nThen.",
+    toolCalls: [call],
+  });
+});

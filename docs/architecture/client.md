@@ -9,10 +9,11 @@ All pages of both apps use it. The chat pages are a good example: `data/chats.ts
 | What                                                              | Where                                |
 | ----------------------------------------------------------------- | ------------------------------------ |
 | The queries and writes of one area, such as chats                 | `packages/client/src/data/<area>.ts` |
+| What both apps make of that data, such as what the assistant does | the same file, in plain functions    |
 | What a component does with them: `useQuery()`, `useMutation()`    | the component                        |
 | What differs between the apps: address, sign-in, reporting errors | the `Platform` layer of the app      |
 | The one client of the app, with its `Platform`                    | `lib/client.ts` of each app          |
-| Names, dates, order and colours: how data looks                   | the app, in functions without Effect |
+| Dates, order and colours: how data looks                          | the app, in functions without Effect |
 
 - **The apps have no code in Effect**, except `lib/client.ts` and what that puts together: in the phone app, `lib/session.ts` and `lib/saved-answers.ts`. A component gets a query or a write from `data/`, and never makes one itself.
 - **`packages/client` knows no browser**: no `window`, `document`, cookies or storage. Its TypeScript does not know them either.
@@ -163,7 +164,7 @@ export const deleteAutomation = Effect.fnUntraced(function* (id: number) {
 
 | What the write knows                         | Use                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Only that data changed                       | `invalidate(query())`. Give the family, `invalidate(query)`, for all arguments       |
+| Only that data changed                       | `invalidate(query())`                                                                |
 | The new data, because the server answered it | `show(query(), data)`                                                                |
 | What changed                                 | `update(query(), change)`, and `invalidate()` after it when the server may know more |
 | That something is gone                       | `forget(query(id))` for its own data, and `update()` for the lists that it was in    |
