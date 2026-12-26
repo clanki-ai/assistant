@@ -6,6 +6,7 @@ export default defineConfig({
   run: {
     tasks: {
       "check:code": "vp check",
+      "check:boundaries": "depcruise --config dependency-cruiser.config.ts apps packages",
       "check:deps": "knip --no-config-hints && knip --production",
       "check:tests": "vp test run",
     },
@@ -314,7 +315,6 @@ export default defineConfig({
       "clanki/no-test-timeout-or-unreasoned-skip": "error",
       "clanki/no-unreasoned-state-sync": "error",
       "clanki/no-wall-clock-in-tests": "error",
-      "clanki/package-boundaries": "error",
       "clanki/require-error-cause": "error",
       "clanki/require-suppression-reason": "error",
       "clanki/rows-only-writes": "error",

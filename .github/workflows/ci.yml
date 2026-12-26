@@ -45,6 +45,7 @@ jobs:
           restore-keys: vite-task-${{ runner.os }}-${{ runner.arch }}-
 
       - run: pnpm vp run check:code
+      - run: pnpm vp run check:boundaries
       - run: pnpm vp run check:deps
       # Pull requests run only the tests that import a changed file, and main runs all of them.
       - if: github.event_name == 'pull_request'

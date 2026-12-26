@@ -1,22 +1,23 @@
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import { destinationOf, mobileFolder, source } from "./package-boundaries.ts";
 import { testFile } from "./test-files.ts";
+
+const webSource = join(import.meta.dirname, "../../../../apps/web/src");
+const mobileFolder = join(import.meta.dirname, "../../../../apps/mobile");
 
 /** The shared client itself, and the event stream of a chat, which it cannot read. */
 const allowedFiles = new Set([
-  ...["lib/api/client.ts", "components/chat/use-chat.ts"].map((file) => join(source, file)),
+  ...["lib/api/client.ts", "components/chat/use-chat.ts"].map((file) => join(webSource, file)),
   join(mobileFolder, "src/lib/api/client.ts"),
 ]);
-const browserEntry = join(source, "client.tsx");
 
 const requestCall = /^(?:(?:globalThis|self|window)\.)?(?:fetch|navigator\.sendBeacon)$/;
 const requestClass = /^(?:(?:globalThis|self|window)\.)?(?:EventSource|WebSocket|XMLHttpRequest)$/;
 
 function runsForUser(file: string) {
-  return ["web", "mobile"].includes(destinationOf(file) ?? "") || file === browserEntry;
+  return [webSource, mobileFolder].some((folder) => file.startsWith(folder + sep));
 }
 
 /** The shared client checks every response and explains every failure in the same way. */
