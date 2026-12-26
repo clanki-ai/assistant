@@ -1,3 +1,4 @@
+import type { RunWithDb } from "@clanki/db/service";
 import { listRows } from "@clanki/ontology/rows";
 
 import { isRecord } from "./is-record.ts";
@@ -52,13 +53,14 @@ function formatContextSection(label: string, value: unknown): string {
 async function resolveEntityRowContextValue(
   item: Extract<AgentContextItem, { source: "entity_row" }>,
   context: RunContext,
+  runEffect: RunWithDb,
 ): Promise<unknown> {
   const rowId = resolveRowId(context, item.rowId);
   if (rowId === null) {
     throw new Error(`Invalid row id for context entity_row "${item.entity}"`);
   }
 
-  const rows = await listRows(item.entity, { filters: { id: rowId }, limit: 1 });
+  const rows = await runEffect(listRows(item.entity, { filters: { id: rowId }, limit: 1 }));
   const row = rows.at(0);
   if (!row) {
     throw new Error(`Context entity_row "${item.entity}" #${rowId} not found`);
@@ -70,6 +72,7 @@ async function resolveEntityRowContextValue(
 export async function buildAgentContextPrompt(
   context: RunContext,
   items: readonly AgentContextItem[],
+  runEffect: RunWithDb,
 ): Promise<string> {
   const sections: string[] = [];
 
@@ -86,7 +89,7 @@ export async function buildAgentContextPrompt(
     }
 
     const label = item.label ?? `${item.entity}#${item.rowId}`;
-    const value = await resolveEntityRowContextValue(item, context);
+    const value = await resolveEntityRowContextValue(item, context, runEffect);
     sections.push(formatContextSection(label, value));
   }
 

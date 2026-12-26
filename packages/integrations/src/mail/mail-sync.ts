@@ -55,7 +55,7 @@ async function createIntegration(userId: string) {
 export function createMailSync(mailOptions: MailSyncOptions) {
   const logins = createLoginLimit();
   const settings: MailSettings = { ...mailOptions, logins };
-  const { provider, credentials, onError } = settings;
+  const { provider, credentials, onError, runEffect } = settings;
   const live = new Map<number, LiveMailbox>();
   let lastChange: Promise<unknown> = Promise.resolve();
   let connecting = new AbortController();
@@ -100,7 +100,7 @@ export function createMailSync(mailOptions: MailSyncOptions) {
   async function eraseRemoved(isRetry = false) {
     clearTimeout(eraseTimer);
     try {
-      await credentials.eraseRemoved();
+      await runEffect(credentials.eraseRemoved);
     } catch (error) {
       if (!isRetry) {
         onError(error, { source: "mail_credentials" });
@@ -158,7 +158,7 @@ export function createMailSync(mailOptions: MailSyncOptions) {
         : error;
     }
 
-    await ensureIntegrationSchema(gmailContract);
+    await ensureIntegrationSchema(gmailContract, runEffect);
     const { id } = existing ?? (await createIntegration(userId));
     // First, because it fails when the key file is damaged. The previous password then stays in use.
     const credential = createCredential(key);
@@ -173,7 +173,7 @@ export function createMailSync(mailOptions: MailSyncOptions) {
             .update(imapMailboxes)
             .set({ address, credentialId: credential.id })
             .where(eq(imapMailboxes.integrationId, id)),
-          ...credentials.remove(previous.credentialId),
+          ...credentials.remove(db, previous.credentialId),
         ]
       : [
           db
@@ -186,7 +186,7 @@ export function createMailSync(mailOptions: MailSyncOptions) {
     };
     await db
       .batch([
-        credential.insert,
+        credential.insert(db),
         ...save,
         db
           .update(integrations)
@@ -218,7 +218,7 @@ export function createMailSync(mailOptions: MailSyncOptions) {
         .set({ status: "disconnected", lastSyncError: null })
         .where(eq(integrations.id, integrationId)),
       db.delete(imapMailboxes).where(eq(imapMailboxes.integrationId, integrationId)),
-      ...(found ? credentials.remove(found.mailbox.credentialId) : []),
+      ...(found ? credentials.remove(db, found.mailbox.credentialId) : []),
     ]);
     await save.catch((error: unknown) => {
       if (found) {

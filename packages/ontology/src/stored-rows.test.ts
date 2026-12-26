@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 import { assert, afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
+import type { Database } from "@clanki/db";
 import { integrationExternalIds, integrations } from "@clanki/db/schema";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
 import { trustRows } from "@clanki/db/trust-rows";
 
 import { createEntity, updateEntity } from "./entities.ts";
@@ -26,60 +28,68 @@ beforeEach(async () => {
   events = [];
   subscribeToRowEvents("test", (event) => {
     events.push(event);
-    return Promise.resolve([]);
+    return Effect.succeed(() => []);
   });
 });
 afterEach(() => database.dispose());
 
 const failToStore = () =>
-  Promise.resolve([database.db.run(sql`INSERT INTO missing_table VALUES (1)`)]);
+  Effect.succeed((db: Database) => [db.run(sql`INSERT INTO missing_table VALUES (1)`)]);
 
 describe("rows in the database", () => {
   it("inserts several rows without values", async () => {
-    await createEntity({ name: "tick", columns: [] });
+    await runWithDb(createEntity({ name: "tick", columns: [] }));
 
-    expect(await insertRows("tick", [{}, {}, {}])).toStrictEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    expect(await runWithDb(insertRows("tick", [{}, {}, {}]))).toStrictEqual([
+      { id: 1 },
+      { id: 2 },
+      { id: 3 },
+    ]);
   });
 
   it("leaves out optional columns named like a property of every object", async () => {
-    await createEntity({
-      name: "car",
-      columns: [{ name: "constructor", type: "text", required: false }],
-    });
+    await runWithDb(
+      createEntity({
+        name: "car",
+        columns: [{ name: "constructor", type: "text", required: false }],
+      }),
+    );
 
-    expect(await insertRows("car", [{}])).toStrictEqual([{ id: 1, constructor: null }]);
+    expect(await runWithDb(insertRows("car", [{}]))).toStrictEqual([{ id: 1, constructor: null }]);
   });
 
   it("does not reuse the id of a deleted row", async () => {
-    await createEntity({ name: "tick", columns: [] });
-    await insertRows("tick", [{}, {}]);
-    await deleteRow("tick", 2);
+    await runWithDb(createEntity({ name: "tick", columns: [] }));
+    await runWithDb(insertRows("tick", [{}, {}]));
+    await runWithDb(deleteRow("tick", 2));
 
-    expect(await insertRows("tick", [{}])).toStrictEqual([{ id: 3 }]);
+    expect(await runWithDb(insertRows("tick", [{}]))).toStrictEqual([{ id: 3 }]);
   });
 
   it("gives rows that are inserted at the same time their own ids", async () => {
-    await createEntity({ name: "tick", columns: [] });
+    await runWithDb(createEntity({ name: "tick", columns: [] }));
 
     const inserted = await Promise.all(
-      Array.from({ length: 5 }, () => insertRows("tick", [{}, {}])),
+      Array.from({ length: 5 }, () => runWithDb(insertRows("tick", [{}, {}]))),
     );
 
     expect(new Set(inserted.flat().map((row) => row.id)).size).toBe(10);
   });
 
   it("rejects dangling links and protects linked rows", async () => {
-    await createEntity({ name: "author", columns: [] });
-    await createEntity({ name: "book", columns: [] });
-    await createLink({ source: "book", target: "author", linkName: "written_by", required: false });
-    const [author] = await insertRows("author", [{}]);
+    await runWithDb(createEntity({ name: "author", columns: [] }));
+    await runWithDb(createEntity({ name: "book", columns: [] }));
+    await runWithDb(
+      createLink({ source: "book", target: "author", linkName: "written_by", required: false }),
+    );
+    const [author] = await runWithDb(insertRows("author", [{}]));
     assert(author);
 
-    await expect(insertRows("book", [{ written_by_id: 99 }])).rejects.toMatchObject({
+    await expect(runWithDb(insertRows("book", [{ written_by_id: 99 }]))).rejects.toMatchObject({
       code: "foreign_key_not_found",
     });
-    await insertRows("book", [{ written_by_id: author.id }]);
-    await expect(deleteRow("author", author.id)).rejects.toMatchObject({
+    await runWithDb(insertRows("book", [{ written_by_id: author.id }]));
+    await expect(runWithDb(deleteRow("author", author.id))).rejects.toMatchObject({
       code: "row_referenced",
     });
   });
@@ -87,23 +97,27 @@ describe("rows in the database", () => {
 
 describe("row events", () => {
   it("carry the complete row as it is stored", async () => {
-    await createEntity({
-      name: "film",
-      columns: [
-        { name: "title", type: "text", required: true },
-        { name: "score", type: "real", required: false },
-        { name: "seen", type: "boolean", required: false },
-        { name: "notes", type: "text", required: false },
-      ],
-    });
+    await runWithDb(
+      createEntity({
+        name: "film",
+        columns: [
+          { name: "title", type: "text", required: true },
+          { name: "score", type: "real", required: false },
+          { name: "seen", type: "boolean", required: false },
+          { name: "notes", type: "text", required: false },
+        ],
+      }),
+    );
 
-    const created = await insertRows("film", [
-      { title: "Alien", score: 9, seen: true },
-      { title: "Heat", notes: "long" },
-    ]);
-    const updated = await updateRow("film", 1, { seen: false });
-    const stored = await listRows("film");
-    await deleteRow("film", 1);
+    const created = await runWithDb(
+      insertRows("film", [
+        { title: "Alien", score: 9, seen: true },
+        { title: "Heat", notes: "long" },
+      ]),
+    );
+    const updated = await runWithDb(updateRow("film", 1, { seen: false }));
+    const stored = await runWithDb(listRows("film"));
+    await runWithDb(deleteRow("film", 1));
 
     expect(events.map(({ type, rowId, row }) => ({ type, rowId, row }))).toStrictEqual([
       { type: "row.created", rowId: 1, row: created[0] },
@@ -115,20 +129,22 @@ describe("row events", () => {
   });
 
   it.each<[string, () => Promise<unknown>]>([
-    ["insert", () => insertRows("film", [{ title: "Heat" }])],
-    ["update", () => updateRow("film", 1, { title: "Aliens" })],
-    ["delete", () => deleteRow("film", 1)],
+    ["insert", () => runWithDb(insertRows("film", [{ title: "Heat" }]))],
+    ["update", () => runWithDb(updateRow("film", 1, { title: "Aliens" }))],
+    ["delete", () => runWithDb(deleteRow("film", 1))],
   ])("undo the %s when a subscriber's statement fails", async (_, write) => {
-    await createEntity({
-      name: "film",
-      columns: [{ name: "title", type: "text", required: true }],
-    });
-    await insertRows("film", [{ title: "Alien" }]);
+    await runWithDb(
+      createEntity({
+        name: "film",
+        columns: [{ name: "title", type: "text", required: true }],
+      }),
+    );
+    await runWithDb(insertRows("film", [{ title: "Alien" }]));
     subscribeToRowEvents("test", failToStore);
 
     await expect(write()).rejects.toThrow(/no such table: missing_table/);
 
-    expect(await listRows("film")).toStrictEqual([{ id: 1, title: "Alien" }]);
+    expect(await runWithDb(listRows("film"))).toStrictEqual([{ id: 1, title: "Alien" }]);
   });
 
   it("keep a row and its external id together", async () => {
@@ -141,28 +157,30 @@ describe("row events", () => {
       config: "{}",
       contractVersion: 1,
     });
-    await createEntity({
-      name: "film",
-      columns: [{ name: "title", type: "text", required: true }],
-    });
+    await runWithDb(
+      createEntity({
+        name: "film",
+        columns: [{ name: "title", type: "text", required: true }],
+      }),
+    );
     const key = { integrationId: 1, externalKind: "message", externalId: "m1" };
     const externalIds = () => database.db.$count(integrationExternalIds);
 
-    await upsertRow("film", { title: "Alien" }, key);
-    expect(await upsertRow("film", { title: "Aliens" }, key)).toStrictEqual({
+    await runWithDb(upsertRow("film", { title: "Alien" }, key));
+    expect(await runWithDb(upsertRow("film", { title: "Aliens" }, key))).toStrictEqual({
       row: { id: 1, title: "Aliens" },
       created: false,
     });
 
     subscribeToRowEvents("test", failToStore);
     await expect(
-      upsertRow("film", { title: "Heat" }, { ...key, externalId: "m2" }),
+      runWithDb(upsertRow("film", { title: "Heat" }, { ...key, externalId: "m2" })),
     ).rejects.toThrow(/no such table: missing_table/);
-    await expect(deleteRowByExternalKey("film", key)).rejects.toThrow(
+    await expect(runWithDb(deleteRowByExternalKey("film", key))).rejects.toThrow(
       /no such table: missing_table/,
     );
 
-    expect(await listRows("film")).toStrictEqual([{ id: 1, title: "Aliens" }]);
+    expect(await runWithDb(listRows("film"))).toStrictEqual([{ id: 1, title: "Aliens" }]);
     expect(await externalIds()).toBe(1);
   });
 });
@@ -182,18 +200,22 @@ describe("names of entities", () => {
     expect(new Set(names)).toContain("stored_credentials");
 
     for (const name of names) {
-      await expect(listRows(name)).rejects.toMatchObject({ code: "entity_not_found" });
-      await expect(insertRows(name, [{}])).rejects.toMatchObject({ code: "entity_not_found" });
+      await expect(runWithDb(listRows(name))).rejects.toMatchObject({ code: "entity_not_found" });
+      await expect(runWithDb(insertRows(name, [{}]))).rejects.toMatchObject({
+        code: "entity_not_found",
+      });
       const internal = sql.identifier(name);
       const count = () => db.all(sql`SELECT count(*) FROM ${internal}`);
 
-      await createEntity({ name, columns: [{ name: "note", type: "text", required: false }] });
+      await runWithDb(
+        createEntity({ name, columns: [{ name: "note", type: "text", required: false }] }),
+      );
       const before = await count();
-      await insertRows(name, [{ note: "a" }, { note: "b" }]);
-      await updateRow(name, 1, { note: "c" });
-      await deleteRow(name, 2);
+      await runWithDb(insertRows(name, [{ note: "a" }, { note: "b" }]));
+      await runWithDb(updateRow(name, 1, { note: "c" }));
+      await runWithDb(deleteRow(name, 2));
 
-      expect(await listRows(name)).toStrictEqual([{ id: 1, note: "c" }]);
+      expect(await runWithDb(listRows(name))).toStrictEqual([{ id: 1, note: "c" }]);
       expect(await count()).toStrictEqual(before);
     }
   });
@@ -201,21 +223,25 @@ describe("names of entities", () => {
   it.each(["select", 'we"ird', "it's; DROP TABLE jobs --", "ünï code", "sqlite_x"])(
     "can be %s",
     async (name) => {
-      await createEntity({ name, columns: [] });
-      await createEntity({ name: `${name} 2`, columns: [] });
-      await createLink({ source: `${name} 2`, target: name, linkName: "parent", required: false });
-      await updateEntity({
-        name,
-        addColumns: [{ name: "note", type: "text", required: false }],
-      });
+      await runWithDb(createEntity({ name, columns: [] }));
+      await runWithDb(createEntity({ name: `${name} 2`, columns: [] }));
+      await runWithDb(
+        createLink({ source: `${name} 2`, target: name, linkName: "parent", required: false }),
+      );
+      await runWithDb(
+        updateEntity({
+          name,
+          addColumns: [{ name: "note", type: "text", required: false }],
+        }),
+      );
 
-      await insertRows(name, [{ note: "a" }]);
-      await insertRows(`${name} 2`, [{ parent_id: 1 }]);
+      await runWithDb(insertRows(name, [{ note: "a" }]));
+      await runWithDb(insertRows(`${name} 2`, [{ parent_id: 1 }]));
 
-      expect(await listRows(name, { filters: { note: "a" } })).toStrictEqual([
+      expect(await runWithDb(listRows(name, { filters: { note: "a" } }))).toStrictEqual([
         { id: 1, note: "a" },
       ]);
-      await expect(deleteRow(name, 1)).rejects.toMatchObject({ code: "row_referenced" });
+      await expect(runWithDb(deleteRow(name, 1))).rejects.toMatchObject({ code: "row_referenced" });
     },
   );
 });

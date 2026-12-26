@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { getDb } from "@clanki/db";
+import type { RunWithDb } from "@clanki/db/service";
 
 import type { IntegrationContract } from "./contracts/types.ts";
 import { AppError } from "@clanki/contracts/errors";
@@ -13,13 +14,16 @@ import { findMissingContractColumns } from "./schema-validation.ts";
 async function ensureContractEntity(
   contract: IntegrationContract,
   entity: IntegrationContract["entities"][number],
+  runEffect: RunWithDb,
 ) {
-  const existing = await getEntityByName(entity.name);
+  const existing = await runEffect(getEntityByName(entity.name));
 
   if (!existing) {
-    await createEntity(
-      { name: entity.name, columns: entity.columns },
-      { managedBy: contract.type, contractVersion: contract.version },
+    await runEffect(
+      createEntity(
+        { name: entity.name, columns: entity.columns },
+        { managedBy: contract.type, contractVersion: contract.version },
+      ),
     );
     return;
   }
@@ -33,7 +37,7 @@ async function ensureContractEntity(
   }
 
   const db = getDb();
-  const existingColumns = await getEntityColumns(db, entity.name);
+  const existingColumns = await runEffect(getEntityColumns(entity.name));
   const missingColumns = findMissingContractColumns(existingColumns, entity.columns);
 
   const [first, ...rest] = missingColumns.map((column) =>
@@ -44,12 +48,15 @@ async function ensureContractEntity(
   }
 
   if (!existing.managedBy) {
-    await markEntityManagedBy(entity.name, contract.type, contract.version);
+    await runEffect(markEntityManagedBy(entity.name, contract.type, contract.version));
   }
 }
 
-async function ensureContractLink(link: IntegrationContract["links"][number]) {
-  const links = await listLinks();
+async function ensureContractLink(
+  link: IntegrationContract["links"][number],
+  runEffect: RunWithDb,
+) {
+  const links = await runEffect(listLinks());
   const existing = links.find(
     (entry) =>
       entry.source === link.source &&
@@ -61,20 +68,22 @@ async function ensureContractLink(link: IntegrationContract["links"][number]) {
     return;
   }
 
-  await createLink({
-    source: link.source,
-    target: link.target,
-    linkName: link.linkName,
-    required: false,
-  });
+  await runEffect(
+    createLink({
+      source: link.source,
+      target: link.target,
+      linkName: link.linkName,
+      required: false,
+    }),
+  );
 }
 
-export async function ensureIntegrationSchema(contract: IntegrationContract) {
+export async function ensureIntegrationSchema(contract: IntegrationContract, runEffect: RunWithDb) {
   for (const entity of contract.entities) {
-    await ensureContractEntity(contract, entity);
+    await ensureContractEntity(contract, entity, runEffect);
   }
 
   for (const link of contract.links) {
-    await ensureContractLink(link);
+    await ensureContractLink(link, runEffect);
   }
 }

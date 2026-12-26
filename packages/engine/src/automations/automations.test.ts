@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
+import { runWithDb } from "@clanki/db/testing";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
@@ -319,17 +320,21 @@ describe("buildAgentContextPrompt", () => {
   };
 
   it("builds path-based sections with field selection and defaults", async () => {
-    const prompt = await buildAgentContextPrompt(context, [
-      {
-        source: "path",
-        path: "trigger.row",
-        fields: ["subject", "body_text"],
-      },
-      {
-        source: "path",
-        path: "steps.classify",
-      },
-    ]);
+    const prompt = await buildAgentContextPrompt(
+      context,
+      [
+        {
+          source: "path",
+          path: "trigger.row",
+          fields: ["subject", "body_text"],
+        },
+        {
+          source: "path",
+          path: "steps.classify",
+        },
+      ],
+      runWithDb,
+    );
 
     expect(prompt).toContain("## trigger.row");
     expect(prompt).toContain('"subject": "Parcel update"');
@@ -340,7 +345,7 @@ describe("buildAgentContextPrompt", () => {
   });
 
   it("returns an empty string when no context items are configured", async () => {
-    await expect(buildAgentContextPrompt(context, [])).resolves.toBe("");
+    await expect(buildAgentContextPrompt(context, [], runWithDb)).resolves.toBe("");
   });
 });
 

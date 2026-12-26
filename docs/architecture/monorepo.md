@@ -93,7 +93,7 @@ The rows of an entity `film` are in the table `entity_film`, so an entity can ha
 
 ### Row events
 
-`subscribeToRowEvents()` in `events.ts` of `packages/ontology` takes a function that gets each event just before its row is written, and returns statements for the same batch. So a row, its external id, its automation runs and their jobs are saved together or not at all. To give events the complete row, `rows.ts` works out the row, including its id, before writing it. Row writes therefore run one at a time.
+`subscribeToRowEvents()` in `events.ts` of `packages/ontology` takes a function that gets each event just before its row is written. It is an effect that returns statements for the same batch. So a row, its external id, its automation runs and their jobs are saved together or not at all. To give events the complete row, `rows.ts` works out the row, including its id, before writing it. Row writes therefore run one at a time.
 
 Automations do not react to rows that an automation wrote.
 

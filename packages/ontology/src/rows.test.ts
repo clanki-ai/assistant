@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
@@ -63,66 +64,78 @@ const personColumns = [idColumn, emailColumn, ageColumn, activeColumn, scoreColu
 
 describe("validateRowValue", () => {
   it("accepts valid values", () => {
-    expect(validateRowValue(emailColumn, "a@b.com")).toBe("a@b.com");
-    expect(validateRowValue(ageColumn, 42)).toBe(42);
-    expect(validateRowValue(activeColumn, true)).toBe(1);
-    expect(validateRowValue(scoreColumn, 1.5)).toBe(1.5);
-    expect(validateRowValue(ageColumn, null)).toBeNull();
+    expect(Effect.runSync(validateRowValue(emailColumn, "a@b.com"))).toBe("a@b.com");
+    expect(Effect.runSync(validateRowValue(ageColumn, 42))).toBe(42);
+    expect(Effect.runSync(validateRowValue(activeColumn, true))).toBe(1);
+    expect(Effect.runSync(validateRowValue(scoreColumn, 1.5))).toBe(1.5);
+    expect(Effect.runSync(validateRowValue(ageColumn, null))).toBeNull();
   });
 
   it("rejects invalid values", () => {
-    expect(() => validateRowValue(emailColumn, 1)).toThrow(AppError);
-    expect(() => validateRowValue(ageColumn, 1.5)).toThrow(AppError);
-    expect(() => validateRowValue(emailColumn, null)).toThrow(AppError);
+    expect(() => Effect.runSync(validateRowValue(emailColumn, 1))).toThrow(AppError);
+    expect(() => Effect.runSync(validateRowValue(ageColumn, 1.5))).toThrow(AppError);
+    expect(() => Effect.runSync(validateRowValue(emailColumn, null))).toThrow(AppError);
   });
 });
 
 describe("validateAndNormalizeRowValues", () => {
   it("rejects unknown columns and manual ids", () => {
     expect(() =>
-      validateAndNormalizeRowValues(personColumns, {
-        email: "a@b.com",
-        unknown: "x",
-      }),
+      Effect.runSync(
+        validateAndNormalizeRowValues(personColumns, {
+          email: "a@b.com",
+          unknown: "x",
+        }),
+      ),
     ).toThrow(AppError);
 
     expect(() =>
-      validateAndNormalizeRowValues(personColumns, {
-        id: 1,
-        email: "a@b.com",
-      }),
+      Effect.runSync(
+        validateAndNormalizeRowValues(personColumns, {
+          id: 1,
+          email: "a@b.com",
+        }),
+      ),
     ).toThrow(AppError);
   });
 
   it("requires not-null columns without defaults", () => {
-    expect(() => validateAndNormalizeRowValues(personColumns, { age: 1 })).toThrow(AppError);
+    expect(() => Effect.runSync(validateAndNormalizeRowValues(personColumns, { age: 1 }))).toThrow(
+      AppError,
+    );
   });
 });
 
 describe("validatePartialRowValues", () => {
   it("rejects empty updates, unknown columns, and manual ids", () => {
-    expect(() => validatePartialRowValues(personColumns, {})).toThrow(AppError);
+    expect(() => Effect.runSync(validatePartialRowValues(personColumns, {}))).toThrow(AppError);
 
     expect(() =>
-      validatePartialRowValues(personColumns, {
-        email: "a@b.com",
-        unknown: "x",
-      }),
+      Effect.runSync(
+        validatePartialRowValues(personColumns, {
+          email: "a@b.com",
+          unknown: "x",
+        }),
+      ),
     ).toThrow(AppError);
 
     expect(() =>
-      validatePartialRowValues(personColumns, {
-        id: 1,
-        email: "a@b.com",
-      }),
+      Effect.runSync(
+        validatePartialRowValues(personColumns, {
+          id: 1,
+          email: "a@b.com",
+        }),
+      ),
     ).toThrow(AppError);
   });
 
   it("rejects null for required columns", () => {
     expect(() =>
-      validatePartialRowValues(personColumns, {
-        email: null,
-      }),
+      Effect.runSync(
+        validatePartialRowValues(personColumns, {
+          email: null,
+        }),
+      ),
     ).toThrow(AppError);
   });
 });
@@ -178,11 +191,13 @@ describe("parseListRowsQueryParams", () => {
     const params = new URLSearchParams("email=a%40b.com&age=30&sort=email&order=desc&limit=25");
 
     expect(
-      parseListRowsQueryParams(personColumns, params, {
-        sort: "email",
-        order: "desc",
-        limit: 25,
-      }),
+      Effect.runSync(
+        parseListRowsQueryParams(personColumns, params, {
+          sort: "email",
+          order: "desc",
+          limit: 25,
+        }),
+      ),
     ).toStrictEqual({
       sortColumn: "email",
       order: "DESC",
@@ -198,10 +213,12 @@ describe("parseListRowsQueryParams", () => {
     const params = new URLSearchParams("unknown=value");
 
     expect(() =>
-      parseListRowsQueryParams(personColumns, params, {
-        order: "asc",
-        limit: 100,
-      }),
+      Effect.runSync(
+        parseListRowsQueryParams(personColumns, params, {
+          order: "asc",
+          limit: 100,
+        }),
+      ),
     ).toThrow(AppError);
   });
 });

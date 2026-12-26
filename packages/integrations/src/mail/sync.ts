@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 
 import { getDb } from "@clanki/db";
 import { integrations } from "@clanki/db/schema";
+import type { Db, RunWithDb } from "@clanki/db/service";
 import type { ReportError } from "@clanki/contracts/errors";
 import { deleteRowByExternalKey, upsertRow } from "@clanki/ontology/rows";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { RowSource } from "@clanki/ontology/write-context";
 import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
@@ -59,6 +61,7 @@ export type SyncMailboxOptions = {
   provider: MailProvider;
   connection: MailConnection;
   onError: ReportError;
+  runEffect: RunWithDb;
   signal: AbortSignal;
   reading: ReadingState;
   /** Also looks whether mail in the bin and in spam still exists. */
@@ -170,6 +173,7 @@ function createSession(
     provider,
     connection,
     onError,
+    runEffect,
     signal,
     reading,
     isThorough,
@@ -205,14 +209,14 @@ function createSession(
     }
   }
 
-  async function writeRows<T>(write: () => Promise<T>): Promise<T> {
+  async function writeRows<T, E>(write: Effect.Effect<T, E, Db>): Promise<T> {
     const source = {
       type: "integration",
       userId,
       integrationId,
       syncRunId: await run.getId(),
     } as const;
-    return withRowWriteContextAsync({ source }, write);
+    return runEffect(write.pipe(Effect.provideService(RowSource, source)));
   }
 
   /**
@@ -269,7 +273,7 @@ function createSession(
     stats.fetched += 1;
     const { id: externalId, row } = message;
     const externalKey = { integrationId, externalKind: "message", externalId };
-    const { created } = await writeRows(() => upsertRow("email", row, externalKey));
+    const { created } = await writeRows(upsertRow("email", row, externalKey));
     stats[created ? "inserted" : "updated"] += 1;
     await new Promise((resolve) => {
       setTimeout(resolve, PAUSE_BETWEEN_MESSAGES_MS);
@@ -507,7 +511,7 @@ function createSession(
         continue;
       }
       const externalKey = { integrationId, externalKind: "message", externalId };
-      const isDeleted = await writeRows(() => deleteRowByExternalKey("email", externalKey));
+      const isDeleted = await writeRows(deleteRowByExternalKey("email", externalKey));
       stats[isDeleted ? "deleted" : "skipped"] += 1;
       await forgetMessages(integrationId, [externalId]);
     }

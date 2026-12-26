@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 
+import * as Effect from "effect/Effect";
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -11,9 +12,9 @@ import {
 } from "@clanki/contracts/errors";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows } from "@clanki/ontology/rows";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { RowSource } from "@clanki/ontology/write-context";
 import { NonRetryableJobError } from "../jobs/index.ts";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
@@ -42,7 +43,7 @@ beforeEach(async () => {
   database = await openTestDatabase();
   userId = await createTestUser(database.db);
   subscribeAutomationsToRowEvents(vi.fn<ReportError>());
-  await createEntity({ name: "order", columns: [] });
+  await runWithDb(createEntity({ name: "order", columns: [] }));
   webhooks.listen(0, "127.0.0.1");
   await once(webhooks, "listening");
   const address = webhooks.address();
@@ -61,8 +62,8 @@ async function triggerRun(steps: AutomationStep[]) {
     enabled: true,
     definition: { version: 1, trigger: { type: "row.created", entity: "order" }, steps },
   });
-  await withRowWriteContextAsync({ source: { type: "api", userId } }, () =>
-    insertRows("order", [{}]),
+  await runWithDb(
+    insertRows("order", [{}]).pipe(Effect.provideService(RowSource, { type: "api", userId })),
   );
   const [run] = await listAutomationRuns(automation.id);
   assert(run);
@@ -84,14 +85,14 @@ describe("executeAutomationRun", () => {
     const { job, loadRun } = await triggerRun([webhookStep("first"), webhookStep("second")]);
 
     failSecond = true;
-    await expect(executeAutomationRun(job, context(), generate)).rejects.toThrow(
+    await expect(executeAutomationRun(job, context(), generate, runWithDb)).rejects.toThrow(
       /"second".*status 500/,
     );
     expect(await loadRun()).toMatchObject({ status: "running", stepResults: { first: {} } });
 
     failSecond = false;
-    await executeAutomationRun(job, context(), generate);
-    await executeAutomationRun(job, context(), generate);
+    await executeAutomationRun(job, context(), generate, runWithDb);
+    await executeAutomationRun(job, context(), generate, runWithDb);
 
     expect(hits).toStrictEqual(["/first", "/second", "/second"]);
     expect(await loadRun()).toMatchObject({ status: "success", error: null });
@@ -117,10 +118,12 @@ describe("executeAutomationRun", () => {
     const { job, loadRun } = await triggerRun([askStep]);
 
     generate.mockResolvedValueOnce({ label: 7 });
-    await expect(executeAutomationRun(job, context(), generate)).rejects.toThrow(/"ask"/);
+    await expect(executeAutomationRun(job, context(), generate, runWithDb)).rejects.toThrow(
+      /"ask"/,
+    );
 
     generate.mockResolvedValueOnce({ label: "bill" });
-    await executeAutomationRun(job, context(), generate);
+    await executeAutomationRun(job, context(), generate, runWithDb);
 
     expect(await loadRun()).toMatchObject({ stepResults: { ask: { label: "bill" } } });
     expect(generate.mock.lastCall?.[0].schema).toMatchObject({ required: ["label"] });
@@ -133,7 +136,7 @@ describe("executeAutomationRun", () => {
     const { job } = await triggerRun([askStep]);
     generate.mockRejectedValueOnce(error);
 
-    const failure = executeAutomationRun(job, context(), generate);
+    const failure = executeAutomationRun(job, context(), generate, runWithDb);
 
     await expect(failure).rejects.toBeInstanceOf(NonRetryableJobError);
     await expect(failure).rejects.toThrow(error.message);

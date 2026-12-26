@@ -132,18 +132,16 @@ export async function connectDatabase(file: string) {
 
 /**
  * Moves everything from the write-ahead log into the database, and empties the log. Until then the
- * log still has what was deleted.
+ * log still has what was deleted. Returns false when another program has the database open.
  */
-export async function emptyWriteAheadLog(client: Client): Promise<void> {
+export async function emptyWriteAheadLog(client: Client): Promise<boolean> {
   const [database] = (await client.execute("PRAGMA database_list")).rows;
   const url = pathToFileURL(z.string().parse(database?.file)).href;
   // The timeout belongs to a connection, so this takes one of its own.
   const other = createClient({ url, timeout: CHECKPOINT_TIMEOUT_MS, concurrency: 1 });
   try {
     const [result] = (await other.execute("PRAGMA wal_checkpoint(TRUNCATE)")).rows;
-    if (result?.busy !== 0) {
-      throw new Error("Another program has the database open.");
-    }
+    return result?.busy === 0;
   } finally {
     other.close();
   }
@@ -151,12 +149,14 @@ export async function emptyWriteAheadLog(client: Client): Promise<void> {
 
 /** For what was deleted when the last server ended before it could do this. */
 async function eraseDeleted(client: Client): Promise<void> {
-  try {
-    await emptyWriteAheadLog(client);
-  } catch (error) {
+  const problem = await emptyWriteAheadLog(client).then(
+    (isEmpty) => (isEmpty ? null : "Another program has the database open."),
+    (error: unknown) => error,
+  );
+  if (problem !== null) {
     log.warn(
       "Could not erase deleted data from the write-ahead log of the database. The next start tries again.",
-      error,
+      problem,
     );
   }
 }

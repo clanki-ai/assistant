@@ -435,13 +435,14 @@ export default defineConfig({
       {
         // For Effect. Without React, `use()` of a service looks like a hook. `return yield*` of an error
         // looks like a returned value, which the compiler (`noImplicitReturns`) knows better.
-        // `Effect.map(Feeds, …)` looks like the `map()` of an array.
+        // `Effect.map(Feeds, …)` and `Effect.forEach()` look like those of an array.
         files: ["apps/server/**", "packages/**"],
         rules: {
           "clanki/no-void-effect": "error",
           "react/rules-of-hooks": "off",
           "typescript/consistent-return": "off",
           "unicorn/no-array-callback-reference": "off",
+          "unicorn/no-array-for-each": "off",
           "unicorn/no-array-method-this-argument": "off",
         },
       },
@@ -469,7 +470,11 @@ export default defineConfig({
       },
       {
         // Starts the services and runs effects with them. Tests do so for what they test.
-        files: ["apps/server/src/lib/services.ts", "{apps/server,packages}/**/*.test.ts"],
+        files: [
+          "apps/server/src/lib/services.ts",
+          "{apps/server,packages}/**/*.test.ts",
+          "packages/db/src/testing/**",
+        ],
         rules: { "eslint/no-restricted-properties": "off" },
       },
       {

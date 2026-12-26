@@ -1,5 +1,17 @@
+import * as Effect from "effect/Effect";
+
 import { AppError } from "@clanki/contracts/errors";
+
 import { classifySqliteStorageKind } from "./sqlite-type.ts";
+
+/** The values, or the columns to filter and sort by, do not fit the entity. The code says why. */
+export class InvalidRowInput extends AppError {
+  readonly _tag = "InvalidRowInput";
+
+  constructor(message: string, code: string, status = 400, options?: ErrorOptions) {
+    super(message, code, status, options);
+  }
+}
 
 export type TableColumnInfo = {
   name: string;
@@ -14,20 +26,35 @@ export type RowRecord = Record<string, string | number | null>;
 /** A row as read from the table of an entity, which always has an id. */
 export type SavedRow = RowRecord & { id: number };
 
-export function validateRowValue(column: TableColumnInfo, value: unknown): string | number | null {
+export const requireColumn = Effect.fnUntraced(function* (
+  columnByName: Map<string, TableColumnInfo>,
+  name: string,
+) {
+  return (
+    columnByName.get(name) ??
+    (yield* Effect.fail(new InvalidRowInput(`Unknown column "${name}"`, "unknown_column")))
+  );
+});
+
+export const validateRowValue = Effect.fnUntraced(function* (
+  column: TableColumnInfo,
+  value: unknown,
+) {
   if (value === null || value === undefined) {
     if (column.notNull && !column.primaryKey && column.defaultValue === null) {
-      throw new AppError(`Column "${column.name}" is required`, "missing_column", 400);
+      return yield* Effect.fail(
+        new InvalidRowInput(`Column "${column.name}" is required`, "missing_column"),
+      );
     }
     return null;
   }
 
-  const kind = classifySqliteStorageKind(column.sqlType);
-
-  switch (kind) {
+  switch (classifySqliteStorageKind(column.sqlType)) {
     case "text":
       if (typeof value !== "string") {
-        throw new AppError(`Column "${column.name}" must be a string`, "invalid_value", 400);
+        return yield* Effect.fail(
+          new InvalidRowInput(`Column "${column.name}" must be a string`, "invalid_value"),
+        );
       }
       return value;
     case "integer":
@@ -37,18 +64,18 @@ export function validateRowValue(column: TableColumnInfo, value: unknown): strin
       if (typeof value === "number" && Number.isInteger(value)) {
         return value;
       }
-      throw new AppError(`Column "${column.name}" must be an integer`, "invalid_value", 400);
+      return yield* Effect.fail(
+        new InvalidRowInput(`Column "${column.name}" must be an integer`, "invalid_value"),
+      );
     case "real":
       if (typeof value === "number" && !Number.isNaN(value)) {
         return value;
       }
-      throw new AppError(`Column "${column.name}" must be a number`, "invalid_value", 400);
-    default: {
-      const exhaustive: never = kind;
-      throw new AppError(`Unsupported column type "${String(exhaustive)}"`, "invalid_value", 400);
-    }
+      return yield* Effect.fail(
+        new InvalidRowInput(`Column "${column.name}" must be a number`, "invalid_value"),
+      );
   }
-}
+});
 
 /**
  * A foreign key only needs an existence check when the row actually carries a
@@ -65,66 +92,67 @@ export function shouldCheckForeignKey(values: RowRecord, columnName: string): bo
   return values[columnName] !== null;
 }
 
-export function validateAndNormalizeRowValues(
+export const validateAndNormalizeRowValues = Effect.fnUntraced(function* (
   columns: TableColumnInfo[],
   values: Record<string, unknown>,
-): RowRecord {
+) {
   if (Object.hasOwn(values, "id")) {
-    throw new AppError('Column "id" is auto-generated and cannot be set', "invalid_column", 400);
+    return yield* Effect.fail(
+      new InvalidRowInput('Column "id" is auto-generated and cannot be set', "invalid_column"),
+    );
   }
 
   const columnByName = new Map(columns.map((column) => [column.name, column]));
   const insertableColumns = columns.filter((column) => !column.primaryKey);
 
   for (const key of Object.keys(values)) {
-    if (!columnByName.has(key)) {
-      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
-    }
+    yield* requireColumn(columnByName, key);
   }
 
   const normalized: RowRecord = {};
 
   for (const column of insertableColumns) {
     if (Object.hasOwn(values, column.name)) {
-      normalized[column.name] = validateRowValue(column, values[column.name]);
+      normalized[column.name] = yield* validateRowValue(column, values[column.name]);
     } else if (column.notNull && column.defaultValue === null) {
-      throw new AppError(`Column "${column.name}" is required`, "missing_column", 400);
+      return yield* Effect.fail(
+        new InvalidRowInput(`Column "${column.name}" is required`, "missing_column"),
+      );
     }
   }
 
   return normalized;
-}
+});
 
-export function validatePartialRowValues(
+export const validatePartialRowValues = Effect.fnUntraced(function* (
   columns: TableColumnInfo[],
   values: Record<string, unknown>,
-): RowRecord {
+) {
   if (Object.hasOwn(values, "id")) {
-    throw new AppError(
-      'Column "id" is auto-generated and cannot be updated',
-      "invalid_column",
-      400,
+    return yield* Effect.fail(
+      new InvalidRowInput('Column "id" is auto-generated and cannot be updated', "invalid_column"),
     );
   }
 
   const keys = Object.keys(values);
   if (keys.length === 0) {
-    throw new AppError("At least one column value is required", "missing_column", 400);
+    return yield* Effect.fail(
+      new InvalidRowInput("At least one column value is required", "missing_column"),
+    );
   }
 
   const columnByName = new Map(columns.map((column) => [column.name, column]));
   const normalized: RowRecord = {};
 
   for (const key of keys) {
-    const column = columnByName.get(key);
-    if (!column) {
-      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
-    }
+    const column = yield* requireColumn(columnByName, key);
     if (column.primaryKey) {
-      throw new AppError(`Column "${key}" cannot be updated`, "invalid_column", 400);
+      return yield* Effect.fail(
+        new InvalidRowInput(`Column "${key}" cannot be updated`, "invalid_column"),
+      );
     }
-    normalized[key] = validateRowValue(column, values[key]);
+    normalized[key] = yield* validateRowValue(column, values[key]);
   }
 
   return normalized;
-}
+});

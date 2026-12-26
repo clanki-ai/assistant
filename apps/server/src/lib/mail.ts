@@ -3,13 +3,13 @@ import { createCredentialStore } from "@clanki/db/credentials";
 import { createMailSync, type MailSync } from "@clanki/integrations/mail/mail-sync";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { runEffect } from "#/lib/services.ts";
 
 /** On `globalThis`, so that a dev-server reload can end the connections of the previous version. */
 const holder = globalThis as typeof globalThis & { clankiMailSync?: MailSync | undefined };
 
 /** Connects to the mailboxes. */
 export async function startMail(): Promise<void> {
-  await stopMail();
   const config = getConfig();
   const secret = {
     find: () => findCredentialSecret(config),
@@ -21,6 +21,7 @@ export async function startMail(): Promise<void> {
     provider: gmail,
     credentials: createCredentialStore(secret),
     onError: captureUnexpectedError,
+    runEffect,
   });
   holder.clankiMailSync = mail;
   await mail.start();

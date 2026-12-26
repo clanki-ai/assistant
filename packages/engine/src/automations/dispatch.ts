@@ -1,4 +1,5 @@
 import type { BatchItem } from "drizzle-orm/batch";
+import * as Effect from "effect/Effect";
 
 import type { ReportError } from "@clanki/contracts/errors";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
@@ -34,16 +35,17 @@ async function startMatchingAutomations(event: OntologyEvent): Promise<Array<Bat
  * a stored definition is invalid, that is reported and the row is still saved.
  */
 export function subscribeAutomationsToRowEvents(onError: ReportError): void {
-  subscribeToRowEvents("automations", async (event) => {
-    try {
-      return await startMatchingAutomations(event);
-    } catch (error) {
-      onError(error, {
-        source: "automation_dispatch",
-        type: event.type,
-        entity: event.entity,
-      });
-      return [];
-    }
-  });
+  subscribeToRowEvents("automations", (event) =>
+    Effect.promise(() => startMatchingAutomations(event)).pipe(
+      Effect.catchDefect((error) => {
+        onError(error, {
+          source: "automation_dispatch",
+          type: event.type,
+          entity: event.entity,
+        });
+        return Effect.succeed([]);
+      }),
+      Effect.map((statements) => () => statements),
+    ),
+  );
 }

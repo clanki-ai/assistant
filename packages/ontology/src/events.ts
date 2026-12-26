@@ -1,19 +1,19 @@
 import type { BatchItem } from "drizzle-orm/batch";
+import * as Effect from "effect/Effect";
 
-import type { SavedRow } from "./row-validation.ts";
-import type {
-  ExternalKey,
-  OntologyEvent,
-  OntologyEventType,
-} from "@clanki/contracts/ontology/types";
-import { getRowWriteContext } from "./write-context.ts";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
+import type { Database } from "@clanki/db";
+import type { Db } from "@clanki/db/service";
+
+/** Builds statements for a batch that somebody else runs. */
+type Statements = (db: Database) => Array<BatchItem<"sqlite">>;
 
 /**
- * Called just before a row is written. The statements it returns are stored in the
- * same batch as the row, so either both are saved or neither is. If it throws, the row
- * is not written. It must not write rows itself: those writes wait for this one.
+ * Runs just before a row is written. The statements it returns are stored in the same batch as the
+ * row, so either both are saved or neither is. When it dies, the row is not written. It must not
+ * write rows itself: those writes wait for this one.
  */
-export type RowEventSubscriber = (event: OntologyEvent) => Promise<Array<BatchItem<"sqlite">>>;
+type RowEventSubscriber = (event: OntologyEvent) => Effect.Effect<Statements, never, Db>;
 
 const subscribers = new Map<string, RowEventSubscriber>();
 
@@ -22,33 +22,13 @@ export function subscribeToRowEvents(name: string, subscriber: RowEventSubscribe
   subscribers.set(name, subscriber);
 }
 
-export function createRowEvent(
-  type: OntologyEventType,
-  entity: string,
-  row: SavedRow,
-  external?: ExternalKey,
-): OntologyEvent {
-  return {
-    id: crypto.randomUUID(),
-    type,
-    entity,
-    rowId: row.id,
-    row,
-    ...(external ? { external } : {}),
-    source: getRowWriteContext().source,
-    occurredAt: new Date().toISOString(),
-  };
-}
-
 /** Collects what the subscribers want to store together with the rows of these events. */
-export async function publishRowEvents(
-  events: OntologyEvent[],
-): Promise<Array<BatchItem<"sqlite">>> {
-  const statements: Array<BatchItem<"sqlite">> = [];
+export const publishRowEvents = Effect.fnUntraced(function* (events: OntologyEvent[]) {
+  const collected: Statements[] = [];
   for (const event of events) {
     for (const subscriber of subscribers.values()) {
-      statements.push(...(await subscriber(event)));
+      collected.push(yield* subscriber(event));
     }
   }
-  return statements;
-}
+  return (db: Database) => collected.flatMap((build) => build(db));
+});

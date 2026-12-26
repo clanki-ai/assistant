@@ -1,16 +1,26 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
 
-import { getDb } from "@clanki/db";
+import { AppError } from "@clanki/contracts/errors";
+import type {
+  ExternalKey,
+  ListRowsOptions,
+  ListRowsQuery,
+  OntologyEvent,
+  RowValues,
+} from "@clanki/contracts/ontology/types";
+import type { Database } from "@clanki/db";
 import { entityTableName } from "@clanki/db/entity-tables";
 import { quoteIdentifier } from "@clanki/db/identifiers";
 import { integrationExternalIds } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
-import { AppError } from "@clanki/contracts/errors";
 import { requireEntityByName } from "./entities.ts";
-import { createRowEvent, publishRowEvents } from "./events.ts";
+import { publishRowEvents } from "./events.ts";
 import { getTableColumns } from "./introspect.ts";
 import { listLinks, outboundForeignKeys, type OutboundForeignKey } from "./links.ts";
 import {
@@ -19,6 +29,7 @@ import {
   type NormalizedListRowsOptions,
 } from "./row-query.ts";
 import {
+  InvalidRowInput,
   shouldCheckForeignKey,
   validateAndNormalizeRowValues,
   validatePartialRowValues,
@@ -26,13 +37,36 @@ import {
   type SavedRow,
   type TableColumnInfo,
 } from "./row-validation.ts";
-import type {
-  ExternalKey,
-  ListRowsOptions,
-  ListRowsQuery,
-  OntologyEvent,
-  RowValues,
-} from "@clanki/contracts/ontology/types";
+import { RowSource } from "./write-context.ts";
+
+class RowNotFound extends AppError {
+  readonly _tag = "RowNotFound";
+
+  constructor(rowId: number) {
+    super(`Row with id ${rowId} not found`, "row_not_found", 404);
+  }
+}
+
+/** Another row links to it, so it cannot be deleted. */
+class RowReferenced extends AppError {
+  readonly _tag = "RowReferenced";
+
+  constructor(rowId: number, by: string) {
+    super(`Row with id ${rowId} is referenced by ${by}`, "row_referenced", 409);
+  }
+}
+
+class EntityManaged extends AppError {
+  readonly _tag = "EntityManaged";
+
+  constructor(entityName: string, managedBy: string) {
+    super(
+      `Entity "${entityName}" is managed by integration "${managedBy}" and its rows cannot be modified directly`,
+      "integration_managed",
+      403,
+    );
+  }
+}
 
 type RowMutationOptions = {
   allowIntegrationManaged?: boolean;
@@ -40,155 +74,134 @@ type RowMutationOptions = {
   externalKey?: ExternalKey;
 };
 
-function assertEntityRowsMutable(
-  entity: Awaited<ReturnType<typeof requireEntityByName>>,
+const requireMutableEntity = Effect.fnUntraced(function* (
+  entityName: string,
   options: RowMutationOptions,
 ) {
-  if (!options.allowIntegrationManaged && entity.managedBy) {
-    throw new AppError(
-      `Entity "${entity.name}" is managed by integration "${entity.managedBy}" and its rows cannot be modified directly`,
-      "integration_managed",
-      403,
-    );
+  const { managedBy } = yield* requireEntityByName(entityName);
+  if (!options.allowIntegrationManaged && managedBy) {
+    return yield* Effect.fail(new EntityManaged(entityName, managedBy));
   }
-}
+});
 
-export type UpsertRowResult = {
-  row: SavedRow;
-  created: boolean;
-};
+const loadRowMutationContext = Effect.fnUntraced(function* (
+  entityName: string,
+  options: RowMutationOptions,
+) {
+  yield* requireMutableEntity(entityName, options);
+  const columns = yield* getTableColumns(entityName);
+  const foreignKeys = outboundForeignKeys(entityName, yield* listLinks());
+  return { columns, foreignKeys };
+});
 
-async function loadRowMutationContext(entityName: string) {
-  const entity = await requireEntityByName(entityName);
-  const db = getDb();
-  const columns = await getTableColumns(db, entityName);
-  const foreignKeys = outboundForeignKeys(entityName, await listLinks());
-
-  return { entity, columns, foreignKeys };
-}
-
-async function validateRowsForInsert(
+const validateRowsForInsert = (
   columns: TableColumnInfo[],
   foreignKeys: OutboundForeignKey[],
   rows: readonly RowValues[],
+) =>
+  Effect.forEach(rows, (values, index) =>
+    validateAndNormalizeRowValues(columns, values).pipe(
+      Effect.tap((row) => assertForeignKeyTargetsExist(row, foreignKeys)),
+      Effect.mapError(
+        (error) =>
+          new InvalidRowInput(`Row ${index + 1}: ${error.message}`, error.code, error.status, {
+            cause: error,
+          }),
+      ),
+    ),
+  );
+
+const assertForeignKeyTargetsExist = Effect.fnUntraced(function* (
+  values: RowRecord,
+  foreignKeys: OutboundForeignKey[],
 ) {
-  const normalized: RowRecord[] = [];
-
-  for (const [index, values] of rows.entries()) {
-    try {
-      const row = validateAndNormalizeRowValues(columns, values);
-      await assertForeignKeyTargetsExist(row, foreignKeys);
-      normalized.push(row);
-    } catch (error) {
-      if (error instanceof AppError) {
-        throw new AppError(`Row ${index + 1}: ${error.message}`, error.code, error.status, {
-          cause: error,
-        });
-      }
-      throw error;
-    }
-  }
-
-  return normalized;
-}
-
-async function assertForeignKeyTargetsExist(values: RowRecord, foreignKeys: OutboundForeignKey[]) {
-  const db = getDb();
-
-  for (const foreignKey of foreignKeys) {
-    if (!shouldCheckForeignKey(values, foreignKey.columnName)) {
+  for (const { columnName, targetEntity } of foreignKeys) {
+    if (!shouldCheckForeignKey(values, columnName)) {
       continue;
     }
 
-    const value = values[foreignKey.columnName];
-
-    const targets = await db.all(
-      sql`SELECT 1 FROM ${sql.raw(entityTableSql(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,
-    );
-
-    if (targets.length === 0) {
-      throw new AppError(
-        `Referenced ${foreignKey.targetEntity} id ${value} does not exist for column "${foreignKey.columnName}"`,
-        "foreign_key_not_found",
-        404,
+    const value = values[columnName];
+    if (!(yield* findRow(targetEntity, "id", value))) {
+      return yield* Effect.fail(
+        new InvalidRowInput(
+          `Referenced ${targetEntity} id ${value} does not exist for column "${columnName}"`,
+          "foreign_key_not_found",
+          404,
+        ),
       );
     }
   }
-}
+});
 
-async function getRowRecord(entityName: string, rowId: number): Promise<SavedRow | undefined> {
-  const rows = await getDb().all(
-    sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} LIMIT 1`,
+const findRow = (entityName: string, columnName: string, value: RowRecord[string] | undefined) =>
+  Effect.map(
+    query((db) =>
+      db.all(
+        sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier(columnName))} = ${value} LIMIT 1`,
+      ),
+    ),
+    (rows) => trustRows<SavedRow>(rows).at(0),
   );
-  return trustRows<SavedRow>(rows).at(0);
-}
 
 /** The id the next row gets. Like SQLite itself, it never reuses the id of a deleted row. */
-async function getNextRowId(entityName: string): Promise<number> {
-  const sequences = await getDb().all(
-    sql`SELECT seq FROM sqlite_sequence WHERE name = ${entityTableName(entityName)}`,
+const getNextRowId = (entityName: string) =>
+  Effect.map(
+    query((db) =>
+      db.all(sql`SELECT seq FROM sqlite_sequence WHERE name = ${entityTableName(entityName)}`),
+    ),
+    (sequences) => (trustRows<{ seq: number }>(sequences).at(0)?.seq ?? 0) + 1,
   );
-  return (trustRows<{ seq: number }>(sequences).at(0)?.seq ?? 0) + 1;
-}
-
-let lastWrite: Promise<unknown> = Promise.resolve();
 
 /**
- * Runs row writes one after another. A write reads the current state to know what the
- * row will look like, so nothing may change in between. Only one process uses the
- * database, so waiting here is enough.
+ * Row writes run one after another. A write reads the current state to know what the row will look
+ * like, so nothing may change in between. Only one process uses the database, so waiting here is
+ * enough. Not part of a service, because all writes of the process must share it.
  */
-function oneAtATime<T>(write: () => Promise<T>): Promise<T> {
-  const result = lastWrite.then(write);
-  lastWrite = result.catch(() => {});
-  return result;
-}
+const oneAtATime = Semaphore.withPermit(Semaphore.makeUnsafe(1));
+
+type RowChange = Pick<OntologyEvent, "type" | "entity"> & {
+  row: SavedRow;
+  external: ExternalKey | undefined;
+};
 
 /**
  * Runs the statement that writes rows in one batch with everything that belongs to it,
  * including what the subscribers of the events store. Returns the rows as saved.
  */
-async function writeWithEvents(
+const writeWithEvents = Effect.fnUntraced(function* (
   write: SQL,
-  events: OntologyEvent[],
-  statements: Array<BatchItem<"sqlite">> = [],
-): Promise<SavedRow[]> {
-  const db = getDb();
-  const [rows] = await db.batch([
-    db.all(write),
-    ...statements,
-    ...(await publishRowEvents(events)),
-  ]);
-  return trustRows(rows);
-}
-
-async function assertNoInboundReferences(entityName: string, rowId: number) {
-  const links = await listLinks();
-  const inboundLinks = links.filter(
-    (link): link is typeof link & { source: string } =>
-      link.target === entityName && link.source !== null,
+  changes: RowChange[],
+  getStatements: (db: Database) => Array<BatchItem<"sqlite">> = () => [],
+) {
+  const source = yield* RowSource;
+  const publish = yield* publishRowEvents(
+    changes.map(({ external, ...change }) => ({
+      id: crypto.randomUUID(),
+      ...change,
+      rowId: change.row.id,
+      ...(external ? { external } : {}),
+      source,
+      occurredAt: new Date().toISOString(),
+    })),
   );
+  const [rows] = yield* query((db) =>
+    db.batch([db.all(write), ...getStatements(db), ...publish(db)]),
+  );
+  return trustRows<SavedRow>(rows);
+});
 
-  const db = getDb();
-  for (const link of inboundLinks) {
-    const references = await db.all(
-      sql`SELECT 1 FROM ${sql.raw(entityTableSql(link.source))} WHERE ${sql.raw(quoteIdentifier(link.columnName))} = ${rowId} LIMIT 1`,
-    );
-
-    if (references.length > 0) {
-      throw new AppError(
-        `Row with id ${rowId} is referenced by ${link.source}.${link.columnName}`,
-        "row_referenced",
-        409,
-      );
+const assertNoInboundReferences = Effect.fnUntraced(function* (entityName: string, rowId: number) {
+  for (const { source, target, columnName } of yield* listLinks()) {
+    if (target !== entityName || source === null) {
+      continue;
+    }
+    if (yield* findRow(source, columnName, rowId)) {
+      return yield* Effect.fail(new RowReferenced(rowId, `${source}.${columnName}`));
     }
   }
-}
+});
 
-async function listRowRecords(
-  entityName: string,
-  options: NormalizedListRowsOptions,
-): Promise<SavedRow[]> {
+const listRowRecords = (entityName: string, options: NormalizedListRowsOptions) => {
   const whereClauses = Object.entries(options.filters).map(([columnName, value]) => {
     const columnSql = sql.raw(quoteIdentifier(columnName));
     if (value === null) {
@@ -197,65 +210,68 @@ async function listRowRecords(
     return sql`${columnSql} = ${value}`;
   });
 
-  let query = sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))}`;
+  let statement = sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))}`;
   if (whereClauses.length > 0) {
-    query = sql`${query} WHERE ${sql.join(whereClauses, sql` AND `)}`;
+    statement = sql`${statement} WHERE ${sql.join(whereClauses, sql` AND `)}`;
   }
 
-  query = sql`${query} ORDER BY ${sql.raw(quoteIdentifier(options.sortColumn))} ${sql.raw(options.order)} LIMIT ${options.limit}`;
-  return trustRows(await getDb().all(query));
-}
+  statement = sql`${statement} ORDER BY ${sql.raw(quoteIdentifier(options.sortColumn))} ${sql.raw(options.order)} LIMIT ${options.limit}`;
+  return Effect.map(
+    query((db) => db.all(statement)),
+    (rows) => trustRows<SavedRow>(rows),
+  );
+};
 
-export async function listRows(entityName: string, options: ListRowsOptions = {}) {
-  await requireEntityByName(entityName);
+export const listRows = Effect.fnUntraced(function* (
+  entityName: string,
+  options: ListRowsOptions = {},
+) {
+  yield* requireEntityByName(entityName);
+  const columns = yield* getTableColumns(entityName);
+  return yield* listRowRecords(entityName, yield* validateListRowsOptions(columns, options));
+});
 
-  const db = getDb();
-  const columns = await getTableColumns(db, entityName);
-  const normalized = validateListRowsOptions(columns, options);
-  return listRowRecords(entityName, normalized);
-}
-
-export async function listRowsFromQuery(
+export const listRowsFromQuery = Effect.fnUntraced(function* (
   entityName: string,
   searchParams: URLSearchParams,
-  query: ListRowsQuery,
+  options: ListRowsQuery,
 ) {
-  await requireEntityByName(entityName);
+  yield* requireEntityByName(entityName);
+  const columns = yield* getTableColumns(entityName);
+  return yield* listRowRecords(
+    entityName,
+    yield* parseListRowsQueryParams(columns, searchParams, options),
+  );
+});
 
-  const db = getDb();
-  const columns = await getTableColumns(db, entityName);
-  const normalized = parseListRowsQueryParams(columns, searchParams, query);
-  return listRowRecords(entityName, normalized);
-}
+const findExternalRowId = (externalKey: ExternalKey) =>
+  Effect.map(
+    query((db) =>
+      db
+        .select()
+        .from(integrationExternalIds)
+        .where(
+          and(
+            eq(integrationExternalIds.integrationId, externalKey.integrationId),
+            eq(integrationExternalIds.externalKind, externalKey.externalKind),
+            eq(integrationExternalIds.externalId, externalKey.externalId),
+          ),
+        )
+        .limit(1),
+    ),
+    (records) => records.at(0)?.rowId,
+  );
 
-async function findExternalRowId(externalKey: ExternalKey): Promise<number | null> {
-  const db = getDb();
-  const records = await db
-    .select()
-    .from(integrationExternalIds)
-    .where(
-      and(
-        eq(integrationExternalIds.integrationId, externalKey.integrationId),
-        eq(integrationExternalIds.externalKind, externalKey.externalKind),
-        eq(integrationExternalIds.externalId, externalKey.externalId),
-      ),
-    )
-    .limit(1);
-
-  return records.at(0)?.rowId ?? null;
-}
-
-async function writeNewRows(
+const writeNewRows = Effect.fnUntraced(function* (
   entityName: string,
   rows: readonly RowValues[],
-  { externalKey, ...options }: RowMutationOptions,
-): Promise<SavedRow[]> {
-  const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
-  assertEntityRowsMutable(entity, options);
-  const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
+  options: RowMutationOptions,
+) {
+  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, options);
+  const normalized = yield* validateRowsForInsert(columns, foreignKeys, rows);
 
   // Ids are chosen here instead of by SQLite, so that events can carry the complete row.
-  const nextId = await getNextRowId(entityName);
+  const nextId = yield* getNextRowId(entityName);
   const columnNames = columns.map((column) => column.name);
   const newRows = normalized.map((values, index): SavedRow => {
     const cells = columnNames.map(
@@ -271,59 +287,60 @@ async function writeNewRows(
       )})`,
   );
 
-  return writeWithEvents(
+  const { externalKey } = options;
+  return yield* writeWithEvents(
     sql`INSERT INTO ${sql.raw(entityTableSql(entityName))} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
-    newRows.map((row) => createRowEvent("row.created", entityName, row, externalKey)),
-    externalKey
-      ? newRows.map(({ id }) =>
-          getDb()
-            .insert(integrationExternalIds)
-            .values({ ...externalKey, entityName, rowId: id }),
-        )
-      : [],
+    newRows.map((row) => ({
+      type: "row.created",
+      entity: entityName,
+      row,
+      external: externalKey,
+    })),
+    (db) =>
+      externalKey
+        ? newRows.map(({ id }) =>
+            db.insert(integrationExternalIds).values({ ...externalKey, entityName, rowId: id }),
+          )
+        : [],
   );
-}
+});
 
-async function writeRowChanges(
+const writeRowChanges = Effect.fnUntraced(function* (
   entityName: string,
   rowId: number,
   values: RowValues,
-  { externalKey, ...options }: RowMutationOptions,
-): Promise<SavedRow> {
-  const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
-  assertEntityRowsMutable(entity, options);
+  options: RowMutationOptions,
+) {
+  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, options);
+  const changes = yield* validatePartialRowValues(columns, values);
+  yield* assertForeignKeyTargetsExist(changes, foreignKeys);
 
-  const changes = validatePartialRowValues(columns, values);
-  await assertForeignKeyTargetsExist(changes, foreignKeys);
-
-  const current = await getRowRecord(entityName, rowId);
-  if (!current) {
-    throw new AppError(`Row with id ${rowId} not found`, "row_not_found", 404);
-  }
+  const current =
+    (yield* findRow(entityName, "id", rowId)) ?? (yield* Effect.fail(new RowNotFound(rowId)));
 
   const setClauses = Object.entries(changes).map(
     ([column, value]) => sql`${sql.raw(quoteIdentifier(column))} = ${value}`,
   );
-  const [row] = await writeWithEvents(
+  const [row] = yield* writeWithEvents(
     sql`UPDATE ${sql.raw(entityTableSql(entityName))} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
-    [createRowEvent("row.updated", entityName, { ...current, ...changes, id: rowId }, externalKey)],
-  );
-  if (!row) {
-    throw new AppError("Row was updated but could not be loaded", "internal_error", 500);
-  }
-  return row;
-}
-
-async function writeRowDeletion(
-  entityName: string,
-  row: SavedRow,
-  externalKey?: ExternalKey,
-): Promise<void> {
-  await writeWithEvents(
-    sql`DELETE FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${row.id} RETURNING *`,
-    [createRowEvent("row.deleted", entityName, row, externalKey)],
     [
-      getDb()
+      {
+        type: "row.updated",
+        entity: entityName,
+        row: { ...current, ...changes, id: rowId },
+        external: options.externalKey,
+      },
+    ],
+  );
+  return row ?? (yield* Effect.die(new Error("The row was not returned after it was updated")));
+});
+
+const writeRowDeletion = (entityName: string, row: SavedRow, external?: ExternalKey) =>
+  writeWithEvents(
+    sql`DELETE FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${row.id} RETURNING *`,
+    [{ type: "row.deleted", entity: entityName, row, external }],
+    (db) => [
+      db
         .delete(integrationExternalIds)
         .where(
           and(
@@ -333,74 +350,52 @@ async function writeRowDeletion(
         ),
     ],
   );
-}
 
-export async function insertRows(
-  entityName: string,
-  rows: readonly RowValues[],
-): Promise<SavedRow[]> {
-  return oneAtATime(() => writeNewRows(entityName, rows, {}));
-}
+export const insertRows = (entityName: string, rows: readonly RowValues[]) =>
+  oneAtATime(writeNewRows(entityName, rows, {}));
 
-export async function updateRow(
-  entityName: string,
-  rowId: number,
-  values: RowValues,
-): Promise<SavedRow> {
-  return oneAtATime(() => writeRowChanges(entityName, rowId, values, {}));
-}
+export const updateRow = (entityName: string, rowId: number, values: RowValues) =>
+  oneAtATime(writeRowChanges(entityName, rowId, values, {}));
 
 /** Writes the row for an item of an integration: a new one, or the one it made before. */
-export async function upsertRow(
+export const upsertRow = Effect.fnUntraced(function* (
   entityName: string,
   values: RowValues,
   externalKey: ExternalKey,
-): Promise<UpsertRowResult> {
+) {
   const options = { allowIntegrationManaged: true, externalKey };
+  const existingRowId = yield* findExternalRowId(externalKey);
+  if (existingRowId !== undefined) {
+    const row = yield* writeRowChanges(entityName, existingRowId, values, options);
+    return { row, created: false };
+  }
 
-  return oneAtATime(async () => {
-    const existingRowId = await findExternalRowId(externalKey);
-    if (existingRowId !== null) {
-      const row = await writeRowChanges(entityName, existingRowId, values, options);
-      return { row, created: false };
-    }
+  const [row] = yield* writeNewRows(entityName, [values], options);
+  if (!row) {
+    return yield* Effect.die(new Error("The row was not returned after it was created"));
+  }
+  return { row, created: true };
+}, oneAtATime);
 
-    const [row] = await writeNewRows(entityName, [values], options);
-    if (!row) {
-      throw new AppError("Row was created but could not be loaded", "internal_error", 500);
-    }
-    return { row, created: true };
-  });
-}
+export const deleteRow = Effect.fnUntraced(function* (entityName: string, rowId: number) {
+  yield* requireMutableEntity(entityName, {});
+  const row =
+    (yield* findRow(entityName, "id", rowId)) ?? (yield* Effect.fail(new RowNotFound(rowId)));
+  yield* assertNoInboundReferences(entityName, rowId);
+  yield* writeRowDeletion(entityName, row);
+  return row;
+}, oneAtATime);
 
-export async function deleteRow(entityName: string, rowId: number): Promise<SavedRow> {
-  return oneAtATime(async () => {
-    const entity = await requireEntityByName(entityName);
-    assertEntityRowsMutable(entity, {});
-
-    const row = await getRowRecord(entityName, rowId);
-    if (!row) {
-      throw new AppError(`Row with id ${rowId} not found`, "row_not_found", 404);
-    }
-
-    await assertNoInboundReferences(entityName, rowId);
-    await writeRowDeletion(entityName, row);
-    return row;
-  });
-}
-
-export async function deleteRowByExternalKey(
+/** Returns whether there was a row for it. */
+export const deleteRowByExternalKey = Effect.fnUntraced(function* (
   entityName: string,
   externalKey: ExternalKey,
-): Promise<boolean> {
-  return oneAtATime(async () => {
-    const rowId = await findExternalRowId(externalKey);
-    const row = rowId === null ? undefined : await getRowRecord(entityName, rowId);
-    if (!row) {
-      return false;
-    }
-
-    await writeRowDeletion(entityName, row, externalKey);
-    return true;
-  });
-}
+) {
+  const rowId = yield* findExternalRowId(externalKey);
+  const row = rowId === undefined ? undefined : yield* findRow(entityName, "id", rowId);
+  if (!row) {
+    return false;
+  }
+  yield* writeRowDeletion(entityName, row, externalKey);
+  return true;
+}, oneAtATime);
