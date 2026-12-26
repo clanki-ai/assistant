@@ -39,7 +39,7 @@ not delete `server.lock` while it runs: a second server could then start on the 
 ## Settings
 
 Everything has a default. [`.env.example`](.env.example) lists the settings, including Google
-sign-in, the Gmail integration and Sentry.
+sign-in and Sentry.
 
 ## AI
 
@@ -59,10 +59,9 @@ assistant gets only this app's tools: it cannot read files or run commands on yo
 
 ## Automations and background work
 
-Automations, Gmail push sync and the daily Gmail watch renewal run inside the server process. Jobs
-are stored in the database: they survive a restart, failed ones are retried, and a daily run missed
-while the server was down happens at the next start. A step that was interrupted runs again, so a
-webhook can be called twice.
+Automations run inside the server process. Their jobs are stored in the database: they survive a
+restart, and failed ones are retried. A step that was interrupted runs again, so a webhook can be
+called twice.
 
 ## Development
 

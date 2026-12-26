@@ -354,7 +354,11 @@ export async function updateRow(
   return oneAtATime(() => writeRowChanges(entityName, rowId, values, {}));
 }
 
-/** Writes the row for an item of an integration: a new one, or the one it made before. */
+/**
+ * Writes the row for an item of an integration: a new one, or the one it made before.
+ *
+ * @public For the next integration. There is none now.
+ */
 export async function upsertRow(
   entityName: string,
   values: RowValues,
@@ -390,6 +394,7 @@ export async function deleteRow(entityName: string, rowId: number): Promise<RowR
   });
 }
 
+/** @public For the next integration. There is none now. */
 export async function deleteRowByExternalKey(
   entityName: string,
   externalKey: ExternalKey,

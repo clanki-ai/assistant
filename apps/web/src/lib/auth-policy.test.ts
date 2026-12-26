@@ -14,10 +14,6 @@ describe("isProtectedApiPath", () => {
     expect(isProtectedApiPath("/api/auth/get-session")).toBe(false);
   });
 
-  it("allows Gmail Pub/Sub push webhooks", () => {
-    expect(isProtectedApiPath("/api/integrations/gmail/push")).toBe(false);
-  });
-
   it("allows what the login page needs", () => {
     expect(isProtectedApiPath("/api/sign-in-options")).toBe(false);
   });
@@ -32,8 +28,6 @@ describe("isProtectedApiPath", () => {
     "/api\\entities",
     "/api",
     "/api/authentication",
-    "/api/integrations/gmail%2Fpush",
-    "/api/integrations/gmail/auth",
     "/api/sign-in-options/more",
     "/api/not-a-route",
   ])("protects %s", (pathname) => {
