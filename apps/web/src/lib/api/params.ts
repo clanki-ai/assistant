@@ -1,10 +1,10 @@
 import { AppError } from "@clanki/contracts/errors";
 
-export function parsePositiveIntParam(raw: string): number | null {
+function parsePositiveIntParam(raw: string): number | null {
   return parsePositiveIntFromNumber(raw);
 }
 
-export function parsePositiveIntFromNumber(raw: string): number | null {
+function parsePositiveIntFromNumber(raw: string): number | null {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) {
     return null;
