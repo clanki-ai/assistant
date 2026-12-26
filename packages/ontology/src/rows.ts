@@ -42,7 +42,7 @@ type SavedRow = RowRecord & { id: number };
 
 function assertEntityRowsMutable(
   entity: Awaited<ReturnType<typeof requireEntityByName>>,
-  options: RowMutationOptions = {},
+  options: RowMutationOptions,
 ) {
   if (!options.allowIntegrationManaged && entity.managedBy) {
     throw new AppError(
@@ -264,9 +264,6 @@ async function writeNewRows(
   const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
   assertEntityRowsMutable(entity, options);
   const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
-  if (normalized.length === 0) {
-    return [];
-  }
 
   // Ids are chosen here instead of by SQLite, so that events can carry the complete row.
   const nextId = await getNextRowId(entityName);
@@ -387,7 +384,7 @@ export async function upsertRow(
 export async function deleteRow(entityName: string, rowId: number): Promise<RowRecord> {
   return oneAtATime(async () => {
     const entity = await requireEntityByName(entityName);
-    assertEntityRowsMutable(entity);
+    assertEntityRowsMutable(entity, {});
 
     const row = await getRowRecord(entityName, rowId);
     if (!row) {
