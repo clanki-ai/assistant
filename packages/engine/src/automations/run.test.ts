@@ -12,7 +12,7 @@ import {
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows } from "@clanki/ontology/rows";
 import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
-import { NonRetryableJobError } from "#/jobs/index.ts";
+import { NonRetryableJobError } from "../jobs/index.ts";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";

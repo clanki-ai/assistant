@@ -6,7 +6,7 @@ Clanki is greenfield: breaking changes are fine, and no old data or behavior has
 
 ## Where we are
 
-Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/db` and `packages/ontology`. It still runs on TanStack Start, which serves both.
+Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/db`, `packages/ontology` and `packages/engine`. It still runs on TanStack Start, which serves both.
 
 Being built in other threads:
 
@@ -57,12 +57,11 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 ### Where today's code goes
 
-Paths are inside `apps/web/src`. The code of `contracts`, `db` and `ontology` has already moved.
+Paths are inside `apps/web/src`. The code of `contracts`, `db`, `ontology` and `engine` has already moved.
 
 | Code                                                                                                                                                                                     | Goes to        |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `session-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval` | stays in `web` |
-| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                       | `engine`       |
 | `lib/integrations`, without `client.ts` and `api.ts`                                                                                                                                     | `integrations` |
 | `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/mail.ts`, `lib/runtime.ts`, `../bin`                                          | `server`       |
 
@@ -101,7 +100,7 @@ One pull request or more per step, and the app works after each. Every step must
 2. ~~**Replace the server functions** with API endpoints and a session endpoint.~~ Done.
 3. ~~**Extract `contracts`.**~~ Done.
 4. ~~**Extract `db`**, with its migrations and the test database helper.~~ Done.
-5. **Extract ~~`ontology`~~ (done), then `engine`, then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again.
+5. **Extract ~~`ontology` and `engine`~~ (done), then `integrations`,** each with its tests. Also verify: a job interrupted by a restart runs again.
 6. ~~**Use `packages/providers`.**~~ Done: it replaced TanStack AI, and chats moved from the browser's storage to the database.
 7. **Create `apps/server` and drop TanStack Start.** First put all API handlers behind one `createApp()` that Start calls, as a separate pull request. Then let the new server call it and serve the web build. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.

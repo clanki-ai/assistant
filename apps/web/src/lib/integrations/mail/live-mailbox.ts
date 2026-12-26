@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { UnreadableCredentialError, type CredentialStore } from "@clanki/db/credentials";
 import { getDb } from "@clanki/db";
 import { integrations } from "@clanki/db/schema";
-import { enqueueJob } from "#/jobs/index.ts";
+import { enqueueJob } from "@clanki/engine/jobs";
 import { isAppError, type ReportError } from "@clanki/contracts/errors";
 
 import { connectMail, type MailConnection } from "./connection.ts";

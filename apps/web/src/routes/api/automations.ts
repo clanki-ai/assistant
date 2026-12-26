@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { requireUserId } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody, runApiHandler } from "#/lib/api/response.ts";
-import { createAutomation, listAutomations } from "#/lib/automations/registry.ts";
+import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
 import { createAutomationSchema } from "@clanki/contracts/automations/types";
 
 export const Route = createFileRoute("/api/automations")({

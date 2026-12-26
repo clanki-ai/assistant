@@ -1,0 +1,27 @@
+{
+  "name": "@clanki/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./automations/dispatch": "./src/automations/dispatch.ts",
+    "./automations/errors": "./src/automations/errors.ts",
+    "./automations/executor": "./src/automations/executor.ts",
+    "./automations/job": "./src/automations/job.ts",
+    "./automations/registry": "./src/automations/registry.ts",
+    "./automations/run": "./src/automations/run.ts",
+    "./automations/runs": "./src/automations/runs.ts",
+    "./jobs": "./src/jobs/index.ts"
+  },
+  "dependencies": {
+    "@clanki/contracts": "workspace:*",
+    "@clanki/db": "workspace:*",
+    "@clanki/ontology": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "vite-plus": "catalog:"
+  }
+}

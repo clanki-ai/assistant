@@ -3,8 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { requireUserId } from "#/lib/api/authenticated.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess, runApiHandler } from "#/lib/api/response.ts";
-import { requireAutomation } from "#/lib/automations/registry.ts";
-import { listAutomationRuns } from "#/lib/automations/runs.ts";
+import { requireAutomation } from "@clanki/engine/automations/registry";
+import { listAutomationRuns } from "@clanki/engine/automations/runs";
 
 export const Route = createFileRoute("/api/automations/$id/runs")({
   server: {

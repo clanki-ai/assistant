@@ -8,7 +8,7 @@ import {
 } from "@clanki/providers";
 
 import { getConfig } from "#/config/index.ts";
-import type { GenerateStructured } from "#/lib/automations/executor.ts";
+import type { GenerateStructured } from "@clanki/engine/automations/executor";
 import { AI_NOT_CONFIGURED, AiPermanentError, AppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 

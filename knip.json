@@ -21,6 +21,9 @@
       "project": ["**/*.ts!", "!src/testing/**!"],
       "ignoreIssues": { "src/testing/**": ["exports"] }
     },
+    "packages/engine": {
+      "includeEntryExports": true
+    },
     "packages/ontology": {
       "includeEntryExports": true
     },

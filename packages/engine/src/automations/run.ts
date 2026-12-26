@@ -1,4 +1,4 @@
-import { NonRetryableJobError, type JobContext } from "#/jobs/index.ts";
+import { NonRetryableJobError, type JobContext } from "../jobs/index.ts";
 import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "@clanki/contracts/errors";
 
 import { executeAutomationStep, type GenerateStructured } from "./executor.ts";

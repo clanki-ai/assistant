@@ -1,14 +1,14 @@
 import type { AgentTool } from "@clanki/providers";
 import { z } from "zod";
 
-import { AutomationError } from "#/lib/automations/errors.ts";
+import { AutomationError } from "@clanki/engine/automations/errors";
 import {
   createAutomation,
   deleteAutomation,
   getAutomationById,
   listAutomations,
   updateAutomation,
-} from "#/lib/automations/registry.ts";
+} from "@clanki/engine/automations/registry";
 import {
   automationIdSchema,
   createAutomationSchema,
