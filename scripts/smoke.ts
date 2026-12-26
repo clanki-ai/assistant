@@ -115,9 +115,7 @@ async function stop(child: ChildProcess) {
  * Stops the server while it still has a request. Until its process has ended it must keep its port,
  * which another program could take to receive what is meant for the server.
  */
-async function checkPortWhileStopping(child: ChildProcess, origin: string) {
-  const pid = getProcessTree(child).at(-1);
-  assert.ok(pid !== undefined);
+async function checkPortWhileStopping(child: ChildProcess, pid: number, origin: string) {
   const { hostname, port } = new URL(origin);
   const unfinished = connect(Number(port), hostname).on("error", () => undefined);
   unfinished.write(
@@ -495,6 +493,9 @@ async function smoke(mode: Mode) {
         await sleep(100);
       }
     });
+    // Later the last one can be a program that the server started, such as `claude`.
+    const serverPid = getProcessTree(server.child).at(-1);
+    assert.ok(serverPid !== undefined);
     await tryApp(page, origin, mode, problems, () => createLink(mode));
     if (mode === "dev") {
       await step("an error report has no bodies or queries of requests", () =>
@@ -504,7 +505,7 @@ async function smoke(mode: Mode) {
     await (mode === "dev"
       ? step("the server stops when asked", () => stop(server.child))
       : step("the server keeps its port until it has stopped", () =>
-          checkPortWhileStopping(server.child, origin),
+          checkPortWhileStopping(server.child, serverPid, origin),
         ));
   } catch (error) {
     console.error(`\nServer output:\n${server.output}`);

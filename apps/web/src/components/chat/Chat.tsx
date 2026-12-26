@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, ImagePlus, Square, X } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -10,18 +10,12 @@ import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { chatPath, createChat, decideToolCall, sendMessage, stopChat } from "#/lib/api/chats.ts";
 import { getAssistantActivity } from "#/lib/chats/activity.ts";
-import {
-  CHAT_IMAGE_ACCEPT,
-  ChatImageError,
-  MAX_CHAT_IMAGES_PER_MESSAGE,
-  readChatImage,
-} from "@clanki/contracts/chats/images";
 import type { ChatMessage, ChatPart, UserMessageInput } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
+import { ChatComposer } from "./ChatComposer.tsx";
 import { ReasoningPanel } from "./ReasoningPanel.tsx";
 import { showChat, useChat } from "./use-chat.ts";
 
@@ -29,12 +23,6 @@ const SCROLL_END_THRESHOLD = 80;
 
 /** What the user can fix in the settings. The first two are of `AiErrorCode`. */
 const PROVIDER_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
-
-type PendingImage = {
-  id: string;
-  previewUrl: string;
-  image: UserMessageInput["images"][number];
-};
 
 function isVisiblePart(part: ChatPart) {
   switch (part.type) {
@@ -173,15 +161,9 @@ const NO_MESSAGES: ChatMessage[] = [];
 
 /** One chat, or the start of a new one without `chatId`. */
 export function Chat({ chatId }: { chatId?: string }) {
-  const [input, setInput] = useState("");
-  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
-  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [didInitialScroll, setDidInitialScroll] = useState(false);
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({});
   const parentRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const pendingImagesRef = useRef(pendingImages);
-  pendingImagesRef.current = pendingImages;
 
   const visibleArea = useVisibleArea();
   const queryClient = useQueryClient();
@@ -190,14 +172,10 @@ export function Chat({ chatId }: { chatId?: string }) {
   const messages = chat?.messages ?? NO_MESSAGES;
 
   const send = useMutation({
-    mutationFn: (message: UserMessageInput) =>
+    mutationFn: ({ message }: { message: UserMessageInput; onSent: () => void }) =>
       chatId ? sendMessage(chatId, message) : createChat(message),
-    onSuccess: async (sent) => {
-      for (const { previewUrl } of pendingImages) {
-        URL.revokeObjectURL(previewUrl);
-      }
-      setInput("");
-      setPendingImages([]);
+    onSuccess: async (sent, { onSent }) => {
+      onSent();
       await showChat(queryClient, sent);
       if (!chatId) {
         await navigate({ to: "/chats/$chatId", params: { chatId: sent.id } });
@@ -209,9 +187,6 @@ export function Chat({ chatId }: { chatId?: string }) {
       decideToolCall(chatId ?? "", callId, approved),
   });
   const stop = useMutation({ mutationFn: () => stopChat(chatId ?? "") });
-
-  const isBusy = isRunning || send.isPending;
-  const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isBusy;
 
   // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
   // oxlint-disable-next-line clanki/no-manual-memo -- see above
@@ -240,16 +215,6 @@ export function Chat({ chatId }: { chatId?: string }) {
 
   const virtualItems = virtualizer.getVirtualItems();
   const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
-
-  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- frees the image previews on unmount
-  useEffect(
-    () => () => {
-      for (const attachment of pendingImagesRef.current) {
-        URL.revokeObjectURL(attachment.previewUrl);
-      }
-    },
-    [],
-  );
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- scrolls the virtualizer once its first messages are measured
   useLayoutEffect(() => {
@@ -282,74 +247,26 @@ export function Chat({ chatId }: { chatId?: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const removePendingImage = (id: string) => {
-    setPendingImages((current) => {
-      const attachment = current.find((item) => item.id === id);
-      if (attachment) {
-        URL.revokeObjectURL(attachment.previewUrl);
-      }
-
-      return current.filter((item) => item.id !== id);
-    });
-  };
-
-  const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = [...(event.target.files ?? [])];
-    event.target.value = "";
-
-    if (files.length === 0) {
-      return;
-    }
-
-    const availableSlots = MAX_CHAT_IMAGES_PER_MESSAGE - pendingImages.length;
-    if (availableSlots <= 0) {
-      setAttachmentError(`You can attach up to ${MAX_CHAT_IMAGES_PER_MESSAGE} images per message.`);
-      return;
-    }
-
-    const selectedFiles = files.slice(0, availableSlots);
-    if (files.length > availableSlots) {
-      setAttachmentError(`Only ${availableSlots} more image(s) can be added to this message.`);
-    } else {
-      setAttachmentError(null);
-    }
-
-    const nextAttachments: PendingImage[] = [];
-
-    for (const file of selectedFiles) {
-      try {
-        const image = await readChatImage(file);
-
-        nextAttachments.push({
-          id: crypto.randomUUID(),
-          previewUrl: URL.createObjectURL(file),
-          image,
-        });
-      } catch (attachmentReadError) {
-        setAttachmentError(
-          attachmentReadError instanceof ChatImageError
-            ? attachmentReadError.message
-            : "Could not read the selected image.",
-        );
-      }
-    }
-
-    if (nextAttachments.length > 0) {
-      setPendingImages((current) => [...current, ...nextAttachments]);
-    }
-  };
-
-  const handleSubmit = (event: React.SubmitEvent) => {
-    event.preventDefault();
-    if (!canSend) {
-      return;
-    }
-
-    setAttachmentError(null);
-    decide.reset();
-    stop.reset();
-    send.mutate({ text: input.trim(), images: pendingImages.map(({ image }) => image) });
-  };
+  const composer = (
+    <div className="flex flex-col gap-2">
+      <ErrorAlert title="Could not load the chat" error={loadError} />
+      <AnswerError title="Could not send the message" error={send.error} />
+      <AnswerError title="Could not save your decision" error={decide.error} />
+      <ErrorAlert title="Could not stop the answer" error={stop.error} />
+      <ChatComposer
+        providerName={chatId ? (chat?.provider ?? null) : undefined}
+        isRunning={isRunning}
+        isSending={send.isPending}
+        isStopping={stop.isPending}
+        onSend={(message, onSent) => {
+          decide.reset();
+          stop.reset();
+          send.mutate({ message, onSent });
+        }}
+        onStop={() => stop.mutate()}
+      />
+    </div>
+  );
 
   return (
     <div
@@ -366,163 +283,82 @@ export function Chat({ chatId }: { chatId?: string }) {
         </h1>
       </PageBar>
 
-      <div className="relative min-h-0 flex-1">
-        <div ref={parentRef} className="h-full overflow-y-auto">
-          <div className="mx-auto max-w-2xl px-4 py-6">
-            {chatId && chat ? (
-              <div
-                ref={virtualizer.containerRef}
-                className="relative w-full"
-                style={{ height: `${virtualizer.getTotalSize()}px` }}
-              >
-                {virtualItems.map((virtualItem) => {
-                  const message = messages[virtualItem.index];
-                  if (!message) {
-                    return null;
-                  }
-                  const isVisible = hasVisibleContent(message);
-
-                  return (
-                    <div
-                      key={virtualItem.key}
-                      ref={virtualizer.measureElement}
-                      data-index={virtualItem.index}
-                      className={`absolute top-0 left-0 w-full ${isVisible ? "pb-4" : ""}`}
-                      aria-hidden={!isVisible}
-                    >
-                      {isVisible ? (
-                        <ChatMessageRow
-                          chatId={chatId}
-                          message={message}
-                          reasoningExpanded={expandedReasoning[message.id] ?? false}
-                          onReasoningExpandedChange={(expanded) => {
-                            setExpandedReasoning((current) => ({
-                              ...current,
-                              [message.id]: expanded,
-                            }));
-                          }}
-                          isDeciding={decide.isPending}
-                          onDecide={(callId, approved) => decide.mutate({ callId, approved })}
-                        />
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
-            {chatId ? null : (
-              <p className="m-0 text-center text-sm text-muted-foreground">
-                Ask about the schema, request new entities and links, or attach an image.
-              </p>
-            )}
-          </div>
-        </div>
-
-        {!isAtEnd && messages.length > 0 ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-md"
-            onClick={() => virtualizer.scrollToEnd()}
-          >
-            <ArrowDown className="size-4" aria-hidden />
-            Latest
-          </Button>
-        ) : null}
-      </div>
-
-      <div className="mx-auto flex w-full max-w-[44rem] shrink-0 flex-col gap-2 px-4 py-2 empty:hidden">
-        <ErrorAlert title="Could not load the chat" error={loadError} />
-        <AnswerError title="Could not send the message" error={send.error} />
-        <AnswerError title="Could not save your decision" error={decide.error} />
-        <ErrorAlert title="Could not stop the answer" error={stop.error} />
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="shrink-0 border-t border-border bg-background px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pt-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
-      >
-        <div className="mx-auto flex max-w-2xl flex-col gap-2">
-          <ErrorAlert title="Could not attach the image" error={attachmentError} />
-
-          {pendingImages.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {pendingImages.map((attachment) => (
-                <div
-                  key={attachment.id}
-                  className="relative overflow-hidden rounded-xl border border-border"
-                >
-                  <img
-                    src={attachment.previewUrl}
-                    alt="Pending upload"
-                    className="size-20 object-cover"
-                  />
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="secondary"
-                    className="absolute top-1 right-1"
-                    aria-label="Remove image"
-                    onClick={() => removePendingImage(attachment.id)}
+      {chatId ? (
+        <>
+          <div className="relative min-h-0 flex-1">
+            <div ref={parentRef} className="h-full overflow-y-auto">
+              <div className="mx-auto max-w-2xl px-4 py-6">
+                {chat ? (
+                  <div
+                    ref={virtualizer.containerRef}
+                    className="relative w-full"
+                    style={{ height: `${virtualizer.getTotalSize()}px` }}
                   >
-                    <X className="size-3" aria-hidden />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          ) : null}
+                    {virtualItems.map((virtualItem) => {
+                      const message = messages[virtualItem.index];
+                      if (!message) {
+                        return null;
+                      }
+                      const isVisible = hasVisibleContent(message);
 
-          <div className="flex items-center gap-2 pointer-coarse:-ml-2.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={CHAT_IMAGE_ACCEPT}
-              multiple
-              className="sr-only"
-              onChange={(event) => {
-                void handleImageSelection(event);
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={isBusy || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
-              aria-label="Attach image"
-              title="Attach image"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <ImagePlus className="size-4" aria-hidden />
-            </Button>
-            <Input
-              type="text"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="Message Clanki…"
-              enterKeyHint="send"
-              disabled={isBusy}
-              className="flex-1"
-            />
-            {isRunning ? (
+                      return (
+                        <div
+                          key={virtualItem.key}
+                          ref={virtualizer.measureElement}
+                          data-index={virtualItem.index}
+                          className={`absolute top-0 left-0 w-full ${isVisible ? "pb-4" : ""}`}
+                          aria-hidden={!isVisible}
+                        >
+                          {isVisible ? (
+                            <ChatMessageRow
+                              chatId={chatId}
+                              message={message}
+                              reasoningExpanded={expandedReasoning[message.id] ?? false}
+                              onReasoningExpandedChange={(expanded) => {
+                                setExpandedReasoning((current) => ({
+                                  ...current,
+                                  [message.id]: expanded,
+                                }));
+                              }}
+                              isDeciding={decide.isPending}
+                              onDecide={(callId, approved) => decide.mutate({ callId, approved })}
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            {!isAtEnd && messages.length > 0 ? (
               <Button
                 type="button"
-                size="icon"
-                disabled={stop.isPending}
-                onClick={() => stop.mutate()}
-                aria-label="Stop"
-                title="Stop"
+                size="sm"
+                variant="secondary"
+                className="absolute bottom-4 z-10 left-1/2 -translate-x-1/2 shadow-md"
+                onClick={() => virtualizer.scrollToEnd()}
               >
-                <Square className="size-3.5 fill-current" aria-hidden />
+                <ArrowDown className="size-4" aria-hidden />
+                Latest
               </Button>
-            ) : (
-              <Button type="submit" size="icon" disabled={!canSend} aria-label="Send message">
-                <ArrowUp className="size-4" aria-hidden />
-              </Button>
-            )}
+            ) : null}
+          </div>
+
+          <div className="relative shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-background before:to-transparent">
+            <div className="mx-auto max-w-2xl px-4">{composer}</div>
+          </div>
+        </>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {/* The space at the end is as high as the bar at the top, for the middle of the screen. */}
+          <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-6 px-4 pb-12">
+            <h2 className="m-0 text-center text-2xl font-medium">What can I do for you?</h2>
+            {composer}
           </div>
         </div>
-      </form>
+      )}
     </div>
   );
 }

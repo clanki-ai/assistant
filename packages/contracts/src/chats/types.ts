@@ -55,6 +55,8 @@ const chatMessageSchema = z.object({
 export const chatSchema = z.object({
   id: z.string(),
   title: z.string(),
+  /** The name of the provider that has the conversation, also after the user chose another. */
+  provider: z.string(),
   messages: z.array(chatMessageSchema),
 });
 
