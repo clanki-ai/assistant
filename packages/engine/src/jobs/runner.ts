@@ -10,10 +10,10 @@ import {
   type JobContext,
   type JobDatabase,
   type JobHandler,
-  type Schedule,
 } from "./types.ts";
 import { log } from "@clanki/contracts/log";
 
+const CONCURRENCY = 8;
 const FAILED_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RETRY_DELAY_MS = 60 * 60 * 1000;
 /** How long an aborted job gets to wind down before shutdown stops waiting for it. */
@@ -22,9 +22,7 @@ const ABORT_GRACE_MS = 1_000;
 export type JobRunnerOptions = {
   db: JobDatabase;
   handlers: JobHandler[];
-  schedules?: Schedule[];
   onError?: (error: unknown, context: Record<string, unknown>) => void;
-  concurrency?: number;
   maxAttempts?: number;
   pollIntervalMs?: number;
   /** A job whose process died is picked up again after this long. */
@@ -41,8 +39,6 @@ export type JobRunner = {
 
 type JobRow = typeof jobs.$inferSelect;
 type ActiveJob = { controller: AbortController; done: Promise<void> };
-
-const scheduleJobName = (schedule: Schedule) => `schedule:${schedule.name}`;
 
 /** Its message is stored and logged, so it has no values of a failed statement. */
 function toError(thrown: unknown): Error {
@@ -72,9 +68,7 @@ async function settlesWithin(work: Promise<unknown>, ms: number): Promise<void> 
 export function createJobRunner({
   db,
   handlers,
-  schedules = [],
   onError = (error, context) => log.error(error, context),
-  concurrency = 8,
   maxAttempts = 6,
   pollIntervalMs = 1_000,
   leaseMs = 15_000,
@@ -82,8 +76,7 @@ export function createJobRunner({
 }: JobRunnerOptions): JobRunner {
   const runnerId = randomUUID();
   const handlerByName = new Map(handlers.map((handler) => [handler.name, handler]));
-  const scheduleByName = new Map(schedules.map((entry) => [scheduleJobName(entry), entry]));
-  const jobNames = [...handlerByName.keys(), ...scheduleByName.keys()];
+  const jobNames = [...handlerByName.keys()];
 
   const active = new Map<string, ActiveJob>();
   let timers: NodeJS.Timeout[] = [];
@@ -134,27 +127,8 @@ export function createJobRunner({
       .where(ownedJob(job.id));
   }
 
-  async function complete(job: JobRow) {
-    const schedule = scheduleByName.get(job.type);
-    if (schedule) {
-      await release(job, { attempts: 0, lastError: null, runAt: schedule.next(new Date()) });
-      return;
-    }
-    await db.delete(jobs).where(ownedJob(job.id));
-  }
-
   async function failForGood(job: JobRow, payload: unknown, attempts: number, error: Error) {
     onError(error, { source: "job", jobType: job.type, jobId: job.id, attempts });
-
-    const schedule = scheduleByName.get(job.type);
-    if (schedule) {
-      await release(job, {
-        attempts: 0,
-        lastError: error.message,
-        runAt: schedule.next(new Date()),
-      });
-      return;
-    }
 
     try {
       await handlerByName.get(job.type)?.onFailed?.(payload, error);
@@ -196,13 +170,8 @@ export function createJobRunner({
       // Counted before running, so a job that kills the process runs out of attempts too.
       await db.update(jobs).set({ attempts }).where(ownedJob(job.id));
 
-      const schedule = scheduleByName.get(job.type);
-      if (schedule) {
-        await schedule.run(context);
-      } else {
-        await handlerByName.get(job.type)?.run(payload, context);
-      }
-      await complete(job);
+      await handlerByName.get(job.type)?.run(payload, context);
+      await db.delete(jobs).where(ownedJob(job.id));
     } catch (error_) {
       const error = toError(error_);
 
@@ -248,7 +217,7 @@ export function createJobRunner({
     }
 
     claiming = (async () => {
-      while (active.size < concurrency) {
+      while (active.size < CONCURRENCY) {
         const job = await claimNext();
         if (!job) {
           return;
@@ -284,23 +253,14 @@ export function createJobRunner({
 
   return {
     async start() {
-      const now = new Date();
       await db
         .delete(jobs)
         .where(
           and(
             eq(jobs.status, "failed"),
-            lt(jobs.updatedAt, new Date(now.getTime() - FAILED_JOB_RETENTION_MS)),
+            lt(jobs.updatedAt, new Date(Date.now() - FAILED_JOB_RETENTION_MS)),
           ),
         );
-
-      for (const schedule of schedules) {
-        const name = scheduleJobName(schedule);
-        await db
-          .insert(jobs)
-          .values({ id: name, type: name, payload: "null", runAt: schedule.next(now) })
-          .onConflictDoNothing();
-      }
 
       timers = [
         setInterval(fill, pollIntervalMs),

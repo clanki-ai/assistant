@@ -18,7 +18,6 @@ import {
   type JobRunner,
   type JobType,
 } from "./index.ts";
-import type { Schedule } from "./types.ts";
 import { jobs } from "@clanki/db/jobs-schema";
 
 const greet: JobType<{ name: string }> = {
@@ -48,12 +47,11 @@ type Handler = (payload: { name: string }, context: JobContext) => Promise<void>
 
 async function startRunner(
   run: Handler,
-  options: { onFailed?: () => Promise<void>; schedules?: Schedule[]; leaseMs?: number } = {},
+  options: { onFailed?: () => Promise<void>; leaseMs?: number } = {},
 ) {
   runner = createJobRunner({
     db,
     handlers: [handleJob(greet, { run, onFailed: options.onFailed })],
-    schedules: options.schedules,
     onError,
     maxAttempts: 3,
     pollIntervalMs: 5,
@@ -202,29 +200,5 @@ describe("job runner", () => {
     expect(await storedJobs()).toMatchObject([
       { status: "pending", attempts: 0, lockedBy: null, lockedUntil: null },
     ]);
-  });
-
-  it("catches up on a schedule missed while the server was down, once", async () => {
-    const hourMs = 60 * 60 * 1000;
-    const run = vi.fn<() => Promise<void>>(async () => {});
-    const schedule: Schedule = {
-      name: "hourly",
-      next: (after) => new Date(after.getTime() + hourMs),
-      run,
-    };
-
-    await startRunner(async () => {}, { schedules: [schedule] });
-    await sleep(30);
-    expect(run).not.toHaveBeenCalled();
-    await runner?.stop(0);
-
-    await db.update(jobs).set({ runAt: new Date(Date.now() - 5 * hourMs) });
-    await startRunner(async () => {}, { schedules: [schedule] });
-
-    await vi.waitFor(async () => {
-      const [job] = await storedJobs();
-      expect(job?.runAt.getTime()).toBeGreaterThan(Date.now());
-    });
-    expect(run).toHaveBeenCalledOnce();
   });
 });

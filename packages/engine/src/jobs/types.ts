@@ -27,13 +27,6 @@ export type JobHandler = {
   onFailed?: (payload: unknown, error: Error) => Promise<void>;
 };
 
-/** Recurring work. A run missed while the server was down happens once, at the next start. */
-export type Schedule = {
-  name: string;
-  next: (after: Date) => Date;
-  run: (context: JobContext) => Promise<void>;
-};
-
 /** Throw this from a handler when trying again cannot help. */
 export class NonRetryableJobError extends Error {
   override name = "NonRetryableJobError";
