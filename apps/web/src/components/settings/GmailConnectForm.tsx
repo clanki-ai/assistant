@@ -1,10 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
 import { ClipboardPaste, ExternalLink } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
+import { connectGmail } from "@clanki/client/data/integrations";
+import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { refreshIntegrations } from "#/lib/integrations/api.ts";
-import { connectGmail } from "#/lib/integrations/client.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,30 +24,31 @@ export function GmailConnectForm({
   const keyInput = useRef<HTMLInputElement>(null);
   const [address, setAddress] = useState(knownAddress ?? "");
   const [key, setKey] = useState("");
-  // What these remember, such as the password, goes with the form.
-  const connect = useMutation({
-    gcTime: 0,
-    mutationFn: () => connectGmail({ address, key }),
-    onSuccess: async () => {
-      setKey("");
-      await refreshIntegrations();
-      onDone?.();
-    },
-  });
-  // The desktop app and some browsers do not let a page read the clipboard.
-  const paste = useMutation({
-    gcTime: 0,
-    mutationFn: () => navigator.clipboard.readText(),
-    onSuccess: setKey,
-    onError: () => keyInput.current?.focus(),
-  });
+  const [canPaste, setCanPaste] = useState(true);
+  const connect = useMutation(connectGmail);
+  const stopWaiting = useEffectEvent(() => connect.cancel());
+
+  // Google can take half a minute to answer, and then nobody waits for it any more.
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- ends the request with the form
+  useEffect(() => () => stopWaiting(), []);
+
+  const paste = async () => {
+    try {
+      setKey(await navigator.clipboard.readText());
+      setCanPaste(true);
+    } catch {
+      // The desktop app and some browsers do not let a page read the clipboard.
+      setCanPaste(false);
+      keyInput.current?.focus();
+    }
+  };
 
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate();
+        connect.run({ address, key }, { onSuccess: () => onDone?.() });
       }}
     >
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
@@ -102,12 +102,12 @@ export function GmailConnectForm({
               autoComplete="off"
               spellCheck={false}
             />
-            <Button type="button" variant="outline" onClick={() => paste.mutate()}>
+            <Button type="button" variant="outline" onClick={() => void paste()}>
               <ClipboardPaste aria-hidden />
               Paste
             </Button>
           </div>
-          {paste.isError && !key ? (
+          {!canPaste && !key ? (
             <p className="m-0 text-muted-foreground" role="status">
               Clanki may not read the clipboard here. Press ⌘V or Ctrl+V in the field instead.
             </p>
