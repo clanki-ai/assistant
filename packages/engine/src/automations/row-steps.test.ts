@@ -11,6 +11,7 @@ import { createEntity } from "@clanki/ontology/entities";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
+import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import type { GenerateStructured } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
@@ -45,6 +46,14 @@ const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: R
   return (yield* listAutomationRuns(id)).map(({ eventId }) =>
     executeAutomationRun({ automationId: id, eventId }, { checkpoint: Effect.void }, generate),
   );
+});
+
+const upsertParcel = (matchOn: RowValues): AutomationStep => ({
+  key: "save",
+  type: "upsert_row",
+  entity: "parcel",
+  matchOn,
+  values: { title: "New" },
 });
 
 it.effect("fills in templates inside a longer text", () =>
@@ -83,5 +92,28 @@ it.effect("saves braces in the data of the trigger as they are", () =>
     expect(yield* listRows("parcel")).toStrictEqual([
       { id: 1, code: mail.code, sender: null, title: mail.sender },
     ]);
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect.each<[string, RowValues, RowValues]>([
+  ["is not in the event", { code: "{{trigger.row.missing}}" }, { code: "1Z" }],
+  ["is null", { code: "{{trigger.row.code}}" }, { code: null }],
+  ["is empty", { code: "{{trigger.row.code}}" }, { code: "" }],
+  ["is missing in a longer text", { title: "Parcel {{trigger.row.code}}" }, { code: null }],
+  ["was never given", {}, { code: "1Z" }],
+])("does not upsert a row when the match value %s", ([, matchOn, mail]) =>
+  Effect.gen(function* () {
+    const existing = [
+      { code: "2Z", title: "Mine" },
+      { code: null, title: "Parcel " },
+      { code: "", title: "Empty" },
+    ];
+    const before = yield* insertRows("parcel", existing);
+    const [execute] = yield* runsForMails(upsertParcel(matchOn), [mail]);
+    assert(execute);
+
+    expect(yield* Effect.flip(execute)).toBeInstanceOf(NonRetryableJobError);
+
+    expect(yield* listRows("parcel")).toStrictEqual(before);
   }).pipe(Effect.provide(Db.layer)),
 );

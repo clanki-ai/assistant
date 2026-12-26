@@ -88,3 +88,14 @@ export function resolveRowValues(context: RunContext, values: RowValues): RowVal
 
   return resolved;
 }
+
+const isEmpty = (value: unknown) => value === undefined || value === null || value === "";
+
+/** Whether a value, or a template inside it, leads to nothing. */
+export function isMissingValue(context: RunContext, value: RowValues[string]): boolean {
+  return (
+    isEmpty(value) ||
+    (typeof value === "string" &&
+      extractTemplatePaths(value).some((path) => isEmpty(getRunContextValue(context, path))))
+  );
+}
