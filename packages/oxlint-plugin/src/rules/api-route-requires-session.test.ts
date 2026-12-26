@@ -19,13 +19,21 @@ ruleTester.run("api-route-requires-session", apiRouteRequiresSession, {
     ),
     route("({ request }) => runDesktopApiHandler(request, async () => apiSuccess([]))"),
     route("({ request }) => runAuthenticatedApiEffect(request, () => listFilms())"),
+    route(
+      "() => runApiHandler(() => runEffect(Effect.gen(function* () { yield* attempt(() => requireUserId(request)); })))",
+    ),
     { filename: list, code: `${importFilms} export const routes = [filmsRoute];` },
   ],
   invalid: [
-    {
-      code: route("({ request }) => runApiHandler(async () => apiSuccess([]))"),
+    ...[
+      "apiSuccess([])",
+      "runEffect(Effect.gen(function* () { attempt(() => requireUserId(request)); }))",
+      "runEffect(Effect.gen(function* () { yield attempt(() => requireUserId(request)); }))",
+      "runEffect(Effect.gen(function* () { Effect.promise(() => requireUserId(request)); }))",
+    ].map((answer) => ({
+      code: route(`({ request }) => runApiHandler(async () => ${answer})`),
       errors: [{ message: /^Check the session in this handler/ }],
-    },
+    })),
     ...[
       `const handlers = { GET: ${checked} }; export const filmsRoute = defineRoute(filmsApi, handlers);`,
       `export const filmsRoute = defineRoute(filmsApi, { ...handlers });`,

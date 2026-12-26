@@ -1,0 +1,27 @@
+{
+  // The rules for code in Effect, for `pnpm check:effect`. See `docs/architecture/effect.md`.
+  // Not in `vite.config.ts`, because only the Oxlint of `@effect/tsgo` knows them, and editors and
+  // plain `vp check` would refuse that configuration.
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": [
+    "./node_modules/@effect/tsgo/oxlint-presets/correctness.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/antipattern.json"
+  ],
+  "categories": { "correctness": "off" },
+  "rules": {
+    // Interruption does not stop these.
+    "effecttsgo/global-timers-in-effect": "error",
+    "effecttsgo/promise-race-in-effect": "error"
+  },
+  "overrides": [
+    {
+      // A test gives a function its services itself. The server does that in one place.
+      "files": ["**/*.test.ts"],
+      // `@effect/vitest` is unstable as a whole.
+      "rules": {
+        "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/unstable-api-usage": "off"
+      }
+    }
+  ]
+}

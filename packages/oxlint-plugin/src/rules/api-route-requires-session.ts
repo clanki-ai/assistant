@@ -1,5 +1,7 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
+import { rootName } from "./test-files.ts";
+
 const sessionChecks = new Set([
   "requireSession",
   "requireUserId",
@@ -12,11 +14,28 @@ function isNode(value: unknown): value is ESTree.Node {
   return typeof value === "object" && value !== null && "type" in value;
 }
 
+/** An effect that is a statement of its own never runs, whatever is in it. */
+function isForgottenEffect(node: ESTree.Node): boolean {
+  if (node.type !== "ExpressionStatement") {
+    return false;
+  }
+  let { expression } = node;
+  if (
+    (expression.type === "UnaryExpression" ||
+      (expression.type === "YieldExpression" && !expression.delegate)) &&
+    expression.argument
+  ) {
+    expression = expression.argument;
+  }
+  const root = expression.type === "CallExpression" ? rootName(expression) : undefined;
+  return root === "attempt" || root === "Effect";
+}
+
 function checksSession(value: unknown): boolean {
   if (Array.isArray(value)) {
     return value.some((child) => checksSession(child));
   }
-  if (!isNode(value)) {
+  if (!isNode(value) || isForgottenEffect(value)) {
     return false;
   }
   if (
