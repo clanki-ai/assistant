@@ -12,6 +12,7 @@ import {
   rowsQueryOptions,
   rowsStaleTimeMs,
 } from "#/lib/entities/api.ts";
+import { ignoreApiError } from "#/lib/api/client.ts";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
 export const entitiesCollection = createCollection(
@@ -69,5 +70,5 @@ export async function prefetchLinks() {
 }
 
 export async function prefetchRows(entity: string) {
-  await prefetchQuery(rowsQueryOptions(entity));
+  await prefetchQuery(rowsQueryOptions(entity)).catch(ignoreApiError("entity_not_found"));
 }

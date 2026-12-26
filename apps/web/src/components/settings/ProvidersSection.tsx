@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import {
   aiModelsQueryOptions,
   aiProvidersQueryOptions,
@@ -63,7 +64,7 @@ export function ProvidersSection() {
           Check again
         </Button>
       </div>
-      <ErrorMessage error={error} />
+      <ErrorAlert title="Could not check the providers" error={error} />
       {data?.every(({ isChosen }) => !isChosen) ? (
         <Alert>
           <AlertDescription>
@@ -78,14 +79,6 @@ export function ProvidersSection() {
       )}
     </>
   );
-}
-
-function ErrorMessage({ error }: { error: Error | null }) {
-  return error ? (
-    <Alert variant="destructive">
-      <AlertDescription>{error.message}</AlertDescription>
-    </Alert>
-  ) : null;
 }
 
 const STATE_BADGES = {
@@ -156,7 +149,11 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
           ) : null}
         </CardContent>
       ) : null}
-      <ErrorMessage error={start.error ?? leave.error ?? choose.error} />
+      <div className="flex flex-col gap-2 px-(--card-spacing) empty:hidden">
+        <ErrorAlert title="Could not start the sign-in" error={start.error} />
+        <ErrorAlert title="Could not sign out" error={leave.error} />
+        <ErrorAlert title="Could not use this provider" error={choose.error} />
+      </div>
 
       {signIn || (isChosen && !canSignIn && !canSignOut) ? null : (
         <CardFooter className="flex-wrap gap-2">
@@ -251,7 +248,7 @@ function SignInSteps({
   if (outcome.error && !cancel.isPending) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <ErrorMessage error={outcome.error} />
+        <ErrorAlert title="Could not sign in" error={outcome.error} />
         <Button type="button" size="sm" variant="outline" onClick={onEnd}>
           Close
         </Button>
@@ -301,7 +298,8 @@ function SignInSteps({
       ) : (
         <p className="m-0">2. Come back here. This page notices when you are done.</p>
       )}
-      <ErrorMessage error={submit.error ?? cancel.error} />
+      <ErrorAlert title="Could not send the code" error={submit.error} />
+      <ErrorAlert title="Could not cancel the sign-in" error={cancel.error} />
       <Button
         type="button"
         size="sm"
@@ -359,7 +357,8 @@ function ModelChoice({ provider: { name, models, status } }: { provider: Provide
           );
         })}
       </div>
-      <ErrorMessage error={choose.error ?? error} />
+      <ErrorAlert title="Could not load the models" error={error} />
+      <ErrorAlert title="Could not change the model" error={choose.error} />
     </>
   );
 }

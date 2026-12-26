@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AppSidebar } from "#/components/AppSidebar.tsx";
+import { ErrorScreen } from "#/components/ErrorPage.tsx";
 import { GmailNotice } from "#/components/GmailNotice.tsx";
 import { SessionGuard } from "#/components/SessionGuard.tsx";
 import { QueryProvider } from "#/components/QueryProvider.tsx";
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/_authenticated")({
     return { session };
   },
   component: AuthenticatedLayout,
+  errorComponent: ErrorScreen,
 });
 
 function AuthenticatedLayout() {

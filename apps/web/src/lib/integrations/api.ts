@@ -2,19 +2,18 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { apiRequest } from "#/lib/api/client.ts";
+import { getQueryClient } from "#/lib/query-client.ts";
 
 import { integrationRecordSchema } from "@clanki/contracts/integrations/types";
 
-export const integrationsStaleTimeMs = 30_000;
+export const integrationsQueryOptions = queryOptions({
+  queryKey: ["integrations"],
+  queryFn: () => apiRequest("/api/integrations", z.array(integrationRecordSchema)),
+});
 
-export const integrationsQueryKey = ["integrations"] as const;
-
-export function integrationsQueryOptions() {
-  return {
-    queryKey: integrationsQueryKey,
-    queryFn: () => apiRequest("/api/integrations", z.array(integrationRecordSchema)),
-    staleTime: integrationsStaleTimeMs,
-  };
+/** Re-fetch integration state after a mutation with server-side side effects. */
+export async function refreshIntegrations() {
+  await getQueryClient().invalidateQueries({ queryKey: integrationsQueryOptions.queryKey });
 }
 
 export function gmailNoticeQueryOptions() {

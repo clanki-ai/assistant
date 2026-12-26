@@ -8,6 +8,7 @@ import {
   CollectionStatusPage,
 } from "#/components/collection/CollectionPage.tsx";
 import { Page } from "#/components/Page.tsx";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { automationsQueryKey } from "#/lib/automations/api.ts";
@@ -15,7 +16,6 @@ import { asAutomationDefinition } from "#/lib/automations/display.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { getQueryClient } from "#/lib/query-client.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -46,7 +46,7 @@ function parseAutomationId(raw: string) {
 }
 
 async function refreshAutomations() {
-  await getQueryClient().invalidateQueries({ queryKey: automationsQueryKey });
+  await getQueryClient().refetchQueries({ queryKey: automationsQueryKey }, { throwOnError: true });
 }
 
 function AutomationDetailPage() {
@@ -64,16 +64,22 @@ function AutomationDetailPage() {
   );
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ title: string; error: string } | null>(null);
+  const fail = (title: string, error: unknown) =>
+    setFailure({ title, error: error instanceof Error ? error.message : "Something went wrong" });
 
-  const runAction = async (actionKey: string, action: () => Promise<void>) => {
+  const runAction = async (
+    actionKey: string,
+    failureTitle: string,
+    action: () => Promise<void>,
+  ) => {
     setBusyAction(actionKey);
-    setError(null);
+    setFailure(null);
 
     try {
       await action();
-    } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Something went wrong");
+    } catch (error) {
+      fail(failureTitle, error);
     }
     setBusyAction(null);
   };
@@ -83,13 +89,12 @@ function AutomationDetailPage() {
       return;
     }
 
-    setError(null);
+    setFailure(null);
+    const title = `Could not ${automationPage.enabled ? "disable" : "enable"} the automation`;
     const tx = automationCollection.update(automationPage.id, (draft) => {
       draft.enabled = !draft.enabled;
     });
-    void tx.isPersisted.promise.catch((actionError: unknown) => {
-      setError(actionError instanceof Error ? actionError.message : "Something went wrong");
-    });
+    void tx.isPersisted.promise.catch((error: unknown) => fail(title, error));
   };
 
   const handleDelete = () => {
@@ -97,7 +102,7 @@ function AutomationDetailPage() {
       return;
     }
 
-    void runAction("delete", async () => {
+    void runAction("delete", "Could not delete the automation", async () => {
       const tx = automationCollection.delete(automationPage.id);
       await tx.isPersisted.promise;
       await router.navigate({ to: "/automations" });
@@ -136,11 +141,7 @@ function AutomationDetailPage() {
           </p>
         </div>
 
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
+        {failure ? <ErrorAlert {...failure} /> : null}
 
         <div className="flex flex-wrap gap-2">
           <Button
@@ -177,7 +178,9 @@ function AutomationDetailPage() {
             variant="outline"
             size="sm"
             disabled={isBusy}
-            onClick={() => void refreshAutomations()}
+            onClick={() =>
+              void runAction("refresh", "Could not refresh the automation", refreshAutomations)
+            }
           >
             Refresh
           </Button>

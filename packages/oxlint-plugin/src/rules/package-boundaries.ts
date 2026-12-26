@@ -20,7 +20,7 @@ const destinations: Array<[path: string, name: string]> = [
 
   ["lib/api/ai-provider.ts", "web"],
   ["lib/api/chats.ts", "web"],
-  ["lib/api/client.ts", "web"],
+  ["lib/api/client.", "web"],
   ["lib/chats/activity.", "web"],
   ["lib/sentry/config.ts", "web"],
   ["lib/sentry/addresses.", "web"],

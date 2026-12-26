@@ -1,4 +1,6 @@
-import { readApiResponse } from "#/lib/api/client.ts";
+import { z } from "zod";
+
+import { fetchApi, readApiResponse } from "#/lib/api/client.ts";
 import {
   apiFailureSchema,
   sessionInfoSchema,
@@ -10,13 +12,13 @@ const PATH = "/api/session";
 
 /** Null without access. Only decides which page to show: the server checks every request itself. */
 export async function fetchSession(): Promise<SessionInfo | null> {
-  const response = await fetch(PATH);
+  const response = await fetchApi(PATH);
   return response.status === 401 ? null : readApiResponse(response, sessionInfoSchema);
 }
 
 /** Opens a session for this browser. Returns why it could not, or null when it did. */
 export async function redeemLink(token: string): Promise<string | null> {
-  const response = await fetch(PATH, {
+  const response = await fetchApi(PATH, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ link: token }),
@@ -32,8 +34,8 @@ export async function redeemLink(token: string): Promise<string | null> {
 
 /** Ends the session of this browser, or everything that has access. */
 export async function signOut({ everywhere = false } = {}): Promise<void> {
-  const response = await fetch(everywhere ? "/api/sessions" : PATH, { method: "DELETE" });
+  const response = await fetchApi(everywhere ? "/api/sessions" : PATH, { method: "DELETE" });
   if (!response.ok) {
-    throw new Error("Could not sign out");
+    await readApiResponse(response, z.unknown());
   }
 }

@@ -2,7 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { ClipboardPaste, ExternalLink } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-import { refreshIntegrations } from "#/lib/db/integrations.ts";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { refreshIntegrations } from "#/lib/integrations/api.ts";
 import { connectGmail } from "#/lib/integrations/client.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -111,11 +112,7 @@ export function GmailConnectForm({
               Clanki may not read the clipboard here. Press ⌘V or Ctrl+V in the field instead.
             </p>
           ) : null}
-          {connect.error ? (
-            <Alert variant="destructive">
-              <AlertDescription>{connect.error.message}</AlertDescription>
-            </Alert>
-          ) : null}
+          <ErrorAlert title="Could not connect Gmail" error={connect.error} />
         </Step>
       </ol>
 

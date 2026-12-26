@@ -1,13 +1,13 @@
-import { useLiveQuery } from "@tanstack/react-db";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Mail, RefreshCw, Unplug } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
-import { integrationsCollection, refreshIntegrations } from "#/lib/db/integrations.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
+import { integrationsQueryOptions, refreshIntegrations } from "#/lib/integrations/api.ts";
 import { disconnectIntegration, syncIntegrationNow } from "#/lib/integrations/client.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
@@ -36,17 +36,30 @@ const STATUS_BADGES = {
 } as const;
 
 export function IntegrationsSection() {
-  const { data: integrations, isReady } = useLiveQuery((q) =>
-    q.from({ integration: integrationsCollection }),
-  );
-  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- polls the integrations while the section is open
-  useEffect(() => {
-    const timer = setInterval(() => void refreshIntegrations(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const {
+    data: integrations,
+    error,
+    refetch,
+  } = useQuery({
+    ...integrationsQueryOptions,
+    // Without data, the next try would replace the error with the loading message.
+    refetchInterval: ({ state }) => (state.data ? REFRESH_MS : false),
+  });
 
-  if (!isReady) {
-    return <CollectionStatusCard message="Loading integrations…" />;
+  if (!integrations) {
+    return error ? (
+      <ErrorAlert
+        title="Could not load the integrations"
+        error={error}
+        action={
+          <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    ) : (
+      <CollectionStatusCard message="Loading integrations…" />
+    );
   }
 
   const integration = integrations.at(0);
@@ -95,7 +108,6 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
     mutationFn: () => disconnectIntegration(id),
     onSuccess: refreshIntegrations,
   });
-  const problem = disconnect.error?.message ?? lastSyncError ?? sync.error?.message;
 
   if (isReplacingKey) {
     return <GmailConnectForm knownAddress={address} onDone={() => setIsReplacingKey(false)} />;
@@ -109,11 +121,14 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
         </MetaItem>
       </dl>
 
-      {problem ? (
-        <Alert variant={status === "error" ? "destructive" : "default"}>
-          <AlertDescription>{problem}</AlertDescription>
+      <ErrorAlert title="Could not disconnect Gmail" error={disconnect.error} />
+      {lastSyncError && status !== "error" ? (
+        <Alert>
+          <AlertDescription>{lastSyncError}</AlertDescription>
         </Alert>
-      ) : null}
+      ) : (
+        <ErrorAlert title="Could not sync Gmail" error={lastSyncError ?? sync.error} />
+      )}
 
       {failedMessages > 0 ? (
         <p className="m-0 text-sm text-muted-foreground">
