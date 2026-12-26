@@ -35,6 +35,8 @@ let failing = false;
 
 /** As tall as the top bar of the page, which centers the window buttons in it. */
 const TITLE_BAR_HEIGHT = 48;
+/** The space above the window buttons, which are 14 high, also used to the left of them. */
+const WINDOW_BUTTONS_INSET = (TITLE_BAR_HEIGHT - 14) / 2;
 
 function openWindow(): void {
   if (!origin) {
@@ -62,7 +64,11 @@ function openWindow(): void {
     autoHideMenuBar: true,
     // The page fills the whole window. `styles.css` keeps the space of the window buttons free.
     ...(process.platform === "darwin"
-      ? { titleBarStyle: "hidden", titleBarOverlay: { height: TITLE_BAR_HEIGHT } }
+      ? {
+          titleBarStyle: "hidden",
+          titleBarOverlay: { height: TITLE_BAR_HEIGHT },
+          trafficLightPosition: { x: WINDOW_BUTTONS_INSET, y: WINDOW_BUTTONS_INSET },
+        }
       : {}),
     // Without offscreen rendering, Linux does not draw a hidden window and screenshots of it hang.
     webPreferences: { ...webPreferences, offscreen: hidden },
