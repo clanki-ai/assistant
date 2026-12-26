@@ -13,6 +13,7 @@ import { noTestInLoop } from "./rules/no-test-in-loop.ts";
 import { noTestTimeoutOrUnreasonedSkip } from "./rules/no-test-timeout-or-unreasoned-skip.ts";
 import { noThrowInEffect } from "./rules/no-throw-in-effect.ts";
 import { noUnreasonedStateSync } from "./rules/no-unreasoned-state-sync.ts";
+import { noVoidEffect } from "./rules/no-void-effect.ts";
 import { noWallClockInTests } from "./rules/no-wall-clock-in-tests.ts";
 import { noWebMarkupInNativeApp } from "./rules/no-web-markup-in-native-app.ts";
 import { requireErrorCause } from "./rules/require-error-cause.ts";
@@ -35,6 +36,7 @@ export default definePlugin({
     "no-test-timeout-or-unreasoned-skip": noTestTimeoutOrUnreasonedSkip,
     "no-throw-in-effect": noThrowInEffect,
     "no-unreasoned-state-sync": noUnreasonedStateSync,
+    "no-void-effect": noVoidEffect,
     "no-wall-clock-in-tests": noWallClockInTests,
     "no-web-markup-in-native-app": noWebMarkupInNativeApp,
     "require-error-cause": requireErrorCause,
