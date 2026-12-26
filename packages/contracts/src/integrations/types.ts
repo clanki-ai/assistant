@@ -1,15 +1,10 @@
 import * as Schema from "effect/Schema";
 
-export const integrationStatusSchema = Schema.Literals([
-  "connected",
-  "disconnected",
-  "error",
-  "syncing",
-]);
+const integrationStatusSchema = Schema.Literals(["connected", "disconnected", "error", "syncing"]);
 
 const syncRunStatusSchema = Schema.Literals(["running", "success", "partial", "failed"]);
 
-export const integrationTypeSchema = Schema.Literals(["gmail"]);
+const integrationTypeSchema = Schema.Literals(["gmail"]);
 
 /** Goes up while a sync runs. */
 const countSchema = Schema.mutableKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
