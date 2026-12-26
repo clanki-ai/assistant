@@ -1,5 +1,5 @@
-import { createLinkSchema, linkColumnName } from "@clanki/contracts/ontology/types";
-import { parseOrNull } from "@clanki/contracts/parse";
+import { createLinkSchema, linkColumnName } from "../../ontology/types.ts";
+import { parseOrNull } from "../../parse.ts";
 
 import type { CreateLinkApprovalDetails } from "./types.ts";
 

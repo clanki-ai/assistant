@@ -1,5 +1,5 @@
-import { createEntitySchema } from "@clanki/contracts/ontology/types";
-import { parseOrNull } from "@clanki/contracts/parse";
+import { createEntitySchema } from "../../ontology/types.ts";
+import { parseOrNull } from "../../parse.ts";
 
 import type { CreateEntityApprovalDetails } from "./types.ts";
 

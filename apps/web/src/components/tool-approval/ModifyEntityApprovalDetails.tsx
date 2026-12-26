@@ -1,4 +1,4 @@
-import type { ModifyEntityApprovalDetails } from "#/lib/ai/tool-approval/types.ts";
+import type { ModifyEntityApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
 
 import { ColumnList } from "./ColumnList.tsx";
 
