@@ -1,6 +1,9 @@
 import { defineConfig } from "vite-plus";
 import { configDefaults } from "vite-plus/test/config";
 
+const useSharedClient =
+  "Make requests through `lib/api/client.ts`, which checks the response and explains failures to the user.";
+
 export default defineConfig({
   // `vp run` caches these, and CI keeps the cache between runs. Commands run directly are not cached.
   run: {
@@ -310,7 +313,6 @@ export default defineConfig({
       "clanki/no-manual-memo": "error",
       "clanki/no-raw-error-alert": "error",
       "clanki/no-real-time-wait-in-tests": "error",
-      "clanki/no-request-outside-client": "error",
       "clanki/no-test-in-loop": "error",
       "clanki/no-test-timeout-or-unreasoned-skip": "error",
       "clanki/no-unreasoned-state-sync": "error",
@@ -354,6 +356,37 @@ export default defineConfig({
           "packages/providers/src/grok/sdk.ts",
         ],
         rules: { "node/no-process-env": "off" },
+      },
+      {
+        files: ["apps/web/src/**", "apps/mobile/**"],
+        rules: {
+          "eslint/no-restricted-globals": [
+            "error",
+            {
+              globals: ["fetch", "EventSource", "WebSocket", "XMLHttpRequest"].map((name) => ({
+                name,
+                message: useSharedClient,
+              })),
+              checkGlobalObject: true,
+            },
+          ],
+          "eslint/no-restricted-properties": [
+            "error",
+            { property: "sendBeacon", message: useSharedClient },
+          ],
+        },
+      },
+      {
+        // The shared clients, the event stream of a chat, which they cannot read, and tests.
+        files: [
+          "apps/{web,mobile}/src/lib/api/client.ts",
+          "apps/web/src/components/chat/use-chat.ts",
+          "apps/{web,mobile}/**/*.{test,spec}.{ts,tsx}",
+        ],
+        rules: {
+          "eslint/no-restricted-globals": "off",
+          "eslint/no-restricted-properties": "off",
+        },
       },
       {
         files: ["apps/server/src/api/routes.ts", "apps/server/src/api/routes/**/*.ts"],
