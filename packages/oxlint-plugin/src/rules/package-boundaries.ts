@@ -4,6 +4,7 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 export const source = join(import.meta.dirname, "../../../../apps/web/src");
 const serverFolder = join(import.meta.dirname, "../../../../apps/server");
+export const mobileFolder = join(import.meta.dirname, "../../../../apps/mobile");
 const packagesFolder = join(import.meta.dirname, "../../..");
 
 const packages = ["home", "contracts", "db", "ontology", "engine", "integrations", "providers"];
@@ -19,11 +20,18 @@ const allowed: Partial<Record<string, string[]>> = {
   providers: ["home", "contracts"],
   server: packages,
   web: ["contracts"],
+  mobile: ["contracts"],
 };
 const allowedTypes: Partial<Record<string, string[]>> = { engine: ["providers"] };
 
 /** Only the apps report errors and know the web framework. */
 const appLibraries = /^@sentry\/|^@tanstack\/react-router/;
+
+/** What `#/` stands for in each app. */
+const importRoots: Partial<Record<string, string>> = {
+  server: join(serverFolder, "src"),
+  mobile: join(mobileFolder, "src"),
+};
 
 /** The package or app that a file belongs to. See `docs/architecture/monorepo.md`. */
 export function destinationOf(file: string): string | undefined {
@@ -34,6 +42,9 @@ export function destinationOf(file: string): string | undefined {
 
   if (!relative(serverFolder, file).startsWith("..")) {
     return "server";
+  }
+  if (!relative(mobileFolder, file).startsWith("..")) {
+    return "mobile";
   }
 
   return relative(source, file).startsWith("..") ? undefined : "web";
@@ -66,7 +77,7 @@ export const packageBoundaries = defineRule({
       const packageName = /^@clanki\/([^/]+)/.exec(specifier)?.[1];
       const isOurs = packageName !== undefined || /^(?:[#@]\/|\.\.?\/)/.test(specifier);
       if (!isOurs) {
-        // The browser uses `contracts` as well, and does not have what Node provides.
+        // The browser and the phone use `contracts` as well, and do not have what Node provides.
         const isServerOnly = from === "contracts" && specifier.startsWith("node:");
         if (isServerOnly || (packages.includes(from) && appLibraries.test(specifier))) {
           context.report({ node, message: `\`${from}\` may not use \`${specifier}\`.` });
@@ -76,7 +87,7 @@ export const packageBoundaries = defineRule({
 
       const target = specifier.startsWith(".")
         ? join(context.filename, "..", specifier)
-        : join(from === "server" ? join(serverFolder, "src") : source, specifier.slice(2));
+        : join(importRoots[from] ?? source, specifier.slice(2));
       const to = packageName ?? destinationOf(target);
       if (to === undefined) {
         if (packages.includes(from)) {

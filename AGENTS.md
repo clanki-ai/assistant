@@ -32,8 +32,9 @@ Extend `scripts/smoke.ts` when a change adds something that every user depends o
 ## Run and verify your change
 
 Passing checks are not enough: run the change and look at the result before you call it done. Verify
-a server change with requests to a running server, a change the user sees in a headless browser, and
-a desktop change in the desktop app. Say in the pull request what you ran and what it showed.
+a server change with requests to a running server, a change the user sees in a headless browser, a
+desktop change in the desktop app, and a native app change in the iOS Simulator. Say in the pull
+request what you ran and what it showed.
 
 Start a server with an empty database on a free port, let a headless browser in with a one-time link,
 and look at a page:
@@ -61,6 +62,20 @@ For the desktop app, start it hidden and connect to it once it is up:
 ```bash
 CLANKI_HOME=$(mktemp -d) pnpm --filter @clanki/desktop start --hidden --remote-debugging-port=9333 & pid=$!
 pnpm dlx agent-browser --session clanki-desktop --cdp 9333 snapshot -i
+```
+
+For the native app, build it, which takes minutes, and pair it with the server from above. `device` is
+the `agent-device` command for a booted iPhone Simulator. Only changes to native code, plugins or
+`app.config.ts` need a new build:
+
+```bash
+pnpm --filter @clanki/mobile build:simulator && device install ai.clanki.app.dev apps/mobile/build/Clanki.app
+pnpm --filter @clanki/mobile start --port 8420 & metro=$!
+curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:8420/status
+device open ai.clanki.app.dev --relaunch --metro-port 8420 && device wait text "Or paste a link"
+device fill 'label="Pairing link"' "$(pnpm --silent clanki link)" --settle
+for _ in ask confirm; do device press 'role="button" label="Connect"' --settle; done
+device wait text "Connected to" && device screenshot "$CLANKI_HOME/app.png"; kill $metro
 ```
 
 A pull request that changes what the user sees shows it before and after, at the same size and in the

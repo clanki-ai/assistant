@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["ios", "android", "build"],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    // `DOM` for web streams, which Expo provides and React Native does not type.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["react-native", "node"],
+    "paths": {
+      "#/*": ["./src/*"]
+    }
+  }
+}

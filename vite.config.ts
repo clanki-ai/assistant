@@ -380,7 +380,7 @@ export default defineConfig({
       },
       {
         // Loaded by a tool or framework that asks for a default export.
-        files: ["**/*.config.ts", "packages/oxlint-plugin/src/index.ts"],
+        files: ["**/*.config.ts", "apps/mobile/src/app/**", "packages/oxlint-plugin/src/index.ts"],
         rules: { "import/no-default-export": "off" },
       },
       {

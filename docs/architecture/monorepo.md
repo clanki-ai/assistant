@@ -22,6 +22,7 @@ apps/
   web/            React app without server code: routes, components, client data layer
   server/         HTTP API, auth, chat, startup, and the `npx clanki` entry
   desktop/        Electron shell around the server
+  mobile/         native iPhone app, built with Expo
 packages/
   home/           where Clanki stores things: `~/.clanki` or `CLANKI_HOME`
   contracts/      Zod schemas and types shared by client and server
@@ -51,6 +52,7 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 | `apps/server`  | all packages                                           |
 | `apps/web`     | `contracts`; it reaches the server only through HTTP   |
 | `apps/desktop` | `home`, `contracts`; it starts the server as a process |
+| `apps/mobile`  | `contracts`; it reaches the server only through HTTP   |
 
 - Rows publish change events and the engine subscribes. `ontology` never knows about automations.
 - The engine gets its AI provider as an argument. Integrations register job handlers and triggers with the engine, which never imports them.
@@ -113,7 +115,7 @@ One pull request or more per step, and the app works after each. Every step must
    - **Where its profile goes.** `productName: "Clanki"` puts it in `~/Library/Application Support/Clanki`, which an unrelated app already uses on the owner's machine. The installed app needs a path of its own.
    - **How it starts the server.** The child process needs Electron's `RunAsNode` fuse, which hardened builds turn off. Either keep the fuse on, or start the server with `utilityProcess`.
 
-Later and separately: offline caching and mobile.
+Later and separately: offline caching.
 
 ## Decisions
 

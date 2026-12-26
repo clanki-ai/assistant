@@ -2,31 +2,34 @@ import { join } from "node:path";
 
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import { destinationOf, source } from "./package-boundaries.ts";
+import { destinationOf, mobileFolder, source } from "./package-boundaries.ts";
 import { testFile } from "./test-files.ts";
 
 /** The shared client itself, and the event stream of a chat, which it cannot read. */
-const allowedFiles = new Set(
-  ["lib/api/client.ts", "components/chat/use-chat.ts"].map((file) => join(source, file)),
-);
+const allowedFiles = new Set([
+  ...["lib/api/client.ts", "components/chat/use-chat.ts"].map((file) => join(source, file)),
+  join(mobileFolder, "src/lib/api/client.ts"),
+]);
 const browserEntry = join(source, "client.tsx");
 
 const requestCall = /^(?:(?:globalThis|self|window)\.)?(?:fetch|navigator\.sendBeacon)$/;
 const requestClass = /^(?:(?:globalThis|self|window)\.)?(?:EventSource|WebSocket|XMLHttpRequest)$/;
 
-function runsInBrowser(file: string) {
-  return destinationOf(file) === "web" || file === browserEntry;
+function runsForUser(file: string) {
+  return ["web", "mobile"].includes(destinationOf(file) ?? "") || file === browserEntry;
 }
 
 /** The shared client checks every response and explains every failure in the same way. */
 export const noRequestOutsideClient = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Allow requests from browser code only through the shared client." },
+    docs: {
+      description: "Allow requests from the web and phone app only through the shared client.",
+    },
   },
   create(context) {
     const { filename } = context;
-    if (!runsInBrowser(filename) || allowedFiles.has(filename) || testFile.test(filename)) {
+    if (!runsForUser(filename) || allowedFiles.has(filename) || testFile.test(filename)) {
       return {};
     }
 
