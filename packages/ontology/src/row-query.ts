@@ -40,7 +40,7 @@ function parseQueryFilterValue(
     return false;
   }
 
-  if (column.type === "integer" && /^-?\d+$/.test(raw)) {
+  if ((column.type === "integer" || column.type === "boolean") && /^-?\d+$/.test(raw)) {
     return Number.parseInt(raw, 10);
   }
 

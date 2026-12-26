@@ -7,8 +7,13 @@ import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
 
-/** The types that `ddl.ts` gives the columns. A boolean is saved as an integer. */
-const COLUMN_TYPES = { TEXT: "text", INTEGER: "integer", REAL: "real" } as const;
+/** The types that `ddl.ts` gives the columns. */
+const COLUMN_TYPES = {
+  TEXT: "text",
+  INTEGER: "integer",
+  REAL: "real",
+  BOOLEAN: "boolean",
+} as const;
 
 type TableInfoRow = { name: string; type: keyof typeof COLUMN_TYPES; notnull: number };
 
