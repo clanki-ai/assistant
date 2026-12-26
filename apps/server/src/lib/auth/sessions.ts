@@ -1,9 +1,12 @@
 import { and, desc, eq, gt, lte, ne } from "drizzle-orm";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
 
 import { oneTimeLinks, sessions, user } from "@clanki/db/auth-schema";
-import type { Database } from "@clanki/db";
+import { query } from "@clanki/db/service";
+import { AppError } from "@clanki/contracts/errors";
 
-import { announceEnd } from "./session-end.ts";
+import { announceEnd, waitForEnd } from "./session-end.ts";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -13,48 +16,48 @@ const SESSION_LIFETIME_MS = 30 * DAY_MS;
 export type Session = Omit<typeof sessions.$inferSelect, "secretHash">;
 
 /** Opens a session for the owner of this server and returns its token, which is stored nowhere. */
-export async function createSession(
-  db: Database,
+export const createSession = Effect.fnUntraced(function* (
   kind: Session["kind"],
   device: Session["device"] = null,
-): Promise<string> {
-  const owner = (await db.select({ id: user.id }).from(user).limit(1)).at(0);
+) {
+  const owner = (yield* query((db) => db.select({ id: user.id }).from(user).limit(1))).at(0);
   if (!owner) {
-    throw new Error("The database has no owner.");
+    return yield* Effect.die(new Error("The database has no owner."));
   }
 
   const token = createToken();
-  const createdAt = new Date();
-  await db.batch([
-    db.delete(sessions).where(lte(sessions.expiresAt, createdAt)),
-    db.insert(sessions).values({
-      id: token.id,
-      secretHash: hashSecret(token.secret),
-      userId: owner.id,
-      kind,
-      device,
-      createdAt,
-      expiresAt: new Date(createdAt.getTime() + SESSION_LIFETIME_MS),
-    }),
-  ]);
+  const now = yield* Clock.currentTimeMillis;
+  const createdAt = new Date(now);
+  yield* query((db) =>
+    db.batch([
+      db.delete(sessions).where(lte(sessions.expiresAt, createdAt)),
+      db.insert(sessions).values({
+        id: token.id,
+        secretHash: hashSecret(token.secret),
+        userId: owner.id,
+        kind,
+        device,
+        createdAt,
+        expiresAt: new Date(now + SESSION_LIFETIME_MS),
+      }),
+    ]),
+  );
   return formatToken(token);
-}
+});
 
 /**
  * Finds the session of a token and, at most once a day, moves its end forward. The phone app sends
  * its token as a bearer token and everything else as a cookie. Sent in the other way, it is worthless.
  */
-export async function findSession(
-  db: Database,
-  text: string,
-  sentAs: "bearer" | "cookie",
-): Promise<Session | null> {
+export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "bearer" | "cookie") {
   const token = parseToken(text);
   if (!token) {
     return null;
   }
-  const row = (await db.select().from(sessions).where(eq(sessions.id, token.id))).at(0);
-  const now = Date.now();
+  const row = (yield* query((db) =>
+    db.select().from(sessions).where(eq(sessions.id, token.id)),
+  )).at(0);
+  const now = yield* Clock.currentTimeMillis;
   if (!row || row.expiresAt.getTime() <= now || !matchesHash(token.secret, row.secretHash)) {
     return null;
   }
@@ -62,50 +65,74 @@ export async function findSession(
     return null;
   }
 
-  const { secretHash: _secretHash, ...session } = row;
+  const { secretHash: _secretHash, ...rest } = row;
+  const session: Session = rest;
   const expiresAt = new Date(now + SESSION_LIFETIME_MS);
   if (expiresAt.getTime() - session.expiresAt.getTime() < DAY_MS) {
     return session;
   }
-  await db.update(sessions).set({ expiresAt }).where(eq(sessions.id, session.id));
+  yield* query((db) => db.update(sessions).set({ expiresAt }).where(eq(sessions.id, session.id)));
   return { ...session, expiresAt };
-}
+});
 
 /** Who has access, with the newest first. `lastUsedAt` can be a day too early. */
-export async function listSessions(db: Database): Promise<Array<Session & { lastUsedAt: Date }>> {
-  const rows = await db
-    .select()
-    .from(sessions)
-    .where(gt(sessions.expiresAt, new Date()))
-    .orderBy(desc(sessions.createdAt));
+export const listSessions = Effect.gen(function* () {
+  const now = new Date(yield* Clock.currentTimeMillis);
+  const rows = yield* query((db) =>
+    db.select().from(sessions).where(gt(sessions.expiresAt, now)).orderBy(desc(sessions.createdAt)),
+  );
   return rows.map(({ secretHash: _secretHash, ...session }) => ({
     ...session,
     lastUsedAt: new Date(session.expiresAt.getTime() - SESSION_LIFETIME_MS),
   }));
-}
+});
 
 /** Ends a session and what it still has open. */
-export async function deleteSession(db: Database, id: string): Promise<void> {
-  await db.delete(sessions).where(eq(sessions.id, id));
-  announceEnd(id);
-}
+export const deleteSession = Effect.fnUntraced(function* (id: string) {
+  yield* query((db) => db.delete(sessions).where(eq(sessions.id, id)));
+  yield* announceEnd(id);
+});
 
-/** The same for all but the desktop app, which would come back. False when there is none with this id. */
-export async function deleteDeviceSession(db: Database, id: string): Promise<boolean> {
-  const isDevice = and(eq(sessions.id, id), ne(sessions.kind, "desktop"));
-  const deleted = await db.delete(sessions).where(isDevice).returning({ id: sessions.id });
-  if (deleted.length > 0) {
-    announceEnd(id);
+class DeviceNotFound extends AppError {
+  readonly _tag = "DeviceNotFound";
+
+  constructor() {
+    super("This device has no access any more", "not_found", 404);
   }
-  return deleted.length > 0;
 }
 
-export async function hasSession(db: Database, id: string): Promise<boolean> {
-  return (await db.$count(sessions, eq(sessions.id, id))) > 0;
-}
+/** The same for all but the desktop app, which would come back. */
+export const deleteDeviceSession = Effect.fnUntraced(function* (id: string) {
+  const isDevice = and(eq(sessions.id, id), ne(sessions.kind, "desktop"));
+  const deleted = yield* query((db) =>
+    db.delete(sessions).where(isDevice).returning({ id: sessions.id }),
+  );
+  if (deleted.length === 0) {
+    return yield* Effect.fail(new DeviceNotFound());
+  }
+  yield* announceEnd(id);
+});
 
 /** Also makes links that were not used yet worthless. */
-export async function deleteAllSessions(db: Database): Promise<void> {
-  await db.batch([db.delete(oneTimeLinks), db.delete(sessions)]);
-  announceEnd("all");
-}
+export const deleteAllSessions = Effect.gen(function* () {
+  yield* query((db) => db.batch([db.delete(oneTimeLinks), db.delete(sessions)]));
+  yield* announceEnd("all");
+});
+
+/**
+ * Does `work`, which takes longer than the check at the start of its request, for as long as the
+ * session is there. Nothing at all when it has ended already.
+ */
+export const whileSessionLasts = Effect.fnUntraced(function* <E, R>(
+  id: string,
+  work: Effect.Effect<void, E, R>,
+) {
+  const checked = Effect.gen(function* () {
+    // After the wait has begun, so that an end in between is not missed.
+    const count = yield* query((db) => db.$count(sessions, eq(sessions.id, id)));
+    if (count > 0) {
+      yield* work;
+    }
+  });
+  yield* waitForEnd(id, (hasEnded) => Effect.raceFirst(checked, hasEnded));
+});

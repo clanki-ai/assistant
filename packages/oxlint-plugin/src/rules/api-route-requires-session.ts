@@ -1,51 +1,53 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import { rootName } from "./test-files.ts";
-
-const sessionChecks = new Set([
-  "requireSession",
-  "requireUserId",
-  "runAuthenticatedApiEffect",
-  "runAuthenticatedApiHandler",
-  "runDesktopApiHandler",
+/** The functions that check the session, and where they are. */
+const sessionChecks = new Map([
+  ["runAuthenticatedApiEffect", "#/lib/api/effect.ts"],
+  ["runAuthenticatedApiHandler", "#/lib/api/authenticated.ts"],
+  ["runDesktopApiEffect", "#/lib/api/effect.ts"],
 ]);
 
-function isNode(value: unknown): value is ESTree.Node {
-  return typeof value === "object" && value !== null && "type" in value;
+/** Under another name, a check of any session could look like that of the desktop app. */
+function isSessionCheck(specifier: ESTree.Node, source: string): boolean {
+  return (
+    specifier.type === "ImportSpecifier" &&
+    specifier.imported.type === "Identifier" &&
+    specifier.imported.name === specifier.local.name &&
+    sessionChecks.get(specifier.local.name) === source
+  );
 }
 
-/** An effect that is a statement of its own never runs, whatever is in it. */
-function isForgottenEffect(node: ESTree.Node): boolean {
-  if (node.type !== "ExpressionStatement") {
-    return false;
-  }
-  let { expression } = node;
-  if (
-    (expression.type === "UnaryExpression" ||
-      (expression.type === "YieldExpression" && !expression.delegate)) &&
-    expression.argument
-  ) {
-    expression = expression.argument;
-  }
-  const root = expression.type === "CallExpression" ? rootName(expression) : undefined;
-  return root === "attempt" || root === "Effect";
+/** Whether it only takes parts of the context by their name, without a default that would do work. */
+function isPlainContext(param: ESTree.Node | undefined): boolean {
+  return (
+    param?.type === "ObjectPattern" &&
+    param.properties.every(
+      (part) => part.type === "Property" && part.shorthand && part.value.type === "Identifier",
+    )
+  );
 }
 
-function checksSession(value: unknown): boolean {
-  if (Array.isArray(value)) {
-    return value.some((child) => checksSession(child));
-  }
-  if (!isNode(value) || isForgottenEffect(value)) {
+/**
+ * Whether the handler is `({ request }) => runAuthenticatedApiEffect(request, () => …)` and nothing
+ * else. In any other form, something could run before the check, or go on without its outcome.
+ */
+function checksSession(handler: ESTree.Node, imported: Set<string>): boolean {
+  if (handler.type !== "ArrowFunctionExpression" || handler.body.type !== "CallExpression") {
     return false;
   }
-  if (
-    value.type === "CallExpression" &&
-    value.callee.type === "Identifier" &&
-    sessionChecks.has(value.callee.name)
-  ) {
-    return true;
-  }
-  return Object.entries(value).some(([key, child]) => key !== "parent" && checksSession(child));
+  const { callee, arguments: given } = handler.body;
+  const [request, work] = given;
+  return (
+    handler.params.length === 1 &&
+    isPlainContext(handler.params[0]) &&
+    callee.type === "Identifier" &&
+    imported.has(callee.name) &&
+    given.length === 2 &&
+    request?.type === "Identifier" &&
+    request.name === "request" &&
+    work !== undefined &&
+    isFunction(work)
+  );
 }
 
 const shapeMessage =
@@ -72,12 +74,16 @@ export const apiRouteRequiresSession = defineRule({
     const reportShape = (node: ESTree.Node) => context.report({ node, message: shapeMessage });
     const isList = context.filename.endsWith("api/routes.ts");
     const importedRoutes = new Set<string>();
+    const importedChecks = new Set<string>();
 
     return {
       ImportDeclaration(node) {
         for (const specifier of node.specifiers) {
           if (isList && node.source.value.startsWith("./routes/")) {
             importedRoutes.add(specifier.local.name);
+          }
+          if (isSessionCheck(specifier, node.source.value)) {
+            importedChecks.add(specifier.local.name);
           }
         }
       },
@@ -128,11 +134,11 @@ export const apiRouteRequiresSession = defineRule({
         for (const handler of handlers.properties) {
           if (handler.type !== "Property" || !isFunction(handler.value)) {
             reportShape(handler);
-          } else if (!checksSession(handler.value)) {
+          } else if (!checksSession(handler.value, importedChecks)) {
             context.report({
               node: handler.key,
               message:
-                "Check the session in this handler with `runAuthenticatedApiHandler` or `requireUserId`. Exceptions belong in `lib/auth-policy.ts`.",
+                "Check the session in this handler: write it as `({ request }) => runAuthenticatedApiEffect(request, () => …)`, with nothing around it, the work in place, and the import under its own name. Exceptions belong in `lib/auth-policy.ts`.",
             });
           }
         }

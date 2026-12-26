@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { oneTimeLinks, sessions } from "@clanki/db/auth-schema";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
+import { runEffect, stopServices } from "#/lib/services.ts";
+
 import { readSessionCookie } from "./cookie.ts";
 import { exchangeForSession } from "./exchange.ts";
-import { createFailureLimiter } from "./limiter.ts";
 import { createOneTimeLink } from "./links.ts";
 import { deleteAllSessions, findSession } from "./sessions.ts";
 
@@ -16,15 +17,14 @@ const SECRET = "the-local-secret";
 const auth = { baseUrl: PUBLIC, trustedOrigins: [PUBLIC, LOCAL, TUNNEL] };
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
-let limiter: ReturnType<typeof createFailureLimiter>;
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   database = await openTestDatabase();
   await createTestUser(database.db);
-  limiter = createFailureLimiter();
 });
-afterEach(() => {
+afterEach(async () => {
+  await stopServices();
   vi.useRealTimers();
   database.dispose();
 });
@@ -37,12 +37,7 @@ function send(body: unknown, { origin = LOCAL, headers = {} }: Options = {}) {
     headers: { "content-type": "application/json", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
-  return exchangeForSession(request, {
-    db: database.db,
-    auth,
-    getLocalSecret: () => SECRET,
-    limiter,
-  });
+  return runEffect(exchangeForSession(request, { auth, getLocalSecret: () => SECRET }));
 }
 
 /** The cookie of a new session. */
@@ -51,7 +46,7 @@ async function exchange(body: unknown, options?: Options): Promise<string> {
 }
 
 async function createLink(): Promise<string> {
-  return new URL((await createOneTimeLink(database.db, PUBLIC)).href).hash.slice(1);
+  return new URL((await runEffect(createOneTimeLink(PUBLIC))).href).hash.slice(1);
 }
 
 const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
@@ -59,7 +54,7 @@ const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
 /** The session that a later request with this cookie has. */
 function openSession(setCookie: string, origin = LOCAL) {
   const request = new Request(origin, { headers: { cookie: toCookieHeader(setCookie) } });
-  return findSession(database.db, readSessionCookie(request, auth.trustedOrigins) ?? "", "cookie");
+  return runEffect(findSession(readSessionCookie(request, auth.trustedOrigins) ?? "", "cookie"));
 }
 
 const passDays = (days: number) => vi.setSystemTime(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -100,7 +95,7 @@ describe("the phone app", () => {
 
     expect(response.headers.get("set-cookie")).toBeNull();
     const token = response.data?.token ?? "";
-    expect(await findSession(database.db, token, "bearer")).toMatchObject({
+    expect(await runEffect(findSession(token, "bearer"))).toMatchObject({
       kind: "app",
       device: "iPhone",
     });
@@ -196,7 +191,7 @@ describe("sessions", () => {
       await exchange({ link: await createLink() }),
     ];
     const link = await createLink();
-    await deleteAllSessions(database.db);
+    await runEffect(deleteAllSessions);
 
     expect(await Promise.all(cookies.map((cookie) => openSession(cookie)))).toStrictEqual([
       null,

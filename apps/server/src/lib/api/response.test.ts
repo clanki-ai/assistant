@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
@@ -10,7 +11,7 @@ import { updateEntitySchema } from "@clanki/contracts/ontology/types";
 
 let session: Session | null;
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => Promise.resolve(session),
+  getSessionFromRequest: () => Effect.succeed(session),
 }));
 beforeEach(() => {
   session = testSession;

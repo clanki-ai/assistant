@@ -68,7 +68,7 @@ export async function listen({ loadApp, createSite }: Options): Promise<void> {
       process.exit(0);
     }, STOP_LIMITS.everything);
     // They ask the desktop app, which can be gone while the open requests finish.
-    (await loadApp()).stopTailscaleRetries();
+    await (await loadApp()).stopTailscaleRetries();
 
     // The port stays taken until the process has ended. Whoever had it could get the local secret.
     await drain();

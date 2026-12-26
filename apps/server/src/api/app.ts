@@ -1,14 +1,15 @@
 import { apiError, handleApiError } from "#/lib/api/response.ts";
 import { isApiPath, isProtectedApiPath } from "#/lib/auth-policy.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
+import type { Session } from "#/lib/auth/sessions.ts";
+import { runEffect } from "#/lib/services.ts";
 
 import { findRoute, type ApiRoute } from "./route.ts";
 
 async function refuseWithoutSession(request: Request): Promise<Response | null> {
   try {
-    return (await getSessionFromRequest(request))
-      ? null
-      : apiError("unauthorized", "Sign in required", 401);
+    const session: Session | null = await runEffect(getSessionFromRequest(request));
+    return session ? null : apiError("unauthorized", "Sign in required", 401);
   } catch (error) {
     return handleApiError(error);
   }

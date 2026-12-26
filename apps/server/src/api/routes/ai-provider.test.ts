@@ -1,7 +1,9 @@
 import type { AiProvider, ProviderName } from "@clanki/providers";
 import { createScriptedProvider } from "@clanki/providers/testing";
+import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { openTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
@@ -17,7 +19,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => ({
   createProvider: (name: ProviderName) => providers(name),
 }));
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => Promise.resolve(testSession),
+  getSessionFromRequest: () => Effect.succeed(testSession),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
@@ -26,7 +28,8 @@ beforeEach(async () => {
   database = await openTestDatabase();
   providers.mockReturnValue(createScriptedProvider({}));
 });
-afterEach(() => {
+afterEach(async () => {
+  await stopServices();
   database.dispose();
 });
 

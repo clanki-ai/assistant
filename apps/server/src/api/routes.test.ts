@@ -1,6 +1,8 @@
+import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as contracts from "@clanki/contracts/api/endpoints";
+import { AppError } from "@clanki/contracts/errors";
 import { isProtectedApiPath } from "#/lib/auth-policy.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { answer } from "#/server.ts";
@@ -10,8 +12,35 @@ import { routes } from "./routes.ts";
 
 let session: Session | null;
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => Promise.resolve(session),
+  getSessionFromRequest: () => Effect.succeed(session),
 }));
+/** The answer in place of the work of a route, after its real checks. */
+const WORK_BEGINS = 418;
+class WorkBegins extends AppError {
+  readonly _tag = "WorkBegins";
+
+  constructor() {
+    super("The checks let this through", "work_begins", WORK_BEGINS);
+  }
+}
+const beginWork = () => Effect.fail(new WorkBegins());
+const beginWorkWithPromises = () => Promise.reject(new WorkBegins());
+vi.mock(import("#/lib/api/effect.ts"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    runAuthenticatedApiEffect: (request) => original.runAuthenticatedApiEffect(request, beginWork),
+    runDesktopApiEffect: (request) => original.runDesktopApiEffect(request, beginWork),
+  };
+});
+vi.mock(import("#/lib/api/authenticated.ts"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    runAuthenticatedApiHandler: (request) =>
+      original.runAuthenticatedApiHandler(request, beginWorkWithPromises),
+  };
+});
 // No database is open, so a handler that does anything before its checks fails in another way.
 vi.mock(import("#/lib/runtime.ts"), () => ({
   startRuntime: () => Promise.resolve(),
@@ -148,15 +177,23 @@ it("names the methods of a route when it does not have the one asked for", async
   expect(await response.json()).toMatchObject({ error: { code: "method_not_allowed" } });
 });
 
-it.each(
-  [
-    { method: "PUT", path: "/api/phone-address" },
-    { method: "POST", path: "/api/pairing-links" },
-    { method: "DELETE", path: "/api/pairing-links/$id" },
-    { method: "GET", path: "/api/tailscale" },
-    { method: "PUT", path: "/api/tailscale" },
-  ].flatMap((route) => (["browser", "app"] as const).map((kind) => ({ ...route, kind }))),
-)("$method $path refuses the session of a $kind", async ({ method, path, kind }) => {
+// Asks every route, so that this list cannot miss one that only the desktop app may use.
+it.each(["browser", "app"] as const)("refuses the session of a %s only here", async (kind) => {
   session = { ...testSession, kind };
-  expect((await send(method, fill(path))).status).toBe(403);
+  const answers = await Promise.all(
+    everyMethod
+      .filter(({ route }) => isProtected(route))
+      .map(async ({ route, method }) => ({
+        name: `${method} ${route.path}`,
+        status: (await send(method, fill(route.path))).status,
+      })),
+  );
+  const refused = answers.filter(({ status }) => status !== WORK_BEGINS);
+  expect(refused.toSorted((a, b) => a.name.localeCompare(b.name))).toStrictEqual([
+    { name: "DELETE /api/pairing-links/$id", status: 403 },
+    { name: "GET /api/tailscale", status: 403 },
+    { name: "POST /api/pairing-links", status: 403 },
+    { name: "PUT /api/phone-address", status: 403 },
+    { name: "PUT /api/tailscale", status: 403 },
+  ]);
 });

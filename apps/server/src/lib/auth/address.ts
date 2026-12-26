@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import * as Effect from "effect/Effect";
 import { renderUnicodeCompact } from "uqr";
 
 import { getConfig, type AppConfig } from "#/config/index.ts";
 import { phoneAddressSchema } from "@clanki/contracts/api/devices";
 import { parseOrNull } from "@clanki/contracts/parse";
-import { getDb } from "@clanki/db";
 
 import { createOneTimeLink, LINK_LIFETIME_MINUTES } from "./links.ts";
 
@@ -27,13 +27,12 @@ export function readServerAddress(dataDir: string): string | null {
  * Tells how to open the app in a browser. Without a terminal the output probably goes to a file, so
  * it has no link. It is not sent to `console`, of which Sentry keeps the last messages.
  */
-export async function printWayIn(): Promise<void> {
-  process.stdout.write(
-    process.stdout.isTTY
-      ? describeLink((await createOneTimeLink(getDb(), getConfig().auth.baseUrl)).href)
-      : "To open it in a browser, get a link with `pnpm clanki link`.\n",
-  );
-}
+export const showWayIn = Effect.gen(function* () {
+  const text = process.stdout.isTTY
+    ? describeLink((yield* createOneTimeLink(getConfig().auth.baseUrl)).href)
+    : "To open it in a browser, get a link with `pnpm clanki link`.\n";
+  process.stdout.write(text);
+});
 
 export function describeLink(link: string): string {
   // Only an address that a phone can open.

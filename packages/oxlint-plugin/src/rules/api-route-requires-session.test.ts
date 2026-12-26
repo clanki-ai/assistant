@@ -1,8 +1,12 @@
 import { ruleTester } from "../testing/rule-tester.ts";
 import { apiRouteRequiresSession } from "./api-route-requires-session.ts";
 
-const route = (handler: string) =>
-  `export const filmsRoute = defineRoute(filmsApi, { GET: ${handler} });`;
+const importChecks = `
+  import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
+  import { runAuthenticatedApiEffect, runDesktopApiEffect } from "#/lib/api/effect.ts";
+`;
+const route = (handler: string, imports = importChecks) =>
+  `${imports} export const filmsRoute = defineRoute(filmsApi, { GET: ${handler} });`;
 
 const checked = "({ request }) => runAuthenticatedApiHandler(request, async () => apiSuccess([]))";
 const list = "apps/server/src/api/routes.ts";
@@ -11,27 +15,37 @@ const importFilms = `import { filmsRoute } from "./routes/films.ts";`;
 ruleTester.run("api-route-requires-session", apiRouteRequiresSession, {
   valid: [
     route(checked),
-    route(
-      "({ request }) => runApiHandler(async () => { const userId = await requireUserId(request); return apiSuccess(userId); })",
-    ),
-    route(
-      "({ request }) => runApiHandler(async () => { const { id } = await requireSession(request); return apiSuccess(id); })",
-    ),
-    route("({ request }) => runDesktopApiHandler(request, async () => apiSuccess([]))"),
+    route("({ request }) => runDesktopApiEffect(request, () => listFilms())"),
     route("({ request }) => runAuthenticatedApiEffect(request, () => listFilms())"),
-    route(
-      "() => runApiHandler(() => runEffect(Effect.gen(function* () { yield* attempt(() => requireUserId(request)); })))",
-    ),
+    route("async ({ request }) => runAuthenticatedApiEffect(request, (userId) => find(userId))"),
     { filename: list, code: `${importFilms} export const routes = [filmsRoute];` },
   ],
   invalid: [
     ...[
-      "apiSuccess([])",
-      "runEffect(Effect.gen(function* () { attempt(() => requireUserId(request)); }))",
-      "runEffect(Effect.gen(function* () { yield attempt(() => requireUserId(request)); }))",
-      "runEffect(Effect.gen(function* () { Effect.promise(() => requireUserId(request)); }))",
-    ].map((answer) => ({
-      code: route(`({ request }) => runApiHandler(async () => ${answer})`),
+      "({ request }) => runApiHandler(async () => apiSuccess([]))",
+      "({ request }) => runApiEffect(listFilms())",
+      // Each of these can do its work without the outcome of the check.
+      "({ request }) => runApiEffect(Effect.gen(function* () { requireSession(request); return apiSuccess([]); }))",
+      "({ request }) => runApiEffect(Effect.gen(function* () { yield* Effect.exit(requireSession(request)); return apiSuccess([]); }))",
+      "({ request }) => runApiHandler(async () => { void runEffect(requireSession(request)); return apiSuccess([]); })",
+      "({ request }) => { void runAuthenticatedApiEffect(request, () => listFilms()); return apiSuccess([]); }",
+      "({ request }) => { deleteFilms(); return runAuthenticatedApiEffect(request, () => listFilms()); }",
+      "({ request }) => runAuthenticatedApiEffect(request, () => listFilms()) && apiSuccess([])",
+      "({ request }) => runAuthenticatedApiEffect(withSessionOf(owner), () => listFilms())",
+      // Each of these begins its work before the check.
+      "({ request }) => runDesktopApiEffect(request, after(runEffect(deleteFilms())))",
+      "({ request }) => runDesktopApiEffect(request, () => listFilms(), runEffect(deleteFilms()))",
+      "({ request, films = runEffect(deleteFilms()) }) => runDesktopApiEffect(request, () => films)",
+    ].map((handler) => ({
+      code: route(handler),
+      errors: [{ message: /^Check the session in this handler/ }],
+    })),
+    ...[
+      `import { runAuthenticatedApiEffect as runDesktopApiEffect } from "#/lib/api/effect.ts";`,
+      `import { runDesktopApiEffect } from "./films-helpers.ts";`,
+      `const runDesktopApiEffect = (request, work) => runApiEffect(work());`,
+    ].map((imports) => ({
+      code: route("({ request }) => runDesktopApiEffect(request, () => listFilms())", imports),
       errors: [{ message: /^Check the session in this handler/ }],
     })),
     ...[

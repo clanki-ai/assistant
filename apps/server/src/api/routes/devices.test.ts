@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import * as Schema from "effect/Schema";
 
 import { exchangeForSession } from "#/lib/auth/exchange.ts";
-import { createFailureLimiter } from "#/lib/auth/limiter.ts";
 import {
   getPhoneAddress,
   getTrustedOrigins,
@@ -11,6 +10,7 @@ import {
 } from "#/lib/auth/phone-address.ts";
 import { createSession, findSession } from "#/lib/auth/sessions.ts";
 import { rejectUntrustedRequest } from "#/lib/request-guard.ts";
+import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { deviceSchema, pairingLinkSchema } from "@clanki/contracts/api/devices";
 import { apiSuccessSchema } from "@clanki/contracts/api/schemas";
@@ -29,7 +29,7 @@ let database: Awaited<ReturnType<typeof openTestDatabase>>;
 /** Of whoever makes the next call. */
 let token = "";
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => findSession(database.db, token, "cookie"),
+  getSessionFromRequest: () => findSession(token, "cookie"),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
@@ -44,12 +44,15 @@ async function open(credential: { secret: string } | { link: string }): Promise<
     },
     body: JSON.stringify(credential),
   });
-  const response = await exchangeForSession(request, {
-    db: database.db,
-    auth: { baseUrl: "http://127.0.0.1:3000", trustedOrigins: getTrustedOrigins() },
-    getLocalSecret: () => SECRET,
-    limiter: createFailureLimiter(),
-  });
+  const response = await runEffect(
+    exchangeForSession(request, {
+      auth: {
+        baseUrl: "http://127.0.0.1:3000",
+        trustedOrigins: await runEffect(getTrustedOrigins),
+      },
+      getLocalSecret: () => SECRET,
+    }),
+  );
   return /[=]([^;]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1] ?? "";
 }
 
@@ -67,10 +70,11 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   database = await openTestDatabase();
   await createTestUser(database.db);
-  await savePhoneAddress(database.db, PHONE);
+  await runEffect(savePhoneAddress(PHONE));
   token = await open({ secret: SECRET });
 });
-afterEach(() => {
+afterEach(async () => {
+  await stopServices();
   vi.useRealTimers();
   database.dispose();
 });
@@ -87,7 +91,7 @@ it("only the desktop app connects phones and changes their address", async () =>
     await saveAddress(null),
   ];
   expect(refused.map(({ status }) => status)).toStrictEqual([403, 403, 403, 403]);
-  expect(getPhoneAddress()).toBe(PHONE);
+  expect(await runEffect(getPhoneAddress)).toBe(PHONE);
   expect((await callApi(addressRoute, "GET")).status).toBe(200);
 
   token = "";
@@ -99,7 +103,7 @@ describe("a pairing link", () => {
   it("has the address for phones, never that of the request", async () => {
     expect(new URL((await createLink()).href).origin).toBe(PHONE);
 
-    await savePhoneAddress(database.db, null);
+    await runEffect(savePhoneAddress(null));
     expect((await callApi(linksRoute, "POST")).status).toBe(409);
   });
 
@@ -118,7 +122,7 @@ describe("a pairing link", () => {
 });
 
 it("lists the devices, and removes phones but not the desktop app", async () => {
-  const app = await createSession(database.db, "app", "iPhone");
+  const app = await runEffect(createSession("app", "iPhone"));
   const phone = await pair();
   const devices = await listDevices();
   expect(devices.map(({ kind, device, isCurrent }) => ({ kind, device, isCurrent }))).toStrictEqual(
@@ -138,8 +142,8 @@ it("lists the devices, and removes phones but not the desktop app", async () => 
   expect(await remove("desktop")).toBe(404);
   expect(await remove("browser")).toBe(200);
   expect(await remove("app")).toBe(200);
-  expect(await findSession(database.db, phone, "cookie")).toBeNull();
-  expect(await findSession(database.db, app, "bearer")).toBeNull();
+  expect(await runEffect(findSession(phone, "cookie"))).toBeNull();
+  expect(await runEffect(findSession(app, "bearer"))).toBeNull();
   expect(await listDevices()).toHaveLength(1);
 });
 
@@ -150,7 +154,7 @@ describe("the address for phones", () => {
     ["https://mac.example.ts.net:8443", `${PHONE}:8443`],
   ])("%j is saved as %s", async (text, address) => {
     expect((await saveAddress(text)).status).toBe(200);
-    expect(getPhoneAddress()).toBe(address);
+    expect(await runEffect(getPhoneAddress)).toBe(address);
   });
 
   it.each([
@@ -165,21 +169,21 @@ describe("the address for phones", () => {
     "",
   ])("cannot be %j", async (text) => {
     expect((await saveAddress(text)).status).toBe(400);
-    expect(getPhoneAddress()).toBe(PHONE);
+    expect(await runEffect(getPhoneAddress)).toBe(PHONE);
   });
 
   it("is trusted at once, until it is removed, and after a restart", async () => {
-    const isRefused = () => {
+    const isRefused = async () => {
       const headers = { origin: PHONE };
       const request = new Request(`${PHONE}/api/session`, { method: "POST", headers });
-      return rejectUntrustedRequest(request, getTrustedOrigins()) !== null;
+      return rejectUntrustedRequest(request, await runEffect(getTrustedOrigins)) !== null;
     };
-    expect(isRefused()).toBe(false);
+    expect(await isRefused()).toBe(false);
     await saveAddress(null);
-    expect(isRefused()).toBe(true);
+    expect(await isRefused()).toBe(true);
 
     await saveAddress(PHONE);
-    await loadPhoneAddress(database.db);
-    expect(isRefused()).toBe(false);
+    await runEffect(loadPhoneAddress);
+    expect(await isRefused()).toBe(false);
   });
 });
