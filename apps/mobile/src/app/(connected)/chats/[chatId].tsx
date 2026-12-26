@@ -12,6 +12,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { hasErrorCode } from "#/lib/api/client.ts";
+import { useApprovals } from "#/lib/use-approvals.ts";
 import { useChat } from "#/lib/use-chat.ts";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import { findRunningMessage } from "@clanki/contracts/chats/turn-events";
@@ -36,6 +37,8 @@ export default function ChatScreen() {
     router.setParams({ chatId: id });
   });
 
+  const approvals = useApprovals(chatId, chat, load);
+
   const isRunning = chat !== null && findRunningMessage(chat) !== undefined;
   const bottomSpace = Math.max(insets.bottom, 12);
   return (
@@ -52,7 +55,9 @@ export default function ChatScreen() {
           inverted
           data={chat.messages.toReversed()}
           keyExtractor={({ id }) => String(id)}
-          renderItem={({ item }) => <ChatMessage chatId={chatId ?? ""} message={item} />}
+          renderItem={({ item }) => (
+            <ChatMessage chatId={chatId ?? ""} message={item} approvals={approvals} />
+          )}
           // Keeps the place of a user who reads back. Measures from the message before the answer,
           // because the answer grows. At the end of the chat, the list stays there by itself.
           maintainVisibleContentPosition={isAtEnd ? undefined : { minIndexForVisible: 1 }}

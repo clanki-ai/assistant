@@ -8,6 +8,7 @@ import {
   chatMessagesApi,
   chatsApi,
   chatStopApi,
+  toolCallApi,
 } from "@clanki/contracts/api/endpoints";
 import { chatStreamEventSchema } from "@clanki/contracts/chats/types";
 
@@ -35,6 +36,14 @@ export const stopChat = (session: Session, chatId: string) =>
   apiRequest({ ...session, timeoutMs: STOP_TIMEOUT_MS }, chatStopApi, "POST", {
     params: { chatId },
   });
+
+/** What runs is the call that the server recorded, so this sends no input. */
+export const decideToolCall = (
+  session: Session,
+  chatId: string,
+  callId: string,
+  approved: boolean,
+) => apiRequest(session, toolCallApi, "POST", { params: { chatId, callId }, body: { approved } });
 
 /** What an image needs to load. The session goes only to the server that it is of. */
 export const chatImageSource = ({ origin, token }: Session, chatId: string, imageId: string) => ({
