@@ -2,10 +2,18 @@
 import { existsSync } from "node:fs";
 import type { Server } from "node:http";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 import { loadCheckoutHome } from "@clanki/home";
 import { fetchNodeHandler } from "srvx/node";
-import { createServer, isRunnableDevEnvironment, normalizePath, type ViteDevServer } from "vite";
+import {
+  createServer,
+  isRunnableDevEnvironment,
+  normalizePath,
+  type Connect,
+  type Rollup,
+  type ViteDevServer,
+} from "vite";
 
 import { getConfig } from "../src/config/index.ts";
 import type { Site } from "../src/lib/site.ts";
@@ -29,6 +37,20 @@ process.env.NODE_ENV = "development";
 
 let vite: ViteDevServer;
 
+/** Vite only logs an error when it runs inside another server, which leaves an empty 200. */
+const answerWithError: Connect.ErrorHandleFunction = (
+  error: Rollup.RollupError,
+  _request,
+  response,
+  next,
+) => {
+  if (!response.headersSent) {
+    response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+  }
+  response.end(stripVTControlCharacters(`${error.message}\n${error.frame ?? ""}`));
+  next(error);
+};
+
 async function createSite(server: Server): Promise<Site> {
   const dataDir = normalizePath(getConfig().dataDir);
   vite = await createServer({
@@ -45,6 +67,8 @@ async function createSite(server: Server): Promise<Site> {
       fs: { deny: [`${dataDir.replaceAll(/[\\$^*+?.()[\]{}|!@]/g, String.raw`\$&`)}/**`] },
     },
   });
+  // Before the last one, with which Vite logs the error and shows it in the browser.
+  vite.middlewares.stack.splice(-1, 0, { route: "", handle: answerWithError });
   return {
     answer: (request) => fetchNodeHandler(vite.middlewares, request),
     inlineScripts: null,

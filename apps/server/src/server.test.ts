@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import {
   request as httpRequest,
   type IncomingHttpHeaders,
@@ -282,6 +282,15 @@ describe("server", () => {
 
     it("compiles the browser code", async () => {
       expect(await send("GET", "/src/routes/__root.tsx")).toMatchObject({ status: 200 });
+    });
+
+    it("answers with the error for browser code that does not compile", async () => {
+      const file = join(directory, "broken.ts");
+      writeFileSync(file, "const = 1;");
+
+      const { status, body } = await send("GET", `/${encodePath(relative(project, file))}`);
+      expect(status).toBe(500);
+      expect(body).toContain("const = 1;");
     });
 
     it("lets no page of another local server read the source", async () => {
