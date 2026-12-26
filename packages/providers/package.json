@@ -16,9 +16,11 @@
     "@clanki/home": "workspace:*",
     "@cursor/sdk": "1.7.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "effect": "catalog:",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@types/node": "^26.0.1",
     "vite-plus": "catalog:"
   }

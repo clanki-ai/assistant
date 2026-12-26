@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import { assert, afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -18,7 +20,7 @@ import { type ApiAnswer, startFakeApi } from "./testing/fake-api.ts";
 const PIXEL =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-const claude = await findProgram().catch(() => undefined);
+const claude = await Effect.runPromise(findProgram).catch(() => undefined);
 
 it.runIf(process.env.CI)("has Claude Code installed in CI, for the tests below", () => {
   expect(claude).toBeDefined();
@@ -95,20 +97,20 @@ describe.skipIf(!claude)("Claude", () => {
     const projects = join(directory, "config", "projects");
     api.script({ type: "text", text: "Hi." });
     const session = openSession();
-    await collect(session.send({ text: "Hello" }));
+    await collect(session, { text: "Hello" });
     const findTranscripts = async () =>
       (await readdir(projects, { recursive: true })).filter((path) => path.includes(session.id));
     const moved = createProvider(join(directory, "moved"));
 
     await chmod(projects, 0o000);
     try {
-      await expect(moved.deleteSession(session.id)).rejects.toThrow("EACCES");
+      await expect(Effect.runPromise(moved.deleteSession(session.id))).rejects.toThrow("EACCES");
     } finally {
       await chmod(projects, 0o700);
     }
     expect(await findTranscripts()).not.toStrictEqual([]);
 
-    await moved.deleteSession(session.id);
+    await Effect.runPromise(moved.deleteSession(session.id));
     expect(await findTranscripts()).toStrictEqual([]);
   });
 
@@ -149,7 +151,7 @@ describe.skipIf(!claude)("Claude", () => {
         },
       ],
     });
-    const events = await collect(session.send({ text: "/planted Look at @secret.txt" }));
+    const events = await collect(session, { text: "/planted Look at @secret.txt" });
 
     expect(events.at(-1)).toStrictEqual({ type: "done", stopped: false });
     const [request] = api.requests();
@@ -167,15 +169,13 @@ describe.skipIf(!claude)("Claude", () => {
   it("sends the earlier messages and images along", async () => {
     api.script({ type: "text", text: "A cat." });
     const session = openSession();
-    await collect(
-      session.send({
-        text: "What is this?",
-        images: [{ data: PIXEL, mimeType: "image/png" }],
-      }),
-    );
+    await collect(session, {
+      text: "What is this?",
+      images: [{ data: PIXEL, mimeType: "image/png" }],
+    });
 
     api.script({ type: "text", text: "Yes." });
-    await collect(openSession({ id: session.id, mustExist: true }).send({ text: "Are you sure?" }));
+    await collect(openSession({ id: session.id, mustExist: true }), { text: "Are you sure?" });
 
     const messages = JSON.stringify(api.requests()[0]?.messages);
     expect(messages).toMatch(/image\/png.*What is this\?.*A cat\..*Are you sure\?/);
@@ -184,24 +184,25 @@ describe.skipIf(!claude)("Claude", () => {
   it("ends the process when the turn stops", async () => {
     api.script({ type: "hang" });
     const session = openSession();
-    for await (const event of session.send({ text: "Tell a story" })) {
-      if (event.type === "text") {
-        break;
-      }
-    }
+    // Closes the scope of the turn without `stop`.
+    await Effect.runPromise(
+      session
+        .send({ text: "Tell a story" })
+        .pipe(
+          Effect.flatMap(Stream.runForEachWhile(({ type }) => Effect.succeed(type !== "text"))),
+          Effect.scoped,
+        ),
+    );
 
     const processes = (await readFile(join(directory, "processes"), "utf8")).trim().split("\n");
-    await vi.waitFor(
-      () => expect(() => process.kill(Number(processes.at(-1)), 0)).toThrow("ESRCH"),
-      { timeout: 5000 },
-    );
+    expect(() => process.kill(Number(processes.at(-1)), 0)).toThrow("ESRCH");
   });
 
   it("asks for a sign-in when Anthropic refuses the current one", async () => {
     api.script();
     api.refuseSignIn();
 
-    const events = await collect(openSession().send({ text: "Hi" }));
+    const events = await collect(openSession(), { text: "Hi" });
 
     expect(events).toMatchObject([{ type: "error", error: { code: "sign-in-required" } }]);
   });
@@ -233,6 +234,8 @@ describe.skipIf(!claude)("Claude", () => {
   it("reports a machine that is not signed in", async () => {
     const provider = createClaudeProvider({ dataDirectory: directory, program });
 
-    await expect(provider.status()).resolves.toMatchObject({ state: "signed-out" });
+    await expect(Effect.runPromise(provider.status)).resolves.toMatchObject({
+      state: "signed-out",
+    });
   });
 });

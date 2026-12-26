@@ -1,160 +1,167 @@
-import { ReadableStream } from "node:stream/web";
+import type * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 
-import { AiError, toAiError } from "./errors.ts";
+import {
+  type AiError,
+  CallNotWaiting,
+  type ContainmentBroken,
+  type ProviderUnavailable,
+  SessionBusy,
+  toAiError,
+} from "./errors.ts";
+import { runUntil } from "./run-until.ts";
 import { ToolGate } from "./tool-gate.ts";
 import type { AgentSession, SessionEvent, SessionOptions, UserMessage } from "./types.ts";
+
+/** Ends the work with this error, whatever the vendor's program does next. */
+export type Block = (error: ContainmentBroken | ProviderUnavailable) => void;
 
 /** What a vendor's adapter gets to run one turn. */
 export type Turn = {
   message: UserMessage;
-  /** Fail with `session-lost` when the vendor does not have the conversation. */
+  /** Fail with `SessionLost` when the vendor does not have the conversation. */
   mustExist: boolean;
   gate: ToolGate;
-  /** Aborts when the user stops the turn, and when the agent breaks the rules. */
+  /** Aborts when the turn ends for any reason, just before the adapter is interrupted. */
   signal: AbortSignal;
   onText: (delta: string) => void;
   onReasoning: (delta: string) => void;
-  /** Ends the turn with this error, whatever the vendor's program does next. */
-  block: (error: AiError) => void;
+  block: Block;
 };
 
-/** Settles once the vendor's run and process are over. */
-export type RunTurn = (turn: Turn) => Promise<void>;
+/** Interruption ends the vendor's run and process, and waits for that, but not forever. */
+export type RunTurn = (turn: Turn) => Effect.Effect<void, AiError>;
 
-type RunningTurn = { gate: ToolGate; controller: AbortController; ended: Promise<void> };
+type RunningTurn = { gate: ToolGate; stop: Effect.Effect<undefined> };
 
 /** Everything about a session that does not depend on the vendor. */
-export class Session implements AgentSession {
-  readonly id: string;
-  private readonly vendor: string;
-  private readonly options: Pick<SessionOptions, "tools" | "toolCalls">;
-  private readonly runTurn: RunTurn;
-  private readonly exists: () => Promise<boolean>;
-  private saved: boolean;
-  private turn: RunningTurn | undefined;
+export function createSession({
+  id,
+  vendor,
+  options,
+  exists,
+  runTurn,
+}: {
+  id: string;
+  vendor: string;
+  options: Pick<SessionOptions, "tools" | "toolCalls" | "mustExist">;
+  /** Whether the vendor has the conversation. */
+  exists: Effect.Effect<boolean, AiError>;
+  runTurn: RunTurn;
+}): AgentSession {
+  let isSaved = options.mustExist ?? false;
+  let running: RunningTurn | undefined;
 
-  constructor(options: {
-    id: string;
-    vendor: string;
-    options: Pick<SessionOptions, "tools" | "toolCalls" | "mustExist">;
-    /** Whether the vendor has the conversation. */
-    exists: () => Promise<boolean>;
-    runTurn: RunTurn;
-  }) {
-    this.id = options.id;
-    this.vendor = options.vendor;
-    this.options = options.options;
-    this.runTurn = options.runTurn;
-    this.exists = options.exists;
-    this.saved = options.options.mustExist ?? false;
-  }
-
-  get isSaved() {
-    return this.saved;
-  }
-
-  send(message: UserMessage): AsyncIterable<SessionEvent> {
-    if (this.turn) {
-      throw new AiError("busy", "The assistant is still working on the previous message.");
-    }
-
-    return new ReadableStream<SessionEvent>({
-      start: (stream) => {
-        this.start(message, stream);
-      },
-      cancel: () => this.stop(),
-    });
-  }
-
-  async decide(callId: string, approved: boolean): Promise<void> {
-    if (!this.turn) {
-      throw new AiError("approval-refused", "This call is not waiting for approval.");
-    }
-    await this.turn.gate.decide(callId, approved);
-  }
-
-  async stop(): Promise<void> {
-    const { turn } = this;
-    turn?.controller.abort();
-    await turn?.ended;
-  }
-
-  private start(
-    message: UserMessage,
-    stream: { enqueue: (event: SessionEvent) => void; close: () => void },
-  ) {
+  const start = Effect.fnUntraced(function* (message: UserMessage) {
+    const events = yield* Queue.unbounded<SessionEvent, AiError | Cause.Done>();
+    const over = yield* Deferred.make<undefined>();
+    /** Why the turn ended before the vendor was done: with an error, or because of `stop`. */
+    const ended = yield* Deferred.make<{ stopped: boolean }, AiError>();
     const controller = new AbortController();
     const { signal } = controller;
-    const block = (error: AiError) => controller.abort(error);
+
+    /** Only the first reason counts. */
+    const end = (reason: Exit.Exit<{ stopped: boolean }, AiError>) => {
+      Deferred.doneUnsafe(ended, reason);
+      controller.abort();
+    };
+    const block = (error: AiError) => end(Exit.fail(error));
     const emit = (event: SessionEvent) => {
-      try {
-        stream.enqueue(event);
-      } catch {
-        // The reader left.
-      }
+      Queue.offerUnsafe(events, event);
     };
     const gate = new ToolGate({
-      vendor: this.vendor,
-      sessionId: this.id,
-      tools: this.options.tools,
-      store: this.options.toolCalls,
+      vendor,
+      sessionId: id,
+      tools: options.tools,
+      store: options.toolCalls,
       emit,
       signal,
       block,
     });
+    const stop = Effect.suspend(() => {
+      end(Exit.succeed({ stopped: true }));
+      return Deferred.await(over);
+    });
 
-    const run = async (): Promise<SessionEvent> => {
-      try {
-        await this.runTurn({
+    const work = Effect.gen(function* () {
+      // At the same time as the vendor's program ends, which may wait for an answer of the gate.
+      const closing = yield* Deferred.await(ended).pipe(
+        Effect.exit,
+        Effect.andThen(Effect.promise(() => gate.close())),
+        Effect.catchDefect((error) => Effect.fail(toAiError(error))),
+        Effect.forkChild({ uninterruptible: true }),
+      );
+      const outcome = yield* Effect.suspend(() =>
+        runTurn({
           message,
-          mustExist: this.saved,
+          mustExist: isSaved,
           gate,
           signal,
           block,
           onText: (delta) => emit({ type: "text", delta }),
           onReasoning: (delta) => emit({ type: "reasoning", delta }),
-        });
-        signal.throwIfAborted();
-        return { type: "done", stopped: false };
-      } catch (error) {
-        // A violation counts for more than the error that ending the run led to.
-        if (!signal.aborted) {
-          return { type: "error", error: toAiError(error) };
-        }
-        return signal.reason instanceof AiError
-          ? { type: "error", error: signal.reason }
-          : { type: "done", stopped: true };
-      }
-    };
-
-    // The vendor's program may wait for an answer that will not come any more.
-    const closed = new Promise<void>((resolve, reject) => {
-      signal.addEventListener("abort", () => void gate.close().then(resolve, reject), {
-        once: true,
-      });
-    });
-    // Handled in finish(), which may still be waiting for the run at that time.
-    closed.catch(() => {});
-    const finish = async () => {
-      let last = await run();
+        }),
+      ).pipe(Effect.as({ stopped: false }), (run) => runUntil(ended, run), Effect.exit);
       // Also after a normal end: from here on, the gate runs nothing for this turn.
-      controller.abort();
-      try {
-        await closed;
-      } catch (error) {
-        last = { type: "error", error: toAiError(error) };
-      }
+      end(outcome);
+      const closed = yield* Fiber.await(closing);
       // Also after a turn that was stopped, which can be saved as well.
-      this.saved ||= await this.exists().catch(() => false);
-      this.turn = undefined;
-      emit(last);
-      try {
-        stream.close();
-      } catch {
-        // The reader left.
+      if (!isSaved) {
+        const found = yield* Effect.exit(exists);
+        isSaved = Exit.isSuccess(found) && found.value;
       }
-    };
-    this.turn = { gate, controller, ended: Promise.resolve() };
-    this.turn.ended = finish();
-  }
+      running = undefined;
+
+      // A call whose outcome could not be saved counts for more.
+      const result = yield* Effect.exit(Effect.andThen(closed, outcome));
+      if (Exit.isFailure(result)) {
+        Queue.failCauseUnsafe(events, result.cause);
+      } else {
+        emit({ type: "done", stopped: result.value.stopped });
+        Queue.endUnsafe(events);
+      }
+    }).pipe(
+      // Whatever goes wrong above, the reader and the next message must not wait forever.
+      Effect.onError((cause) =>
+        Effect.sync(() => {
+          running = undefined;
+          Queue.failCauseUnsafe(events, cause);
+        }),
+      ),
+      Effect.ensuring(Deferred.succeed(over, undefined)),
+    );
+
+    if (running) {
+      return yield* Effect.fail(new SessionBusy());
+    }
+    running = { gate, stop };
+    // Ends by itself, and `stop` waits for that.
+    yield* Effect.forkDetach(work, { uninterruptible: true });
+    return { events: Stream.fromQueue(events), stop };
+  });
+
+  return {
+    id,
+    get isSaved() {
+      return isSaved;
+    },
+    send: (message) =>
+      Effect.acquireRelease(start(message), ({ stop }) => stop).pipe(
+        Effect.map(({ events }) => events),
+      ),
+    decide: Effect.fnUntraced(function* (callId, approved) {
+      const { gate } = running ?? (yield* Effect.fail(new CallNotWaiting()));
+      yield* Effect.promise(() => gate.decide(callId, approved)).pipe(
+        Effect.catchDefect((error) =>
+          error instanceof CallNotWaiting ? Effect.fail(error) : Effect.die(error),
+        ),
+      );
+    }),
+    stop: Effect.suspend(() => Effect.asVoid(running?.stop ?? Effect.void)),
+  };
 }

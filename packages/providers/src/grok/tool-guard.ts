@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { type AiError, foreignToolError } from "../errors.ts";
+import { foreignToolError } from "../errors.ts";
+import type { Block } from "../session.ts";
 import type { InteractionUpdate, LocalAgentStore } from "./sdk.ts";
 
 /** The SDK's name for the group of tools that this app passes to it. */
@@ -44,10 +45,11 @@ const toolCallSchema = z.strictObject({
 export class ToolGuard {
   private readonly checkedCalls = new Set<string>();
   private readonly appTools: ReadonlySet<string>;
-  private readonly blockTurn: (error: AiError) => void;
+  private readonly blockTurn: Block;
   private reportedCalls = 0;
+  private hasBlocked = false;
 
-  constructor(appTools: ReadonlySet<string>, blockTurn: (error: AiError) => void) {
+  constructor(appTools: ReadonlySet<string>, blockTurn: Block) {
     this.appTools = appTools;
     this.blockTurn = blockTurn;
   }
@@ -80,7 +82,8 @@ export class ToolGuard {
     };
   }
 
-  checkUpdate(update: InteractionUpdate) {
+  /** False once anything was wrong, also before this update. */
+  checkUpdate(update: InteractionUpdate): boolean {
     switch (update.type) {
       case "tool-requests-listed":
         this.reportedCalls += update.callCount;
@@ -104,6 +107,7 @@ export class ToolGuard {
         break;
       default:
     }
+    return !this.hasBlocked;
   }
 
   /** Call when the run is over and everything is saved. */
@@ -114,6 +118,7 @@ export class ToolGuard {
   }
 
   private block(tool: string) {
+    this.hasBlocked = true;
     this.blockTurn(foreignToolError("Grok", tool));
   }
 

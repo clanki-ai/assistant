@@ -3,10 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import type { AgentSession, AgentTool, AiProvider, SessionEvent } from "../types.ts";
+import type { AiError } from "../errors.ts";
+import type { AgentSession, AgentTool, AiProvider, SessionEvent, UserMessage } from "../types.ts";
 import { MemoryToolCallStore } from "../tool-calls.ts";
 
 /** What the model does next. A turn ends after the last step. */
@@ -31,13 +35,38 @@ export type FakeVendor = {
   isConnected: () => boolean;
 };
 
-export async function collect(events: AsyncIterable<SessionEvent>): Promise<SessionEvent[]> {
-  const collected: SessionEvent[] = [];
-  for await (const event of events) {
-    collected.push(event);
-  }
-  return collected;
+type Reaction = (event: SessionEvent) => Promise<void> | void;
+
+/** Runs a turn, and `react` for every event. An error that ends the turn is the last of the events. */
+export function collect(session: AgentSession, message: UserMessage, react: Reaction = () => {}) {
+  const collected: Array<SessionEvent | { type: "error"; error: AiError }> = [];
+  return Effect.runPromise(
+    session.send(message).pipe(
+      Effect.flatMap(
+        Stream.runForEach((event) => {
+          collected.push(event);
+          return Effect.promise(async () => react(event));
+        }),
+      ),
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          collected.push({ type: "error", error });
+        }),
+      ),
+      Effect.scoped,
+      Effect.as(collected),
+    ),
+  );
 }
+
+/** Runs an effect that waits for time limits, without waiting that long. */
+export const inFastTime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.raceFirst(
+    effect,
+    Effect.forever(
+      Effect.andThen(TestClock.withLive(Effect.sleep("5 millis")), TestClock.adjust("1 second")),
+    ),
+  );
 
 const call = (id: string, name: string, args: Record<string, unknown> = {}): ModelStep => ({
   type: "call",
@@ -89,27 +118,20 @@ export function describeSessions(vendor: FakeVendor): void {
     });
 
     afterEach(async () => {
-      await session.stop();
+      await Effect.runPromise(session.stop);
       await rm(directory, { recursive: true, force: true, maxRetries: 3 });
     });
 
-    /** Runs a turn, and `react` for every event. */
-    async function runTurn(
-      react: (event: SessionEvent) => Promise<void> | void = () => {},
-      message = "Go on",
-    ) {
-      const events: SessionEvent[] = [];
-      for await (const event of session.send({ text: message })) {
-        events.push(event);
-        await react(event);
-      }
-      return events;
-    }
+    const runTurn = (react?: Reaction, message = "Go on") =>
+      collect(session, { text: message }, react);
+    const decideCall = (id: string, approved: boolean) =>
+      Effect.runPromise(session.decide(id, approved));
+    const stop = () => Effect.runPromise(session.stop);
 
     const answerWith = (approved: boolean) => async (event: SessionEvent) => {
       if (event.type === "tool-call" && event.needsApproval) {
         expect(createRow).not.toHaveBeenCalled();
-        await session.decide(event.id, approved);
+        await decideCall(event.id, approved);
       }
     };
 
@@ -166,7 +188,7 @@ export function describeSessions(vendor: FakeVendor): void {
       const refused = { status: "rejected", reason: { code: "approval-refused" } };
       const answers: Array<PromiseSettledResult<void>> = [];
       const decide = async (id: string) => {
-        answers.push(...(await Promise.allSettled([session.decide(id, true)])));
+        answers.push(...(await Promise.allSettled([decideCall(id, true)])));
       };
 
       await runTurn(async (event) => {
@@ -209,7 +231,7 @@ export function describeSessions(vendor: FakeVendor): void {
 
       const events = await runTurn((event) => {
         if (event.type === "text") {
-          void session.stop();
+          void stop();
         }
       });
 
@@ -227,7 +249,7 @@ export function describeSessions(vendor: FakeVendor): void {
 
       const events = await runTurn((event) => {
         if (event.type === "tool-call") {
-          void session.stop();
+          void stop();
         }
       });
 
@@ -235,7 +257,7 @@ export function describeSessions(vendor: FakeVendor): void {
         { type: "tool-finished", id: "call-1", outcome: "cancelled" },
         { type: "done", stopped: true },
       ]);
-      await expect(session.decide("call-1", true)).rejects.toMatchObject({
+      await expect(decideCall("call-1", true)).rejects.toMatchObject({
         code: "approval-refused",
       });
       expect(createRow).not.toHaveBeenCalled();
@@ -252,7 +274,7 @@ export function describeSessions(vendor: FakeVendor): void {
       let finishedAtStop = false;
       const events = await runTurn(async (event) => {
         if (event.type === "tool-running") {
-          await session.stop();
+          await stop();
           finishedAtStop = finished;
         }
       });
@@ -276,9 +298,9 @@ export function describeSessions(vendor: FakeVendor): void {
         vendor.script(text("Still here."));
         expect((await runTurn()).at(-1)).toStrictEqual({ type: "done", stopped: false });
 
-        await provider.deleteSession(session.id);
+        await Effect.runPromise(provider.deleteSession(session.id));
         // Also when there is nothing left to delete.
-        await provider.deleteSession(session.id);
+        await Effect.runPromise(provider.deleteSession(session.id));
         expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
       },
     );
@@ -295,11 +317,11 @@ export function describeSessions(vendor: FakeVendor): void {
       expect(session.isSaved).toBe(false);
       await runTurn((event) => {
         if (event.type === "text") {
-          void session.stop();
+          void stop();
         }
       });
       expect(session.isSaved).toBe(true);
-      await provider.deleteSession(session.id);
+      await Effect.runPromise(provider.deleteSession(session.id));
       vendor.script(text("Hi."));
 
       expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
@@ -308,11 +330,13 @@ export function describeSessions(vendor: FakeVendor): void {
     it("answers in the shape of a schema", async () => {
       vendor.scriptAnswer({ label: "bill" });
 
-      const answer = await provider.generate({
-        systemPrompt: "Label the mail.",
-        prompt: "Your invoice",
-        schema: z.toJSONSchema(z.object({ label: z.string() })),
-      });
+      const answer = await Effect.runPromise(
+        provider.generate({
+          systemPrompt: "Label the mail.",
+          prompt: "Your invoice",
+          schema: z.toJSONSchema(z.object({ label: z.string() })),
+        }),
+      );
 
       expect(answer).toStrictEqual({ label: "bill" });
     });

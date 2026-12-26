@@ -1,5 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
+import * as Effect from "effect/Effect";
+
 import type { LocalAgentStore } from "./sdk.ts";
 
 /**
@@ -43,14 +45,23 @@ export class TurnStore {
     };
   }
 
-  /** Waits for the work that is going on, including what follows from it, and refuses the rest. */
-  async close(): Promise<void> {
-    while (this.pending.size > 0) {
+  /**
+   * Waits for the work that is going on, including what follows from it, and refuses the rest. Does
+   * not wait forever, for an SDK that goes on with a turn that was stopped.
+   */
+  readonly close = Effect.promise(async (signal) => {
+    while (this.pending.size > 0 && !signal.aborted) {
       await Promise.allSettled(this.pending);
       await setImmediate();
     }
-    this.closed = true;
-  }
+  }).pipe(
+    Effect.timeoutOption("2 seconds"),
+    Effect.andThen(
+      Effect.sync(() => {
+        this.closed = true;
+      }),
+    ),
+  );
 
   private track<Input, Result>(
     operation: (input: Input) => Promise<Result>,

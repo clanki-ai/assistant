@@ -4,6 +4,7 @@ import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder as sourceMigrations } from "@clanki/db/migrations";
 import { ensurePrivateDirectory } from "@clanki/db/private-file";
 import { JobRunner } from "@clanki/engine/jobs";
+import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { saveServerAddress } from "#/lib/auth/address.ts";
 import { loadPhoneAddress } from "#/lib/auth/phone-address.ts";
@@ -77,6 +78,7 @@ export async function stopRuntime(): Promise<void> {
   await Promise.all([
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),
     runEffect(stopAllChats),
+    runEffect(stopAiRequests),
     cancelAllSignIns(),
   ]);
   await stopServices();

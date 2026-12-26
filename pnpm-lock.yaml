@@ -697,10 +697,16 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.29.0
         version: 1.29.0(supports-color@8.1.1)(zod@4.4.3)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
       zod:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
       '@types/node':
         specifier: ^26.0.1
         version: 26.0.1

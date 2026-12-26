@@ -1,28 +1,25 @@
-import { once } from "node:events";
-
 import { createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { openTestDatabase } from "@clanki/db/testing";
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { captureError } from "#/lib/sentry/capture.ts";
 
-import { generateStructured } from "./index.ts";
+import { runEffect, stopServices } from "#/lib/services.ts";
+
+import { generateStructured } from "./generate.ts";
 import { chooseAiProvider } from "./settings.ts";
 
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({
     runTurn: () => Promise.resolve(),
-    generate: async ({ prompt, signal }) => {
-      if (signal && prompt === "wait") {
-        await once(signal, "abort");
-      }
-      throw new Error("no answer");
-    },
+    generate: ({ prompt }) =>
+      prompt === "wait" ? new Promise(() => {}) : Promise.reject(new Error("no answer")),
   });
   return { ...(await importOriginal()), createProvider: () => provider };
 });
-vi.mock(import("#/lib/sentry/capture.ts"), () => ({
-  captureUnexpectedError: vi.fn<typeof captureUnexpectedError>(),
+vi.mock(import("#/lib/sentry/capture.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  captureError: vi.fn<typeof captureError>(),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
@@ -32,18 +29,23 @@ beforeEach(async () => {
   database = await openTestDatabase();
   await chooseAiProvider("claude");
 });
-afterEach(() => database.dispose());
+afterEach(async () => {
+  await stopServices();
+  database.dispose();
+});
 
 it("reports a question that fails, but not one that is stopped", async () => {
   const stopping = new AbortController();
   const ask = (prompt: string) =>
-    generateStructured({ systemPrompt: "", prompt, schema: {}, signal: stopping.signal });
+    runEffect(generateStructured({ systemPrompt: "", prompt, schema: {} }), {
+      signal: stopping.signal,
+    });
 
   const waiting = ask("wait");
-  await expect(ask("fail")).rejects.toThrow("no answer");
-  expect(captureUnexpectedError).toHaveBeenCalledOnce();
+  await expect(ask("fail")).rejects.toMatchObject({ cause: { message: "no answer" } });
+  expect(captureError).toHaveBeenCalledOnce();
 
   stopping.abort();
-  await expect(waiting).rejects.toThrow("no answer");
-  expect(captureUnexpectedError).toHaveBeenCalledOnce();
+  await expect(waiting).rejects.toMatchObject({ code: "interrupted" });
+  expect(captureError).toHaveBeenCalledOnce();
 });

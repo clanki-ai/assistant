@@ -1,9 +1,10 @@
-import { AiError, type AiProvider, type ProviderName } from "@clanki/providers";
+import type { AiProvider, ProviderName } from "@clanki/providers";
 import { z } from "zod";
 
 import type { SignInStepInfo } from "@clanki/contracts/api/schemas";
-import { AppError } from "@clanki/contracts/errors";
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { AppError, isAppError } from "@clanki/contracts/errors";
+import { captureError } from "#/lib/sentry/capture.ts";
+import { runEffect } from "#/lib/services.ts";
 
 const SIGN_IN_LIMIT_MS = 10 * 60_000;
 
@@ -54,15 +55,14 @@ export async function startSignIn(
     () => controller.abort(new Error("The sign-in took too long. Try again.")),
     SIGN_IN_LIMIT_MS,
   );
-  signIn.ended = provider
-    .signIn({
-      signal: controller.signal,
-      onUrl: (url) => signIn.page.resolve(pageSchema.parse(url)),
-      readCode: () => {
-        signIn.code = Promise.withResolvers();
-        return signIn.code.promise;
-      },
-    })
+  const signingIn = provider.signIn({
+    onUrl: (url) => signIn.page.resolve(pageSchema.parse(url)),
+    readCode: () => {
+      signIn.code = Promise.withResolvers();
+      return signIn.code.promise;
+    },
+  });
+  signIn.ended = runEffect(signingIn, { signal: controller.signal })
     .then(
       () => null,
       (error: unknown) =>
@@ -130,10 +130,10 @@ export async function cancelAllSignIns(): Promise<void> {
 
 /** Only our own words: the text of other errors can hold anything. */
 function describeFailure(error: unknown) {
-  if (error instanceof AiError && error.code !== "failed") {
+  if (isAppError(error) && error.code !== "failed") {
     return error.message;
   }
-  captureUnexpectedError(error, { source: "ai_sign_in" });
+  captureError(error, { source: "ai_sign_in" });
   return "The sign-in failed. Try again.";
 }
 

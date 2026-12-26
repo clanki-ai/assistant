@@ -7,15 +7,22 @@ vendor keeps the conversation and the loop; the app passes in its tools and gets
 ```ts
 const provider = createProvider("claude", { dataDirectory, clankiHome: getClankiHome() });
 const session = provider.openSession({ systemPrompt, tools, toolCalls });
-for await (const event of session.send({ text: "What do I need?" })) {
-  if (event.type === "tool-call" && event.needsApproval) {
-    // Ask the user, then:
-    await session.decide(event.id, approved);
-  }
-}
+
+const answer = Effect.gen(function* () {
+  const events = yield* session.send({ text: "What do I need?" });
+  yield* Stream.runForEach(events, (event) =>
+    event.type === "tool-call" && event.needsApproval
+      ? // Ask the user, then:
+        session.decide(event.id, approved)
+      : Effect.void,
+  );
+}).pipe(Effect.scoped);
 ```
 
-`status()` tells in plain words whether a vendor can run on this machine and is signed in. It always
+The scope owns the answer: when it closes, the answer stops, and the vendor's process or request is
+over. `src/errors.ts` has the errors that the stream can fail with.
+
+`status` tells in plain words whether a vendor can run on this machine and is signed in. It always
 answers within a few seconds. A new vendor needs an entry in `src/index.ts` and no change in the app.
 `src/testing/scripted-provider.ts` stands in for a vendor in tests of the app.
 

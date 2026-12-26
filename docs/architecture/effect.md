@@ -136,6 +136,33 @@ Effect.callback<Answer, StepFailed>((resume, signal) => {
 });
 ```
 
+## Streams, and work that a vendor does
+
+`session.send()` in `packages/providers` runs a vendor's agent and gives a stream of its events. Use the same shape for other work that somebody follows while it goes on:
+
+```ts
+// (message) => Effect<Stream<SessionEvent, AiError>, SessionBusy, Scope>
+const answer = Effect.gen(function* () {
+  const events = yield* session.send({ text });
+  yield* Stream.runForEach(events, saveEvent);
+}).pipe(Effect.scoped);
+```
+
+- **The work belongs to the scope, not to the stream.** `send()` is an `Effect.acquireRelease()`. When the scope closes, for any reason, the work stops, and closing waits until the vendor's process or request is over. A reader that stops early or is interrupted leaves nothing behind.
+- **What can go wrong before the first event is an error of `send()`**, and what goes wrong later is an error of the stream. So there is no event for an error.
+- Callbacks of an SDK put events in a `Queue`, with `Queue.offerUnsafe()`, and `Stream.fromQueue()` reads it. `Queue.endUnsafe()` and `Queue.failCauseUnsafe()` end it after the events that are already in it.
+- **When a callback has to end the work**, let it complete a `Deferred`, and run the work with `runUntil(ended, work)` in `packages/providers`. It interrupts the work, waits for its cleanup, and answers with what the callback gave.
+
+**Never count on an SDK to stop.** Aborting its signal or closing its iterator only asks. Own what it started, and give each step of ending it a time limit:
+
+- A process is acquired with `startProcess()` of the Claude adapter. Its release asks the process to end, kills it after 2 seconds, and waits until it is gone. When an SDK starts the process, as Anthropic's does, give it a function that starts it and keeps it.
+- For a promise in this process, abort its signal in the release and wait for the promise, with a limit. See `callSdk()` of the Grok adapter. Acquire the promise, not its result, when it can hang: `acquire` cannot be interrupted.
+- `Stream.fromAsyncIterable()` calls `return()` of the iterator when the stream ends early, before the release starts. That of Anthropic's SDK waits up to 2 seconds for its process, in real time, so the Claude adapter gives the stream an iterator without it.
+- Keep the sum of the limits under 5 seconds. A job that is interrupted because the server stops gets that long to end, see `lib/stop-limits.ts` of `apps/server`.
+- A timeout does work in a release, although that cannot be interrupted itself.
+
+**Which errors an adapter has:** a class for each one that somebody handles, such as `SignInRequired`, and one, `ProviderFailed`, for failures that we can explain to the user, such as a usage limit. Everything else is a defect. What the vendor said goes in the `cause`, for the log, and never in the message. An `AppError` is not reported by itself, so the caller reports the ones that need a look, such as `ContainmentBroken`, with `captureError()`.
+
 ## Timeouts and retries
 
 ```ts
@@ -181,21 +208,7 @@ PATCH: async ({ request, params, readBody }) =>
 
 - none: `Effect.promise()`
 - all, because it is a call to something outside of Clanki: `Effect.tryPromise()`, with a `catch` that makes one error of them
-- some: `Effect.promise()`, and take the expected ones out of the defects with `Effect.catchDefect()`
-
-The last one is for the AI providers. They reject with `AiError`, which is no `AppError` and has no `_tag`, so `attempt()` takes it for unexpected and `catchTag()` cannot find it. `decideToolCall()` expects one of its codes:
-
-```ts
-const decide = Effect.promise(() => session.decide(callId, approved)).pipe(
-  Effect.catchDefect((error) =>
-    error instanceof AiError && error.code === "approval-refused"
-      ? Effect.fail(new ApprovalRefused({ message: error.message, cause: error }))
-      : Effect.die(error),
-  ),
-);
-```
-
-When the providers move to Effect, `AiError` goes away. Each code that somebody handles, such as `sign-in-required`, becomes a class of its own that extends `AppError`, with a `_tag`. `failed` becomes a defect. An `AppError` is not reported, so report `containment` where it happens.
+- some: `Effect.promise()`, and take the expected ones out of the defects with `Effect.catchDefect()`, as `waitForSdk()` of the Grok adapter does with a refused sign-in
 
 **A callback that others call**, such as a tool of the assistant, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`.
 
@@ -238,6 +251,8 @@ it.effect("tries again when the feed does not answer", () =>
 
 The clock does not wait for the database, which answers in real time. So move it in small steps with a query in between, until the rows are as expected, as `passTimeUntil()` in `runner.test.ts` of `packages/engine` does.
 
+Something real, such as a process, needs real time to end, while its limits wait for the clock of the test. `inFastTime()` in the tests of `packages/providers` moves that clock along until the effect is over.
+
 Import the rest, such as `vi` and `beforeEach`, from `vite-plus/test`: both use the same Vitest. Packages take `@effect/vitest` from the catalog, in the version of `effect`.
 
 Test routes as before, with `callApi()` and the normal `it`, and end with `await stopServices()` before the database closes.
@@ -265,7 +280,7 @@ The schemas in `packages/contracts` check what comes from outside, and describe 
 `pnpm check` catches the mistakes that compile but do not work as they look. Fix the code instead of turning a rule off; when a rule is wrong about good code, change it for everyone.
 
 - **The rules of Effect itself**, from `@effect/tsgo`, in `effect.oxlintrc.json`: its correctness and anti-pattern rules. They know the types, so they find an effect that nobody runs, `yield` without `*`, a missing `return` before `yield* Effect.fail()`, `try` and timers inside an effect, errors of type `unknown` or `Error`, a layer that is provided outside of `lib/services.ts`, and unstable APIs. Tests may use unstable ones, because `@effect/vitest` is.
-- **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts` and tests, so that everything uses the same services and stops with the server.
+- **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts`, tests, and the test helpers and scripts of packages, so that everything uses the same services and stops with the server.
 - **Four rules of our own**, in `packages/oxlint-plugin`: no `throw` in a generator, no `getDb()` in an effect, no `void` in front of what can be an effect, which hides from the other rules that nobody runs it, and no `Effect.ignore` or `Effect.catch(() => …)` that drops an error without a look at it.
 - **Sessions**: the rule that every route checks the session ignores a check in an effect that nobody runs.
 - **Importing `effect`** as a whole.

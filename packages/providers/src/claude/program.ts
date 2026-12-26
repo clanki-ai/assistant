@@ -1,18 +1,21 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { promisify, stripVTControlCharacters } from "node:util";
+import type { Readable } from "node:stream";
+import { text } from "node:stream/consumers";
+import { stripVTControlCharacters } from "node:util";
 
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
+import type * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import { z } from "zod";
 
-import { AiError, toAiError } from "../errors.ts";
+import { ProviderFailed, ProviderUnavailable, SignInRequired } from "../errors.ts";
 import type { SignInOptions } from "../types.ts";
-
-// oxlint-disable-next-line typescript/strict-void-return -- `execFile` has its own promise version
-const run = promisify(execFile);
+import { DOES_NOT_START, processEnd, startProcess } from "./process.ts";
 
 /**
  * The oldest Claude Code that has every option that `lockdown.ts` relies on. Older ones ignore some
@@ -59,8 +62,16 @@ export function createClaudeEnvironment(extra: Record<string, string>): Record<s
   return { ...Object.fromEntries(passed), ...extra };
 }
 
+const canExecute = (path: string) =>
+  Effect.promise(() =>
+    access(path, constants.X_OK).then(
+      () => true,
+      () => false,
+    ),
+  );
+
 /** @internal Exported for its tests. */
-export async function findProgram(): Promise<string> {
+export const findProgram = Effect.gen(function* () {
   const name = process.platform === "win32" ? "claude.exe" : "claude";
   const directories = [
     ...(process.env.PATH ?? "").split(delimiter),
@@ -69,51 +80,72 @@ export async function findProgram(): Promise<string> {
   ];
   for (const directory of directories.filter(Boolean)) {
     const path = join(directory, name);
-    try {
-      await access(path, constants.X_OK);
+    if (yield* canExecute(path)) {
       return path;
-    } catch {
-      // Look in the next one.
     }
   }
-  throw new AiError(
-    "unavailable",
-    "Claude Code was not found on the server. Install it there from https://claude.com/claude-code.",
+  return yield* Effect.fail(
+    new ProviderUnavailable(
+      "Claude Code was not found on the server. Install it there from https://claude.com/claude-code.",
+    ),
   );
-}
+});
 
 /** Takes the output of `claude --version`. */
-export function parseSupportedVersion(output: string): string {
+export function parseSupportedVersion(output: string): Result.Result<string, ProviderUnavailable> {
   const version = output.trim().split(/\s/)[0] ?? "";
   const [major = 0, minor = 0, patch = 0] = version.split(/[.-]/).map(Number);
   const [oldestMajor, oldestMinor, oldestPatch] = OLDEST_VERSION;
   if (major === oldestMajor && minor === oldestMinor && patch >= oldestPatch) {
-    return version;
+    return Result.succeed(version);
   }
   const oldest = OLDEST_VERSION.join(".");
   const isNewer = major > oldestMajor || (major === oldestMajor && minor > oldestMinor);
-  throw new AiError(
-    "unavailable",
-    isNewer
-      ? `The server has Claude Code ${version}, which this app does not support yet. It needs ${oldest} or a later ${oldestMajor}.${oldestMinor} version.`
-      : `Claude Code on the server is too old: it is version ${version || "unknown"}, and this app needs ${oldest}. Run \`claude update\` on the server.`,
+  return Result.fail(
+    new ProviderUnavailable(
+      isNewer
+        ? `The server has Claude Code ${version}, which this app does not support yet. It needs ${oldest} or a later ${oldestMajor}.${oldestMinor} version.`
+        : `Claude Code on the server is too old: it is version ${version || "unknown"}, and this app needs ${oldest}. Run \`claude update\` on the server.`,
+    ),
   );
 }
 
+/** Runs `claude` until it ends. */
+const runProgram = Effect.fnUntraced(function* (
+  { path, env }: Pick<ClaudeProgram, "path" | "env">,
+  args: string[],
+) {
+  const child = yield* startProcess(() =>
+    spawn(path, args, { env, stdio: ["ignore", "pipe", "ignore"] }),
+  );
+  const output = yield* Effect.promise(() => text(child.stdout));
+  yield* processEnd(child);
+  return { output, exitCode: child.exitCode };
+}, Effect.scoped);
+
+const orUnavailable = (limit: Duration.Input, message: string) =>
+  Effect.timeoutOrElse({
+    duration: limit,
+    orElse: () => Effect.fail(new ProviderUnavailable(message)),
+  });
+
 /** Finds the user's own Claude Code and checks its version. */
-export async function openClaude(options: {
+export const openClaude = Effect.fnUntraced(function* (options: {
   path?: string | undefined;
   env: Record<string, string>;
-}): Promise<ClaudeProgram> {
-  const path = options.path ?? (await findProgram());
-  let output: string;
-  try {
-    ({ stdout: output } = await run(path, ["--version"], { env: options.env, timeout: 15_000 }));
-  } catch (error) {
-    throw new AiError("unavailable", "Claude Code does not start on the server.", { cause: error });
+}) {
+  const { env } = options;
+  const path = options.path ?? (yield* findProgram);
+  const { output, exitCode } = yield* runProgram({ path, env }, ["--version"]).pipe(
+    orUnavailable("15 seconds", DOES_NOT_START),
+  );
+  if (exitCode !== 0) {
+    return yield* Effect.fail(new ProviderUnavailable(DOES_NOT_START));
   }
-  return { path, version: parseSupportedVersion(output), env: options.env };
-}
+  const version = yield* Effect.fromResult(parseSupportedVersion(output));
+  const program: ClaudeProgram = { path, version, env };
+  return program;
+});
 
 const authStatusSchema = z.object({
   loggedIn: z.boolean(),
@@ -125,43 +157,31 @@ const authStatusSchema = z.object({
 });
 
 /** Asks Claude Code itself. We never look at its credentials. */
-export async function readClaudeStatus({
-  path,
-  version,
-  env,
-}: ClaudeProgram): Promise<ProviderStatus> {
-  const program = { name: "Claude Code", version };
+export const readClaudeStatus = Effect.fnUntraced(function* (claude: ClaudeProgram) {
+  const program = { name: "Claude Code", version: claude.version };
+  const message = "Claude Code did not report whether it is signed in.";
   // Exits with an error code when signed out, and still prints the status.
-  const output = await run(path, ["auth", "status", "--json"], { env, timeout: 30_000 }).then(
-    ({ stdout }) => stdout,
-    (error: unknown) => z.object({ stdout: z.string() }).safeParse(error).data?.stdout ?? "",
+  const { output } = yield* runProgram(claude, ["auth", "status", "--json"]).pipe(
+    orUnavailable("30 seconds", message),
   );
-  let status: z.infer<typeof authStatusSchema>;
-  try {
-    status = authStatusSchema.parse(JSON.parse(output));
-  } catch (error) {
-    throw new AiError("unavailable", "Claude Code did not report whether it is signed in.", {
-      cause: error,
-    });
-  }
-  if (!status.loggedIn) {
-    return {
-      state: "signed-out",
-      program,
-      message: "Claude Code is not signed in on the server.",
-    };
-  }
-  return {
-    state: "ready",
-    program,
-    ...(status.authMethod ? { login: status.authMethod } : {}),
-    ...(status.email ? { account: status.email } : {}),
-    ...(status.loginExpiresAt ? { expiresAt: status.loginExpiresAt } : {}),
-  };
-}
-
-/** How long Claude Code gets to exit by itself. */
-const EXIT_LIMIT_MS = 2_000;
+  const status = yield* Effect.try({
+    try: () => authStatusSchema.parse(JSON.parse(output)),
+    catch: (cause) => new ProviderUnavailable(message, { cause }),
+  });
+  return status.loggedIn
+    ? ({
+        state: "ready",
+        program,
+        ...(status.authMethod ? { login: status.authMethod } : {}),
+        ...(status.email ? { account: status.email } : {}),
+        ...(status.loginExpiresAt ? { expiresAt: status.loginExpiresAt } : {}),
+      } satisfies ProviderStatus)
+    : ({
+        state: "signed-out",
+        program,
+        message: "Claude Code is not signed in on the server.",
+      } satisfies ProviderStatus);
+});
 
 const SIGN_IN_HOST = /(^|\.)(claude\.ai|claude\.com|anthropic\.com)$/;
 
@@ -173,68 +193,56 @@ function findSignInUrl(output: string): string | undefined {
     ?.find((url) => SIGN_IN_HOST.test(URL.parse(url)?.hostname ?? ""));
 }
 
-/** Runs Claude Code's own sign-in, and only passes on the page and the code the user got there. */
-export async function signInToClaude(
-  { path, env }: ClaudeProgram,
-  { onUrl, readCode, signal }: SignInOptions,
-): Promise<void> {
-  const child = spawn(path, ["auth", "login", "--claudeai"], {
-    // Makes it print the page instead of opening a browser on the server.
-    env: { ...env, BROWSER: "true" },
-    stdio: ["pipe", "pipe", "ignore"],
-  });
-  const exited = new Promise<number | null>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", resolve);
-  });
-  let killTimer: NodeJS.Timeout | undefined;
-  const end = () => {
-    child.kill();
-    killTimer ??= setTimeout(() => {
-      child.kill("SIGKILL");
-    }, EXIT_LIMIT_MS);
-  };
-  signal?.addEventListener("abort", end, { once: true });
-  if (signal?.aborted) {
-    end();
-  }
-  // The user can close the page while it still waits for the code.
-  child.stdin.on("error", () => {});
-
-  let output = "";
-  let shown = false;
-  let failure: AiError | undefined;
-  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-    output += chunk;
-    const url = shown ? undefined : findSignInUrl(output);
-    if (!url) {
-      return;
-    }
-    shown = true;
-    // An error thrown in this listener would end the whole server.
-    const passOn = async () => {
-      await onUrl(url);
-      child.stdin.write(`${(await readCode()).trim()}\n`);
-    };
-    passOn().catch((error: unknown) => {
-      failure = toAiError(error);
-      end();
+const signInUrl = (stdout: Readable) =>
+  Effect.callback<string>((resume) => {
+    let output = "";
+    // Goes on after the page, because Claude Code can end when nobody reads what it prints.
+    stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      output += chunk;
+      const url = findSignInUrl(output);
+      if (url) {
+        resume(Effect.succeed(url));
+      }
     });
   });
 
-  const exitCode = await exited.finally(() => {
-    clearTimeout(killTimer);
-    signal?.removeEventListener("abort", end);
-  });
-  signal?.throwIfAborted();
-  if (failure) {
-    throw failure;
-  }
-  if (exitCode !== 0) {
-    throw new AiError("sign-in-required", "The Claude sign-in did not finish. Try again.");
-  }
-}
+/** Runs Claude Code's own sign-in, and only passes on the page and the code the user got there. */
+export const signInToClaude = Effect.fn("signInToClaude")(function* (
+  { path, env }: ClaudeProgram,
+  { onUrl, readCode }: SignInOptions,
+) {
+  const child = yield* startProcess(() =>
+    spawn(path, ["auth", "login", "--claudeai"], {
+      // Makes it print the page instead of opening a browser on the server.
+      env: { ...env, BROWSER: "true" },
+      stdio: ["pipe", "pipe", "ignore"],
+    }),
+  );
+  // The user can close the page while it still waits for the code.
+  child.stdin.on("error", () => {});
 
-export async function signOutOfClaude({ path, env }: ClaudeProgram): Promise<void> {
-  await run(path, ["auth", "logout"], { env, timeout: 30_000 });
-}
+  const passOn = Effect.gen(function* () {
+    const url = yield* signInUrl(child.stdout);
+    yield* Effect.tryPromise({
+      try: async () => onUrl(url),
+      catch: (cause) => new ProviderFailed("The sign-in page could not be shown.", { cause }),
+    });
+    const code = yield* Effect.promise(() => readCode());
+    child.stdin.write(`${code.trim()}\n`);
+    return yield* Effect.never;
+  });
+  yield* Effect.raceFirst(processEnd(child), passOn);
+  if (child.exitCode !== 0) {
+    return yield* Effect.fail(new SignInRequired("The Claude sign-in did not finish. Try again."));
+  }
+}, Effect.scoped);
+
+export const signOutOfClaude = Effect.fnUntraced(function* (program: ClaudeProgram) {
+  const message = "Claude Code did not sign out in time.";
+  const { exitCode } = yield* runProgram(program, ["auth", "logout"]).pipe(
+    orUnavailable("30 seconds", message),
+  );
+  if (exitCode !== 0) {
+    return yield* Effect.die(new Error(`\`claude auth logout\` ended with code ${exitCode}`));
+  }
+});
