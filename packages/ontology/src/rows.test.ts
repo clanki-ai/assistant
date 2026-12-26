@@ -150,9 +150,6 @@ describe("validatePartialRowValues", () => {
 
 describe("shouldCheckForeignKey", () => {
   it("skips the check when the foreign key column is absent", () => {
-    // Normalized rows omit unset optional columns, e.g. Gmail email rows never
-    // populate sender_id. Treating the missing key as "no check" prevents the
-    // `WHERE id = undefined` regression that rejected every email insert.
     expect(shouldCheckForeignKey({ subject: "Hi" }, "sender_id")).toBe(false);
   });
 

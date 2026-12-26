@@ -47,7 +47,6 @@ const call = (id: string, name: string, args: Record<string, unknown> = {}): Mod
 });
 const text = (value: string): ModelStep => ({ type: "text", text: value });
 
-/** What every vendor's sessions must do. */
 export function describeSessions(vendor: FakeVendor): void {
   describe("sessions", () => {
     let directory: string;
