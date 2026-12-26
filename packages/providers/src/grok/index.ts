@@ -20,7 +20,6 @@ import {
 import { runUntil } from "../run-until.ts";
 import { createSession, type Turn } from "../session.ts";
 import { reportUnavailable } from "../status.ts";
-import type { ToolGate } from "../tool-gate.ts";
 import { toJsonSchema } from "../tool-schema.ts";
 import type { AgentTool, AiProvider, SessionOptions, UserMessage } from "../types.ts";
 import type * as Sdk from "./sdk.ts";
@@ -149,7 +148,7 @@ function toJsonObject(value: Record<string, unknown>) {
 
 function createCustomTools(
   tools: readonly AgentTool[],
-  gate: ToolGate,
+  gate: Turn["gate"],
 ): Record<string, SDKCustomTool> {
   return Object.fromEntries(
     tools.map((tool) => [

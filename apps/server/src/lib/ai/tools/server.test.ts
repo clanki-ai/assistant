@@ -1,5 +1,8 @@
-import { expect, it } from "vite-plus/test";
+import * as Effect from "effect/Effect";
+import { expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
+
+import { Db } from "@clanki/db/service";
 
 import { createAgentTools } from "./server.ts";
 
@@ -84,8 +87,15 @@ const withoutUnknown = (value: unknown): unknown =>
     JSON.stringify(value, (key, field: unknown) => (key === "Unknown field" ? undefined : field)),
   );
 
+const createTools = () =>
+  Effect.runPromise(
+    Effect.provideService(createAgentTools("owner"), Db, {
+      query: () => Effect.die(new Error("Not part of this test")),
+    }),
+  );
+
 it("tells the model exactly what the check of each tool accepts, and its defaults", async () => {
-  const tools = createAgentTools("owner", () => Promise.reject(new Error("Not part of this test")));
+  const tools = await createTools();
   const samples = new Map<string, unknown>(Object.entries(inputs));
   const differences: unknown[] = [];
   for (const { name, inputSchema } of tools) {
@@ -104,4 +114,22 @@ it("tells the model exactly what the check of each tool accepts, and its default
     }
   }
   expect(differences).toStrictEqual([]);
+});
+
+it("refuses input that does not match without the gate too, also when the check answers later", async () => {
+  const tools = await createTools();
+  // Some tools share a check.
+  for (const check of new Set(tools.map(({ inputSchema }) => inputSchema["~standard"]))) {
+    const { validate } = check;
+    vi.spyOn(check, "validate").mockImplementation((input) => Promise.resolve(validate(input)));
+  }
+
+  const { signal } = new AbortController();
+  for (const { name, execute } of tools) {
+    const running = Effect.runPromise(execute("evil", { callId: "call-1", signal }));
+    await expect(running).rejects.toMatchObject({
+      _tag: "ToolFailed",
+      message: `${name} got input that does not match its schema`,
+    });
+  }
 });

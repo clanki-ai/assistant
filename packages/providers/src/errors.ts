@@ -69,6 +69,15 @@ export class ProviderFailed extends ProviderError {
   }
 }
 
+/** A tool ran, but the store did not answer in time. */
+export class OutcomeNotSaved extends ProviderError {
+  readonly _tag = "OutcomeNotSaved";
+
+  constructor() {
+    super("The outcome of a tool call could not be saved in time.", "failed", 500);
+  }
+}
+
 /** What can go wrong with an AI vendor. Tell them apart by `_tag`. */
 export type AiError =
   | SignInRequired
@@ -77,7 +86,8 @@ export type AiError =
   | SessionLost
   | SessionBusy
   | CallNotWaiting
-  | ProviderFailed;
+  | ProviderFailed
+  | OutcomeNotSaved;
 
 const isAiError = (error: unknown): error is AiError => error instanceof ProviderError;
 
@@ -87,6 +97,33 @@ export function toAiError(error: unknown): AiError {
     : new ProviderFailed("Something went wrong with the AI provider on the server.", {
         cause: error,
       });
+}
+
+/** The turn is over, so nothing of it may go on. */
+export class TurnEnded extends AppError {
+  readonly _tag = "TurnEnded";
+
+  constructor(options: ErrorOptions) {
+    super("This turn was aborted.", "turn_ended", 409, options);
+  }
+}
+
+/** A call that must not run. The message tells the model why. */
+export class CallRefused extends AppError {
+  readonly _tag = "CallRefused";
+
+  constructor(message: string) {
+    super(message, "call_refused", 409);
+  }
+}
+
+/** A tool that could not do its work. The message tells the model why. */
+export class ToolFailed extends AppError {
+  readonly _tag = "ToolFailed";
+
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, "tool_failed", 500, options);
+  }
 }
 
 export function foreignToolError(vendor: string, tool: string): ContainmentBroken {

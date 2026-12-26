@@ -41,6 +41,7 @@ export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: 
 - **An expected error that its caller has to report** extends `Error`, also with a `_tag`: `captureUnexpectedError()` ignores an `AppError`. Routes do not accept it, so this is for an error that its caller always turns into something else, like `UnreadableCredentialError` in `packages/db`, or that never becomes a response, like `StepFailed` of a background job in `packages/engine`. An error that is also the response extends `AppError`, and is reported where it happens.
 - **An unexpected error** is not in the type: it is a defect, from `Effect.promise()` or `Effect.die()`. Routes answer it with a 500 and report it. A failed query is one. Use `Effect.catchCause()` where the work must go on.
 - Write `return yield* Effect.fail()`, or `??` as above. Without `return`, TypeScript thinks that the code after it still runs.
+- **A check that protects something fails**, instead of giving `false`. What comes after it then cannot run by accident, and `floatingEffect` finds it when nobody runs it. `waitForApproval()` in the tool gate of `packages/providers` does this. Never wrap such a check in `Effect.exit()`, `Effect.option()`, `Effect.result()` or a `catch*` function that goes on after the failure, and never run it in a fiber of its own: no rule sees it when the outcome is ignored. The exception is `add()` and `move()` of the store of the tool gate, which give `false` when another caller was first, because that is a normal answer that `close()` goes on from.
 - **Between two `yield*`, nothing else runs.** So check and change shared state without one in between.
 - Use `Effect.fn("runJob")` instead of `fnUntraced` for the few steps that are worth finding in a trace, such as a job or a call to a vendor. It adds a span with that name to each run, which is wasted on a small function or a query.
 
@@ -182,6 +183,7 @@ export const loadFeed = (url: string) =>
 ```
 
 - A timeout interrupts the work, and waits until that has ended. Pass on the `signal`, or a promise goes on behind its back.
+- That includes work that nothing can interrupt, such as a query. When the limit must hold all the same, start the work with `Effect.forkDetach()` and put the timeout on `Fiber.join()`. The work then goes on by itself, so do this only when it may end late. `settleInTime()` in the tool gate does this.
 - The order matters: here each attempt has 10 seconds. With the timeout last, all of them share it.
 - `Effect.retry()` tries again after expected errors only. A defect, such as a rejection in `Effect.promise()`, ends it at once.
 
@@ -212,15 +214,9 @@ PATCH: async ({ request, params, readBody }) =>
 - all, because it is a call to something outside of Clanki: `Effect.tryPromise()`, with a `catch` that makes one error of them
 - some: `Effect.promise()`, and take the expected ones out of the defects with `Effect.catchDefect()`, as `waitForSdk()` of the Grok adapter does with a refused sign-in
 
-**A callback that others call**, such as a tool of the assistant, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`.
+**A callback that others call**, such as a handler that an SDK takes, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`.
 
-**Code with promises in a package** that calls a function in Effect has no services around it, and only the server has `runEffect()`. Let the server hand it over, as `createAgentTools()` gets it. `RunWithDb` in `@clanki/db/service` is its type:
-
-```ts
-export async function runJob(job: Job, runEffect: RunWithDb) {
-  const automation = await runEffect(requireAutomation(job.automationId, job.userId));
-}
-```
+**Effects that a package gets from the server**, such as the tools and the store of the tool gate, have no services in their type, because the package cannot know them. Make them in an effect that takes the services and gives them along: `createAgentTools()` and `chatToolCallStore` do so with `yield* Db`.
 
 When the last caller with promises is gone, remove its `runEffect()` or `attempt()`.
 

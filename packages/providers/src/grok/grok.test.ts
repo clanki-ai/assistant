@@ -108,7 +108,7 @@ const allowedTools = () =>
 /** Of the SDK to the backend, in the latest run. */
 const firstMessage = () => JSON.stringify(backend.started.at(-1)?.received[0]);
 
-const listRows = vi.fn<AgentTool["execute"]>(() => Promise.resolve([]));
+const listRows = vi.fn<AgentTool["execute"]>(() => Effect.succeed([]));
 
 function openSession(options: Partial<SessionOptions> = {}) {
   return createProvider().openSession({

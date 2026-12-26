@@ -11,11 +11,12 @@ import { sessions } from "@clanki/db/auth-schema";
 import { chatToolCalls } from "@clanki/db/schema";
 import { chooseAiProvider } from "#/lib/ai/settings.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
-import { createAutomation } from "@clanki/engine/automations/registry";
+import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
 import { deleteSession } from "#/lib/auth/sessions.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
+import type { CreateAutomationInput } from "@clanki/contracts/automations/types";
 import { type Chat, chatSchema, chatStreamEventSchema } from "@clanki/contracts/chats/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
@@ -89,6 +90,16 @@ const insertMilk = {
   args: { entity: "groceries", rows: [{ item: "milk" }] },
 };
 
+const notifyOnGroceries: CreateAutomationInput = {
+  name: "On groceries",
+  enabled: true,
+  definition: {
+    version: 1,
+    trigger: { type: "row.created", entity: "groceries" },
+    steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
+  },
+};
+
 const readData = async (response: Response) =>
   z.object({ data: z.unknown() }).parse(await response.json()).data;
 const readError = async (response: Response) => ({
@@ -130,6 +141,10 @@ const waitForApproval = (chatId: string, callId = "call-1") =>
   });
 const entityNames = async () =>
   (await runEffect(listEntities())).map(({ name }) => name).toSorted();
+const readSetup = async () => [
+  await runEffect(listEntities()),
+  await runEffect(listAutomations("user-1")),
+];
 const countGroceries = async () => (await runEffect(listRows("groceries", {}))).length;
 
 /** Has the model ask for a new entity, up to the moment that the user must answer. */
@@ -152,6 +167,31 @@ function countStatuses(responses: Response[]) {
 }
 
 describe("a tool call that needs approval", () => {
+  it("is any call that changes tables or automations", async () => {
+    const { id: automationId } = await runEffect(createAutomation("user-1", notifyOnGroceries));
+    const setup = await readSetup();
+    const calls = [
+      ["create_entity", createBooks.args],
+      ["modify_entity", { name: "groceries", addColumns: [{ name: "price", type: "text" }] }],
+      ["create_link", { source: "groceries", target: "shops", linkName: "shop" }],
+      ["create_automation", notifyOnGroceries],
+      ["update_automation", { id: automationId, name: "Changed" }],
+      ["delete_automation", { id: automationId }],
+    ] as const;
+    runTurn.mockImplementationOnce(async ({ gate }) => {
+      await Promise.all(calls.map(([name, args]) => gate.run({ id: name, name, args })));
+    });
+
+    const { id } = await startChat();
+
+    await vi.waitFor(async () =>
+      expect(lastAnswer(await loadChat(id))?.parts).toMatchObject(
+        calls.map(([name]) => ({ name, state: "waiting" })),
+      ),
+    );
+    expect(await readSetup()).toStrictEqual(setup);
+  });
+
   it("runs after the user approves it, and only once", async () => {
     const { id } = await askForBooks();
     expect(await entityNames()).toStrictEqual(["groceries"]);
@@ -453,17 +493,7 @@ describe("chats", () => {
 
   it("starts automations for rows the assistant writes", async () => {
     subscribeAutomationsToRowEvents(vi.fn<ReportError>());
-    const automation = await runEffect(
-      createAutomation("user-1", {
-        name: "On groceries",
-        enabled: true,
-        definition: {
-          version: 1,
-          trigger: { type: "row.created", entity: "groceries" },
-          steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
-        },
-      }),
-    );
+    const automation = await runEffect(createAutomation("user-1", notifyOnGroceries));
     runTurn.mockImplementationOnce(async ({ gate }) => {
       await gate.run(insertMilk);
     });

@@ -15,18 +15,24 @@ import {
   toAiError,
 } from "./errors.ts";
 import { runUntil } from "./run-until.ts";
-import { ToolGate } from "./tool-gate.ts";
+import { createToolGate, type ToolGate, type ToolResult, type VendorCall } from "./tool-gate.ts";
 import type { AgentSession, SessionEvent, SessionOptions, UserMessage } from "./types.ts";
 
 /** Ends the work with this error, whatever the vendor's program does next. */
 export type Block = (error: ContainmentBroken | ProviderUnavailable) => void;
+
+/** The gate for the SDKs, which call it from promises. */
+type TurnGate = {
+  authorize: (call: VendorCall) => Promise<{ allowed: true } | { refused: string }>;
+  run: (call: VendorCall) => Promise<ToolResult>;
+};
 
 /** What a vendor's adapter gets to run one turn. */
 export type Turn = {
   message: UserMessage;
   /** Fail with `SessionLost` when the vendor does not have the conversation. */
   mustExist: boolean;
-  gate: ToolGate;
+  gate: TurnGate;
   /** Aborts when the turn ends for any reason, just before the adapter is interrupted. */
   signal: AbortSignal;
   onText: (delta: string) => void;
@@ -74,7 +80,7 @@ export function createSession({
     const emit = (event: SessionEvent) => {
       Queue.offerUnsafe(events, event);
     };
-    const gate = new ToolGate({
+    const gate = createToolGate({
       vendor,
       sessionId: id,
       tools: options.tools,
@@ -83,6 +89,7 @@ export function createSession({
       signal,
       block,
     });
+    const runPromise = Effect.runPromiseWith(yield* Effect.context());
     const stop = Effect.suspend(() => {
       end(Exit.succeed({ stopped: true }));
       return Deferred.await(over);
@@ -92,7 +99,9 @@ export function createSession({
       // At the same time as the vendor's program ends, which may wait for an answer of the gate.
       const closing = yield* Deferred.await(ended).pipe(
         Effect.exit,
-        Effect.andThen(Effect.promise(() => gate.close())),
+        // `end` resumes this before it aborts `signal`, which has to come first.
+        Effect.andThen(Effect.yieldNow),
+        Effect.andThen(gate.close),
         Effect.catchDefect((error) => Effect.fail(toAiError(error))),
         Effect.forkChild({ uninterruptible: true }),
       );
@@ -100,7 +109,10 @@ export function createSession({
         runTurn({
           message,
           mustExist: isSaved,
-          gate,
+          gate: {
+            authorize: (call) => runPromise(gate.authorize(call)),
+            run: (call) => runPromise(gate.run(call)),
+          },
           signal,
           block,
           onText: (delta) => emit({ type: "text", delta }),
@@ -156,11 +168,7 @@ export function createSession({
       ),
     decide: Effect.fnUntraced(function* (callId, approved) {
       const { gate } = running ?? (yield* Effect.fail(new CallNotWaiting()));
-      yield* Effect.promise(() => gate.decide(callId, approved)).pipe(
-        Effect.catchDefect((error) =>
-          error instanceof CallNotWaiting ? Effect.fail(error) : Effect.die(error),
-        ),
-      );
+      yield* gate.decide(callId, approved);
     }),
     stop: Effect.suspend(() => Effect.asVoid(running?.stop ?? Effect.void)),
   };

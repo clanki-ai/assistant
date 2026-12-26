@@ -1,12 +1,16 @@
 import { setImmediate } from "node:timers/promises";
 
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import { beforeEach, describe, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import type { AiError } from "./errors.ts";
 import { MemoryToolCallStore } from "./tool-calls.ts";
-import { ToolGate } from "./tool-gate.ts";
-import type { AgentTool, SessionEvent } from "./types.ts";
+import { type PromiseTool, toExecute } from "./testing/promise-tool.ts";
+import { createToolGate, type ToolGate, type VendorCall } from "./tool-gate.ts";
+import type { SessionEvent } from "./types.ts";
 
 const call = (id: string | undefined, rowId: unknown = "row-1", name = "delete_row") => ({
   id,
@@ -16,17 +20,29 @@ const call = (id: string | undefined, rowId: unknown = "row-1", name = "delete_r
 
 /** Answers later, like a database. */
 class SlowStore extends MemoryToolCallStore {
-  override async add(...args: Parameters<MemoryToolCallStore["add"]>) {
-    const added = await super.add(...args);
-    await setImmediate();
-    return added;
+  override add(...args: Parameters<MemoryToolCallStore["add"]>) {
+    return Effect.tap(
+      super.add(...args),
+      Effect.promise(() => setImmediate()),
+    );
   }
 
-  override async move(...args: Parameters<MemoryToolCallStore["move"]>) {
-    const moved = await super.move(...args);
-    await setImmediate();
-    return moved;
+  override move(...args: Parameters<MemoryToolCallStore["move"]>) {
+    return Effect.tap(
+      super.move(...args),
+      Effect.promise(() => setImmediate()),
+    );
   }
+}
+
+/** The gate as a vendor's adapter and the user reach it. */
+function toPromises(gate: ToolGate) {
+  return {
+    authorize: (vendorCall: VendorCall) => Effect.runPromise(gate.authorize(vendorCall)),
+    run: (vendorCall: VendorCall) => Effect.runPromise(gate.run(vendorCall)),
+    decide: (callId: string, approved: boolean) => Effect.runPromise(gate.decide(callId, approved)),
+    close: () => Effect.runPromise(gate.close),
+  };
 }
 
 // The vendors' tests cover the normal course. These are the calls that a vendor's program should
@@ -34,14 +50,15 @@ class SlowStore extends MemoryToolCallStore {
 describe("ToolGate", () => {
   let store: MemoryToolCallStore;
   let events: SessionEvent[];
-  let gate: ToolGate;
+  let effectGate: ToolGate;
+  let gate: ReturnType<typeof toPromises>;
   let controller: AbortController;
-  const deleteRow = vi.fn<AgentTool["execute"]>();
+  const deleteRow = vi.fn<PromiseTool>();
 
   const createGate = () => {
     controller = new AbortController();
     const { signal } = controller;
-    return new ToolGate({
+    effectGate = createToolGate({
       vendor: "Test",
       sessionId: "session",
       tools: [
@@ -50,7 +67,7 @@ describe("ToolGate", () => {
           description: "Deletes a row",
           inputSchema: z.object({ id: z.string() }),
           needsApproval: true,
-          execute: deleteRow,
+          execute: toExecute(deleteRow),
         },
       ],
       store,
@@ -59,8 +76,9 @@ describe("ToolGate", () => {
       },
       signal,
       block: (error: AiError) => controller.abort(error),
-      stopLimitMs: 100,
+      stopLimit: "100 millis",
     });
+    return toPromises(effectGate);
   };
   const runApproved = async (id: string) => {
     const running = gate.run(call(id));
@@ -115,6 +133,110 @@ describe("ToolGate", () => {
     expect(events).toStrictEqual([]);
   });
 
+  it("does not run a call that the user declined", async () => {
+    const both = Promise.all([gate.authorize(call("call-1")), gate.run(call("call-1"))]);
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    await gate.decide("call-1", false);
+
+    expect(await both).toStrictEqual([
+      { refused: "The user declined this call." },
+      { text: "The user declined this call.", isError: true },
+    ]);
+    expect(deleteRow).not.toHaveBeenCalled();
+    expect(states()).toStrictEqual(["denied"]);
+  });
+
+  it("runs, records and shows only what the schema of the tool lets through", async () => {
+    const running = gate.run({ ...call("call-1"), args: { id: "row-1", table: "users" } });
+    await vi.waitFor(() => gate.decide("call-1", true));
+    await running;
+
+    const input = { id: "row-1" };
+    expect(events[0]).toStrictEqual({
+      type: "tool-call",
+      id: "call-1",
+      name: "delete_row",
+      input,
+      needsApproval: true,
+    });
+    expect([...store.calls.values()].map((record) => record.input)).toStrictEqual([input]);
+    expect(deleteRow).toHaveBeenCalledExactlyOnceWith(input, expect.anything());
+  });
+
+  it("does not take a foreign tool for the approved call whose id it has", async () => {
+    const allowed = gate.authorize(call("call-1"));
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    await gate.decide("call-1", true);
+    await allowed;
+
+    const foreign = call("call-1", "row-1", "Bash");
+    await expect(gate.authorize(foreign)).rejects.toMatchObject({ _tag: "ContainmentBroken" });
+
+    await expect(gate.run(call("call-1"))).rejects.toMatchObject({ _tag: "TurnEnded" });
+    expect(deleteRow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the call", "waiting"],
+    ["the approval", "ready"],
+    ["the start", "running"],
+  ])("does not run a tool when %s could not be recorded", async (_, state) => {
+    const failure = Effect.die(new Error("The disk is full"));
+    const add = store.add.bind(store);
+    const move = store.move.bind(store);
+    vi.spyOn(store, "add").mockImplementation((record) =>
+      record.state === state ? failure : add(record),
+    );
+    vi.spyOn(store, "move").mockImplementation((key, from, to, result) =>
+      to === state ? failure : move(key, from, to, result),
+    );
+
+    const running = Promise.allSettled([gate.run(call("call-1"))]);
+    await Promise.allSettled([gate.decide("call-1", true)]);
+    await stop();
+
+    expect(await running).toMatchObject([{ status: "rejected" }]);
+    expect(deleteRow).not.toHaveBeenCalled();
+  });
+
+  it.effect("does not run a call whose caller stopped waiting, also when it is approved", () =>
+    Effect.gen(function* () {
+      const running = yield* Effect.forkChild(effectGate.run(call("call-1")), {
+        startImmediately: true,
+      });
+      expect(states()).toStrictEqual(["waiting"]);
+
+      yield* Fiber.interrupt(running);
+      yield* effectGate.decide("call-1", true);
+      controller.abort();
+      yield* effectGate.close;
+
+      expect(deleteRow).not.toHaveBeenCalled();
+      expect(states()).toStrictEqual(["cancelled"]);
+    }),
+  );
+
+  it.effect("saves the result of a running tool, also when its caller stops waiting", () =>
+    Effect.gen(function* () {
+      const tool = Promise.withResolvers<unknown>();
+      deleteRow.mockReturnValueOnce(tool.promise);
+      const running = yield* Effect.forkChild(effectGate.run(call("call-1")), {
+        startImmediately: true,
+      });
+      yield* effectGate.decide("call-1", true);
+      yield* Effect.promise(() => vi.waitFor(() => expect(deleteRow).toHaveBeenCalled()));
+
+      const interrupted = yield* Effect.forkChild(Fiber.interrupt(running), {
+        startImmediately: true,
+      });
+      tool.resolve("deleted");
+      yield* Fiber.join(interrupted);
+
+      expect([...store.calls.values()]).toMatchObject([{ state: "finished", result: '"deleted"' }]);
+      expect(outcomes()).toStrictEqual(["finished"]);
+    }),
+  );
+
   it("runs a call once when it arrives twice", async () => {
     const both = Promise.all([gate.run(call("call-1")), gate.run(call("call-1"))]);
     await vi.waitFor(() => expect(events).toHaveLength(1));
@@ -148,11 +270,15 @@ describe("ToolGate", () => {
 
   it("runs what was recorded, whatever the store does with its copy", async () => {
     const add = store.add.bind(store);
-    vi.spyOn(store, "add").mockImplementation(async (record) => {
-      const added = await add({ ...record, input: structuredClone(record.input) });
-      Object.assign(z.custom<object>().parse(record.input), { id: "row-2" });
-      return added;
-    });
+    vi.spyOn(store, "add").mockImplementation((record) =>
+      add({ ...record, input: structuredClone(record.input) }).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            Object.assign(z.custom<object>().parse(record.input), { id: "row-2" });
+          }),
+        ),
+      ),
+    );
 
     await runApproved("call-1");
 
@@ -164,7 +290,7 @@ describe("ToolGate", () => {
     await vi.waitFor(() => expect(events).toHaveLength(1));
     const move = vi.spyOn(store, "move");
     deleteRow.mockImplementationOnce(() => {
-      move.mockRejectedValueOnce(new Error("The disk is full"));
+      move.mockReturnValueOnce(Effect.die(new Error("The disk is full")));
       return Promise.resolve("deleted");
     });
     await gate.decide("call-1", true);
@@ -180,7 +306,7 @@ describe("ToolGate", () => {
     it("does not wait forever for the store", async () => {
       const running = Promise.allSettled([gate.run(call("call-1"))]);
       await vi.waitFor(() => expect(events).toHaveLength(1));
-      vi.spyOn(store, "move").mockReturnValue(new Promise(() => {}));
+      vi.spyOn(store, "move").mockReturnValue(Effect.uninterruptible(Effect.never));
 
       await expect(stop()).rejects.toThrow("could not be saved in time");
       await running;
@@ -223,13 +349,17 @@ describe("ToolGate", () => {
       ],
     ])("does not start an approved tool when %s at that moment", async (_, end) => {
       const move = store.move.bind(store);
-      vi.spyOn(store, "move").mockImplementation(async (key, from, to, result) => {
-        const moved = await move(key, from, to, result);
-        if (to === "running") {
-          end();
-        }
-        return moved;
-      });
+      vi.spyOn(store, "move").mockImplementation((key, from, to, result) =>
+        move(key, from, to, result).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              if (to === "running") {
+                end();
+              }
+            }),
+          ),
+        ),
+      );
       const running = Promise.allSettled([gate.run(call("call-1"))]);
       await vi.waitFor(() => expect(events).toHaveLength(1));
       await gate.decide("call-1", true);

@@ -1,4 +1,4 @@
-import type { AgentTool } from "@clanki/providers";
+import { type AgentTool, ToolFailed } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 import { z } from "zod";
 
@@ -9,6 +9,7 @@ import {
   requireAutomation,
   updateAutomation,
 } from "@clanki/engine/automations/registry";
+import type { AppError } from "@clanki/contracts/errors";
 import {
   automationIdSchema,
   createAutomationSchema,
@@ -27,7 +28,7 @@ import {
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import type { RunWithDb } from "@clanki/db/service";
+import { Db } from "@clanki/db/service";
 import { RowSource } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
@@ -39,26 +40,38 @@ function defineTool<Input>(definition: {
   description: string;
   inputSchema: Pick<z.ZodType<Input>, "~standard">;
   needsApproval?: true;
-  run: (input: Input) => Promise<unknown>;
-}): AgentTool {
+  run: (input: Input) => Effect.Effect<unknown, AppError, Db>;
+}) {
   const { run, needsApproval = false, ...tool } = definition;
   return {
     ...tool,
     needsApproval,
-    execute: async (input) => {
-      const parsed = await tool.inputSchema["~standard"].validate(input);
+    execute: Effect.fnUntraced(function* (input: unknown) {
+      // The check can pause. A promise that is not awaited has no `issues`, so it would allow all.
+      const result = tool.inputSchema["~standard"].validate(input);
+      const parsed = result instanceof Promise ? yield* Effect.promise(() => result) : result;
       if (parsed.issues) {
-        throw new TypeError(`${tool.name} got input that does not match its schema`);
+        return yield* Effect.fail(
+          new ToolFailed(`${tool.name} got input that does not match its schema`),
+        );
       }
-      return runAgentTool(() => run(parsed.value));
-    },
+      return yield* runAgentTool(run(parsed.value));
+    }),
   };
 }
 
 /** Everything the assistant can do, on behalf of this user. */
-export function createAgentTools(userId: string, runEffect: RunWithDb): AgentTool[] {
-  const writeRows: RunWithDb = (write) =>
-    runEffect(write.pipe(Effect.provideService(RowSource, { type: "chat", userId })));
+export const createAgentTools = Effect.fnUntraced(function* (userId: string) {
+  const db = yield* Db;
+  return defineTools(userId).map((tool): AgentTool => ({
+    ...tool,
+    execute: (input) => Effect.provideService(tool.execute(input), Db, db),
+  }));
+});
+
+function defineTools(userId: string) {
+  const writeRows = <A, E>(write: Effect.Effect<A, E, Db>) =>
+    Effect.provideService(write, RowSource, { type: "chat", userId });
 
   return [
     defineTool({
@@ -66,7 +79,7 @@ export function createAgentTools(userId: string, runEffect: RunWithDb): AgentToo
       description:
         "List all entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
       inputSchema: noInputSchema,
-      run: () => runEffect(listEntities()),
+      run: () => listEntities(),
     }),
     defineTool({
       name: "create_entity",
@@ -74,7 +87,7 @@ export function createAgentTools(userId: string, runEffect: RunWithDb): AgentToo
         "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
       inputSchema: toToolInput(createEntitySchema),
       needsApproval: true,
-      run: (input) => runEffect(createEntity(input)),
+      run: (input) => createEntity(input),
     }),
     defineTool({
       name: "modify_entity",
@@ -82,13 +95,13 @@ export function createAgentTools(userId: string, runEffect: RunWithDb): AgentToo
         "Add columns to an existing entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
       inputSchema: toToolInput(updateEntitySchema),
       needsApproval: true,
-      run: (input) => runEffect(updateEntity(input)),
+      run: (input) => updateEntity(input),
     }),
     defineTool({
       name: "list_links",
       description: "List all links (foreign-key relationships between entities).",
       inputSchema: noInputSchema,
-      run: () => runEffect(listLinks()),
+      run: () => listLinks(),
     }),
     defineTool({
       name: "create_link",
@@ -96,7 +109,7 @@ export function createAgentTools(userId: string, runEffect: RunWithDb): AgentToo
         "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities.",
       inputSchema: toToolInput(createLinkSchema),
       needsApproval: true,
-      run: (input) => runEffect(createLink(input)),
+      run: (input) => createLink(input),
     }),
     defineTool({
       name: "insert_rows",
@@ -110,7 +123,7 @@ export function createAgentTools(userId: string, runEffect: RunWithDb): AgentToo
       description:
         "Read rows from an existing entity table. Supports optional equality filters, sorting by a column, and a result limit (default 100, max 1000).",
       inputSchema: toToolInput(listRowsSchema),
-      run: ({ entity, ...options }) => runEffect(listRows(entity, options)),
+      run: ({ entity, ...options }) => listRows(entity, options),
     }),
     defineTool({
       name: "update_row",
@@ -130,15 +143,17 @@ export function createAgentTools(userId: string, runEffect: RunWithDb): AgentToo
       name: "list_automations",
       description: "List the names of all automations owned by the signed-in user.",
       inputSchema: noInputSchema,
-      run: async () =>
-        (await runEffect(listAutomations(userId))).map(({ id, name }) => ({ id, name })),
+      run: () =>
+        Effect.map(listAutomations(userId), (automations) =>
+          automations.map(({ id, name }) => ({ id, name })),
+        ),
     }),
     defineTool({
       name: "get_automation",
       description:
         "Get the full definition of an automation by id, including trigger, steps, enabled state, and metadata.",
       inputSchema: toToolInput(automationIdSchema),
-      run: ({ id }) => runEffect(requireAutomation(id, userId)),
+      run: ({ id }) => requireAutomation(id, userId),
     }),
     defineTool({
       name: "create_automation",
@@ -154,7 +169,7 @@ Step types (each needs a unique lowercase key):
 Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...] }.`,
       inputSchema: toToolInput(createAutomationSchema),
       needsApproval: true,
-      run: (input) => runEffect(createAutomation(userId, input)),
+      run: (input) => createAutomation(userId, input),
     }),
     defineTool({
       name: "update_automation",
@@ -162,17 +177,14 @@ Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...]
         "Update an existing automation by id. Provide only the fields to change: name, description, enabled, and/or definition (trigger + steps).",
       inputSchema: toToolInput(updateAutomationToolSchema),
       needsApproval: true,
-      run: ({ id, ...updates }) => runEffect(updateAutomation(id, userId, updates)),
+      run: ({ id, ...updates }) => updateAutomation(id, userId, updates),
     }),
     defineTool({
       name: "delete_automation",
       description: "Permanently delete an automation by id.",
       inputSchema: toToolInput(automationIdSchema),
       needsApproval: true,
-      run: async ({ id }) => {
-        await runEffect(deleteAutomation(id, userId));
-        return { id, deleted: true };
-      },
+      run: ({ id }) => Effect.as(deleteAutomation(id, userId), { id, deleted: true }),
     }),
   ];
 }

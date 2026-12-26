@@ -13,7 +13,6 @@ import { AiProviders } from "#/lib/ai/service.ts";
 import { AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
 import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { AppError } from "@clanki/contracts/errors";
-import type { Db } from "@clanki/db/service";
 import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import {
@@ -239,14 +238,12 @@ const startTurn = Effect.fnUntraced(function* ({
   const { running, fibers } = yield* Turns;
   const ai = yield* AiProviders;
   const provider = yield* ai.get(chat.provider);
-  // The tools run when the vendor calls them, which is outside of Effect.
-  const runEffect = Effect.runPromiseWith(yield* Effect.context<Db>());
   const session = provider.openSession({
     id: chat.id,
     mustExist: chat.isSaved,
     systemPrompt: SYSTEM_PROMPT,
-    tools: createAgentTools(chat.userId, runEffect),
-    toolCalls: chatToolCallStore,
+    tools: yield* createAgentTools(chat.userId),
+    toolCalls: yield* chatToolCallStore,
     maxSteps: AGENT_MAX_STEPS,
     ...(yield* ai.modelOption(chat.provider, "chat")),
   });
