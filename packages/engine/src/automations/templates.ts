@@ -2,7 +2,7 @@ import type { RowValues } from "@clanki/contracts/ontology/types";
 
 import type { RunContext } from "@clanki/contracts/automations/types";
 
-export const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
+const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
 
 export function extractTemplatePaths(value: string): string[] {
   const paths: string[] = [];

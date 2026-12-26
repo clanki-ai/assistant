@@ -49,7 +49,11 @@ async function deleteTranscripts(directory: string, sessionId: string): Promise<
   );
 }
 
-/** Finds a model by id or alias, with its default settings. The first Grok model when left out. */
+/**
+ * Finds a model by id or alias, with its default settings. The first Grok model when left out.
+ *
+ * @internal Exported for its tests.
+ */
 export function selectModel(models: SDKModel[], requested?: string): ModelSelection {
   const model = requested
     ? models.find(({ id, aliases }) => id === requested || aliases?.includes(requested))

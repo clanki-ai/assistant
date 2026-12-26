@@ -8,7 +8,7 @@ import {
   type OntologyEvent,
 } from "../ontology/types.ts";
 
-export const filterOpSchema = z.enum([
+const filterOpSchema = z.enum([
   "eq",
   "neq",
   "contains",
@@ -22,17 +22,17 @@ export const filterOpSchema = z.enum([
   "is_not_null",
 ]);
 
-export const filterClauseSchema = z.object({
+const filterClauseSchema = z.object({
   field: z.string().min(1),
   op: filterOpSchema,
   value: rowValueSchema.optional(),
 });
 
-export const filterSchema = z.object({
+const filterSchema = z.object({
   all: z.array(filterClauseSchema).optional(),
 });
 
-export const stepConditionSchema = z.object({
+const stepConditionSchema = z.object({
   path: z.string().min(1),
   op: z.enum(["eq", "neq", "truthy", "falsy"]).default("eq"),
   value: rowValueSchema.optional(),
@@ -51,7 +51,7 @@ const agentContextFieldSelectionSchema = z.object({
   label: z.string().min(1).optional(),
 });
 
-export const agentContextItemSchema = z.discriminatedUnion("source", [
+const agentContextItemSchema = z.discriminatedUnion("source", [
   agentContextFieldSelectionSchema.extend({
     source: z.literal("path"),
     path: z
@@ -69,7 +69,7 @@ export const agentContextItemSchema = z.discriminatedUnion("source", [
   }),
 ]);
 
-export const runAgentStepSchema = automationStepBaseSchema
+const runAgentStepSchema = automationStepBaseSchema
   .extend({
     type: z.literal("run_agent"),
     prompt: z.string().min(1),
@@ -84,33 +84,34 @@ export const runAgentStepSchema = automationStepBaseSchema
     "run_agent requires outputSchema and/or tools",
   );
 
-export const insertRowStepSchema = automationStepBaseSchema.extend({
+const insertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("insert_row"),
   entity: identifierSchema,
   values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
 });
 
-export const updateRowStepSchema = automationStepBaseSchema.extend({
+const updateRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("update_row"),
   entity: identifierSchema,
   rowId: z.union([z.number().int().positive(), z.string().min(1)]),
   values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
 });
 
-export const upsertRowStepSchema = automationStepBaseSchema.extend({
+const upsertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("upsert_row"),
   entity: identifierSchema,
   matchOn: z.record(z.string(), z.union([z.string(), rowValueSchema])),
   values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
 });
 
-export const webhookStepSchema = automationStepBaseSchema.extend({
+const webhookStepSchema = automationStepBaseSchema.extend({
   type: z.literal("webhook"),
   url: z.url(),
   method: z.enum(["POST", "PUT", "PATCH"]).optional().default("POST"),
   headers: z.record(z.string(), z.string()).optional(),
 });
 
+/** @internal Exported for its tests. */
 export const automationStepSchema = z.discriminatedUnion("type", [
   runAgentStepSchema,
   insertRowStepSchema,

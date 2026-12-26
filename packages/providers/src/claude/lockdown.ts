@@ -23,6 +23,7 @@ export function toAppToolName(claudeName: string): string | undefined {
   return claudeName.startsWith(TOOL_PREFIX) ? claudeName.slice(TOOL_PREFIX.length) : undefined;
 }
 
+/** @internal Exported for its tests. */
 export function toClaudeToolName(appName: string): string {
   return `${TOOL_PREFIX}${appName}`;
 }

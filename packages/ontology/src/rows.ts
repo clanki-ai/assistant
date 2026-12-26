@@ -239,7 +239,7 @@ export async function listRowsFromQuery(
   return listRowRecords(entityName, normalized);
 }
 
-export async function findExternalRowId(externalKey: ExternalKey): Promise<number | null> {
+async function findExternalRowId(externalKey: ExternalKey): Promise<number | null> {
   const db = getDb();
   const records = await db
     .select()

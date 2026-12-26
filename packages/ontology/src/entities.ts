@@ -72,7 +72,7 @@ export async function requireEntityByName(name: string) {
   return entity;
 }
 
-export async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
+async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
   const entity = await getEntityByName(name);
   if (!entity) {
     return null;

@@ -57,7 +57,7 @@ function resolvePropertyEntries(schema: Record<string, unknown>): {
   return { properties, required };
 }
 
-export function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>): z.ZodType {
+function buildZodSchemaFromOutputSchema(schema: Record<string, unknown>): z.ZodType {
   const { properties, required } = resolvePropertyEntries(schema);
   const shape: Record<string, z.ZodType> = {};
 

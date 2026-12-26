@@ -7,7 +7,7 @@ import type { TableColumnInfo } from "./row-validation.ts";
 import { sqliteTypeToColumnType } from "./sqlite-type.ts";
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
-export type TableInfoRow = {
+type TableInfoRow = {
   cid: number;
   name: string;
   type: string;
@@ -16,7 +16,7 @@ export type TableInfoRow = {
   pk: number;
 };
 
-export async function readTableInfo(
+async function readTableInfo(
   db: ReturnType<typeof getDb>,
   entityName: string,
 ): Promise<TableInfoRow[]> {

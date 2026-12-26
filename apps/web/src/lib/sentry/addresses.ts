@@ -30,6 +30,8 @@ function cutAddress(word: string): string {
  * Removes everything after the path from the addresses in what the browser is about to report. That
  * can be the token of a one-time link, or what the user searched for. The browser puts it in every
  * address that it remembers: of the page, its history, requests and how long they took.
+ *
+ * @internal Exported for its tests.
  */
 export function removeQueries<T>(report: T): T {
   if (typeof report === "object" && report !== null) {

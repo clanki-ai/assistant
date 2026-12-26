@@ -2,11 +2,11 @@ import { z } from "zod";
 
 export const integrationStatusSchema = z.enum(["connected", "disconnected", "error", "syncing"]);
 
-export const syncRunStatusSchema = z.enum(["running", "success", "partial", "failed"]);
+const syncRunStatusSchema = z.enum(["running", "success", "partial", "failed"]);
 
 export const integrationTypeSchema = z.enum(["gmail"]);
 
-export const syncStatsSchema = z.object({
+const syncStatsSchema = z.object({
   fetched: z.number().int().nonnegative(),
   inserted: z.number().int().nonnegative(),
   updated: z.number().int().nonnegative(),
