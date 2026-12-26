@@ -48,3 +48,9 @@ export const signInCodeSchema = z.object({ code: z.string().trim().regex(/^\S+$/
 
 export type ProviderInfo = z.infer<typeof providerInfoSchema>;
 export type SignInStepInfo = z.infer<typeof signInStepSchema>;
+
+/** The id in an address. Null when it is not a positive whole number. */
+export function parsePositiveId(raw: string): number | null {
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}

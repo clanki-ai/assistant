@@ -3,14 +3,11 @@ import { queryCollectionOptions } from "@tanstack/query-db-collection";
 
 import {
   entitiesQueryOptions,
-  entitiesStaleTimeMs,
   entityRecordSchema,
   linkRecordSchema,
   linksQueryOptions,
-  linksStaleTimeMs,
   rowRecordSchema,
   rowsQueryOptions,
-  rowsStaleTimeMs,
 } from "#/lib/entities/api.ts";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
@@ -19,7 +16,6 @@ export const entitiesCollection = createCollection(
     id: "entities",
     ...entitiesQueryOptions(),
     queryClient: getQueryClient(),
-    staleTime: entitiesStaleTimeMs,
     schema: entityRecordSchema,
     getKey: (item) => item.id,
   }),
@@ -30,7 +26,6 @@ export const linksCollection = createCollection(
     id: "links",
     ...linksQueryOptions(),
     queryClient: getQueryClient(),
-    staleTime: linksStaleTimeMs,
     schema: linkRecordSchema,
     getKey: (item) => item.id,
   }),
@@ -44,7 +39,6 @@ function createRowsCollection(entity: string) {
       id: `rows:${entity}`,
       ...rowsQueryOptions(entity),
       queryClient: getQueryClient(),
-      staleTime: rowsStaleTimeMs,
       schema: rowRecordSchema,
       getKey: (item) => item.id,
     }),

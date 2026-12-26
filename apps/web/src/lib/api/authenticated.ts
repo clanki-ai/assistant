@@ -2,7 +2,7 @@ import { runApiHandler } from "#/lib/api/response.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { AppError } from "@clanki/contracts/errors";
 
-export async function requireUserId(request: Request): Promise<string> {
+async function requireUserId(request: Request): Promise<string> {
   const session = await getSessionFromRequest(request);
   if (!session) {
     throw new AppError("Sign in required", "unauthorized", 401);

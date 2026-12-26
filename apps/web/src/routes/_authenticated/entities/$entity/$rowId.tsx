@@ -1,11 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { parsePositiveId } from "@clanki/contracts/api/schemas";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
-import {
-  ClientCollectionRoute,
-  CollectionStatusPage,
-} from "#/components/collection/CollectionPage.tsx";
-import { allCollectionsReady } from "#/components/collection/collections-ready.ts";
+import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
 import { Page } from "#/components/Page.tsx";
 import {
   entitiesCollection,
@@ -31,25 +28,17 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")(
 
 function EntityRowRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={<CollectionStatusPage backTo={entityListBackTo} message="Loading row…" />}
     >
       <EntityRowPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
-}
-
-function parseRowId(raw: string) {
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
 }
 
 function EntityRowPage() {
   const { entity: entityName, rowId: rowIdParam } = Route.useParams();
-  const rowId = parseRowId(rowIdParam);
+  const rowId = parsePositiveId(rowIdParam);
   const rowsCollection = getRowsCollection(entityName);
 
   const { data: entity, isReady: entityReady } = useLiveQuery(
@@ -72,15 +61,11 @@ function EntityRowPage() {
     q.from({ link: linksCollection }),
   );
 
-  const backTo = entityListBackTo;
-
   if (!entity || !row) {
     return (
       <CollectionStatusPage
-        backTo={backTo}
-        message={
-          allCollectionsReady(entityReady, rowReady, linksReady) ? "Row not found." : "Loading row…"
-        }
+        backTo={entityListBackTo}
+        message={entityReady && rowReady && linksReady ? "Row not found." : "Loading row…"}
       />
     );
   }

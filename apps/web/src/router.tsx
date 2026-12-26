@@ -6,7 +6,7 @@ import { getScriptNonce } from "#/lib/script-nonce.ts";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-  const router = createTanStackRouter({
+  return createTanStackRouter({
     routeTree,
     ssr: { nonce: getScriptNonce() },
     scrollRestoration: true,
@@ -19,8 +19,6 @@ export function getRouter() {
     defaultPendingMs: Infinity,
     defaultPendingMinMs: 0,
   });
-
-  return router;
 }
 
 declare module "@tanstack/react-router" {

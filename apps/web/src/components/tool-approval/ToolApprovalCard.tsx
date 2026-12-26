@@ -1,5 +1,4 @@
 import {
-  formatApprovalPayload,
   getToolApprovalDescription,
   getToolApprovalTitle,
   parseToolApprovalDetails,
@@ -14,7 +13,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
 import { CreateEntityApprovalDetailsView } from "./CreateEntityApprovalDetails.tsx";
 import { CreateLinkApprovalDetailsView } from "./CreateLinkApprovalDetails.tsx";
@@ -24,16 +22,15 @@ type ToolApprovalCardProps = {
   call: ToolCallPart;
   disabled: boolean;
   onDecide: (approved: boolean) => void;
-  className?: string;
 };
 
-export function ToolApprovalCard({ call, disabled, onDecide, className }: ToolApprovalCardProps) {
+export function ToolApprovalCard({ call, disabled, onDecide }: ToolApprovalCardProps) {
   const details = parseToolApprovalDetails(call.name, call.input);
   const title = getToolApprovalTitle(call.name, details);
   const description = getToolApprovalDescription(details);
 
   return (
-    <Card className={cn("w-full md:max-w-[90%]", className)}>
+    <Card className="w-full md:max-w-[90%]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
@@ -56,13 +53,13 @@ export function ToolApprovalCard({ call, disabled, onDecide, className }: ToolAp
         details.kind === "update_automation" ||
         details.kind === "delete_automation" ? (
           <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-            {formatApprovalPayload(details.input)}
+            {JSON.stringify(details.input, null, 2)}
           </pre>
         ) : null}
 
         {details.kind === "fallback" ? (
           <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-            {formatApprovalPayload(call.input)}
+            {JSON.stringify(call.input, null, 2)}
           </pre>
         ) : null}
       </CardContent>

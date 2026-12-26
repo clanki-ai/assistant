@@ -19,12 +19,14 @@ const MAX_RETRY_DELAY_MS = 60 * 60 * 1000;
 /** How long an aborted job gets to wind down before shutdown stops waiting for it. */
 const ABORT_GRACE_MS = 1_000;
 
+/** How many jobs run at the same time. */
+const CONCURRENCY = 8;
+
 export type JobRunnerOptions = {
   db: JobDatabase;
   handlers: JobHandler[];
   schedules?: Schedule[];
   onError?: (error: unknown, context: Record<string, unknown>) => void;
-  concurrency?: number;
   maxAttempts?: number;
   pollIntervalMs?: number;
   /** A job whose process died is picked up again after this long. */
@@ -74,7 +76,6 @@ export function createJobRunner({
   handlers,
   schedules = [],
   onError = (error, context) => log.error(error, context),
-  concurrency = 8,
   maxAttempts = 6,
   pollIntervalMs = 1_000,
   leaseMs = 15_000,
@@ -248,7 +249,7 @@ export function createJobRunner({
     }
 
     claiming = (async () => {
-      while (active.size < concurrency) {
+      while (active.size < CONCURRENCY) {
         const job = await claimNext();
         if (!job) {
           return;

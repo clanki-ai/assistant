@@ -5,7 +5,6 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 
 import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { THEME_INIT_SCRIPT } from "#/lib/theme.ts";
-import { NotFoundPage } from "#/components/NotFoundPage.tsx";
 import { SentryErrorBoundary } from "#/components/SentryErrorBoundary.tsx";
 import appCss from "../styles.css?url";
 
@@ -15,7 +14,6 @@ const SentryClient = lazy(async () => {
 });
 
 export const Route = createRootRoute({
-  notFoundComponent: NotFoundPage,
   head: () => ({
     meta: [
       {

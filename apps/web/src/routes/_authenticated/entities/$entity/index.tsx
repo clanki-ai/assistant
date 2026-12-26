@@ -1,11 +1,7 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
-import {
-  ClientCollectionRoute,
-  CollectionStatusPage,
-} from "#/components/collection/CollectionPage.tsx";
-import { allCollectionsReady } from "#/components/collection/collections-ready.ts";
+import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
 import { Page } from "#/components/Page.tsx";
 import {
   entitiesCollection,
@@ -44,11 +40,11 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/")({
 
 function EntityDetailRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={<CollectionStatusPage backTo={entityListBackTo} message="Loading entity…" />}
     >
       <EntityDetailPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
 }
 
@@ -87,14 +83,12 @@ function EntityDetailPage() {
   );
 
   const userColumns = entity.columns.filter((column) => column.name !== "id");
-  const displayColumns = getEntityListColumns(entity.columns).filter(
-    (column) => !column.name.endsWith("_id"),
-  );
   const tableColumns = getEntityListColumns(entity.columns);
+  const displayColumns = tableColumns.filter((column) => !column.name.endsWith("_id"));
   // A card already has these in its title.
   const titleColumn = getRowPrimaryColumn(entity.columns);
   const cardColumns = displayColumns.filter(({ name }) => name !== "id" && name !== titleColumn);
-  const isLoadingRows = !allCollectionsReady(rowsReady, linksReady);
+  const isLoadingRows = !(rowsReady && linksReady);
 
   return (
     <Page backTo={entityListBackTo}>

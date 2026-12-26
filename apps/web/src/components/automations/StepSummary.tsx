@@ -4,34 +4,33 @@ import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 type StepSummaryProps = {
   step: AutomationStep;
-  className?: string;
 };
 
-export function StepSummary({ step, className }: StepSummaryProps) {
+export function StepSummary({ step }: StepSummaryProps) {
   switch (step.type) {
     case "run_agent":
-      return <span className={className}>{formatStepTypeLabel(step)}</span>;
+      return <span>{formatStepTypeLabel(step)}</span>;
     case "insert_row":
       return (
-        <span className={className}>
+        <span>
           Insert row into <EntityButton name={step.entity} />
         </span>
       );
     case "update_row":
       return (
-        <span className={className}>
+        <span>
           Update row in <EntityButton name={step.entity} />
         </span>
       );
     case "upsert_row":
       return (
-        <span className={className}>
+        <span>
           Upsert row in <EntityButton name={step.entity} />
         </span>
       );
     case "webhook":
       return (
-        <span className={className}>
+        <span>
           {formatStepTypeLabel(step)} ({step.method})
         </span>
       );

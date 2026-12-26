@@ -1,31 +1,7 @@
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
-export function formatCellValue(value: unknown) {
-  if (value === null || value === undefined) {
-    return "—";
-  }
-
-  if (typeof value === "boolean") {
-    return value ? "true" : "false";
-  }
-
-  if (typeof value === "object") {
-    return JSON.stringify(value);
-  }
-
-  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint") {
-    return String(value);
-  }
-
-  if (typeof value === "symbol") {
-    return value.toString();
-  }
-
-  if (typeof value === "function") {
-    return value.name || "function";
-  }
-
-  return "—";
+export function formatCellValue(value: string | number | boolean | null | undefined) {
+  return value === null || value === undefined ? "—" : String(value);
 }
 
 /** The column that names a row, if there is one. */
@@ -50,11 +26,9 @@ export function getEntityListColumns(columns: EntityColumn[]) {
   return columns.filter((column) => column.name !== "body_text" && column.name !== "body_html");
 }
 
-export function formatEntityDate(date: Date | string) {
-  const value = typeof date === "string" ? new Date(date) : date;
-
+export function formatEntityDate(date: Date) {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(value);
+  }).format(date);
 }

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export function NotFoundPage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-background" data-testid="not-found-page">
+    <div className="flex min-h-dvh flex-col bg-background">
       <header className="flex items-center justify-end px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <ThemeToggle />
       </header>

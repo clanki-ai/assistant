@@ -1,8 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { parsePositiveId } from "@clanki/contracts/api/schemas";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import {
-  ClientCollectionRoute,
   CollectionStatusPage,
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
@@ -29,7 +29,7 @@ const automationsBackTo = { to: "/automations" as const, label: "Back to automat
 
 export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   loader: async ({ params }) => {
-    const automationId = parseAutomationId(params.id);
+    const automationId = parsePositiveId(params.id);
     await Promise.all([
       prefetchAutomations(),
       automationId === null ? Promise.resolve() : prefetchAutomationRuns(automationId),
@@ -38,27 +38,19 @@ export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   component: AutomationRunsRoute,
 });
 
-function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
-}
-
 function AutomationRunsRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={<CollectionStatusPage backTo={automationsBackTo} message="Loading runs…" />}
     >
       <AutomationRunsPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
 }
 
 function AutomationRunsPage() {
   const { id: idParam } = Route.useParams();
-  const automationId = parseAutomationId(idParam);
+  const automationId = parsePositiveId(idParam);
   const runsCollection = getAutomationRunsCollection(automationId ?? -1);
 
   const { data: automation, isReady: automationReady } = useLiveQuery(

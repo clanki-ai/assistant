@@ -1,12 +1,10 @@
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { parsePositiveId } from "@clanki/contracts/api/schemas";
+import { ClientOnly, createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { History, Power, Trash2 } from "lucide-react";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
-import {
-  ClientCollectionRoute,
-  CollectionStatusPage,
-} from "#/components/collection/CollectionPage.tsx";
+import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
 import { Page } from "#/components/Page.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
 import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
@@ -29,20 +27,12 @@ export const Route = createFileRoute("/_authenticated/automations/$id/")({
 
 function AutomationDetailRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={<CollectionStatusPage backTo={automationBackTo} message="Loading automation…" />}
     >
       <AutomationDetailPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
-}
-
-function parseAutomationId(raw: string) {
-  const id = Number.parseInt(raw, 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
 }
 
 async function refreshAutomations() {
@@ -52,7 +42,7 @@ async function refreshAutomations() {
 function AutomationDetailPage() {
   const router = useRouter();
   const { id: idParam } = Route.useParams();
-  const automationId = parseAutomationId(idParam);
+  const automationId = parsePositiveId(idParam);
 
   const { data: automationPage, isReady } = useLiveQuery(
     (q) =>
@@ -63,20 +53,8 @@ function AutomationDetailPage() {
     [automationId],
   );
 
-  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const runAction = async (actionKey: string, action: () => Promise<void>) => {
-    setBusyAction(actionKey);
-    setError(null);
-
-    try {
-      await action();
-    } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Something went wrong");
-    }
-    setBusyAction(null);
-  };
 
   const handleToggleEnabled = () => {
     if (!automationPage) {
@@ -92,19 +70,22 @@ function AutomationDetailPage() {
     });
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!automationPage) {
       return;
     }
 
-    void runAction("delete", async () => {
-      const tx = automationCollection.delete(automationPage.id);
-      await tx.isPersisted.promise;
-      await router.navigate({ to: "/automations" });
-    });
-  };
+    setIsDeleting(true);
+    setError(null);
 
-  const isBusy = busyAction !== null;
+    try {
+      await automationCollection.delete(automationPage.id).isPersisted.promise;
+      await router.navigate({ to: "/automations" });
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Something went wrong");
+    }
+    setIsDeleting(false);
+  };
 
   if (!automationPage) {
     return (
@@ -147,7 +128,7 @@ function AutomationDetailPage() {
             type="button"
             variant={automation.enabled ? "default" : "outline"}
             size="sm"
-            disabled={isBusy}
+            disabled={isDeleting}
             onClick={handleToggleEnabled}
             className={cn(!automation.enabled && "text-muted-foreground")}
           >
@@ -166,17 +147,17 @@ function AutomationDetailPage() {
             type="button"
             variant="destructive"
             size="sm"
-            disabled={isBusy}
-            onClick={handleDelete}
+            disabled={isDeleting}
+            onClick={() => void handleDelete()}
           >
             <Trash2 className="size-4" aria-hidden />
-            {busyAction === "delete" ? "Deleting…" : "Delete"}
+            {isDeleting ? "Deleting…" : "Delete"}
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={isBusy}
+            disabled={isDeleting}
             onClick={() => void refreshAutomations()}
           >
             Refresh

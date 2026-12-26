@@ -1,12 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowRight, Database } from "lucide-react";
 
-import {
-  ClientCollectionRoute,
-  CollectionStatusPage,
-} from "#/components/collection/CollectionPage.tsx";
-import { allCollectionsReady } from "#/components/collection/collections-ready.ts";
+import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
 import { Page } from "#/components/Page.tsx";
 import {
   entitiesCollection,
@@ -40,13 +36,13 @@ function EntitiesIndexHeader() {
 
 function EntitiesIndexRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={
         <CollectionStatusPage header={<EntitiesIndexHeader />} message="Loading entities…" />
       }
     >
       <EntitiesIndexPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
 }
 
@@ -68,7 +64,7 @@ function EntitiesIndexPage() {
     }
   }
 
-  if (!allCollectionsReady(entitiesReady, linksReady)) {
+  if (!(entitiesReady && linksReady)) {
     return <CollectionStatusPage header={<EntitiesIndexHeader />} message="Loading entities…" />;
   }
 
