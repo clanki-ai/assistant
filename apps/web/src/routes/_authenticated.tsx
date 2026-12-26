@@ -3,7 +3,6 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AppSidebar } from "#/components/AppSidebar.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
-import { GmailNotice } from "#/components/GmailNotice.tsx";
 import { SessionGuard } from "#/components/SessionGuard.tsx";
 import { settingsSearchSchema } from "#/components/settings/sections.ts";
 import { SettingsDialog } from "#/components/settings/SettingsDialog.tsx";
@@ -39,7 +38,6 @@ function AuthenticatedLayout() {
             <Outlet />
           </SidebarInset>
           <SettingsDialog />
-          <GmailNotice />
         </SidebarProvider>
       </SessionGuard>
     </QueryClientProvider>

@@ -65,8 +65,6 @@ const envSchema = z.object({
     .transform((value) => (value === "loopback" ? value : splitList(value)))
     .pipe(z.union([z.literal("loopback"), z.array(z.union([z.ipv4(), z.ipv6()]))])),
   PUBLIC_URL: optionalText.pipe(httpUrl.optional()),
-  /** The name of `PUBLIC_URL` in earlier versions. */
-  BETTER_AUTH_URL: optionalText,
   // Set by portless, which serves the development server under this address.
   PORTLESS_URL: optionalText.pipe(httpUrl.optional()),
   SENTRY_DSN: optionalText,
@@ -90,8 +88,6 @@ export type AppConfig = {
   /** Where the sign-ins with AI providers are. */
   clankiHome: string;
   sentry: { dsn: string | undefined; release: string | undefined };
-  /** For whoever starts the server. */
-  warnings: string[];
 };
 
 /** @internal Exported for `vite.config.ts` and its tests. */
@@ -131,9 +127,6 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     },
     clankiHome,
     sentry: { dsn: values.SENTRY_DSN, release: values.SENTRY_RELEASE },
-    warnings: values.BETTER_AUTH_URL
-      ? ["BETTER_AUTH_URL is no longer used. Rename it to PUBLIC_URL, or remove it."]
-      : [],
   };
 }
 

@@ -79,8 +79,6 @@ No integration has its own trigger yet: Gmail writes rows, and automations react
 
 The rows of an entity `film` are in the table `entity_film`, so an entity can have any name without touching a table of Clanki or SQLite. `entityTableName()` in `entity-tables.ts` of `packages/db` is the only place that adds the prefix, and only SQL uses the result: the API, links, automations and external ids all use `film`. Never give a table or index of Clanki a name that starts with `entity_`.
 
-A database from before the prefix gets it in `prefixEntityTables()`, right after the migrations. That cannot be an SQL migration, because SQLite cannot rename tables whose names it has to look up.
-
 ### Row events
 
 `subscribeToRowEvents()` in `events.ts` of `packages/ontology` takes a function that gets each event just before its row is written, and returns statements for the same batch. So a row, its external id, its automation runs and their jobs are saved together or not at all. To give events the complete row, `rows.ts` works out the row, including its id, before writing it. Row writes therefore run one at a time.
@@ -114,7 +112,7 @@ Later and separately: offline caching and mobile.
 - **Provider sessions are our own small interface:** start, send, stream events, approve or deny a tool, stop. There is one adapter per vendor, on the SDK's own approval callbacks.
 - **Clanki's home is `~/.clanki`,** or `CLANKI_HOME`:
   - `providers/<vendor>/`: AI sign-ins, shared by all checkouts and installed apps
-  - `data/`: the database, `clanki.db`, and local secret of the web server, desktop and `npx clanki`. A database with its old name, `ontology.db`, is renamed at the start. `credential-key` encrypts the credentials in that database
+  - `data/`: the database, `clanki.db`, and local secret of the web server, desktop and `npx clanki`. `credential-key` encrypts the credentials in that database
   - `logs/`
 - **Every checkout uses `~/.clanki`** too. Git worktrees, where agents work, get their own `CLANKI_HOME` in `.env` from `scripts/setup-worktree.ts`; the app does not know about worktrees.
 - **Credentials of other services are encrypted in the database,** by the store in `credentials.ts` of `packages/db`. Its key is a file next to the database, also for the desktop app: in the keychain of the system, `pnpm start` and `npx clanki` could not read it.

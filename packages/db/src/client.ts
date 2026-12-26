@@ -147,29 +147,13 @@ export async function emptyWriteAheadLog(client: Client): Promise<void> {
   }
 }
 
-/** In `PRAGMA user_version`, once the database holds nothing of the removed accounts. */
-const ERASED_VERSION = 1;
-
-/**
- * Deleted data stays readable in the file, such as the passwords and sessions of the accounts that
- * the migrations removed. So this writes the database anew, once. It needs as much free space as the
- * database takes. The version is set last, so after a crash or a failure the next start tries again.
- */
-async function eraseRemovedAccounts(client: Client): Promise<void> {
-  const version = (await client.execute("PRAGMA user_version")).rows[0]?.user_version;
-  const isErased = Number(version) >= ERASED_VERSION;
+/** For what was deleted when the last server ended before it could do this. */
+async function eraseDeleted(client: Client): Promise<void> {
   try {
-    if (!isErased) {
-      await client.execute("VACUUM");
-    }
-    // Also when the last server ended before it could do this.
     await emptyWriteAheadLog(client);
-    if (!isErased) {
-      await client.execute(`PRAGMA user_version = ${ERASED_VERSION}`);
-    }
   } catch (error) {
     log.warn(
-      "Could not erase what is left of the removed accounts from the database. The next start tries again.",
+      "Could not erase deleted data from the write-ahead log of the database. The next start tries again.",
       error,
     );
   }
@@ -180,7 +164,7 @@ export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptio
   const db = await connectDatabase(file);
   try {
     await migrate(db, { migrationsFolder });
-    await eraseRemovedAccounts(db.$client);
+    await eraseDeleted(db.$client);
     return db;
   } catch (error) {
     db.$client.close();

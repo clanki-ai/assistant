@@ -21,7 +21,6 @@ import { rowRoute } from "./routes/entities/$entity/rows/$rowId.ts";
 import { integrationsRoute } from "./routes/integrations.ts";
 import { integrationRoute } from "./routes/integrations/$id.ts";
 import { integrationSyncRoute } from "./routes/integrations/$id/sync.ts";
-import { gmailNoticeRoute } from "./routes/integrations/gmail-notice.ts";
 import { linksRoute } from "./routes/links.ts";
 import { pairingLinksRoute } from "./routes/pairing-links.ts";
 import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
@@ -55,7 +54,6 @@ export const routes: ApiRoute[] = [
   integrationsRoute,
   integrationRoute,
   integrationSyncRoute,
-  gmailNoticeRoute,
   linksRoute,
   pairingLinksRoute,
   pairingLinkRoute,

@@ -1,15 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -41,27 +32,9 @@ async function start(folder: string) {
   };
 }
 
-/** A data folder as the previous version leaves it after a crash: the newest data is in the log. */
-async function createOldFolder() {
-  const { addNote } = await start("source");
-  await addNote("first");
-  await lockDataDirectory(join(directory, "data")).then((release) => release());
-  for (const suffix of ["", "-wal", "-shm"]) {
-    copyFileSync(
-      join(directory, `source/clanki.db${suffix}`),
-      join(directory, `data/ontology.db${suffix}`),
-    );
-  }
-  await stop?.();
-}
-
-const listDatabases = () =>
-  readdirSync(join(directory, "data")).filter((name) => /^(clanki|ontology)\./.test(name));
-
-beforeEach(async () => {
+beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "clanki-runtime-"));
   vi.spyOn(console, "info").mockImplementation(() => {});
-  await createOldFolder();
 });
 afterEach(async () => {
   await stop?.();
@@ -70,37 +43,19 @@ afterEach(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-it("carries over a database with the old name, and keeps it at the next start", async () => {
-  const first = await start("data");
-  expect(await first.listNotes()).toStrictEqual([{ text: "first" }]);
-  expect(listDatabases().filter((name) => name.startsWith("ontology"))).toStrictEqual([]);
-  await first.addNote("second");
+it("keeps the data at the next start", async () => {
+  const { addNote } = await start("data");
+  await addNote("first");
   await stop?.();
 
-  const second = await start("data");
-  expect(await second.listNotes()).toStrictEqual([{ text: "first" }, { text: "second" }]);
+  const { listNotes } = await start("data");
+  expect(await listNotes()).toStrictEqual([{ text: "first" }]);
 });
 
-it.each(["clanki.db", "clanki.db-wal"])(
-  "refuses to choose between the old database and %s, and changes neither",
-  async (name) => {
-    writeFileSync(join(directory, "data", name), "other");
-    const files = listDatabases();
-    const read = () => files.map((file) => readFileSync(join(directory, "data", file)));
-    const before = read();
-
-    await expect(start("data")).rejects.toThrow("contains both ontology.db");
-
-    expect(listDatabases()).toStrictEqual(files);
-    expect(read()).toStrictEqual(before);
-  },
-);
-
-it("leaves the old database alone while another process uses the folder", async () => {
+it("creates no database while another process uses the folder", async () => {
   const release = await lockDataDirectory(join(directory, "data"));
   try {
     await expect(start("data")).rejects.toThrow("Another Clanki");
-    expect(existsSync(join(directory, "data/ontology.db-wal"))).toBe(true);
     expect(existsSync(join(directory, "data/clanki.db"))).toBe(false);
   } finally {
     release();
@@ -108,6 +63,7 @@ it("leaves the old database alone while another process uses the folder", async 
 });
 
 it("starts while `clanki link` checks whether a server is running", async () => {
+  mkdirSync(join(directory, "data"));
   const check = spawn(process.execPath, [
     "--eval",
     `const { DatabaseSync } = require("node:sqlite");
@@ -118,8 +74,7 @@ it("starts while `clanki link` checks whether a server is running", async () => 
   ]);
   await once(check.stdout, "data");
 
-  const { listNotes } = await start("data");
-  expect(await listNotes()).toStrictEqual([{ text: "first" }]);
+  await expect(start("data")).resolves.toBeDefined();
 });
 
 it("makes links worthless that were created before it started", async () => {
@@ -139,15 +94,10 @@ it("makes links worthless that were created before it started", async () => {
 it.each([0o770, 0o702])(
   "refuses a data folder that others can change, with mode %o",
   async (mode) => {
+    mkdirSync(join(directory, "data"));
     chmodSync(join(directory, "data"), mode);
 
     await expect(start("data")).rejects.toThrow(/chmod go-w.*DATA_DIR/);
-    expect(listDatabases()).toContain("ontology.db");
+    expect(existsSync(join(directory, "data/clanki.db"))).toBe(false);
   },
 );
-
-it("removes the secret of the accounts that no longer exist", async () => {
-  writeFileSync(join(directory, "data/auth-secret"), "old");
-  await start("data");
-  expect(existsSync(join(directory, "data/auth-secret"))).toBe(false);
-});
