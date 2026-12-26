@@ -86,6 +86,11 @@ describe("ToolGate", () => {
     return running;
   };
 
+  /** For an approval of a call that does not start before the end of the turn. */
+  const approveInVain = async (id: string) => {
+    await expect(gate.decide(id, true)).rejects.toMatchObject({ code: "approval-refused" });
+  };
+
   const stop = () => {
     controller.abort();
     return gate.close();
@@ -114,10 +119,12 @@ describe("ToolGate", () => {
   it("ends the turn when an approved call arrives with other input", async () => {
     const allowed = gate.authorize(call("call-1"));
     await vi.waitFor(() => expect(events).toHaveLength(1));
-    await gate.decide("call-1", true);
+    const refused = approveInVain("call-1");
     expect(await allowed).toStrictEqual({ allowed: true });
 
     await expect(gate.run(call("call-1", "row-2"))).rejects.toMatchObject({ code: "containment" });
+    await gate.close();
+    await refused;
 
     expect(controller.signal.aborted).toBe(true);
     expect(deleteRow).not.toHaveBeenCalled();
@@ -166,13 +173,15 @@ describe("ToolGate", () => {
   it("does not take a foreign tool for the approved call whose id it has", async () => {
     const allowed = gate.authorize(call("call-1"));
     await vi.waitFor(() => expect(events).toHaveLength(1));
-    await gate.decide("call-1", true);
+    const refused = approveInVain("call-1");
     await allowed;
 
     const foreign = call("call-1", "row-1", "Bash");
     await expect(gate.authorize(foreign)).rejects.toMatchObject({ _tag: "ContainmentBroken" });
 
     await expect(gate.run(call("call-1"))).rejects.toMatchObject({ _tag: "TurnEnded" });
+    await gate.close();
+    await refused;
     expect(deleteRow).not.toHaveBeenCalled();
   });
 
@@ -181,7 +190,11 @@ describe("ToolGate", () => {
     ["the approval", "ready"],
     ["the start", "running"],
   ])("does not run a tool when %s could not be recorded", async (_, state) => {
-    const failure = Effect.die(new Error("The disk is full"));
+    const hasFailed = vi.fn<() => void>();
+    const failure = Effect.andThen(
+      Effect.sync(hasFailed),
+      Effect.die(new Error("The disk is full")),
+    );
     const add = store.add.bind(store);
     const move = store.move.bind(store);
     vi.spyOn(store, "add").mockImplementation((record) =>
@@ -192,10 +205,12 @@ describe("ToolGate", () => {
     );
 
     const running = Promise.allSettled([gate.run(call("call-1"))]);
-    await Promise.allSettled([gate.decide("call-1", true)]);
+    const decided = Promise.allSettled([gate.decide("call-1", true)]);
+    await vi.waitFor(() => expect(hasFailed).toHaveBeenCalled());
     await stop();
 
     expect(await running).toMatchObject([{ status: "rejected" }]);
+    expect(await decided).toMatchObject([{ status: "rejected" }]);
     expect(deleteRow).not.toHaveBeenCalled();
   });
 
@@ -207,9 +222,12 @@ describe("ToolGate", () => {
       expect(states()).toStrictEqual(["waiting"]);
 
       yield* Fiber.interrupt(running);
-      yield* effectGate.decide("call-1", true);
+      const deciding = yield* Effect.forkChild(Effect.flip(effectGate.decide("call-1", true)), {
+        startImmediately: true,
+      });
       controller.abort();
       yield* effectGate.close;
+      expect(yield* Fiber.join(deciding)).toMatchObject({ _tag: "CallNotWaiting" });
 
       expect(deleteRow).not.toHaveBeenCalled();
       expect(states()).toStrictEqual(["cancelled"]);
@@ -362,9 +380,10 @@ describe("ToolGate", () => {
       );
       const running = Promise.allSettled([gate.run(call("call-1"))]);
       await vi.waitFor(() => expect(events).toHaveLength(1));
-      await gate.decide("call-1", true);
+      const refused = approveInVain("call-1");
       await vi.waitFor(() => expect(controller.signal.aborted).toBe(true));
       await gate.close();
+      await refused;
 
       expect(await running).toMatchObject([{ status: "rejected" }]);
       expect(deleteRow).not.toHaveBeenCalled();
@@ -385,6 +404,19 @@ describe("ToolGate", () => {
       expect(await running).toMatchObject([{ status: "rejected" }]);
       expect(states()).toStrictEqual(["cancelled"]);
       expect(outcomes()).toStrictEqual(["cancelled"]);
+    });
+
+    it("refuses an approval when the vendor had not called the tool yet", async () => {
+      const allowed = gate.authorize(call("call-1"));
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+      const refused = approveInVain("call-1");
+      expect(await allowed).toStrictEqual({ allowed: true });
+
+      await stop();
+
+      await refused;
+      expect(deleteRow).not.toHaveBeenCalled();
+      expect(states()).toStrictEqual(["cancelled"]);
     });
 
     it("refuses an answer that comes after it", async () => {

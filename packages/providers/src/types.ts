@@ -95,7 +95,10 @@ export type AgentSession = {
   send: (
     message: UserMessage,
   ) => Effect.Effect<Stream.Stream<SessionEvent, AiError>, SessionBusy, Scope.Scope>;
-  /** Answers a call that waits for approval. Fails unless this very call is waiting now. */
+  /**
+   * Answers a call that waits for approval. Fails unless this very call is waiting now. An approval
+   * succeeds once the tool starts, and fails when the turn ends before that.
+   */
   decide: (callId: string, approved: boolean) => Effect.Effect<void, CallNotWaiting>;
   /**
    * Ends the running turn and the vendor's process. The session can go on after it. Waits for a tool

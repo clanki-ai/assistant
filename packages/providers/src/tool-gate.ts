@@ -31,6 +31,8 @@ type OpenCall = {
   input: unknown;
   /** Whether the user approved it. False too when the turn ended first. */
   approval: Deferred.Deferred<boolean>;
+  /** Whether the tool started. False when the turn ended first. */
+  started: Deferred.Deferred<boolean>;
   /** Set as soon as the tool is done, also when that could not be saved. */
   result?: ToolResult;
 };
@@ -135,6 +137,7 @@ export function createToolGate(options: {
 
       unstarted.delete(call.id);
       running.add(call);
+      yield* Deferred.succeed(call.started, true);
       emit({ type: "tool-running", id: call.id });
       const result = yield* execute(call, signal);
       call.result = result;
@@ -173,6 +176,9 @@ export function createToolGate(options: {
         return yield* Effect.fail(new CallNotWaiting());
       }
       yield* Deferred.succeed(call.approval, approved);
+      if (approved && !(yield* Deferred.await(call.started))) {
+        return yield* Effect.fail(new CallNotWaiting());
+      }
     },
     track,
     Effect.uninterruptible,
@@ -180,8 +186,9 @@ export function createToolGate(options: {
 
   const close = Effect.gen(function* () {
     const waiting = [...unstarted.values()];
-    for (const { approval } of waiting) {
+    for (const { approval, started } of waiting) {
       yield* Deferred.succeed(approval, false);
+      yield* Deferred.succeed(started, false);
     }
     const [cancelled] = yield* Effect.all(
       [
@@ -327,7 +334,8 @@ export function createToolGate(options: {
       yield* move(id, state, "cancelled");
       return yield* Effect.fail(new TurnEnded({ cause: signal.reason }));
     }
-    const call: OpenCall = { id, tool, input, approval };
+    const started = yield* Deferred.make<boolean>();
+    const call: OpenCall = { id, tool, input, approval, started };
     unstarted.set(id, call);
     emit({ type: "tool-call", id, name, input: structuredClone(input), needsApproval });
     return call;
