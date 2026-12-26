@@ -6,10 +6,6 @@ function normalizeSqliteTypeName(sqlType: string): string {
   return sqlType.trim().toUpperCase();
 }
 
-function isBooleanSqliteType(sqlType: string): boolean {
-  return normalizeSqliteTypeName(sqlType).includes("BOOL");
-}
-
 export function classifySqliteStorageKind(sqlType: string): SqliteStorageKind {
   const normalized = normalizeSqliteTypeName(sqlType);
 
@@ -25,17 +21,9 @@ export function classifySqliteStorageKind(sqlType: string): SqliteStorageKind {
 }
 
 export function sqliteTypeToColumnType(sqliteType: string): ColumnType {
-  if (isBooleanSqliteType(sqliteType)) {
+  if (normalizeSqliteTypeName(sqliteType).includes("BOOL")) {
     return "boolean";
   }
 
   return classifySqliteStorageKind(sqliteType);
-}
-
-export function isIntegerSqliteType(sqlType: string): boolean {
-  return classifySqliteStorageKind(sqlType) === "integer";
-}
-
-export function isRealSqliteType(sqlType: string): boolean {
-  return classifySqliteStorageKind(sqlType) === "real";
 }

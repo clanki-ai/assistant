@@ -1,6 +1,6 @@
 import { AppError } from "@clanki/contracts/errors";
 import { validateRowValue, type RowRecord, type TableColumnInfo } from "./row-validation.ts";
-import { isIntegerSqliteType, isRealSqliteType } from "./sqlite-type.ts";
+import { classifySqliteStorageKind } from "./sqlite-type.ts";
 import type { ListRowsOptions, ListRowsQuery, RowValues } from "@clanki/contracts/ontology/types";
 
 export type NormalizedListRowsOptions = {
@@ -26,11 +26,12 @@ function parseQueryFilterValue(
     return false;
   }
 
-  if (isIntegerSqliteType(column.sqlType) && /^-?\d+$/.test(raw)) {
+  const kind = classifySqliteStorageKind(column.sqlType);
+  if (kind === "integer" && /^-?\d+$/.test(raw)) {
     return Number.parseInt(raw, 10);
   }
 
-  if (isRealSqliteType(column.sqlType) && /^-?\d+(\.\d+)?$/.test(raw)) {
+  if (kind === "real" && /^-?\d+(\.\d+)?$/.test(raw)) {
     return Number.parseFloat(raw);
   }
 
@@ -92,10 +93,5 @@ export function parseListRowsQueryParams(
     filters[key] = parseQueryFilterValue(column, value);
   }
 
-  return validateListRowsOptions(columns, {
-    sort: query.sort,
-    order: query.order,
-    limit: query.limit,
-    filters,
-  });
+  return validateListRowsOptions(columns, { ...query, filters });
 }
