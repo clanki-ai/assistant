@@ -1,6 +1,5 @@
 import { findCredentialSecret, getConfig, getCredentialSecret } from "#/config/index.ts";
 import { createCredentialStore } from "@clanki/db/credentials";
-import type { MailSettings } from "@clanki/integrations/mail/live-mailbox";
 import { createMailSync, type MailSync } from "@clanki/integrations/mail/mail-sync";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
@@ -8,8 +7,8 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 /** On `globalThis`, so that a dev-server reload can end the connections of the previous version. */
 const holder = globalThis as typeof globalThis & { clankiMailSync?: MailSync };
 
-/** Connects to the mailboxes. Tests pass the settings for a server of their own. */
-export async function startMail(settings: Partial<MailSettings> = {}): Promise<void> {
+/** Connects to the mailboxes. */
+export async function startMail(): Promise<void> {
   await stopMail();
   const config = getConfig();
   const secret = {
@@ -22,7 +21,6 @@ export async function startMail(settings: Partial<MailSettings> = {}): Promise<v
     provider: gmail,
     credentials: createCredentialStore(secret),
     onError: captureUnexpectedError,
-    ...settings,
   });
   holder.clankiMailSync = mail;
   await mail.start();

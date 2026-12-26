@@ -84,11 +84,7 @@ export type ConnectMailOptions = {
   /** Mail arrived or went. May be called many times for one change. */
   onChange?: () => void;
   /** Ends the connection, also while it is being made. */
-  signal?: AbortSignal;
-  /** For making the connection and signing in. */
-  signInMs?: number;
-  /** Trusts this certificate authority instead of the usual ones, for a server in a test. */
-  ca?: string;
+  signal: AbortSignal;
 };
 
 /**
@@ -97,14 +93,14 @@ export type ConnectMailOptions = {
  * `MailError`. While nothing else happens, the connection waits for news about all mail.
  */
 export async function connectMail(options: ConnectMailOptions) {
-  const { provider, address, key, onChange, signal, signInMs = SIGN_IN_TIMEOUT_MS, ca } = options;
+  const { provider, address, key, onChange, signal } = options;
   const client = new ImapFlow({
     host: provider.host,
     port: provider.port,
     secure: true,
     auth: { user: address, pass: key },
     // Said explicitly, so that `NODE_TLS_REJECT_UNAUTHORIZED` cannot turn it off.
-    tls: { rejectUnauthorized: true, minVersion: "TLSv1.2", ca },
+    tls: { rejectUnauthorized: true, minVersion: "TLSv1.2" },
     logger: false,
     // Otherwise it tells the version of the operating system.
     clientInfo: { name: "Clanki", version: false, vendor: false, os: false, "support-url": false },
@@ -131,9 +127,9 @@ export async function connectMail(options: ConnectMailOptions) {
   });
   const close = () => client.close();
   const isClosed = () => client.isClosed;
-  signal?.addEventListener("abort", close, { once: true });
+  signal.addEventListener("abort", close, { once: true });
   client.on("close", () => {
-    signal?.removeEventListener("abort", close);
+    signal.removeEventListener("abort", close);
     end(lastError);
   });
 
@@ -154,9 +150,9 @@ export async function connectMail(options: ConnectMailOptions) {
     }
   }
 
-  const timer = setTimeout(close, signInMs);
+  const timer = setTimeout(close, SIGN_IN_TIMEOUT_MS);
   const folders = await run(async () => {
-    signal?.throwIfAborted();
+    signal.throwIfAborted();
     await client.connect();
     return client.list();
   })
