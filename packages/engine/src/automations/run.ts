@@ -1,7 +1,11 @@
-import { NonRetryableJobError, type JobContext } from "../jobs/index.ts";
-import type { RunWithDb } from "@clanki/db/service";
-import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "@clanki/contracts/errors";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
 
+import { log } from "@clanki/contracts/log";
+import type { AutomationStep } from "@clanki/contracts/automations/types";
+
+import { NonRetryableJobError, type JobContext } from "../jobs/index.ts";
+import { StepFailed } from "./errors.ts";
 import { executeAutomationStep, type GenerateStructured } from "./executor.ts";
 import type { AutomationRunJob } from "./job.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
@@ -13,31 +17,27 @@ import {
   markAutomationRunSuccess,
   persistAutomationRunStepResults,
 } from "./runs.ts";
-import type { AutomationStep } from "@clanki/contracts/automations/types";
-import { log } from "@clanki/contracts/log";
 
-function toStepError(step: AutomationStep, error: unknown): Error {
-  const message = error instanceof Error ? error.message : "Automation step failed";
-  const fullMessage = `automation step "${step.key}" (${step.type}) failed: ${message}`;
+function toStepError(step: AutomationStep, cause: unknown): NonRetryableJobError | StepFailed {
+  const reason = cause instanceof Error ? cause.message : "Automation step failed";
+  const message = `automation step "${step.key}" (${step.type}) failed: ${reason}`;
 
-  return error instanceof AiPermanentError ||
-    (isAppError(error) && error.code === AI_NOT_CONFIGURED)
-    ? new NonRetryableJobError(fullMessage, { cause: error })
-    : new Error(fullMessage, { cause: error });
+  return cause instanceof NonRetryableJobError
+    ? new NonRetryableJobError(message, { cause })
+    : new StepFailed(message, { cause });
 }
 
 /**
  * Executes the steps of a run in order. Each result is saved before the next step
  * starts, so a run that is retried or resumed after a restart skips finished steps.
  */
-export async function executeAutomationRun(
+export const executeAutomationRun = Effect.fnUntraced(function* (
   job: AutomationRunJob,
-  { signal, checkpoint }: JobContext,
+  { checkpoint }: JobContext,
   generate: GenerateStructured,
-  runEffect: RunWithDb,
-): Promise<void> {
-  const run = await findAutomationRun(job);
-  const automation = await getAutomationByIdForExecution(job.automationId);
+) {
+  const run = yield* findAutomationRun(job);
+  const automation = yield* getAutomationByIdForExecution(job.automationId);
   if (!run || !automation) {
     // Deleting an automation deletes its runs, so there is nothing left to do.
     log.info("Skipping run of a deleted automation", job);
@@ -48,39 +48,41 @@ export async function executeAutomationRun(
     return;
   }
 
-  await markAutomationRunRunning(run.id);
+  yield* markAutomationRunRunning(run.id);
   const stepResults = { ...run.stepResults };
 
+  // An interruption between a step and the save of its result would do the step again.
+  const runStep = Effect.fnUntraced(function* (step: AutomationStep) {
+    stepResults[step.key] = yield* executeAutomationStep(
+      step,
+      { trigger: run.triggerSnapshot, steps: { ...stepResults } },
+      { userId: automation.userId, automationRunId: run.id, generate },
+    ).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterrupts(cause)
+          ? Effect.interrupt
+          : Effect.fail(toStepError(step, Cause.squash(cause))),
+      ),
+    );
+    yield* persistAutomationRunStepResults(run.id, stepResults);
+    yield* checkpoint;
+  }, Effect.uninterruptible);
+
   for (const step of run.definitionSnapshot.steps) {
-    if (Object.hasOwn(stepResults, step.key)) {
-      continue;
+    if (!Object.hasOwn(stepResults, step.key)) {
+      yield* runStep(step);
     }
-
-    signal.throwIfAborted();
-
-    try {
-      stepResults[step.key] = await executeAutomationStep(
-        step,
-        { trigger: run.triggerSnapshot, steps: { ...stepResults } },
-        { userId: automation.userId, automationRunId: run.id, signal, generate, runEffect },
-      );
-    } catch (error) {
-      throw toStepError(step, error);
-    }
-
-    await persistAutomationRunStepResults(run.id, stepResults);
-    await checkpoint();
   }
 
-  await markAutomationRunSuccess(run.id, stepResults);
-}
+  yield* markAutomationRunSuccess(run.id, stepResults);
+});
 
-export async function recordAutomationRunFailure(
+export const recordAutomationRunFailure = Effect.fnUntraced(function* (
   job: AutomationRunJob,
   error: Error,
-): Promise<void> {
-  const run = await findAutomationRun(job);
+) {
+  const run = yield* findAutomationRun(job);
   if (run && !isTerminalRunStatus(run.status)) {
-    await markAutomationRunFailed(run.id, error.message);
+    yield* markAutomationRunFailed(run.id, error.message);
   }
-}
+});

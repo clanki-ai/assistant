@@ -1,7 +1,7 @@
-import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
 
 import type { ReportError } from "@clanki/contracts/errors";
+import type { Database } from "@clanki/db";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import type { OntologyEvent, OntologyEventSource } from "@clanki/contracts/ontology/types";
 
@@ -17,18 +17,20 @@ function getEventUserId(source: OntologyEventSource): string | null {
   return source.userId;
 }
 
-/** Builds a run, and the job that executes it, for every automation the event triggers. */
-async function startMatchingAutomations(event: OntologyEvent): Promise<Array<BatchItem<"sqlite">>> {
+/** Looks up what the event triggers. The statements save a run, and the job that executes it, for each. */
+const startMatchingAutomations = Effect.fnUntraced(function* (event: OntologyEvent) {
   const userId = getEventUserId(event.source);
   if (!userId) {
-    return [];
+    return () => [];
   }
 
-  const automations = await listEnabledAutomationsForTrigger(userId, event.entity, event.type);
-  return automations
-    .filter(({ definition }) => matchesFilter(definition.trigger.filter, event))
-    .flatMap((automation) => automationRunStatements(automation, event));
-}
+  const automations = yield* listEnabledAutomationsForTrigger(userId, event.entity, event.type);
+  const matching = automations.filter(({ definition }) =>
+    matchesFilter(definition.trigger.filter, event),
+  );
+  return (db: Database) =>
+    matching.flatMap((automation) => automationRunStatements(db, automation, event));
+});
 
 /**
  * Lets row changes start automations. When looking them up fails, for example because
@@ -36,16 +38,12 @@ async function startMatchingAutomations(event: OntologyEvent): Promise<Array<Bat
  */
 export function subscribeAutomationsToRowEvents(onError: ReportError): void {
   subscribeToRowEvents("automations", (event) =>
-    Effect.promise(() => startMatchingAutomations(event)).pipe(
+    startMatchingAutomations(event).pipe(
       Effect.catchDefect((error) => {
-        onError(error, {
-          source: "automation_dispatch",
-          type: event.type,
-          entity: event.entity,
-        });
-        return Effect.succeed([]);
+        const { type, entity } = event;
+        onError(error, { source: "automation_dispatch", type, entity });
+        return Effect.succeed(() => []);
       }),
-      Effect.map((statements) => () => statements),
     ),
   );
 }

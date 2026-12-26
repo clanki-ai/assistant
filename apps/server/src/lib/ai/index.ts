@@ -64,7 +64,10 @@ export const generateStructured: GenerateStructured = async (options) => {
     if (error instanceof AiError && PERMANENT_ERRORS.has(error.code)) {
       throw new AiPermanentError(error.message, { cause: error });
     }
-    captureUnexpectedError(error, { source: "ai_step", provider: name });
+    // It ends with an error too when the server stops.
+    if (!options.signal.aborted) {
+      captureUnexpectedError(error, { source: "ai_step", provider: name });
+    }
     throw error;
   }
 };

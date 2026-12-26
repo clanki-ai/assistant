@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { AppConfig } from "#/config/index.ts";
 import { withoutStatementValues } from "@clanki/db/errors";
+import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
 /** What is kept of a request that this server made. */
 const requestSchema = z.object({
@@ -57,6 +58,6 @@ export function initServerSentry({
 
 export async function flushServerSentry(): Promise<void> {
   if (Sentry.isInitialized()) {
-    await Sentry.flush(2_000);
+    await Sentry.flush(STOP_LIMITS.sentry);
   }
 }

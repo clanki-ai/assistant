@@ -24,7 +24,11 @@ beforeEach(async () => {
   database = await openTestDatabase();
   userId = await createTestUser(database.db);
   const definition = { version: 1 as const, trigger, steps: [step] };
-  ({ id } = await createAutomation(userId, { name: "On order", enabled: true, definition }));
+  ({ id } = await Effect.runPromise(
+    createAutomation(userId, { name: "On order", enabled: true, definition }).pipe(
+      Effect.provide(Db.layer),
+    ),
+  ));
 });
 afterEach(() => database.dispose());
 
@@ -34,7 +38,9 @@ const refusedUpdate = (automationId: number) =>
   }).pipe(
     Effect.as("updated"),
     Effect.catchTag("AutomationNotFound", () => Effect.succeed("missing")),
-    Effect.catchTag("CallFailed", ({ message, status }) => Effect.succeed(`${status}: ${message}`)),
+    Effect.catchTag("InvalidAutomation", ({ message, status }) =>
+      Effect.succeed(`${status}: ${message}`),
+    ),
   );
 
 it.effect("tells a missing automation apart from a definition that is refused", () =>

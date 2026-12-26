@@ -46,3 +46,19 @@ it("lets the code that a reload replaced neither finish nor start its services a
   await expect(next.runEffect(Effect.succeed("new"))).resolves.toBe("new");
   await next.stopServices();
 });
+
+it("stops the services of the previous version when a reload did not replace them yet", async () => {
+  vi.resetModules();
+  const previous = await import("./services.ts");
+  await previous.startServices();
+  const cleanUp = vi.fn<() => void>();
+  const work = Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(cleanUp)));
+  const error = previous.runEffect(work).catch((error_: unknown) => error_);
+  vi.resetModules();
+  const next = await import("./services.ts");
+
+  await next.stopServices();
+
+  expect(await error).toMatchObject({ code: "interrupted" });
+  expect(cleanUp).toHaveBeenCalledOnce();
+});

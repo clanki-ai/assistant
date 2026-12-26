@@ -11,17 +11,24 @@ import { LoginLimit } from "@clanki/integrations/mail/login-limit";
 import { MailSync } from "@clanki/integrations/mail/mail-sync";
 import { AiProviders } from "#/lib/ai/service.ts";
 import { Turns } from "#/lib/chats/turns.ts";
+import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mailSettings } from "#/lib/mail.ts";
 
 /** Everything that code in Effect can ask for. See `docs/architecture/effect.md`. */
-const layer = Layer.mergeAll(
-  AiProviders.layer,
-  Turns.layer,
-  LoginLimit.layer,
-  MailServer.layer,
-  MailSync.layer,
-  mailSettings,
-).pipe(Layer.provideMerge(Db.layer));
+const layer = jobRunnerLayer.pipe(
+  // What the jobs use, so it stops after them.
+  Layer.provideMerge(
+    Layer.mergeAll(
+      AiProviders.layer,
+      Turns.layer,
+      LoginLimit.layer,
+      MailServer.layer,
+      MailSync.layer,
+      mailSettings,
+    ),
+  ),
+  Layer.provideMerge(Db.layer),
+);
 
 export type Services = Layer.Success<typeof layer>;
 
@@ -85,8 +92,13 @@ export async function startServices(): Promise<void> {
 
 /** Interrupts everything that runs, and waits for its cleanup. */
 export async function stopServices(): Promise<void> {
+  const running = holder.clankiReplaceServices;
+  holder.clankiReplaceServices = undefined;
+  if (running !== replace) {
+    // This version was loaded after a change, and never started.
+    await running?.();
+  }
   const stopped = runtime;
   runtime = ManagedRuntime.make(layer);
-  holder.clankiReplaceServices = undefined;
   await stopped.dispose();
 }

@@ -1,7 +1,9 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import * as Effect from "effect/Effect";
 
-import { getDb } from "@clanki/db";
+import type { Database } from "@clanki/db";
+import { query } from "@clanki/db/service";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "../jobs/index.ts";
 import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
@@ -48,31 +50,35 @@ function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): Automat
   };
 }
 
-export async function listAutomationRuns(automationId: number): Promise<AutomationRunRecord[]> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(automationRuns)
-    .where(eq(automationRuns.automationId, automationId))
-    .orderBy(asc(automationRuns.startedAt));
+export const listAutomationRuns = Effect.fnUntraced(function* (automationId: number) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(automationRuns)
+      .where(eq(automationRuns.automationId, automationId))
+      .orderBy(asc(automationRuns.startedAt)),
+  );
 
   return rows.map((row) => toAutomationRunRecord(row));
-}
+});
 
-export async function findAutomationRun({
+export const findAutomationRun = Effect.fnUntraced(function* ({
   automationId,
   eventId,
-}: AutomationRunJob): Promise<AutomationRunRecord | null> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(automationRuns)
-    .where(and(eq(automationRuns.automationId, automationId), eq(automationRuns.eventId, eventId)))
-    .limit(1);
+}: AutomationRunJob) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(automationRuns)
+      .where(
+        and(eq(automationRuns.automationId, automationId), eq(automationRuns.eventId, eventId)),
+      )
+      .limit(1),
+  );
 
   const row = rows.at(0);
   return row ? toAutomationRunRecord(row) : null;
-}
+});
 
 /**
  * Builds the statements for a pending run and the job that executes it. Run them in one
@@ -81,10 +87,10 @@ export async function findAutomationRun({
  * job finds nothing to do.
  */
 export function automationRunStatements(
+  db: Database,
   automation: AutomationRecord,
   event: OntologyEvent,
 ): Array<BatchItem<"sqlite">> {
-  const db = getDb();
   const jobId = `${automationRunJob.name}:${automation.id}:${event.id}`;
 
   return [
@@ -120,52 +126,41 @@ export function automationRunStatements(
   ];
 }
 
-export async function markAutomationRunRunning(runId: number): Promise<void> {
-  const db = getDb();
-  await db
-    .update(automationRuns)
-    .set({ status: "running", startedAt: new Date() })
-    .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, "pending")));
-}
+const updateRun = (
+  runId: number,
+  changes: Partial<typeof automationRuns.$inferInsert>,
+  onlyWhile?: AutomationRunStatus,
+) =>
+  query((db) =>
+    db
+      .update(automationRuns)
+      .set(changes)
+      .where(
+        and(
+          eq(automationRuns.id, runId),
+          onlyWhile ? eq(automationRuns.status, onlyWhile) : undefined,
+        ),
+      ),
+  );
 
-export async function persistAutomationRunStepResults(
+export const markAutomationRunRunning = (runId: number) =>
+  updateRun(runId, { status: "running", startedAt: new Date() }, "pending");
+
+export const persistAutomationRunStepResults = (
   runId: number,
   stepResults: Record<string, unknown>,
-): Promise<void> {
-  const db = getDb();
-  await db
-    .update(automationRuns)
-    .set({ stepResults: JSON.stringify(stepResults) })
-    .where(eq(automationRuns.id, runId));
-}
+) => updateRun(runId, { stepResults: JSON.stringify(stepResults) });
 
-export async function markAutomationRunSuccess(
-  runId: number,
-  stepResults: Record<string, unknown>,
-): Promise<void> {
-  const db = getDb();
-  await db
-    .update(automationRuns)
-    .set({
-      status: "success",
-      stepResults: JSON.stringify(stepResults),
-      finishedAt: new Date(),
-      error: null,
-    })
-    .where(eq(automationRuns.id, runId));
-}
+export const markAutomationRunSuccess = (runId: number, stepResults: Record<string, unknown>) =>
+  updateRun(runId, {
+    status: "success",
+    stepResults: JSON.stringify(stepResults),
+    finishedAt: new Date(),
+    error: null,
+  });
 
-export async function markAutomationRunFailed(runId: number, message: string): Promise<void> {
-  const db = getDb();
-  await db
-    .update(automationRuns)
-    .set({
-      status: "failed",
-      error: message,
-      finishedAt: new Date(),
-    })
-    .where(eq(automationRuns.id, runId));
-}
+export const markAutomationRunFailed = (runId: number, message: string) =>
+  updateRun(runId, { status: "failed", error: message, finishedAt: new Date() });
 
 export function isTerminalRunStatus(status: AutomationRunStatus): boolean {
   return status === "success" || status === "failed" || status === "skipped";

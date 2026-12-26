@@ -1,216 +1,404 @@
-/* oxlint-disable clanki/no-real-time-wait-in-tests, clanki/no-wall-clock-in-tests -- the runner polls a real database, and these tests check its delays and leases on that clock */
 import { inspect } from "node:util";
 
+import { expect, it } from "@effect/vitest";
 import { sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Latch from "effect/Latch";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import { afterEach, beforeEach, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import type { Database } from "@clanki/db";
+import type { ReportError } from "@clanki/contracts/errors";
+import { jobs } from "@clanki/db/jobs-schema";
+import { Db, query } from "@clanki/db/service";
 import { openTestDatabase } from "@clanki/db/testing";
 
 import {
-  createJobRunner,
   enqueueJob,
   handleJob,
+  JobRunner,
   NonRetryableJobError,
   type JobContext,
-  type JobRunner,
   type JobType,
 } from "./index.ts";
-import { jobs } from "@clanki/db/jobs-schema";
 
 const greet: JobType<{ name: string }> = {
   name: "greet",
   payload: z.object({ name: z.string() }),
 };
 
+class NotYet extends Error {
+  readonly _tag = "NotYet";
+}
+
+/** Later than the real time at which `enqueueJob()` makes a job due. */
+const NOW = Date.parse("2100-01-01T00:00:00Z");
+const MAX_ATTEMPTS = 6;
+
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
-let db: Database;
-let runner: JobRunner | undefined;
-const onError = vi.fn<(error: unknown) => void>();
+const onError = vi.fn<ReportError>();
 
 beforeEach(async () => {
   onError.mockClear();
   database = await openTestDatabase();
-  db = database.db;
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
-afterEach(async () => {
-  await runner?.stop(0);
-  runner = undefined;
+afterEach(() => {
   database.dispose();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
-type Handler = (payload: { name: string }, context: JobContext) => Promise<void>;
+type Handler = Parameters<typeof handleJob<{ name: string }, Db>>[1];
 
-async function startRunner(
-  run: Handler,
-  options: { onFailed?: () => Promise<void>; leaseMs?: number } = {},
+const makeRunner = (handler: Handler) =>
+  Layer.build(
+    JobRunner.layer({ handlers: [handleJob(greet, handler)], onError, endLimit: "5 seconds" }),
+  ).pipe(Effect.map((services) => Context.get(services, JobRunner)));
+
+const startRunner = (handler: Handler) => Effect.tap(makeRunner(handler), ({ start }) => start);
+
+const enqueue = Effect.gen(function* () {
+  yield* TestClock.setTime(NOW);
+  yield* query((db) => enqueueJob(db, greet, { name: "Ada" }));
+});
+
+const storedJobs = query((db) => db.select().from(jobs));
+
+/**
+ * Lets time pass until the jobs are like this. The database runs one statement at a time, so
+ * looking at it also waits for the statements of the runner.
+ */
+const passTimeUntil = Effect.fnUntraced(function* (
+  isReached: (rows: Array<typeof jobs.$inferSelect>) => boolean,
+  beforeEachStep: Effect.Effect<unknown, never, Db> = Effect.void,
 ) {
-  runner = createJobRunner({
-    db,
-    handlers: [handleJob(greet, { run, onFailed: options.onFailed })],
-    onError,
-    maxAttempts: 3,
-    pollIntervalMs: 5,
-    retryDelayMs: 10,
-    leaseMs: options.leaseMs ?? 300,
-  });
-  await runner.start();
-}
+  let rows = yield* storedJobs;
+  while (!isReached(rows)) {
+    yield* beforeEachStep;
+    yield* TestClock.adjust("1 second");
+    rows = yield* storedJobs;
+  }
+  return rows;
+});
+/** All attempts together wait more than 5 minutes, and the clock is slow on a busy machine. */
+const skipDelay = query((db) => db.update(jobs).set({ runAt: new Date(NOW) }));
+const untilDone = passTimeUntil((rows) => rows.length === 0);
+const untilFailed = passTimeUntil((rows) => rows[0]?.status === "failed", skipDelay);
 
-const storedJobs = () => db.select().from(jobs);
-const waitForNoJobs = () => vi.waitFor(async () => expect(await storedJobs()).toStrictEqual([]));
-
-describe("job runner", () => {
-  it("retries a failing job, waiting longer each time", async () => {
+it.effect("retries a failing job, waiting longer each time", () =>
+  Effect.gen(function* () {
     const startedAt: number[] = [];
-    await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(() => {
-      startedAt.push(Date.now());
-      return startedAt.length < 3 ? Promise.reject(new Error("not yet")) : Promise.resolve();
+    yield* enqueue;
+    yield* startRunner({
+      run: Effect.fnUntraced(function* () {
+        startedAt.push(yield* Clock.currentTimeMillis);
+        if (startedAt.length === 1) {
+          return yield* Effect.fail(new NotYet());
+        }
+        if (startedAt.length === 2) {
+          return yield* Effect.die(new Error("not yet, and not expected"));
+        }
+      }),
     });
 
-    await waitForNoJobs();
+    yield* untilDone;
     expect(startedAt).toHaveLength(3);
     const [first = Number.NaN, second = Number.NaN, third = Number.NaN] = startedAt;
-    expect(second - first).toBeGreaterThanOrEqual(10);
-    expect(third - second).toBeGreaterThanOrEqual(20);
-  });
+    expect(second - first).toBeGreaterThanOrEqual(10_000);
+    expect(third - second).toBeGreaterThanOrEqual(20_000);
+  }).pipe(Effect.provide(Db.layer)),
+);
 
-  it("records a job that keeps failing and reports it once", async () => {
-    const run = vi.fn<Handler>().mockRejectedValue(new Error("broken"));
-    const onFailed = vi.fn<() => Promise<void>>(async () => {});
-    await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(run, { onFailed });
+it.effect("counts an attempt that something else interrupted as failed", () =>
+  Effect.gen(function* () {
+    yield* enqueue;
+    yield* startRunner({ run: () => Effect.interrupt });
 
-    await vi.waitFor(async () =>
-      expect(await storedJobs()).toMatchObject([
-        { status: "failed", attempts: 3, lastError: "broken", lockedBy: null },
-      ]),
-    );
-    expect(run).toHaveBeenCalledTimes(3);
+    expect(yield* passTimeUntil((rows) => rows[0]?.lastError !== null)).toMatchObject([
+      { attempts: 1, lockedBy: null },
+    ]);
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("records a job that keeps failing and reports it once", () =>
+  Effect.gen(function* () {
+    const run = vi.fn<Handler["run"]>(() => Effect.fail(new NotYet("broken")));
+    const onFailed = vi.fn<() => Effect.Effect<void>>(() => Effect.void);
+    yield* enqueue;
+    yield* startRunner({ run, onFailed });
+
+    expect(yield* untilFailed).toMatchObject([
+      { attempts: MAX_ATTEMPTS, lastError: "broken", lockedBy: null },
+    ]);
+    expect(run).toHaveBeenCalledTimes(MAX_ATTEMPTS);
     expect(onFailed).toHaveBeenCalledOnce();
-  });
+    expect(onError).toHaveBeenCalledOnce();
+  }).pipe(Effect.provide(Db.layer)),
+);
 
-  it("does not retry when a handler says it is pointless", async () => {
-    const run = vi.fn<Handler>().mockRejectedValue(new NonRetryableJobError("no key"));
-    await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(run);
+it.effect("does not retry when a handler says it is pointless", () =>
+  Effect.gen(function* () {
+    const run = vi.fn<Handler["run"]>(() => Effect.fail(new NonRetryableJobError("no key")));
+    yield* enqueue;
+    yield* startRunner({ run });
 
-    await vi.waitFor(async () =>
-      expect(await storedJobs()).toMatchObject([{ status: "failed", lastError: "no key" }]),
-    );
+    expect(yield* untilFailed).toMatchObject([{ lastError: "no key" }]);
     expect(run).toHaveBeenCalledOnce();
-  });
+  }).pipe(Effect.provide(Db.layer)),
+);
 
-  it("stores and logs a failed statement without its values", async () => {
-    await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(async () => {
-      await db.run(sql`INSERT INTO missing VALUES (${"in-the-row"})`).catch((error: unknown) => {
-        // As a step of an automation does.
-        throw new Error(`The step failed: ${String(error)}`, { cause: error });
-      });
+it.effect("stores and logs a failed statement without its values", () =>
+  Effect.gen(function* () {
+    yield* enqueue;
+    yield* startRunner({
+      run: () =>
+        query((db) => db.run(sql`INSERT INTO missing VALUES (${"in-the-row"})`)).pipe(
+          Effect.asVoid,
+          // As a step of an automation does.
+          Effect.catchDefect((cause) =>
+            Effect.fail(new NotYet(`The step failed: ${String(cause)}`, { cause })),
+          ),
+        ),
     });
 
-    await vi.waitFor(async () => expect(await storedJobs()).toMatchObject([{ status: "failed" }]));
     const written = inspect(
-      [await storedJobs(), vi.mocked(console.warn).mock.calls, onError.mock.calls],
+      [yield* untilFailed, vi.mocked(console.warn).mock.calls, onError.mock.calls],
       { depth: 10, showHidden: true },
     );
     expect(written).toContain("INSERT INTO missing");
     expect(written).not.toContain("in-the-row");
-  });
+  }).pipe(Effect.provide(Db.layer)),
+);
 
-  it("gives every checkpoint its own set of attempts", async () => {
+it.effect("gives every checkpoint its own set of attempts", () =>
+  Effect.gen(function* () {
     let calls = 0;
-    await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(async (_payload, { checkpoint }) => {
-      calls += 1;
-      if (calls === 3) {
-        await checkpoint();
-      }
-      if (calls < 5) {
-        throw new Error("not yet");
-      }
+    yield* enqueue;
+    yield* startRunner({
+      run: Effect.fnUntraced(function* (_payload, { checkpoint }: JobContext) {
+        calls += 1;
+        if (calls === MAX_ATTEMPTS) {
+          yield* checkpoint;
+        }
+        if (calls < 2 * MAX_ATTEMPTS - 1) {
+          return yield* Effect.fail(new NotYet());
+        }
+      }),
     });
 
-    await waitForNoJobs();
-    expect(calls).toBe(5);
-  });
+    yield* passTimeUntil((rows) => rows.length === 0, skipDelay);
+    expect(calls).toBe(2 * MAX_ATTEMPTS - 1);
+  }).pipe(Effect.provide(Db.layer)),
+);
 
-  it("takes over a job from a dead process only after its lease ends", async () => {
-    const lockedUntil = new Date(Date.now() + 100);
+it.effect("takes over a job from a dead process only after its lease ends", () =>
+  Effect.gen(function* () {
     let startedAt = 0;
-    await enqueueJob(db, greet, { name: "Ada" });
-    await db.update(jobs).set({ lockedBy: "dead", lockedUntil, attempts: 1 });
-    await startRunner(() => {
-      startedAt = Date.now();
-      return Promise.resolve();
+    yield* enqueue;
+    yield* query((db) =>
+      db.update(jobs).set({ lockedBy: "dead", lockedUntil: new Date(NOW + 9_000), attempts: 1 }),
+    );
+    yield* startRunner({
+      run: Effect.fnUntraced(function* () {
+        startedAt = yield* Clock.currentTimeMillis;
+      }),
     });
 
-    await waitForNoJobs();
-    expect(startedAt).toBeGreaterThanOrEqual(lockedUntil.getTime());
-  });
+    yield* untilDone;
+    expect(startedAt).toBeGreaterThanOrEqual(NOW + 9_000);
+  }).pipe(Effect.provide(Db.layer)),
+);
 
-  it("gives up on a job that killed the process at every attempt", async () => {
-    const run = vi.fn<Handler>();
-    const onFailed = vi.fn<() => Promise<void>>(async () => {});
-    await enqueueJob(db, greet, { name: "Ada" });
-    await db.update(jobs).set({ lockedBy: "dead", lockedUntil: new Date(0), attempts: 3 });
-    await startRunner(run, { onFailed });
+it.effect("gives up on a job that killed the process at every attempt", () =>
+  Effect.gen(function* () {
+    const run = vi.fn<Handler["run"]>(() => Effect.void);
+    const onFailed = vi.fn<() => Effect.Effect<void>>(() => Effect.void);
+    yield* enqueue;
+    yield* query((db) =>
+      db.update(jobs).set({ lockedBy: "dead", lockedUntil: new Date(0), attempts: MAX_ATTEMPTS }),
+    );
+    yield* startRunner({ run, onFailed });
 
-    await vi.waitFor(async () => expect(await storedJobs()).toMatchObject([{ status: "failed" }]));
+    yield* untilFailed;
     expect(run).not.toHaveBeenCalled();
     expect(onFailed).toHaveBeenCalledOnce();
-  });
+  }).pipe(Effect.provide(Db.layer)),
+);
 
-  it("does not start a job twice while it outlasts its lease", async () => {
-    const leaseMs = 60;
-    const finish = Promise.withResolvers<undefined>();
-    const run = vi.fn<Handler>(() => finish.promise);
-    await enqueueJob(db, greet, { name: "Ada" });
-    // On the real clock, a busy machine can keep both runners waiting until the lease has ended.
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    await startRunner(run, { leaseMs });
-    const second = createJobRunner({
-      db,
-      handlers: [handleJob(greet, { run })],
-      pollIntervalMs: 5,
-      leaseMs,
+it.effect("does not start a job twice while it outlasts its lease", () =>
+  Effect.gen(function* () {
+    const finish = yield* Latch.make();
+    const run = vi.fn<Handler["run"]>(() => Latch.await(finish));
+    yield* enqueue;
+    yield* startRunner({ run });
+    yield* startRunner({ run });
+
+    let seconds = 0;
+    yield* passTimeUntil(() => {
+      seconds += 1;
+      return seconds > 60;
     });
-    await second.start();
-    await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
+    yield* Latch.open(finish);
 
-    for (let passed = 0; passed < 3 * leaseMs; passed += 5) {
-      vi.advanceTimersByTime(5);
-      // The database runs one statement at a time, so this waits for those of both runners.
-      await storedJobs();
-    }
-    finish.resolve(undefined);
-
-    await waitForNoJobs();
-    await second.stop(0);
+    yield* untilDone;
     expect(run).toHaveBeenCalledOnce();
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+/** A job that runs until it is interrupted. */
+const makeEndless = Effect.gen(function* () {
+  const started = yield* Latch.make();
+  const holdersAtEnd: Array<string | null> = [];
+  const atEnd = Effect.gen(function* () {
+    for (const { lockedBy } of yield* storedJobs) {
+      holdersAtEnd.push(lockedBy);
+    }
   });
+  const run = () =>
+    Latch.open(started).pipe(
+      Effect.andThen(Effect.never),
+      Effect.onInterrupt(() => atEnd),
+    );
+  return { run, holdersAtEnd, untilStarted: Latch.await(started) };
+});
 
-  it("hands an interrupted job back at shutdown without using up an attempt", async () => {
-    let started = false;
-    await enqueueJob(db, greet, { name: "Ada" });
-    await startRunner(async (_payload, { signal }) => {
-      started = true;
-      await new Promise((_resolve, reject) => {
-        signal.addEventListener("abort", () => reject(new Error("interrupted")));
-      });
-    });
-    await vi.waitFor(() => expect(started).toBe(true));
+it.effect("hands an interrupted job back at shutdown, once it has ended, without an attempt", () =>
+  Effect.gen(function* () {
+    const { run, holdersAtEnd, untilStarted } = yield* makeEndless;
+    yield* enqueue;
+    const { stop } = yield* startRunner({ run });
+    yield* untilStarted;
 
-    await runner?.stop(0);
+    yield* stop(0);
 
-    expect(await storedJobs()).toMatchObject([
+    expect(holdersAtEnd).toStrictEqual([expect.any(String)]);
+    expect(yield* storedJobs).toMatchObject([
       { status: "pending", attempts: 0, lockedBy: null, lockedUntil: null },
     ]);
-  });
-});
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("hands a job back when the services stop", () =>
+  Effect.gen(function* () {
+    const { run, untilStarted } = yield* makeEndless;
+    yield* enqueue;
+    yield* Effect.scoped(Effect.andThen(startRunner({ run }), untilStarted));
+
+    expect(yield* storedJobs).toMatchObject([{ status: "pending", attempts: 0, lockedBy: null }]);
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect(
+  "waits for an interrupted job that needs a moment, and hands it back without an attempt",
+  () =>
+    Effect.gen(function* () {
+      const started = yield* Latch.make();
+      const run = () =>
+        Latch.open(started).pipe(
+          Effect.andThen(Effect.never),
+          // As an AI program that has to be killed.
+          Effect.onInterrupt(() => Effect.sleep("4 seconds")),
+        );
+      yield* enqueue;
+      const { stop } = yield* startRunner({ run });
+      yield* Latch.await(started);
+
+      const stopping = yield* Effect.forkChild(stop(0));
+      yield* passTimeUntil(() => stopping.pollUnsafe() !== undefined);
+
+      expect(yield* storedJobs).toMatchObject([{ status: "pending", attempts: 0, lockedBy: null }]);
+    }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("stops without a job that does not end, which keeps its lease until it does", () =>
+  Effect.gen(function* () {
+    const started = yield* Latch.make();
+    const finish = yield* Latch.make();
+    const run = () =>
+      Latch.open(started).pipe(Effect.andThen(Latch.await(finish)), Effect.uninterruptible);
+    yield* enqueue;
+    const services = Effect.scoped(Effect.andThen(startRunner({ run }), Latch.await(started)));
+
+    const stopping = yield* Effect.forkChild(services);
+    yield* Latch.await(started);
+    const stoppingSince = yield* Clock.currentTimeMillis;
+    yield* passTimeUntil(() => stopping.pollUnsafe() !== undefined);
+    expect((yield* Clock.currentTimeMillis) - stoppingSince).toBeLessThan(10_000);
+
+    // Also after the time that a lease lasts, because the job still runs.
+    let seconds = 0;
+    yield* passTimeUntil(() => {
+      seconds += 1;
+      return seconds > 30;
+    });
+    const now = yield* Clock.currentTimeMillis;
+    const [job] = yield* storedJobs;
+    expect(job?.lockedUntil?.getTime()).toBeGreaterThan(now);
+
+    yield* Latch.open(finish);
+    expect(yield* passTimeUntil((rows) => rows[0]?.lockedBy === null)).toMatchObject([
+      { status: "pending", attempts: 0 },
+    ]);
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("fails a job at once when its payload cannot be read", () =>
+  Effect.gen(function* () {
+    yield* enqueue;
+    yield* query((db) => db.update(jobs).set({ payload: "{" }));
+    yield* startRunner({ run: () => Effect.void, onFailed: () => Effect.void });
+
+    expect(yield* untilFailed).toMatchObject([{ attempts: 1, lockedBy: null }]);
+    expect(onError).toHaveBeenCalledOnce();
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("lets a job finish at shutdown when that does not take long", () =>
+  Effect.gen(function* () {
+    const started = yield* Latch.make();
+    yield* enqueue;
+    const { stop } = yield* startRunner({
+      run: () => Effect.andThen(Latch.open(started), Effect.sleep("5 seconds")),
+    });
+    yield* Latch.await(started);
+
+    const stopping = yield* Effect.forkChild(stop("10 seconds"), { startImmediately: true });
+    yield* TestClock.adjust("5 seconds");
+    yield* Fiber.join(stopping);
+
+    expect(yield* storedJobs).toStrictEqual([]);
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("interrupts a job that somebody else has taken over, and leaves it to them", () =>
+  Effect.gen(function* () {
+    const { run, holdersAtEnd, untilStarted } = yield* makeEndless;
+    yield* enqueue;
+    yield* startRunner({ run });
+    yield* untilStarted;
+    const lockedUntil = new Date(NOW + 60 * 60_000);
+    yield* query((db) => db.update(jobs).set({ lockedBy: "other", lockedUntil }));
+
+    yield* passTimeUntil(() => holdersAtEnd.length > 0);
+
+    expect(yield* storedJobs).toMatchObject([{ lockedBy: "other", lockedUntil, attempts: 1 }]);
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("takes no job before it is started", () =>
+  Effect.gen(function* () {
+    const run = vi.fn<Handler["run"]>(() => Effect.void);
+    yield* enqueue;
+    const { start } = yield* makeRunner({ run });
+    yield* TestClock.adjust("1 minute");
+    expect(yield* storedJobs).toMatchObject([{ lockedBy: null }]);
+
+    yield* start;
+    yield* untilDone;
+    expect(run).toHaveBeenCalledOnce();
+  }).pipe(Effect.provide(Db.layer)),
+);

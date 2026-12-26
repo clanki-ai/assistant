@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { Db } from "@clanki/db/service";
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
-import { runWithDb } from "@clanki/db/testing";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
@@ -10,7 +11,11 @@ import { evaluateStepCondition } from "./conditions.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
 import { toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
-import { automationStepSchema, type RunContext } from "@clanki/contracts/automations/types";
+import {
+  automationStepSchema,
+  type AutomationDefinition,
+  type RunContext,
+} from "@clanki/contracts/automations/types";
 import { validateAutomationDefinition } from "./validation.ts";
 
 const sampleEvent: OntologyEvent = {
@@ -74,6 +79,9 @@ describe("resolveRowValues", () => {
   });
 });
 
+const validate = (definition: AutomationDefinition) =>
+  Effect.runSync(validateAutomationDefinition(definition));
+
 describe("validateAutomationDefinition", () => {
   const classifyStep = {
     key: "classify",
@@ -110,7 +118,7 @@ describe("validateAutomationDefinition", () => {
 
   it("rejects reserved entity targets", () => {
     expect(() =>
-      validateAutomationDefinition({
+      validate({
         version: 1,
         trigger: { type: "row.created", entity: "email" },
         steps: [
@@ -126,12 +134,12 @@ describe("validateAutomationDefinition", () => {
   });
 
   it("accepts valid step and trigger references", () => {
-    expect(() => validateAutomationDefinition(validDefinition)).not.toThrow();
+    expect(() => validate(validDefinition)).not.toThrow();
   });
 
   it("rejects unknown step keys", () => {
     expect(() =>
-      validateAutomationDefinition({
+      validate({
         ...validDefinition,
         steps: [
           classifyStep,
@@ -149,7 +157,7 @@ describe("validateAutomationDefinition", () => {
 
   it("rejects forward references to later steps", () => {
     expect(() =>
-      validateAutomationDefinition({
+      validate({
         ...validDefinition,
         steps: [
           {
@@ -167,7 +175,7 @@ describe("validateAutomationDefinition", () => {
 
   it("rejects unknown run_agent output fields", () => {
     expect(() =>
-      validateAutomationDefinition({
+      validate({
         ...validDefinition,
         steps: [
           classifyStep,
@@ -185,7 +193,7 @@ describe("validateAutomationDefinition", () => {
 
   it("rejects invalid trigger paths", () => {
     expect(() =>
-      validateAutomationDefinition({
+      validate({
         ...validDefinition,
         steps: [
           classifyStep,
@@ -202,7 +210,7 @@ describe("validateAutomationDefinition", () => {
 
   it("accepts row mutation row.id references from prior steps", () => {
     expect(() =>
-      validateAutomationDefinition({
+      validate({
         version: 1,
         trigger: { type: "row.created", entity: "email" },
         steps: [
@@ -227,7 +235,7 @@ describe("validateAutomationDefinition", () => {
 
   it("rejects invalid row mutation meta fields", () => {
     expect(() =>
-      validateAutomationDefinition({
+      validate({
         version: 1,
         trigger: { type: "row.created", entity: "email" },
         steps: [
@@ -319,10 +327,9 @@ describe("buildAgentContextPrompt", () => {
     },
   };
 
-  it("builds path-based sections with field selection and defaults", async () => {
-    const prompt = await buildAgentContextPrompt(
-      context,
-      [
+  it.effect("builds path-based sections with field selection and defaults", () =>
+    Effect.gen(function* () {
+      const prompt = yield* buildAgentContextPrompt(context, [
         {
           source: "path",
           path: "trigger.row",
@@ -332,21 +339,22 @@ describe("buildAgentContextPrompt", () => {
           source: "path",
           path: "steps.classify",
         },
-      ],
-      runWithDb,
-    );
+      ]);
 
-    expect(prompt).toContain("## trigger.row");
-    expect(prompt).toContain('"subject": "Parcel update"');
-    expect(prompt).toContain(`${"x".repeat(8_000)}…`);
-    expect(prompt).not.toContain("body_html");
-    expect(prompt).toContain("## steps.classify");
-    expect(prompt).toContain('"tracking_code": "1Z999"');
-  });
+      expect(prompt).toContain("## trigger.row");
+      expect(prompt).toContain('"subject": "Parcel update"');
+      expect(prompt).toContain(`${"x".repeat(8_000)}…`);
+      expect(prompt).not.toContain("body_html");
+      expect(prompt).toContain("## steps.classify");
+      expect(prompt).toContain('"tracking_code": "1Z999"');
+    }).pipe(Effect.provide(Db.layer)),
+  );
 
-  it("returns an empty string when no context items are configured", async () => {
-    await expect(buildAgentContextPrompt(context, [], runWithDb)).resolves.toBe("");
-  });
+  it.effect("returns an empty string when no context items are configured", () =>
+    Effect.gen(function* () {
+      expect(yield* buildAgentContextPrompt(context, [])).toBe("");
+    }).pipe(Effect.provide(Db.layer)),
+  );
 });
 
 describe("parseWebhookResponseBody", () => {

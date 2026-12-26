@@ -7,7 +7,7 @@ import { stripVTControlCharacters } from "node:util";
 import { serverEntry } from "./server-location.ts";
 
 const START_TIMEOUT_MS = 60_000;
-/** Longer than the server gives its own requests and jobs. */
+/** Longer than `stop-limits.ts` of the server gives everything there. */
 const STOP_TIMEOUT_MS = 15_000;
 const ERROR_LINES = 12;
 

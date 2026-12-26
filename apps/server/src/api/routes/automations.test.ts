@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createAutomation } from "@clanki/engine/automations/registry";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
-import { stopServices } from "#/lib/services.ts";
+import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { testSession } from "#/test/session.ts";
 
@@ -31,7 +31,8 @@ let id: string;
 beforeEach(async () => {
   database = await openTestDatabase();
   const userId = await createTestUser(database.db);
-  id = String((await createAutomation(userId, { name: "On order", enabled: true, definition })).id);
+  const input = { name: "On order", enabled: true, definition };
+  id = String((await runEffect(createAutomation(userId, input))).id);
 });
 afterEach(async () => {
   await stopServices();

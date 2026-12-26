@@ -455,22 +455,24 @@ describe("chats", () => {
 
   it("starts automations for rows the assistant writes", async () => {
     subscribeAutomationsToRowEvents(vi.fn<ReportError>());
-    const automation = await createAutomation("user-1", {
-      name: "On groceries",
-      enabled: true,
-      definition: {
-        version: 1,
-        trigger: { type: "row.created", entity: "groceries" },
-        steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
-      },
-    });
+    const automation = await runEffect(
+      createAutomation("user-1", {
+        name: "On groceries",
+        enabled: true,
+        definition: {
+          version: 1,
+          trigger: { type: "row.created", entity: "groceries" },
+          steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
+        },
+      }),
+    );
     runTurn.mockImplementationOnce(async ({ gate }) => {
       await gate.run(insertMilk);
     });
 
     await waitForAnswer((await startChat()).id);
 
-    expect(await listAutomationRuns(automation.id)).toMatchObject([
+    expect(await runEffect(listAutomationRuns(automation.id))).toMatchObject([
       { triggerSnapshot: { source: { type: "chat", userId: "user-1" }, row: { item: "milk" } } },
     ]);
   });
