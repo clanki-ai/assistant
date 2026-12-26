@@ -16,6 +16,7 @@
     "./migrations": "./src/migrations.ts",
     "./private-file": "./src/private-file.ts",
     "./schema": "./src/schema.ts",
+    "./trust-rows": "./src/trust-rows.ts",
     "./testing": "./src/testing/database.ts"
   },
   "scripts": {

@@ -112,7 +112,7 @@ async function runUpsertRow(
   const existing = await listRows(step.entity, { filters: matchOn, limit: 1 });
   const existingRow = existing.at(0);
 
-  if (existingRow && typeof existingRow.id === "number") {
+  if (existingRow) {
     const row = await updateRow(step.entity, existingRow.id, values);
     return { row, created: false };
   }

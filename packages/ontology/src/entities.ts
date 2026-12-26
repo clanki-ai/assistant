@@ -13,13 +13,9 @@ import {
   type UpdateEntityInput,
 } from "@clanki/contracts/ontology/types";
 
-async function getRowCount(entityName: string): Promise<number> {
-  const db = getDb();
-  const rows = await db.all<{ count: number }>(
-    sql.raw(`SELECT COUNT(*) as count FROM ${entityTableSql(entityName)}`),
-  );
-
-  return rows.at(0)?.count ?? 0;
+async function hasRows(entityName: string): Promise<boolean> {
+  const rows = await getDb().all(sql.raw(`SELECT 1 FROM ${entityTableSql(entityName)} LIMIT 1`));
+  return rows.length > 0;
 }
 
 export type EntityWithColumns = typeof ontologyEntities.$inferSelect & { columns: EntityColumn[] };
@@ -142,8 +138,7 @@ export async function updateEntity(input: UpdateEntityInput) {
     }
   }
 
-  const rowCount = await getRowCount(entity.name);
-  if (rowCount > 0) {
+  if (await hasRows(entity.name)) {
     for (const column of input.addColumns) {
       if (column.required) {
         throw new AppError(

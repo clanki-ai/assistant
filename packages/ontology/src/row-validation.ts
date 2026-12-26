@@ -11,6 +11,9 @@ export type TableColumnInfo = {
 
 export type RowRecord = Record<string, string | number | null>;
 
+/** A row as read from the table of an entity, which always has an id. */
+export type SavedRow = RowRecord & { id: number };
+
 export function validateRowValue(column: TableColumnInfo, value: unknown): string | number | null {
   if (value === null || value === undefined) {
     if (column.notNull && !column.primaryKey && column.defaultValue === null) {

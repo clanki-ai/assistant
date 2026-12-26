@@ -9,8 +9,10 @@ import {
   type ResultSet,
   type Row,
 } from "@libsql/client";
+import type { SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
+import type { SQLiteRaw } from "drizzle-orm/sqlite-core/query-builders/raw";
 import { z } from "zod";
 
 import { log } from "@clanki/contracts/log";
@@ -172,4 +174,16 @@ export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptio
   }
 }
 
-export type Database = Awaited<ReturnType<typeof openDatabase>>;
+type DrizzleDatabase = Awaited<ReturnType<typeof openDatabase>>;
+
+/**
+ * Drizzle lets the caller of these name any type for the rows of raw SQL, without checking it. Here
+ * they are unknown, also when the caller names no type but expects one. Use `trustRows()`.
+ */
+type RawQueries = {
+  all: (query: SQL) => SQLiteRaw<unknown[]>;
+  get: (query: SQL) => SQLiteRaw<unknown>;
+  values: (query: SQL) => SQLiteRaw<unknown[][]>;
+};
+
+export type Database = Omit<DrizzleDatabase, keyof RawQueries> & RawQueries;

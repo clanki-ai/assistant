@@ -5,6 +5,7 @@ import { getDb } from "@clanki/db";
 import { entityTableName } from "@clanki/db/entity-tables";
 import { quoteIdentifier } from "@clanki/db/identifiers";
 import { integrationExternalIds } from "@clanki/db/schema";
+import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
 import { AppError } from "@clanki/contracts/errors";
@@ -22,6 +23,7 @@ import {
   validateAndNormalizeRowValues,
   validatePartialRowValues,
   type RowRecord,
+  type SavedRow,
   type TableColumnInfo,
 } from "./row-validation.ts";
 import type {
@@ -38,8 +40,6 @@ type RowMutationOptions = {
   externalKey?: ExternalKey;
 };
 
-type SavedRow = RowRecord & { id: number };
-
 function assertEntityRowsMutable(
   entity: Awaited<ReturnType<typeof requireEntityByName>>,
   options: RowMutationOptions,
@@ -54,7 +54,7 @@ function assertEntityRowsMutable(
 }
 
 export type UpsertRowResult = {
-  row: RowRecord;
+  row: SavedRow;
   created: boolean;
 };
 
@@ -102,11 +102,11 @@ async function assertForeignKeyTargetsExist(values: RowRecord, foreignKeys: Outb
 
     const value = values[foreignKey.columnName];
 
-    const targets = await db.all<{ found: number }>(
-      sql`SELECT 1 as found FROM ${sql.raw(entityTableSql(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,
+    const targets = await db.all(
+      sql`SELECT 1 FROM ${sql.raw(entityTableSql(foreignKey.targetEntity))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${value} LIMIT 1`,
     );
 
-    if (!targets.at(0)) {
+    if (targets.length === 0) {
       throw new AppError(
         `Referenced ${foreignKey.targetEntity} id ${value} does not exist for column "${foreignKey.columnName}"`,
         "foreign_key_not_found",
@@ -117,20 +117,18 @@ async function assertForeignKeyTargetsExist(values: RowRecord, foreignKeys: Outb
 }
 
 async function getRowRecord(entityName: string, rowId: number): Promise<SavedRow | undefined> {
-  const db = getDb();
-  const rows = await db.all<RowRecord>(
+  const rows = await getDb().all(
     sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} LIMIT 1`,
   );
-  const row = rows.at(0);
-  return row && { ...row, id: rowId };
+  return trustRows<SavedRow>(rows).at(0);
 }
 
 /** The id the next row gets. Like SQLite itself, it never reuses the id of a deleted row. */
 async function getNextRowId(entityName: string): Promise<number> {
-  const sequences = await getDb().all<{ seq: number }>(
+  const sequences = await getDb().all(
     sql`SELECT seq FROM sqlite_sequence WHERE name = ${entityTableName(entityName)}`,
   );
-  return (sequences.at(0)?.seq ?? 0) + 1;
+  return (trustRows<{ seq: number }>(sequences).at(0)?.seq ?? 0) + 1;
 }
 
 let lastWrite: Promise<unknown> = Promise.resolve();
@@ -154,14 +152,14 @@ async function writeWithEvents(
   write: SQL,
   events: OntologyEvent[],
   statements: Array<BatchItem<"sqlite">> = [],
-): Promise<RowRecord[]> {
+): Promise<SavedRow[]> {
   const db = getDb();
   const [rows] = await db.batch([
-    db.all<RowRecord>(write),
+    db.all(write),
     ...statements,
     ...(await publishRowEvents(events)),
   ]);
-  return rows;
+  return trustRows(rows);
 }
 
 async function assertNoInboundReferences(entityName: string, rowId: number) {
@@ -173,11 +171,11 @@ async function assertNoInboundReferences(entityName: string, rowId: number) {
 
   const db = getDb();
   for (const link of inboundLinks) {
-    const references = await db.all<{ found: number }>(
-      sql`SELECT 1 as found FROM ${sql.raw(entityTableSql(link.source))} WHERE ${sql.raw(quoteIdentifier(link.columnName))} = ${rowId} LIMIT 1`,
+    const references = await db.all(
+      sql`SELECT 1 FROM ${sql.raw(entityTableSql(link.source))} WHERE ${sql.raw(quoteIdentifier(link.columnName))} = ${rowId} LIMIT 1`,
     );
 
-    if (references.at(0)) {
+    if (references.length > 0) {
       throw new AppError(
         `Row with id ${rowId} is referenced by ${link.source}.${link.columnName}`,
         "row_referenced",
@@ -190,8 +188,7 @@ async function assertNoInboundReferences(entityName: string, rowId: number) {
 async function listRowRecords(
   entityName: string,
   options: NormalizedListRowsOptions,
-): Promise<RowRecord[]> {
-  const db = getDb();
+): Promise<SavedRow[]> {
   const whereClauses = Object.entries(options.filters).map(([columnName, value]) => {
     const columnSql = sql.raw(quoteIdentifier(columnName));
     if (value === null) {
@@ -206,7 +203,7 @@ async function listRowRecords(
   }
 
   query = sql`${query} ORDER BY ${sql.raw(quoteIdentifier(options.sortColumn))} ${sql.raw(options.order)} LIMIT ${options.limit}`;
-  return db.all<RowRecord>(query);
+  return trustRows(await getDb().all(query));
 }
 
 export async function listRows(entityName: string, options: ListRowsOptions = {}) {
@@ -252,7 +249,7 @@ async function writeNewRows(
   entityName: string,
   rows: RowValues[],
   { externalKey, ...options }: RowMutationOptions,
-): Promise<RowRecord[]> {
+): Promise<SavedRow[]> {
   const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
   assertEntityRowsMutable(entity, options);
   const normalized = await validateRowsForInsert(columns, foreignKeys, rows);
@@ -292,7 +289,7 @@ async function writeRowChanges(
   rowId: number,
   values: RowValues,
   { externalKey, ...options }: RowMutationOptions,
-): Promise<RowRecord> {
+): Promise<SavedRow> {
   const { entity, columns, foreignKeys } = await loadRowMutationContext(entityName);
   assertEntityRowsMutable(entity, options);
 
@@ -338,7 +335,7 @@ async function writeRowDeletion(
   );
 }
 
-export async function insertRows(entityName: string, rows: RowValues[]): Promise<RowRecord[]> {
+export async function insertRows(entityName: string, rows: RowValues[]): Promise<SavedRow[]> {
   return oneAtATime(() => writeNewRows(entityName, rows, {}));
 }
 
@@ -346,7 +343,7 @@ export async function updateRow(
   entityName: string,
   rowId: number,
   values: RowValues,
-): Promise<RowRecord> {
+): Promise<SavedRow> {
   return oneAtATime(() => writeRowChanges(entityName, rowId, values, {}));
 }
 
@@ -373,7 +370,7 @@ export async function upsertRow(
   });
 }
 
-export async function deleteRow(entityName: string, rowId: number): Promise<RowRecord> {
+export async function deleteRow(entityName: string, rowId: number): Promise<SavedRow> {
   return oneAtATime(async () => {
     const entity = await requireEntityByName(entityName);
     assertEntityRowsMutable(entity, {});

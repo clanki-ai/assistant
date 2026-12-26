@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { Database } from "@clanki/db";
+import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
 import type { TableColumnInfo } from "./row-validation.ts";
@@ -8,7 +9,6 @@ import { sqliteTypeToColumnType } from "./sqlite-type.ts";
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 type TableInfoRow = {
-  cid: number;
   name: string;
   type: string;
   notnull: number;
@@ -17,7 +17,7 @@ type TableInfoRow = {
 };
 
 async function readTableInfo(db: Database, entityName: string): Promise<TableInfoRow[]> {
-  return db.all<TableInfoRow>(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`));
+  return trustRows(await db.all(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`)));
 }
 
 function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {

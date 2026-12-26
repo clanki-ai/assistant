@@ -3,6 +3,7 @@ import { assert, afterEach, beforeEach, describe, expect, it } from "vite-plus/t
 
 import { integrationExternalIds, integrations } from "@clanki/db/schema";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { trustRows } from "@clanki/db/trust-rows";
 
 import { createEntity, updateEntity } from "./entities.ts";
 import { subscribeToRowEvents } from "./events.ts";
@@ -77,8 +78,8 @@ describe("rows in the database", () => {
     await expect(insertRows("book", [{ written_by_id: 99 }])).rejects.toMatchObject({
       code: "foreign_key_not_found",
     });
-    await insertRows("book", [{ written_by_id: Number(author.id) }]);
-    await expect(deleteRow("author", Number(author.id))).rejects.toMatchObject({
+    await insertRows("book", [{ written_by_id: author.id }]);
+    await expect(deleteRow("author", author.id)).rejects.toMatchObject({
       code: "row_referenced",
     });
   });
@@ -169,11 +170,15 @@ describe("row events", () => {
 describe("names of entities", () => {
   it("can be those of internal tables, without reaching them", async () => {
     const { db } = database;
-    const tables = await db.all<{ name: string }>(
+    const tables = await db.all(
       // Not the one where every first insert into an entity adds its last row id.
       sql`SELECT name FROM sqlite_schema WHERE type = 'table' AND name <> 'sqlite_sequence'`,
     );
-    const names = [...tables.map(({ name }) => name), "sqlite_master", "sqlite_schema"];
+    const names = [
+      ...trustRows<{ name: string }>(tables).map(({ name }) => name),
+      "sqlite_master",
+      "sqlite_schema",
+    ];
     expect(new Set(names)).toContain("stored_credentials");
 
     for (const name of names) {
