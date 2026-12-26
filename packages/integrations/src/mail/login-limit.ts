@@ -1,8 +1,12 @@
 import { eq } from "drizzle-orm";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { z } from "zod";
 
-import { getDb } from "@clanki/db";
 import { appSettings } from "@clanki/db/schema";
+import { Db } from "@clanki/db/service";
 import { parseJsonRecord } from "@clanki/contracts/parse";
 
 const HOUR_MS = 60 * 60_000;
@@ -11,23 +15,17 @@ const HOUR_MS = 60 * 60_000;
 const LOGINS_PER_HOUR = { automatic: 40, user: 20 };
 
 export type LoginKind = keyof typeof LOGINS_PER_HOUR;
-export type LoginLimit = ReturnType<typeof createLoginLimit>;
 
 const SETTING = "mail-logins";
 const timesSchema = z.array(z.number()).catch([]);
 const loginsSchema = z.object({ automatic: timesSchema, user: timesSchema });
 
-/**
- * Counts the logins to a mail service. The user, who may have a new key, has a share that Clanki does
- * not use by itself, and cannot use up the rest.
- * The count is in the database too, so that a server that keeps restarting has the same maximum.
- */
-export function createLoginLimit() {
+const createLoginLimit = Effect.gen(function* () {
+  const { query } = yield* Db;
   let logins: z.infer<typeof loginsSchema> = { automatic: [], user: [] };
 
   /** How long until `count` more may start. 0 when they may now. */
-  function getWait(by: LoginKind, count = 1): number {
-    const now = Date.now();
+  function getWait(by: LoginKind, now: number, count = 1): number {
     // Those in the future are from before the clock was set back.
     const recent = logins[by].filter((time) => time > now - HOUR_MS && time <= now);
     logins[by] = recent;
@@ -41,23 +39,40 @@ export function createLoginLimit() {
     getWait,
 
     /** Goes on with the count of the previous run. */
-    async load(): Promise<void> {
-      const rows = await getDb().select().from(appSettings).where(eq(appSettings.name, SETTING));
+    load: Effect.gen(function* () {
+      const rows = yield* query((db) =>
+        db.select().from(appSettings).where(eq(appSettings.name, SETTING)),
+      );
       logins = loginsSchema.parse(parseJsonRecord(rows.at(0)?.value ?? ""));
-    },
+    }),
 
     /** Counts a login, unless there were too many. Returns whether it may go on. */
-    async take(by: LoginKind): Promise<boolean> {
-      if (getWait(by) > 0) {
+    take: Effect.fnUntraced(function* (by: LoginKind) {
+      const now = yield* Clock.currentTimeMillis;
+      if (getWait(by, now) > 0) {
         return false;
       }
-      logins[by].push(Date.now());
+      logins[by].push(now);
       const value = JSON.stringify(logins);
-      await getDb()
-        .insert(appSettings)
-        .values({ name: SETTING, value })
-        .onConflictDoUpdate({ target: appSettings.name, set: { value } });
+      yield* query((db) =>
+        db
+          .insert(appSettings)
+          .values({ name: SETTING, value })
+          .onConflictDoUpdate({ target: appSettings.name, set: { value } }),
+      );
       return true;
-    },
+    }),
   };
+});
+
+/**
+ * Counts the logins to a mail service. The user, who may have a new key, has a share that Clanki does
+ * not use by itself, and cannot use up the rest.
+ * The count is in the database too, so that a server that keeps restarting has the same maximum.
+ */
+export class LoginLimit extends Context.Service<
+  LoginLimit,
+  Effect.Success<typeof createLoginLimit>
+>()("@clanki/integrations/mail/LoginLimit") {
+  static readonly layer = Layer.effect(this, createLoginLimit);
 }

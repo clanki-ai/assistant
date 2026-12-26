@@ -13,7 +13,7 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
 /** Not an `AppError`, because nobody reports those, and that the key is lost has to be reported. */
-export class UnreadableCredentialError extends Error {
+class UnreadableCredentialError extends Error {
   readonly _tag = "UnreadableCredentialError";
   override name = "UnreadableCredentialError";
 }

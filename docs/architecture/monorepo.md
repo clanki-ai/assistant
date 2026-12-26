@@ -68,7 +68,7 @@ All code is in the place where it belongs.
 
 Pages use only `/api`, and the server sends the same empty page for each of them. The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 
-- **Mail** is kept up to date by `createMailSync()`, which takes the mail provider, the credential store and the error callback. The server makes one in `lib/mail.ts` of `apps/server`, and hands it the jobs that say that something changed. What differs per mail service is in `integrations/mail/provider.ts` of `contracts`, and all use of the IMAP library in `mail/connection.ts` of `packages/integrations`.
+- **Mail** is kept up to date by the services in `packages/integrations`. `MailSync` in `mail/mail-sync.ts` has the connected mailboxes, and `startMailboxes()` opens them after the cleanup at startup. `lib/mail.ts` of `apps/server` provides `MailSettings`: the mail provider, the credential store and the error callback. The job runner hands `runMailSyncJob()` the jobs that say that something changed. What differs per mail service is in `integrations/mail/provider.ts` of `contracts`, and all use of the IMAP library in the service `MailServer`, in `mail/connection.ts`, which tests replace.
 - **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
 - **Core type names** are in `ontology/types.ts` of `contracts`. An integration contract can only use those names.
 - **`lib/runtime.ts`** of `apps/server` connects these at startup.

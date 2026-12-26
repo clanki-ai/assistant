@@ -6,11 +6,22 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 
 import { AppError } from "@clanki/contracts/errors";
 import { Db } from "@clanki/db/service";
+import { MailServer } from "@clanki/integrations/mail/connection";
+import { LoginLimit } from "@clanki/integrations/mail/login-limit";
+import { MailSync } from "@clanki/integrations/mail/mail-sync";
 import { AiProviders } from "#/lib/ai/service.ts";
 import { Turns } from "#/lib/chats/turns.ts";
+import { mailSettings } from "#/lib/mail.ts";
 
 /** Everything that code in Effect can ask for. See `docs/architecture/effect.md`. */
-const layer = Layer.mergeAll(AiProviders.layer, Turns.layer).pipe(Layer.provideMerge(Db.layer));
+const layer = Layer.mergeAll(
+  AiProviders.layer,
+  Turns.layer,
+  LoginLimit.layer,
+  MailServer.layer,
+  MailSync.layer,
+  mailSettings,
+).pipe(Layer.provideMerge(Db.layer));
 
 export type Services = Layer.Success<typeof layer>;
 

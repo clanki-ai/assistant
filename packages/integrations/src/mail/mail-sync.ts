@@ -1,193 +1,248 @@
 import { and, eq } from "drizzle-orm";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
+import * as FiberMap from "effect/FiberMap";
+import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
+import * as Semaphore from "effect/Semaphore";
 
-import { getDb } from "@clanki/db";
-import { imapMailboxes, integrations } from "@clanki/db/schema";
 import { AppError } from "@clanki/contracts/errors";
+import type { ConnectMailboxInput } from "@clanki/contracts/integrations/mail/types";
+import { imapMailboxes, integrations } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 
 import { gmailContract } from "../contracts/gmail.ts";
 import { ensureIntegrationSchema } from "../schema.ts";
-import { connectMail, SIGN_IN_TIMEOUT_MS } from "./connection.ts";
-import {
-  createLoginLimitError,
-  keepMailbox,
-  type LiveMailbox,
-  type MailSettings,
-} from "./live-mailbox.ts";
-import { createLoginLimit } from "./login-limit.ts";
+import { connectMail, SIGN_IN_TIMEOUT } from "./connection.ts";
+import { isMailError, NotConnected, toMailError } from "./errors.ts";
+import { createLiveMailbox, createLoginLimitError, type LiveMailbox } from "./live-mailbox.ts";
+import { LoginLimit, type LoginKind } from "./login-limit.ts";
+import { MailSettings } from "./settings.ts";
 import { findMailbox, listMailboxIds } from "./store.ts";
-import type { ConnectMailboxInput } from "@clanki/contracts/integrations/mail/types";
 
 /** Until the next try to erase what another program kept in use. */
-const ERASE_RETRY_MS = 30_000;
+const ERASE_RETRY = "30 seconds";
 
-export type MailSyncOptions = Omit<MailSettings, "logins">;
+/**
+ * The connected mailboxes. It has none until `startMailboxes()`, and when the services stop, they are
+ * closed.
+ */
+export class MailSync extends Context.Service<
+  MailSync,
+  {
+    readonly live: Map<number, LiveMailbox>;
+    /** What keeps each connection. Interrupting it closes the mailbox. */
+    readonly keepers: FiberMap.FiberMap<number>;
+    /** Connecting and disconnecting take several steps, which must not mix. */
+    readonly changes: Semaphore.Semaphore;
+    /** `cancelled` ends the logins for all changes that were asked for until now. */
+    readonly connecting: { cancelled: Deferred.Deferred<never, ConnectCancelled> };
+    readonly eraser: FiberHandle.FiberHandle;
+  }
+>()("@clanki/integrations/mail/MailSync") {
+  static readonly layer = Layer.effect(
+    this,
+    Effect.all({
+      live: Effect.sync(() => new Map<number, LiveMailbox>()),
+      keepers: FiberMap.make<number>(),
+      changes: Semaphore.make(1),
+      connecting: Effect.sync(() => ({
+        cancelled: Deferred.makeUnsafe<never, ConnectCancelled>(),
+      })),
+      eraser: FiberHandle.make(),
+    }),
+  );
+}
 
-export type MailSync = ReturnType<typeof createMailSync>;
+class ConnectCancelled extends AppError {
+  readonly _tag = "ConnectCancelled";
 
-async function findIntegration(userId: string) {
-  const rows = await getDb()
-    .select({ id: integrations.id, lastAddress: integrations.lastAddress })
-    .from(integrations)
-    .where(and(eq(integrations.userId, userId), eq(integrations.type, gmailContract.type)));
+  constructor() {
+    super("Connecting was cancelled.", "mail_connect_cancelled", 409);
+  }
+}
+
+class MailKeyInvalid extends AppError {
+  readonly _tag = "MailKeyInvalid";
+
+  constructor() {
+    super(
+      "An app password has 16 letters, in four groups of four. Your normal password does not work here.",
+      "mail_key_invalid",
+      422,
+    );
+  }
+}
+
+class MailboxExists extends AppError {
+  readonly _tag = "MailboxExists";
+
+  constructor(address: string) {
+    super(
+      `${address} is connected already. Disconnect it before you connect another mailbox.`,
+      "mailbox_exists",
+      409,
+    );
+  }
+}
+
+class CredentialKeyUnusable extends AppError {
+  readonly _tag = "CredentialKeyUnusable";
+
+  constructor(cause: unknown) {
+    // It says which file is the problem, and what to do about it.
+    const reason = cause instanceof Error ? cause.message : "The password could not be stored.";
+    super(reason, "credential_key_unusable", 500, { cause });
+  }
+}
+
+const findIntegration = Effect.fnUntraced(function* (userId: string) {
+  const rows = yield* query((db) =>
+    db
+      .select({ id: integrations.id, lastAddress: integrations.lastAddress })
+      .from(integrations)
+      .where(and(eq(integrations.userId, userId), eq(integrations.type, gmailContract.type))),
+  );
   return rows.at(0);
-}
+});
 
-async function createIntegration(userId: string) {
-  const rows = await getDb()
-    .insert(integrations)
-    .values({
-      userId,
-      type: gmailContract.type,
-      displayName: "Gmail",
-      status: "disconnected",
-      config: "{}",
-      contractVersion: gmailContract.version,
-    })
-    .returning({ id: integrations.id });
-  const created = rows.at(0);
-  if (!created) {
-    throw new AppError("The mailbox could not be saved", "internal_error", 500);
+const createIntegration = Effect.fnUntraced(function* (userId: string) {
+  const rows = yield* query((db) =>
+    db
+      .insert(integrations)
+      .values({
+        userId,
+        type: gmailContract.type,
+        displayName: "Gmail",
+        status: "disconnected",
+        config: "{}",
+        contractVersion: gmailContract.version,
+      })
+      .returning({ id: integrations.id }),
+  );
+  return rows.at(0) ?? (yield* Effect.die(new Error("The integration was not saved")));
+});
+
+const open = Effect.fnUntraced(function* (
+  integrationId: number,
+  firstLogin: LoginKind = "automatic",
+) {
+  const { live, keepers } = yield* MailSync;
+  const mailbox = yield* createLiveMailbox(integrationId, firstLogin);
+  live.set(integrationId, mailbox);
+  yield* FiberMap.run(keepers, integrationId, mailbox.keep);
+});
+
+/** Returns when nothing uses the mailbox or its state any more. */
+const close = Effect.fnUntraced(function* (integrationId: number) {
+  const { live, keepers } = yield* MailSync;
+  yield* FiberMap.remove(keepers, integrationId);
+  live.delete(integrationId);
+});
+
+/** So that nobody has to wait for a server that does not answer. */
+const cancelConnecting = MailSync.use(({ connecting }) =>
+  Effect.sync(() => {
+    Deferred.doneUnsafe(connecting.cancelled, Effect.fail(new ConnectCancelled()));
+    connecting.cancelled = Deferred.makeUnsafe();
+  }),
+);
+
+const testKey = Effect.fnUntraced(function* (address: string, key: string) {
+  const { provider, onError } = yield* MailSettings;
+  const logins = yield* LoginLimit;
+  // The connection that follows needs one too.
+  const now = yield* Clock.currentTimeMillis;
+  if (logins.getWait("user", now, 2) > 0 || !(yield* logins.take("user"))) {
+    return yield* Effect.fail(createLoginLimitError(provider));
   }
-  return created;
-}
+  yield* connectMail({ provider, address, key, onError }).pipe(
+    Effect.flatMap((test) => test.openAllMail),
+    Effect.scoped,
+    Effect.timeoutOrElse({
+      duration: SIGN_IN_TIMEOUT,
+      orElse: () => Effect.fail(toMailError(undefined, provider)),
+    }),
+  );
+});
 
-/** Connects and disconnects mailboxes, and keeps the connected ones up to date. */
-export function createMailSync(mailOptions: MailSyncOptions) {
-  const logins = createLoginLimit();
-  const settings: MailSettings = { ...mailOptions, logins };
-  const { provider, credentials, onError, runEffect } = settings;
-  const live = new Map<number, LiveMailbox>();
-  let lastChange: Promise<unknown> = Promise.resolve();
-  let connecting = new AbortController();
-  let eraseTimer: NodeJS.Timeout | undefined;
-
-  /** Connecting and disconnecting take several steps, which must not mix. */
-  function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
-    const result = lastChange.then(change);
-    lastChange = result.catch(() => undefined);
-    return result;
-  }
-
-  async function close(integrationId: number) {
-    await live.get(integrationId)?.stop();
-    live.delete(integrationId);
-  }
-
-  /** So that nobody has to wait for a server that does not answer. */
-  function cancelConnecting() {
-    connecting.abort();
-    connecting = new AbortController();
-  }
-
-  async function testKey(address: string, key: string, cancelled: AbortSignal) {
-    // The connection that follows needs one too.
-    if (logins.getWait("user", 2) > 0 || !(await logins.take("user"))) {
-      throw createLoginLimitError(provider);
-    }
-    const signal = AbortSignal.any([cancelled, AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)]);
-    const test = await connectMail({ provider, address, key, signal });
-    try {
-      await test.openAllMail();
-    } finally {
-      test.close();
-    }
-  }
-
-  /**
-   * The change is saved when this fails, so the user need not try again. It fails while another
-   * program reads the database, so it goes on trying.
-   */
-  async function eraseRemoved(isRetry = false) {
-    clearTimeout(eraseTimer);
-    try {
-      await runEffect(credentials.eraseRemoved);
-    } catch (error) {
-      if (!isRetry) {
-        onError(error, { source: "mail_credentials" });
-      }
-      eraseTimer = setTimeout(
-        () => void oneAtATime(() => eraseRemoved(true)),
-        ERASE_RETRY_MS,
-      ).unref();
-    }
-  }
-
-  function createCredential(key: string) {
-    try {
-      return credentials.create("mail", key);
-    } catch (error) {
+/**
+ * The change is saved when this fails, so the user need not try again. It fails while another
+ * program reads the database, so it goes on trying.
+ */
+const eraseRemoved = Effect.gen(function* () {
+  const { credentials, onError } = yield* MailSettings;
+  const { changes, eraser } = yield* MailSync;
+  const eraseLater = Semaphore.withPermit(changes, credentials.eraseRemoved).pipe(
+    Effect.retry(Schedule.spaced(ERASE_RETRY)),
+    Effect.delay(ERASE_RETRY),
+  );
+  yield* FiberHandle.clear(eraser);
+  yield* credentials.eraseRemoved.pipe(
+    Effect.catchTag("CredentialsNotErased", (error) => {
       onError(error, { source: "mail_credentials" });
-      // It says which file is the problem, and what to do about it.
-      const reason = error instanceof Error ? error.message : "The password could not be stored.";
-      throw new AppError(reason, "credential_key_unusable", 500, { cause: error });
-    }
+      return FiberHandle.run(eraser, eraseLater);
+    }),
+  );
+});
+
+const createCredential = Effect.fnUntraced(function* (key: string) {
+  const { credentials, onError } = yield* MailSettings;
+  return yield* Effect.try({
+    try: () => credentials.create("mail", key),
+    catch: (cause) => new CredentialKeyUnusable(cause),
+  }).pipe(
+    Effect.tapError(({ cause }) =>
+      Effect.sync(() => onError(cause, { source: "mail_credentials" })),
+    ),
+  );
+});
+
+const connect = Effect.fnUntraced(function* (
+  userId: string,
+  { address, key: text, options }: ConnectMailboxInput,
+  cancelled: Deferred.Deferred<never, ConnectCancelled>,
+) {
+  const { provider, credentials } = yield* MailSettings;
+  const key = provider.parseKey(text) ?? (yield* Effect.fail(new MailKeyInvalid()));
+
+  const existing = yield* findIntegration(userId);
+  const previous = existing && (yield* findMailbox(existing.id))?.mailbox;
+  const mailboxName = provider.getMailboxName(address);
+  if (previous && provider.getMailboxName(previous.address) !== mailboxName) {
+    return yield* Effect.fail(new MailboxExists(previous.address));
   }
 
-  async function connect(
-    userId: string,
-    { address, key: text, options }: ConnectMailboxInput,
-    cancelled: AbortSignal,
-  ) {
-    const key = provider.parseKey(text);
-    if (key === null) {
-      throw new AppError(
-        "An app password has 16 letters, in four groups of four. Your normal password does not work here.",
-        "mail_key_invalid",
-        422,
-      );
-    }
+  yield* Effect.raceFirst(Deferred.await(cancelled), testKey(address, key));
 
-    const existing = await findIntegration(userId);
-    const previous = existing && (await findMailbox(existing.id))?.mailbox;
-    const mailboxName = provider.getMailboxName(address);
-    if (previous && provider.getMailboxName(previous.address) !== mailboxName) {
-      throw new AppError(
-        `${previous.address} is connected already. Disconnect it before you connect another mailbox.`,
-        "mailbox_exists",
-        409,
-      );
-    }
-
-    try {
-      cancelled.throwIfAborted();
-      await testKey(address, key, cancelled);
-      cancelled.throwIfAborted();
-    } catch (error) {
-      throw cancelled.aborted
-        ? new AppError("Connecting was cancelled.", "mail_connect_cancelled", 409)
-        : error;
-    }
-
-    await ensureIntegrationSchema(gmailContract, runEffect);
-    const { id } = existing ?? (await createIntegration(userId));
+  const save = Effect.gen(function* () {
+    yield* ensureIntegrationSchema(gmailContract);
+    const { id } = existing ?? (yield* createIntegration(userId));
     // First, because it fails when the key file is damaged. The previous password then stays in use.
-    const credential = createCredential(key);
-    await close(id);
+    const credential = yield* createCredential(key);
+    yield* close(id);
 
-    const db = getDb();
     const lastAddress = existing?.lastAddress ?? null;
     const isKnown = lastAddress !== null && provider.getMailboxName(lastAddress) === mailboxName;
-    const save = previous
-      ? [
-          db
-            .update(imapMailboxes)
-            .set({ address, credentialId: credential.id })
-            .where(eq(imapMailboxes.integrationId, id)),
-          ...credentials.remove(db, previous.credentialId),
-        ]
-      : [
-          db
-            .insert(imapMailboxes)
-            .values({ integrationId: id, address, credentialId: credential.id }),
-        ];
-    // Also when this fails, because then the previous key still works.
-    const resume = () => {
-      live.set(id, keepMailbox(id, settings, "user"));
-    };
-    await db
-      .batch([
+    yield* query((db) =>
+      db.batch([
         credential.insert(db),
-        ...save,
+        ...(previous
+          ? [
+              db
+                .update(imapMailboxes)
+                .set({ address, credentialId: credential.id })
+                .where(eq(imapMailboxes.integrationId, id)),
+              ...credentials.remove(db, previous.credentialId),
+            ]
+          : [
+              db
+                .insert(imapMailboxes)
+                .values({ integrationId: id, address, credentialId: credential.id }),
+            ]),
         db
           .update(integrations)
           .set({
@@ -200,87 +255,98 @@ export function createMailSync(mailOptions: MailSyncOptions) {
             ...(options ? { config: JSON.stringify(options) } : {}),
           })
           .where(eq(integrations.id, id)),
-      ])
-      .finally(resume);
+      ]),
+    ).pipe(
+      // Also when this fails, because then the previous key still works.
+      Effect.ensuring(open(id, "user")),
+    );
     if (previous) {
-      await eraseRemoved();
+      yield* eraseRemoved;
     }
     return id;
-  }
+  });
+  return yield* Effect.uninterruptible(save);
+});
 
-  async function disconnect(integrationId: number) {
-    const found = await findMailbox(integrationId);
-    await close(integrationId);
-    const db = getDb();
-    const save = db.batch([
+const disconnect = Effect.fnUntraced(function* (integrationId: number) {
+  const { credentials } = yield* MailSettings;
+  const found = yield* findMailbox(integrationId);
+  yield* close(integrationId);
+  yield* query((db) =>
+    db.batch([
       db
         .update(integrations)
         .set({ status: "disconnected", lastSyncError: null })
         .where(eq(integrations.id, integrationId)),
       db.delete(imapMailboxes).where(eq(imapMailboxes.integrationId, integrationId)),
       ...(found ? credentials.remove(db, found.mailbox.credentialId) : []),
-    ]);
-    await save.catch((error: unknown) => {
-      if (found) {
-        live.set(integrationId, keepMailbox(integrationId, settings));
-      }
-      throw error;
-    });
-    await eraseRemoved();
+    ]),
+  ).pipe(Effect.onError(() => (found ? open(integrationId) : Effect.void)));
+  yield* eraseRemoved;
+}, Effect.uninterruptible);
+
+/** Connects to the mailboxes. Not part of the layer, because it is for after the cleanup at startup. */
+export const startMailboxes = Effect.gen(function* () {
+  const logins = yield* LoginLimit;
+  yield* logins.load;
+  for (const id of yield* listMailboxIds()) {
+    yield* open(id);
   }
+});
 
-  function requireLive(integrationId: number): LiveMailbox {
-    const mailbox = live.get(integrationId);
-    if (!mailbox) {
-      throw new AppError("Connect Gmail first.", "integration_not_connected", 409);
-    }
-    return mailbox;
+/** Closes all mailboxes, and waits for that. */
+export const stopMailboxes = Effect.gen(function* () {
+  const { live, keepers, changes, eraser } = yield* MailSync;
+  yield* cancelConnecting;
+  const stop = Effect.andThen(FiberHandle.clear(eraser), FiberMap.clear(keepers));
+  yield* Semaphore.withPermit(changes, stop);
+  live.clear();
+});
+
+/**
+ * Tests the key, stores it and starts the import. Returns the ID of the integration. For a mailbox
+ * that is connected, or was before, it goes on where it stopped.
+ */
+export const connectMailbox = Effect.fn("connectMailbox")(function* (
+  userId: string,
+  input: ConnectMailboxInput,
+) {
+  const { changes, connecting } = yield* MailSync;
+  return yield* Semaphore.withPermit(changes, connect(userId, input, connecting.cancelled));
+});
+
+/** Deletes the key and the state of the sync. The imported mail stays. */
+export const disconnectMailbox = Effect.fn("disconnectMailbox")(function* (integrationId: number) {
+  const { changes } = yield* MailSync;
+  yield* cancelConnecting;
+  yield* Semaphore.withPermit(changes, disconnect(integrationId));
+});
+
+/** For the user, who wants to know how it went. Returns the ID of the recorded run. */
+export const syncMailboxNow = Effect.fnUntraced(function* (integrationId: number) {
+  const { live } = yield* MailSync;
+  const mailbox = live.get(integrationId) ?? (yield* Effect.fail(new NotConnected()));
+  yield* mailbox.waitUntilConnected;
+  const run = yield* mailbox.sync(true);
+  return yield* run.getId;
+});
+
+/**
+ * Handles a `mailSyncJob`. Only fails when the job should run again: after trouble with the
+ * connection, the next one starts with a sync of its own.
+ */
+export const runMailSyncJob = Effect.fnUntraced(function* ({
+  integrationId,
+}: {
+  integrationId: number;
+}) {
+  const { live } = yield* MailSync;
+  const mailbox = live.get(integrationId);
+  if (mailbox) {
+    yield* mailbox.sync(false).pipe(
+      Effect.asVoid,
+      Effect.catchTag(["SyncInterrupted", "NotConnected"], () => Effect.void),
+      Effect.catchIf(isMailError, () => Effect.void),
+    );
   }
-
-  return {
-    async start(): Promise<void> {
-      await logins.load();
-      for (const id of await listMailboxIds()) {
-        live.set(id, keepMailbox(id, settings));
-      }
-    },
-
-    async stop(): Promise<void> {
-      cancelConnecting();
-      await lastChange;
-      clearTimeout(eraseTimer);
-      await Promise.all([...live.keys()].map((id) => close(id)));
-    },
-
-    /**
-     * Tests the key, stores it and starts the import. Returns the ID of the integration. For a
-     * mailbox that is connected, or was before, it goes on where it stopped.
-     */
-    connect(userId: string, input: ConnectMailboxInput): Promise<number> {
-      const { signal } = connecting;
-      return oneAtATime(() => connect(userId, input, signal));
-    },
-
-    /** Deletes the key and the state of the sync. The imported mail stays. */
-    disconnect(integrationId: number): Promise<void> {
-      cancelConnecting();
-      return oneAtATime(() => disconnect(integrationId));
-    },
-
-    /** For the user, who wants to know how it went. Returns the ID of the recorded run. */
-    async syncNow(integrationId: number): Promise<number> {
-      const mailbox = requireLive(integrationId);
-      await mailbox.waitUntilConnected();
-      const runId = await mailbox.sync({ isRequested: true });
-      if (runId === null) {
-        throw new AppError("The sync was interrupted. Try again.", "sync_interrupted", 503);
-      }
-      return runId;
-    },
-
-    /** Handles a `mailSyncJob`. */
-    async runJob({ integrationId }: { integrationId: number }, signal: AbortSignal): Promise<void> {
-      await live.get(integrationId)?.sync({ isRequested: false, signal });
-    },
-  };
-}
+});

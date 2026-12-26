@@ -15,17 +15,63 @@ const STATUS: Record<MailProblem["code"], number> = {
 };
 
 /**
- * The only error that leaves the mail connection. It never carries the original, because that may
+ * The only errors that leave the mail connection. They never carry the original, because that may
  * hold the command with the key, or mail. `detail` is a code for the log.
  */
-export class MailError extends AppError {
-  readonly problem: MailProblem["code"];
+abstract class MailFailure extends AppError {
   readonly detail: string | undefined;
 
   constructor({ code, message }: MailProblem, detail?: string) {
     super(message, code, STATUS[code]);
-    this.problem = code;
     this.detail = detail;
+  }
+}
+
+class MailKeyRefused extends MailFailure {
+  readonly _tag = "MailKeyRefused";
+}
+class MailNotAllowed extends MailFailure {
+  readonly _tag = "MailNotAllowed";
+}
+class MailSetupIncomplete extends MailFailure {
+  readonly _tag = "MailSetupIncomplete";
+}
+class MailLimitReached extends MailFailure {
+  readonly _tag = "MailLimitReached";
+}
+class MailNotSecure extends MailFailure {
+  readonly _tag = "MailNotSecure";
+}
+class MailUnreachable extends MailFailure {
+  readonly _tag = "MailUnreachable";
+}
+class MailMessageUnreadable extends MailFailure {
+  readonly _tag = "MailMessageUnreadable";
+}
+
+const ERRORS = {
+  mail_key_refused: MailKeyRefused,
+  mail_not_allowed: MailNotAllowed,
+  mail_setup_incomplete: MailSetupIncomplete,
+  mail_limit_reached: MailLimitReached,
+  mail_not_secure: MailNotSecure,
+  mail_unreachable: MailUnreachable,
+  mail_message_unreadable: MailMessageUnreadable,
+} satisfies Record<MailProblem["code"], unknown>;
+
+export type MailError = InstanceType<(typeof ERRORS)[MailProblem["code"]]>;
+
+export const createMailError = (problem: MailProblem, detail?: string): MailError =>
+  new ERRORS[problem.code](problem, detail);
+
+export const isMailError = (error: unknown): error is MailError => error instanceof MailFailure;
+
+/** No mailbox is connected, or it was disconnected meanwhile. */
+export class NotConnected extends AppError {
+  readonly _tag = "NotConnected";
+
+  constructor() {
+    super("Connect Gmail first.", "integration_not_connected", 409);
   }
 }
 
@@ -34,6 +80,7 @@ const libraryErrorSchema = z
   .object({
     code: text,
     authenticationFailed: z.boolean().optional().catch(undefined),
+    responseStatus: text,
     serverResponseCode: text,
     response: text,
     responseText: text,
@@ -49,9 +96,18 @@ const INSECURE =
 /** Codes are single words. Anything else could be text from elsewhere. */
 const CODE = /^\w{1,60}$/;
 
+/**
+ * Whether the library, the server or the network made this error. Another one is a mistake in code, and
+ * says nothing about the mailbox.
+ */
+export function isLibraryError(error: unknown): boolean {
+  const { code, authenticationFailed, responseStatus } = libraryErrorSchema.parse(error);
+  return code !== undefined || authenticationFailed === true || responseStatus !== undefined;
+}
+
 /** Explains an error of the library, or of the network below it, to the user. */
 export function toMailError(error: unknown, provider: MailProvider): MailError {
-  if (error instanceof MailError) {
+  if (isMailError(error)) {
     return error;
   }
   const { code = "", authenticationFailed = false, ...rest } = libraryErrorSchema.parse(error);
@@ -61,16 +117,16 @@ export function toMailError(error: unknown, provider: MailProvider): MailError {
 
   const explained = provider.explainAnswer(answer, authenticationFailed);
   if (explained) {
-    return new MailError(explained, detail);
+    return createMailError(explained, detail);
   }
   if (UNREADABLE.test(code)) {
-    return new MailError(
+    return createMailError(
       { code: "mail_message_unreadable", message: "This message could not be read." },
       detail,
     );
   }
   if (INSECURE.test(code)) {
-    return new MailError(
+    return createMailError(
       {
         code: "mail_not_secure",
         message: `The connection to ${provider.name} is not secure, so Clanki did not send your app password. A virus scanner, company network or VPN may be reading along.`,
@@ -78,7 +134,7 @@ export function toMailError(error: unknown, provider: MailProvider): MailError {
       detail,
     );
   }
-  return new MailError(
+  return createMailError(
     {
       code: "mail_unreachable",
       message: `Clanki could not reach ${provider.name}. Check your internet connection. Some networks and VPNs block mail programs (port ${provider.port}).`,

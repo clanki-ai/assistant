@@ -1,0 +1,410 @@
+import { createServer } from "node:net";
+import { once } from "node:events";
+import { setImmediate } from "node:timers/promises";
+import { inspect } from "node:util";
+
+import { expect, it } from "@effect/vitest";
+import { sql } from "drizzle-orm";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import { afterEach, beforeEach, vi } from "vite-plus/test";
+
+import type { ReportError } from "@clanki/contracts/errors";
+import { gmail } from "@clanki/contracts/integrations/mail/provider";
+import { parseJsonRecord } from "@clanki/contracts/parse";
+import type { Database } from "@clanki/db";
+import { createCredentialStore } from "@clanki/db/credentials";
+import { jobs } from "@clanki/db/jobs-schema";
+import { integrations, integrationSyncRuns, storedCredentials } from "@clanki/db/schema";
+import { Db } from "@clanki/db/service";
+import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+
+import { connectMail, MailServer, type ConnectMailOptions } from "./connection.ts";
+import { createMailError, type MailError } from "./errors.ts";
+import { LoginLimit } from "./login-limit.ts";
+import {
+  connectMailbox,
+  disconnectMailbox,
+  MailSync,
+  runMailSyncJob,
+  stopMailboxes,
+  syncMailboxNow,
+} from "./mail-sync.ts";
+import { MailSettings } from "./settings.ts";
+
+const KEY = "abcdefghijklmnop";
+const INPUT = { type: "gmail", address: "ada@gmail.com", key: KEY } as const;
+const unreachable = createMailError({ code: "mail_unreachable", message: "Unreachable" });
+const onError = vi.fn<ReportError>();
+
+let database: Awaited<ReturnType<typeof openTestDatabase>>;
+let db: Database;
+let mail: ReturnType<typeof createMail>;
+/** Runs after each query. */
+let afterQuery: Effect.Effect<void>;
+
+beforeEach(async () => {
+  afterQuery = Effect.void;
+  onError.mockClear();
+  database = await openTestDatabase();
+  db = database.db;
+  await createTestUser(db);
+  mail = createMail();
+});
+afterEach(() => database.dispose());
+
+const toRef = (uid: number) => ({ uid, id: `a${uid}`, receivedAt: new Date(uid) });
+
+/** A mailbox in memory, in the place of the network. Its messages have the UIDs 1, 2 and so on. */
+function createMail() {
+  const state = {
+    messages: ["first", "second", "third"],
+    logins: 0,
+    open: 0,
+    signIn: Effect.void as Effect.Effect<void, MailError>,
+    /** Runs before a message is read, with a function that drops the connection. */
+    onRead: (_uid: number, _drop: Effect.Effect<void>): Effect.Effect<void, MailError> =>
+      Effect.void,
+    drop: Effect.void,
+    /** Tells that mail arrived or went. */
+    change: () => {},
+  };
+  const connect = Effect.fnUntraced(function* ({ onChange }: ConnectMailOptions) {
+    state.logins += 1;
+    state.change = () => onChange?.();
+    const ended = yield* Deferred.make<MailError | null>();
+    const drop = Effect.asVoid(Deferred.succeed(ended, unreachable));
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        state.open += 1;
+      }),
+      () =>
+        Effect.sync(() => {
+          state.open -= 1;
+        }),
+    );
+    yield* state.signIn;
+    state.drop = drop;
+    const uids = () => state.messages.map((_, index) => index + 1);
+    const step = <T>(answer: () => T) =>
+      Effect.suspend(() =>
+        Deferred.isDoneUnsafe(ended) ? Effect.fail(unreachable) : Effect.sync(answer),
+      );
+    return {
+      ended: Deferred.await(ended),
+      takeReceivedBytes: () => 1,
+      close: Effect.asVoid(Deferred.succeed(ended, null)),
+      openAllMail: step(() => ({
+        uidValidity: "1",
+        uidNext: state.messages.length + 1,
+        messageCount: state.messages.length,
+      })),
+      listUidsFrom: (from: number) => step(() => uids().filter((uid) => uid >= from)),
+      findOldestUid: step(() => uids().at(0) ?? null),
+      findUid: () => step(() => null),
+      listNewestUids: (limit: number) => step(() => uids().slice(-limit).toReversed()),
+      visitAllMessages: (visit: (message: ReturnType<typeof toRef>) => void) =>
+        step(() => {
+          for (const uid of uids()) {
+            visit(toRef(uid));
+          }
+        }),
+      listDiscardedIds: step(() => new Set<string>()),
+      findMessage: (uid: number) => step(() => toRef(uid)),
+      readPart: () => step(() => null),
+      readMessage: (uid: number) =>
+        Effect.andThen(
+          Effect.raceFirst(
+            state.onRead(uid, drop),
+            Effect.andThen(Deferred.await(ended), Effect.fail(unreachable)),
+          ),
+          step(() => ({
+            ...toRef(uid),
+            header: Buffer.from(`Subject: ${state.messages[uid - 1]}`),
+            structure: { type: "text/plain" },
+          })),
+        ),
+      readSource: (uid: number) =>
+        step(() => ({
+          ...toRef(uid),
+          source: Buffer.from(`Subject: ${state.messages[uid - 1]}\r\n\r\n`),
+        })),
+    };
+  });
+  return Object.assign(state, { connect });
+}
+
+const settings = Layer.succeed(MailSettings, {
+  provider: gmail,
+  credentials: createCredentialStore({ find: () => "secret", findOrCreate: () => "secret" }),
+  onError,
+});
+const services = Layer.mergeAll(
+  LoginLimit.layer,
+  MailSync.layer,
+  settings,
+  Layer.succeed(MailServer, { connect: (options) => mail.connect(options) }),
+).pipe(
+  Layer.provideMerge(
+    Layer.effect(
+      Db,
+      Effect.map(Db, ({ query }) => ({
+        query: (run) => Effect.tap(query(run), () => afterQuery),
+      })),
+    ).pipe(Layer.provide(Db.layer)),
+  ),
+);
+
+/** Lets time pass for as long as this takes, because the database answers in real time. */
+const settle = Effect.fnUntraced(function* <A, E, R>(work: Effect.Effect<A, E, R>) {
+  const fiber = yield* Effect.forkChild(work);
+  while (!fiber.pollUnsafe()) {
+    yield* TestClock.adjust("20 millis");
+    yield* Effect.promise(() => setImmediate());
+  }
+  return yield* Fiber.join(fiber);
+});
+const waitFor = (check: () => void | Promise<void>) => Effect.promise(() => vi.waitFor(check));
+const waitForLogins = (count: number) => waitFor(() => expect(mail.logins).toBe(count));
+
+const listSubjects = () =>
+  Effect.promise(async () => {
+    const rows = await db.all(
+      sql`SELECT group_concat(subject, ' ' ORDER BY subject) AS subjects FROM entity_email`,
+    );
+    return rows.at(0);
+  });
+const listJobs = () => db.select().from(jobs);
+const listIntegrations = () => db.select().from(integrations);
+const listRunStatuses = () =>
+  Effect.promise(async () =>
+    (await db.select().from(integrationSyncRuns)).map(({ status }) => status),
+  );
+
+/** Connects, and waits until the connection that stays has made a job of its first sync. */
+const connect = Effect.gen(function* () {
+  const integrationId = yield* settle(connectMailbox("user-1", INPUT));
+  yield* Effect.promise(() => vi.waitUntil(async () => (await listJobs()).length === 1));
+  return integrationId;
+});
+
+it.effect("gives up on a server that does not answer, and saves nothing", () =>
+  Effect.gen(function* () {
+    mail.signIn = Effect.never;
+    const connecting = yield* Effect.forkChild(Effect.flip(connectMailbox("user-1", INPUT)));
+    yield* waitForLogins(1);
+    yield* TestClock.adjust("30 seconds");
+
+    expect(yield* Fiber.join(connecting)).toMatchObject({ _tag: "MailUnreachable", status: 502 });
+    expect(mail.open).toBe(0);
+    expect(yield* Effect.promise(listIntegrations)).toStrictEqual([]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("cancels what is being connected, also what waits for its turn, when mail stops", () =>
+  Effect.gen(function* () {
+    mail.signIn = Effect.never;
+    const first = yield* Effect.forkChild(Effect.flip(connectMailbox("user-1", INPUT)));
+    const second = yield* Effect.forkChild(Effect.flip(connectMailbox("user-1", INPUT)));
+    yield* waitForLogins(1);
+    yield* stopMailboxes;
+
+    expect(yield* Fiber.join(first)).toMatchObject({ code: "mail_connect_cancelled" });
+    expect(yield* Fiber.join(second)).toMatchObject({ code: "mail_connect_cancelled" });
+    expect(mail).toMatchObject({ logins: 1, open: 0 });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("explains a refused connection without the password", () =>
+  Effect.gen(function* () {
+    const server = createServer().listen(0, "127.0.0.1");
+    yield* Effect.promise(() => once(server, "listening"));
+    const address = server.address();
+    yield* Effect.promise(() => once(server.close(), "close"));
+    const port = typeof address === "object" ? (address?.port ?? 0) : 0;
+    const provider = { ...gmail, host: "127.0.0.1", port };
+
+    const error = yield* connectMail({ provider, address: INPUT.address, key: KEY, onError }).pipe(
+      Effect.scoped,
+      Effect.flip,
+    );
+    expect(error).toMatchObject({ _tag: "MailUnreachable", detail: "ECONNREFUSED" });
+    expect(inspect(error, { depth: 10, showHidden: true })).not.toContain(KEY);
+  }).pipe(Effect.provide(MailServer.layer)),
+);
+
+it.effect("connects again after a drop, and waits longer each time that fails", () =>
+  Effect.gen(function* () {
+    yield* connect;
+    mail.signIn = Effect.fail(unreachable);
+    yield* mail.drop;
+    // The first two logins tested the password and started the connection.
+    yield* waitFor(() => expect(mail.open).toBe(0));
+    yield* TestClock.adjust("1 second");
+    yield* waitForLogins(3);
+    expect(yield* Effect.promise(listIntegrations)).toMatchObject([{ lastSyncError: null }]);
+
+    yield* TestClock.adjust("3 seconds");
+    expect(mail.logins).toBe(3);
+    yield* TestClock.adjust("1 second");
+    yield* waitForLogins(4);
+    yield* waitFor(async () =>
+      expect(await listIntegrations()).toMatchObject([{ lastSyncError: "Unreachable" }]),
+    );
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("records a sync that lost its connection as failed, and goes on where it stopped", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    mail.onRead = (uid, drop) => (uid === 2 ? drop : Effect.void);
+    yield* settle(runMailSyncJob({ integrationId }));
+    expect(yield* listRunStatuses()).toStrictEqual(["failed"]);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "third" });
+
+    const read: number[] = [];
+    mail.onRead = (uid) =>
+      Effect.sync(() => {
+        read.push(uid);
+      });
+    const run = yield* settle(syncMailboxNow(integrationId));
+    expect(run).toBe(2);
+    expect(read).toStrictEqual([2, 1]);
+    expect(yield* listRunStatuses()).toStrictEqual(["failed", "success"]);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("records an interrupted sync as failed, and adds nothing twice when it runs again", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    const isReading = yield* Deferred.make<true>();
+    mail.onRead = (uid) =>
+      uid === 2 ? Effect.andThen(Deferred.succeed(isReading, true), Effect.never) : Effect.void;
+    const job = yield* Effect.forkChild(runMailSyncJob({ integrationId }));
+    yield* settle(Deferred.await(isReading));
+    yield* Fiber.interrupt(job);
+    expect(yield* listRunStatuses()).toStrictEqual(["failed"]);
+
+    // As if the server had stopped after it wrote the row, but before it saved that.
+    yield* Effect.promise(() => db.run(sql`DELETE FROM imap_messages`));
+    mail.onRead = () => Effect.void;
+    yield* settle(runMailSyncJob({ integrationId }));
+    expect(yield* listRunStatuses()).toStrictEqual(["failed", "success"]);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("writes every row once and keeps a success, wherever a sync is interrupted", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    let isInterrupted = true;
+    for (let stopAfter = 1; isInterrupted; stopAfter += 1) {
+      const sync = yield* Effect.forkChild(syncMailboxNow(integrationId));
+      let queries = 0;
+      afterQuery = Effect.sync(() => {
+        queries += 1;
+        if (queries === stopAfter) {
+          sync.interruptUnsafe();
+        }
+      });
+      yield* settle(Fiber.await(sync));
+      isInterrupted = queries >= stopAfter;
+    }
+
+    const runs = yield* Effect.promise(() => db.select().from(integrationSyncRuns));
+    const stats = runs.map((run) => parseJsonRecord(run.stats));
+    expect(stats.reduce((sum, { inserted }) => sum + Number(inserted), 0)).toBe(3);
+    expect(stats.reduce((sum, { updated }) => sum + Number(updated), 0)).toBe(0);
+    // Two queries save a success. The last sync was not interrupted.
+    expect(runs.slice(-4)).toMatchObject([
+      { status: "failed", cursorAfter: null },
+      { status: "success", cursorAfter: "1:4" },
+      { status: "success", cursorAfter: "1:4" },
+      { status: "success", cursorAfter: "1:4" },
+    ]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("does not leave a message out when something else than its content is wrong", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    mail.onRead = (uid) => (uid === 2 ? Effect.die(new TypeError("A mistake")) : Effect.void);
+    yield* settle(Effect.exit(runMailSyncJob({ integrationId })));
+    mail.onRead = () => Effect.void;
+    yield* settle(runMailSyncJob({ integrationId }));
+
+    expect(yield* listRunStatuses()).toStrictEqual(["failed", "success"]);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("still makes jobs of news after a job was interrupted while it waited", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    const isReading = yield* Deferred.make<true>();
+    mail.onRead = () => Effect.andThen(Deferred.succeed(isReading, true), Effect.never);
+    yield* Effect.forkChild(runMailSyncJob({ integrationId }));
+    yield* Deferred.await(isReading);
+    mail.change();
+    yield* waitFor(async () => expect(await listJobs()).toHaveLength(2));
+    const waiting = yield* Effect.forkChild(runMailSyncJob({ integrationId }), {
+      startImmediately: true,
+    });
+    yield* Fiber.interrupt(waiting);
+
+    mail.change();
+    yield* waitFor(async () => expect(await listJobs()).toHaveLength(3));
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect(
+  "goes on after a message that ends the connection each time, and reads it in another way",
+  () =>
+    Effect.gen(function* () {
+      const integrationId = yield* connect;
+      mail.onRead = (uid, drop) => (uid === 2 ? drop : Effect.void);
+      for (let count = 1; count <= 3; count += 1) {
+        yield* settle(Effect.flip(syncMailboxNow(integrationId)));
+      }
+      yield* settle(syncMailboxNow(integrationId));
+
+      expect(yield* listRunStatuses()).toStrictEqual(["failed", "failed", "failed", "partial"]);
+      expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+    }).pipe(Effect.provide(services)),
+);
+
+it.effect("ends a running sync and forgets the password when the user disconnects", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    const isReading = yield* Deferred.make<true>();
+    mail.onRead = () => Effect.andThen(Deferred.succeed(isReading, true), Effect.never);
+    const syncing = yield* Effect.forkChild(Effect.flip(syncMailboxNow(integrationId)));
+    yield* Deferred.await(isReading);
+    yield* disconnectMailbox(integrationId);
+
+    expect(yield* Fiber.join(syncing)).toMatchObject({ code: "sync_interrupted", status: 503 });
+    expect(yield* listRunStatuses()).toStrictEqual(["failed"]);
+    expect(mail.open).toBe(0);
+    expect(yield* Effect.promise(() => db.select().from(storedCredentials))).toStrictEqual([]);
+    expect(yield* Effect.flip(syncMailboxNow(integrationId))).toMatchObject({
+      code: "integration_not_connected",
+    });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("closes its connections when the services stop", () =>
+  Effect.gen(function* () {
+    yield* Effect.provide(
+      Effect.andThen(
+        connect,
+        Effect.sync(() => expect(mail.open).toBe(1)),
+      ),
+      services,
+    );
+    expect(mail.open).toBe(0);
+  }),
+);

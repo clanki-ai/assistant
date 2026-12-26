@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
 
-import { getDb } from "@clanki/db";
 import { integrationSyncRuns } from "@clanki/db/schema";
-import { AppError } from "@clanki/contracts/errors";
+import { query } from "@clanki/db/service";
 
 import { emptyStats } from "../sync-runs.ts";
 
@@ -10,19 +11,20 @@ import { emptyStats } from "../sync-runs.ts";
  * Records one sync in the history of the integration. Most checks find nothing, so it is only
  * written once `getId` is called.
  */
-export function createSyncRun(integrationId: number, cursorBefore: string | null) {
-  const startedAt = new Date();
+export const createSyncRun = Effect.fnUntraced(function* (
+  integrationId: number,
+  cursorBefore: string | null,
+) {
+  const startedAt = new Date(yield* Clock.currentTimeMillis);
   const stats = emptyStats();
   let id: number | undefined;
 
-  return {
-    stats,
-
-    async getId(): Promise<number> {
-      if (id === undefined) {
-        const db = getDb();
-        const { integrationId: owner, status } = integrationSyncRuns;
-        const [, rows] = await db.batch([
+  /** Uninterruptible, because `finish` has to know about a run that is written. */
+  const getId = Effect.gen(function* () {
+    if (id === undefined) {
+      const { integrationId: owner, status } = integrationSyncRuns;
+      const [, rows] = yield* query((db) =>
+        db.batch([
           // One that could not be closed, because only one sync runs at a time.
           db
             .update(integrationSyncRuns)
@@ -38,25 +40,32 @@ export function createSyncRun(integrationId: number, cursorBefore: string | null
               cursorBefore,
             })
             .returning({ id: integrationSyncRuns.id }),
-        ]);
-        id = rows.at(0)?.id;
-      }
-      if (id === undefined) {
-        throw new AppError("Sync run could not be started", "internal_error", 500);
-      }
-      return id;
-    },
+        ]),
+      );
+      id = rows.at(0)?.id;
+    }
+    return id ?? (yield* Effect.die(new Error("The sync run was not saved")));
+  }).pipe(Effect.uninterruptible);
 
-    /** Does nothing when the run was never written. */
-    async finish(status: "success" | "partial" | "failed", cursorAfter: string | null) {
-      if (id !== undefined) {
-        await getDb()
-          .update(integrationSyncRuns)
-          .set({ status, finishedAt: new Date(), stats: JSON.stringify(stats), cursorAfter })
-          .where(eq(integrationSyncRuns.id, id));
-      }
-    },
-  };
-}
+  /** Does nothing when the run was never written. */
+  const finish = Effect.fnUntraced(function* (
+    status: "success" | "partial" | "failed",
+    cursorAfter: string | null,
+  ) {
+    if (id === undefined) {
+      return;
+    }
+    const finished = eq(integrationSyncRuns.id, id);
+    const finishedAt = new Date(yield* Clock.currentTimeMillis);
+    yield* query((db) =>
+      db
+        .update(integrationSyncRuns)
+        .set({ status, finishedAt, stats: JSON.stringify(stats), cursorAfter })
+        .where(finished),
+    );
+  });
 
-export type SyncRun = ReturnType<typeof createSyncRun>;
+  return { stats, getId, finish };
+});
+
+export type SyncRun = Effect.Success<ReturnType<typeof createSyncRun>>;

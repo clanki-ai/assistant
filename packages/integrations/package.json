@@ -6,7 +6,10 @@
   "exports": {
     "./integrations": "./src/integrations.ts",
     "./mail/job": "./src/mail/job.ts",
+    "./mail/connection": "./src/mail/connection.ts",
+    "./mail/login-limit": "./src/mail/login-limit.ts",
     "./mail/mail-sync": "./src/mail/mail-sync.ts",
+    "./mail/settings": "./src/mail/settings.ts",
     "./sync-runs": "./src/sync-runs.ts"
   },
   "dependencies": {
@@ -21,6 +24,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@types/node": "^26.0.1",
     "vite-plus": "catalog:"
   }
