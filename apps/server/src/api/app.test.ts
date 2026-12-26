@@ -56,13 +56,13 @@ describe("an API path", () => {
     "/api/films/1/actors",
     "/api/films/%E0",
   ])("%s leads to no route", async (path) => {
-    expect(await ask(path)).toBeNull();
+    expect((await ask(path))?.status).toBe(404);
   });
 });
 
 it("answers only the methods of a route", async () => {
   expect((await ask("/api/films/1", "DELETE"))?.status).toBe(200);
-  expect(await ask("/api/films/1", "POST")).toBeNull();
+  expect((await ask("/api/films/1", "POST"))?.status).toBe(405);
 });
 
 it("answers HEAD like GET, and stops what GET would send", async () => {

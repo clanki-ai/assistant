@@ -1,5 +1,5 @@
 import { apiError, handleApiError } from "#/lib/api/response.ts";
-import { isProtectedApiPath } from "#/lib/auth-policy.ts";
+import { isApiPath, isProtectedApiPath } from "#/lib/auth-policy.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 
 import { findRoute, type ApiRoute } from "./route.ts";
@@ -22,22 +22,34 @@ async function withoutBody(response: Response): Promise<Response> {
 }
 
 /**
- * Answers the requests of the API. Checks the session for every path that needs one, also when it
- * has no route. The answer is null when no route has the path and method.
+ * Answers every request for a path of the API, however it is spelled, and gives null for others.
+ * Checks the session for every path that needs one, also when it has no route.
  */
 export function createApp(routes: ApiRoute[]) {
   return async (request: Request): Promise<Response | null> => {
     const { pathname } = new URL(request.url);
+    if (!isApiPath(pathname)) {
+      return null;
+    }
     const refusal = isProtectedApiPath(pathname) ? await refuseWithoutSession(request) : null;
     if (refusal) {
       return refusal;
     }
 
-    const isHead = request.method === "HEAD";
     const found = findRoute(routes, pathname);
-    const method = found?.route.methods.find((name) => name === (isHead ? "GET" : request.method));
-    if (!found || !method) {
-      return null;
+    if (!found) {
+      return apiError("not_found", "The API has no such address", 404);
+    }
+    const { methods } = found.route;
+    const isHead = request.method === "HEAD";
+    const method = methods.find((name) => name === (isHead ? "GET" : request.method));
+    if (!method) {
+      const response = apiError("method_not_allowed", "This address has no such method", 405);
+      response.headers.set(
+        "allow",
+        methods.flatMap((name) => (name === "GET" ? ["GET", "HEAD"] : name)).join(", "),
+      );
+      return response;
     }
     const response = await found.route.handle(method, { request, params: found.params });
     return isHead ? withoutBody(response) : response;
