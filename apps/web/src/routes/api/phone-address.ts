@@ -20,12 +20,7 @@ export const Route = createFileRoute("/api/phone-address")({
       /** Makes the address a trusted origin, so only the desktop app may. */
       PUT: ({ request }) =>
         runDesktopApiHandler(request, async () => {
-          const { address } = await parseApiBody(
-            request,
-            savePhoneAddressSchema,
-            undefined,
-            MAX_BODY_BYTES,
-          );
+          const { address } = await parseApiBody(request, savePhoneAddressSchema, MAX_BODY_BYTES);
           await savePhoneAddress(getDb(), address);
           return answer();
         }),
