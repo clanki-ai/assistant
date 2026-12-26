@@ -17,9 +17,11 @@
     "@clanki/db": "workspace:*",
     "@clanki/ontology": "workspace:*",
     "drizzle-orm": "^0.45.2",
+    "effect": "catalog:",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@types/node": "^26.0.1",
     "vite-plus": "catalog:"
   }

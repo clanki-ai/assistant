@@ -13,6 +13,7 @@
     "./chats/images": "./src/chats/images.ts",
     "./chats/turn-events": "./src/chats/turn-events.ts",
     "./chats/types": "./src/chats/types.ts",
+    "./effect": "./src/effect.ts",
     "./errors": "./src/errors.ts",
     "./integrations/mail/provider": "./src/integrations/mail/provider.ts",
     "./integrations/mail/types": "./src/integrations/mail/types.ts",
@@ -23,6 +24,7 @@
     "./zod/json": "./src/zod/json.ts"
   },
   "dependencies": {
+    "effect": "catalog:",
     "zod": "^4.4.3"
   },
   "devDependencies": {

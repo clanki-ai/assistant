@@ -10,6 +10,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder } from "@clanki/db/migrations";
 import { createOneTimeLink, redeemLink } from "#/lib/auth/links.ts";
+// `start()` loads it again for each test. Reading all of its files the first time takes seconds, and
+// would count towards the time limit of the first test.
+await import("#/lib/runtime.ts");
 
 let directory: string;
 let stop: (() => Promise<void>) | undefined;

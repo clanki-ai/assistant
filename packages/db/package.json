@@ -16,6 +16,7 @@
     "./migrations": "./src/migrations.ts",
     "./private-file": "./src/private-file.ts",
     "./schema": "./src/schema.ts",
+    "./service": "./src/service.ts",
     "./trust-rows": "./src/trust-rows.ts",
     "./testing": "./src/testing/database.ts"
   },
@@ -26,6 +27,7 @@
     "@clanki/contracts": "workspace:*",
     "@libsql/client": "^0.18.0",
     "drizzle-orm": "^0.45.2",
+    "effect": "catalog:",
     "zod": "^4.4.3"
   },
   "devDependencies": {

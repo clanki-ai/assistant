@@ -1,9 +1,12 @@
 import { and, asc, eq } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 
 import { getDb } from "@clanki/db";
+import { query } from "@clanki/db/service";
 import { automations } from "@clanki/db/schema";
 import { parseUnknown } from "@clanki/contracts/zod/json";
 
+import { attempt } from "@clanki/contracts/effect";
 import { AppError } from "@clanki/contracts/errors";
 import type {
   AutomationDefinition,
@@ -13,6 +16,14 @@ import type {
 } from "@clanki/contracts/automations/types";
 import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 import { validateAutomationDefinition } from "./validation.ts";
+
+class AutomationNotFound extends AppError {
+  readonly _tag = "AutomationNotFound";
+
+  constructor(id: number) {
+    super(`Automation ${id} not found`, "automation_not_found", 404);
+  }
+}
 
 function parseDefinition(value: string): AutomationDefinition {
   const parsed: unknown = JSON.parse(value);
@@ -34,20 +45,17 @@ export async function listAutomations(userId: string): Promise<AutomationRecord[
   return rows.map((row) => toAutomationRecord(row));
 }
 
-export async function requireAutomation(id: number, userId: string): Promise<AutomationRecord> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(automations)
-    .where(and(eq(automations.id, id), eq(automations.userId, userId)))
-    .limit(1);
+export const requireAutomation = Effect.fnUntraced(function* (id: number, userId: string) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(automations)
+      .where(and(eq(automations.id, id), eq(automations.userId, userId)))
+      .limit(1),
+  );
 
-  const row = rows.at(0);
-  if (!row) {
-    throw new AppError(`Automation ${id} not found`, "automation_not_found", 404);
-  }
-  return toAutomationRecord(row);
-}
+  return toAutomationRecord(rows.at(0) ?? (yield* Effect.fail(new AutomationNotFound(id))));
+});
 
 export async function getAutomationByIdForExecution(id: number): Promise<AutomationRecord | null> {
   const db = getDb();
@@ -85,49 +93,47 @@ export async function createAutomation(
   return toAutomationRecord(row);
 }
 
-export async function updateAutomation(
+export const updateAutomation = Effect.fnUntraced(function* (
   id: number,
   userId: string,
   input: UpdateAutomationInput,
-): Promise<AutomationRecord> {
-  await requireAutomation(id, userId);
+) {
+  yield* requireAutomation(id, userId);
 
-  if (input.definition) {
-    validateAutomationDefinition(input.definition);
+  const { definition } = input;
+  if (definition) {
+    yield* attempt(() => validateAutomationDefinition(definition));
   }
 
-  const db = getDb();
-  const rows = await db
-    .update(automations)
-    .set({
-      ...(input.name === undefined ? {} : { name: input.name }),
-      ...(input.description === undefined ? {} : { description: input.description }),
-      ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
-      ...(input.definition === undefined ? {} : { definition: JSON.stringify(input.definition) }),
-      updatedAt: new Date(),
-    })
-    .where(and(eq(automations.id, id), eq(automations.userId, userId)))
-    .returning();
+  const rows = yield* query((db) =>
+    db
+      .update(automations)
+      .set({
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.description === undefined ? {} : { description: input.description }),
+        ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+        ...(definition === undefined ? {} : { definition: JSON.stringify(definition) }),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(automations.id, id), eq(automations.userId, userId)))
+      .returning(),
+  );
 
-  const row = rows.at(0);
-  if (!row) {
-    throw new AppError(`Automation ${id} not found`, "automation_not_found", 404);
-  }
+  return toAutomationRecord(rows.at(0) ?? (yield* Effect.fail(new AutomationNotFound(id))));
+});
 
-  return toAutomationRecord(row);
-}
-
-export async function deleteAutomation(id: number, userId: string): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .delete(automations)
-    .where(and(eq(automations.id, id), eq(automations.userId, userId)))
-    .returning();
+export const deleteAutomation = Effect.fnUntraced(function* (id: number, userId: string) {
+  const rows = yield* query((db) =>
+    db
+      .delete(automations)
+      .where(and(eq(automations.id, id), eq(automations.userId, userId)))
+      .returning(),
+  );
 
   if (!rows.at(0)) {
-    throw new AppError(`Automation ${id} not found`, "automation_not_found", 404);
+    return yield* Effect.fail(new AutomationNotFound(id));
   }
-}
+});
 
 export async function listEnabledAutomationsForTrigger(
   userId: string,

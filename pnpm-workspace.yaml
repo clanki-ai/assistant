@@ -3,6 +3,8 @@ packages:
   - "packages/*"
 
 catalog:
+  "@effect/vitest": 4.2.2
+  effect: 4.2.2
   typescript: ^7.1.2
   # Vite+ ships its own Vite, which every plugin must use too.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.5000

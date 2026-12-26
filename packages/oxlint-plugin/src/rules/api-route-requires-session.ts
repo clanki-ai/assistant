@@ -3,6 +3,7 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 const sessionChecks = new Set([
   "requireSession",
   "requireUserId",
+  "runAuthenticatedApiEffect",
   "runAuthenticatedApiHandler",
   "runDesktopApiHandler",
 ]);
