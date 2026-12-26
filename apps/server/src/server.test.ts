@@ -144,10 +144,10 @@ async function getLink(): Promise<string> {
   return stdout.trim();
 }
 
-const openSession = (link: string, headers: OutgoingHttpHeaders) =>
+const openSession = (link: string, headers: OutgoingHttpHeaders, app?: string) =>
   send("POST", "/api/session", {
     headers: { "content-type": "application/json", ...headers },
-    body: JSON.stringify({ link: new URL(link).hash.slice(1) }),
+    body: JSON.stringify({ link: new URL(link).hash.slice(1), app }),
   });
 
 const readSecret = () => readFileSync(join(directory, "data/local-secret"), "utf8");
@@ -246,6 +246,18 @@ describe("server", () => {
     const link = await getLink();
     expect(await openSession(link, { host })).toMatchObject({ status: 421, cookies: [] });
     expect((await openSession(link, {})).status).toBe(204);
+  });
+
+  it("lets no client save data of the user or a session", async () => {
+    const answers = [
+      await send("GET", "/api/entities", { headers: { cookie } }),
+      await openSession(await getLink(), {}, "iPhone"),
+    ];
+    expect(answers[1]?.body).toContain('"token"');
+    for (const { status, headers } of answers) {
+      expect(status).toBe(200);
+      expect(headers["cache-control"]).toBe("no-store");
+    }
   });
 
   it("lets no other page show it in a frame", async () => {
