@@ -1,7 +1,7 @@
 import { findCredentialSecret, getConfig, getCredentialSecret } from "#/config/index.ts";
 import { createCredentialStore } from "@clanki/db/credentials";
-import type { MailSettings } from "#/lib/integrations/mail/live-mailbox.ts";
-import { createMailSync, type MailSync } from "#/lib/integrations/mail/mail-sync.ts";
+import type { MailSettings } from "@clanki/integrations/mail/live-mailbox";
+import { createMailSync, type MailSync } from "@clanki/integrations/mail/mail-sync";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 

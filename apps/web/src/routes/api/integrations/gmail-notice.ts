@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
-import { dismissGmailNotice, hasGmailNotice } from "#/lib/integrations/notice.ts";
+import { dismissGmailNotice, hasGmailNotice } from "@clanki/integrations/notice";
 
 export const Route = createFileRoute("/api/integrations/gmail-notice")({
   server: {

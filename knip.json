@@ -26,6 +26,9 @@
     "packages/engine": {
       "includeEntryExports": true
     },
+    "packages/integrations": {
+      "includeEntryExports": true
+    },
     "packages/ontology": {
       "includeEntryExports": true
     },

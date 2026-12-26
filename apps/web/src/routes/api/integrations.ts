@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
-import { listIntegrations, requireIntegration } from "#/lib/integrations/integrations.ts";
+import { listIntegrations, requireIntegration } from "@clanki/integrations/integrations";
 import { connectMailboxSchema } from "@clanki/contracts/integrations/mail/types";
 import { getMail } from "#/lib/mail.ts";
 
