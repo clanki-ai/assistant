@@ -56,10 +56,9 @@ jq -Rc '{secret: .}' "$CLANKI_HOME/data/local-secret" | curl -sc "$CLANKI_HOME/c
 curl -sb "$CLANKI_HOME/cookies" "$url/api/entities"
 ```
 
-For the desktop app, run its own check, or start it hidden and connect to it once it is up:
+For the desktop app, start it hidden and connect to it once it is up:
 
 ```bash
-pnpm --filter @clanki/desktop verify   # uses temporary data and saves screenshots
 CLANKI_HOME=$(mktemp -d) pnpm --filter @clanki/desktop start --hidden --remote-debugging-port=9333 & pid=$!
 pnpm dlx agent-browser --session clanki-desktop --cdp 9333 snapshot -i
 ```

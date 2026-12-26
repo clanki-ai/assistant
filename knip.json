@@ -6,7 +6,7 @@
       "ignoreBinaries": ["ps"]
     },
     "apps/desktop": {
-      "entry": ["scripts/{start,verify}.ts!"]
+      "entry": ["scripts/start.ts!"]
     },
     "apps/web": {
       "entry": ["src/client.tsx!", "src/server.ts!", "bin/start.mjs!", "scripts/clanki.ts!"],
