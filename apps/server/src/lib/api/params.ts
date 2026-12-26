@@ -1,9 +1,10 @@
-import { AppError } from "@clanki/contracts/errors";
+import * as Effect from "effect/Effect";
 
-export function requirePositiveIntParam(raw: string, label: string): number {
+import { InvalidRequest } from "./response.ts";
+
+export function requirePositiveIntParam(raw: string, label: string) {
   const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new AppError(`Invalid ${label}`, "validation_error", 400);
-  }
-  return id;
+  return Number.isInteger(id) && id > 0
+    ? Effect.succeed(id)
+    : Effect.fail(new InvalidRequest(`Invalid ${label}`));
 }

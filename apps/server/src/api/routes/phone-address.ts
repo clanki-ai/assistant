@@ -7,7 +7,6 @@ import { getConfig } from "#/config/index.ts";
 import { runAuthenticatedApiEffect, runDesktopApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { getPhoneAddress, savePhoneAddress } from "#/lib/auth/phone-address.ts";
-import { attempt } from "@clanki/contracts/effect";
 
 const MAX_BODY_BYTES = 1_024;
 
@@ -21,7 +20,7 @@ export const phoneAddressRoute = defineRoute(phoneAddressApi, {
   PUT: ({ request, readBody }) =>
     runDesktopApiEffect(request, () =>
       Effect.gen(function* () {
-        const { address } = yield* attempt(() => readBody(MAX_BODY_BYTES));
+        const { address } = yield* readBody(MAX_BODY_BYTES);
         yield* savePhoneAddress(address);
         return yield* answer;
       }),

@@ -27,7 +27,7 @@ let database: Awaited<ReturnType<typeof openTestDatabase>>;
 
 beforeEach(async () => {
   database = await openTestDatabase();
-  await chooseAiProvider("claude");
+  await runEffect(chooseAiProvider("claude"));
 });
 afterEach(async () => {
   await stopServices();

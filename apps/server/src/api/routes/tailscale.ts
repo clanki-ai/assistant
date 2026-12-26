@@ -6,7 +6,6 @@ import { tailscaleApi } from "@clanki/contracts/api/endpoints";
 import { runDesktopApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { runTailscale } from "#/lib/auth/tailscale.ts";
-import { attempt } from "@clanki/contracts/effect";
 
 const MAX_BODY_BYTES = 1_024;
 
@@ -18,7 +17,7 @@ export const tailscaleRoute = defineRoute(tailscaleApi, {
   PUT: ({ request, readBody }) =>
     runDesktopApiEffect(request, () =>
       Effect.gen(function* () {
-        const { isOn } = yield* attempt(() => readBody(MAX_BODY_BYTES));
+        const { isOn } = yield* readBody(MAX_BODY_BYTES);
         return apiSuccess(yield* runTailscale(isOn ? "on" : "off"));
       }),
     ),

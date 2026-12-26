@@ -5,7 +5,6 @@ import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import { z } from "zod";
 
 import { sessions } from "@clanki/db/auth-schema";
 import { chatToolCalls } from "@clanki/db/schema";
@@ -17,7 +16,12 @@ import { deleteSession } from "#/lib/auth/sessions.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import type { CreateAutomationInput } from "@clanki/contracts/automations/types";
-import { type Chat, chatSchema, chatStreamEventSchema } from "@clanki/contracts/chats/types";
+import {
+  type Chat,
+  chatSchema,
+  chatStreamEventSchema,
+  chatSummarySchema,
+} from "@clanki/contracts/chats/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
 import { listRows } from "@clanki/ontology/rows";
@@ -63,7 +67,7 @@ beforeEach(async () => {
   await database.db.insert(sessions).values({ ...testSession, secretHash: "" });
   runTurn.mockReset();
   deletedAtVendor.mockReset();
-  await chooseAiProvider("claude");
+  await runEffect(chooseAiProvider("claude"));
   await runEffect(
     createEntity({
       name: "groceries",
@@ -100,11 +104,18 @@ const notifyOnGroceries: CreateAutomationInput = {
   },
 };
 
-const readData = async (response: Response) =>
-  z.object({ data: z.unknown() }).parse(await response.json()).data;
+const parseSuccess = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Unknown }));
+const parseFailure = Schema.decodeUnknownSync(
+  Schema.Struct({ error: Schema.Struct({ code: Schema.String }) }),
+);
+const parseChats = Schema.decodeUnknownSync(Schema.Array(chatSummarySchema));
+const parseImage = Schema.decodeUnknownSync(
+  Schema.Struct({ type: Schema.Literal("image"), id: Schema.String }),
+);
+const readData = async (response: Response) => parseSuccess(await response.json()).data;
 const readError = async (response: Response) => ({
   status: response.status,
-  ...z.object({ error: z.object({ code: z.string() }) }).parse(await response.json()).error,
+  ...parseFailure(await response.json()).error,
 });
 
 async function startChat(text = "Hi", images: Array<{ mimeType: string; data: string }> = []) {
@@ -382,8 +393,7 @@ describe("chats", () => {
     );
 
     expect(countStatuses(attempts)).toStrictEqual({ 201: 5, 429: 1 });
-    const chats = z.array(z.object({ id: z.string() }));
-    const running = chats.parse(await readData(await callApi(chatsRoute, "GET")));
+    const running = parseChats(await readData(await callApi(chatsRoute, "GET")));
     expect(running).toHaveLength(5);
     await callApi(stopRoute, "POST", { params: { chatId: running[0]?.id ?? "" } });
     expect((await callApi(chatsRoute, "POST", { body: { text: "Hi" } })).status).toBe(201);
@@ -476,9 +486,7 @@ describe("chats", () => {
   it("keeps images apart from the messages, and passes them on", async () => {
     const chat = await startChat("", [{ mimeType: "image/png", data: PIXEL }]);
     await waitForAnswer(chat.id);
-    const image = z
-      .object({ type: z.literal("image"), id: z.string() })
-      .parse(chat.messages[0]?.parts[0]);
+    const image = parseImage(chat.messages[0]?.parts[0]);
 
     const response = await callApi(imageRoute, "GET", {
       params: { chatId: chat.id, imageId: image.id },

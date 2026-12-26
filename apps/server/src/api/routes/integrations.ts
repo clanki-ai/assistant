@@ -1,23 +1,26 @@
+import * as Effect from "effect/Effect";
+
 import { defineRoute } from "#/api/route.ts";
 import { integrationsApi } from "@clanki/contracts/api/endpoints";
 
-import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
+import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { listIntegrations, requireIntegration } from "@clanki/integrations/integrations";
 import { connectMailbox } from "@clanki/integrations/mail/mail-sync";
-import { runEffect } from "#/lib/services.ts";
 
 const MAX_BODY_BYTES = 10_000;
 
 export const integrationsRoute = defineRoute(integrationsApi, {
   GET: async ({ request }) =>
-    runAuthenticatedApiHandler(request, async (userId) =>
-      apiSuccess(await runEffect(listIntegrations(userId))),
+    runAuthenticatedApiEffect(request, (userId) =>
+      Effect.map(listIntegrations(userId), (integrations) => apiSuccess(integrations)),
     ),
   POST: async ({ request, readBody }) =>
-    runAuthenticatedApiHandler(request, async (userId) => {
-      const input = await readBody(MAX_BODY_BYTES);
-      const id = await runEffect(connectMailbox(userId, input));
-      return apiSuccess(await runEffect(requireIntegration(id, userId)), 201);
-    }),
+    runAuthenticatedApiEffect(request, (userId) =>
+      Effect.gen(function* () {
+        const input = yield* readBody(MAX_BODY_BYTES);
+        const id = yield* connectMailbox(userId, input);
+        return apiSuccess(yield* requireIntegration(id, userId), 201);
+      }),
+    ),
 });

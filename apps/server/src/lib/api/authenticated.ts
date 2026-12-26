@@ -1,9 +1,7 @@
 import * as Effect from "effect/Effect";
 
-import { runApiHandler, type ApiErrorResponse } from "#/lib/api/response.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
-import { runEffect } from "#/lib/services.ts";
 import { AppError } from "@clanki/contracts/errors";
 
 class SignInRequired extends AppError {
@@ -35,14 +33,3 @@ export const requireDesktopSession = Effect.fnUntraced(function* (request: Reque
     session.kind === "desktop" ? session : yield* Effect.fail(new DesktopAppOnly());
   return desktop;
 });
-
-/** `runAuthenticatedApiEffect()` for a handler that is not moved to Effect yet. */
-export async function runAuthenticatedApiHandler<Answer extends Response>(
-  request: Request,
-  fn: (userId: string, session: Session) => Promise<Answer>,
-): Promise<Answer | ApiErrorResponse> {
-  return runApiHandler(async () => {
-    const session = await runEffect(requireSession(request));
-    return fn(session.userId, session);
-  });
-}

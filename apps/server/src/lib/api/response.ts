@@ -1,12 +1,11 @@
+import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 import { AppError, isAppError } from "@clanki/contracts/errors";
-import { getSessionFromRequest } from "#/lib/auth-session.ts";
-import type { Session } from "#/lib/auth/sessions.ts";
+import { requireSession } from "#/lib/api/authenticated.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
-import { runEffect } from "#/lib/services.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -58,41 +57,65 @@ export function apiError(code: string, message: string, status: number): ApiErro
   return new ApiErrorResponse({ code, message }, status);
 }
 
-export async function readSmallBody(request: Request, maxBytes: number): Promise<string> {
+class RequestTooLarge extends AppError {
+  readonly _tag = "RequestTooLarge";
+
+  constructor() {
+    super("The request is too large", "too_large", 413);
+  }
+}
+
+class InvalidJson extends AppError {
+  readonly _tag = "InvalidJson";
+
+  constructor(cause: unknown) {
+    super("Request body must be valid JSON", "invalid_json", 400, { cause });
+  }
+}
+
+export class InvalidRequest extends AppError {
+  readonly _tag = "InvalidRequest";
+
+  constructor(message: string) {
+    super(message, "validation_error", 400);
+  }
+}
+
+/** Null when it is larger. */
+async function readUpTo(request: Request, maxBytes: number): Promise<string | null> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of request.body ?? []) {
     size += chunk.byteLength;
     if (size > maxBytes) {
-      throw new AppError("The request is too large", "too_large", 413);
+      return null;
     }
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");
 }
 
+export const readSmallBody = Effect.fnUntraced(function* (request: Request, maxBytes: number) {
+  return (
+    (yield* Effect.promise(() => readUpTo(request, maxBytes))) ??
+    (yield* Effect.fail(new RequestTooLarge()))
+  );
+});
+
 /**
  * For routes that need a session. It can end while the sender holds back the rest of the body.
  * @internal Exported for its tests.
  */
-export async function parseJsonBody(request: Request, maxBytes?: number): Promise<unknown> {
-  const body =
-    maxBytes === undefined ? await request.text() : await readSmallBody(request, maxBytes);
-  const session: Session | null = await runEffect(getSessionFromRequest(request));
-  if (!session) {
-    throw new AppError("Sign in required", "unauthorized", 401);
-  }
-
-  try {
-    return JSON.parse(body);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      throw new AppError("Request body must be valid JSON", "invalid_json", 400, { cause: error });
-    }
-
-    throw error;
-  }
-}
+export const readJson = Effect.fnUntraced(function* (request: Request, maxBytes?: number) {
+  const body = yield* maxBytes === undefined
+    ? Effect.promise(() => request.text())
+    : readSmallBody(request, maxBytes);
+  yield* requireSession(request);
+  return yield* Effect.try({
+    try: (): unknown => JSON.parse(body),
+    catch: (cause) => new InvalidJson(cause),
+  });
+});
 
 /**
  * Says what is wrong first. Our own messages are for the user, who sees them in the app as they are.
@@ -122,35 +145,23 @@ function describeIssue(issue: SchemaIssue.Issue): string {
     : `${path.map(String).join(".")}: ${message}`;
 }
 
-function parseRequest<T>(schema: Schema.Decoder<T>, value: unknown): T {
-  const result = Schema.decodeUnknownResult(schema)(value);
-  if (Result.isFailure(result)) {
-    throw new AppError(describeIssue(result.failure.issue), "validation_error", 400);
-  }
-  return result.success;
+function parseRequest<T>(schema: Schema.Decoder<T>, value: unknown) {
+  return Schema.decodeUnknownEffect(schema)(value).pipe(
+    Effect.mapError(({ issue }) => new InvalidRequest(describeIssue(issue))),
+  );
 }
 
-export async function parseApiBody<T>(
+export const parseBody = Effect.fnUntraced(function* <T>(
   request: Request,
   schema: Schema.Decoder<T>,
   maxBytes?: number,
-): Promise<T> {
-  return parseRequest(schema, await parseJsonBody(request, maxBytes));
-}
+) {
+  return yield* parseRequest(schema, yield* readJson(request, maxBytes));
+});
 
 /** Of a name that is there more than once, the first counts. */
-export function parseApiQuery<T>(schema: Schema.Decoder<T>, query: URLSearchParams): T {
+export function parseQuery<T>(schema: Schema.Decoder<T>, query: URLSearchParams) {
   return parseRequest(schema, Object.fromEntries([...query].toReversed()));
-}
-
-export async function runApiHandler<Answer extends Response>(
-  fn: () => Promise<Answer>,
-): Promise<Answer | ApiErrorResponse> {
-  try {
-    return await fn();
-  } catch (error) {
-    return handleApiError(error);
-  }
 }
 
 export function handleApiError(error: unknown): ApiErrorResponse {

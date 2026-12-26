@@ -1,42 +1,48 @@
 import { PROVIDER_NAMES } from "@clanki/providers";
+import * as Effect from "effect/Effect";
+
 import { defineRoute } from "#/api/route.ts";
 import { aiProvidersApi } from "@clanki/contracts/api/endpoints";
 
-import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
 import { untilStopped } from "#/lib/ai/requests.ts";
+import { AiProviders, requireProviderName } from "#/lib/ai/service.ts";
 import { chooseAiProvider, loadAiSettings } from "#/lib/ai/settings.ts";
 import { getSignInStep } from "#/lib/ai/sign-in.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
-import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
+import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
-import { runEffect } from "#/lib/services.ts";
 
 export const aiProvidersRoute = defineRoute(aiProvidersApi, {
   /** How every provider is doing on the server. */
   GET: async ({ request }) =>
-    runAuthenticatedApiHandler(request, async () => {
-      const settings = await loadAiSettings();
-      const providers = await Promise.all(
-        PROVIDER_NAMES.map(async (name): Promise<ProviderInfo> => {
-          const provider = getProvider(name);
-          const models = settings.models[name];
-          return {
+    runAuthenticatedApiEffect(request, () =>
+      Effect.gen(function* () {
+        const ai = yield* AiProviders;
+        const settings = yield* loadAiSettings;
+        const describe = Effect.fnUntraced(function* (name: (typeof PROVIDER_NAMES)[number]) {
+          const provider = yield* ai.get(name);
+          const info: ProviderInfo = {
             name,
             displayName: provider.displayName,
             isChosen: settings.provider === name,
-            models: { chat: models?.chat ?? null, automation: models?.automation ?? null },
-            status: await runEffect(untilStopped(provider.status)),
+            models: settings.models[name] ?? { chat: null, automation: null },
+            status: yield* untilStopped(provider.status),
             sharesSignIn: provider.sharesSignIn,
-            signIn: getSignInStep(name),
+            signIn: yield* getSignInStep(name),
           };
-        }),
-      );
-      return apiSuccess(providers);
-    }),
+          return info;
+        });
+        return apiSuccess(
+          yield* Effect.forEach(PROVIDER_NAMES, describe, { concurrency: "unbounded" }),
+        );
+      }),
+    ),
   PATCH: async ({ request, readBody }) =>
-    runAuthenticatedApiHandler(request, async () => {
-      const { provider } = await readBody();
-      await chooseAiProvider(requireProviderName(provider));
-      return apiSuccess({ provider });
-    }),
+    runAuthenticatedApiEffect(request, () =>
+      Effect.gen(function* () {
+        const { provider } = yield* readBody();
+        yield* chooseAiProvider(yield* requireProviderName(provider));
+        return apiSuccess({ provider });
+      }),
+    ),
 });
