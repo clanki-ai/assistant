@@ -287,9 +287,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
               ...base,
               ...(isSaved ? { resume: id } : { sessionId: id }),
               systemPrompt: session.systemPrompt,
-              ...(session.maxSteps !== undefined && session.maxSteps !== 0
-                ? { maxTurns: session.maxSteps }
-                : {}),
+              ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
               includePartialMessages: true,
               thinking: { type: "adaptive", display: "summarized" },
               mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },
