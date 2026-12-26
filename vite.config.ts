@@ -355,7 +355,7 @@ export default defineConfig({
         rules: { "node/no-process-env": "off" },
       },
       {
-        files: ["apps/web/src/routes/api/**/*.ts"],
+        files: ["apps/web/src/api/routes/**/*.ts"],
         rules: { "clanki/api-route-requires-session": "error" },
       },
       {

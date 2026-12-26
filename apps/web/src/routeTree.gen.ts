@@ -12,43 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as ApiSessionsRouteImport } from './routes/api/sessions'
-import { Route as ApiSessionRouteImport } from './routes/api/session'
-import { Route as ApiPhoneAddressRouteImport } from './routes/api/phone-address'
-import { Route as ApiPairingLinksRouteImport } from './routes/api/pairing-links'
-import { Route as ApiLinksRouteImport } from './routes/api/links'
-import { Route as ApiIntegrationsRouteImport } from './routes/api/integrations'
-import { Route as ApiEntitiesRouteImport } from './routes/api/entities'
-import { Route as ApiDevicesRouteImport } from './routes/api/devices'
-import { Route as ApiChatsRouteImport } from './routes/api/chats'
-import { Route as ApiAutomationsRouteImport } from './routes/api/automations'
-import { Route as ApiAiProviderRouteImport } from './routes/api/ai-provider'
 import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
-import { Route as ApiPairingLinksIdRouteImport } from './routes/api/pairing-links/$id'
-import { Route as ApiIntegrationsGmailNoticeRouteImport } from './routes/api/integrations/gmail-notice'
-import { Route as ApiIntegrationsIdRouteImport } from './routes/api/integrations/$id'
-import { Route as ApiDevicesIdRouteImport } from './routes/api/devices/$id'
-import { Route as ApiChatsChatIdRouteImport } from './routes/api/chats/$chatId'
-import { Route as ApiAutomationsIdRouteImport } from './routes/api/automations/$id'
 import { Route as AuthenticatedChatsChatIdRouteImport } from './routes/_authenticated/chats/$chatId'
 import { Route as AuthenticatedEntitiesEntityIndexRouteImport } from './routes/_authenticated/entities/$entity/index'
 import { Route as AuthenticatedAutomationsIdIndexRouteImport } from './routes/_authenticated/automations/$id/index'
-import { Route as ApiIntegrationsIdSyncRouteImport } from './routes/api/integrations/$id/sync'
-import { Route as ApiEntitiesEntityRowsRouteImport } from './routes/api/entities/$entity/rows'
-import { Route as ApiChatsChatIdStopRouteImport } from './routes/api/chats/$chatId/stop'
-import { Route as ApiChatsChatIdMessagesRouteImport } from './routes/api/chats/$chatId/messages'
-import { Route as ApiChatsChatIdEventsRouteImport } from './routes/api/chats/$chatId/events'
-import { Route as ApiAutomationsIdRunsRouteImport } from './routes/api/automations/$id/runs'
-import { Route as ApiAiProviderProviderSignOutRouteImport } from './routes/api/ai-provider/$provider/sign-out'
-import { Route as ApiAiProviderProviderSignInCodeRouteImport } from './routes/api/ai-provider/$provider/sign-in-code'
-import { Route as ApiAiProviderProviderSignInRouteImport } from './routes/api/ai-provider/$provider/sign-in'
-import { Route as ApiAiProviderProviderModelsRouteImport } from './routes/api/ai-provider/$provider/models'
 import { Route as AuthenticatedEntitiesEntityRowIdRouteImport } from './routes/_authenticated/entities/$entity/$rowId'
 import { Route as AuthenticatedAutomationsIdRunsRouteImport } from './routes/_authenticated/automations/$id/runs'
-import { Route as ApiEntitiesEntityRowsRowIdRouteImport } from './routes/api/entities/$entity/rows/$rowId'
-import { Route as ApiChatsChatIdToolCallsCallIdRouteImport } from './routes/api/chats/$chatId/tool-calls/$callId'
-import { Route as ApiChatsChatIdImagesImageIdRouteImport } from './routes/api/chats/$chatId/images/$imageId'
 
 const ConnectRoute = ConnectRouteImport.update({
   id: '/connect',
@@ -64,61 +34,6 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const ApiSessionsRoute = ApiSessionsRouteImport.update({
-  id: '/api/sessions',
-  path: '/api/sessions',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSessionRoute = ApiSessionRouteImport.update({
-  id: '/api/session',
-  path: '/api/session',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPhoneAddressRoute = ApiPhoneAddressRouteImport.update({
-  id: '/api/phone-address',
-  path: '/api/phone-address',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPairingLinksRoute = ApiPairingLinksRouteImport.update({
-  id: '/api/pairing-links',
-  path: '/api/pairing-links',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiLinksRoute = ApiLinksRouteImport.update({
-  id: '/api/links',
-  path: '/api/links',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiIntegrationsRoute = ApiIntegrationsRouteImport.update({
-  id: '/api/integrations',
-  path: '/api/integrations',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiEntitiesRoute = ApiEntitiesRouteImport.update({
-  id: '/api/entities',
-  path: '/api/entities',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiDevicesRoute = ApiDevicesRouteImport.update({
-  id: '/api/devices',
-  path: '/api/devices',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiChatsRoute = ApiChatsRouteImport.update({
-  id: '/api/chats',
-  path: '/api/chats',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAutomationsRoute = ApiAutomationsRouteImport.update({
-  id: '/api/automations',
-  path: '/api/automations',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAiProviderRoute = ApiAiProviderRouteImport.update({
-  id: '/api/ai-provider',
-  path: '/api/ai-provider',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedEntitiesIndexRoute =
   AuthenticatedEntitiesIndexRouteImport.update({
     id: '/entities/',
@@ -131,37 +46,6 @@ const AuthenticatedAutomationsIndexRoute =
     path: '/automations/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const ApiPairingLinksIdRoute = ApiPairingLinksIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiPairingLinksRoute,
-} as any)
-const ApiIntegrationsGmailNoticeRoute =
-  ApiIntegrationsGmailNoticeRouteImport.update({
-    id: '/gmail-notice',
-    path: '/gmail-notice',
-    getParentRoute: () => ApiIntegrationsRoute,
-  } as any)
-const ApiIntegrationsIdRoute = ApiIntegrationsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiIntegrationsRoute,
-} as any)
-const ApiDevicesIdRoute = ApiDevicesIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiDevicesRoute,
-} as any)
-const ApiChatsChatIdRoute = ApiChatsChatIdRouteImport.update({
-  id: '/$chatId',
-  path: '/$chatId',
-  getParentRoute: () => ApiChatsRoute,
-} as any)
-const ApiAutomationsIdRoute = ApiAutomationsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiAutomationsRoute,
-} as any)
 const AuthenticatedChatsChatIdRoute =
   AuthenticatedChatsChatIdRouteImport.update({
     id: '/chats/$chatId',
@@ -180,60 +64,6 @@ const AuthenticatedAutomationsIdIndexRoute =
     path: '/automations/$id/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const ApiIntegrationsIdSyncRoute = ApiIntegrationsIdSyncRouteImport.update({
-  id: '/sync',
-  path: '/sync',
-  getParentRoute: () => ApiIntegrationsIdRoute,
-} as any)
-const ApiEntitiesEntityRowsRoute = ApiEntitiesEntityRowsRouteImport.update({
-  id: '/$entity/rows',
-  path: '/$entity/rows',
-  getParentRoute: () => ApiEntitiesRoute,
-} as any)
-const ApiChatsChatIdStopRoute = ApiChatsChatIdStopRouteImport.update({
-  id: '/stop',
-  path: '/stop',
-  getParentRoute: () => ApiChatsChatIdRoute,
-} as any)
-const ApiChatsChatIdMessagesRoute = ApiChatsChatIdMessagesRouteImport.update({
-  id: '/messages',
-  path: '/messages',
-  getParentRoute: () => ApiChatsChatIdRoute,
-} as any)
-const ApiChatsChatIdEventsRoute = ApiChatsChatIdEventsRouteImport.update({
-  id: '/events',
-  path: '/events',
-  getParentRoute: () => ApiChatsChatIdRoute,
-} as any)
-const ApiAutomationsIdRunsRoute = ApiAutomationsIdRunsRouteImport.update({
-  id: '/runs',
-  path: '/runs',
-  getParentRoute: () => ApiAutomationsIdRoute,
-} as any)
-const ApiAiProviderProviderSignOutRoute =
-  ApiAiProviderProviderSignOutRouteImport.update({
-    id: '/$provider/sign-out',
-    path: '/$provider/sign-out',
-    getParentRoute: () => ApiAiProviderRoute,
-  } as any)
-const ApiAiProviderProviderSignInCodeRoute =
-  ApiAiProviderProviderSignInCodeRouteImport.update({
-    id: '/$provider/sign-in-code',
-    path: '/$provider/sign-in-code',
-    getParentRoute: () => ApiAiProviderRoute,
-  } as any)
-const ApiAiProviderProviderSignInRoute =
-  ApiAiProviderProviderSignInRouteImport.update({
-    id: '/$provider/sign-in',
-    path: '/$provider/sign-in',
-    getParentRoute: () => ApiAiProviderRoute,
-  } as any)
-const ApiAiProviderProviderModelsRoute =
-  ApiAiProviderProviderModelsRouteImport.update({
-    id: '/$provider/models',
-    path: '/$provider/models',
-    getParentRoute: () => ApiAiProviderRoute,
-  } as any)
 const AuthenticatedEntitiesEntityRowIdRoute =
   AuthenticatedEntitiesEntityRowIdRouteImport.update({
     id: '/entities/$entity/$rowId',
@@ -246,291 +76,82 @@ const AuthenticatedAutomationsIdRunsRoute =
     path: '/automations/$id/runs',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const ApiEntitiesEntityRowsRowIdRoute =
-  ApiEntitiesEntityRowsRowIdRouteImport.update({
-    id: '/$rowId',
-    path: '/$rowId',
-    getParentRoute: () => ApiEntitiesEntityRowsRoute,
-  } as any)
-const ApiChatsChatIdToolCallsCallIdRoute =
-  ApiChatsChatIdToolCallsCallIdRouteImport.update({
-    id: '/tool-calls/$callId',
-    path: '/tool-calls/$callId',
-    getParentRoute: () => ApiChatsChatIdRoute,
-  } as any)
-const ApiChatsChatIdImagesImageIdRoute =
-  ApiChatsChatIdImagesImageIdRouteImport.update({
-    id: '/images/$imageId',
-    path: '/images/$imageId',
-    getParentRoute: () => ApiChatsChatIdRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/connect': typeof ConnectRoute
-  '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
-  '/api/automations': typeof ApiAutomationsRouteWithChildren
-  '/api/chats': typeof ApiChatsRouteWithChildren
-  '/api/devices': typeof ApiDevicesRouteWithChildren
-  '/api/entities': typeof ApiEntitiesRouteWithChildren
-  '/api/integrations': typeof ApiIntegrationsRouteWithChildren
-  '/api/links': typeof ApiLinksRoute
-  '/api/pairing-links': typeof ApiPairingLinksRouteWithChildren
-  '/api/phone-address': typeof ApiPhoneAddressRoute
-  '/api/session': typeof ApiSessionRoute
-  '/api/sessions': typeof ApiSessionsRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
-  '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
-  '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
-  '/api/devices/$id': typeof ApiDevicesIdRoute
-  '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
-  '/api/integrations/gmail-notice': typeof ApiIntegrationsGmailNoticeRoute
-  '/api/pairing-links/$id': typeof ApiPairingLinksIdRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
-  '/api/ai-provider/$provider/models': typeof ApiAiProviderProviderModelsRoute
-  '/api/ai-provider/$provider/sign-in': typeof ApiAiProviderProviderSignInRoute
-  '/api/ai-provider/$provider/sign-in-code': typeof ApiAiProviderProviderSignInCodeRoute
-  '/api/ai-provider/$provider/sign-out': typeof ApiAiProviderProviderSignOutRoute
-  '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
-  '/api/chats/$chatId/events': typeof ApiChatsChatIdEventsRoute
-  '/api/chats/$chatId/messages': typeof ApiChatsChatIdMessagesRoute
-  '/api/chats/$chatId/stop': typeof ApiChatsChatIdStopRoute
-  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
-  '/api/integrations/$id/sync': typeof ApiIntegrationsIdSyncRoute
   '/automations/$id/': typeof AuthenticatedAutomationsIdIndexRoute
   '/entities/$entity/': typeof AuthenticatedEntitiesEntityIndexRoute
-  '/api/chats/$chatId/images/$imageId': typeof ApiChatsChatIdImagesImageIdRoute
-  '/api/chats/$chatId/tool-calls/$callId': typeof ApiChatsChatIdToolCallsCallIdRoute
-  '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRoutesByTo {
   '/connect': typeof ConnectRoute
-  '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
-  '/api/automations': typeof ApiAutomationsRouteWithChildren
-  '/api/chats': typeof ApiChatsRouteWithChildren
-  '/api/devices': typeof ApiDevicesRouteWithChildren
-  '/api/entities': typeof ApiEntitiesRouteWithChildren
-  '/api/integrations': typeof ApiIntegrationsRouteWithChildren
-  '/api/links': typeof ApiLinksRoute
-  '/api/pairing-links': typeof ApiPairingLinksRouteWithChildren
-  '/api/phone-address': typeof ApiPhoneAddressRoute
-  '/api/session': typeof ApiSessionRoute
-  '/api/sessions': typeof ApiSessionsRoute
   '/': typeof AuthenticatedIndexRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
-  '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
-  '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
-  '/api/devices/$id': typeof ApiDevicesIdRoute
-  '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
-  '/api/integrations/gmail-notice': typeof ApiIntegrationsGmailNoticeRoute
-  '/api/pairing-links/$id': typeof ApiPairingLinksIdRoute
   '/automations': typeof AuthenticatedAutomationsIndexRoute
   '/entities': typeof AuthenticatedEntitiesIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
-  '/api/ai-provider/$provider/models': typeof ApiAiProviderProviderModelsRoute
-  '/api/ai-provider/$provider/sign-in': typeof ApiAiProviderProviderSignInRoute
-  '/api/ai-provider/$provider/sign-in-code': typeof ApiAiProviderProviderSignInCodeRoute
-  '/api/ai-provider/$provider/sign-out': typeof ApiAiProviderProviderSignOutRoute
-  '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
-  '/api/chats/$chatId/events': typeof ApiChatsChatIdEventsRoute
-  '/api/chats/$chatId/messages': typeof ApiChatsChatIdMessagesRoute
-  '/api/chats/$chatId/stop': typeof ApiChatsChatIdStopRoute
-  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
-  '/api/integrations/$id/sync': typeof ApiIntegrationsIdSyncRoute
   '/automations/$id': typeof AuthenticatedAutomationsIdIndexRoute
   '/entities/$entity': typeof AuthenticatedEntitiesEntityIndexRoute
-  '/api/chats/$chatId/images/$imageId': typeof ApiChatsChatIdImagesImageIdRoute
-  '/api/chats/$chatId/tool-calls/$callId': typeof ApiChatsChatIdToolCallsCallIdRoute
-  '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/connect': typeof ConnectRoute
-  '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
-  '/api/automations': typeof ApiAutomationsRouteWithChildren
-  '/api/chats': typeof ApiChatsRouteWithChildren
-  '/api/devices': typeof ApiDevicesRouteWithChildren
-  '/api/entities': typeof ApiEntitiesRouteWithChildren
-  '/api/integrations': typeof ApiIntegrationsRouteWithChildren
-  '/api/links': typeof ApiLinksRoute
-  '/api/pairing-links': typeof ApiPairingLinksRouteWithChildren
-  '/api/phone-address': typeof ApiPhoneAddressRoute
-  '/api/session': typeof ApiSessionRoute
-  '/api/sessions': typeof ApiSessionsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
-  '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
-  '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
-  '/api/devices/$id': typeof ApiDevicesIdRoute
-  '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
-  '/api/integrations/gmail-notice': typeof ApiIntegrationsGmailNoticeRoute
-  '/api/pairing-links/$id': typeof ApiPairingLinksIdRoute
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/_authenticated/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/_authenticated/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
   '/_authenticated/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
-  '/api/ai-provider/$provider/models': typeof ApiAiProviderProviderModelsRoute
-  '/api/ai-provider/$provider/sign-in': typeof ApiAiProviderProviderSignInRoute
-  '/api/ai-provider/$provider/sign-in-code': typeof ApiAiProviderProviderSignInCodeRoute
-  '/api/ai-provider/$provider/sign-out': typeof ApiAiProviderProviderSignOutRoute
-  '/api/automations/$id/runs': typeof ApiAutomationsIdRunsRoute
-  '/api/chats/$chatId/events': typeof ApiChatsChatIdEventsRoute
-  '/api/chats/$chatId/messages': typeof ApiChatsChatIdMessagesRoute
-  '/api/chats/$chatId/stop': typeof ApiChatsChatIdStopRoute
-  '/api/entities/$entity/rows': typeof ApiEntitiesEntityRowsRouteWithChildren
-  '/api/integrations/$id/sync': typeof ApiIntegrationsIdSyncRoute
   '/_authenticated/automations/$id/': typeof AuthenticatedAutomationsIdIndexRoute
   '/_authenticated/entities/$entity/': typeof AuthenticatedEntitiesEntityIndexRoute
-  '/api/chats/$chatId/images/$imageId': typeof ApiChatsChatIdImagesImageIdRoute
-  '/api/chats/$chatId/tool-calls/$callId': typeof ApiChatsChatIdToolCallsCallIdRoute
-  '/api/entities/$entity/rows/$rowId': typeof ApiEntitiesEntityRowsRowIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/connect'
-    | '/api/ai-provider'
-    | '/api/automations'
-    | '/api/chats'
-    | '/api/devices'
-    | '/api/entities'
-    | '/api/integrations'
-    | '/api/links'
-    | '/api/pairing-links'
-    | '/api/phone-address'
-    | '/api/session'
-    | '/api/sessions'
     | '/chats/$chatId'
-    | '/api/automations/$id'
-    | '/api/chats/$chatId'
-    | '/api/devices/$id'
-    | '/api/integrations/$id'
-    | '/api/integrations/gmail-notice'
-    | '/api/pairing-links/$id'
     | '/automations/'
     | '/entities/'
     | '/automations/$id/runs'
     | '/entities/$entity/$rowId'
-    | '/api/ai-provider/$provider/models'
-    | '/api/ai-provider/$provider/sign-in'
-    | '/api/ai-provider/$provider/sign-in-code'
-    | '/api/ai-provider/$provider/sign-out'
-    | '/api/automations/$id/runs'
-    | '/api/chats/$chatId/events'
-    | '/api/chats/$chatId/messages'
-    | '/api/chats/$chatId/stop'
-    | '/api/entities/$entity/rows'
-    | '/api/integrations/$id/sync'
     | '/automations/$id/'
     | '/entities/$entity/'
-    | '/api/chats/$chatId/images/$imageId'
-    | '/api/chats/$chatId/tool-calls/$callId'
-    | '/api/entities/$entity/rows/$rowId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
-    | '/api/ai-provider'
-    | '/api/automations'
-    | '/api/chats'
-    | '/api/devices'
-    | '/api/entities'
-    | '/api/integrations'
-    | '/api/links'
-    | '/api/pairing-links'
-    | '/api/phone-address'
-    | '/api/session'
-    | '/api/sessions'
     | '/'
     | '/chats/$chatId'
-    | '/api/automations/$id'
-    | '/api/chats/$chatId'
-    | '/api/devices/$id'
-    | '/api/integrations/$id'
-    | '/api/integrations/gmail-notice'
-    | '/api/pairing-links/$id'
     | '/automations'
     | '/entities'
     | '/automations/$id/runs'
     | '/entities/$entity/$rowId'
-    | '/api/ai-provider/$provider/models'
-    | '/api/ai-provider/$provider/sign-in'
-    | '/api/ai-provider/$provider/sign-in-code'
-    | '/api/ai-provider/$provider/sign-out'
-    | '/api/automations/$id/runs'
-    | '/api/chats/$chatId/events'
-    | '/api/chats/$chatId/messages'
-    | '/api/chats/$chatId/stop'
-    | '/api/entities/$entity/rows'
-    | '/api/integrations/$id/sync'
     | '/automations/$id'
     | '/entities/$entity'
-    | '/api/chats/$chatId/images/$imageId'
-    | '/api/chats/$chatId/tool-calls/$callId'
-    | '/api/entities/$entity/rows/$rowId'
   id:
     | '__root__'
     | '/_authenticated'
     | '/connect'
-    | '/api/ai-provider'
-    | '/api/automations'
-    | '/api/chats'
-    | '/api/devices'
-    | '/api/entities'
-    | '/api/integrations'
-    | '/api/links'
-    | '/api/pairing-links'
-    | '/api/phone-address'
-    | '/api/session'
-    | '/api/sessions'
     | '/_authenticated/'
     | '/_authenticated/chats/$chatId'
-    | '/api/automations/$id'
-    | '/api/chats/$chatId'
-    | '/api/devices/$id'
-    | '/api/integrations/$id'
-    | '/api/integrations/gmail-notice'
-    | '/api/pairing-links/$id'
     | '/_authenticated/automations/'
     | '/_authenticated/entities/'
     | '/_authenticated/automations/$id/runs'
     | '/_authenticated/entities/$entity/$rowId'
-    | '/api/ai-provider/$provider/models'
-    | '/api/ai-provider/$provider/sign-in'
-    | '/api/ai-provider/$provider/sign-in-code'
-    | '/api/ai-provider/$provider/sign-out'
-    | '/api/automations/$id/runs'
-    | '/api/chats/$chatId/events'
-    | '/api/chats/$chatId/messages'
-    | '/api/chats/$chatId/stop'
-    | '/api/entities/$entity/rows'
-    | '/api/integrations/$id/sync'
     | '/_authenticated/automations/$id/'
     | '/_authenticated/entities/$entity/'
-    | '/api/chats/$chatId/images/$imageId'
-    | '/api/chats/$chatId/tool-calls/$callId'
-    | '/api/entities/$entity/rows/$rowId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   ConnectRoute: typeof ConnectRoute
-  ApiAiProviderRoute: typeof ApiAiProviderRouteWithChildren
-  ApiAutomationsRoute: typeof ApiAutomationsRouteWithChildren
-  ApiChatsRoute: typeof ApiChatsRouteWithChildren
-  ApiDevicesRoute: typeof ApiDevicesRouteWithChildren
-  ApiEntitiesRoute: typeof ApiEntitiesRouteWithChildren
-  ApiIntegrationsRoute: typeof ApiIntegrationsRouteWithChildren
-  ApiLinksRoute: typeof ApiLinksRoute
-  ApiPairingLinksRoute: typeof ApiPairingLinksRouteWithChildren
-  ApiPhoneAddressRoute: typeof ApiPhoneAddressRoute
-  ApiSessionRoute: typeof ApiSessionRoute
-  ApiSessionsRoute: typeof ApiSessionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -556,83 +177,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/api/sessions': {
-      id: '/api/sessions'
-      path: '/api/sessions'
-      fullPath: '/api/sessions'
-      preLoaderRoute: typeof ApiSessionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/session': {
-      id: '/api/session'
-      path: '/api/session'
-      fullPath: '/api/session'
-      preLoaderRoute: typeof ApiSessionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/phone-address': {
-      id: '/api/phone-address'
-      path: '/api/phone-address'
-      fullPath: '/api/phone-address'
-      preLoaderRoute: typeof ApiPhoneAddressRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/pairing-links': {
-      id: '/api/pairing-links'
-      path: '/api/pairing-links'
-      fullPath: '/api/pairing-links'
-      preLoaderRoute: typeof ApiPairingLinksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/links': {
-      id: '/api/links'
-      path: '/api/links'
-      fullPath: '/api/links'
-      preLoaderRoute: typeof ApiLinksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/integrations': {
-      id: '/api/integrations'
-      path: '/api/integrations'
-      fullPath: '/api/integrations'
-      preLoaderRoute: typeof ApiIntegrationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/entities': {
-      id: '/api/entities'
-      path: '/api/entities'
-      fullPath: '/api/entities'
-      preLoaderRoute: typeof ApiEntitiesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/devices': {
-      id: '/api/devices'
-      path: '/api/devices'
-      fullPath: '/api/devices'
-      preLoaderRoute: typeof ApiDevicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/chats': {
-      id: '/api/chats'
-      path: '/api/chats'
-      fullPath: '/api/chats'
-      preLoaderRoute: typeof ApiChatsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/automations': {
-      id: '/api/automations'
-      path: '/api/automations'
-      fullPath: '/api/automations'
-      preLoaderRoute: typeof ApiAutomationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/ai-provider': {
-      id: '/api/ai-provider'
-      path: '/api/ai-provider'
-      fullPath: '/api/ai-provider'
-      preLoaderRoute: typeof ApiAiProviderRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/entities/': {
       id: '/_authenticated/entities/'
       path: '/entities'
@@ -646,48 +190,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/automations/'
       preLoaderRoute: typeof AuthenticatedAutomationsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
-    }
-    '/api/pairing-links/$id': {
-      id: '/api/pairing-links/$id'
-      path: '/$id'
-      fullPath: '/api/pairing-links/$id'
-      preLoaderRoute: typeof ApiPairingLinksIdRouteImport
-      parentRoute: typeof ApiPairingLinksRoute
-    }
-    '/api/integrations/gmail-notice': {
-      id: '/api/integrations/gmail-notice'
-      path: '/gmail-notice'
-      fullPath: '/api/integrations/gmail-notice'
-      preLoaderRoute: typeof ApiIntegrationsGmailNoticeRouteImport
-      parentRoute: typeof ApiIntegrationsRoute
-    }
-    '/api/integrations/$id': {
-      id: '/api/integrations/$id'
-      path: '/$id'
-      fullPath: '/api/integrations/$id'
-      preLoaderRoute: typeof ApiIntegrationsIdRouteImport
-      parentRoute: typeof ApiIntegrationsRoute
-    }
-    '/api/devices/$id': {
-      id: '/api/devices/$id'
-      path: '/$id'
-      fullPath: '/api/devices/$id'
-      preLoaderRoute: typeof ApiDevicesIdRouteImport
-      parentRoute: typeof ApiDevicesRoute
-    }
-    '/api/chats/$chatId': {
-      id: '/api/chats/$chatId'
-      path: '/$chatId'
-      fullPath: '/api/chats/$chatId'
-      preLoaderRoute: typeof ApiChatsChatIdRouteImport
-      parentRoute: typeof ApiChatsRoute
-    }
-    '/api/automations/$id': {
-      id: '/api/automations/$id'
-      path: '/$id'
-      fullPath: '/api/automations/$id'
-      preLoaderRoute: typeof ApiAutomationsIdRouteImport
-      parentRoute: typeof ApiAutomationsRoute
     }
     '/_authenticated/chats/$chatId': {
       id: '/_authenticated/chats/$chatId'
@@ -710,76 +212,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAutomationsIdIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/api/integrations/$id/sync': {
-      id: '/api/integrations/$id/sync'
-      path: '/sync'
-      fullPath: '/api/integrations/$id/sync'
-      preLoaderRoute: typeof ApiIntegrationsIdSyncRouteImport
-      parentRoute: typeof ApiIntegrationsIdRoute
-    }
-    '/api/entities/$entity/rows': {
-      id: '/api/entities/$entity/rows'
-      path: '/$entity/rows'
-      fullPath: '/api/entities/$entity/rows'
-      preLoaderRoute: typeof ApiEntitiesEntityRowsRouteImport
-      parentRoute: typeof ApiEntitiesRoute
-    }
-    '/api/chats/$chatId/stop': {
-      id: '/api/chats/$chatId/stop'
-      path: '/stop'
-      fullPath: '/api/chats/$chatId/stop'
-      preLoaderRoute: typeof ApiChatsChatIdStopRouteImport
-      parentRoute: typeof ApiChatsChatIdRoute
-    }
-    '/api/chats/$chatId/messages': {
-      id: '/api/chats/$chatId/messages'
-      path: '/messages'
-      fullPath: '/api/chats/$chatId/messages'
-      preLoaderRoute: typeof ApiChatsChatIdMessagesRouteImport
-      parentRoute: typeof ApiChatsChatIdRoute
-    }
-    '/api/chats/$chatId/events': {
-      id: '/api/chats/$chatId/events'
-      path: '/events'
-      fullPath: '/api/chats/$chatId/events'
-      preLoaderRoute: typeof ApiChatsChatIdEventsRouteImport
-      parentRoute: typeof ApiChatsChatIdRoute
-    }
-    '/api/automations/$id/runs': {
-      id: '/api/automations/$id/runs'
-      path: '/runs'
-      fullPath: '/api/automations/$id/runs'
-      preLoaderRoute: typeof ApiAutomationsIdRunsRouteImport
-      parentRoute: typeof ApiAutomationsIdRoute
-    }
-    '/api/ai-provider/$provider/sign-out': {
-      id: '/api/ai-provider/$provider/sign-out'
-      path: '/$provider/sign-out'
-      fullPath: '/api/ai-provider/$provider/sign-out'
-      preLoaderRoute: typeof ApiAiProviderProviderSignOutRouteImport
-      parentRoute: typeof ApiAiProviderRoute
-    }
-    '/api/ai-provider/$provider/sign-in-code': {
-      id: '/api/ai-provider/$provider/sign-in-code'
-      path: '/$provider/sign-in-code'
-      fullPath: '/api/ai-provider/$provider/sign-in-code'
-      preLoaderRoute: typeof ApiAiProviderProviderSignInCodeRouteImport
-      parentRoute: typeof ApiAiProviderRoute
-    }
-    '/api/ai-provider/$provider/sign-in': {
-      id: '/api/ai-provider/$provider/sign-in'
-      path: '/$provider/sign-in'
-      fullPath: '/api/ai-provider/$provider/sign-in'
-      preLoaderRoute: typeof ApiAiProviderProviderSignInRouteImport
-      parentRoute: typeof ApiAiProviderRoute
-    }
-    '/api/ai-provider/$provider/models': {
-      id: '/api/ai-provider/$provider/models'
-      path: '/$provider/models'
-      fullPath: '/api/ai-provider/$provider/models'
-      preLoaderRoute: typeof ApiAiProviderProviderModelsRouteImport
-      parentRoute: typeof ApiAiProviderRoute
-    }
     '/_authenticated/entities/$entity/$rowId': {
       id: '/_authenticated/entities/$entity/$rowId'
       path: '/entities/$entity/$rowId'
@@ -793,27 +225,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/automations/$id/runs'
       preLoaderRoute: typeof AuthenticatedAutomationsIdRunsRouteImport
       parentRoute: typeof AuthenticatedRoute
-    }
-    '/api/entities/$entity/rows/$rowId': {
-      id: '/api/entities/$entity/rows/$rowId'
-      path: '/$rowId'
-      fullPath: '/api/entities/$entity/rows/$rowId'
-      preLoaderRoute: typeof ApiEntitiesEntityRowsRowIdRouteImport
-      parentRoute: typeof ApiEntitiesEntityRowsRoute
-    }
-    '/api/chats/$chatId/tool-calls/$callId': {
-      id: '/api/chats/$chatId/tool-calls/$callId'
-      path: '/tool-calls/$callId'
-      fullPath: '/api/chats/$chatId/tool-calls/$callId'
-      preLoaderRoute: typeof ApiChatsChatIdToolCallsCallIdRouteImport
-      parentRoute: typeof ApiChatsChatIdRoute
-    }
-    '/api/chats/$chatId/images/$imageId': {
-      id: '/api/chats/$chatId/images/$imageId'
-      path: '/images/$imageId'
-      fullPath: '/api/chats/$chatId/images/$imageId'
-      preLoaderRoute: typeof ApiChatsChatIdImagesImageIdRouteImport
-      parentRoute: typeof ApiChatsChatIdRoute
     }
   }
 }
@@ -844,167 +255,9 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
   AuthenticatedRouteChildren,
 )
 
-interface ApiAiProviderRouteChildren {
-  ApiAiProviderProviderModelsRoute: typeof ApiAiProviderProviderModelsRoute
-  ApiAiProviderProviderSignInRoute: typeof ApiAiProviderProviderSignInRoute
-  ApiAiProviderProviderSignInCodeRoute: typeof ApiAiProviderProviderSignInCodeRoute
-  ApiAiProviderProviderSignOutRoute: typeof ApiAiProviderProviderSignOutRoute
-}
-
-const ApiAiProviderRouteChildren: ApiAiProviderRouteChildren = {
-  ApiAiProviderProviderModelsRoute: ApiAiProviderProviderModelsRoute,
-  ApiAiProviderProviderSignInRoute: ApiAiProviderProviderSignInRoute,
-  ApiAiProviderProviderSignInCodeRoute: ApiAiProviderProviderSignInCodeRoute,
-  ApiAiProviderProviderSignOutRoute: ApiAiProviderProviderSignOutRoute,
-}
-
-const ApiAiProviderRouteWithChildren = ApiAiProviderRoute._addFileChildren(
-  ApiAiProviderRouteChildren,
-)
-
-interface ApiAutomationsIdRouteChildren {
-  ApiAutomationsIdRunsRoute: typeof ApiAutomationsIdRunsRoute
-}
-
-const ApiAutomationsIdRouteChildren: ApiAutomationsIdRouteChildren = {
-  ApiAutomationsIdRunsRoute: ApiAutomationsIdRunsRoute,
-}
-
-const ApiAutomationsIdRouteWithChildren =
-  ApiAutomationsIdRoute._addFileChildren(ApiAutomationsIdRouteChildren)
-
-interface ApiAutomationsRouteChildren {
-  ApiAutomationsIdRoute: typeof ApiAutomationsIdRouteWithChildren
-}
-
-const ApiAutomationsRouteChildren: ApiAutomationsRouteChildren = {
-  ApiAutomationsIdRoute: ApiAutomationsIdRouteWithChildren,
-}
-
-const ApiAutomationsRouteWithChildren = ApiAutomationsRoute._addFileChildren(
-  ApiAutomationsRouteChildren,
-)
-
-interface ApiChatsChatIdRouteChildren {
-  ApiChatsChatIdEventsRoute: typeof ApiChatsChatIdEventsRoute
-  ApiChatsChatIdMessagesRoute: typeof ApiChatsChatIdMessagesRoute
-  ApiChatsChatIdStopRoute: typeof ApiChatsChatIdStopRoute
-  ApiChatsChatIdImagesImageIdRoute: typeof ApiChatsChatIdImagesImageIdRoute
-  ApiChatsChatIdToolCallsCallIdRoute: typeof ApiChatsChatIdToolCallsCallIdRoute
-}
-
-const ApiChatsChatIdRouteChildren: ApiChatsChatIdRouteChildren = {
-  ApiChatsChatIdEventsRoute: ApiChatsChatIdEventsRoute,
-  ApiChatsChatIdMessagesRoute: ApiChatsChatIdMessagesRoute,
-  ApiChatsChatIdStopRoute: ApiChatsChatIdStopRoute,
-  ApiChatsChatIdImagesImageIdRoute: ApiChatsChatIdImagesImageIdRoute,
-  ApiChatsChatIdToolCallsCallIdRoute: ApiChatsChatIdToolCallsCallIdRoute,
-}
-
-const ApiChatsChatIdRouteWithChildren = ApiChatsChatIdRoute._addFileChildren(
-  ApiChatsChatIdRouteChildren,
-)
-
-interface ApiChatsRouteChildren {
-  ApiChatsChatIdRoute: typeof ApiChatsChatIdRouteWithChildren
-}
-
-const ApiChatsRouteChildren: ApiChatsRouteChildren = {
-  ApiChatsChatIdRoute: ApiChatsChatIdRouteWithChildren,
-}
-
-const ApiChatsRouteWithChildren = ApiChatsRoute._addFileChildren(
-  ApiChatsRouteChildren,
-)
-
-interface ApiDevicesRouteChildren {
-  ApiDevicesIdRoute: typeof ApiDevicesIdRoute
-}
-
-const ApiDevicesRouteChildren: ApiDevicesRouteChildren = {
-  ApiDevicesIdRoute: ApiDevicesIdRoute,
-}
-
-const ApiDevicesRouteWithChildren = ApiDevicesRoute._addFileChildren(
-  ApiDevicesRouteChildren,
-)
-
-interface ApiEntitiesEntityRowsRouteChildren {
-  ApiEntitiesEntityRowsRowIdRoute: typeof ApiEntitiesEntityRowsRowIdRoute
-}
-
-const ApiEntitiesEntityRowsRouteChildren: ApiEntitiesEntityRowsRouteChildren = {
-  ApiEntitiesEntityRowsRowIdRoute: ApiEntitiesEntityRowsRowIdRoute,
-}
-
-const ApiEntitiesEntityRowsRouteWithChildren =
-  ApiEntitiesEntityRowsRoute._addFileChildren(
-    ApiEntitiesEntityRowsRouteChildren,
-  )
-
-interface ApiEntitiesRouteChildren {
-  ApiEntitiesEntityRowsRoute: typeof ApiEntitiesEntityRowsRouteWithChildren
-}
-
-const ApiEntitiesRouteChildren: ApiEntitiesRouteChildren = {
-  ApiEntitiesEntityRowsRoute: ApiEntitiesEntityRowsRouteWithChildren,
-}
-
-const ApiEntitiesRouteWithChildren = ApiEntitiesRoute._addFileChildren(
-  ApiEntitiesRouteChildren,
-)
-
-interface ApiIntegrationsIdRouteChildren {
-  ApiIntegrationsIdSyncRoute: typeof ApiIntegrationsIdSyncRoute
-}
-
-const ApiIntegrationsIdRouteChildren: ApiIntegrationsIdRouteChildren = {
-  ApiIntegrationsIdSyncRoute: ApiIntegrationsIdSyncRoute,
-}
-
-const ApiIntegrationsIdRouteWithChildren =
-  ApiIntegrationsIdRoute._addFileChildren(ApiIntegrationsIdRouteChildren)
-
-interface ApiIntegrationsRouteChildren {
-  ApiIntegrationsIdRoute: typeof ApiIntegrationsIdRouteWithChildren
-  ApiIntegrationsGmailNoticeRoute: typeof ApiIntegrationsGmailNoticeRoute
-}
-
-const ApiIntegrationsRouteChildren: ApiIntegrationsRouteChildren = {
-  ApiIntegrationsIdRoute: ApiIntegrationsIdRouteWithChildren,
-  ApiIntegrationsGmailNoticeRoute: ApiIntegrationsGmailNoticeRoute,
-}
-
-const ApiIntegrationsRouteWithChildren = ApiIntegrationsRoute._addFileChildren(
-  ApiIntegrationsRouteChildren,
-)
-
-interface ApiPairingLinksRouteChildren {
-  ApiPairingLinksIdRoute: typeof ApiPairingLinksIdRoute
-}
-
-const ApiPairingLinksRouteChildren: ApiPairingLinksRouteChildren = {
-  ApiPairingLinksIdRoute: ApiPairingLinksIdRoute,
-}
-
-const ApiPairingLinksRouteWithChildren = ApiPairingLinksRoute._addFileChildren(
-  ApiPairingLinksRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   ConnectRoute: ConnectRoute,
-  ApiAiProviderRoute: ApiAiProviderRouteWithChildren,
-  ApiAutomationsRoute: ApiAutomationsRouteWithChildren,
-  ApiChatsRoute: ApiChatsRouteWithChildren,
-  ApiDevicesRoute: ApiDevicesRouteWithChildren,
-  ApiEntitiesRoute: ApiEntitiesRouteWithChildren,
-  ApiIntegrationsRoute: ApiIntegrationsRouteWithChildren,
-  ApiLinksRoute: ApiLinksRoute,
-  ApiPairingLinksRoute: ApiPairingLinksRouteWithChildren,
-  ApiPhoneAddressRoute: ApiPhoneAddressRoute,
-  ApiSessionRoute: ApiSessionRoute,
-  ApiSessionsRoute: ApiSessionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

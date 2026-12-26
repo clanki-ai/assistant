@@ -1,0 +1,65 @@
+import { aiProvidersRoute } from "./routes/ai-provider.ts";
+import { modelsRoute } from "./routes/ai-provider/$provider/models.ts";
+import { signInCodeRoute } from "./routes/ai-provider/$provider/sign-in-code.ts";
+import { signInRoute } from "./routes/ai-provider/$provider/sign-in.ts";
+import { signOutRoute } from "./routes/ai-provider/$provider/sign-out.ts";
+import { automationsRoute } from "./routes/automations.ts";
+import { automationRoute } from "./routes/automations/$id.ts";
+import { automationRunsRoute } from "./routes/automations/$id/runs.ts";
+import { chatsRoute } from "./routes/chats.ts";
+import { chatRoute } from "./routes/chats/$chatId.ts";
+import { chatEventsRoute } from "./routes/chats/$chatId/events.ts";
+import { chatImageRoute } from "./routes/chats/$chatId/images/$imageId.ts";
+import { chatMessagesRoute } from "./routes/chats/$chatId/messages.ts";
+import { chatStopRoute } from "./routes/chats/$chatId/stop.ts";
+import { toolCallRoute } from "./routes/chats/$chatId/tool-calls/$callId.ts";
+import { devicesRoute } from "./routes/devices.ts";
+import { deviceRoute } from "./routes/devices/$id.ts";
+import { entitiesRoute } from "./routes/entities.ts";
+import { rowsRoute } from "./routes/entities/$entity/rows.ts";
+import { rowRoute } from "./routes/entities/$entity/rows/$rowId.ts";
+import { integrationsRoute } from "./routes/integrations.ts";
+import { integrationRoute } from "./routes/integrations/$id.ts";
+import { integrationSyncRoute } from "./routes/integrations/$id/sync.ts";
+import { gmailNoticeRoute } from "./routes/integrations/gmail-notice.ts";
+import { linksRoute } from "./routes/links.ts";
+import { pairingLinksRoute } from "./routes/pairing-links.ts";
+import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
+import { phoneAddressRoute } from "./routes/phone-address.ts";
+import { sessionRoute } from "./routes/session.ts";
+import { sessionsRoute } from "./routes/sessions.ts";
+import type { ApiRoute } from "./route.ts";
+
+/** Everything the API answers. `routes.test.ts` checks that each route needs a session. */
+export const routes: ApiRoute[] = [
+  aiProvidersRoute,
+  modelsRoute,
+  signInCodeRoute,
+  signInRoute,
+  signOutRoute,
+  automationsRoute,
+  automationRoute,
+  automationRunsRoute,
+  chatsRoute,
+  chatRoute,
+  chatEventsRoute,
+  chatImageRoute,
+  chatMessagesRoute,
+  chatStopRoute,
+  toolCallRoute,
+  devicesRoute,
+  deviceRoute,
+  entitiesRoute,
+  rowsRoute,
+  rowRoute,
+  integrationsRoute,
+  integrationRoute,
+  integrationSyncRoute,
+  gmailNoticeRoute,
+  linksRoute,
+  pairingLinksRoute,
+  pairingLinkRoute,
+  phoneAddressRoute,
+  sessionRoute,
+  sessionsRoute,
+];

@@ -2,7 +2,7 @@ import { ruleTester } from "../testing/rule-tester.ts";
 import { apiRouteRequiresSession } from "./api-route-requires-session.ts";
 
 const route = (handler: string) =>
-  `export const Route = createFileRoute("/api/films")({ server: { handlers: { GET: ${handler} } } });`;
+  `export const filmsRoute = defineRoute("/api/films", { GET: ${handler} });`;
 
 ruleTester.run("api-route-requires-session", apiRouteRequiresSession, {
   valid: [
