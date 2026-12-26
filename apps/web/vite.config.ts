@@ -58,6 +58,20 @@ const privateFiles = [
   `${normalizePath(dataDir).replaceAll(/[\\$^*+?.()[\]{}|!@]/g, String.raw`\$&`)}/**`,
 ];
 
+/**
+ * What the first page loads. The router loads components later, so what it imports does not include
+ * them. A file that is missing here only makes that page slower.
+ */
+const firstPageFiles = [
+  "/src/client.tsx",
+  "/src/router.tsx",
+  "/src/components/AppSidebar.tsx",
+  "/src/components/GmailNotice.tsx",
+  "/src/components/SessionGuard.tsx",
+  "/src/components/chat/Chat.tsx",
+  "/src/components/settings/SettingsDialog.tsx",
+];
+
 /** Applies migrations and starts background jobs with the dev server, not at the first request. */
 function startServerRuntime(): Plugin {
   return {
@@ -79,6 +93,11 @@ function startServerRuntime(): Plugin {
             }
             await entry.startRuntime();
             await entry.printWayIn();
+            // Compiles them while the browser or desktop app still opens. Vite's own `server.warmup`
+            // does so earlier, which delays the start of the server by more than it saves.
+            await Promise.all(
+              firstPageFiles.map((file) => server.environments.client.warmupRequest(file)),
+            );
           })
           .catch((error: unknown) => {
             server.config.logger.error(String(error));
