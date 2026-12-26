@@ -19,7 +19,7 @@ ruleTester.run("no-request-outside-client", noRequestOutsideClient, {
     },
     { filename: join(web, "src/components/Films.test.tsx"), code: request },
     { filename: join(web, "src/lib/http-server.ts"), code: request },
-    { filename: join(web, "src/routes/api/films.ts"), code: request },
+    { filename: join(web, "src/api/routes/films.ts"), code: request },
     { filename: join(web, "public/service-worker.js"), code: request },
   ],
   invalid: [
