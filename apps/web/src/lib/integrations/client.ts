@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { apiRequest } from "#/lib/api/client.ts";
 
 import type { ConnectMailboxInput } from "./mail/types.ts";
@@ -20,4 +22,8 @@ export function syncIntegrationNow(id: number) {
 
 export function disconnectIntegration(id: number) {
   return apiRequest(`/api/integrations/${id}`, integrationRecordSchema, { method: "DELETE" });
+}
+
+export function dismissGmailNotice() {
+  return apiRequest("/api/integrations/gmail-notice", z.boolean(), { method: "DELETE" });
 }

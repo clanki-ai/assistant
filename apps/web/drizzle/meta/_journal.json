@@ -113,6 +113,13 @@
       "when": 1798268729398,
       "tag": "0015_imap_mailboxes",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798268800403,
+      "tag": "0016_gmail_notice",
+      "breakpoints": true
     }
   ]
 }

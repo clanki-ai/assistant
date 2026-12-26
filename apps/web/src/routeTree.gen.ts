@@ -22,6 +22,7 @@ import { Route as ApiAutomationsRouteImport } from './routes/api/automations'
 import { Route as ApiAiProviderRouteImport } from './routes/api/ai-provider'
 import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
+import { Route as ApiIntegrationsGmailNoticeRouteImport } from './routes/api/integrations/gmail-notice'
 import { Route as ApiIntegrationsIdRouteImport } from './routes/api/integrations/$id'
 import { Route as ApiChatsChatIdRouteImport } from './routes/api/chats/$chatId'
 import { Route as ApiAutomationsIdRouteImport } from './routes/api/automations/$id'
@@ -109,6 +110,12 @@ const AuthenticatedAutomationsIndexRoute =
     id: '/automations/',
     path: '/automations/',
     getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const ApiIntegrationsGmailNoticeRoute =
+  ApiIntegrationsGmailNoticeRouteImport.update({
+    id: '/gmail-notice',
+    path: '/gmail-notice',
+    getParentRoute: () => ApiIntegrationsRoute,
   } as any)
 const ApiIntegrationsIdRoute = ApiIntegrationsIdRouteImport.update({
   id: '/$id',
@@ -243,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
   '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
   '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
+  '/api/integrations/gmail-notice': typeof ApiIntegrationsGmailNoticeRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
@@ -278,6 +286,7 @@ export interface FileRoutesByTo {
   '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
   '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
   '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
+  '/api/integrations/gmail-notice': typeof ApiIntegrationsGmailNoticeRoute
   '/automations': typeof AuthenticatedAutomationsIndexRoute
   '/entities': typeof AuthenticatedEntitiesIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
@@ -315,6 +324,7 @@ export interface FileRoutesById {
   '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
   '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
   '/api/integrations/$id': typeof ApiIntegrationsIdRouteWithChildren
+  '/api/integrations/gmail-notice': typeof ApiIntegrationsGmailNoticeRoute
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/_authenticated/entities/': typeof AuthenticatedEntitiesIndexRoute
   '/_authenticated/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/api/automations/$id'
     | '/api/chats/$chatId'
     | '/api/integrations/$id'
+    | '/api/integrations/gmail-notice'
     | '/automations/'
     | '/entities/'
     | '/automations/$id/runs'
@@ -387,6 +398,7 @@ export interface FileRouteTypes {
     | '/api/automations/$id'
     | '/api/chats/$chatId'
     | '/api/integrations/$id'
+    | '/api/integrations/gmail-notice'
     | '/automations'
     | '/entities'
     | '/automations/$id/runs'
@@ -423,6 +435,7 @@ export interface FileRouteTypes {
     | '/api/automations/$id'
     | '/api/chats/$chatId'
     | '/api/integrations/$id'
+    | '/api/integrations/gmail-notice'
     | '/_authenticated/automations/'
     | '/_authenticated/entities/'
     | '/_authenticated/automations/$id/runs'
@@ -549,6 +562,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/automations/'
       preLoaderRoute: typeof AuthenticatedAutomationsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/integrations/gmail-notice': {
+      id: '/api/integrations/gmail-notice'
+      path: '/gmail-notice'
+      fullPath: '/api/integrations/gmail-notice'
+      preLoaderRoute: typeof ApiIntegrationsGmailNoticeRouteImport
+      parentRoute: typeof ApiIntegrationsRoute
     }
     '/api/integrations/$id': {
       id: '/api/integrations/$id'
@@ -837,10 +857,12 @@ const ApiIntegrationsIdRouteWithChildren =
 
 interface ApiIntegrationsRouteChildren {
   ApiIntegrationsIdRoute: typeof ApiIntegrationsIdRouteWithChildren
+  ApiIntegrationsGmailNoticeRoute: typeof ApiIntegrationsGmailNoticeRoute
 }
 
 const ApiIntegrationsRouteChildren: ApiIntegrationsRouteChildren = {
   ApiIntegrationsIdRoute: ApiIntegrationsIdRouteWithChildren,
+  ApiIntegrationsGmailNoticeRoute: ApiIntegrationsGmailNoticeRoute,
 }
 
 const ApiIntegrationsRouteWithChildren = ApiIntegrationsRoute._addFileChildren(
