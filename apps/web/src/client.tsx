@@ -5,9 +5,6 @@ import { createRoot } from "react-dom/client";
 import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { router } from "#/router.tsx";
 import { log } from "@clanki/contracts/log";
-import { registerOfflinePage } from "#/lib/offline-page.ts";
-
-registerOfflinePage();
 
 if (SENTRY_CLIENT_DSN) {
   // Before anything renders, or it misses what fails in the first moments. Without a DSN nobody loads it.

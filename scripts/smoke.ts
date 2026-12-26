@@ -394,13 +394,13 @@ async function tryApp(
       const response = await page.goto("/entities");
       // The app's icon, an uploaded image, and the same one before it is sent.
       await page.evaluate(`(async () => {
-        const icon = await (await fetch("/logo192.png")).blob();
+        const icon = await (await fetch("/apple-touch-icon.png")).blob();
         const data = await new Promise((resolve) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
           reader.readAsDataURL(icon);
         });
-        for (const src of ["/logo192.png", data, URL.createObjectURL(icon)]) {
+        for (const src of ["/apple-touch-icon.png", data, URL.createObjectURL(icon)]) {
           await Object.assign(new Image(), { src }).decode();
         }
       })()`);

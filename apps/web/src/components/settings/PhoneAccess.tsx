@@ -180,9 +180,6 @@ function Pairing({ address, known }: { address: string; known: Set<string> | nul
       <DialogHeader>
         <DialogTitle>{added.device ?? "The device"} is connected</DialogTitle>
         <DialogDescription>
-          {added.kind === "app"
-            ? null
-            : "To open Clanki like an app, choose “Add to Home Screen” in the browser of the phone. "}
           If it is not yours, close this and remove it from the list.
         </DialogDescription>
       </DialogHeader>
