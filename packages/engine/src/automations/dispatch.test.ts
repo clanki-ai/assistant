@@ -75,6 +75,35 @@ it("does not start automations for rows that an automation wrote", async () => {
   expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
 });
 
+it.each(["neq", "is_null"] as const)(
+  "does not start an automation that filters on an unknown column with %s",
+  async (op) => {
+    // Can be saved, because the entity does not exist yet.
+    const trigger = {
+      type: "row.created" as const,
+      entity: "mail",
+      filter: { all: [{ field: "sender", op, value: "spam" }] },
+    };
+    const steps = [
+      { key: "add", type: "insert_row" as const, entity: "order", values: { title: "Lamp" } },
+    ];
+    const { id } = await runWithDb(
+      createAutomation(userId, {
+        name: "On mail",
+        enabled: true,
+        definition: { version: 1, trigger, steps },
+      }),
+    );
+    await runWithDb(createEntity({ name: "mail", columns: [] }));
+
+    await runWithDb(
+      insertRows("mail", [{}]).pipe(Effect.provideService(RowSource, { type: "api", userId })),
+    );
+
+    expect(await runWithDb(listAutomationRuns(id))).toStrictEqual([]);
+  },
+);
+
 it.each(["automation_runs", "jobs"])(
   "saves neither the row nor the run when writing to %s fails",
   async (table) => {

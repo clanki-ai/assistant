@@ -12,6 +12,7 @@ import {
   nonEmptyStringSchema,
   positiveIntSchema,
   recordOf,
+  strictStruct,
   trimmed,
   unionBy,
   urlSchema,
@@ -32,13 +33,14 @@ const filterOpSchema = Schema.Literals([
   "is_not_null",
 ]);
 
-const filterClauseSchema = Schema.Struct({
+// These refuse other keys. Leaving one out can mean that a filter is gone, and that everything matches.
+const filterClauseSchema = strictStruct({
   field: nonEmptyStringSchema,
   op: filterOpSchema,
   value: Schema.optionalKey(rowValueSchema),
 });
 
-const filterSchema = Schema.Struct({
+const filterSchema = strictStruct({
   all: Schema.optionalKey(Schema.Array(filterClauseSchema)),
 });
 
@@ -144,9 +146,9 @@ export const automationStepSchema = unionBy("type", [
   webhookStepSchema,
 ]);
 
-export const automationDefinitionSchema = Schema.Struct({
+export const automationDefinitionSchema = strictStruct({
   version: Schema.Literal(1),
-  trigger: Schema.Struct({
+  trigger: strictStruct({
     type: ontologyEventTypeSchema,
     entity: identifierSchema,
     filter: Schema.optionalKey(filterSchema),

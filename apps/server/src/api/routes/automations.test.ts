@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { createAutomation } from "@clanki/engine/automations/registry";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
+import { createEntity } from "@clanki/ontology/entities";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
@@ -67,6 +68,58 @@ it("refuses a definition that contradicts itself, and says why", async () => {
     status: 400,
     body: { error: { code: "validation_error", message: 'Duplicate step key "notify"' } },
   });
+});
+
+const clause = { field: "title", op: "neq", value: "lamp" };
+
+it.each<[string, object, string]>([
+  [
+    "in the filter",
+    { trigger: { ...definition.trigger, filter: { any: [clause] } } },
+    "trigger.filter.any",
+  ],
+  [
+    "in a clause",
+    { trigger: { ...definition.trigger, filter: { all: [{ ...clause, not: true }] } } },
+    "trigger.filter.all.0.not",
+  ],
+  [
+    "in the trigger",
+    { trigger: { ...definition.trigger, filters: { all: [clause] } } },
+    "trigger.filters",
+  ],
+  ["next to the trigger", { filter: { all: [clause] } }, "filter"],
+])("refuses an unknown key %s, which could be a filter", async (_, change, path) => {
+  const message = `definition.${path}: Unrecognized key`;
+
+  expect(await call("PATCH", id, { definition: { ...definition, ...change } })).toStrictEqual({
+    status: 400,
+    body: { error: { code: "validation_error", message } },
+  });
+});
+
+const filterOn = (field: string) => ({
+  definition: {
+    ...definition,
+    trigger: { ...definition.trigger, filter: { all: [{ ...clause, field }] } },
+  },
+});
+
+it("refuses a filter on a column that the entity does not have", async () => {
+  await runEffect(
+    createEntity({ name: "order", columns: [{ name: "title", type: "text", required: false }] }),
+  );
+
+  expect(await call("PATCH", id, filterOn("titel"))).toStrictEqual({
+    status: 400,
+    body: {
+      error: {
+        code: "validation_error",
+        message: 'Unknown column "titel" in the filter on "order"',
+      },
+    },
+  });
+  expect(await call("PATCH", id, filterOn("title"))).toMatchObject({ status: 200 });
 });
 
 it("answers with an error that tells nothing when the database fails", async () => {

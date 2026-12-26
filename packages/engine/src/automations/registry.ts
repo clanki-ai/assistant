@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { query } from "@clanki/db/service";
+import { getEntityColumns } from "@clanki/ontology/introspect";
 import { automations } from "@clanki/db/schema";
 import { parseUnknown } from "@clanki/contracts/parse";
 
@@ -13,6 +14,7 @@ import type {
   UpdateAutomationInput,
 } from "@clanki/contracts/automations/types";
 import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
+import { InvalidAutomation } from "./errors.ts";
 import { validateAutomationDefinition } from "./validation.ts";
 
 class AutomationNotFound extends AppError {
@@ -64,11 +66,25 @@ export const getAutomationByIdForExecution = Effect.fnUntraced(function* (id: nu
   return row ? toAutomationRecord(row) : null;
 });
 
+const checkDefinition = Effect.fnUntraced(function* (definition: AutomationDefinition) {
+  yield* validateAutomationDefinition(definition);
+
+  const { entity, filter } = definition.trigger;
+  const columns = yield* getEntityColumns(entity);
+  // The entity may still have to be made, such as that of mail before a mailbox is connected.
+  const unknown = filter?.all?.find(({ field }) => !columns.some(({ name }) => name === field));
+  if (columns.length > 0 && unknown) {
+    return yield* Effect.fail(
+      new InvalidAutomation(`Unknown column "${unknown.field}" in the filter on "${entity}"`),
+    );
+  }
+});
+
 export const createAutomation = Effect.fnUntraced(function* (
   userId: string,
   input: CreateAutomationInput,
 ) {
-  yield* validateAutomationDefinition(input.definition);
+  yield* checkDefinition(input.definition);
 
   const now = new Date();
   const rows = yield* query((db) =>
@@ -100,7 +116,7 @@ export const updateAutomation = Effect.fnUntraced(function* (
 
   const { definition } = input;
   if (definition) {
-    yield* validateAutomationDefinition(definition);
+    yield* checkDefinition(definition);
   }
 
   const rows = yield* query((db) =>
