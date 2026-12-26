@@ -274,6 +274,10 @@
   padding: 0;
 }
 
+.chat-markdown-user p {
+  white-space: pre-line;
+}
+
 .chat-markdown-user code {
   border-color: color-mix(in oklch, var(--primary-foreground) 25%, transparent);
   background: color-mix(in oklch, var(--primary-foreground) 12%, transparent);

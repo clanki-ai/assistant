@@ -80,7 +80,11 @@ function parseJson(value: string): unknown {
   return JSON.parse(value);
 }
 
-export async function loadChat({ id, title }: Pick<ChatRow, "id" | "title">): Promise<Chat> {
+export async function loadChat({
+  id,
+  title,
+  provider,
+}: Pick<ChatRow, "id" | "title" | "provider">): Promise<Chat> {
   const db = getDb();
   const [messageRows, callRows] = await db.batch([
     db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
@@ -91,6 +95,7 @@ export async function loadChat({ id, title }: Pick<ChatRow, "id" | "title">): Pr
   return {
     id,
     title,
+    provider,
     messages: messageRows.map((row): ChatMessage => {
       const parts = z
         .array(storedPartSchema)
