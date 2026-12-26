@@ -34,7 +34,7 @@ function AuthenticatedLayout() {
       <SessionGuard>
         <SidebarProvider defaultOpen={isSidebarOpen()}>
           <AppSidebar />
-          <SidebarInset className="min-w-0 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:peer-data-[state=expanded]:pl-0">
+          <SidebarInset className="min-w-0 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] [--page-bar-start:var(--window-buttons-width)] md:peer-data-[state=expanded]:pl-0 md:peer-data-[state=expanded]:[--page-bar-start:0px]">
             <Outlet />
           </SidebarInset>
           <SettingsDialog />

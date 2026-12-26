@@ -32,6 +32,10 @@
   --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
   --sidebar-border: oklch(0.925 0.005 214.3);
   --sidebar-ring: oklch(0.723 0.014 214.4);
+  /* The macOS app has no title bar, and its window buttons are on top of the page. Zero in a browser
+     and in full screen. */
+  --title-bar-height: env(titlebar-area-height, 0px);
+  --window-buttons-width: env(titlebar-area-x, 0px);
 }
 
 .dark {
@@ -114,6 +118,11 @@
   }
 }
 
+/* For controls in the strip that moves the window, which would get no clicks otherwise. */
+@utility window-no-drag {
+  -webkit-app-region: no-drag;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -127,6 +136,21 @@
   body {
     @apply bg-background text-foreground antialiased;
     overflow-x: hidden;
+  }
+
+  /* Moves the window. It comes first, because only later elements can take space out of it. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--title-bar-height);
+    pointer-events: none;
+    -webkit-app-region: drag;
+  }
+
+  /* Dialogs and menus can cover the strip. */
+  [data-base-ui-portal] > * {
+    -webkit-app-region: no-drag;
   }
 
   html {

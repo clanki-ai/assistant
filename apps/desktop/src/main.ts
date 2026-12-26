@@ -31,6 +31,9 @@ let origin: string | undefined;
 let quitting = false;
 let failing = false;
 
+/** As tall as the top bar of the page, which centers the window buttons in it. */
+const TITLE_BAR_HEIGHT = 48;
+
 function openWindow(): void {
   if (!origin) {
     // Still starting.
@@ -55,6 +58,10 @@ function openWindow(): void {
     title: "Clanki",
     show: false,
     autoHideMenuBar: true,
+    // The page fills the whole window. `styles.css` keeps the space of the window buttons free.
+    ...(process.platform === "darwin"
+      ? { titleBarStyle: "hidden", titleBarOverlay: { height: TITLE_BAR_HEIGHT } }
+      : {}),
     // Without offscreen rendering, Linux does not draw a hidden window and screenshots of it hang.
     webPreferences: { ...webPreferences, offscreen: hidden },
   });

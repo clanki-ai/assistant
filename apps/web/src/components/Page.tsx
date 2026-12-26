@@ -8,7 +8,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 export function PageBar({ children }: { children?: React.ReactNode }) {
   return (
     <div className="sticky top-0 z-10 shrink-0 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
-      <div className="flex h-12 items-center gap-1 px-3 pointer-coarse:px-1">
+      <div className="flex h-[max(3rem,var(--title-bar-height))] items-center gap-1 pr-3 pl-[max(0.75rem,var(--page-bar-start,0px))] transition-[padding] duration-200 ease-linear pointer-coarse:pr-1 pointer-coarse:pl-[max(0.25rem,var(--page-bar-start,0px))] [&_:is(a,button)]:window-no-drag">
         <SidebarTrigger />
         {children}
       </div>

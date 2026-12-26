@@ -31,7 +31,7 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="pl-[calc(0.5rem+env(safe-area-inset-left))] pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className="flex h-8 items-center px-3 font-heading text-base font-semibold">
+        <div className="flex h-[max(2rem,calc(var(--title-bar-height)-1rem))] items-center pr-3 pl-[max(0.75rem,calc(var(--window-buttons-width)-0.5rem))] font-heading text-base font-semibold">
           Clanki
         </div>
         <SidebarMenu>
