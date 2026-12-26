@@ -45,6 +45,10 @@ const automationStepBaseSchema = z.object({
   when: stepConditionSchema.optional(),
 });
 
+const rowIdReferenceSchema = z.union([z.number().int().positive(), z.string().min(1)]);
+
+const templatedValuesSchema = z.record(z.string(), z.union([z.string(), rowValueSchema]));
+
 const agentContextFieldSelectionSchema = z.object({
   fields: z.array(z.string().min(1)).optional(),
   exclude: z.array(z.string().min(1)).optional(),
@@ -65,7 +69,7 @@ const agentContextItemSchema = z.discriminatedUnion("source", [
   agentContextFieldSelectionSchema.extend({
     source: z.literal("entity_row"),
     entity: identifierSchema,
-    rowId: z.union([z.number().int().positive(), z.string().min(1)]),
+    rowId: rowIdReferenceSchema,
   }),
 ]);
 
@@ -87,21 +91,21 @@ const runAgentStepSchema = automationStepBaseSchema
 const insertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("insert_row"),
   entity: identifierSchema,
-  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  values: templatedValuesSchema,
 });
 
 const updateRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("update_row"),
   entity: identifierSchema,
-  rowId: z.union([z.number().int().positive(), z.string().min(1)]),
-  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  rowId: rowIdReferenceSchema,
+  values: templatedValuesSchema,
 });
 
 const upsertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("upsert_row"),
   entity: identifierSchema,
-  matchOn: z.record(z.string(), z.union([z.string(), rowValueSchema])),
-  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  matchOn: templatedValuesSchema,
+  values: templatedValuesSchema,
 });
 
 const webhookStepSchema = automationStepBaseSchema.extend({
@@ -184,17 +188,6 @@ export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
 export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
 export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
 
-export type AutomationRecord = {
-  id: number;
-  userId: string;
-  name: string;
-  description: string | null;
-  enabled: boolean;
-  definition: AutomationDefinition;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
 export type AutomationRunRecord = {
   id: number;
   automationId: number;
@@ -224,3 +217,5 @@ export const automationRecordSchema = z.object({
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
+
+export type AutomationRecord = z.infer<typeof automationRecordSchema>;
