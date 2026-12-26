@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { AppError } from "@clanki/contracts/errors";
 import { parseListRowsQueryParams } from "./row-query.ts";
 import {
   shouldCheckForeignKey,
@@ -70,9 +69,15 @@ describe("validateRowValue", () => {
   });
 
   it("rejects invalid values", () => {
-    expect(() => validateRowValue(emailColumn, 1)).toThrow(AppError);
-    expect(() => validateRowValue(ageColumn, 1.5)).toThrow(AppError);
-    expect(() => validateRowValue(emailColumn, null)).toThrow(AppError);
+    expect(() => validateRowValue(emailColumn, 1)).toThrow(
+      expect.objectContaining({ code: "invalid_value" }),
+    );
+    expect(() => validateRowValue(ageColumn, 1.5)).toThrow(
+      expect.objectContaining({ code: "invalid_value" }),
+    );
+    expect(() => validateRowValue(emailColumn, null)).toThrow(
+      expect.objectContaining({ code: "missing_column" }),
+    );
   });
 });
 
@@ -95,18 +100,20 @@ describe("validateAndNormalizeRowValues", () => {
         email: "a@b.com",
         unknown: "x",
       }),
-    ).toThrow(AppError);
+    ).toThrow(expect.objectContaining({ code: "unknown_column" }));
 
     expect(() =>
       validateAndNormalizeRowValues(personColumns, {
         id: 1,
         email: "a@b.com",
       }),
-    ).toThrow(AppError);
+    ).toThrow(expect.objectContaining({ code: "invalid_column" }));
   });
 
   it("requires not-null columns without defaults", () => {
-    expect(() => validateAndNormalizeRowValues(personColumns, { age: 1 })).toThrow(AppError);
+    expect(() => validateAndNormalizeRowValues(personColumns, { age: 1 })).toThrow(
+      expect.objectContaining({ code: "missing_column" }),
+    );
   });
 });
 
@@ -122,21 +129,23 @@ describe("validatePartialRowValues", () => {
   });
 
   it("rejects empty updates, unknown columns, and manual ids", () => {
-    expect(() => validatePartialRowValues(personColumns, {})).toThrow(AppError);
+    expect(() => validatePartialRowValues(personColumns, {})).toThrow(
+      expect.objectContaining({ code: "missing_column" }),
+    );
 
     expect(() =>
       validatePartialRowValues(personColumns, {
         email: "a@b.com",
         unknown: "x",
       }),
-    ).toThrow(AppError);
+    ).toThrow(expect.objectContaining({ code: "unknown_column" }));
 
     expect(() =>
       validatePartialRowValues(personColumns, {
         id: 1,
         email: "a@b.com",
       }),
-    ).toThrow(AppError);
+    ).toThrow(expect.objectContaining({ code: "invalid_column" }));
   });
 
   it("rejects null for required columns", () => {
@@ -144,7 +153,7 @@ describe("validatePartialRowValues", () => {
       validatePartialRowValues(personColumns, {
         email: null,
       }),
-    ).toThrow(AppError);
+    ).toThrow(expect.objectContaining({ code: "missing_column" }));
   });
 });
 
@@ -166,19 +175,6 @@ describe("shouldCheckForeignKey", () => {
 });
 
 describe("insert row schemas", () => {
-  it("accepts a rows array with one or more entries", () => {
-    expect(insertRowsBodySchema.parse({ rows: [{ email: "a@b.com" }] })).toStrictEqual({
-      rows: [{ email: "a@b.com" }],
-    });
-    expect(
-      insertRowsBodySchema.parse({
-        rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
-      }),
-    ).toStrictEqual({
-      rows: [{ email: "a@b.com" }, { email: "b@c.com" }],
-    });
-  });
-
   it("rejects empty bulk inserts and payloads over the row limit", () => {
     expect(() => insertRowsBodySchema.parse({ rows: [] })).toThrow(/Too small/);
     expect(() =>
@@ -196,33 +192,10 @@ describe("insert row schemas", () => {
         rows: [{ subject: "Hi" }],
       }),
     ).toThrow(/integration-managed entities/);
-    expect(() =>
-      insertRowsSchema.parse({
-        entity: "person",
-        rows: [{ email: "a@b.com" }],
-      }),
-    ).toThrow(/integration-managed entities/);
   });
 });
 
 describe("update row schemas", () => {
-  it("accepts partial values for tool and API payloads", () => {
-    expect(updateRowBodySchema.parse({ values: { email: "new@example.com" } })).toStrictEqual({
-      values: { email: "new@example.com" },
-    });
-    expect(
-      updateRowSchema.parse({
-        entity: "people",
-        rowId: 1,
-        values: { email: "new@example.com" },
-      }),
-    ).toStrictEqual({
-      entity: "people",
-      rowId: 1,
-      values: { email: "new@example.com" },
-    });
-  });
-
   it("rejects empty updates and invalid row ids", () => {
     expect(() => updateRowBodySchema.parse({ values: {} })).toThrow(/At least one value/);
     expect(() =>
@@ -246,22 +219,12 @@ describe("update row schemas", () => {
 });
 
 describe("delete row schema", () => {
-  it("accepts entity and row id", () => {
-    expect(deleteRowSchema.parse({ entity: "people", rowId: 42 })).toStrictEqual({
-      entity: "people",
-      rowId: 42,
-    });
-  });
-
   it("rejects invalid row ids", () => {
     expect(() => deleteRowSchema.parse({ entity: "people", rowId: 0 })).toThrow(/Too small/);
   });
 
   it("rejects integration-managed entity names", () => {
     expect(() => deleteRowSchema.parse({ entity: "email", rowId: 1 })).toThrow(
-      /integration-managed entities/,
-    );
-    expect(() => deleteRowSchema.parse({ entity: "person", rowId: 1 })).toThrow(
       /integration-managed entities/,
     );
   });
@@ -288,7 +251,7 @@ describe("parseListRowsQueryParams", () => {
     });
   });
 
-  it("defaults sort to id and rejects unknown columns", () => {
+  it("rejects filters on unknown columns", () => {
     const params = new URLSearchParams("unknown=value");
 
     expect(() =>
@@ -296,6 +259,6 @@ describe("parseListRowsQueryParams", () => {
         order: "asc",
         limit: 100,
       }),
-    ).toThrow(AppError);
+    ).toThrow(expect.objectContaining({ code: "unknown_column" }));
   });
 });

@@ -4,7 +4,7 @@ import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody, parseApiQuery } from "#/lib/api/response.ts";
 import { insertRows, listRowsFromQuery } from "@clanki/ontology/rows";
 import { insertRowsBodySchema, listRowsQuerySchema } from "@clanki/contracts/ontology/types";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { withRowWriteContext } from "@clanki/ontology/write-context";
 
 export const Route = createFileRoute("/api/entities/$entity/rows")({
   server: {
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api/entities/$entity/rows")({
       POST: async ({ request, params }) =>
         runAuthenticatedApiHandler(request, async (userId) => {
           const body = await parseApiBody(request, insertRowsBodySchema);
-          const rows = await withRowWriteContextAsync({ source: { type: "api", userId } }, () =>
+          const rows = await withRowWriteContext({ source: { type: "api", userId } }, () =>
             insertRows(params.entity, body.rows),
           );
           return apiSuccess(rows, 201);

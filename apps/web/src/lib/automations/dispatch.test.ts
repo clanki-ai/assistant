@@ -7,7 +7,7 @@ import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { withRowWriteContext } from "@clanki/ontology/write-context";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
@@ -43,7 +43,7 @@ beforeEach(async () => {
 afterEach(() => database.dispose());
 
 const insertOrders = (source: OntologyEventSource, ...titles: string[]) =>
-  withRowWriteContextAsync({ source }, () =>
+  withRowWriteContext({ source }, () =>
     insertRows(
       "order",
       titles.map((title) => ({ title })),

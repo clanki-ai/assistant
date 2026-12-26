@@ -1,6 +1,6 @@
 import { AiPermanentError, isAppError } from "@clanki/contracts/errors";
 import { insertRows, listRows, updateRow } from "@clanki/ontology/rows";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { withRowWriteContext } from "@clanki/ontology/write-context";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { evaluateStepCondition } from "./conditions.ts";
@@ -87,10 +87,7 @@ function writeAsAutomation<T>(
   { userId, automationRunId }: StepOptions,
   write: () => Promise<T>,
 ): Promise<T> {
-  return withRowWriteContextAsync(
-    { source: { type: "automation", userId, automationRunId } },
-    write,
-  );
+  return withRowWriteContext({ source: { type: "automation", userId, automationRunId } }, write);
 }
 
 async function runInsertRow(

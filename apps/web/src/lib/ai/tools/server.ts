@@ -27,7 +27,7 @@ import {
   updateEntitySchema,
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { withRowWriteContext } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
 import { serializeAutomation, serializeCreatedAt } from "./serialize.ts";
@@ -55,7 +55,7 @@ function defineTool<Schema extends z.ZodObject>(definition: {
 /** Everything the assistant can do, on behalf of this user. */
 export function createAgentTools(userId: string): AgentTool[] {
   const writeRows = <T>(write: () => Promise<T>) =>
-    withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
+    withRowWriteContext({ source: { type: "chat", userId } }, write);
 
   return [
     defineTool({

@@ -21,30 +21,25 @@ export function sqlType(type: ColumnType): string {
   }
 }
 
+function columnDefinition(column: EntityColumn): string {
+  return [
+    quoteIdentifier(column.name),
+    sqlType(column.type),
+    ...(column.required ? ["NOT NULL"] : []),
+  ].join(" ");
+}
+
 export function buildCreateTableSql(tableName: string, columns: EntityColumn[]): string {
   const columnDefs = [
     `${quoteIdentifier("id")} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL`,
-    ...columns.map((column) => {
-      const parts = [
-        quoteIdentifier(column.name),
-        sqlType(column.type),
-        ...(column.required ? ["NOT NULL"] : []),
-      ];
-      return parts.join(" ");
-    }),
+    ...columns.map((column) => columnDefinition(column)),
   ];
 
   return `CREATE TABLE ${quoteIdentifier(tableName)} (${columnDefs.join(", ")})`;
 }
 
 export function buildAddColumnSql(tableName: string, column: EntityColumn): string {
-  const parts = [
-    quoteIdentifier(column.name),
-    sqlType(column.type),
-    ...(column.required ? ["NOT NULL"] : []),
-  ];
-
-  return `ALTER TABLE ${quoteIdentifier(tableName)} ADD COLUMN ${parts.join(" ")}`;
+  return `ALTER TABLE ${quoteIdentifier(tableName)} ADD COLUMN ${columnDefinition(column)}`;
 }
 
 export function buildAddForeignKeyColumnSql(

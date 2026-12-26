@@ -4,7 +4,7 @@ import { getDb } from "@clanki/db";
 import { integrations } from "@clanki/db/schema";
 import type { ReportError } from "@clanki/contracts/errors";
 import { deleteRowByExternalKey, upsertRow } from "@clanki/ontology/rows";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { withRowWriteContext } from "@clanki/ontology/write-context";
 import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
@@ -212,7 +212,7 @@ function createSession(
       integrationId,
       syncRunId: await run.getId(),
     } as const;
-    return withRowWriteContextAsync({ source }, write);
+    return withRowWriteContext({ source }, write);
   }
 
   /**

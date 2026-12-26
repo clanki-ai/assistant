@@ -112,12 +112,7 @@ export type EntityColumn = z.infer<typeof entityColumnSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
-export type ListRowsOptions = {
-  sort?: string;
-  order?: z.infer<typeof listRowsOrderSchema>;
-  limit?: number;
-  filters?: RowValues;
-};
+export type ListRowsOptions = Omit<z.input<typeof listRowsSchema>, "entity">;
 export type ListRowsQuery = z.infer<typeof listRowsQuerySchema>;
 export type RowValues = z.infer<typeof rowValuesSchema>;
 

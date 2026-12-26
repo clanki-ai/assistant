@@ -11,7 +11,7 @@ import {
 } from "@clanki/contracts/errors";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows } from "@clanki/ontology/rows";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { withRowWriteContext } from "@clanki/ontology/write-context";
 import { NonRetryableJobError } from "#/jobs/index.ts";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
@@ -61,9 +61,7 @@ async function triggerRun(steps: AutomationStep[]) {
     enabled: true,
     definition: { version: 1, trigger: { type: "row.created", entity: "order" }, steps },
   });
-  await withRowWriteContextAsync({ source: { type: "api", userId } }, () =>
-    insertRows("order", [{}]),
-  );
+  await withRowWriteContext({ source: { type: "api", userId } }, () => insertRows("order", [{}]));
   const [run] = await listAutomationRuns(automation.id);
   const loadRun = async () => (await listAutomationRuns(automation.id))[0];
   return { job: { automationId: automation.id, eventId: run.eventId }, loadRun };

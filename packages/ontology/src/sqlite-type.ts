@@ -31,11 +31,3 @@ export function sqliteTypeToColumnType(sqliteType: string): ColumnType {
 
   return classifySqliteStorageKind(sqliteType);
 }
-
-export function isIntegerSqliteType(sqlType: string): boolean {
-  return classifySqliteStorageKind(sqlType) === "integer";
-}
-
-export function isRealSqliteType(sqlType: string): boolean {
-  return classifySqliteStorageKind(sqlType) === "real";
-}

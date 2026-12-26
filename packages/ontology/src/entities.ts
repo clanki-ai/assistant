@@ -14,13 +14,9 @@ import {
   type UpdateEntityInput,
 } from "@clanki/contracts/ontology/types";
 
-type TableCountRow = {
-  count: number;
-};
-
 async function getTableRowCount(tableName: string): Promise<number> {
   const db = getDb();
-  const rows = await db.all<TableCountRow>(
+  const rows = await db.all<{ count: number }>(
     sql.raw(`SELECT COUNT(*) as count FROM ${quoteIdentifier(tableName)}`),
   );
 
@@ -71,19 +67,6 @@ export async function requireEntityByName(name: string) {
   }
 
   return entity;
-}
-
-export async function getEntityWithColumns(name: string): Promise<EntityWithColumns | null> {
-  const entity = await getEntityByName(name);
-  if (!entity) {
-    return null;
-  }
-
-  const db = getDb();
-  return {
-    ...entity,
-    columns: await getEntityColumns(db, entity.name),
-  };
 }
 
 export async function createEntity(input: CreateEntityInput, options: CreateEntityOptions = {}) {
@@ -198,14 +181,9 @@ export async function updateEntity(input: UpdateEntityInput) {
     ...remainingColumns.map((column) => db.run(sql.raw(buildAddColumnSql(entity.name, column)))),
   ]);
 
-  const updated = await getEntityByName(input.name);
-  if (!updated) {
-    throw new AppError("Entity was updated but could not be loaded", "internal_error", 500);
-  }
-
   return {
-    ...updated,
-    columns: await getEntityColumns(db, updated.name),
+    ...entity,
+    columns: await getEntityColumns(db, entity.name),
   };
 }
 
@@ -221,6 +199,4 @@ export async function markEntityManagedBy(
     .update(ontologyEntities)
     .set({ managedBy, contractVersion })
     .where(eq(ontologyEntities.id, entity.id));
-
-  return getEntityWithColumns(entityName);
 }

@@ -9,7 +9,7 @@ import { AppError } from "@clanki/contracts/errors";
 import { requireEntityByName } from "./entities.ts";
 import { createRowEvent, publishRowEvents } from "./events.ts";
 import { getTableColumns } from "./introspect.ts";
-import { listLinks, outboundForeignKeys } from "./links.ts";
+import { listLinks, outboundForeignKeys, type OutboundForeignKey } from "./links.ts";
 import {
   parseListRowsQueryParams,
   validateListRowsOptions,
@@ -56,11 +56,6 @@ export type UpsertRowResult = {
   created: boolean;
 };
 
-type ForeignKeyConstraint = {
-  columnName: string;
-  targetEntity: string;
-};
-
 async function loadRowMutationContext(entityName: string) {
   const entity = await requireEntityByName(entityName);
   const db = getDb();
@@ -72,7 +67,7 @@ async function loadRowMutationContext(entityName: string) {
 
 async function validateRowsForInsert(
   columns: TableColumnInfo[],
-  foreignKeys: ForeignKeyConstraint[],
+  foreignKeys: OutboundForeignKey[],
   rows: RowValues[],
 ) {
   const normalized: RowRecord[] = [];
@@ -93,10 +88,7 @@ async function validateRowsForInsert(
   return normalized;
 }
 
-async function assertForeignKeyTargetsExist(
-  values: RowRecord,
-  foreignKeys: ForeignKeyConstraint[],
-) {
+async function assertForeignKeyTargetsExist(values: RowRecord, foreignKeys: OutboundForeignKey[]) {
   const db = getDb();
 
   for (const foreignKey of foreignKeys) {

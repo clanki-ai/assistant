@@ -13,9 +13,6 @@ export function getRowWriteContext(): RowWriteContext {
   return rowWriteContextStorage.getStore() ?? { source: { type: "system" } };
 }
 
-export async function withRowWriteContextAsync<T>(
-  context: RowWriteContext,
-  fn: () => Promise<T>,
-): Promise<T> {
+export function withRowWriteContext<T>(context: RowWriteContext, fn: () => Promise<T>): Promise<T> {
   return rowWriteContextStorage.run(context, fn);
 }
