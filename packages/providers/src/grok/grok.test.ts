@@ -3,10 +3,19 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
+import * as Stream from "effect/Stream";
+import { afterAll, beforeAll, describe, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { collect, describeSessions, type ModelStep } from "../testing/session-contract.ts";
+import {
+  collect,
+  describeSessions,
+  inFastTime,
+  type ModelStep,
+} from "../testing/session-contract.ts";
 import { MemoryToolCallStore } from "../tool-calls.ts";
 import type { AgentTool, SessionOptions } from "../types.ts";
 import { createGrokProvider, selectModel } from "./index.ts";
@@ -119,7 +128,7 @@ function openSession(options: Partial<SessionOptions> = {}) {
 }
 
 async function runGrok(options?: Partial<SessionOptions>) {
-  const events = await collect(openSession(options).send({ text: "Hi" }));
+  const events = await collect(openSession(options), { text: "Hi" });
   return events.at(-1);
 }
 
@@ -265,9 +274,9 @@ describe("Grok tool guard", () => {
       run.update({ toolRequestsListed: { callCount: 1 } });
       return Promise.resolve();
     };
-    await collect(session.send({ text: "Hi" }));
+    await collect(session, { text: "Hi" });
 
-    const events = await collect(session.send({ text: "And now?" }));
+    const events = await collect(session, { text: "And now?" });
 
     expect(events.at(-1)).toMatchObject(violation);
   });
@@ -288,10 +297,10 @@ describe("Grok sessions", () => {
   it("gives the instructions once, at the start of the conversation", async () => {
     const session = openSession();
     script = (run) => play(run, [{ type: "call", id: "call-1", name: "list_rows", args: {} }]);
-    await collect(session.send({ text: "What do I need?" }));
+    await collect(session, { text: "What do I need?" });
     expect(firstMessage()).toMatch(/You are a test\..*What do I need\?/);
 
-    await collect(openSession({ id: session.id, mustExist: true }).send({ text: "Are you sure?" }));
+    await collect(openSession({ id: session.id, mustExist: true }), { text: "Are you sure?" });
 
     expect(firstMessage()).toContain("Are you sure?");
     expect(firstMessage()).not.toContain("You are a test.");
@@ -305,19 +314,53 @@ describe("Grok sessions", () => {
       await run.closed;
     };
 
-    const answer = createProvider().generate({
-      systemPrompt: "Label the mail.",
-      prompt: "Your invoice",
-      schema: { type: "object" },
-      signal: stop.signal,
-    });
-    await expect(answer).rejects.toMatchObject({ name: "AiError", code: "failed" });
+    const answer = Effect.runPromise(
+      createProvider().generate({
+        systemPrompt: "Label the mail.",
+        prompt: "Your invoice",
+        schema: { type: "object" },
+      }),
+      { signal: stop.signal },
+    );
+    await expect(answer).rejects.toThrow("interrupted");
 
     // The SDK used to write a last file after its run.
     // oxlint-disable-next-line clanki/no-real-time-wait-in-tests -- gives a write that should not come the time to show
     await setTimeout(300);
     expect(await readdir(join(directory, "grok", "steps"))).toStrictEqual([]);
   });
+});
+
+describe.each(["while it starts the agent", "during the answer"])("the SDK hangs %s", (moment) => {
+  it.effect("and an answer still stops", () =>
+    Effect.gen(function* () {
+      const { Agent } = yield* Effect.promise(() => import("./sdk.ts"));
+      const never = new Promise<never>(() => {});
+      const called = Promise.withResolvers<undefined>();
+      const hang = () => {
+        called.resolve(undefined);
+        return never;
+      };
+      const create = Agent.create.bind(Agent);
+      const spy = vi.spyOn(Agent, "create").mockImplementation(async (options) => {
+        if (moment === "while it starts the agent") {
+          return hang();
+        }
+        const agent = await create(options);
+        vi.spyOn(agent, "send").mockImplementation(hang);
+        vi.spyOn(agent, Symbol.asyncDispose).mockReturnValue(never);
+        return agent;
+      });
+      const session = openSession();
+      const events = yield* session.send({ text: "Hi" });
+      yield* Effect.promise(() => called.promise);
+
+      yield* inFastTime(session.stop);
+
+      expect(yield* Stream.runCollect(events)).toStrictEqual([{ type: "done", stopped: true }]);
+      spy.mockRestore();
+    }),
+  );
 });
 
 it("fails the Grok sign-in, not the server, when the page cannot be shown", async () => {
@@ -330,10 +373,12 @@ it("fails the Grok sign-in, not the server, when the page cannot be shown", asyn
   });
 
   await expect(
-    createProvider().signIn({
-      onUrl: () => Promise.reject(new Error("The browser is gone")),
-      readCode: () => Promise.resolve(""),
-    }),
+    Effect.runPromise(
+      createProvider().signIn({
+        onUrl: () => Promise.reject(new Error("The browser is gone")),
+        readCode: () => Promise.resolve(""),
+      }),
+    ),
   ).rejects.toMatchObject({
     code: "failed",
     cause: { message: "The browser is gone" },
@@ -355,24 +400,28 @@ describe("selectModel", () => {
     },
   ];
 
+  const select = (requested?: string) => Result.getOrThrow(selectModel(models, requested));
+
   it("picks the account's first Grok model by default, with its default settings", () => {
-    expect(selectModel(models)).toStrictEqual({
+    expect(select()).toStrictEqual({
       id: "grok-9",
       params: [{ id: "effort", value: "high" }],
     });
   });
 
   it("takes a configured model by id or alias, and names the choices when it is missing", () => {
-    expect(selectModel(models, "grok-latest").id).toBe("grok-9");
-    expect(selectModel(models, "other-model").id).toBe("other-model");
-    expect(() => selectModel(models, "grok-1")).toThrow("Available: other-model, grok-9");
+    expect(select("grok-latest").id).toBe("grok-9");
+    expect(select("other-model").id).toBe("other-model");
+    expect(() => select("grok-1")).toThrow("Available: other-model, grok-9");
   });
 });
 
 it("asks for a sign-in when Grok refuses the current one", async () => {
   backend.refuseSignIn(true);
   try {
-    await expect(createProvider().models()).rejects.toMatchObject({ code: "sign-in-required" });
+    await expect(Effect.runPromise(createProvider().models)).rejects.toMatchObject({
+      code: "sign-in-required",
+    });
   } finally {
     backend.refuseSignIn(false);
   }
@@ -384,13 +433,13 @@ it("asks for a sign-in when Grok is signed out", async () => {
     signInDirectory: join(directory, "nobody"),
   });
 
-  await expect(provider.status()).resolves.toMatchObject({ state: "signed-out" });
+  await expect(Effect.runPromise(provider.status)).resolves.toMatchObject({ state: "signed-out" });
   const session = provider.openSession({
     systemPrompt: "",
     tools: [],
     toolCalls: new MemoryToolCallStore(),
   });
-  expect(await collect(session.send({ text: "Hi" }))).toMatchObject([
+  expect(await collect(session, { text: "Hi" })).toMatchObject([
     { type: "error", error: { code: "sign-in-required" } },
   ]);
 });

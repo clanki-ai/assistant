@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 
+import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 
 import { JsonlLocalAgentStore } from "./sdk.ts";
@@ -18,7 +19,7 @@ it("waits for writes that are going on, and refuses later ones", async () => {
     turnStore.store.checkpoints.create({ agentId: "agent", blobId, data: new Uint8Array() });
 
   void write("first").then(() => write("follow-up"));
-  const closed = turnStore.close();
+  const closed = Effect.runPromise(turnStore.close);
   writing.resolve(undefined);
   await closed;
   void write("late");

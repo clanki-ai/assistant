@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { AiError } from "../errors.ts";
-import { type RunTurn, Session } from "../session.ts";
-import type { AiProvider } from "../types.ts";
+import * as Effect from "effect/Effect";
+
+import { SessionLost } from "../errors.ts";
+import { createSession, type Turn } from "../session.ts";
+import type { AiProvider, GenerateOptions, SignInOptions } from "../types.ts";
 
 export type { Turn } from "../session.ts";
 
@@ -11,10 +13,9 @@ export type { Turn } from "../session.ts";
  * tool gate. Tool calls of the script go through `turn.gate.run()`, as those of a vendor do.
  */
 export function createScriptedProvider(script: {
-  runTurn?: RunTurn;
-  generate?: AiProvider["generate"];
-  status?: AiProvider["status"];
-  signIn?: AiProvider["signIn"];
+  runTurn?: (turn: Turn) => Promise<void>;
+  generate?: (options: GenerateOptions) => Promise<unknown>;
+  signIn?: (options: SignInOptions) => Promise<void>;
 }): AiProvider {
   const saved = new Set<string>();
 
@@ -22,30 +23,30 @@ export function createScriptedProvider(script: {
     displayName: "Scripted",
     sharesSignIn: false,
     needsSignInCode: true,
-    status: script.status ?? (() => Promise.resolve({ state: "ready" })),
-    signIn: async (options) => script.signIn?.(options),
-    signOut: async () => {},
-    models: () => Promise.resolve([]),
+    status: Effect.succeed({ state: "ready" }),
+    signIn: (options) => Effect.promise(async () => script.signIn?.(options)),
+    signOut: Effect.void,
+    models: Effect.succeed([]),
     openSession(options) {
       const id = options.id ?? randomUUID();
-      return new Session({
+      return createSession({
         id,
         vendor: "Scripted",
         options,
-        exists: () => Promise.resolve(saved.has(id)),
-        runTurn: async (turn) => {
+        exists: Effect.sync(() => saved.has(id)),
+        runTurn: Effect.fnUntraced(function* (turn) {
           if (turn.mustExist && !saved.has(id)) {
-            throw new AiError("session-lost", "This conversation is gone.");
+            return yield* Effect.fail(new SessionLost("This conversation is gone."));
           }
           saved.add(id);
-          await script.runTurn?.(turn);
-        },
+          yield* Effect.promise(async () => script.runTurn?.(turn));
+        }),
       });
     },
-    deleteSession: (id) => {
-      saved.delete(id);
-      return Promise.resolve();
-    },
-    generate: async (options) => script.generate?.(options),
+    deleteSession: (id) =>
+      Effect.sync(() => {
+        saved.delete(id);
+      }),
+    generate: (options) => Effect.promise(async () => script.generate?.(options)),
   };
 }

@@ -1,4 +1,4 @@
-import { AiError, type AgentSession, type SessionEvent } from "@clanki/providers";
+import type { AgentSession, AiError, SessionEvent, UserMessage } from "@clanki/providers";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -14,7 +14,7 @@ import { AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
 import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { AppError } from "@clanki/contracts/errors";
 import type { Db } from "@clanki/db/service";
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import {
   chatToolCallStore,
@@ -274,16 +274,12 @@ const report = (error: unknown) =>
   Effect.sync(() => captureUnexpectedError(error, { source: "chat" }));
 
 /** Never fails: whatever goes wrong ends up in the answer. Interruption stops the answer, and waits. */
-const runTurn = Effect.fnUntraced(function* (
-  chatId: string,
-  turn: Turn,
-  message: Parameters<AgentSession["send"]>[0],
-) {
+const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message: UserMessage) {
   const { running, places } = yield* Turns;
   const end = yield* readAnswer(turn, message).pipe(
     Effect.catchCause((cause) =>
       Effect.as(
-        report(Cause.squash(cause)),
+        report(new Error("An answer ended unexpectedly.", { cause: Cause.squash(cause) })),
         failure("failed", "Something went wrong during this answer."),
       ),
     ),
@@ -303,31 +299,24 @@ function failure(code: string, message: string): TurnEnd {
   return { type: "end", status: "failed", error: { code, message } };
 }
 
-const readAnswer = Effect.fnUntraced(function* (
-  turn: Turn,
-  message: Parameters<AgentSession["send"]>[0],
-) {
+const readAnswer = Effect.fnUntraced(function* (turn: Turn, message: UserMessage) {
   const { session } = turn;
-  // Before anything else, because only a session that has a message can be stopped.
-  const events = session.send(message);
-  const reading = yield* Stream.fromAsyncIterable(
-    events,
-    (cause) => new AiError("failed", "The answer could not be read.", { cause }),
-  ).pipe(
+  const events = yield* session.send(message);
+  const reading = yield* events.pipe(
     Stream.tap((event) => followEvent(turn, event)),
     Stream.runLast,
     Effect.forkChild({ uninterruptible: true }),
   );
   // Goes on reading after an interruption: the session still tells how its calls ended.
   yield* Effect.interruptible(Fiber.await(reading)).pipe(
-    Effect.onInterrupt(() => Effect.promise(() => session.stop())),
+    Effect.onInterrupt(() => session.stop),
     Effect.exit,
   );
-  return yield* endOfAnswer(Option.getOrUndefined(yield* Fiber.join(reading)));
-});
+  return yield* Fiber.join(reading).pipe(Effect.flatMap(endOfAnswer), Effect.catch(endByError));
+}, Effect.scoped);
 
 const followEvent = Effect.fnUntraced(function* (turn: Turn, event: SessionEvent) {
-  if (event.type === "done" || event.type === "error") {
+  if (event.type === "done") {
     return;
   }
   publish(turn, toTurnEvent(event));
@@ -336,22 +325,24 @@ const followEvent = Effect.fnUntraced(function* (turn: Turn, event: SessionEvent
   }
 });
 
-const endOfAnswer = Effect.fnUntraced(function* (last: SessionEvent | undefined) {
-  if (last?.type === "done") {
-    const end: TurnEnd = { type: "end", status: last.stopped ? "stopped" : "done", error: null };
-    return end;
-  }
-  if (last?.type !== "error") {
+const endOfAnswer = Effect.fnUntraced(function* (last: Option.Option<SessionEvent>) {
+  const event = Option.getOrUndefined(last);
+  if (event?.type !== "done") {
     return yield* Effect.die(new Error("The session ended without a last event."));
   }
-  const { code, message } = last.error;
-  if (code === "containment" || code === "failed") {
-    yield* report(last.error);
-  }
-  return failure(code, message);
+  const end: TurnEnd = { type: "end", status: event.stopped ? "stopped" : "done", error: null };
+  return end;
 });
 
-function toTurnEvent(event: Exclude<SessionEvent, { type: "done" | "error" }>): TurnEvent {
+const endByError = (error: AiError) =>
+  Effect.sync(() => {
+    if (error.code === "containment" || error.code === "failed") {
+      captureError(error, { source: "chat" });
+    }
+    return failure(error.code, error.message);
+  });
+
+function toTurnEvent(event: Exclude<SessionEvent, { type: "done" }>): TurnEvent {
   switch (event.type) {
     case "tool-call": {
       const { id, name, input } = event;
@@ -435,13 +426,13 @@ export const decideToolCall = Effect.fnUntraced(function* (
     (yield* Effect.fail(
       new ApprovalRefused({ message: "This call is not waiting for approval." }),
     ));
-  yield* Effect.promise(() => session.decide(callId, approved)).pipe(
-    Effect.catchDefect((error) =>
-      error instanceof AiError && error.code === "approval-refused"
-        ? Effect.fail(new ApprovalRefused({ message: error.message, cause: error }))
-        : Effect.die(error),
-    ),
-  );
+  yield* session
+    .decide(callId, approved)
+    .pipe(
+      Effect.catchTag("CallNotWaiting", (error) =>
+        Effect.fail(new ApprovalRefused({ message: error.message, cause: error })),
+      ),
+    );
 });
 
 export const stopChat = Effect.fnUntraced(function* (chatId: string, userId: string) {
@@ -460,7 +451,7 @@ export const deleteChat = Effect.fnUntraced(function* (chatId: string, userId: s
       yield* stopTurn(chatId);
       const provider = yield* ai.get(chat.provider);
       // First the copy that the user cannot see, so that they can try again when this fails.
-      yield* Effect.promise(() => provider.deleteSession(chatId));
+      yield* provider.deleteSession(chatId);
       yield* deleteChatRow(chatId);
     }),
   );

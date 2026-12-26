@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
+import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import { z } from "zod";
@@ -42,10 +43,7 @@ const signedInUser = vi.fn<() => string | undefined>();
 // The real session and tool gate, with a script in the place of the vendor.
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ runTurn: (turn) => runTurn(turn) });
-  provider.deleteSession = (id) => {
-    deletedAtVendor(id);
-    return Promise.resolve();
-  };
+  provider.deleteSession = (id) => Effect.sync(() => deletedAtVendor(id));
   return { ...(await importOriginal()), createProvider: () => provider };
 });
 vi.mock(import("#/lib/auth-session.ts"), () => ({

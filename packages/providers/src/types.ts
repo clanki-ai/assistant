@@ -1,7 +1,16 @@
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
+import type * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
+import type * as Stream from "effect/Stream";
 import type { z } from "zod";
 
-import type { AiError } from "./errors.ts";
+import type {
+  AiError,
+  CallNotWaiting,
+  ProviderUnavailable,
+  SessionBusy,
+  SignInRequired,
+} from "./errors.ts";
 import type { ToolCallStore } from "./tool-calls.ts";
 
 export type ProviderModel = {
@@ -16,7 +25,6 @@ export type SignInOptions = {
   onUrl: (url: string) => void | Promise<void>;
   /** Asks the user for the code that the page shows. Not every vendor needs one. */
   readCode: () => Promise<string>;
-  signal?: AbortSignal;
 };
 
 /** One of the app's own tools, the only ones an agent gets. */
@@ -40,7 +48,7 @@ export type SessionOptions = {
   model?: string;
   /** A UUID to keep the conversation under. A new one when left out. */
   id?: string;
-  /** Fails with `session-lost` when the vendor has no such conversation, instead of starting one. */
+  /** Fails with `SessionLost` when the vendor has no such conversation, instead of starting one. */
   mustExist?: boolean;
   /** Model calls the agent may make for one message. */
   maxSteps?: number;
@@ -61,9 +69,8 @@ export type SessionEvent =
   | { type: "tool-call"; id: string; name: string; input: unknown; needsApproval: boolean }
   | { type: "tool-running"; id: string }
   | { type: "tool-finished"; id: string; outcome: ToolOutcome; result?: string }
-  /** Always the last event, unless there was an error. */
-  | { type: "done"; stopped: boolean }
-  | { type: "error"; error: AiError };
+  /** Always the last event, unless the stream failed. */
+  | { type: "done"; stopped: boolean };
 
 export type ToolOutcome = "finished" | "failed" | "denied" | "cancelled";
 
@@ -74,17 +81,20 @@ export type AgentSession = {
   /** Whether the vendor has the conversation. Save this after each turn, for `mustExist`. */
   readonly isSaved: boolean;
   /**
-   * Starts a turn. The events end with `done` or `error`. Leaving the loop early stops the turn.
-   * Throws while an earlier turn is running.
+   * Starts a turn, which belongs to the scope: closing that stops the turn, and waits until the
+   * vendor's process or request is over. The events end with `done`, also after `stop`. They still
+   * tell how the open calls ended, so read on after stopping.
    */
-  send: (message: UserMessage) => AsyncIterable<SessionEvent>;
-  /** Answers a call that waits for approval. Rejects unless this very call is waiting now. */
-  decide: (callId: string, approved: boolean) => Promise<void>;
+  send: (
+    message: UserMessage,
+  ) => Effect.Effect<Stream.Stream<SessionEvent, AiError>, SessionBusy, Scope.Scope>;
+  /** Answers a call that waits for approval. Fails unless this very call is waiting now. */
+  decide: (callId: string, approved: boolean) => Effect.Effect<void, CallNotWaiting>;
   /**
    * Ends the running turn and the vendor's process. The session can go on after it. Waits for a tool
    * that is running, up to 10 s, and as long again for a store that does not respond.
    */
-  stop: () => Promise<void>;
+  readonly stop: Effect.Effect<void>;
 };
 
 export type GenerateOptions = {
@@ -93,7 +103,6 @@ export type GenerateOptions = {
   /** JSON Schema of an object. */
   schema: Record<string, unknown>;
   model?: string;
-  signal?: AbortSignal;
 };
 
 /** An AI vendor that the app can run on, signed in with the user's own account there. */
@@ -104,13 +113,14 @@ export type AiProvider = {
   /** Whether `signIn()` asks for a code from the vendor's page. */
   readonly needsSignInCode: boolean;
   /** Whether it can run on this machine and is signed in. */
-  status: () => Promise<ProviderStatus>;
-  signIn: (options: SignInOptions) => Promise<void>;
-  signOut: () => Promise<void>;
-  models: () => Promise<ProviderModel[]>;
+  readonly status: Effect.Effect<ProviderStatus>;
+  /** Interruption cancels it. */
+  signIn: (options: SignInOptions) => Effect.Effect<void, AiError>;
+  readonly signOut: Effect.Effect<void, ProviderUnavailable>;
+  readonly models: Effect.Effect<ProviderModel[], ProviderUnavailable | SignInRequired>;
   openSession: (options: SessionOptions) => AgentSession;
   /** Removes what is kept of a conversation. Its session must not be running. */
-  deleteSession: (id: string) => Promise<void>;
+  deleteSession: (id: string) => Effect.Effect<void>;
   /** One answer in the shape of `schema`, without tools or a session. Check it before use. */
-  generate: (options: GenerateOptions) => Promise<unknown>;
+  generate: (options: GenerateOptions) => Effect.Effect<unknown, AiError>;
 };

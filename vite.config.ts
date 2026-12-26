@@ -469,11 +469,12 @@ export default defineConfig({
         },
       },
       {
-        // Starts the services and runs effects with them. Tests do so for what they test.
+        // Starts the services and runs effects with them. Tests and scripts do so for what they need.
         files: [
           "apps/server/src/lib/services.ts",
           "{apps/server,packages}/**/*.test.ts",
-          "packages/db/src/testing/**",
+          "packages/**/testing/**",
+          "packages/*/scripts/**",
         ],
         rules: { "eslint/no-restricted-properties": "off" },
       },

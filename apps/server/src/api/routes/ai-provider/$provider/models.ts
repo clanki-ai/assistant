@@ -1,22 +1,23 @@
-import { AiError } from "@clanki/providers";
 import { defineRoute } from "#/api/route.ts";
 import { modelsApi } from "@clanki/contracts/api/endpoints";
 
 import { getProvider, requireProviderName } from "#/lib/ai/index.ts";
+import { untilStopped } from "#/lib/ai/requests.ts";
 import { chooseAiModel } from "#/lib/ai/settings.ts";
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
-import { AppError } from "@clanki/contracts/errors";
+import { AppError, isAppError } from "@clanki/contracts/errors";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { runEffect } from "#/lib/services.ts";
 
 export const modelsRoute = defineRoute(modelsApi, {
   GET: async ({ request, params }) =>
     runAuthenticatedApiHandler(request, async () => {
       const provider = getProvider(requireProviderName(params.provider));
       try {
-        return apiSuccess(await provider.models());
+        return apiSuccess(await runEffect(untilStopped(provider.models)));
       } catch (error) {
-        if (error instanceof AiError) {
+        if (isAppError(error)) {
           throw new AppError(error.message, "models_unavailable", 502, { cause: error });
         }
         captureUnexpectedError(error, { source: "ai_provider", provider: params.provider });

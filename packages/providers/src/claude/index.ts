@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -8,16 +10,22 @@ import { deleteSession, getSessionMessages, query } from "@anthropic-ai/claude-a
 import type {
   ModelInfo,
   Options,
+  SDKMessage,
   SDKResultMessage,
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import { z } from "zod";
 
-import { AiError } from "../errors.ts";
-import { Session } from "../session.ts";
+import { type AiError, ProviderFailed, SessionLost, SignInRequired } from "../errors.ts";
+import { runUntil } from "../run-until.ts";
+import { createSession } from "../session.ts";
 import type { Turn } from "../session.ts";
+import { reportUnavailable } from "../status.ts";
 import { toJsonSchema } from "../tool-schema.ts";
 import type {
   AgentTool,
@@ -33,6 +41,7 @@ import {
   SERVER_NAME,
   toAppToolName,
 } from "./lockdown.ts";
+import { endProcess, endsInTime } from "./process.ts";
 import {
   createClaudeEnvironment,
   openClaude,
@@ -49,6 +58,9 @@ export type ClaudeOptions = {
   /** Extra environment for the program. */
   env?: Record<string, string>;
 };
+
+/** Of what Claude Code prints about its errors, for the log. */
+const MAX_ERROR_OUTPUT = 2_000;
 
 const notFoundSchema = z.union([
   z.object({ code: z.literal("SESSION_NOT_FOUND") }),
@@ -117,86 +129,131 @@ async function* toPrompt({ text, images = [] }: UserMessage): AsyncGenerator<SDK
   };
 }
 
+/** Starts Claude Code. Its process is gone when the scope has closed. */
+const startClaude = (prompt: AsyncIterable<SDKUserMessage>, options: Options) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const abortController = new AbortController();
+      const processes: ChildProcess[] = [];
+      let errorOutput = "";
+      const messages = query({
+        prompt,
+        options: {
+          ...options,
+          abortController,
+          // The SDK would leave a process that ignores its signals running after it said it was done.
+          spawnClaudeCodeProcess: ({ command, args, cwd, env }) => {
+            const child = spawn(command, args, { cwd, env, stdio: "pipe", windowsHide: true });
+            child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+              errorOutput = `${errorOutput}${chunk}`.slice(-MAX_ERROR_OUTPUT);
+            });
+            processes.push(child);
+            return child;
+          },
+        },
+      });
+      return { messages, abortController, processes, errorOutput: () => errorOutput };
+    }),
+    Effect.fnUntraced(function* ({ messages, abortController, processes }) {
+      abortController.abort();
+      // Closes its input, after which Claude Code saves the conversation and exits.
+      messages.close();
+      for (const child of processes) {
+        if (!(yield* endsInTime(child))) {
+          yield* endProcess(child);
+        }
+      }
+    }),
+  );
+
+/**
+ * Leaves out `return()`, which the stream would call when we end it early. The SDK then waits up to
+ * 2 seconds for its process, before `startClaude()` gets to end that.
+ */
+const onlyNext = (messages: AsyncIterable<SDKMessage>): AsyncIterable<SDKMessage> => ({
+  [Symbol.asyncIterator]: () => {
+    const iterator = messages[Symbol.asyncIterator]();
+    return { next: () => iterator.next() };
+  },
+});
+
+const signedOutError = () =>
+  new SignInRequired("Claude Code is not signed in on the server, or its sign-in expired.");
+
 /** Runs Claude Code until it has answered and exited. */
-async function run(input: {
+const run = Effect.fn("runClaude")(function* (input: {
   message: UserMessage;
   options: Options;
   guard: ClaudeGuard;
-  signal: AbortSignal;
   onText?: Turn["onText"];
   onReasoning?: Turn["onReasoning"];
-}): Promise<SDKResultMessage & { subtype: "success" }> {
-  const { guard, signal } = input;
-  signal.throwIfAborted();
-  const abortController = new AbortController();
-  const abort = () => abortController.abort();
-  signal.addEventListener("abort", abort, { once: true });
+}) {
+  const { guard } = input;
+  const seen: { signedOut: boolean; result?: SDKResultMessage } = { signedOut: false };
 
-  let result: SDKResultMessage | undefined;
-  let signedOut = false;
-  const messages = query({
-    prompt: toPrompt(input.message),
-    options: { ...input.options, hooks: guard.hooks, abortController },
-  });
-  try {
-    for await (const message of messages) {
-      guard.checkMessage(message);
-      signal.throwIfAborted();
-      if (message.type === "stream_event" && message.event.type === "content_block_delta") {
-        const { delta } = message.event;
-        if (delta.type === "text_delta") {
-          input.onText?.(delta.text);
-        } else if (delta.type === "thinking_delta" && delta.thinking) {
-          input.onReasoning?.(delta.thinking);
-        }
-      } else if (message.type === "assistant") {
-        signedOut ||= message.error === "authentication_failed";
-      } else if (message.type === "result") {
-        result = message;
-      } else if (message.type === "system" && message.subtype === "api_retry") {
-        // Claude Code goes on trying, for hours in the case of a limit.
-        if (message.usage_limit) {
-          const reset = new Date(message.usage_limit.resets_at * 1000);
-          throw new AiError(
-            "failed",
+  const follow = (message: SDKMessage): Effect.Effect<void, AiError> => {
+    if (!guard.checkMessage(message)) {
+      // The guard has ended this, so what follows does not count.
+      return Effect.never;
+    }
+    if (message.type === "stream_event" && message.event.type === "content_block_delta") {
+      const { delta } = message.event;
+      if (delta.type === "text_delta") {
+        input.onText?.(delta.text);
+      } else if (delta.type === "thinking_delta" && delta.thinking) {
+        input.onReasoning?.(delta.thinking);
+      }
+    } else if (message.type === "assistant") {
+      seen.signedOut ||= message.error === "authentication_failed";
+    } else if (message.type === "result") {
+      seen.result = message;
+    } else if (message.type === "system" && message.subtype === "api_retry") {
+      // Claude Code goes on trying, for hours in the case of a limit.
+      if (message.usage_limit) {
+        const reset = new Date(message.usage_limit.resets_at * 1000);
+        return Effect.fail(
+          new ProviderFailed(
             `Your Claude plan reached its usage limit, until ${reset.toISOString()}.`,
-          );
-        }
-        // The first retry can work, with a renewed sign-in.
-        if (message.error === "authentication_failed" && message.attempt > 1) {
-          signedOut = true;
-          break;
-        }
+          ),
+        );
+      }
+      // The first retry can work, with a renewed sign-in.
+      if (message.error === "authentication_failed" && message.attempt > 1) {
+        return Effect.fail(signedOutError());
       }
     }
-  } catch (error) {
-    if (!signedOut) {
-      throw error;
-    }
-  } finally {
-    signal.removeEventListener("abort", abort);
-    messages.close();
-  }
-  signal.throwIfAborted();
+    return Effect.void;
+  };
 
+  const { messages, errorOutput } = yield* startClaude(toPrompt(input.message), {
+    ...input.options,
+    hooks: guard.hooks,
+  });
+  yield* Stream.fromAsyncIterable(onlyNext(messages), (cause) =>
+    seen.signedOut
+      ? signedOutError()
+      : new ProviderFailed("Claude could not finish this answer.", {
+          cause: new Error(`Claude Code printed: ${errorOutput() || "nothing"}`, { cause }),
+        }),
+  ).pipe(Stream.runForEach((message) => Effect.suspend(() => follow(message))));
+
+  const { signedOut, result } = seen;
   if (signedOut) {
-    throw new AiError(
-      "sign-in-required",
-      "Claude Code is not signed in on the server, or its sign-in expired.",
-    );
+    return yield* Effect.fail(signedOutError());
   }
   if (result?.subtype !== "success" || result.is_error) {
     const reason = result?.subtype === "success" ? result.result : result?.errors.join(" ");
-    throw new AiError(
-      "failed",
-      result?.subtype === "error_max_turns"
-        ? "Claude stopped, because the answer took too many steps."
-        : "Claude could not finish this answer.",
-      { cause: new Error(reason ?? "Claude Code ended without a result.") },
+    return yield* Effect.fail(
+      new ProviderFailed(
+        result?.subtype === "error_max_turns"
+          ? "Claude stopped, because the answer took too many steps."
+          : "Claude could not finish this answer.",
+        { cause: new Error(reason ?? "Claude Code ended without a result.") },
+      ),
     );
   }
   return result;
-}
+}, Effect.scoped);
 
 /**
  * Claude Code lists its default as a model of its own, next to the one that it stands for.
@@ -221,7 +278,7 @@ export function toProviderModels(
 
 /** Claude, by running the user's own Claude Code through Anthropic's Agent SDK. */
 export function createClaudeProvider(options: ClaudeOptions): AiProvider {
-  const open = () =>
+  const open = Effect.suspend(() =>
     openClaude({
       path: options.program,
       env: createClaudeEnvironment({
@@ -229,154 +286,143 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
         ...options.env,
         ...LOCKDOWN_ENVIRONMENT,
       }),
-    });
+    }),
+  );
 
-  const getWorkspace = () => join(options.dataDirectory, "claude", "workspace");
+  const workspace = join(options.dataDirectory, "claude", "workspace");
 
   /** The options that every run has. */
-  const prepare = async (model: string | undefined) => {
-    const { path, env } = await open();
-    const cwd = getWorkspace();
-    await mkdir(cwd, { recursive: true, mode: 0o700 });
+  const prepare = Effect.fnUntraced(function* (model: string | undefined) {
+    const { path, env } = yield* open;
+    yield* Effect.promise(() => mkdir(workspace, { recursive: true, mode: 0o700 }));
     return {
       ...LOCKDOWN_OPTIONS,
       pathToClaudeCodeExecutable: path,
       env,
-      cwd,
+      cwd: workspace,
       ...(model ? { model } : {}),
     } satisfies Options;
-  };
+  });
 
   return {
     displayName: "Claude",
     sharesSignIn: true,
     needsSignInCode: true,
 
-    async status() {
-      try {
-        return await readClaudeStatus(await open());
-      } catch (error) {
-        if (error instanceof AiError && error.code === "unavailable") {
-          return { state: "unavailable", message: error.message };
-        }
-        throw error;
-      }
-    },
-    signIn: async (signIn) => signInToClaude(await open(), signIn),
-    signOut: async () => signOutOfClaude(await open()),
+    status: open.pipe(
+      Effect.flatMap(readClaudeStatus),
+      Effect.catchTag("ProviderUnavailable", reportUnavailable),
+    ),
+    signIn: (signIn) => Effect.flatMap(open, (program) => signInToClaude(program, signIn)),
+    signOut: Effect.flatMap(open, signOutOfClaude),
 
-    async models() {
-      const abortController = new AbortController();
+    models: Effect.gen(function* () {
       // Starts the program without a message, so without a call to a model.
-      const idle = query({
-        prompt: new ReadableStream<SDKUserMessage>(),
-        options: { ...(await prepare(undefined)), persistSession: false, abortController },
+      const { messages } = yield* startClaude(new ReadableStream<SDKUserMessage>(), {
+        ...(yield* prepare(undefined)),
+        persistSession: false,
       });
-      try {
-        return toProviderModels(await idle.supportedModels());
-      } finally {
-        abortController.abort();
-        idle.close();
-      }
-    },
+      return toProviderModels(yield* Effect.promise(() => messages.supportedModels()));
+    }).pipe(Effect.scoped),
 
     openSession(session: SessionOptions) {
       const id = z.uuid().parse(session.id ?? randomUUID());
       const { tools } = session;
       // `getSessionInfo()` misses conversations that it cannot summarize, such as one about HTML.
-      const exists = async () => {
-        const first = { dir: getWorkspace(), limit: 1, includeSystemMessages: true };
+      const exists = Effect.promise(async () => {
+        const first = { dir: workspace, limit: 1, includeSystemMessages: true };
         return (await getSessionMessages(id, first)).length > 0;
-      };
-
-      return new Session({
-        id,
-        vendor: "Claude",
-        options: session,
-        exists,
-        runTurn: async (turn) => {
-          const base = await prepare(session.model);
-          const isSaved = await exists();
-          if (!isSaved && turn.mustExist) {
-            throw new AiError("session-lost", "Claude Code no longer has this conversation.");
-          }
-
-          const guard = new ClaudeGuard({
-            appTools: tools.map(({ name }) => name),
-            block: turn.block,
-          });
-          await run({
-            message: turn.message,
-            guard,
-            signal: turn.signal,
-            onText: turn.onText,
-            onReasoning: turn.onReasoning,
-            options: {
-              ...base,
-              ...(isSaved ? { resume: id } : { sessionId: id }),
-              systemPrompt: session.systemPrompt,
-              ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
-              includePartialMessages: true,
-              thinking: { type: "adaptive", display: "summarized" },
-              mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },
-              // Only a first check: the gate asks again when our server gets the call.
-              canUseTool: async (claudeName, args, { toolUseID }) => {
-                const name = toAppToolName(claudeName);
-                if (name === undefined) {
-                  guard.checkTool(claudeName);
-                  return { behavior: "deny", message: "Not available.", interrupt: true };
-                }
-                const answer = await turn.gate.authorize({ id: toolUseID, name, args });
-                return "refused" in answer
-                  ? { behavior: "deny", message: answer.refused }
-                  : { behavior: "allow" };
-              },
-            },
-          });
-        },
       });
-    },
 
-    async deleteSession(id) {
-      try {
-        // In every folder, because the workspace had another path if the data was moved.
-        await deleteSession(z.uuid().parse(id));
-      } catch (error) {
-        if (!isSessionNotFound(error)) {
-          throw error;
+      const runTurn = Effect.fnUntraced(function* (turn: Turn) {
+        const base = yield* prepare(session.model);
+        const isSaved = yield* exists;
+        if (!isSaved && turn.mustExist) {
+          return yield* Effect.fail(
+            new SessionLost("Claude Code no longer has this conversation."),
+          );
         }
-        await checkTranscriptsReadable();
-      }
+
+        const guard = new ClaudeGuard({
+          appTools: tools.map(({ name }) => name),
+          block: turn.block,
+        });
+        yield* run({
+          message: turn.message,
+          guard,
+          onText: turn.onText,
+          onReasoning: turn.onReasoning,
+          options: {
+            ...base,
+            ...(isSaved ? { resume: id } : { sessionId: id }),
+            systemPrompt: session.systemPrompt,
+            ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
+            includePartialMessages: true,
+            thinking: { type: "adaptive", display: "summarized" },
+            mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },
+            // Only a first check: the gate asks again when our server gets the call.
+            canUseTool: async (claudeName, args, { toolUseID }) => {
+              const name = toAppToolName(claudeName);
+              if (name === undefined) {
+                guard.checkTool(claudeName);
+                return { behavior: "deny", message: "Not available.", interrupt: true };
+              }
+              const answer = await turn.gate.authorize({ id: toolUseID, name, args });
+              return "refused" in answer
+                ? { behavior: "deny", message: answer.refused }
+                : { behavior: "allow" };
+            },
+          },
+        });
+      });
+
+      return createSession({ id, vendor: "Claude", options: session, exists, runTurn });
     },
 
-    async generate({ systemPrompt, prompt, schema, model, signal }) {
+    deleteSession: (id) =>
+      Effect.promise(async () => {
+        try {
+          // In every folder, because the workspace had another path if the data was moved.
+          await deleteSession(z.uuid().parse(id));
+        } catch (error) {
+          if (!isSessionNotFound(error)) {
+            throw error;
+          }
+          await checkTranscriptsReadable();
+        }
+      }),
+
+    generate: Effect.fnUntraced(function* ({ systemPrompt, prompt, schema, model }) {
       // Claude Code refuses a schema that names its dialect.
       const { $schema: _, ...plainSchema } = schema;
-      const violation = new AbortController();
+      const blocked = yield* Deferred.make<never, AiError>();
       const guard = new ClaudeGuard({
         appTools: [],
         structuredOutput: true,
-        block: (error) => violation.abort(error),
-      });
-      const result = await run({
-        message: { text: prompt },
-        guard,
-        signal: signal ? AbortSignal.any([signal, violation.signal]) : violation.signal,
-        options: {
-          ...(await prepare(model)),
-          systemPrompt,
-          persistSession: false,
-          permissionPrompts: "none",
-          outputFormat: { type: "json_schema", schema: plainSchema },
+        block: (error) => {
+          Deferred.doneUnsafe(blocked, Effect.fail(error));
         },
-      }).catch((error: unknown) => {
-        violation.signal.throwIfAborted();
-        throw error;
       });
+      const work = Effect.flatMap(prepare(model), (base) =>
+        run({
+          message: { text: prompt },
+          guard,
+          options: {
+            ...base,
+            systemPrompt,
+            persistSession: false,
+            permissionPrompts: "none",
+            outputFormat: { type: "json_schema", schema: plainSchema },
+          },
+        }),
+      );
+      const result = yield* runUntil(blocked, work);
       if (result.structured_output === undefined) {
-        throw new AiError("failed", "Claude did not answer in the requested shape.");
+        return yield* Effect.fail(
+          new ProviderFailed("Claude did not answer in the requested shape."),
+        );
       }
       return result.structured_output;
-    },
+    }),
   };
 }

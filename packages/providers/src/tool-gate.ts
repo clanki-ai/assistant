@@ -1,7 +1,13 @@
 import { setTimeout } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
-import { AiError, foreignToolError, toAiError } from "./errors.ts";
+import {
+  CallNotWaiting,
+  ContainmentBroken,
+  foreignToolError,
+  ProviderFailed,
+  toAiError,
+} from "./errors.ts";
 import type { ToolCallState, ToolCallStore } from "./tool-calls.ts";
 import type { AgentTool, SessionEvent, ToolOutcome } from "./types.ts";
 
@@ -48,7 +54,7 @@ export class ToolGate {
     emit: (event: SessionEvent) => void;
     signal: AbortSignal;
     /** Ends the turn with this error. */
-    block: (error: AiError) => void;
+    block: (error: ContainmentBroken) => void;
     /** How long a turn that ended waits for a tool that ignores its signal, and for the store. */
     stopLimitMs?: number;
   };
@@ -109,7 +115,7 @@ export class ToolGate {
 
   decide(callId: string, approved: boolean): Promise<void> {
     return this.track(async () => {
-      const refused = new AiError("approval-refused", "This call is not waiting for approval.");
+      const refused = new CallNotWaiting();
       const call = this.unstarted.get(callId);
       if (!call || this.hasEnded()) {
         throw refused;
@@ -164,7 +170,7 @@ export class ToolGate {
     );
 
     if (!cancelled || !saved) {
-      throw new AiError("failed", "The outcome of a tool call could not be saved in time.");
+      throw new ProviderFailed("The outcome of a tool call could not be saved in time.");
     }
     const error = [...cancelled, ...saved].find((result) => result.status === "rejected");
     if (error) {
@@ -236,16 +242,14 @@ export class ToolGate {
       return this.block(foreignToolError(this.options.vendor, name));
     }
     if (!id) {
-      return this.block(new AiError("containment", `A call to ${name} came without an id.`));
+      return this.block(new ContainmentBroken(`A call to ${name} came without an id.`));
     }
 
     const known = this.calls.get(id);
     if (known) {
       return known.vendorCall.name === name && isDeepStrictEqual(known.vendorCall.args, args)
         ? known.opened
-        : this.block(
-            new AiError("containment", `A call to ${name} was changed after it was made.`),
-          );
+        : this.block(new ContainmentBroken(`A call to ${name} was changed after it was made.`));
     }
 
     const opened = this.record(id, tool, args);
@@ -288,7 +292,7 @@ export class ToolGate {
     return store.move({ sessionId, callId }, from, to, result);
   }
 
-  private block(error: AiError): Promise<never> {
+  private block(error: ContainmentBroken): Promise<never> {
     this.options.block(error);
     return Promise.reject(error);
   }

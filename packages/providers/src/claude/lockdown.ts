@@ -1,8 +1,10 @@
 import { BUILTIN_TOOL_NAMES } from "@anthropic-ai/claude-agent-sdk";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
+import * as Result from "effect/Result";
+
 import { foreignToolError } from "../errors.ts";
-import type { AiError } from "../errors.ts";
+import type { Block } from "../session.ts";
 import { parseSupportedVersion } from "./program.ts";
 
 export const SERVER_NAME = "clanki";
@@ -59,18 +61,15 @@ export const LOCKDOWN_OPTIONS = {
 /** Ends the turn with an error as soon as Claude Code has or uses anything that is not ours. */
 export class ClaudeGuard {
   private readonly allowed: ReadonlySet<string>;
-  private readonly block: (error: AiError) => void;
+  private readonly endTurn: Block;
+  private hasBlocked = false;
 
-  constructor(options: {
-    appTools: readonly string[];
-    structuredOutput?: boolean;
-    block: (error: AiError) => void;
-  }) {
+  constructor(options: { appTools: readonly string[]; structuredOutput?: boolean; block: Block }) {
     this.allowed = new Set([
       ...options.appTools.map(toClaudeToolName),
       ...(options.structuredOutput ? [STRUCTURED_OUTPUT_TOOL] : []),
     ]);
-    this.block = options.block;
+    this.endTurn = options.block;
   }
 
   /** Runs before every tool call, also for those that need no permission. */
@@ -95,6 +94,11 @@ export class ClaudeGuard {
     ],
   };
 
+  private readonly block: Block = (error) => {
+    this.hasBlocked = true;
+    this.endTurn(error);
+  };
+
   checkTool(name: string): boolean {
     if (this.allowed.has(name)) {
       return true;
@@ -103,9 +107,13 @@ export class ClaudeGuard {
     return false;
   }
 
-  checkMessage(message: SDKMessage): void {
+  /** False once anything was wrong, also before this message. */
+  checkMessage(message: SDKMessage): boolean {
     if (message.type === "system" && message.subtype === "init") {
-      parseSupportedVersion(message.claude_code_version);
+      const version = parseSupportedVersion(message.claude_code_version);
+      if (Result.isFailure(version)) {
+        this.block(version.failure);
+      }
       for (const tool of message.tools) {
         this.checkTool(tool);
       }
@@ -126,5 +134,6 @@ export class ClaudeGuard {
         }
       }
     }
+    return !this.hasBlocked;
   }
 }

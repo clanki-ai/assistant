@@ -27,7 +27,7 @@ import { showChat, useChat } from "./use-chat.ts";
 
 const SCROLL_END_THRESHOLD = 80;
 
-/** What the user can fix in the settings. The first two are of `AiErrorCode`. */
+/** What the user can fix in the settings. The first two are of `SignInRequired` and `ProviderUnavailable`. */
 const PROVIDER_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
 function isVisiblePart(part: ChatPart) {

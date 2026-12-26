@@ -1,13 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { rmSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import { z } from "zod";
 
-import { AiError, toAiError } from "../errors.ts";
-import { Session, type Turn } from "../session.ts";
+import {
+  type AiError,
+  ProviderFailed,
+  ProviderUnavailable,
+  SessionLost,
+  SignInRequired,
+} from "../errors.ts";
+import { runUntil } from "../run-until.ts";
+import { createSession, type Turn } from "../session.ts";
+import { reportUnavailable } from "../status.ts";
 import type { ToolGate } from "../tool-gate.ts";
 import { toJsonSchema } from "../tool-schema.ts";
 import type { AgentTool, AiProvider, SessionOptions, UserMessage } from "../types.ts";
@@ -23,18 +35,60 @@ export type GrokOptions = {
   signInDirectory: string;
 };
 
-const loadSdk = () => import("./sdk.ts");
 type GrokSdk = typeof Sdk;
 
-let sdkDirectory: Promise<string> | undefined;
+const loadSdk = Effect.tryPromise({
+  try: () => import("./sdk.ts"),
+  catch: (cause) =>
+    new ProviderUnavailable(
+      "Grok's agent software does not start on the server. Install Clanki again.",
+      { cause },
+    ),
+});
+
+/**
+ * How long the SDK gets to end what it is doing after its signal aborted, and again to clean up. With
+ * the limit of the store, a turn stops within 4 seconds, which the server also waits for at its end.
+ */
+const SDK_LIMIT = "1 second";
+
+const waitInTime = (work: () => Promise<unknown>) =>
+  Effect.promise(() => work().catch(() => {})).pipe(Effect.timeoutOption(SDK_LIMIT));
+
+const waitForSdk = <T>(sdk: GrokSdk, running: Promise<T>) =>
+  Effect.promise(() => running).pipe(
+    Effect.catchDefect((error) =>
+      error instanceof sdk.AuthenticationError
+        ? Effect.fail(new SignInRequired("Grok refused the sign-in.", { cause: error }))
+        : Effect.die(error),
+    ),
+  );
+
+/** Calls the SDK. Interruption aborts the signal, and waits until the SDK has let go. */
+const callSdk = <T>(sdk: GrokSdk, call: (signal: AbortSignal) => Promise<T>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      const controller = new AbortController();
+      return { controller, running: call(controller.signal) };
+    }),
+    ({ running }) => waitForSdk(sdk, running),
+    ({ controller, running }) =>
+      Effect.suspend(() => {
+        controller.abort();
+        return waitInTime(() => running);
+      }),
+  );
+
+let sdkDirectory: string | undefined;
 
 /** Keeps the SDK away from the user's own Grok Build configuration, and its transcripts here. */
-function prepareSdkDirectory(sdk: GrokSdk): Promise<string> {
-  sdkDirectory ??= mkdtemp(join(tmpdir(), "clanki-grok-")).then((directory) => {
+function prepareSdkDirectory(sdk: GrokSdk): string {
+  if (sdkDirectory === undefined) {
+    const directory = mkdtempSync(join(tmpdir(), "clanki-grok-"));
     sdk.setSdkDirectory(directory);
     process.once("exit", () => rmSync(directory, { recursive: true, force: true }));
-    return directory;
-  });
+    sdkDirectory = directory;
+  }
   return sdkDirectory;
 }
 
@@ -56,36 +110,35 @@ const findDefaultModel = (models: SDKModel[]) => models.find(({ id }) => id.star
  *
  * @internal Exported for its tests.
  */
-export function selectModel(models: SDKModel[], requested?: string): ModelSelection {
+export function selectModel(
+  models: SDKModel[],
+  requested?: string,
+): Result.Result<ModelSelection, ProviderFailed> {
   const model = requested
     ? models.find(({ id, aliases }) => id === requested || aliases?.includes(requested))
     : findDefaultModel(models);
 
   if (!model) {
     const available = models.map(({ id }) => id).join(", ") || "none";
-    throw new AiError(
-      "failed",
-      `${requested ? `The model "${requested}"` : "A Grok model"} is not available in your Grok account. Available: ${available}.`,
+    return Result.fail(
+      new ProviderFailed(
+        `${requested ? `The model "${requested}"` : "A Grok model"} is not available in your Grok account. Available: ${available}.`,
+      ),
     );
   }
 
   const variant = model.variants?.find(({ isDefault }) => isDefault);
-  return {
+  return Result.succeed({
     id: model.id,
     ...(variant && variant.params.length > 0 ? { params: variant.params } : {}),
     ...(variant?.isMaxMode ? { maxMode: true } : {}),
-  };
+  });
 }
 
-function toGrokError(sdk: GrokSdk, error: unknown): AiError {
-  return error instanceof sdk.AuthenticationError
-    ? new AiError("sign-in-required", "Grok refused the sign-in.", { cause: error })
-    : toAiError(error);
-}
-
-async function findModel(apiKey: string, sdk: GrokSdk, requested?: string) {
-  return selectModel(await sdk.models.list({ apiKey }), requested);
-}
+const findModel = (apiKey: string, sdk: GrokSdk, requested?: string) =>
+  callSdk(sdk, () => sdk.models.list({ apiKey })).pipe(
+    Effect.flatMap((models) => Effect.fromResult(selectModel(models, requested))),
+  );
 
 const jsonObjectSchema = z.record(z.string(), z.json());
 
@@ -168,129 +221,123 @@ function withInstructions(systemPrompt: string, text: string): string {
 export function createGrokProvider(options: GrokOptions): AiProvider {
   const sessions = join(options.dataDirectory, "grok", "sessions");
 
-  const openCredentials = async () => {
-    const sdk = await loadSdk();
-    return new sdk.FileCredentialStore(join(options.signInDirectory, "auth.json"));
-  };
+  const openCredentials = (sdk: GrokSdk) =>
+    new sdk.FileCredentialStore(join(options.signInDirectory, "auth.json"));
 
-  const getApiKey = async () => {
-    const credentials = await (await openCredentials()).load();
+  const getApiKey = Effect.fnUntraced(function* (sdk: GrokSdk) {
+    const credentials = yield* Effect.promise(async () => openCredentials(sdk).load());
     if (!credentials) {
-      throw new AiError("sign-in-required", "Grok is not signed in on the server.");
+      return yield* Effect.fail(new SignInRequired("Grok is not signed in on the server."));
     }
-    if (
-      credentials.apiKeyExpiresAtMs !== undefined &&
-      credentials.apiKeyExpiresAtMs !== 0 &&
-      credentials.apiKeyExpiresAtMs <= Date.now()
-    ) {
-      throw new AiError("sign-in-required", "The Grok sign-in expired.");
+    const { apiKey, apiKeyExpiresAtMs: expiresAt = 0 } = credentials;
+    if (expiresAt !== 0 && expiresAt <= (yield* Clock.currentTimeMillis)) {
+      return yield* Effect.fail(new SignInRequired("The Grok sign-in expired."));
     }
-    return credentials.apiKey;
-  };
+    return apiKey;
+  });
 
-  /** Runs one message, and settles once the SDK has let go of everything. */
-  const run = async (input: {
+  /** Runs one message. When it is over, the SDK has let go of everything. */
+  const run = Effect.fn("runGrok")(function* (input: {
     sessionId: string;
     directory: string;
     message: UserMessage;
     systemPrompt: string;
-    model: (apiKey: string, sdk: GrokSdk) => Promise<ModelSelection>;
+    model: (apiKey: string, sdk: GrokSdk) => Effect.Effect<ModelSelection, AiError>;
     tools: Record<string, SDKCustomTool>;
-    turn: Omit<Turn, "message" | "gate">;
+    turn: Pick<Turn, "mustExist" | "block" | "onText" | "onReasoning">;
     maxSteps?: number | undefined;
     schema?: Record<string, unknown>;
-  }) => {
+  }) {
     const { sessionId, directory, turn, message } = input;
-    const apiKey = await getApiKey();
-    const sdk = await loadSdk();
-    const sdkFiles = await prepareSdkDirectory(sdk);
-    await mkdir(join(directory, "workspace"), { recursive: true, mode: 0o700 });
+    const sdk = yield* loadSdk;
+    const apiKey = yield* getApiKey(sdk);
+    const sdkFiles = prepareSdkDirectory(sdk);
+    yield* Effect.promise(() =>
+      mkdir(join(directory, "workspace"), { recursive: true, mode: 0o700 }),
+    );
 
-    const turnStore = new TurnStore(openStore(sdk, directory));
-    try {
-      const guard = new ToolGuard(new Set(Object.keys(input.tools)), turn.block);
-      const agentOptions = createAgentOptions(sdk, {
-        apiKey,
-        model: await input.model(apiKey, sdk),
-        directory,
-        tools: input.tools,
-        store: guard.watchStore(turnStore.store),
-      });
-      const saved = await turnStore.store.agents.get({ agentId: sessionId });
-      if (!saved && turn.mustExist) {
-        throw new AiError("session-lost", "This Grok conversation is no longer on the server.");
-      }
-      turn.signal.throwIfAborted();
-      const agent = saved
-        ? await sdk.Agent.resume(sessionId, agentOptions)
-        : await sdk.Agent.create({ ...agentOptions, agentId: sessionId });
-
-      try {
-        const started = await agent.send(
-          {
-            text: saved?.latestCheckpoint
-              ? message.text
-              : withInstructions(input.systemPrompt, message.text),
-            images: [...(message.images ?? [])],
-          },
-          {
-            signal: turn.signal,
-            ...(input.schema ? { outputSchema: toJsonObject(input.schema) } : {}),
-            ...(input.maxSteps === undefined ? {} : { limits: { maxSteps: input.maxSteps } }),
-            onDelta: ({ update }) => {
-              guard.checkUpdate(update);
-              if (turn.signal.aborted) {
-                return;
-              }
-              if (update.type === "text-delta") {
-                turn.onText(update.text);
-              } else if (update.type === "thinking-delta") {
-                turn.onReasoning(update.text);
-              }
-            },
-          },
-        );
-        const result = await started.wait();
-        guard.checkAllReported();
-        turn.signal.throwIfAborted();
-        if (result.status !== "finished") {
-          throw new AiError("failed", "Grok could not finish this answer.", {
-            cause: new Error(result.error?.message ?? result.status),
-          });
-        }
-        return result;
-      } finally {
-        await agent[Symbol.asyncDispose]();
-      }
-    } catch (error) {
-      throw toGrokError(sdk, error);
-    } finally {
-      await turnStore.close();
-      await deleteTranscripts(sdkFiles, sessionId);
+    // These are undone in the opposite order: first the agent, last the transcripts.
+    yield* Effect.addFinalizer(() => Effect.promise(() => deleteTranscripts(sdkFiles, sessionId)));
+    const turnStore = yield* Effect.acquireRelease(
+      Effect.sync(() => new TurnStore(openStore(sdk, directory))),
+      ({ close }) => close,
+    );
+    const guard = new ToolGuard(new Set(Object.keys(input.tools)), turn.block);
+    const agentOptions = createAgentOptions(sdk, {
+      apiKey,
+      model: yield* input.model(apiKey, sdk),
+      directory,
+      tools: input.tools,
+      store: guard.watchStore(turnStore.store),
+    });
+    const saved = yield* Effect.promise(() => turnStore.store.agents.get({ agentId: sessionId }));
+    if (!saved && turn.mustExist) {
+      return yield* Effect.fail(
+        new SessionLost("This Grok conversation is no longer on the server."),
+      );
     }
-  };
+    // Closes the promise of an agent, because the SDK can still be busy making it.
+    const { opening } = yield* Effect.acquireRelease(
+      Effect.sync(() => ({
+        opening: saved
+          ? sdk.Agent.resume(sessionId, agentOptions)
+          : sdk.Agent.create({ ...agentOptions, agentId: sessionId }),
+      })),
+      (opened) => waitInTime(async () => (await opened.opening)[Symbol.asyncDispose]()),
+    );
+    const agent = yield* waitForSdk(sdk, opening);
+
+    const result = yield* callSdk(sdk, async (signal) => {
+      const started = await agent.send(
+        {
+          text: saved?.latestCheckpoint
+            ? message.text
+            : withInstructions(input.systemPrompt, message.text),
+          images: [...(message.images ?? [])],
+        },
+        {
+          signal,
+          ...(input.schema ? { outputSchema: toJsonObject(input.schema) } : {}),
+          ...(input.maxSteps === undefined ? {} : { limits: { maxSteps: input.maxSteps } }),
+          onDelta: ({ update }) => {
+            if (!guard.checkUpdate(update) || signal.aborted) {
+              return;
+            }
+            if (update.type === "text-delta") {
+              turn.onText(update.text);
+            } else if (update.type === "thinking-delta") {
+              turn.onReasoning(update.text);
+            }
+          },
+        },
+      );
+      return started.wait();
+    });
+    guard.checkAllReported();
+    if (result.status !== "finished") {
+      return yield* Effect.fail(
+        new ProviderFailed("Grok could not finish this answer.", {
+          cause: new Error(result.error?.message ?? result.status),
+        }),
+      );
+    }
+    return result;
+  }, Effect.scoped);
 
   return {
     displayName: "Grok",
     sharesSignIn: false,
     needsSignInCode: false,
 
-    async status() {
-      let sdk: GrokSdk;
-      try {
-        sdk = await loadSdk();
-      } catch {
-        return {
-          state: "unavailable",
-          message: "Grok's agent software does not start on the server. Install Clanki again.",
-        };
-      }
-      const status = await sdk.auth.status({ store: await openCredentials() });
+    status: Effect.gen(function* () {
+      const sdk = yield* loadSdk;
+      const status = yield* Effect.promise(() => sdk.auth.status({ store: openCredentials(sdk) }));
+      const now = yield* Clock.currentTimeMillis;
       if (status.status === "logged-out") {
-        return { state: "signed-out", message: "Grok is not signed in on the server." };
+        return { state: "signed-out", message: "Grok is not signed in on the server." } as const;
       }
-      if ((status.apiKeyExpiresAtMs ?? Infinity) <= Date.now()) {
-        return { state: "signed-out", message: "The Grok sign-in expired." };
+      if ((status.apiKeyExpiresAtMs ?? Infinity) <= now) {
+        return { state: "signed-out", message: "The Grok sign-in expired." } as const;
       }
       return {
         state: "ready",
@@ -298,113 +345,122 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
         ...(status.apiKeyExpiresAtMs !== undefined && status.apiKeyExpiresAtMs !== 0
           ? { expiresAt: new Date(status.apiKeyExpiresAtMs) }
           : {}),
-      };
-    },
+      } as const;
+    }).pipe(Effect.catchTag("ProviderUnavailable", reportUnavailable)),
 
-    async signIn({ onUrl, signal }) {
-      const sdk = await loadSdk();
-      const failure = new AbortController();
+    signIn: Effect.fnUntraced(function* ({ onUrl }) {
+      const sdk = yield* loadSdk;
+      const failure = yield* Deferred.make<undefined, AiError>();
       // The SDK does not look at what this returns, so an error here would end the whole server.
       const passOn = async (url: string) => onUrl(url);
-      try {
-        await sdk.auth.login({
-          store: await openCredentials(),
+      const login = callSdk(sdk, (signal) =>
+        sdk.auth.login({
+          store: openCredentials(sdk),
           openBrowser: false,
           onLoginUrl: (url) => {
-            passOn(url).catch((error: unknown) => failure.abort(toAiError(error)));
+            passOn(url).catch((error: unknown) => {
+              Deferred.doneUnsafe(
+                failure,
+                Effect.fail(
+                  new ProviderFailed("The sign-in page could not be shown.", { cause: error }),
+                ),
+              );
+            });
           },
           apiKeyName: "Clanki",
-          signal: signal ? AbortSignal.any([signal, failure.signal]) : failure.signal,
-        });
-      } catch (error) {
-        failure.signal.throwIfAborted();
-        throw error;
-      }
-    },
+          signal,
+        }),
+      );
+      yield* runUntil(failure, Effect.as(login, undefined));
+    }),
 
-    async signOut() {
-      const sdk = await loadSdk();
-      await sdk.auth.logout({ store: await openCredentials() });
-    },
+    signOut: Effect.flatMap(loadSdk, (sdk) =>
+      Effect.promise(async () => {
+        await sdk.auth.logout({ store: openCredentials(sdk) });
+      }),
+    ),
 
-    async models() {
-      const sdk = await loadSdk();
-      const apiKey = await getApiKey();
-      const models = await sdk.models.list({ apiKey }).catch((error: unknown) => {
-        throw toGrokError(sdk, error);
-      });
+    models: Effect.gen(function* () {
+      const sdk = yield* loadSdk;
+      const apiKey = yield* getApiKey(sdk);
+      const models = yield* callSdk(sdk, () => sdk.models.list({ apiKey }));
       const defaultModel = findDefaultModel(models);
       return models.map((model) => ({
         id: model.id,
         name: model.displayName,
         isDefault: model === defaultModel,
       }));
-    },
+    }),
 
     openSession(session: SessionOptions) {
       const id = z.uuid().parse(session.id ?? randomUUID());
       const directory = join(sessions, id);
       let model: ModelSelection | undefined;
 
-      return new Session({
+      return createSession({
         id,
         vendor: "Grok",
         options: session,
-        exists: async () => {
-          const store = openStore(await loadSdk(), directory);
-          return Boolean(await store.agents.get({ agentId: id }));
-        },
-        runTurn: async (turn) => {
-          await run({
+        exists: Effect.flatMap(loadSdk, (sdk) =>
+          Effect.promise(async () =>
+            Boolean(await openStore(sdk, directory).agents.get({ agentId: id })),
+          ),
+        ),
+        runTurn: (turn) =>
+          run({
             sessionId: id,
             directory,
             message: turn.message,
             systemPrompt: session.systemPrompt,
-            model: async (apiKey, sdk) => (model ??= await findModel(apiKey, sdk, session.model)),
+            model: Effect.fnUntraced(function* (apiKey, sdk) {
+              model ??= yield* findModel(apiKey, sdk, session.model);
+              return model;
+            }),
             tools: createCustomTools(session.tools, turn.gate),
             maxSteps: session.maxSteps,
             turn,
-          });
-        },
+          }).pipe(Effect.asVoid),
       });
     },
 
-    async deleteSession(id) {
-      const directory = join(sessions, z.uuid().parse(id));
-      await rm(directory, { recursive: true, force: true, maxRetries: 3 });
-    },
+    deleteSession: (id) =>
+      Effect.promise(async () => {
+        const directory = join(sessions, z.uuid().parse(id));
+        await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+      }),
 
-    async generate({ systemPrompt, prompt, schema, model, signal }) {
+    generate: Effect.fnUntraced(function* ({ systemPrompt, prompt, schema, model }) {
       const sessionId = randomUUID();
       const directory = join(options.dataDirectory, "grok", "steps", sessionId);
-      const violation = new AbortController();
-      try {
-        const { structuredOutput } = await run({
-          sessionId,
-          directory,
-          message: { text: prompt },
-          systemPrompt,
-          model: (apiKey, sdk) => findModel(apiKey, sdk, model),
-          tools: {},
-          schema,
-          turn: {
-            mustExist: false,
-            signal: signal ? AbortSignal.any([signal, violation.signal]) : violation.signal,
-            block: (error) => violation.abort(error),
-            onText: () => {},
-            onReasoning: () => {},
+      const blocked = yield* Deferred.make<never, AiError>();
+      const work = run({
+        sessionId,
+        directory,
+        message: { text: prompt },
+        systemPrompt,
+        model: (apiKey, sdk) => findModel(apiKey, sdk, model),
+        tools: {},
+        schema,
+        turn: {
+          mustExist: false,
+          block: (error) => {
+            Deferred.doneUnsafe(blocked, Effect.fail(error));
           },
-        });
-        if (structuredOutput === undefined) {
-          throw new AiError("failed", "Grok did not answer in the requested shape.");
-        }
-        return structuredOutput;
-      } catch (error) {
-        violation.signal.throwIfAborted();
-        throw error;
-      } finally {
-        await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+          onText: () => {},
+          onReasoning: () => {},
+        },
+      });
+      const { structuredOutput } = yield* runUntil(blocked, work).pipe(
+        Effect.ensuring(
+          Effect.promise(() => rm(directory, { recursive: true, force: true, maxRetries: 3 })),
+        ),
+      );
+      if (structuredOutput === undefined) {
+        return yield* Effect.fail(
+          new ProviderFailed("Grok did not answer in the requested shape."),
+        );
       }
-    },
+      return structuredOutput;
+    }),
   };
 }

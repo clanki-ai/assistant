@@ -4,11 +4,10 @@ import { getProviderHome } from "@clanki/home";
 
 import { createClaudeProvider } from "./claude/index.ts";
 import { createGrokProvider } from "./grok/index.ts";
-import { toAiError } from "./errors.ts";
 import { checkStatus } from "./status.ts";
 import type { AiProvider } from "./types.ts";
 
-export { AiError, type AiErrorCode } from "./errors.ts";
+export type { AiError } from "./errors.ts";
 export {
   MemoryToolCallStore,
   type ToolCallKey,
@@ -35,7 +34,7 @@ type ProviderOptions = {
   dataDirectory: string;
   /** Holds sign-ins, for every installation of this user. See `getClankiHome()` in `@clanki/home`. */
   clankiHome: string;
-  /** Receives errors that `status()` does not pass on. Other calls keep them in `cause`. */
+  /** Receives errors that `status` does not pass on. */
   onError?: (error: unknown) => void;
 };
 
@@ -61,13 +60,6 @@ export function createProvider(name: ProviderName, options: ProviderOptions): Ai
   const { displayName } = provider;
   return {
     ...provider,
-    generate: (request) =>
-      provider.generate(request).catch((error: unknown) => {
-        // A caller that stopped it knows why.
-        request.signal?.throwIfAborted();
-        throw toAiError(error);
-      }),
-    status: () =>
-      checkStatus({ displayName, check: () => provider.status(), onError: options.onError }),
+    status: checkStatus({ displayName, check: provider.status, onError: options.onError }),
   };
 }
