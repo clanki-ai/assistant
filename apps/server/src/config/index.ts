@@ -1,16 +1,15 @@
+import { isIP } from "node:net";
 import { join, resolve } from "node:path";
 
+import { withDefault } from "@clanki/contracts/schema";
 import { getClankiHome, LOCAL_SECRET_FILE } from "@clanki/home";
-import { z } from "zod";
+import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
+import * as SchemaIssue from "effect/SchemaIssue";
 
 import { loadOrCreateSecret, loadSecret, replaceSecret } from "./secret.ts";
-
-/** Unset and blank variables mean the same thing, so `FOO=` in `.env` is harmless. */
-const optionalText = z
-  .string()
-  .trim()
-  .transform((value) => (value === "" ? undefined : value))
-  .optional();
 
 /** Whether a host name, as `URL` writes it, is `localhost` or ends with it. */
 function isLocalhost(hostname: string): boolean {
@@ -22,23 +21,36 @@ function isLocalhost(hostname: string): boolean {
  * and would then get the links and cookies meant for this server. With HTTPS, such as that of
  * portless, the other program has no certificate for the name.
  */
-const httpUrl = z.url({ protocol: /^https?$/ }).refine(
-  (url) => {
-    const parsed = URL.parse(url);
-    return parsed?.protocol !== "http:" || !isLocalhost(parsed.hostname);
-  },
-  { error: "Write 127.0.0.1 instead of localhost, which can lead to another program" },
+const httpUrl = Schema.String.check(
+  Schema.makeFilter((url) => {
+    const parsed = /^https?:\/\//i.test(url) ? URL.parse(url) : null;
+    if (!parsed) {
+      return "Not a web address";
+    }
+    return (
+      parsed.protocol !== "http:" ||
+      !isLocalhost(parsed.hostname) ||
+      "Write 127.0.0.1 instead of localhost, which can lead to another program"
+    );
+  }),
 );
 
 /** The address in the one spelling that `URL` gives it, so that `0` is `0.0.0.0` and `::0` is `::`. */
-const listenHost = z.string().transform((value, context) => {
-  const url = URL.parse(`http://${value.includes(":") ? `[${value}]` : value}`);
-  if (!url || url.host === "" || url.href !== `http://${url.host}/`) {
-    context.addIssue({ code: "custom", message: "Not an address to listen on" });
-    return z.NEVER;
-  }
-  return isLocalhost(url.hostname) ? "127.0.0.1" : url.hostname.replaceAll(/[[\]]/g, "");
-});
+const listenHost = Schema.String.pipe(
+  Schema.decodeTo(Schema.String, {
+    decode: SchemaGetter.transformEffect((value, options) => {
+      const url = URL.parse(`http://${value.includes(":") ? `[${value}]` : value}`);
+      if (!url || url.host === "" || url.href !== `http://${url.host}/`) {
+        const message = "Not an address to listen on";
+        return Effect.fail(new SchemaIssue.InvalidValue({ message }, value, options));
+      }
+      return Effect.succeed(
+        isLocalhost(url.hostname) ? "127.0.0.1" : url.hostname.replaceAll(/[[\]]/g, ""),
+      );
+    }),
+    encode: SchemaGetter.forbiddenEncoding,
+  }),
+);
 
 export function isEveryAddress(host: string): boolean {
   return ["0.0.0.0", "::", "::ffff:0:0"].includes(host);
@@ -49,24 +61,45 @@ function getLocalOrigin(host: string, port: number): string {
   return new URL(`http://${isEveryAddress(host) ? "127.0.0.1" : name}:${port}`).origin;
 }
 
-function splitList(value: string | undefined): string[] {
-  return (value ?? "").split(",").flatMap((entry) => entry.trim() || []);
-}
+const splitList = (value: string) => value.split(",").flatMap((entry) => entry.trim() || []);
 
-const envSchema = z.object({
-  HOST: optionalText.transform((value) => value ?? "127.0.0.1").pipe(listenHost),
-  PORT: optionalText
-    .transform((value) => (value === undefined ? 3000 : Number(value)))
-    .pipe(z.number().int().min(1).max(65_535)),
+const urlList = Schema.String.pipe(
+  Schema.decodeTo(Schema.Array(httpUrl), {
+    decode: SchemaGetter.transform(splitList),
+    encode: SchemaGetter.forbiddenEncoding,
+  }),
+);
+
+const ipAddress = Schema.String.check(
+  Schema.makeFilter((address) => isIP(address) !== 0 || "Not an IP address"),
+);
+const proxies = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.Union([Schema.Literal("loopback"), Schema.mutable(Schema.Array(ipAddress))]),
+    {
+      decode: SchemaGetter.transform((value) => (value === "loopback" ? value : splitList(value))),
+      encode: SchemaGetter.forbiddenEncoding,
+    },
+  ),
+);
+
+const optionalText = Schema.optionalKey(Schema.String);
+const envSchema = Schema.Struct({
+  HOST: withDefault(listenHost, "127.0.0.1"),
+  PORT: withDefault(
+    Schema.FiniteFromString.check(
+      Schema.isInt(),
+      Schema.isBetween({ minimum: 1, maximum: 65_535 }),
+    ),
+    "3000",
+  ),
   DATA_DIR: optionalText,
   LOG_FILE: optionalText,
-  TRUSTED_ORIGINS: optionalText.transform(splitList).pipe(z.array(httpUrl)),
-  TRUST_PROXY: optionalText
-    .transform((value) => (value === "loopback" ? value : splitList(value)))
-    .pipe(z.union([z.literal("loopback"), z.array(z.union([z.ipv4(), z.ipv6()]))])),
-  PUBLIC_URL: optionalText.pipe(httpUrl.optional()),
+  TRUSTED_ORIGINS: withDefault(urlList, ""),
+  TRUST_PROXY: withDefault(proxies, ""),
+  PUBLIC_URL: Schema.optionalKey(httpUrl),
   // Set by portless, which serves the development server under this address.
-  PORTLESS_URL: optionalText.pipe(httpUrl.optional()),
+  PORTLESS_URL: Schema.optionalKey(httpUrl),
   /** `1` from the desktop app, which then answers messages of this process. */
   DESKTOP_APP: optionalText,
   SENTRY_DSN: optionalText,
@@ -102,15 +135,23 @@ export type AppConfig = {
 
 /** @internal Exported for its tests. */
 export function parseConfig(env: Record<string, string | undefined>): AppConfig {
-  const parsed = envSchema.safeParse(env);
-  if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+  // Unset and blank variables mean the same thing, so `FOO=` in `.env` is harmless.
+  const given = Object.entries(env).flatMap(([name, value]) => {
+    const text = value?.trim();
+    return text ? [[name, text]] : [];
+  });
+  const parsed = Schema.decodeUnknownResult(envSchema)(Object.fromEntries(given), {
+    errors: "all",
+  });
+  if (Result.isFailure(parsed)) {
+    const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(parsed.failure.issue);
+    const details = issues
+      .map(({ path = [], message }) => `${path.map(String).join(".")}: ${message}`)
       .join("; ");
     throw new Error(`Invalid configuration. ${details}`);
   }
 
-  const values = parsed.data;
+  const values = parsed.success;
   const clankiHome = getClankiHome(env);
   const dataDir = values.DATA_DIR ? resolve(values.DATA_DIR) : join(clankiHome, "data");
   const localOrigin = getLocalOrigin(values.HOST, values.PORT);

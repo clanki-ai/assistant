@@ -23,5 +23,5 @@ export function query<T>(run: (db: Database) => PromiseLike<T>): Effect.Effect<T
   return Db.use((db) => db.query(run));
 }
 
-/** Runs an effect that needs only the database. The server gives it to code in packages that uses promises. */
+/** Runs an effect that needs only the database. */
 export type RunWithDb = <A, E>(effect: Effect.Effect<A, E, Db>) => Promise<A>;

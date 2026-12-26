@@ -2,7 +2,6 @@ import type { ToolCallStore } from "@clanki/providers";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { z } from "zod";
 
 import type { Database } from "@clanki/db";
 import {
@@ -63,6 +62,7 @@ export const chatToolCallStore = Effect.gen(function* () {
 type ChatRow = typeof chats.$inferSelect;
 
 const parseStoredPart = Schema.decodeUnknownSync(storedPartSchema);
+const parseInserted = Schema.decodeUnknownSync(Schema.Tuple([Schema.Struct({ id: Schema.Int })]));
 const parseStoredParts = Schema.decodeUnknownSync(Schema.Array(storedPartSchema));
 
 class ChatNotFound extends AppError {
@@ -180,7 +180,7 @@ export const saveUserMessage = Effect.fnUntraced(function* (
         .returning({ id: messages.id }),
     ]),
   );
-  return z.tuple([z.object({ id: z.number() })]).parse(results.at(-1))[0].id;
+  return parseInserted(results.at(-1))[0].id;
 });
 
 export const saveAnswerParts = ({ id, parts }: ChatMessage) =>

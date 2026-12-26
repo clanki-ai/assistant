@@ -1,6 +1,5 @@
 import { type AgentTool, ToolFailed } from "@clanki/providers";
 import * as Effect from "effect/Effect";
-import { z } from "zod";
 
 import {
   createAutomation,
@@ -27,18 +26,20 @@ import {
   updateEntitySchema,
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
+import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
 import { Db } from "@clanki/db/service";
 import { RowSource } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
 
-const noInputSchema = z.object({});
+/** An object, because vendors take nothing else. What is in it does not matter. */
+const noInputSchema = toToolInput(jsonRecordSchema);
 
 function defineTool<Input>(definition: {
   name: string;
   description: string;
-  inputSchema: Pick<z.ZodType<Input>, "~standard">;
+  inputSchema: ReturnType<typeof toToolInput<Input>>;
   needsApproval?: true;
   run: (input: Input) => Effect.Effect<unknown, AppError, Db>;
 }) {
