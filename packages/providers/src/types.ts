@@ -67,7 +67,7 @@ export type UserMessage = {
   images?: ReadonlyArray<{ data: string; mimeType: ImageType }>;
 };
 
-export type ImageType = "image/png" | "image/jpeg" | "image/gif" | "image/webp";
+type ImageType = "image/png" | "image/jpeg" | "image/gif" | "image/webp";
 
 export type SessionEvent =
   | { type: "text"; delta: string }
