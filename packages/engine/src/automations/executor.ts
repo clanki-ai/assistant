@@ -18,7 +18,7 @@ import { formatUpstreamError } from "./diagnostics.ts";
 import { StepFailed } from "./errors.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
-import { resolveRowId, resolveRowValues } from "./templates.ts";
+import { isMissingValue, resolveRowId, resolveRowValues } from "./templates.ts";
 
 /** Has a model answer in the shape of a JSON Schema. The answer is not checked yet. */
 export type GenerateStructured = (options: {
@@ -109,6 +109,13 @@ const runUpsertRow = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "upsert_row" }>,
   context: RunContext,
 ) {
+  const matches = Object.entries(step.matchOn);
+  // Without it, the step would change a row that has nothing to do with the trigger.
+  const missing = matches.find(([, value]) => isMissingValue(context, value));
+  if (missing || matches.length === 0) {
+    const what = missing ? `value for "${missing[0]}"` : "column";
+    return yield* Effect.fail(new NonRetryableJobError(`There is no ${what} to match on`));
+  }
   const matchOn = resolveRowValues(context, step.matchOn);
   const values = { ...matchOn, ...resolveRowValues(context, step.values) };
 
