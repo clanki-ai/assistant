@@ -40,7 +40,7 @@ export default function ChatScreen() {
     },
   );
 
-  const approvals = useApprovals(chatId, chat, load);
+  const approvals = useApprovals(chat, load);
 
   const isRunning = chat !== undefined && isChatRunning(chat);
   const bottomSpace = Math.max(insets.bottom, 12);
@@ -59,7 +59,7 @@ export default function ChatScreen() {
           data={chat.messages.toReversed()}
           keyExtractor={({ id }) => String(id)}
           renderItem={({ item }) => (
-            <ChatMessage chatId={chatId ?? ""} message={item} approvals={approvals} />
+            <ChatMessage chatId={chat.id} message={item} approvals={approvals} />
           )}
           // Keeps the place of a user who reads back. Measures from the message before the answer,
           // because the answer grows. At the end of the chat, the list stays there by itself.

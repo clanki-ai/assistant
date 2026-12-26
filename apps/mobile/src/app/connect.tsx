@@ -27,16 +27,6 @@ const APP = Platform.OS === "ios" && Platform.isPad ? "iPad" : "iPhone";
 const openLink = ({ origin, token }: PairingLink) =>
   openSession({ link: token, app: APP }, { type: "token", origin, token: null });
 
-function readLink(text: string): PairingLink | Error {
-  try {
-    return parsePairingLink(text);
-  } catch (error) {
-    return error instanceof Error
-      ? error
-      : new Error("This link cannot be read.", { cause: error });
-  }
-}
-
 export default function ConnectScreen() {
   const colors = useColors();
   const [notice, setNotice] = useState(getNotice);
@@ -49,7 +39,7 @@ export default function ConnectScreen() {
     Keyboard.dismiss();
     setNotice(null);
     pairing.reset();
-    const link = readLink(scannedOrPasted);
+    const link = parsePairingLink(scannedOrPasted);
     if (link instanceof Error) {
       setLinkError(link);
       return;

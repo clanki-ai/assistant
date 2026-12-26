@@ -40,13 +40,13 @@ export function OptionRow({
   label,
   detail,
   isChosen,
-  isDisabled = false,
+  isDisabled,
   onPress,
 }: {
   label: string;
   detail?: string | undefined;
   isChosen: boolean;
-  isDisabled?: boolean;
+  isDisabled: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();

@@ -18,17 +18,17 @@ function isEncrypted(url: URL): boolean {
   return false;
 }
 
-/** Reads a link that was scanned or pasted. Throws an error with a message for the user. */
-export function parsePairingLink(text: string): PairingLink {
+/** Reads a link that was scanned or pasted. Or else tells the user what is wrong with it. */
+export function parsePairingLink(text: string): PairingLink | Error {
   const url = URL.parse(text.trim());
   const token = TOKEN.exec(url?.hash ?? "")?.[1];
   if (!url || !token || url.pathname !== "/connect" || url.username || url.password) {
-    throw new Error(
+    return new Error(
       "This is not a link that connects a phone. Get one in the desktop app, under Settings, Account.",
     );
   }
   if (!isEncrypted(url)) {
-    throw new Error("This link is not secure. Clanki only connects to an address with https://.");
+    return new Error("This link is not secure. Clanki only connects to an address with https://.");
   }
   return { origin: url.origin, token };
 }

@@ -29,11 +29,7 @@ export type Approvals = {
  * The decisions for the calls of a chat, one at a time. When a card goes away, the next one moves to
  * its place, so nothing can be decided until the cards have stayed the same for a moment.
  */
-export function useApprovals(
-  chatId: string | null,
-  chat: Chat | undefined,
-  reload: () => void,
-): Approvals {
+export function useApprovals(chat: Chat | undefined, reload: () => void): Approvals {
   const waiting = (chat?.messages ?? [])
     .flatMap(({ parts }) => parts)
     .flatMap((part) => (part.type === "tool-call" && part.state === "waiting" ? part.id : []));
@@ -48,10 +44,10 @@ export function useApprovals(
 
   return {
     decide: (callId, approved) => {
-      if (chatId !== null) {
+      if (chat) {
         setDecided(callId);
         // After an error, because the call can have moved on already.
-        decision.run({ chatId, callId, approved }, { onError: reload });
+        decision.run({ chatId: chat.id, callId, approved }, { onError: reload });
       }
     },
     canDecide: isSettled && !isDeciding,
