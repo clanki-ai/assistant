@@ -14,6 +14,5 @@ export const getSessionFromRequest = Effect.fnUntraced(function* (request: Reque
   if (authorization !== null) {
     return yield* findSession(readBearerToken(authorization), "bearer");
   }
-  const token = readSessionCookie(request, yield* getTrustedOrigins);
-  return token ? yield* findSession(token, "cookie") : null;
+  return yield* findSession(readSessionCookie(request, yield* getTrustedOrigins), "cookie");
 });

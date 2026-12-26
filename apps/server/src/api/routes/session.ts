@@ -13,7 +13,6 @@ import { exchangeForSession } from "#/lib/auth/exchange.ts";
 import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { deleteSession } from "#/lib/auth/sessions.ts";
 
-/** Works without a session, because it opens one. See `auth-policy.ts`. */
 export const sessionRoute = defineRoute(sessionApi, {
   GET: ({ request }) =>
     runApiEffect(

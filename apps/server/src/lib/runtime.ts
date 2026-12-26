@@ -1,7 +1,7 @@
 import { getConfig, getLocalSecret } from "#/config/index.ts";
 import { closeDatabase, initDatabase } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
-import { migrationsFolder as sourceMigrations } from "@clanki/db/migrations";
+import { migrationsFolder } from "@clanki/db/migrations";
 import { ensurePrivateDirectory } from "@clanki/db/private-file";
 import { JobRunner } from "@clanki/engine/jobs";
 import { stopAiRequests } from "#/lib/ai/requests.ts";
@@ -28,7 +28,7 @@ const holder = globalThis as typeof globalThis & {
 };
 let started: Promise<void> | undefined;
 
-async function start(migrationsFolder: string): Promise<void> {
+async function start(): Promise<void> {
   const config = getConfig();
   initServerSentry(config.sentry);
 
@@ -62,8 +62,8 @@ async function start(migrationsFolder: string): Promise<void> {
 }
 
 /** Opens the database, applies migrations and starts background jobs. Later calls share the first. */
-export function startRuntime(migrationsFolder = sourceMigrations): Promise<void> {
-  started ??= start(migrationsFolder).catch((error: unknown) => {
+export function startRuntime(): Promise<void> {
+  started ??= start().catch((error: unknown) => {
     started = undefined;
     throw error;
   });

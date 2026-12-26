@@ -10,7 +10,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { Database } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
-import { migrationsFolder } from "@clanki/db/migrations";
 import { Db } from "@clanki/db/service";
 import { createOneTimeLink, redeemLink } from "#/lib/auth/links.ts";
 // `start()` loads it again for each test. Reading all of its files the first time takes seconds, and
@@ -21,14 +20,14 @@ let directory: string;
 let stop: (() => Promise<void>) | undefined;
 
 /** Starts the server's runtime as a new process would, and returns what tells the data apart. */
-async function start(folder: string) {
+async function start() {
   vi.resetModules();
   vi.stubEnv("CLANKI_HOME", join(directory, "home"));
-  vi.stubEnv("DATA_DIR", join(directory, folder));
+  vi.stubEnv("DATA_DIR", join(directory, "data"));
   const { startRuntime, stopRuntime } = await import("#/lib/runtime.ts");
   const { getDb } = await import("@clanki/db");
   stop = stopRuntime;
-  await startRuntime(migrationsFolder);
+  await startRuntime();
   return {
     addNote: async (text: string) => {
       await getDb().run(sql`CREATE TABLE IF NOT EXISTS note (text TEXT)`);
@@ -56,18 +55,18 @@ afterEach(async () => {
 });
 
 it("keeps the data at the next start", async () => {
-  const { addNote } = await start("data");
+  const { addNote } = await start();
   await addNote("first");
   await stop?.();
 
-  const { listNotes } = await start("data");
+  const { listNotes } = await start();
   expect(await listNotes()).toStrictEqual([{ text: "first" }]);
 });
 
 it("creates no database while another process uses the folder", async () => {
   const release = await lockDataDirectory(join(directory, "data"));
   try {
-    await expect(start("data")).rejects.toThrow("Another Clanki");
+    await expect(start()).rejects.toThrow("Another Clanki");
     expect(existsSync(join(directory, "data/clanki.db"))).toBe(false);
   } finally {
     release();
@@ -86,17 +85,17 @@ it("starts while `clanki link` checks whether a server is running", async () => 
   ]);
   await once(check.stdout, "data");
 
-  await expect(start("data")).resolves.toBeDefined();
+  await expect(start()).resolves.toBeDefined();
 });
 
 it("makes links worthless that were created before it started", async () => {
   const address = "http://127.0.0.1:3000";
-  await start("data");
+  await start();
   const { getDb } = await import("@clanki/db");
   const { href: link } = await run(createOneTimeLink(address), getDb());
   await stop?.();
 
-  await start("data");
+  await start();
   const { getDb: getDbAgain } = await import("@clanki/db");
   const redeem = async (url: string) => run(redeemLink(new URL(url).hash.slice(1)), getDbAgain());
   expect(await redeem(link)).toBe(false);
@@ -109,7 +108,7 @@ it.each([0o770, 0o702])(
     mkdirSync(join(directory, "data"));
     chmodSync(join(directory, "data"), mode);
 
-    await expect(start("data")).rejects.toThrow(/chmod go-w.*DATA_DIR/);
+    await expect(start()).rejects.toThrow(/chmod go-w.*DATA_DIR/);
     expect(existsSync(join(directory, "data/clanki.db"))).toBe(false);
   },
 );

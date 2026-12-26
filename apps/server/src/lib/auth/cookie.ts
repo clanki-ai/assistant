@@ -17,10 +17,11 @@ function getName(origin: URL): string {
     : `clanki_session_${origin.port || "80"}`;
 }
 
-export function readSessionCookie(request: Request, trustedOrigins: string[]): string | null {
+/** Empty when there is none, which is the token of no session. */
+export function readSessionCookie(request: Request, trustedOrigins: string[]): string {
   const start = `${getName(getPublicOrigin(request, trustedOrigins))}=`;
   const cookies = (request.headers.get("cookie") ?? "").split(";").map((cookie) => cookie.trim());
-  return cookies.find((cookie) => cookie.startsWith(start))?.slice(start.length) ?? null;
+  return cookies.find((cookie) => cookie.startsWith(start))?.slice(start.length) ?? "";
 }
 
 /** The `Set-Cookie` header that stores `token`, or removes the cookie when it is null. */

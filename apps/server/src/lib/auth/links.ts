@@ -39,13 +39,13 @@ export const createOneTimeLink = Effect.fnUntraced(function* (
 });
 
 export const deleteLink = (id: string) =>
-  Effect.asVoid(query((db) => db.delete(oneTimeLinks).where(eq(oneTimeLinks.id, id))));
+  query((db) => db.delete(oneTimeLinks).where(eq(oneTimeLinks.id, id)));
 
 /**
  * Makes all links worthless. While the server was down, another program could take its address and
  * receive one. The server calls this at its start, before it answers anything.
  */
-export const deleteUnusedLinks = Effect.asVoid(query((db) => db.delete(oneTimeLinks)));
+export const deleteUnusedLinks = query((db) => db.delete(oneTimeLinks));
 
 /** Whether the token is of a link that still works. It no longer does after this. */
 export const redeemLink = Effect.fnUntraced(function* (text: string) {
