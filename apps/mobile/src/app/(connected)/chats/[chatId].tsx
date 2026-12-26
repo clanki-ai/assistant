@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BodyText } from "#/components/body-text.tsx";
+import { Button } from "#/components/button.tsx";
 import { ChatMessage } from "#/components/chat-message.tsx";
 import { Composer } from "#/components/composer.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -25,11 +26,17 @@ export default function ChatScreen() {
   const router = useRouter();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const { chat, error, load, send, stop } = useChat(chatId);
-  const isRunning = chat !== null && findRunningMessage(chat) !== undefined;
   const list = useRef<FlatList<Message>>(null);
   const [isAtEnd, setIsAtEnd] = useState(true);
+  const [draft, setDraft] = useState("");
+  const { chat, error, load, send, isSending, sendError, stop } = useChat(chatId, (text, id) => {
+    // It can come a while after a failure, when the user went on writing.
+    setDraft((current) => (current.trim() === text ? "" : current));
+    list.current?.scrollToOffset({ offset: 0 });
+    router.setParams({ chatId: id });
+  });
 
+  const isRunning = chat !== null && findRunningMessage(chat) !== undefined;
   const bottomSpace = Math.max(insets.bottom, 12);
   return (
     <KeyboardAvoidingView
@@ -73,33 +80,51 @@ export default function ChatScreen() {
         <LoadError
           title="Could not load the chat"
           // Most often for the same reason as a message that was not sent, and there is little space.
-          error={send.error ? null : error}
+          error={sendError ? null : error}
           isRetrying={false}
           onRetry={load}
         />
-        <ErrorAlert
-          title="Could not send the message"
-          error={send.error}
-          action={hasErrorCode(send.error, AI_NOT_CONFIGURED) ? <SetupHint /> : null}
+        <SendError
+          error={sendError}
+          isNewChat={chatId === null}
+          onOpenChats={() => router.back()}
         />
         <ErrorAlert title="Could not stop the answer" error={stop.error} />
         <Composer
           isRunning={isRunning}
-          isSending={send.isPending}
+          isSending={isSending}
           isStopping={stop.isPending}
-          onSend={(text, onSent) => {
+          text={draft}
+          onChangeText={setDraft}
+          onSend={() => {
             stop.reset();
-            send.mutate(text, {
-              onSuccess: ({ id }) => {
-                onSent();
-                list.current?.scrollToOffset({ offset: 0 });
-                router.setParams({ chatId: id });
-              },
-            });
+            send(draft.trim());
           }}
           onStop={() => stop.mutate()}
         />
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+type SendErrorProps = { error: Error | null; isNewChat: boolean; onOpenChats: () => void };
+
+function SendError({ error, isNewChat, onOpenChats }: SendErrorProps) {
+  // Another chat looks for the message by itself. Without an ID, only the user can.
+  if (isNewChat && (hasErrorCode(error, "unreachable") || hasErrorCode(error, "unreadable"))) {
+    return (
+      <ErrorAlert
+        title="Your message may have arrived"
+        error="The server did not confirm it. Look in your chats before you send it again."
+        action={<Button label="Open chats" onPress={onOpenChats} />}
+      />
+    );
+  }
+  return (
+    <ErrorAlert
+      title="Could not send the message"
+      error={error}
+      action={hasErrorCode(error, AI_NOT_CONFIGURED) ? <SetupHint /> : null}
+    />
   );
 }

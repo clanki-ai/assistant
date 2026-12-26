@@ -25,6 +25,22 @@ function applyEvent(chat: Chat, event: ChatStreamEvent): Chat {
   };
 }
 
+type SentMessage = {
+  text: string;
+  /** The last message that the chat had before. */
+  after: number;
+};
+
+/** The server can have a message although its answer got lost. */
+function hasArrived(chat: Chat, { text, after }: SentMessage): boolean {
+  return chat.messages.some(
+    ({ id, role, parts }) =>
+      id > after &&
+      role === "user" &&
+      parts.some((part) => part.type === "text" && part.text === text),
+  );
+}
+
 /** Gives the chat as it is now and, while an answer is being written, after each change. */
 async function followToEnd(
   session: Session,
@@ -46,8 +62,11 @@ async function followToEnd(
   }
 }
 
-/** One chat, which follows the answer while one is being written. Null for a new chat. */
-export function useChat(chatId: string | null) {
+/**
+ * One chat, which follows the answer while one is being written. Null for a new chat. Calls
+ * `onSent` once the server has a message.
+ */
+export function useChat(chatId: string | null, onSent: (text: string, chatId: string) => void) {
   const session = useConnection();
   const isOnScreen = useIsOnScreen();
   const endSession = useSessionEnd();
@@ -57,6 +76,23 @@ export function useChat(chatId: string | null) {
   const [error, setError] = useState<Error | null>(null);
   const loop = useRef<Loop | null>(null);
   const load = () => loop.current?.restart();
+
+  const send = useMutation({
+    mutationFn: ({ text }: SentMessage) => sendMessage(session, chatId, text),
+    onSuccess: (next, { text }) => {
+      setChat(next);
+      onSent(text, next.id);
+    },
+    onError: (failure) => endSession(failure),
+    // Also after an error, to see whether the message arrived.
+    onSettled: load,
+  });
+  const onLoaded = useEffectEvent((next: Chat) => {
+    if (send.isError && hasArrived(next, send.variables)) {
+      send.reset();
+      onSent(send.variables.text, next.id);
+    }
+  });
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- loads from the server, and follows the answer
   useEffect(() => {
@@ -69,6 +105,7 @@ export function useChat(chatId: string | null) {
         if (!signal.aborted) {
           setChat(next);
           setError(null);
+          onLoaded(next);
         }
       };
       try {
@@ -89,13 +126,6 @@ export function useChat(chatId: string | null) {
     };
   }, [chatId, isOnScreen, session]);
 
-  const send = useMutation({
-    mutationFn: (text: string) => sendMessage(session, chatId, text),
-    onSuccess: setChat,
-    onError: (failure) => endSession(failure),
-    // Also after an error: the message can have arrived although the answer of the server did not.
-    onSettled: load,
-  });
   const stop = useMutation({
     mutationFn: async () => {
       if (chatId !== null) {
@@ -105,5 +135,13 @@ export function useChat(chatId: string | null) {
     onError: (failure) => endSession(failure),
   });
 
-  return { chat, error, load, send, stop };
+  return {
+    chat,
+    error,
+    load,
+    send: (text: string) => send.mutate({ text, after: chat?.messages.at(-1)?.id ?? 0 }),
+    isSending: send.isPending,
+    sendError: send.error,
+    stop,
+  };
 }

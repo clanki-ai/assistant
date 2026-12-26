@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
@@ -7,14 +6,22 @@ type ComposerProps = {
   isRunning: boolean;
   isSending: boolean;
   isStopping: boolean;
-  /** Calls `onSent` once the server has the message. Until then it stays here. */
-  onSend: (text: string, onSent: () => void) => void;
+  text: string;
+  onChangeText: (text: string) => void;
+  onSend: () => void;
   onStop: () => void;
 };
 
-export function Composer({ isRunning, isSending, isStopping, onSend, onStop }: ComposerProps) {
+export function Composer({
+  isRunning,
+  isSending,
+  isStopping,
+  text,
+  onChangeText,
+  onSend,
+  onStop,
+}: ComposerProps) {
   const colors = useColors();
-  const [text, setText] = useState("");
   return (
     <View
       style={{
@@ -33,7 +40,7 @@ export function Composer({ isRunning, isSending, isStopping, onSend, onStop }: C
         multiline
         editable={!isSending}
         value={text}
-        onChangeText={setText}
+        onChangeText={onChangeText}
         style={{
           flex: 1,
           minHeight: 40,
@@ -52,7 +59,7 @@ export function Composer({ isRunning, isSending, isStopping, onSend, onStop }: C
           label="Send message"
           symbol="↑"
           isDisabled={isSending || text.trim() === ""}
-          onPress={() => onSend(text.trim(), () => setText(""))}
+          onPress={onSend}
         />
       )}
     </View>
