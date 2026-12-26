@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { apiRequest } from "./client.ts";
+import { apiEvents, apiRequest } from "./client.ts";
+import { defineApi, endpoint, noContent } from "@clanki/contracts/api/contract";
 
 const request = vi.fn<typeof fetch>();
 vi.stubGlobal("fetch", request);
 
 const server = { origin: "https://mac.example.ts.net", token: "a.b" };
-const load = () => apiRequest(server, "/api/films", z.array(z.string()));
+const filmsApi = defineApi("/api/films", {
+  GET: endpoint({ data: z.array(z.string()) }),
+  DELETE: endpoint({ data: noContent }),
+});
+const load = () => apiRequest(server, filmsApi, "GET");
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,7 +27,7 @@ it("gives the data of an answer, also when there is nothing to tell", async () =
   await expect(load()).resolves.toStrictEqual(["Alien"]);
 
   request.mockResolvedValueOnce(new Response(null, { status: 204 }));
-  await expect(apiRequest(server, "/api/session", z.unknown())).resolves.toBeNull();
+  await expect(apiRequest(server, filmsApi, "DELETE")).resolves.toBeUndefined();
 });
 
 it.each([
@@ -45,4 +50,56 @@ it("stops waiting for a server that does not answer", async () => {
     expect(load()).rejects.toMatchObject({ code: "unreachable" }),
     vi.advanceTimersByTimeAsync(10_000),
   ]);
+});
+
+/** A stream of the server that gives these chunks and then ends, or stays open. */
+function respondWithChunks(chunks: Uint8Array[], { isOpen = false } = {}) {
+  request.mockImplementationOnce((_url, init) => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) {
+          controller.enqueue(chunk);
+        }
+        if (!isOpen) {
+          controller.close();
+        }
+        init?.signal?.addEventListener("abort", () => {
+          if (isOpen) {
+            controller.error(new Error("aborted"));
+          }
+        });
+      },
+    });
+    return Promise.resolve(new Response(body));
+  });
+}
+
+async function follow() {
+  const events: string[] = [];
+  const { signal } = new AbortController();
+  for await (const event of apiEvents(server, "/api/films/events", z.string(), signal)) {
+    events.push(event);
+  }
+  return events;
+}
+
+it("reads events however the network cuts them", async () => {
+  const bytes = new TextEncoder().encode(':\n\ndata: "Amélie"\n\ndata: "Alien"\n\n');
+  respondWithChunks(Array.from(bytes, (byte) => Uint8Array.of(byte)));
+  await expect(follow()).resolves.toStrictEqual(["Amélie", "Alien"]);
+});
+
+it("ends a stream that went silent", async () => {
+  respondWithChunks([new TextEncoder().encode('data: "Alien"\n\n')], { isOpen: true });
+  await Promise.all([
+    expect(follow()).rejects.toMatchObject({ code: "unreachable" }),
+    vi.advanceTimersByTimeAsync(45_000),
+  ]);
+});
+
+it("says why the server refuses a stream", async () => {
+  request.mockResolvedValueOnce(
+    Response.json({ error: { code: "unauthorized", message: "Sign in" } }, { status: 401 }),
+  );
+  await expect(follow()).rejects.toMatchObject({ code: "unauthorized" });
 });

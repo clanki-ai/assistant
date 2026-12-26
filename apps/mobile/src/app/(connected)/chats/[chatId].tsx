@@ -1,0 +1,105 @@
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useRef, useState } from "react";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { BodyText } from "#/components/body-text.tsx";
+import { ChatMessage } from "#/components/chat-message.tsx";
+import { Composer } from "#/components/composer.tsx";
+import { ErrorAlert } from "#/components/error-alert.tsx";
+import { LoadError } from "#/components/load-error.tsx";
+import { SetupHint } from "#/components/setup-hint.tsx";
+import { hasErrorCode } from "#/lib/api/client.ts";
+import { useChat } from "#/lib/use-chat.ts";
+import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
+import { findRunningMessage } from "@clanki/contracts/chats/turn-events";
+import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
+
+const END_THRESHOLD = 40;
+
+/** One chat. `new` is the start of one, which gets its ID with the first message. */
+export default function ChatScreen() {
+  const params = useLocalSearchParams<{ chatId: string }>();
+  const chatId = params.chatId === "new" ? null : params.chatId;
+  const router = useRouter();
+  const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
+  const { chat, error, load, send, stop } = useChat(chatId);
+  const isRunning = chat !== null && findRunningMessage(chat) !== undefined;
+  const list = useRef<FlatList<Message>>(null);
+  const [isAtEnd, setIsAtEnd] = useState(true);
+
+  const bottomSpace = Math.max(insets.bottom, 12);
+  return (
+    <KeyboardAvoidingView
+      behavior="padding"
+      // This starts below the header. Above the keyboard, there is no home indicator to stay clear of.
+      keyboardVerticalOffset={headerHeight - bottomSpace + 12}
+      style={{ flex: 1 }}
+    >
+      <Stack.Screen options={{ title: chatId === null ? "New chat" : (chat?.title ?? "") }} />
+      {chat ? (
+        <FlatList
+          ref={list}
+          inverted
+          data={chat.messages.toReversed()}
+          keyExtractor={({ id }) => String(id)}
+          renderItem={({ item }) => <ChatMessage chatId={chatId ?? ""} message={item} />}
+          // Keeps the place of a user who reads back. Measures from the message before the answer,
+          // because the answer grows. At the end of the chat, the list stays there by itself.
+          maintainVisibleContentPosition={isAtEnd ? undefined : { minIndexForVisible: 1 }}
+          onScroll={({ nativeEvent }) => setIsAtEnd(nativeEvent.contentOffset.y < END_THRESHOLD)}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          contentInsetAdjustmentBehavior="never"
+          // The list is upside down, so the end of the content is the start of the chat.
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "flex-end",
+            gap: 20,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: 12,
+          }}
+        />
+      ) : (
+        <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 20 }}>
+          {chatId === null ? <BodyText isMuted>What can I do for you?</BodyText> : null}
+          {chatId !== null && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+        </View>
+      )}
+      <View style={{ gap: 8, paddingHorizontal: 12, paddingBottom: bottomSpace }}>
+        <LoadError
+          title="Could not load the chat"
+          // Most often for the same reason as a message that was not sent, and there is little space.
+          error={send.error ? null : error}
+          isRetrying={false}
+          onRetry={load}
+        />
+        <ErrorAlert
+          title="Could not send the message"
+          error={send.error}
+          action={hasErrorCode(send.error, AI_NOT_CONFIGURED) ? <SetupHint /> : null}
+        />
+        <ErrorAlert title="Could not stop the answer" error={stop.error} />
+        <Composer
+          isRunning={isRunning}
+          isSending={send.isPending}
+          isStopping={stop.isPending}
+          onSend={(text, onSent) => {
+            stop.reset();
+            send.mutate(text, {
+              onSuccess: ({ id }) => {
+                onSent();
+                list.current?.scrollToOffset({ offset: 0 });
+                router.setParams({ chatId: id });
+              },
+            });
+          }}
+          onStop={() => stop.mutate()}
+        />
+      </View>
+    </KeyboardAvoidingView>
+  );
+}

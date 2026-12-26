@@ -30,7 +30,7 @@ function Screens() {
     <ThemeProvider value={theme}>
       <Stack>
         <Stack.Protected guard={session !== null}>
-          <Stack.Screen name="index" options={{ title: "Clanki" }} />
+          <Stack.Screen name="(connected)" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={session === null}>
           <Stack.Screen name="connect" options={{ title: "Connect to Clanki" }} />
