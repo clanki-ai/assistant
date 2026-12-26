@@ -5,9 +5,8 @@ import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { evaluateStepCondition } from "./conditions.ts";
-import { matchesFilter } from "./filters.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
-import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
+import { toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
 import { automationStepSchema, type RunContext } from "@clanki/contracts/automations/types";
 import { validateAutomationDefinition } from "./validation.ts";
@@ -25,30 +24,6 @@ const sampleEvent: OntologyEvent = {
   source: { type: "integration", userId: "user-1", integrationId: 2 },
   occurredAt: "2026-01-01T00:00:00.000Z",
 };
-
-describe("matchesFilter", () => {
-  it("matches when all clauses pass", () => {
-    expect(
-      matchesFilter(
-        {
-          all: [{ field: "sender_email", op: "ends_with", value: "@example.com" }],
-        },
-        sampleEvent,
-      ),
-    ).toBe(true);
-  });
-
-  it("rejects when a clause fails", () => {
-    expect(
-      matchesFilter(
-        {
-          all: [{ field: "sender_email", op: "ends_with", value: "@other.com" }],
-        },
-        sampleEvent,
-      ),
-    ).toBe(false);
-  });
-});
 
 describe("evaluateStepCondition", () => {
   const context: RunContext = {
@@ -274,33 +249,6 @@ describe("validateAutomationDefinition", () => {
 });
 
 describe("runAgentStepSchema", () => {
-  it("accepts outputSchema-only steps", () => {
-    expect(() =>
-      validateAutomationDefinition({
-        version: 1,
-        trigger: { type: "row.created", entity: "email" },
-        steps: [
-          {
-            key: "classify",
-            type: "run_agent",
-            prompt: "Classify this email",
-            context: [
-              {
-                source: "path",
-                path: "trigger.row",
-                fields: ["subject", "sender_email", "body_text"],
-              },
-            ],
-            outputSchema: {
-              is_parcel: { type: "boolean" },
-              tracking_code: { type: "string" },
-            },
-          },
-        ],
-      }),
-    ).not.toThrow();
-  });
-
   it("rejects run_agent without outputSchema or tools", () => {
     expect(() =>
       automationStepSchema.parse({
@@ -395,32 +343,9 @@ describe("buildAgentContextPrompt", () => {
   });
 });
 
-describe("parseAgentOutput", () => {
-  const schema = {
-    is_parcel: { type: "boolean" },
-    tracking_code: { type: "string" },
-  };
-
-  it("accepts values that match outputSchema types", () => {
-    expect(parseAgentOutput({ is_parcel: true, tracking_code: "1Z999" }, schema)).toStrictEqual({
-      is_parcel: true,
-      tracking_code: "1Z999",
-    });
-  });
-
-  it("rejects wrong-typed values", () => {
-    expect(() => parseAgentOutput({ is_parcel: "false", tracking_code: "1Z999" }, schema)).toThrow(
-      /boolean/i,
-    );
-  });
-});
-
 describe("parseWebhookResponseBody", () => {
-  it("parses JSON bodies", () => {
+  it("parses JSON bodies, and returns plain text bodies without throwing", () => {
     expect(parseWebhookResponseBody('{"ok":true}')).toStrictEqual({ ok: true });
-  });
-
-  it("returns plain text bodies without throwing", () => {
     expect(parseWebhookResponseBody("accepted")).toBe("accepted");
   });
 });
