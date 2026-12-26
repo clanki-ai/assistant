@@ -3,9 +3,9 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { chatQueryOptions, chatsQueryOptions, deleteChat } from "#/lib/api/chats.ts";
 import type { ChatSummary } from "@clanki/contracts/chats/types";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,11 +31,8 @@ export function ChatList({ onOpen }: { onOpen: () => void }) {
   const { data: chats, error } = useQuery(chatsQueryOptions);
   const [deleting, setDeleting] = useState<ChatSummary | null>(null);
 
-  if (error) {
-    return <p className="m-0 px-3 text-sm text-destructive">{error.message}</p>;
-  }
   if (!chats) {
-    return null;
+    return <ErrorAlert title="Could not load the chats" error={error} />;
   }
   if (chats.length === 0) {
     return <p className="m-0 px-3 text-sm text-muted-foreground">No chats yet</p>;
@@ -106,11 +103,7 @@ function DeleteChatDialog({ chat, onClose }: { chat: ChatSummary; onClose: () =>
             “{chat.title}” is deleted for good. What the assistant saved for you stays.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {remove.error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{remove.error.message}</AlertDescription>
-          </Alert>
-        ) : null}
+        <ErrorAlert title="Could not delete the chat" error={remove.error} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction disabled={remove.isPending} onClick={() => remove.mutate()}>

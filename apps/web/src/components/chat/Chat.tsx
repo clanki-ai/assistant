@@ -4,11 +4,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, ImagePlus, Square, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { chatPath, createChat, decideToolCall, sendMessage, stopChat } from "#/lib/api/chats.ts";
-import { ApiError } from "#/lib/api/client.ts";
 import { getAssistantActivity } from "#/lib/chats/activity.ts";
 import {
   CHAT_IMAGE_ACCEPT,
@@ -19,7 +19,6 @@ import {
 import type { ChatMessage, ChatPart, UserMessageInput } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import { useVisibleArea } from "@/hooks/use-visible-area";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -70,21 +69,25 @@ function estimateMessageSize(message: ChatMessage) {
   );
 }
 
-function ErrorAlert({ code, message }: { code: string; message: string }) {
+function AnswerError({
+  title,
+  error,
+}: {
+  title: string;
+  error: { code?: string; message: string } | null;
+}) {
   return (
-    <Alert variant="destructive">
-      <AlertDescription>
-        {message}
-        {PROVIDER_ERRORS.has(code) ? (
-          <>
-            {" "}
-            <Link to="." search={{ settings: "providers" }} className="touch-target">
-              Open settings
-            </Link>
-          </>
-        ) : null}
-      </AlertDescription>
-    </Alert>
+    <ErrorAlert
+      title={title}
+      error={error?.message}
+      action={
+        error?.code && PROVIDER_ERRORS.has(error.code) ? (
+          <Link to="." search={{ settings: "providers" }} className="touch-target">
+            Open settings
+          </Link>
+        ) : null
+      }
+    />
   );
 }
 
@@ -161,7 +164,7 @@ function ChatMessageRow({
       {message.status === "stopped" ? (
         <p className="m-0 px-4 text-xs text-muted-foreground">You stopped this answer.</p>
       ) : null}
-      {message.error ? <ErrorAlert {...message.error} /> : null}
+      <AnswerError title="Could not finish the answer" error={message.error} />
     </article>
   );
 }
@@ -206,7 +209,6 @@ export function Chat({ chatId }: { chatId?: string }) {
       decideToolCall(chatId ?? "", callId, approved),
   });
   const stop = useMutation({ mutationFn: () => stopChat(chatId ?? "") });
-  const error = send.error ?? decide.error ?? stop.error ?? loadError;
 
   const isBusy = isRunning || send.isPending;
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isBusy;
@@ -424,27 +426,19 @@ export function Chat({ chatId }: { chatId?: string }) {
         ) : null}
       </div>
 
-      {error ? (
-        <div className="shrink-0 px-4 py-2">
-          <div className="mx-auto max-w-2xl">
-            <ErrorAlert
-              code={error instanceof ApiError ? error.code : "failed"}
-              message={error.message}
-            />
-          </div>
-        </div>
-      ) : null}
+      <div className="mx-auto flex w-full max-w-[44rem] shrink-0 flex-col gap-2 px-4 py-2 empty:hidden">
+        <ErrorAlert title="Could not load the chat" error={loadError} />
+        <AnswerError title="Could not send the message" error={send.error} />
+        <AnswerError title="Could not save your decision" error={decide.error} />
+        <ErrorAlert title="Could not stop the answer" error={stop.error} />
+      </div>
 
       <form
         onSubmit={handleSubmit}
         className="shrink-0 border-t border-border bg-background px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pt-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="mx-auto flex max-w-2xl flex-col gap-2">
-          {attachmentError ? (
-            <Alert variant="destructive">
-              <AlertDescription>{attachmentError}</AlertDescription>
-            </Alert>
-          ) : null}
+          <ErrorAlert title="Could not attach the image" error={attachmentError} />
 
           {pendingImages.length > 0 ? (
             <div className="flex flex-wrap gap-2">

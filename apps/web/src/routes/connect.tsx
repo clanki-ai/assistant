@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { ErrorScreen } from "#/components/ErrorPage.tsx";
 import { useThemeMode } from "#/lib/theme-mode.ts";
 import { fetchSession, redeemLink } from "#/lib/session-client.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
@@ -34,6 +35,7 @@ export const Route = createFileRoute("/connect")({
     return { problem, hasAccess: (await fetchSession()) !== null };
   },
   component: ConnectPage,
+  errorComponent: ErrorScreen,
 });
 
 function ConnectPage() {
@@ -59,11 +61,7 @@ function ConnectPage() {
           </h1>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
-          {problem ? (
-            <Alert variant="destructive">
-              <AlertDescription>{problem}</AlertDescription>
-            </Alert>
-          ) : null}
+          <ErrorAlert title="Could not use the link" error={problem} />
           {hasAccess ? (
             <Button className="w-full" render={<Link to="/" />} nativeButton={false}>
               Open Clanki
