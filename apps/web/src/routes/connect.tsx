@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { useThemeMode } from "#/components/ThemeToggle.tsx";
-import { redeemLink } from "#/lib/session-client.ts";
+import { fetchSession, redeemLink } from "#/lib/session-client.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 /** Of the link that was opened, until it is used. */
@@ -18,7 +19,10 @@ export const Route = createFileRoute("/connect")({
       throw redirect({ to: "/connect", replace: true });
     }
     if (token === null) {
-      return { problem: null };
+      if (await fetchSession()) {
+        throw redirect({ to: "/", replace: true });
+      }
+      return { problem: null, hasAccess: false };
     }
     const link = token;
     token = null;
@@ -26,13 +30,14 @@ export const Route = createFileRoute("/connect")({
     if (problem === null) {
       throw redirect({ to: "/", replace: true });
     }
-    return { problem };
+    // The link was useless, but this browser may have had access already.
+    return { problem, hasAccess: (await fetchSession()) !== null };
   },
   component: ConnectPage,
 });
 
 function ConnectPage() {
-  const { problem } = Route.useRouteContext();
+  const { problem, hasAccess } = Route.useRouteContext();
   // Follows the system theme while the page is open.
   useThemeMode();
 
@@ -48,7 +53,9 @@ function ConnectPage() {
       <Card className="w-full max-w-sm [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
         <CardHeader className="text-center">
           <p className="font-heading text-2xl font-semibold tracking-tight">Clanki</p>
-          <h1 className="text-sm text-muted-foreground">This browser has no access yet</h1>
+          <h1 className="text-sm text-muted-foreground">
+            {hasAccess ? "This browser already has access" : "This browser has no access yet"}
+          </h1>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           {problem ? (
@@ -56,11 +63,19 @@ function ConnectPage() {
               <AlertDescription>{problem}</AlertDescription>
             </Alert>
           ) : null}
-          <p>On the computer that runs Clanki, run this in its folder:</p>
-          <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
-            pnpm clanki link
-          </pre>
-          <p>Then open the link it prints in this browser. It works once, for 10 minutes.</p>
+          {hasAccess ? (
+            <Button className="w-full" render={<Link to="/" />} nativeButton={false}>
+              Open Clanki
+            </Button>
+          ) : (
+            <>
+              <p>On the computer that runs Clanki, run this in its folder:</p>
+              <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
+                pnpm clanki link
+              </pre>
+              <p>Then open the link it prints in this browser. It works once, for 10 minutes.</p>
+            </>
+          )}
         </CardContent>
       </Card>
     </main>

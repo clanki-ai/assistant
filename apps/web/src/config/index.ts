@@ -66,12 +66,11 @@ const envSchema = z.object({
   TRUST_PROXY: optionalText
     .transform((value) => (value === "loopback" ? value : splitList(value)))
     .pipe(z.union([z.literal("loopback"), z.array(z.union([z.ipv4(), z.ipv6()]))])),
-  BETTER_AUTH_URL: optionalText.pipe(httpUrl.optional()),
+  PUBLIC_URL: optionalText.pipe(httpUrl.optional()),
+  /** The name of `PUBLIC_URL` in earlier versions. */
+  BETTER_AUTH_URL: optionalText,
   // Set by portless, which serves the development server under this address.
   PORTLESS_URL: optionalText.pipe(httpUrl.optional()),
-  BETTER_AUTH_SECRET: optionalText,
-  GOOGLE_CLIENT_ID: optionalText,
-  GOOGLE_CLIENT_SECRET: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
 });
@@ -89,14 +88,12 @@ export type AppConfig = {
     baseUrl: string;
     /** Origins under which this server may be reached. Requests for or from others are refused. */
     trustedOrigins: string[];
-    /** Taken from the environment; `resolveAuthSecret` falls back to a generated one. */
-    secret: string | undefined;
   };
-  /** Null unless both the client id and the secret are set. */
-  google: { clientId: string; clientSecret: string } | null;
   /** Where the sign-ins with AI providers are. */
   clankiHome: string;
   sentry: { dsn: string | undefined; release: string | undefined };
+  /** For whoever starts the server. */
+  warnings: string[];
 };
 
 export function parseConfig(env: Record<string, string | undefined>): AppConfig {
@@ -112,7 +109,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   const clankiHome = getClankiHome(env);
   const dataDir = values.DATA_DIR ? resolve(values.DATA_DIR) : join(clankiHome, "data");
   const localOrigin = getLocalOrigin(values.HOST, values.PORT);
-  const baseUrl = values.BETTER_AUTH_URL ?? values.PORTLESS_URL ?? localOrigin;
+  const baseUrl = values.PUBLIC_URL ?? values.PORTLESS_URL ?? localOrigin;
 
   return {
     host: values.HOST,
@@ -132,14 +129,12 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
           ...values.TRUSTED_ORIGINS.map((origin) => new URL(origin).origin),
         ]),
       ],
-      secret: values.BETTER_AUTH_SECRET,
     },
-    google:
-      values.GOOGLE_CLIENT_ID && values.GOOGLE_CLIENT_SECRET
-        ? { clientId: values.GOOGLE_CLIENT_ID, clientSecret: values.GOOGLE_CLIENT_SECRET }
-        : null,
     clankiHome,
     sentry: { dsn: values.SENTRY_DSN, release: values.SENTRY_RELEASE },
+    warnings: values.BETTER_AUTH_URL
+      ? ["BETTER_AUTH_URL is no longer used. Rename it to PUBLIC_URL, or remove it."]
+      : [],
   };
 }
 
@@ -149,10 +144,6 @@ let cached: AppConfig | undefined;
 export function getConfig(): AppConfig {
   cached ??= parseConfig(process.env);
   return cached;
-}
-
-export function resolveAuthSecret(config: AppConfig): string {
-  return config.auth.secret ?? loadOrCreateSecret(resolve(config.dataDir, "auth-secret"));
 }
 
 /** Opens a session for whoever can read the data folder. The desktop app uses it. */

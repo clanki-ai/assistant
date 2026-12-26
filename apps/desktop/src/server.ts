@@ -27,7 +27,7 @@ export function serverEnvironment(home: string, port: number) {
     // The window's address, and nothing else. Blank counts as set, so `.env` cannot widen it.
     HOST: "127.0.0.1",
     PORT: String(port),
-    BETTER_AUTH_URL: getOrigin(port),
+    PUBLIC_URL: getOrigin(port),
     PORTLESS_URL: "",
     TRUSTED_ORIGINS: "",
     TRUST_PROXY: "",

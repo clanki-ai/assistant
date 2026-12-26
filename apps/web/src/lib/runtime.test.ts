@@ -145,3 +145,9 @@ it.each([0o770, 0o702])(
     expect(listDatabases()).toContain("ontology.db");
   },
 );
+
+it("removes the secret of the accounts that no longer exist", async () => {
+  writeFileSync(join(directory, "data/auth-secret"), "old");
+  await start("data");
+  expect(existsSync(join(directory, "data/auth-secret"))).toBe(false);
+});

@@ -14,8 +14,15 @@ pnpm build
 pnpm start
 ```
 
-Open http://localhost:3000 and create an account with an email and password. It is the only one:
-every account would see all data, so sign-up closes after the first.
+It prints a link that opens Clanki in your browser. There is no account and no password: the link
+works once, for a few minutes, and the browser stays connected until you do not use it for 30 days.
+For another browser, or when the server runs in the background, make a new link:
+
+```bash
+pnpm clanki link
+```
+
+Keep the link to yourself: whoever opens it first sees all your data.
 
 ### As a desktop app
 
@@ -23,13 +30,14 @@ every account would see all data, so sign-up closes after the first.
 pnpm desktop
 ```
 
-This opens Clanki in its own window and runs the server for as long as the app is open. It uses the
+This opens Clanki in its own window, without a link, and runs the server for as long as the app is open. It uses the
 same data as `pnpm start`, and reads settings from `~/.clanki/.env`. There is no installer yet.
 
 ## Data
 
 Everything lives in `~/.clanki`, whichever checkout you start (set `CLANKI_HOME` to change that). The
-database and the generated auth secret are in its `data` folder (or in `DATA_DIR`).
+database and `local-secret` are in its `data` folder (or in `DATA_DIR`).
+Programs that can read `local-secret` can use Clanki, so only your own user may read the file.
 Pending migrations are applied at startup. To back up, stop the server and copy the directory. To
 start over, stop the server and delete it.
 
@@ -38,8 +46,7 @@ not delete `server.lock` while it runs: a second server could then start on the 
 
 ## Settings
 
-Everything has a default. [`.env.example`](.env.example) lists the settings, including Google
-sign-in and Sentry.
+Everything has a default. [`.env.example`](.env.example) lists the settings, including Sentry.
 
 ## AI
 
@@ -76,7 +83,12 @@ This serves the app with hot reload at https://clanki.localhost, through
 
 The first run asks for your password: portless listens on port 443 and adds a certificate authority
 to your system so that browsers accept its certificates. To do without it, run `PORTLESS=0 pnpm dev`
-and open http://localhost:3000. If the address does not load, run `pnpm portless doctor`.
+and open the link it prints. If the address does not load, run `pnpm portless doctor`.
+
+Without portless, or with `pnpm start`, Clanki runs on `http://127.0.0.1:3000`. Browsers send the
+cookies of that address to every port, so another web server that you open on this machine receives
+the one that opens Clanki. Do not open servers there that you do not trust. The name
+`localhost` only leads to that address: it can also reach another program.
 
 See [AGENTS.md](AGENTS.md) for the checks and rules, and the
 [monorepo plan](docs/architecture/monorepo.md) for the architecture.

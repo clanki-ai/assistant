@@ -26,10 +26,8 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/chats/activity.", "web"],
   ["lib/sentry/config.ts", "web"],
   ["lib/sentry/report-issue.ts", "web"],
-  ["lib/auth-client.ts", "web"],
 
   ["lib/api/schemas.ts", "contracts"],
-  ["lib/auth-config.ts", "contracts"],
   ["lib/automations/types.ts", "contracts"],
   ["lib/chats/images.", "contracts"],
   ["lib/chats/turn-events.ts", "contracts"],

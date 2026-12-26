@@ -19,7 +19,7 @@ export type Desktop = {
 
 /**
  * Starts the built desktop app off screen, with its own empty data unless `home` says otherwise.
- * It ignores AI and Google settings of the caller, so nothing reaches a real service.
+ * It ignores the AI and Sentry settings of the caller, so nothing reaches a real service.
  */
 export async function launchDesktop({
   home = mkdtempSync(join(tmpdir(), "clanki-desktop-")),
@@ -35,7 +35,6 @@ export async function launchDesktop({
       CLAUDE_CONFIG_DIR: join(home, "claude"),
       CLANKI_DESKTOP_HIDDEN: visible ? "" : "1",
       CLANKI_DESKTOP_LAUNCHER: String(process.pid),
-      GOOGLE_CLIENT_ID: "",
       SENTRY_DSN: "",
     },
   });
@@ -98,14 +97,6 @@ export async function launchThroughScript(...options: string[]) {
     return browser?.contexts()[0]?.pages()[0];
   };
   return { launcher, getAppPid, findPage };
-}
-
-/** Fills in the form that an empty data directory shows. */
-export async function createAccount(page: Page): Promise<void> {
-  await page.getByLabel("Email").fill("agent@local.test");
-  await page.getByLabel("Password").fill("agent-password");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL((url) => url.pathname === "/");
 }
 
 /** Sends a request from the page itself, with its session and origin. Fails unless it succeeds. */

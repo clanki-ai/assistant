@@ -1,9 +1,5 @@
-/** What the login page shows depends on this. It only tells whether an account and Google exist. */
-const SIGN_IN_OPTIONS_API_PATH = "/api/sign-in-options";
 /** Opens, shows and ends sessions, so it checks them itself. */
 const SESSION_API_PATH = "/api/session";
-/** Handled entirely by Better Auth, which checks sessions itself. */
-const AUTH_API_PREFIX = "/api/auth/";
 
 function decodeFully(path: string): string {
   let current = path;
@@ -34,12 +30,7 @@ function toPlainPath(pathname: string): string | null {
   return /[%\\]|\/\//.test(pathname) ? null : pathname.toLowerCase().replace(/\/$/, "");
 }
 
-/** Every API path needs a session unless it is listed above. */
+/** Every API path needs a session except the one above. */
 export function isProtectedApiPath(pathname: string): boolean {
-  const path = toPlainPath(pathname);
-  const isPublic =
-    path === SIGN_IN_OPTIONS_API_PATH ||
-    path === SESSION_API_PATH ||
-    path?.startsWith(AUTH_API_PREFIX) === true;
-  return isApiPath(pathname) && !isPublic;
+  return isApiPath(pathname) && toPlainPath(pathname) !== SESSION_API_PATH;
 }

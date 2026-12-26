@@ -9,13 +9,8 @@ describe("isProtectedApiPath", () => {
     expect(isProtectedApiPath("/api/links")).toBe(true);
   });
 
-  it("allows Better Auth routes", () => {
-    expect(isProtectedApiPath("/api/auth/sign-in/social")).toBe(false);
-    expect(isProtectedApiPath("/api/auth/get-session")).toBe(false);
-  });
-
-  it("allows what the login page needs", () => {
-    expect(isProtectedApiPath("/api/sign-in-options")).toBe(false);
+  it("allows what opens a session", () => {
+    expect(isProtectedApiPath("/api/session")).toBe(false);
   });
 
   it.each([
@@ -28,7 +23,9 @@ describe("isProtectedApiPath", () => {
     "/api\\entities",
     "/api",
     "/api/authentication",
-    "/api/sign-in-options/more",
+    "/api/session/more",
+    "/api/sessions",
+    "/api/auth/callback/google",
     "/api/not-a-route",
   ])("protects %s", (pathname) => {
     expect(isProtectedApiPath(pathname)).toBe(true);
@@ -36,7 +33,7 @@ describe("isProtectedApiPath", () => {
 
   it("ignores non-API routes", () => {
     expect(isProtectedApiPath("/")).toBe(false);
-    expect(isProtectedApiPath("/login")).toBe(false);
+    expect(isProtectedApiPath("/connect")).toBe(false);
     expect(isProtectedApiPath("/entities")).toBe(false);
   });
 });

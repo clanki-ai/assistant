@@ -44,10 +44,8 @@ function startServer(serverPort: number) {
       DATA_DIR: join(directory, "data"),
       // Set but blank, so that a developer's `.env` cannot change the outcome.
       HOST: "",
-      BETTER_AUTH_URL: "",
+      PUBLIC_URL: "",
       TRUSTED_ORIGINS: "",
-      GOOGLE_CLIENT_ID: "",
-      GOOGLE_CLIENT_SECRET: "",
       PORTLESS_URL: "https://my-branch.clanki.localhost",
     },
   });
@@ -155,19 +153,12 @@ describe("server", () => {
     expect((await send("POST", "/API/chat", { body: "{}" })).status).toBe(401);
   });
 
-  it("tells the login page, without a session, only which ways to sign in exist", async () => {
-    const { status, body } = await send("GET", "/api/sign-in-options");
-
-    expect(status).toBe(200);
-    expect(JSON.parse(body)).toEqual({ data: { canCreateAccount: false, google: false } });
-  });
-
   it("refuses requests for a host it does not know", async () => {
     // An address, because the development server itself already refuses unknown names.
     const headers = { cookie, host: `192.0.2.1:${port}` };
 
     expect((await send("GET", "/api/entities", { headers })).status).toBe(421);
-    expect((await send("GET", "/login", { headers })).status).toBe(421);
+    expect((await send("GET", "/connect", { headers })).status).toBe(421);
     // Vite itself lets every `.localhost` name through.
     const get = (host: string) => send("GET", "/api/session", { headers: { cookie, host } });
     expect((await get("other-branch.clanki.localhost")).status).toBe(421);

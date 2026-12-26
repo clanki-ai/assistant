@@ -9,11 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as ApiSignInOptionsRouteImport } from './routes/api/sign-in-options'
 import { Route as ApiSessionsRouteImport } from './routes/api/sessions'
 import { Route as ApiSessionRouteImport } from './routes/api/session'
 import { Route as ApiLinksRouteImport } from './routes/api/links'
@@ -25,7 +23,6 @@ import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
 import { Route as ApiChatsChatIdRouteImport } from './routes/api/chats/$chatId'
 import { Route as ApiAutomationsIdRouteImport } from './routes/api/automations/$id'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthenticatedChatsChatIdRouteImport } from './routes/_authenticated/chats/$chatId'
 import { Route as AuthenticatedEntitiesEntityIndexRouteImport } from './routes/_authenticated/entities/$entity/index'
 import { Route as AuthenticatedAutomationsIdIndexRouteImport } from './routes/_authenticated/automations/$id/index'
@@ -44,11 +41,6 @@ import { Route as ApiEntitiesEntityRowsRowIdRouteImport } from './routes/api/ent
 import { Route as ApiChatsChatIdToolCallsCallIdRouteImport } from './routes/api/chats/$chatId/tool-calls/$callId'
 import { Route as ApiChatsChatIdImagesImageIdRouteImport } from './routes/api/chats/$chatId/images/$imageId'
 
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ConnectRoute = ConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
@@ -62,11 +54,6 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
-} as any)
-const ApiSignInOptionsRoute = ApiSignInOptionsRouteImport.update({
-  id: '/api/sign-in-options',
-  path: '/api/sign-in-options',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSessionsRoute = ApiSessionsRouteImport.update({
   id: '/api/sessions',
@@ -124,11 +111,6 @@ const ApiAutomationsIdRoute = ApiAutomationsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => ApiAutomationsRoute,
-} as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedChatsChatIdRoute =
   AuthenticatedChatsChatIdRouteImport.update({
@@ -231,7 +213,6 @@ const ApiChatsChatIdImagesImageIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/connect': typeof ConnectRoute
-  '/login': typeof LoginRoute
   '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chats': typeof ApiChatsRouteWithChildren
@@ -239,9 +220,7 @@ export interface FileRoutesByFullPath {
   '/api/links': typeof ApiLinksRoute
   '/api/session': typeof ApiSessionRoute
   '/api/sessions': typeof ApiSessionsRoute
-  '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
   '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
@@ -265,7 +244,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/connect': typeof ConnectRoute
-  '/login': typeof LoginRoute
   '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chats': typeof ApiChatsRouteWithChildren
@@ -273,10 +251,8 @@ export interface FileRoutesByTo {
   '/api/links': typeof ApiLinksRoute
   '/api/session': typeof ApiSessionRoute
   '/api/sessions': typeof ApiSessionsRoute
-  '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/': typeof AuthenticatedIndexRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
   '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
   '/automations': typeof AuthenticatedAutomationsIndexRoute
@@ -302,7 +278,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/connect': typeof ConnectRoute
-  '/login': typeof LoginRoute
   '/api/ai-provider': typeof ApiAiProviderRouteWithChildren
   '/api/automations': typeof ApiAutomationsRouteWithChildren
   '/api/chats': typeof ApiChatsRouteWithChildren
@@ -310,10 +285,8 @@ export interface FileRoutesById {
   '/api/links': typeof ApiLinksRoute
   '/api/session': typeof ApiSessionRoute
   '/api/sessions': typeof ApiSessionsRoute
-  '/api/sign-in-options': typeof ApiSignInOptionsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/automations/$id': typeof ApiAutomationsIdRouteWithChildren
   '/api/chats/$chatId': typeof ApiChatsChatIdRouteWithChildren
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
@@ -340,7 +313,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/connect'
-    | '/login'
     | '/api/ai-provider'
     | '/api/automations'
     | '/api/chats'
@@ -348,9 +320,7 @@ export interface FileRouteTypes {
     | '/api/links'
     | '/api/session'
     | '/api/sessions'
-    | '/api/sign-in-options'
     | '/chats/$chatId'
-    | '/api/auth/$'
     | '/api/automations/$id'
     | '/api/chats/$chatId'
     | '/automations/'
@@ -374,7 +344,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/connect'
-    | '/login'
     | '/api/ai-provider'
     | '/api/automations'
     | '/api/chats'
@@ -382,10 +351,8 @@ export interface FileRouteTypes {
     | '/api/links'
     | '/api/session'
     | '/api/sessions'
-    | '/api/sign-in-options'
     | '/'
     | '/chats/$chatId'
-    | '/api/auth/$'
     | '/api/automations/$id'
     | '/api/chats/$chatId'
     | '/automations'
@@ -410,7 +377,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/connect'
-    | '/login'
     | '/api/ai-provider'
     | '/api/automations'
     | '/api/chats'
@@ -418,10 +384,8 @@ export interface FileRouteTypes {
     | '/api/links'
     | '/api/session'
     | '/api/sessions'
-    | '/api/sign-in-options'
     | '/_authenticated/'
     | '/_authenticated/chats/$chatId'
-    | '/api/auth/$'
     | '/api/automations/$id'
     | '/api/chats/$chatId'
     | '/_authenticated/automations/'
@@ -447,7 +411,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   ConnectRoute: typeof ConnectRoute
-  LoginRoute: typeof LoginRoute
   ApiAiProviderRoute: typeof ApiAiProviderRouteWithChildren
   ApiAutomationsRoute: typeof ApiAutomationsRouteWithChildren
   ApiChatsRoute: typeof ApiChatsRouteWithChildren
@@ -455,19 +418,10 @@ export interface RootRouteChildren {
   ApiLinksRoute: typeof ApiLinksRoute
   ApiSessionRoute: typeof ApiSessionRoute
   ApiSessionsRoute: typeof ApiSessionsRoute
-  ApiSignInOptionsRoute: typeof ApiSignInOptionsRoute
-  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/connect': {
       id: '/connect'
       path: '/connect'
@@ -488,13 +442,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
-    }
-    '/api/sign-in-options': {
-      id: '/api/sign-in-options'
-      path: '/api/sign-in-options'
-      fullPath: '/api/sign-in-options'
-      preLoaderRoute: typeof ApiSignInOptionsRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/api/sessions': {
       id: '/api/sessions'
@@ -572,13 +519,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/automations/$id'
       preLoaderRoute: typeof ApiAutomationsIdRouteImport
       parentRoute: typeof ApiAutomationsRoute
-    }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/chats/$chatId': {
       id: '/_authenticated/chats/$chatId'
@@ -829,7 +769,6 @@ const ApiEntitiesRouteWithChildren = ApiEntitiesRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   ConnectRoute: ConnectRoute,
-  LoginRoute: LoginRoute,
   ApiAiProviderRoute: ApiAiProviderRouteWithChildren,
   ApiAutomationsRoute: ApiAutomationsRouteWithChildren,
   ApiChatsRoute: ApiChatsRouteWithChildren,
@@ -837,8 +776,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLinksRoute: ApiLinksRoute,
   ApiSessionRoute: ApiSessionRoute,
   ApiSessionsRoute: ApiSessionsRoute,
-  ApiSignInOptionsRoute: ApiSignInOptionsRoute,
-  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
