@@ -44,6 +44,7 @@ function startServer(serverPort: number) {
       PATH: process.env.PATH,
       PORT: String(serverPort),
       DATA_DIR: join(directory, "data"),
+      CLANKI_VITE_CACHE: join(directory, "node_modules/.vite"),
       // Set but blank, so that a developer's `.env` cannot change the outcome.
       HOST: "",
       PUBLIC_URL: "",

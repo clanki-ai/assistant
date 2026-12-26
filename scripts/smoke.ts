@@ -78,6 +78,7 @@ function run(args: string[], env: Record<string, string>) {
       ...process.env,
       ...blank,
       CLANKI_HOME: home,
+      CLANKI_VITE_CACHE: join(home, "node_modules/.vite"),
       CLAUDE_CONFIG_DIR: join(home, "claude"),
       PORTLESS: "0",
       PORTLESS_URL: "",
