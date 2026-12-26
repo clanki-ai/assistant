@@ -4,7 +4,7 @@ export function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
-export function sqlType(type: ColumnType): string {
+function sqlType(type: ColumnType): string {
   switch (type) {
     case "text":
       return "TEXT";

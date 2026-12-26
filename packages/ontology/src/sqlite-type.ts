@@ -6,7 +6,7 @@ function normalizeSqliteTypeName(sqlType: string): string {
   return sqlType.trim().toUpperCase();
 }
 
-export function isBooleanSqliteType(sqlType: string): boolean {
+function isBooleanSqliteType(sqlType: string): boolean {
   return normalizeSqliteTypeName(sqlType).includes("BOOL");
 }
 

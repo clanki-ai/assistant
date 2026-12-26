@@ -17,6 +17,8 @@ export function getElectronPath(hidden: boolean): string {
  * runs, unless the bundle says otherwise. So the app runs from a copy with our name, and hidden runs
  * from a second one. They take no space, because the file system shares the contents. The program
  * itself must stay `Electron`, or Electron takes the app for a packaged one.
+ *
+ * @public Its test imports it in other processes, from code in a string.
  */
 export function getNamedCopy(path: string, hidden: boolean): string {
   const bundle = dirname(dirname(dirname(path)));

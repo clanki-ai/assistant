@@ -18,7 +18,7 @@ const requestSchema = z.looseObject({
   tools: z.array(z.looseObject({ name: z.string() })).default([]),
   messages: z.array(z.unknown()),
 });
-export type ApiRequest = z.infer<typeof requestSchema>;
+type ApiRequest = z.infer<typeof requestSchema>;
 
 /** Stands in for Anthropic's API, so the real Claude Code can run without an account. */
 export async function startFakeApi() {

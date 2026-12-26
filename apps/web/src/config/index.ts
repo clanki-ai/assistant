@@ -96,6 +96,7 @@ export type AppConfig = {
   warnings: string[];
 };
 
+/** @internal Exported for its tests. */
 export function parseConfig(env: Record<string, string | undefined>): AppConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {

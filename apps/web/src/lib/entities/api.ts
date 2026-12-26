@@ -24,12 +24,12 @@ export const linkRecordSchema = z.object({
 export const rowRecordSchema = z.object({ id: z.number() }).catchall(rowValueSchema);
 
 /** Matches the row cap used by the entity detail list and shared by the row collection. */
-export const rowsListLimit = 100;
+const rowsListLimit = 100;
 
-export const entitiesQueryKey = ["entities"] as const;
-export const linksQueryKey = ["links"] as const;
+const entitiesQueryKey = ["entities"] as const;
+const linksQueryKey = ["links"] as const;
 
-export function rowsQueryKey(entity: string) {
+function rowsQueryKey(entity: string) {
   return ["rows", entity] as const;
 }
 
@@ -40,7 +40,7 @@ export function entitiesQueryOptions() {
   };
 }
 
-export function fetchEntities() {
+function fetchEntities() {
   return apiRequest("/api/entities", z.array(entityRecordSchema));
 }
 
@@ -51,7 +51,7 @@ export function linksQueryOptions() {
   };
 }
 
-export function fetchLinks() {
+function fetchLinks() {
   return apiRequest("/api/links", z.array(linkRecordSchema));
 }
 
@@ -62,7 +62,7 @@ export function rowsQueryOptions(entity: string) {
   };
 }
 
-export function fetchRows(entity: string) {
+function fetchRows(entity: string) {
   const params = new URLSearchParams({
     sort: "id",
     order: "desc",

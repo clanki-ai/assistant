@@ -78,7 +78,7 @@ export const STEP_VISUAL_STYLES: Record<AutomationStep["type"], StepVisualStyle>
   },
 };
 
-export type StepFieldMapping = {
+type StepFieldMapping = {
   field: string;
   value: string;
 };

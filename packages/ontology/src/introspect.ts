@@ -7,7 +7,7 @@ import type { TableColumnInfo } from "./row-validation.ts";
 import { sqliteTypeToColumnType } from "./sqlite-type.ts";
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
-export type TableInfoRow = {
+type TableInfoRow = {
   cid: number;
   name: string;
   type: string;
@@ -16,13 +16,14 @@ export type TableInfoRow = {
   pk: number;
 };
 
-export async function readTableInfo(
+async function readTableInfo(
   db: ReturnType<typeof getDb>,
   tableName: string,
 ): Promise<TableInfoRow[]> {
   return db.all<TableInfoRow>(sql.raw(`PRAGMA table_info(${quoteIdentifier(tableName)})`));
 }
 
+/** @internal Exported for its tests. */
 export function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {
   return {
     name: row.name,
@@ -31,6 +32,7 @@ export function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {
   };
 }
 
+/** @internal Exported for its tests. */
 export function tableInfoRowToTableColumnInfo(row: TableInfoRow): TableColumnInfo {
   return {
     name: row.name,

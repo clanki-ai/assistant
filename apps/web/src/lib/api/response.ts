@@ -25,6 +25,7 @@ export async function readSmallBody(request: Request, maxBytes: number): Promise
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** @internal Exported for its tests. */
 export async function parseJsonBody(request: Request, maxBytes?: number): Promise<unknown> {
   try {
     return maxBytes === undefined

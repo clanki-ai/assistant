@@ -21,7 +21,7 @@ export function isCoreTypeName(name: string): boolean {
   return coreTypeNameSchema.safeParse(name).success;
 }
 
-export const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
+const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
 
 export const entityColumnSchema = z.object({
   name: identifierSchema,
@@ -55,6 +55,7 @@ export const rowValueSchema = z.union([z.string(), z.number(), z.boolean(), z.nu
 
 export const rowValuesSchema = z.record(z.string(), rowValueSchema);
 
+/** @internal Exported for its tests. */
 export const MAX_INSERT_ROWS = 100;
 
 const nonEmptyRowValuesSchema = rowValuesSchema.refine(
@@ -91,7 +92,7 @@ export const deleteRowSchema = z.object({
   rowId: z.number().int().positive(),
 });
 
-export const listRowsOrderSchema = z.enum(["asc", "desc"]);
+const listRowsOrderSchema = z.enum(["asc", "desc"]);
 
 export const listRowsSchema = z.object({
   entity: identifierSchema,
