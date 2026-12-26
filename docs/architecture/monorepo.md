@@ -63,13 +63,13 @@ Paths are inside `apps/web/src`. The code of `contracts`, `db`, `ontology`, `eng
 | Code                                                                                                                                                                                     | Goes to        |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `session-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval` | stays in `web` |
-| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/mail.ts`, `lib/runtime.ts`, `../bin`                                          | `server`       |
+| `api/`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/mail.ts`, `lib/runtime.ts`, `../bin`                                                | `server`       |
 
 ## How today's code keeps to these rules
 
 The lint rule in `packages/oxlint-plugin/src/rules/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`. When a step moves files, remove their lines from the rule.
 
-`client.tsx`, `start.ts`, `lib/auth-middleware.ts` and `lib/script-nonce.ts` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Step 7 removes them.
+`client.tsx`, `start.ts` and `lib/script-nonce.ts` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Step 7 removes them.
 
 Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 
@@ -102,7 +102,7 @@ One pull request or more per step, and the app works after each. Every step must
 4. ~~**Extract `db`**, with its migrations and the test database helper.~~ Done.
 5. ~~**Extract `ontology`, then `engine`, then `integrations`,** each with its tests.~~ Done.
 6. ~~**Use `packages/providers`.**~~ Done: it replaced TanStack AI, and chats moved from the browser's storage to the database.
-7. **Create `apps/server` and drop TanStack Start.** First put all API handlers behind one `createApp()` that Start calls, as a separate pull request. Then let the new server call it and serve the web build. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
+7. **Create `apps/server` and drop TanStack Start.** Done: all API handlers are behind one `createApp()`, in `api/` of `apps/web`, which Start calls. Next, move the server files to `apps/server`. Then let the new server serve the web build, and remove Start. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.
 9. **Package for `npx clanki`.** Bundle the server with `vp pack`. Keep libSQL and the Grok SDK outside the bundle, because they find their binaries on disk, and leave source maps out. Also verify in CI: the packed file installs in an empty folder and starts.
 

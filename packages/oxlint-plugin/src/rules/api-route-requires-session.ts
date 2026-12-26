@@ -36,14 +36,15 @@ export const apiRouteRequiresSession = defineRule({
   },
   create(context) {
     return {
-      Property(node) {
-        if (node.key.type !== "Identifier" || node.key.name !== "handlers") {
+      CallExpression(node) {
+        if (node.callee.type !== "Identifier" || node.callee.name !== "defineRoute") {
           return;
         }
-        if (node.value.type !== "ObjectExpression") {
+        const handlers = node.arguments.at(1);
+        if (handlers?.type !== "ObjectExpression") {
           return;
         }
-        for (const handler of node.value.properties) {
+        for (const handler of handlers.properties) {
           if (handler.type === "Property" && !checksSession(handler.value)) {
             context.report({
               node: handler.key,

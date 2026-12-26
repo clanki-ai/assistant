@@ -13,7 +13,6 @@ const destinations: Array<[path: string, name: string]> = [
   // Goes away with TanStack Start.
   ["client.tsx", "start"],
   ["start.ts", "start"],
-  ["lib/auth-middleware.ts", "start"],
   ["lib/script-nonce.ts", "start"],
   // Stays in `web`, but gives Start the nonce for its scripts.
   ["router.tsx", "start"],
@@ -28,6 +27,7 @@ const destinations: Array<[path: string, name: string]> = [
 
   ["test/session.ts", "server"],
 
+  ["api/", "server"],
   ["config/", "server"],
   ["lib/ai/tool-approval/", "web"],
   ["lib/ai/", "server"],
@@ -41,7 +41,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/runtime.", "server"],
   ["lib/script-policy.", "server"],
   ["lib/sentry/", "server"],
-  ["routes/api", "server"],
   ["server.", "server"],
   ["test/api.ts", "server"],
 

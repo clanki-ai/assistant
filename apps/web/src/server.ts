@@ -1,5 +1,7 @@
 import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
+import { createApp } from "#/api/app.ts";
+import { routes } from "#/api/routes.ts";
 import { getConfig } from "#/config/index.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
 import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
@@ -13,6 +15,8 @@ export { getConfig } from "#/config/index.ts";
 export { printWayIn } from "#/lib/auth/address.ts";
 export { claimLoopback, createDrain } from "#/lib/http-server.ts";
 export { startRuntime, stopRuntime } from "#/lib/runtime.ts";
+
+const answerApi = createApp(routes);
 
 const handlePage = createStartHandler((context) => {
   // The router keeps these to itself.
@@ -29,7 +33,7 @@ async function respond(request: Request): Promise<Response> {
   const isPage = wantsPage(request);
   try {
     await startRuntime();
-    const response = await handlePage(request);
+    const response = (await answerApi(request)) ?? (await handlePage(request));
     return isPage && response.status >= 500 ? createErrorPage(getConfig().logFile) : response;
   } catch (error) {
     if (!isPage) {

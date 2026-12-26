@@ -1,0 +1,16 @@
+import { defineRoute } from "#/api/route.ts";
+
+import { requireProviderName } from "#/lib/ai/index.ts";
+import { submitSignInCode } from "#/lib/ai/sign-in.ts";
+import { signInCodeSchema } from "@clanki/contracts/api/schemas";
+import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
+import { apiSuccess, parseApiBody } from "#/lib/api/response.ts";
+
+export const signInCodeRoute = defineRoute("/api/ai-provider/$provider/sign-in-code", {
+  POST: async ({ request, params }) =>
+    runAuthenticatedApiHandler(request, async () => {
+      const { code } = await parseApiBody(request, signInCodeSchema);
+      submitSignInCode(requireProviderName(params.provider), code);
+      return apiSuccess({ received: true });
+    }),
+});
