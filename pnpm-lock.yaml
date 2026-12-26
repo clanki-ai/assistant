@@ -226,6 +226,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@clanki/home':
         specifier: workspace:*
         version: link:../../packages/home
