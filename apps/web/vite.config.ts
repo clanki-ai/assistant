@@ -23,7 +23,7 @@ const uploadSourcemaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
 /**
  * Files the development server must never send. It answers for everything in the
- * project before the app checks a session. `bin/dev.ts` of `apps/server` adds the data folder.
+ * project before the app checks a session. `bin/dev.ts` of `apps/server` adds the home of Clanki.
  */
 const privateFiles = [
   // Setting `server.fs.deny` replaces Vite's own list, so this repeats it.

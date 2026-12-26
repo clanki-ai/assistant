@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import {
   request as httpRequest,
   type IncomingHttpHeaders,
@@ -307,6 +307,10 @@ describe("server", () => {
           `/${encodePath(relative(project, join(data, name)))}`,
           `/@fs${encodePath(join(data, name))}`,
         ]);
+        const signIn = join(directory, "home/providers/fake");
+        mkdirSync(signIn, { recursive: true });
+        writeFileSync(join(signIn, "auth.json"), "{}");
+        paths.push(`/@fs${encodePath(join(signIn, "auth.json"))}`);
 
         for (const path of [...paths, `/@fs${encodePath(repository)}/.env.example`]) {
           const { status, body } = await send("GET", path + query);
