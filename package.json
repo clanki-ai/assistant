@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "portless run vp dev apps/web",
+    "dev": "portless run node apps/server/bin/dev.ts",
     "build": "pnpm -r build",
-    "start": "node apps/web/bin/start.mjs",
+    "start": "node apps/server/bin/start.ts",
     "desktop": "pnpm --filter @clanki/desktop start",
     "desktop:dev": "pnpm --filter @clanki/desktop dev",
     "clanki": "node apps/server/scripts/clanki.ts",

@@ -6,12 +6,12 @@ Clanki is greenfield: breaking changes are fine, and no old data or behavior has
 
 ## Where we are
 
-Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/db`, `packages/ontology`, `packages/engine`, `packages/integrations` and `apps/server`. It still runs on TanStack Start, which serves both.
+Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/db`, `packages/ontology`, `packages/engine`, `packages/integrations` and `apps/server`, which serves the API and the build of `apps/web`.
 
 Being built in other threads:
 
 - `packages/providers`: agent sessions for Grok and Claude.
-- `apps/desktop`: an Electron app that starts the built server as a child process.
+- `apps/desktop`: an Electron app that starts the server as a child process.
 
 The core types of `ontology` (Person, Message, Parcel and so on) are [designed](../design/core-types.md) but not built.
 
@@ -58,20 +58,30 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 ### Where today's code goes
 
-All code is in the place where it belongs, except what connects TanStack Start to the server until step 7 is done: `src/server.ts`, `src/lib/script-nonce.ts` and `bin/start.mjs` of `apps/web`.
+All code is in the place where it belongs.
 
 ## How today's code keeps to these rules
 
 The lint rule in `packages/oxlint-plugin/src/rules/package-boundaries.ts` knows which package or app each file belongs to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`.
 
-`client.tsx`, `server.ts`, `start.ts` and `lib/script-nonce.ts` of `apps/web` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Only they may import `apps/server`. Step 7 removes them.
-
-Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
+Pages use only `/api`, and the server sends the same empty page for each of them. The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 
 - **Mail** is kept up to date by `createMailSync()`, which takes the mail provider, the credential store and the error callback. The server makes one in `lib/mail.ts` of `apps/server`, and hands it the jobs that say that something changed. What differs per mail service is in `integrations/mail/provider.ts` of `contracts`, and all use of the IMAP library in `mail/connection.ts` of `packages/integrations`.
 - **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
 - **Core type names** are in `ontology/types.ts` of `contracts`. An integration contract can only use those names.
 - **`lib/runtime.ts`** of `apps/server` connects these at startup.
+
+### How a request is answered
+
+`answer()` in `server.ts` of `apps/server` gets every request, in this order:
+
+1. The checks of the host and the origin. Files and pages come after them too.
+2. The API, for every path that can be read as `/api`: the session, then the route. What has no route is a 404 in JSON.
+3. The site: the build of `apps/web`, or Vite in development. The server does not know which pages exist, so it sends the page for `/nope` too, and the browser says that it is not found.
+
+`bin/start.ts` and `bin/dev.ts` differ only in the site, and in that Vite loads the server again when its code changes. Both run from source. There is one process and one port in both, also for hot reload.
+
+The page has one script of its own in it, which sets the theme before anything shows. The policy allows exactly that one, by its hash. Development has no policy for scripts, because Vite adds some.
 
 No integration has its own trigger yet: Gmail writes rows, and automations react to those.
 
@@ -95,7 +105,7 @@ One pull request or more per step, and the app works after each. Every step must
 4. ~~**Extract `db`**, with its migrations and the test database helper.~~ Done.
 5. ~~**Extract `ontology`, then `engine`, then `integrations`,** each with its tests.~~ Done.
 6. ~~**Use `packages/providers`.**~~ Done: it replaced TanStack AI, and chats moved from the browser's storage to the database.
-7. **Create `apps/server` and drop TanStack Start.** Done: all API handlers are behind one `createApp()`, which Start calls, and the server files are in `apps/server`. Next, let the new server serve the web build, and remove Start. Also verify: every request check in `server.test.ts` passes against the new server, chat streams without delay, and `apps/desktop` starts the new entry.
+7. ~~**Create `apps/server` and drop TanStack Start.**~~ Done.
 8. **Settle on `~/.clanki`**, as described below. Done for the web server and desktop.
 9. **Package for `npx clanki`.** Bundle the server with `vp pack`. Keep libSQL and the Grok SDK outside the bundle, because they find their binaries on disk, and leave source maps out. Also verify in CI: the packed file installs in an empty folder and starts.
 
@@ -107,7 +117,7 @@ Later and separately: offline caching and mobile.
 
 ## Decisions
 
-- **No server rendering.** TanStack Start goes, TanStack Router stays. The HTML becomes a public, empty page; the API protects the data.
+- **No server rendering.** The HTML is a public, empty page, and TanStack Router shows the pages in the browser. The API protects the data.
 - **AI runs on the user's own subscription,** signed in on the machine that runs the server. We use the `claude` installed there and do not ship it: it is 337 MB.
 - **Provider sessions are our own small interface:** start, send, stream events, approve or deny a tool, stop. There is one adapter per vendor, on the SDK's own approval callbacks.
 - **Clanki's home is `~/.clanki`,** or `CLANKI_HOME`:
@@ -133,7 +143,7 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 
 - Lint, format and test projects are set up in the root `vite.config.ts`. A package with tests needs its own `vite.config.ts`.
 - Import test functions from `vite-plus/test`. `vp check` also checks types, so there is no `tsc`.
-- Vite allows one development server per checkout. `server.test.ts` passes `--bypass-lock` so that it runs next to yours.
+- Development servers of one checkout that run together need a Vite cache each, set with `CLANKI_VITE_CACHE`. One data folder still allows only one server.
 - `@tanstack/devtools-vite` must stay the first Vite plugin.
 - `server.fs.deny` replaces Vite's own list. A test compares the two, so an upgrade that adds a default fails there. Vite serves files of the whole repository, not only of `apps/web`.
 - Vite+ can cache tasks, but it does not see environment variables unless they are listed. `SENTRY_AUTH_TOKEN` must be, or uploads silently stop.

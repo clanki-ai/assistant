@@ -404,11 +404,12 @@ async function tryApp(
           await Object.assign(new Image(), { src }).decode();
         }
       })()`);
-      const missing = await api.get("/nope", { headers: { accept: "text/html" } });
-      assert.equal(missing.status(), 404);
-      for (const headers of [response?.headers(), missing.headers()]) {
+      // The browser says that the page does not exist, because only it knows the pages.
+      const missing = await page.goto("/nope");
+      await page.getByText("Page not found").waitFor();
+      for (const headers of [response?.headers(), missing?.headers()]) {
         const policy = headers?.["content-security-policy"] ?? "";
-        assert.match(policy, /script-src 'self' 'nonce-[^']+';/);
+        assert.match(policy, /script-src 'self' 'sha256-[^']+';/);
         assert.match(policy, /img-src 'self' data: blob:;/);
         assert.match(policy, /frame-ancestors 'none'/);
       }
@@ -481,9 +482,8 @@ async function smoke(mode: Mode) {
 
   const port = await findFreePort();
   const origin = `http://127.0.0.1:${port}`;
-  // Vite allows one development server per checkout. This one runs next to a developer's own.
   const listener = await startReportListener();
-  const server = run(mode === "dev" ? ["dev", "--bypass-lock"] : ["start"], {
+  const server = run([mode], {
     PORT: String(port),
     DATA_DIR: join(home, mode),
     // The browser gets this at build time, so only the development server passes it on.

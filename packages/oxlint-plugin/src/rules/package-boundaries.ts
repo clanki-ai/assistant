@@ -6,9 +6,6 @@ export const source = join(import.meta.dirname, "../../../../apps/web/src");
 const serverFolder = join(import.meta.dirname, "../../../../apps/server");
 const packagesFolder = join(import.meta.dirname, "../../..");
 
-/** Files of `apps/web` that go away with TanStack Start, or connect it to the server until then. */
-const startFiles = ["client.tsx", "router.tsx", "server.", "start.ts", "lib/script-nonce.ts"];
-
 const packages = ["home", "contracts", "db", "ontology", "engine", "integrations", "providers"];
 
 /** What each package may import besides itself. */
@@ -22,12 +19,11 @@ const allowed: Partial<Record<string, string[]>> = {
   providers: ["home", "contracts"],
   server: packages,
   web: ["contracts"],
-  start: ["server", "web"],
 };
 const allowedTypes: Partial<Record<string, string[]>> = { engine: ["providers"] };
 
 /** Only the apps report errors and know the web framework. */
-const appLibraries = /^@sentry\/|^@tanstack\/react-(?:start|router)/;
+const appLibraries = /^@sentry\/|^@tanstack\/react-router/;
 
 /** The package or app that a file belongs to. See `docs/architecture/monorepo.md`. */
 export function destinationOf(file: string): string | undefined {
@@ -40,11 +36,7 @@ export function destinationOf(file: string): string | undefined {
     return "server";
   }
 
-  const path = relative(source, file);
-  if (path.startsWith("..")) {
-    return undefined;
-  }
-  return startFiles.some((start) => path.startsWith(start)) ? "start" : "web";
+  return relative(source, file).startsWith("..") ? undefined : "web";
 }
 
 /** The text of a string, or of a template without expressions. */

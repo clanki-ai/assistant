@@ -16,8 +16,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-
 
 // Inside the project, where the development server would serve it, and with a name
 // that means something else when read as a glob.
-const project = join(import.meta.dirname, "..");
-const repository = join(project, "../..");
+const repository = join(import.meta.dirname, "../../..");
+const project = join(repository, "apps/web");
 const directory = mkdtempSync(join(project, "node_modules", ".clanki-[test]-(1)-"));
 const children: ChildProcess[] = [];
 const servers: Array<{ output: string }> = [];
@@ -38,15 +38,14 @@ function findFreePort(): Promise<number> {
 }
 
 function startServer(serverPort: number) {
-  // Vite allows one development server per checkout. These run next to a developer's own.
-  const command = ["node_modules/vite-plus/bin/vp", "dev", "apps/web", "--bypass-lock"];
-  const child = spawn(process.execPath, command, {
+  const child = spawn(process.execPath, ["apps/server/bin/dev.ts"], {
     // The root, as `pnpm dev` does.
     cwd: repository,
     // Without the `NODE_PATH` of pnpm's launchers, with which any installed package is found.
     env: {
       PATH: process.env.PATH,
       PORT: String(serverPort),
+      CLANKI_HOME: join(directory, "home"),
       DATA_DIR: join(directory, "data"),
       CLANKI_VITE_CACHE: join(directory, "node_modules/.vite"),
       // Set but blank, so that a developer's `.env` cannot change the outcome.
@@ -133,9 +132,13 @@ const run = promisify(execFile);
 
 /** What `pnpm clanki link` prints while the server runs. */
 async function getLink(): Promise<string> {
-  const command = run(process.execPath, ["../server/scripts/clanki.ts", "link"], {
-    cwd: project,
-    env: { PATH: process.env.PATH, DATA_DIR: join(directory, "data") },
+  const command = run(process.execPath, ["apps/server/scripts/clanki.ts", "link"], {
+    cwd: repository,
+    env: {
+      PATH: process.env.PATH,
+      CLANKI_HOME: join(directory, "home"),
+      DATA_DIR: join(directory, "data"),
+    },
   });
   const { stdout } = await track("clanki link", command);
   return stdout.trim();
@@ -157,7 +160,7 @@ const createEntity = (name: string, headers: OutgoingHttpHeaders) =>
     body: JSON.stringify({ name }),
   });
 
-// Starts the built server, which takes a while on a busy machine.
+// Starts the development server, which takes a while on a busy machine.
 // oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- see above
 beforeAll(async () => {
   port = await findFreePort();
@@ -198,7 +201,7 @@ describe("server", () => {
   ])("does not serve %s without a session", async (path) => {
     const { status, body } = await send("GET", path, { headers: { accept: "application/json" } });
 
-    expect([307, 308, 401]).toContain(status);
+    expect([400, 401]).toContain(status);
     expect(body).not.toContain('"data"');
   });
 
@@ -207,12 +210,10 @@ describe("server", () => {
   });
 
   it("refuses requests for a host it does not know", async () => {
-    // An address, because the development server itself already refuses unknown names.
     const headers = { cookie, host: `192.0.2.1:${port}` };
 
     expect((await send("GET", "/api/entities", { headers })).status).toBe(421);
     expect((await send("GET", "/connect", { headers })).status).toBe(421);
-    // Vite itself lets every `.localhost` name through.
     const get = (host: string) => send("GET", "/api/session", { headers: { cookie, host } });
     expect((await get("other-branch.clanki.localhost")).status).toBe(421);
     expect((await get("my-branch.clanki.localhost")).status).toBe(401);

@@ -6,7 +6,7 @@ import { sep } from "node:path";
  */
 const SERVER_COMMAND = new RegExp(
   String.raw`^\S*node (?:-\S+ )*(?:\S*/server-host\.ts )?` +
-    String.raw`(?:\S*portless/dist/cli\.js run |\S*vite-plus/\S+ (?:dev|preview|test)\b|\S*bin/start\.mjs\b)`,
+    String.raw`(?:\S*portless/dist/cli\.js run |\S*vite-plus/\S+ (?:dev|preview|test)\b|\S*apps/server/bin/(?:start|dev)\.ts\b)`,
 );
 /** The desktop app, which stops its own server. Not its helper processes, which end with it. */
 const DESKTOP_PROGRAM = /^node_modules\/\S*\/electron\/dist\/\S*[Ee]lectron (?!Helper)/;
