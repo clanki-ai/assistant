@@ -2,11 +2,10 @@ import { StrictMode } from "react";
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot } from "react-dom/client";
 
-import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { router } from "#/router.tsx";
 import { log } from "@clanki/contracts/log";
 
-if (SENTRY_CLIENT_DSN) {
+if (import.meta.env.VITE_SENTRY_DSN) {
   // Before anything renders, or it misses what fails in the first moments. Without a DSN nobody loads it.
   await import("#/lib/sentry/start.ts").then(
     ({ startSentry }) => startSentry(router),

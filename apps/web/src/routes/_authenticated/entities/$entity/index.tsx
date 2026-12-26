@@ -6,8 +6,7 @@ import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
-import { ignoreApiError } from "#/lib/api/client.ts";
-import { client } from "#/lib/client.ts";
+import { client, ignoreApiError } from "#/lib/client.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import {
   formatCellValue,

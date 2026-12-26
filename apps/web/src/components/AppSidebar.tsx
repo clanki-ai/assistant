@@ -2,7 +2,6 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { Bug, Database, Settings, SquarePen, Workflow } from "lucide-react";
 
 import { ChatList } from "#/components/chat/ChatList.tsx";
-import { SENTRY_CLIENT_DSN } from "#/lib/sentry/config.ts";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import {
   Sidebar,
@@ -67,7 +66,7 @@ export function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
-          {SENTRY_CLIENT_DSN ? (
+          {import.meta.env.VITE_SENTRY_DSN ? (
             <SidebarMenuItem>
               <SidebarMenuButton
                 onClick={() => {

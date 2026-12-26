@@ -78,9 +78,7 @@ export function ChatList({ onOpen }: { onOpen: () => void }) {
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
-      {deleting ? (
-        <DeleteChatDialog key={deleting.id} chat={deleting} onClose={() => setDeleting(null)} />
-      ) : null}
+      {deleting ? <DeleteChatDialog chat={deleting} onClose={() => setDeleting(null)} /> : null}
     </>
   );
 }

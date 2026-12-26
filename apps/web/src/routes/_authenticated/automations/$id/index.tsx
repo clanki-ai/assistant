@@ -9,7 +9,7 @@ import {
   updateAutomation,
 } from "@clanki/client/data/automations";
 import { useMutation, useQuery } from "@clanki/client/react";
-import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
+import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { Page } from "#/components/Page.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -44,10 +44,11 @@ function AutomationDetailPage() {
         <ErrorAlert title="Could not load the automation" error={error} />
       </Page>
     ) : (
-      <CollectionStatusPage
-        backTo={automationBackTo}
-        message={automations ? "Automation not found." : "Loading automation…"}
-      />
+      <Page backTo={automationBackTo}>
+        <CollectionStatusCard
+          message={automations ? "Automation not found." : "Loading automation…"}
+        />
+      </Page>
     );
   }
 

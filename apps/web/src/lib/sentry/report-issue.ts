@@ -1,31 +1,7 @@
-import * as Sentry from "@sentry/react";
 import { getFeedback, getReplay } from "@sentry/react";
 import { log } from "@clanki/contracts/log";
 
-let activeDialog: { open: () => void; close: () => void; removeFromDom: () => void } | null = null;
-
-function getReportContext() {
-  return {
-    url: window.location.href,
-    path: window.location.pathname,
-    userAgent: navigator.userAgent,
-  };
-}
-
-export function registerReportIssueHooks(): void {
-  Sentry.getClient()?.on("beforeSendFeedback", (feedbackEvent) => {
-    const feedbackContext = feedbackEvent.contexts.feedback;
-
-    feedbackEvent.contexts = {
-      ...feedbackEvent.contexts,
-      feedback: {
-        ...feedbackContext,
-        source: "report-issue",
-      },
-      report: getReportContext(),
-    };
-  });
-}
+let activeDialog: { removeFromDom: () => void } | null = null;
 
 /**
  * Opens Sentry's feedback form after starting session replay so the report

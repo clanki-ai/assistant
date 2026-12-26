@@ -1,15 +1,30 @@
 import { useEffect } from "react";
 import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 
+import { checkSession, openSession } from "@clanki/client/data/session";
+import { isClientError, Unreachable } from "@clanki/client/errors";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
 import { useThemeMode } from "#/lib/theme-mode.ts";
-import { fetchSession, redeemLink } from "#/lib/session-client.ts";
+import { client } from "#/lib/client.ts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 /** Of the link that was opened, until it is used. */
 let token: string | null = null;
+
+/** Opens a session for this browser. Returns why it could not, or null when it did. */
+async function redeemLink(link: string): Promise<string | null> {
+  try {
+    await client.run(openSession({ link }));
+    return null;
+  } catch (error) {
+    if (isClientError(error) && !(error instanceof Unreachable)) {
+      return error.message;
+    }
+    throw error;
+  }
+}
 
 /** Where one-time links lead. Without one, it tells how to get in. */
 export const Route = createFileRoute("/connect")({
@@ -20,7 +35,7 @@ export const Route = createFileRoute("/connect")({
       throw redirect({ to: "/connect", replace: true });
     }
     if (token === null) {
-      if (await fetchSession()) {
+      if (await client.run(checkSession)) {
         throw redirect({ to: "/", replace: true });
       }
       return { problem: null, hasAccess: false };
@@ -32,7 +47,7 @@ export const Route = createFileRoute("/connect")({
       throw redirect({ to: "/", replace: true });
     }
     // The link was useless, but this browser may have had access already.
-    return { problem, hasAccess: (await fetchSession()) !== null };
+    return { problem, hasAccess: (await client.run(checkSession)) !== null };
   },
   component: ConnectPage,
   errorComponent: ErrorScreen,

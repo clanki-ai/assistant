@@ -47,17 +47,9 @@ export function ToolApprovalCard({ call, disabled, onDecide }: ToolApprovalCardP
           <CreateLinkApprovalDetailsView details={details} />
         ) : null}
 
-        {details.kind === "create_automation" ||
-        details.kind === "update_automation" ||
-        details.kind === "delete_automation" ? (
+        {"input" in details || details.kind === "fallback" ? (
           <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-            {JSON.stringify(details.input, null, 2)}
-          </pre>
-        ) : null}
-
-        {details.kind === "fallback" ? (
-          <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-            {JSON.stringify(call.input, null, 2)}
+            {JSON.stringify("input" in details ? details.input : call.input, null, 2)}
           </pre>
         ) : null}
       </CardContent>

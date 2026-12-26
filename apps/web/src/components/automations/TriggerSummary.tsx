@@ -1,5 +1,5 @@
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
-import { formatFilterClause, formatTriggerLabel } from "#/lib/automations/display.ts";
+import { formatFilterClause, TRIGGER_LABELS } from "#/lib/automations/display.ts";
 import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 
 type TriggerSummaryProps = {
@@ -12,7 +12,7 @@ export function TriggerSummary({ trigger, nestedEntityButton = false }: TriggerS
 
   return (
     <span>
-      {formatTriggerLabel(trigger.type)} in{" "}
+      {TRIGGER_LABELS[trigger.type]} in{" "}
       <EntityButton name={trigger.entity} nested={nestedEntityButton} />
       {filters && filters.length > 0 ? (
         <> when {filters.map((filter) => formatFilterClause(filter)).join(" and ")}</>

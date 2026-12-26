@@ -255,7 +255,7 @@ async function tryApp(
   await step("the settings change the theme", async () => {
     await page.goto("/entities?settings=appearance");
     await page.getByRole("button", { name: "Dark", exact: true }).click();
-    await page.locator("html[data-theme=dark]").waitFor();
+    await page.locator("html.dark").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
   });

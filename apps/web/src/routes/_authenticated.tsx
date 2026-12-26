@@ -1,5 +1,6 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
+import { checkSession } from "@clanki/client/data/session";
 import { ClientContext } from "@clanki/client/react";
 import { AppSidebar } from "#/components/AppSidebar.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
@@ -8,14 +9,13 @@ import { parseSettingsSearch } from "#/components/settings/sections.ts";
 import { SettingsDialog } from "#/components/settings/SettingsDialog.tsx";
 import { client } from "#/lib/client.ts";
 import { useThemeMode } from "#/lib/theme-mode.ts";
-import { fetchSession } from "#/lib/session-client.ts";
 import { isSidebarOpen } from "#/lib/sidebar-state.ts";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export const Route = createFileRoute("/_authenticated")({
   validateSearch: parseSettingsSearch,
   beforeLoad: async () => {
-    const session = await fetchSession();
+    const session = await client.run(checkSession);
     if (!session) {
       throw redirect({ to: "/connect" });
     }
