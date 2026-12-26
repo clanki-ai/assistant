@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Smartphone } from "lucide-react";
+import { Copy, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 
@@ -149,8 +149,10 @@ function Pairing({ address, known }: { address: string; known: Set<string> | nul
       <DialogHeader>
         <DialogTitle>{added.device ?? "The device"} is connected</DialogTitle>
         <DialogDescription>
-          To open Clanki like an app, choose “Add to Home Screen” in the browser of the phone. If it
-          is not yours, close this and remove it from the list.
+          {added.kind === "app"
+            ? null
+            : "To open Clanki like an app, choose “Add to Home Screen” in the browser of the phone. "}
+          If it is not yours, close this and remove it from the list.
         </DialogDescription>
       </DialogHeader>
     );
@@ -160,8 +162,8 @@ function Pairing({ address, known }: { address: string; known: Set<string> | nul
       <DialogHeader>
         <DialogTitle>Connect a phone</DialogTitle>
         <DialogDescription>
-          Scan this code with the camera of your phone, with Tailscale connected. It opens {address}
-          , works once, and gives access to all your data.
+          Scan this code with the Clanki app or the camera of your phone, with Tailscale connected.
+          It opens {address}, works once, and gives access to all your data.
         </DialogDescription>
       </DialogHeader>
       <PairingCode key={attempt} onRenew={() => setAttempt(attempt + 1)} />
@@ -169,11 +171,30 @@ function Pairing({ address, known }: { address: string; known: Set<string> | nul
   );
 }
 
+/**
+ * Whether it worked. The desktop app refuses its page the clipboard API, because the page shows mail
+ * of strangers. This old way only works while the user clicks, so it needs no permission.
+ */
+function copyText(text: string): boolean {
+  let hasCopied = false;
+  const onCopy = (event: ClipboardEvent) => {
+    event.preventDefault();
+    event.clipboardData?.setData("text/plain", text);
+    hasCopied = event.clipboardData !== null;
+  };
+  document.addEventListener("copy", onCopy, { once: true, capture: true });
+  // oxlint-disable-next-line typescript/no-deprecated -- the desktop app denies what replaces it
+  document.execCommand("copy");
+  document.removeEventListener("copy", onCopy, { capture: true });
+  return hasCopied;
+}
+
 /** The link exists for as long as this is on screen, and no longer than 2 minutes. */
 function PairingCode({ onRenew }: { onRenew: () => void }) {
   const [link, setLink] = useState<PairingLink | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [hasExpired, setHasExpired] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- holds a link on the server while its code is on screen
   useEffect(() => {
@@ -227,6 +248,14 @@ function PairingCode({ onRenew }: { onRenew: () => void }) {
             Works until{" "}
             {link.expiresAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.
           </p>
+          <Button variant="outline" size="sm" onClick={() => setCopied(copyText(link.href))}>
+            <Copy aria-hidden />
+            {copied ? "Copied" : "Copy link"}
+          </Button>
+          <ErrorAlert
+            title="Could not copy the link"
+            error={copied === false ? "Scan the code instead." : null}
+          />
         </>
       ) : null}
     </div>
