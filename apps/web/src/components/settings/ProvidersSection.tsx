@@ -38,6 +38,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export function ProvidersSection() {
   // Checked each time the section opens, and never by itself after that.
@@ -334,26 +342,43 @@ function ModelChoice({ provider: { name, models, status } }: { provider: Provide
       <div className="grid gap-3 sm:grid-cols-2">
         {MODEL_PURPOSES.map(({ purpose, label }) => {
           const chosen = models[purpose] ?? available?.find(({ isDefault }) => isDefault)?.id;
+          const items = available?.map(({ id, name: modelName }) => ({
+            value: id,
+            label: modelName,
+          }));
           // Keeps a choice visible that the provider no longer offers, or did not tell yet.
-          const isListed = available?.some(({ id }) => id === chosen);
+          const options =
+            chosen && !items?.some(({ value }) => value === chosen)
+              ? [{ value: chosen, label: chosen }, ...(items ?? [])]
+              : (items ?? []);
+          const id = `${name}-${purpose}-model`;
           return (
-            <label key={purpose} className="flex flex-col gap-1.5 text-muted-foreground">
-              {label}
-              <select
-                className="h-9 w-full pointer-coarse:h-11 pointer-coarse:text-base rounded-xl border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
-                value={chosen ?? ""}
+            <div key={purpose} className="flex flex-col gap-1.5 text-muted-foreground">
+              <Label htmlFor={id} className="font-normal">
+                {label}
+              </Label>
+              <Select
+                items={options}
+                value={chosen ?? null}
                 disabled={!available || choose.isPending}
-                onChange={({ target }) => choose.mutate({ purpose, model: target.value })}
+                onValueChange={(model) => {
+                  if (model && model !== chosen) {
+                    choose.mutate({ purpose, model });
+                  }
+                }}
               >
-                {chosen ? null : <option value="">No models loaded</option>}
-                {chosen && !isListed ? <option value={chosen}>{chosen}</option> : null}
-                {available?.map(({ id, name: modelName }) => (
-                  <option key={id} value={id}>
-                    {modelName}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger id={id} className="w-full text-foreground">
+                  <SelectValue placeholder="No models loaded" />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map(({ value, label: optionLabel }) => (
+                    <SelectItem key={value} value={value}>
+                      {optionLabel}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           );
         })}
       </div>
