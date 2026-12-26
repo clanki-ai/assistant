@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { ReadableStream } from "node:stream/web";
 
 import { deleteSession, getSessionMessages, query } from "@anthropic-ai/claude-agent-sdk";
-import type { Options, SDKResultMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type {
+  ModelInfo,
+  Options,
+  SDKResultMessage,
+  SDKUserMessage,
+} from "@anthropic-ai/claude-agent-sdk";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -14,7 +19,13 @@ import { AiError } from "../errors.ts";
 import { Session } from "../session.ts";
 import type { Turn } from "../session.ts";
 import { toJsonSchema } from "../tool-schema.ts";
-import type { AgentTool, AiProvider, SessionOptions, UserMessage } from "../types.ts";
+import type {
+  AgentTool,
+  AiProvider,
+  ProviderModel,
+  SessionOptions,
+  UserMessage,
+} from "../types.ts";
 import {
   ClaudeGuard,
   LOCKDOWN_ENVIRONMENT,
@@ -187,6 +198,27 @@ async function run(input: {
   return result;
 }
 
+/**
+ * Claude Code lists its default as a model of its own, next to the one that it stands for.
+ *
+ * @internal Exported for its tests.
+ */
+export function toProviderModels(
+  models: ReadonlyArray<Pick<ModelInfo, "value" | "displayName" | "resolvedModel">>,
+): ProviderModel[] {
+  const fallback = models.find(({ value }) => value === "default");
+  const others = models.filter((model) => model !== fallback);
+  const target = others.find(
+    ({ resolvedModel }) => resolvedModel !== undefined && resolvedModel === fallback?.resolvedModel,
+  );
+  const listed = fallback && !target ? [fallback, ...others] : others;
+  return listed.map((model) => ({
+    id: model.value,
+    name: model === fallback ? (model.resolvedModel ?? model.displayName) : model.displayName,
+    isDefault: model === (target ?? fallback),
+  }));
+}
+
 /** Claude, by running the user's own Claude Code through Anthropic's Agent SDK. */
 export function createClaudeProvider(options: ClaudeOptions): AiProvider {
   const open = () =>
@@ -241,11 +273,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
         options: { ...(await prepare(undefined)), persistSession: false, abortController },
       });
       try {
-        const models = await idle.supportedModels();
-        // Leaving out the model does the same as this one.
-        return models
-          .filter(({ value }) => value !== "default")
-          .map(({ value, displayName }) => ({ id: value, name: displayName }));
+        return toProviderModels(await idle.supportedModels());
       } finally {
         abortController.abort();
         idle.close();

@@ -4,7 +4,12 @@ import type { z } from "zod";
 import type { AiError } from "./errors.ts";
 import type { ToolCallStore } from "./tool-calls.ts";
 
-export type ProviderModel = { id: string; name: string };
+export type ProviderModel = {
+  id: string;
+  name: string;
+  /** Whether the vendor uses this one when no model is asked for. */
+  isDefault: boolean;
+};
 
 export type SignInOptions = {
   /** Receives the vendor's sign-in page, to open or show to the user. */

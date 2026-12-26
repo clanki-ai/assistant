@@ -37,7 +37,9 @@ export const providerInfoSchema = z.object({
   signIn: signInStepSchema.nullable(),
 });
 
-export const modelsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
+export const modelsSchema = z.array(
+  z.object({ id: z.string(), name: z.string(), isDefault: z.boolean() }),
+);
 
 export const chooseProviderSchema = z.object({ provider: z.string() });
 export const chooseModelSchema = z.object({

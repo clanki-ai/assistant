@@ -333,7 +333,7 @@ function ModelChoice({ provider: { name, models, status } }: { provider: Provide
     <>
       <div className="grid gap-3 sm:grid-cols-2">
         {MODEL_PURPOSES.map(({ purpose, label }) => {
-          const chosen = models[purpose];
+          const chosen = models[purpose] ?? available?.find(({ isDefault }) => isDefault)?.id;
           // Keeps a choice visible that the provider no longer offers, or did not tell yet.
           const isListed = available?.some(({ id }) => id === chosen);
           return (
@@ -343,9 +343,9 @@ function ModelChoice({ provider: { name, models, status } }: { provider: Provide
                 className="h-9 w-full pointer-coarse:h-11 pointer-coarse:text-base rounded-xl border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 value={chosen ?? ""}
                 disabled={!available || choose.isPending}
-                onChange={({ target }) => choose.mutate({ purpose, model: target.value || null })}
+                onChange={({ target }) => choose.mutate({ purpose, model: target.value })}
               >
-                <option value="">Provider’s default</option>
+                {chosen ? null : <option value="">No models loaded</option>}
                 {chosen && !isListed ? <option value={chosen}>{chosen}</option> : null}
                 {available?.map(({ id, name: modelName }) => (
                   <option key={id} value={id}>
