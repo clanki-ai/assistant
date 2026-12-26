@@ -393,6 +393,20 @@ export default defineConfig({
         rules: { "clanki/api-route-requires-session": "error" },
       },
       {
+        files: ["apps/mobile/**"],
+        rules: { "clanki/no-web-markup-in-native-app": "error" },
+      },
+      {
+        // React shows the 0 of `{count && <List />}`.
+        files: ["**/*.tsx"],
+        rules: {
+          "typescript/strict-boolean-expressions": [
+            "error",
+            { allowNullableBoolean: true, allowNullableString: true, allowNumber: false },
+          ],
+        },
+      },
+      {
         // The rows module, and tests that set up their data directly.
         files: [
           "packages/ontology/src/rows.ts",

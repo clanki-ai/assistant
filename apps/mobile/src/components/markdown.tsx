@@ -16,7 +16,7 @@ function useTextColor(): string {
   return use(TextColor) ?? colors.text;
 }
 
-function Paragraph({ children, style }: { children: ReactNode; style?: TextStyle }) {
+function ParagraphText({ children, style }: { children: ReactNode; style?: TextStyle }) {
   const color = useTextColor();
   return (
     <Text selectable style={[{ color, fontSize: 17, lineHeight: 24 }, style]}>
@@ -106,16 +106,16 @@ function Block({ node }: { node: Nodes }) {
   switch (node.type) {
     case "paragraph":
       return (
-        <Paragraph>
+        <ParagraphText>
           <Inline nodes={node.children} />
-        </Paragraph>
+        </ParagraphText>
       );
     case "heading": {
       const fontSize = HEADING_SIZES[node.depth - 1] ?? 17;
       return (
-        <Paragraph style={{ fontSize, lineHeight: fontSize * 1.3, fontWeight: "600" }}>
+        <ParagraphText style={{ fontSize, lineHeight: fontSize * 1.3, fontWeight: "600" }}>
           <Inline nodes={node.children} />
-        </Paragraph>
+        </ParagraphText>
       );
     }
     case "list":
@@ -157,7 +157,7 @@ function Block({ node }: { node: Nodes }) {
     case "thematicBreak":
       return <View style={{ height: 1, backgroundColor: colors.border }} />;
     default:
-      return <Paragraph>{toPlainText(node)}</Paragraph>;
+      return <ParagraphText>{toPlainText(node)}</ParagraphText>;
   }
 }
 
@@ -165,9 +165,9 @@ function Item({ item, marker }: { item: ListItem; marker: string }) {
   const isTask = typeof item.checked === "boolean";
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
-      <Paragraph style={{ minWidth: 16, fontVariant: ["tabular-nums"] }}>
+      <ParagraphText style={{ minWidth: 16, fontVariant: ["tabular-nums"] }}>
         {isTask ? (item.checked ? "☑" : "☐") : marker}
-      </Paragraph>
+      </ParagraphText>
       <View style={{ flex: 1 }}>
         <Blocks nodes={item.children} gap={6} />
       </View>
@@ -194,7 +194,7 @@ function TableBlock({ table }: { table: Table }) {
                 key={index}
                 style={{ width: COLUMN_WIDTH, paddingVertical: 8, paddingRight: 12 }}
               >
-                <Paragraph
+                <ParagraphText
                   style={{
                     fontSize: 15,
                     lineHeight: 20,
@@ -202,7 +202,7 @@ function TableBlock({ table }: { table: Table }) {
                   }}
                 >
                   <Inline nodes={cell.children} />
-                </Paragraph>
+                </ParagraphText>
               </View>
             ))}
           </View>
