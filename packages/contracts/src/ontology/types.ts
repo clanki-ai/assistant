@@ -73,19 +73,15 @@ export const insertRowsSchema = z.object({
   rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
 });
 
-export const insertRowsBodySchema = z.object({
-  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
-});
-
-export const updateRowBodySchema = z.object({
-  values: nonEmptyRowValuesSchema,
-});
+export const insertRowsBodySchema = insertRowsSchema.omit({ entity: true });
 
 export const updateRowSchema = z.object({
   entity: mutableEntitySchema,
   rowId: z.number().int().positive(),
   values: nonEmptyRowValuesSchema,
 });
+
+export const updateRowBodySchema = updateRowSchema.pick({ values: true });
 
 export const deleteRowSchema = z.object({
   entity: mutableEntitySchema,
@@ -113,12 +109,7 @@ export type EntityColumn = z.infer<typeof entityColumnSchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
-export type ListRowsOptions = {
-  sort?: string;
-  order?: z.infer<typeof listRowsOrderSchema>;
-  limit?: number;
-  filters?: RowValues;
-};
+export type ListRowsOptions = Omit<z.input<typeof listRowsSchema>, "entity">;
 export type ListRowsQuery = z.infer<typeof listRowsQuerySchema>;
 export type RowValues = z.infer<typeof rowValuesSchema>;
 
