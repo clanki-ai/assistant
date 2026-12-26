@@ -1,15 +1,16 @@
 import * as Sentry from "@sentry/node";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import type { AppConfig } from "#/config/index.ts";
+import { parseOrNull } from "@clanki/contracts/parse";
 import { withoutStatementValues } from "@clanki/db/errors";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
 /** What is kept of a request that this server made. */
-const requestSchema = z.object({
-  url: z.string(),
-  "http.method": z.unknown(),
-  status_code: z.unknown(),
+const requestSchema = Schema.Struct({
+  url: Schema.String,
+  "http.method": Schema.Unknown,
+  status_code: Schema.Unknown,
 });
 
 /** Without a DSN nothing is initialised, and capturing errors only logs them. */
@@ -45,12 +46,12 @@ export function initServerSentry({
       if (breadcrumb.category === "console") {
         return null;
       }
-      const request = requestSchema.safeParse(breadcrumb.data);
-      if (!request.success) {
+      const request = parseOrNull(requestSchema, breadcrumb.data);
+      if (!request) {
         return breadcrumb;
       }
       // The path of a webhook is often its password.
-      const { url, ...data } = request.data;
+      const { url, ...data } = request;
       return { ...breadcrumb, data: { ...data, url: URL.parse(url)?.origin } };
     },
   });
