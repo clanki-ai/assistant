@@ -1,9 +1,9 @@
 import { join, relative, sep } from "node:path";
 
-import { definePlugin, defineRule, type ESTree } from "vite-plus/lint/plugins";
+import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-const source = join(import.meta.dirname, "../apps/web/src");
-const packagesFolder = join(import.meta.dirname, "../packages");
+const source = join(import.meta.dirname, "../../../../apps/web/src");
+const packagesFolder = join(import.meta.dirname, "../../..");
 
 /**
  * The package each file of `apps/web/src` will move to, by the start of its path. The first match counts.
@@ -91,7 +91,11 @@ function literalText(node: ESTree.Expression): unknown {
   return node.type === "Literal" ? node.value : undefined;
 }
 
-const packageBoundaries = defineRule({
+export const packageBoundaries = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Allow only the imports between packages that the monorepo plan allows." },
+  },
   create(context) {
     const from = destinationOf(context.filename);
     if (from === undefined) {
@@ -148,9 +152,4 @@ const packageBoundaries = defineRule({
       TSImportType: (node) => check(node, node.source.value, true),
     };
   },
-});
-
-export default definePlugin({
-  meta: { name: "clanki" },
-  rules: { "package-boundaries": packageBoundaries },
 });

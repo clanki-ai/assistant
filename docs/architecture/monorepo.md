@@ -30,6 +30,7 @@ packages/
   engine/         workflows: triggers, automations, steps, runs, and the job runner
   integrations/   external services that ship with Clanki, starting with Gmail
   providers/      AI vendors: sign-in, models and agent sessions
+  oxlint-plugin/  the lint rules of this repository, which only the lint config loads
 ```
 
 The product is called Clanki. The word "ontology", its old name, is only for the data model: this package, and the `ontology_` tables.
@@ -67,7 +68,7 @@ Paths are inside `apps/web/src`. The code of `contracts`, `db`, `ontology` and `
 
 ## How today's code keeps to these rules
 
-The lint rule in `scripts/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`. When a step moves files, remove their lines from the rule.
+The lint rule in `packages/oxlint-plugin/src/rules/package-boundaries.ts` knows which package each file will move to, and reports imports, including types and `import()`, that the table above does not allow. It checks the packages in `packages/` too, and keeps `node:` modules out of `contracts`. When a step moves files, remove their lines from the rule.
 
 `client.tsx`, `start.ts`, `lib/auth-middleware.ts` and `lib/script-nonce.ts` exist only for TanStack Start. The rule calls them `start`, and `router.tsx` as well while it uses the nonce. Step 7 removes them.
 
