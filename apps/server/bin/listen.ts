@@ -7,7 +7,10 @@ import { claimLoopback, createDrain } from "../src/lib/http-server.ts";
 import type { Site } from "../src/lib/site.ts";
 import type * as AppModule from "../src/server.ts";
 
-type App = Pick<typeof AppModule, "answer" | "printWayIn" | "startRuntime" | "stopRuntime">;
+type App = Pick<
+  typeof AppModule,
+  "answer" | "printWayIn" | "startRuntime" | "stopRuntime" | "stopTailscaleRetries"
+>;
 
 type Options = {
   /** Called for every request, so that development can answer with the newest code. */
@@ -59,6 +62,8 @@ export async function listen({ loadApp, createSite }: Options): Promise<void> {
       process.exit(1);
     }
     stopping = true;
+    // They ask the desktop app, which can be gone while the open requests finish.
+    (await loadApp()).stopTailscaleRetries();
 
     // The port stays taken until the process has ended. Whoever had it could get the local secret.
     await drain();

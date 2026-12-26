@@ -1,4 +1,4 @@
-import { fork, type ChildProcess } from "node:child_process";
+import { fork, type ChildProcess, type Serializable } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,7 @@ export type Server = {
 
 /**
  * Settings for a server with its data in `home`, reachable only by a window on this machine. The one
- * other address it may answer to is that for phones, which the owner enters in the window.
+ * other address it may answer to is that for phones, which the owner enters or switches on in the window.
  */
 export function serverEnvironment(home: string, port: number) {
   return {
@@ -41,14 +41,20 @@ export function getOrigin(port: number): string {
   return `http://127.0.0.1:${port}`;
 }
 
-type ServerOptions = { home: string; port: number; logFile: string };
+type ServerOptions = {
+  home: string;
+  port: number;
+  logFile: string;
+  /** Answers what the server asks once it listens, or gives null when the message is not a question. */
+  answer: (message: unknown) => Promise<Serializable | null>;
+};
 
 /**
  * Starts the server in its own process, with Electron's binary acting as Node, and waits until it
  * listens. Only our own child can say so: another program that answers on the port is not taken for
  * the server, as the child then fails to start.
  */
-export async function startServer({ home, port, logFile }: ServerOptions): Promise<Server> {
+export async function startServer({ home, port, logFile, answer }: ServerOptions): Promise<Server> {
   const log = openLog(logFile);
   const host = fileURLToPath(new URL("server-host.ts", import.meta.url));
   const child = fork(host, [serverEntry], {
@@ -58,6 +64,7 @@ export async function startServer({ home, port, logFile }: ServerOptions): Promi
       ...process.env,
       ...serverEnvironment(home, port),
       LOG_FILE: logFile,
+      DESKTOP_APP: "1",
       ELECTRON_RUN_AS_NODE: "1",
     },
     // Its own process group, so that Ctrl+C reaches only the app, which then stops the server.
@@ -65,6 +72,19 @@ export async function startServer({ home, port, logFile }: ServerOptions): Promi
     stdio: ["ignore", log, log, "ipc"],
   });
   closeSync(log);
+  const ready = waitUntilReady(child, logFile);
+  child.on("message", (message) => {
+    void ready
+      .then(
+        () => answer(message),
+        () => null,
+      )
+      .then((reply) => {
+        if (reply !== null && child.connected) {
+          child.send(reply);
+        }
+      });
+  });
 
   const exited = new Promise<void>((resolve) => {
     child.once("exit", () => resolve());
@@ -74,7 +94,7 @@ export async function startServer({ home, port, logFile }: ServerOptions): Promi
   const stop = () => stopServer(child, exited);
 
   try {
-    await waitUntilReady(child, logFile);
+    await ready;
   } catch (error) {
     await stop();
     throw error;
@@ -92,7 +112,7 @@ function waitUntilReady(child: ChildProcess, logFile: string): Promise<void> {
       finish();
     };
 
-    child.once("message", (message) => {
+    child.on("message", (message) => {
       if (message === "ready") {
         settle(resolve);
       }

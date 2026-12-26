@@ -17,6 +17,7 @@ import {
 import { keepAccess } from "./access.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
 import { log } from "./log.ts";
+import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 
 // Before anything can fail, also reading the environment.
 if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
@@ -27,6 +28,7 @@ const logFile = join(home, "logs", "desktop-server.log");
 
 let window: BrowserWindow | undefined;
 let server: Server | undefined;
+let tailscale: ReturnType<typeof createTailscaleSwitch> | undefined;
 let origin: string | undefined;
 let quitting = false;
 let failing = false;
@@ -116,17 +118,32 @@ async function fail(message: string, reason: string): Promise<void> {
 async function quitServer(): Promise<void> {
   quitting = true;
   cutOff(session.defaultSession);
+  await tailscale?.release();
   await server?.stop();
 }
 
 /** Returns the address to show. */
 async function startOwnServer(): Promise<string> {
   const port = await loadOrPickPort(join(app.getPath("userData"), "server-port"));
-  const started = await startServer({ home, port, logFile });
+  const { flip, release } = createTailscaleSwitch({
+    file: join(app.getPath("userData"), "tailscale.json"),
+    port,
+    env: process.env,
+    // Agents and CI run it hidden, and must not change the network of the owner.
+    ...(hidden ? { programs: [] } : {}),
+  });
+  tailscale = { flip, release };
+  const started = await startServer({
+    home,
+    port,
+    logFile,
+    answer: (message) => answerTailscaleRequest(message, flip),
+  });
   server = started;
   void started.exited.then(() => {
     cutOff(session.defaultSession);
     if (!quitting) {
+      void release();
       void fail(
         "Clanki stopped unexpectedly",
         `Start it again to continue. The last thing its server reported:\n\n${readLastLines(logFile)}`,

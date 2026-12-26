@@ -11,6 +11,7 @@ import type { Site } from "#/lib/site.ts";
 
 // The development server loads all of it again after a change, so `bin/listen.ts` takes it from here.
 export { printWayIn } from "#/lib/auth/address.ts";
+export { stopTailscaleRetries } from "#/lib/auth/tailscale.ts";
 export { startRuntime, stopRuntime } from "#/lib/runtime.ts";
 
 const answerApi = createApp(routes);

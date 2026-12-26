@@ -43,6 +43,7 @@ import {
   signInCodeSchema,
   signInStepSchema,
 } from "./schemas.ts";
+import { switchTailscaleSchema, tailscaleStateSchema } from "./tailscale.ts";
 
 const isTrue = z.literal(true);
 
@@ -119,6 +120,11 @@ export const pairingLinkApi = defineApi("/api/pairing-links/$id", {
 export const phoneAddressApi = defineApi("/api/phone-address", {
   GET: endpoint({ data: phoneAccessSchema }),
   PUT: endpoint({ body: savePhoneAddressSchema, data: phoneAccessSchema }),
+});
+/** Null when no desktop app started the server. */
+export const tailscaleApi = defineApi("/api/tailscale", {
+  GET: endpoint({ data: tailscaleStateSchema.nullable() }),
+  PUT: endpoint({ body: switchTailscaleSchema, data: tailscaleStateSchema.nullable() }),
 });
 export const sessionApi = defineApi("/api/session", {
   GET: endpoint({ data: sessionInfoSchema }),

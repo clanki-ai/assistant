@@ -5,12 +5,14 @@ import type { z } from "zod";
 
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { QrCode } from "#/components/settings/QrCode.tsx";
+import { TailscaleSwitch } from "#/components/settings/TailscaleSwitch.tsx";
 import {
   createPairingLink,
   deletePairingLink,
   devicesQueryOptions,
   phoneAccessQueryOptions,
   savePhoneAddress,
+  tailscaleQueryOptions,
 } from "#/lib/devices.ts";
 import type { Device, pairingLinkSchema } from "@clanki/contracts/api/devices";
 import { Button } from "@/components/ui/button";
@@ -28,6 +30,11 @@ type PairingLink = z.infer<typeof pairingLinkSchema>;
 /** Where phones find this Clanki. Only the desktop app changes that, and lets phones in. */
 export function PhoneAccess({ devices, isDesktop }: { devices: Device[]; isDesktop: boolean }) {
   const { data: access, error } = useQuery(phoneAccessQueryOptions);
+  const { data: tailscale, error: tailscaleError } = useQuery({
+    ...tailscaleQueryOptions,
+    enabled: isDesktop,
+  });
+  const address = tailscale?.address ?? access?.address ?? null;
   /** The devices there were when the dialog opened. Null while it is closed. */
   const [known, setKnown] = useState<Set<string> | null>(null);
   const setIsConnecting = (isOpen: boolean) =>
@@ -41,17 +48,26 @@ export function PhoneAccess({ devices, isDesktop }: { devices: Device[]; isDeskt
       <ErrorAlert title="Could not load the address for phones" error={error} />
       {access && isDesktop ? (
         <>
-          <AddressForm key={access.address} address={access.address} />
+          {tailscale ? (
+            <TailscaleSwitch />
+          ) : (
+            <ErrorAlert title="Could not check Tailscale" error={tailscaleError} />
+          )}
+          {tailscale?.isOn ? (
+            address && <p className="text-sm text-muted-foreground">Phones open {address}.</p>
+          ) : (
+            <AddressForm key={access.address} address={access.address} />
+          )}
           <Button size="sm" onClick={() => setIsConnecting(true)}>
             <Smartphone aria-hidden />
             Connect a phone
           </Button>
           <Dialog open={known !== null} onOpenChange={setIsConnecting}>
             <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-              {access.address === null ? (
-                <Preparation port={access.port} />
+              {address === null ? (
+                <Preparation port={access.port} hasSwitch={Boolean(tailscale)} />
               ) : (
-                <Pairing address={access.address} known={known} />
+                <Pairing address={address} known={known} />
               )}
             </DialogContent>
           </Dialog>
@@ -110,7 +126,7 @@ function AddressForm({ address }: { address: string | null }) {
 }
 
 /** What to do before there is an address. */
-function Preparation({ port }: { port: number }) {
+function Preparation({ port, hasSwitch }: { port: number; hasSwitch: boolean }) {
   return (
     <>
       <DialogHeader>
@@ -120,6 +136,21 @@ function Preparation({ port }: { port: number }) {
           devices. You set it up once.
         </DialogDescription>
       </DialogHeader>
+      {hasSwitch ? (
+        <>
+          <p>Install Tailscale on this computer and on your phone, with the same account.</p>
+          <TailscaleSwitch />
+        </>
+      ) : (
+        <ManualSteps port={port} />
+      )}
+    </>
+  );
+}
+
+function ManualSteps({ port }: { port: number }) {
+  return (
+    <>
       <ol className="list-decimal space-y-3 pl-5">
         <li>Install Tailscale on this computer and on your phone, with the same account.</li>
         <li>

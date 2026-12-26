@@ -139,6 +139,8 @@ it.each(
     { method: "PUT", path: "/api/phone-address" },
     { method: "POST", path: "/api/pairing-links" },
     { method: "DELETE", path: "/api/pairing-links/$id" },
+    { method: "GET", path: "/api/tailscale" },
+    { method: "PUT", path: "/api/tailscale" },
   ].flatMap((route) => (["browser", "app"] as const).map((kind) => ({ ...route, kind }))),
 )("$method $path refuses the session of a $kind", async ({ method, path, kind }) => {
   session = { ...testSession, kind };

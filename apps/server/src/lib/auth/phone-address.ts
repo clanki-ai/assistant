@@ -8,18 +8,27 @@ import { appSettings } from "@clanki/db/schema";
 const isSetting = eq(appSettings.name, "phone-address");
 
 /** Needed for every request. On `globalThis` for the reloads of the development server. */
-const holder = globalThis as typeof globalThis & { clankiPhoneAddress?: string | null };
+const holder = globalThis as typeof globalThis & {
+  /** What the owner entered. */
+  clankiPhoneAddress?: string | null;
+  /** That of the Tailscale switch. Not stored, so it is only trusted after a check that it works. */
+  clankiTailscaleAddress?: string | null;
+};
 
-/** Where phones find this server, or null when the owner has not said so. */
+/** Where phones find this server: through the switch while that works, or else as the owner entered. */
 export function getPhoneAddress(): string | null {
-  return holder.clankiPhoneAddress ?? null;
+  return holder.clankiTailscaleAddress ?? holder.clankiPhoneAddress ?? null;
 }
 
-/** Those of the settings of the server, and the address that the owner entered in the desktop app. */
+export function setTailscaleAddress(address: string | null): void {
+  holder.clankiTailscaleAddress = address;
+}
+
+/** Those of the settings of the server, and both addresses for phones. */
 export function getTrustedOrigins(): string[] {
   const { trustedOrigins } = getConfig().auth;
-  const address = getPhoneAddress();
-  return address === null ? trustedOrigins : [address, ...trustedOrigins];
+  const addresses = [holder.clankiTailscaleAddress, holder.clankiPhoneAddress];
+  return [...addresses.filter((address) => typeof address === "string"), ...trustedOrigins];
 }
 
 /** Call it before the server answers anything. */
