@@ -1,5 +1,4 @@
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
-import { formatStepTypeLabel } from "#/lib/automations/display.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 type StepSummaryProps = {
@@ -9,7 +8,7 @@ type StepSummaryProps = {
 export function StepSummary({ step }: StepSummaryProps) {
   switch (step.type) {
     case "run_agent":
-      return <span>{formatStepTypeLabel(step)}</span>;
+      return <span>Run agent</span>;
     case "insert_row":
       return (
         <span>
@@ -29,11 +28,7 @@ export function StepSummary({ step }: StepSummaryProps) {
         </span>
       );
     case "webhook":
-      return (
-        <span>
-          {formatStepTypeLabel(step)} ({step.method})
-        </span>
-      );
+      return <span>Webhook ({step.method})</span>;
     default: {
       const unreachable: never = step;
       return unreachable;

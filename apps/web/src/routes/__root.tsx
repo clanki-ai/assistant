@@ -1,10 +1,10 @@
+import { ErrorBoundary } from "@sentry/react";
 import { Outlet, createRootRoute } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 
-import { ErrorScreen } from "#/components/ErrorPage.tsx";
+import { CrashScreen, ErrorScreen } from "#/components/ErrorPage.tsx";
 import { NotFoundPage } from "#/components/NotFoundPage.tsx";
-import { SentryErrorBoundary } from "#/components/SentryErrorBoundary.tsx";
 
 export const Route = createRootRoute({
   notFoundComponent: NotFoundPage,
@@ -15,9 +15,9 @@ export const Route = createRootRoute({
 function RootLayout() {
   return (
     <>
-      <SentryErrorBoundary>
+      <ErrorBoundary fallback={<CrashScreen />}>
         <Outlet />
-      </SentryErrorBoundary>
+      </ErrorBoundary>
       <TanStackDevtools
         config={{
           position: "bottom-right",

@@ -6,7 +6,7 @@ export function formatCellValue(value: RowValues[string] | undefined) {
 
 /** The column that names a row, if there is one. */
 export function getRowPrimaryColumn(columns: readonly EntityColumn[]): string | undefined {
-  return columns.find((column) => column.type === "text" && column.name !== "id")?.name;
+  return columns.find((column) => column.type === "text")?.name;
 }
 
 export function getRowPrimaryLabel(

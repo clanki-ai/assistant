@@ -153,7 +153,7 @@ function RunAgentStepDetails({ step }: { step: Extract<AutomationStep, { type: "
       {step.tools && step.tools.length > 0 ? (
         <p className="m-0 text-xs text-muted-foreground">Tools: {step.tools.join(", ")}</p>
       ) : null}
-      {formatAgentContextSummary(step.context) ? (
+      {step.context.length > 0 ? (
         <div className="space-y-1">
           <p className="m-0 text-xs font-medium text-muted-foreground">Context</p>
           <p className="m-0 text-xs text-muted-foreground">

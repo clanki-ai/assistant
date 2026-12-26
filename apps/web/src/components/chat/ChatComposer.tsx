@@ -46,10 +46,6 @@ export function ChatComposer({
   const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
     event.target.value = "";
-    if (files.length === 0) {
-      return;
-    }
-
     const availableSlots = MAX_CHAT_IMAGES_PER_MESSAGE - pendingImages.length;
     setImageError(
       files.length > availableSlots

@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { makeClient } from "@clanki/client/client";
+import { Refused } from "@clanki/client/errors";
 import { type Connection, Platform } from "@clanki/client/platform";
 import { log } from "@clanki/contracts/log";
 
@@ -21,3 +22,10 @@ const platform = Layer.succeed(Platform, {
 
 /** For this page, until it loads again. */
 export const client = makeClient(platform);
+
+/** For `catch`, where the page itself shows that something does not exist. */
+export const ignoreApiError = (code: string) => (error: unknown) => {
+  if (!(error instanceof Refused && error.code === code)) {
+    throw error;
+  }
+};

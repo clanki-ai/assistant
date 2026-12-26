@@ -3,17 +3,13 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { preload } from "@clanki/client/cache";
 import { automationRunsQuery, automationsQuery } from "@clanki/client/data/automations";
 import { useQuery } from "@clanki/client/react";
-import {
-  CollectionStatusPage,
-  CollectionStatusCard,
-} from "#/components/collection/CollectionPage.tsx";
+import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
-import { ignoreApiError } from "#/lib/api/client.ts";
 import { formatRunStatusLabel } from "#/lib/automations/display.ts";
-import { client } from "#/lib/client.ts";
+import { client, ignoreApiError } from "#/lib/client.ts";
 import type { AutomationRunRecord, AutomationRunStatus } from "@clanki/contracts/automations/types";
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 import { formatEntityDate } from "#/lib/entities/display.ts";
@@ -60,10 +56,9 @@ function AutomationRunsPage() {
         <ErrorAlert title="Could not load the automation" error={automationsError} />
       </Page>
     ) : (
-      <CollectionStatusPage
-        backTo={automationsBackTo}
-        message={automations ? "Automation not found." : "Loading runs…"}
-      />
+      <Page backTo={automationsBackTo}>
+        <CollectionStatusCard message={automations ? "Automation not found." : "Loading runs…"} />
+      </Page>
     );
   }
 

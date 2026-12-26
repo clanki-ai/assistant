@@ -17,8 +17,6 @@ export const sessionInfoSchema = Schema.Struct({
   createdAt: Schema.DateFromString,
 });
 
-export type SessionInfo = typeof sessionInfoSchema.Type;
-
 /** A one-time link, or the secret in the data folder of the server. */
 export const credentialSchema = Schema.Union([
   strictStruct({
