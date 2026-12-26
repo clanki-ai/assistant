@@ -58,10 +58,6 @@ export class ToolGate {
     this.tools = new Map(options.tools.map((tool) => [tool.name, tool]));
   }
 
-  has(toolName: string) {
-    return this.tools.has(toolName);
-  }
-
   /** Waits until the call may run. For an SDK that asks before it calls the handler. */
   authorize(vendorCall: VendorCall): Promise<{ allowed: true } | { refused: string }> {
     return this.track(async () => {
