@@ -110,7 +110,7 @@ const runUpsertRow = Effect.fnUntraced(function* (
   context: RunContext,
 ) {
   const matchOn = resolveRowValues(context, step.matchOn);
-  const values = resolveRowValues(context, { ...matchOn, ...step.values });
+  const values = { ...matchOn, ...resolveRowValues(context, step.values) };
 
   const existing = yield* listRows(step.entity, { filters: matchOn, limit: 1 });
   const existingRow = existing.at(0);
