@@ -2,7 +2,7 @@
 
 How the web app, and later the phone app, get data from the server, show it and change it. `packages/client` holds everything of this that does not depend on the app. It is built on [Effect](https://effect.website), and it is part of [#255](https://github.com/clanki-ai/ontology/issues/255). Read [Effect on the server](effect.md) first for functions, errors, schemas and checks, which are the same here.
 
-The chat pages of the web app use it: `data/chats.ts` of `packages/client`, and `components/chat/` of `apps/web`. The other pages still use React Query and TanStack DB, and [move one by one](#moving-a-page).
+All pages of the web app use it. The chat pages are a good example: `data/chats.ts` of `packages/client`, and `components/chat/` of `apps/web`.
 
 ## Where code goes
 
@@ -46,7 +46,7 @@ export const automationRunsQuery = defineQuery((id: number) => ({
 
 `refreshEvery` and `live` only work while a component shows the data. `refreshEvery` also waits while nobody can see the app.
 
-- **Load what the API gives, and work out the rest in the component**: filter, sort and find with plain functions such as `toSorted()`. The React Compiler remembers the result. So one automation is `automations.find(({ id }) => id === automationId)`, and a link between two lists is a `Map`. This replaces the live queries of TanStack DB.
+- **Load what the API gives, and work out the rest in the component**: filter, sort and find with plain functions such as `toSorted()`. The React Compiler remembers the result. So one automation is `automations.find(({ id }) => id === automationId)`, and a link between two lists is a `Map`.
 - **When one screen needs the data more often**, it gets a query of its own, which keeps the shared one up to date:
 
   ```ts
@@ -87,7 +87,7 @@ There are five states. Each screen shows all of them, in this order:
 
 | State             | `data`    | `error` | Show                                                               |
 | ----------------- | --------- | ------- | ------------------------------------------------------------------ |
-| Loading           | undefined | null    | That it is loading, or nothing where the old page showed nothing   |
+| Loading           | undefined | null    | That it is loading                                                 |
 | Failed            | undefined | set     | `ErrorAlert` "Could not load the …", in the place of the data      |
 | Failed to refresh | there     | set     | `ErrorAlert` "Could not refresh the …" above the data, which stays |
 | Empty             | `[]`      | null    | That there is none yet                                             |
@@ -138,7 +138,7 @@ export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
 
 `preload()` only waits when there is no data yet. When it fails, the router shows `ErrorPage`, which says why and can try again. `ignoreApiError()` leaves one error to the page, which then says that the thing does not exist.
 
-Give a page a loader when it had one before, so that it opens as it did. The chat page has none: it shows itself at once, and then the messages.
+Give a page a loader when it should open with its data at once. The chat page has none: it shows itself at once, and then the messages.
 
 ## A write
 
@@ -201,7 +201,7 @@ export const updateAutomation = ({ id, input }: { id: number; input: UpdateAutom
   );
 ```
 
-`change` can run more than once, also over data that has the change already. So set a value, and never toggle or add one without looking. Use this for switches and choices. Never use it to delete something, also not where the old page did: its page would be empty before the server agreed.
+`change` can run more than once, also over data that has the change already. So set a value, and never toggle or add one without looking. Use this for switches and choices. Never use it to delete something: its page would be empty before the server agreed.
 
 ## A live subscription
 
@@ -271,22 +271,6 @@ it.effect("takes a deleted automation off the list", () =>
 - `server.requests` has the requests so far, `refusal(code, status)` is an error, `lateAnswer()` one that comes when the test says so, and `eventStream()` a live one. Without an answer, the server cannot be reached.
 - **What to test for an area**: that each write changes what is on the screen, that an optimistic one is taken back, and how live data follows events. **What not to test again**: loading, retries, polling and the session, which `cache.test.ts` and `request.test.ts` cover for all queries.
 - Check the five states of a page in a browser, as AGENTS.md describes.
-
-## Moving a page
-
-Old and new pages work next to each other:
-
-- **There is one client.** `apiRequest()`, which the old pages call, is a small wrapper around `client.run(request(…))`. So there is one session, one place that notices its end, and one set of errors.
-- **Data has one home.** A query moves together with every page that shows it. Otherwise it is loaded twice, and one page does not see what the other changed.
-
-The steps:
-
-1. Write `data/<area>.ts` from the `lib/<area>/api.ts` and `lib/db/` of the area, with its test. Keep each time after which data is old.
-2. Change its pages. Keep what they show. A page has no React Query, TanStack DB or Zod left, and no `ClientOnly`, because nothing is rendered on the server.
-3. Delete the old files.
-4. Look at every state in a browser, before and after.
-
-The pull request that moves the last page also removes `apiRequest()`, `lib/query-client.ts`, the `QueryClientProvider` and the packages.
 
 ## Why it is made this way
 

@@ -2,7 +2,7 @@
 
 For the web app and the phone app, read this first and then [data in the apps](client.md).
 
-The server moves to [Effect](https://effect.website) piece by piece, for [#255](https://github.com/clanki-ai/ontology/issues/255). Until that is done, code in Effect and code with promises call each other at the two places below. Chat turns (`lib/chats/turns.ts`) and the route of one automation (`api/routes/automations/$id.ts`) are the examples to follow.
+The server is written with [Effect](https://effect.website). Promises are only left [at its edges](#between-effect-and-promises): where it starts and stops, where a request comes in, and in libraries that use them. Chat turns (`lib/chats/turns.ts`) and the route of one automation (`api/routes/automations/$id.ts`) are the examples to follow.
 
 Every package takes `effect` from the catalog in `pnpm-workspace.yaml`, so that there is one version. Its documentation comes with it, in `node_modules/effect/AGENTS.md`. Trust that over what you remember, because version 4 renamed a lot. Prefer what is marked `@stability stable`.
 
@@ -37,7 +37,7 @@ export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: 
 });
 ```
 
-- **An expected error** is a class of its own that extends `AppError`, with a `_tag`. It has the status and the code of the response, and `Effect.catchTag()` can tell it from others. Never fail with `AppError` itself: in a union, TypeScript lets it swallow the others. Routes do not accept it. This way of modelling errors is to be looked at again (`Schema.TaggedError`) once the contracts are on Effect Schema.
+- **An expected error** is a class of its own that extends `AppError`, with a `_tag`. It has the status and the code of the response, and `Effect.catchTag()` can tell it from others. Never fail with `AppError` itself: in a union, TypeScript lets it swallow the others. Routes do not accept it.
 - **An expected error that its caller has to report** extends `Error`, also with a `_tag`: `captureUnexpectedError()` ignores an `AppError`. Routes do not accept it, so this is for an error that its caller always turns into something else, like `UnreadableCredentialError` in `packages/db`, or that never becomes a response, like `StepFailed` of a background job in `packages/engine`. An error that is also the response extends `AppError`, and is reported where it happens.
 - **An unexpected error** is not in the type: it is a defect, from `Effect.promise()` or `Effect.die()`. Routes answer it with a 500 and report it. A failed query is one. Use `Effect.catchCause()` where the work must go on.
 - Write `return yield* Effect.fail()`, or `??` as above. Without `return`, TypeScript thinks that the code after it still runs.
@@ -65,7 +65,7 @@ export class Turns extends Context.Service<
 
 Add the layer to `Layer.mergeAll()` in `lib/services.ts` of `apps/server`, which starts all of them with the server. What a layer acquires is released when the server stops, and when the development server loads new code, so a service needs no `globalThis`. Use `const { places } = yield* Turns` to get one.
 
-The database is the service `Db` in `@clanki/db/service`. Run each query or `db.batch()` with `query((db) => …)`. For now it takes the database that `initDatabase()` opened, because code with promises shares it through `getDb()`.
+The database is the service `Db` in `@clanki/db/service`. Run each query or `db.batch()` with `query((db) => …)`. It takes the database that `startRuntime()` opened with `initDatabase()`, before the services start. Only `Db.layer` and tests use `getDb()`.
 
 A function that adds statements to the batch of another one gets `db` as an argument, and is no effect: `closeToolCalls(db, chatId)`. When it has to look something up first, it is an effect that returns such a function. Subscribers of row events do that:
 
@@ -191,26 +191,22 @@ export const loadFeed = (url: string) =>
 
 ## Between Effect and promises
 
-**From promises into Effect** there is `runEffect()` in `lib/services.ts` of `apps/server`. It rejects with the error itself, so a caller sees no difference:
+**From promises into Effect** there is `runEffect()` in `lib/services.ts` of `apps/server`. It rejects with the error itself. Only these use it: the start and the stop of the server, the checks before a route, the wrappers of routes, and the callbacks of the stream in `api/routes/chats/$chatId/events.ts`.
 
-```ts
-await runEffect(requireAutomation(id, userId));
-```
-
-A route uses `runAuthenticatedApiEffect()`, which checks the session first, or `runDesktopApiEffect()`, which only lets the desktop app in. Both take a function, written in place, whose typed errors are of `AppError`. They give it the id of the user, and the session for the few that need more of it:
+A route uses `runAuthenticatedApiEffect()`, which checks the session first, or `runDesktopApiEffect()`, which only lets the desktop app in. Both take a function, written in place, whose typed errors are of `AppError`. They give it the id of the user, and the session for the few that need more of it. `readBody()` and `readQuery()` check what the client sent against the contract, and fail with the answer when it does not match:
 
 ```ts
 PATCH: async ({ request, params, readBody }) =>
   runAuthenticatedApiEffect(request, (userId) =>
     Effect.gen(function* () {
-      const id = yield* requireId(params.id);
-      const body = yield* attempt(() => readBody());
+      const id = yield* requirePositiveIntParam(params.id, "automation id");
+      const body = yield* readBody();
       return apiSuccess(yield* updateAutomation(id, userId, body));
     }),
   ),
 ```
 
-**From Effect into promises** there is `attempt()` in `@clanki/contracts/effect`, for our own code that throws `AppError`. It fails with one error, `CallFailed`, with the same status, code and message. For anything else, it depends on which rejections you expect:
+**From Effect into promises**, it depends on which rejections you expect:
 
 - none: `Effect.promise()`
 - all, because it is a call to something outside of Clanki: `Effect.tryPromise()`, with a `catch` that makes one error of them
@@ -219,8 +215,6 @@ PATCH: async ({ request, params, readBody }) =>
 **A callback that others call**, such as a handler that an SDK takes, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`.
 
 **Effects that a package gets from the server**, such as the tools and the store of the tool gate, have no services in their type, because the package cannot know them. Make them in an effect that takes the services and gives them along: `createAgentTools()` and `chatToolCallStore` do so with `yield* Db`.
-
-When the last caller with promises is gone, remove its `runEffect()` or `attempt()`.
 
 ## Tests
 
@@ -259,7 +253,9 @@ Test routes as before, with `callApi()` and the normal `it`, and end with `await
 
 ## Schemas
 
-The schemas in `packages/contracts` check what comes from outside, and describe the tools of the assistant to the model. Some forms of `effect/Schema` accept too much, or do not tell the model what they refuse. The helpers in `src/schema.ts` of that package replace them, and the lint rule `clanki/no-raw-schema` asks for them there:
+The server, the apps and `packages/contracts` use `effect/Schema`. Some packages, such as `packages/providers`, still have schemas of their own in Zod.
+
+The schemas in `packages/contracts` check what comes from outside, and describe the tools of the assistant to the model. Some forms of `effect/Schema` accept too much, or do not tell the model what they refuse. The helpers in `@clanki/contracts/schema` replace them, and the lint rule `clanki/no-raw-schema` asks for them there:
 
 | Instead of                                                        | Use                                                      | Why                                            |
 | ----------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------- |
@@ -273,7 +269,7 @@ The schemas in `packages/contracts` check what comes from outside, and describe 
 - **Use `unionBy()` for objects that differ by one field**, for an error that names the known values.
 - **A field is left out, never `undefined`.** The compiler option `exactOptionalPropertyTypes` checks this, because JSON has no `undefined`.
 - **The server encodes its answers with the schema of the endpoint.** So a route answers with a `Date` where the schema is `Schema.DateFromString`, and the client gets a `Date` too. Fields that are not in the schema are not sent.
-- **A tool takes its schema through `toToolInput()`.** A test in `lib/ai/tools/server.test.ts` of `apps/server` compares what each tool tells the model with what its check accepts. Add a sample input there for a new tool.
+- **A tool takes its schema through `toToolInput()`.** For one without input that is `jsonRecordSchema`, because an empty `Schema.Struct` also takes a text or a list. A test in `lib/ai/tools/server.test.ts` of `apps/server` compares what each tool tells the model with what its check accepts. Add a sample input there for a new tool.
 
 ## Checks
 
