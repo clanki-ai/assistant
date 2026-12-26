@@ -2,12 +2,13 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import { defineApi, endpoint, noContent } from "@clanki/contracts/api/contract";
 
 import { openSession } from "./data/session.ts";
-import { request } from "./request.ts";
+import { allowTime, request } from "./request.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
 import {
@@ -62,7 +63,7 @@ describe("request", () => {
       const error = yield* loadFilms.pipe(
         Effect.flip,
         Effect.provideService(SavedAnswers, {
-          read: () => Effect.succeed(null),
+          read: () => Effect.void,
           write: () => Effect.void,
           clear: Effect.sync(clear),
         }),
@@ -95,6 +96,23 @@ describe("request", () => {
         credentials: "omit",
         headers: { authorization: "Bearer a.b" },
       });
+    }).pipe(
+      Effect.provide(servicesFor({ type: "token", origin: "https://mac.example", token: "a.b" })),
+    ),
+  );
+
+  it.effect("gives up on a silent server after the time that the app allows", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer("GET https://mac.example/api/films", lateAnswer().answer);
+      const usual = yield* Effect.forkChild(Effect.flip(loadFilms));
+      const slow = yield* Effect.forkChild(Effect.flip(loadFilms.pipe(allowTime("1 minute"))));
+      yield* settle;
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* Fiber.join(usual)).toMatchObject({ _tag: "Unreachable" });
+      expect(slow.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("50 seconds");
+      expect(yield* Fiber.join(slow)).toMatchObject({ _tag: "Unreachable" });
     }).pipe(
       Effect.provide(servicesFor({ type: "token", origin: "https://mac.example", token: "a.b" })),
     ),

@@ -10,9 +10,11 @@ import * as FiberSet from "effect/FiberSet";
 import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import { type ClientError, Refused, SessionEnded, Unreachable } from "./errors.ts";
 import { explain, type Platform } from "./platform.ts";
+import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
 
 /** Everything that a query or a write can ask for. */
@@ -35,7 +37,10 @@ export type QueryState<A> = {
 };
 
 export type QueryOptions<A> = {
-  readonly load: Effect.Effect<A, ClientError, ClientServices>;
+  /** As a function, it gets the data that is there now, to load as much of it again. */
+  readonly load:
+    | Effect.Effect<A, ClientError, ClientServices>
+    | ((current: A | undefined) => Effect.Effect<A, ClientError, ClientServices>);
   /** A screen that opens loads older data again, while it shows it. 30 seconds when left out. */
   readonly staleAfter?: Duration.Input;
   /** False to not load it again because the user came back to the app. */
@@ -50,12 +55,23 @@ export type QueryOptions<A> = {
       update: (change: (data: A) => A) => void,
     ) => Effect.Effect<void, ClientError, ClientServices>;
   };
+  /** Keeps the data when the app closes, in an app that can. The next time shows it while it loads. */
+  readonly saved?: {
+    /** Of all data of this query. No other query may have it. */
+    readonly name: string;
+    /** Leaves out what an older version of the app saved, when it no longer matches. */
+    readonly schema: Schema.Codec<A, unknown>;
+  };
 };
 
 /** The data of one query in one cache, with everything that keeps it up to date. */
 type Entry<A> = {
   readonly getState: () => QueryState<A>;
   readonly subscribe: (listener: () => void) => () => void;
+  /** For a screen that nobody can see now. Keeps the data for it, and loads nothing. */
+  readonly hold: (listener: () => void) => () => void;
+  /** Loads it now, and ends when that has ended. */
+  readonly reload: Effect.Effect<A, ClientError>;
   readonly preload: Effect.Effect<A, ClientError, ClientServices>;
   readonly show: (data: A) => void;
   readonly update: (change: (data: A) => A) => void;
@@ -119,6 +135,7 @@ export class Cache extends Context.Service<
 
 function makeEntry<A>(
   cache: Cache["Service"],
+  key: string,
   options: QueryOptions<A>,
   place: { readonly take: () => void; readonly leave: () => void },
 ): Entry<A> {
@@ -135,9 +152,13 @@ function makeEntry<A>(
   let isForgotten = false;
   let state: QueryState<A> = NOTHING;
   const listeners = new Set<() => void>();
+  /** The listeners that show the data to somebody. The others only hold it. */
+  const watchers = new Set<() => void>();
+  /** What the app has kept of this, so that it does not write the same again. */
+  let lastSaved: A | undefined;
 
   let loading: Fiber.Fiber<A, ClientError> | null = null;
-  /** Keeps the data up to date while somebody listens. */
+  /** Keeps the data up to date while somebody watches. */
   let watching: Fiber.Fiber<void, ClientError> | null = null;
   let expiring: Fiber.Fiber<void, ClientError> | null = null;
 
@@ -166,6 +187,30 @@ function makeEntry<A>(
     publish();
   };
 
+  const { saved } = options;
+  const savedKey = `${saved?.name} ${key}`;
+
+  const readSaved = Effect.gen(function* () {
+    if (saved && base === undefined) {
+      const store = yield* SavedAnswers;
+      const answer = Schema.decodeUnknownOption(saved.schema)(yield* store.read(savedKey));
+      if (Option.isSome(answer)) {
+        base = answer.value;
+        lastSaved = base;
+        publish();
+      }
+    }
+  });
+
+  const save = Effect.gen(function* () {
+    if (saved && base !== undefined && base !== lastSaved) {
+      const store = yield* SavedAnswers;
+      lastSaved = base;
+      const answer = yield* Effect.orDie(Schema.encodeEffect(saved.schema)(base));
+      yield* store.write(savedKey, answer);
+    }
+  });
+
   /** One request at a time, for everyone who waits for it. */
   const startLoad = () => {
     if (loading) {
@@ -175,7 +220,9 @@ function makeEntry<A>(
       Effect.gen(function* () {
         // Or it could end before `loading` is set.
         yield* Effect.yieldNow;
-        const data = yield* explain(options.load);
+        yield* readSaved;
+        const { load } = options;
+        const data = yield* explain(Effect.isEffect(load) ? load : load(base));
         // Keeps the same object when nothing changed, and with it what React made of it.
         base = base !== undefined && Equal.equals(base, data) ? base : data;
         loadedAt = now();
@@ -231,6 +278,9 @@ function makeEntry<A>(
       const failure = yield* (mustLoad || !follow ? Fiber.join(startLoad()) : follow).pipe(
         Effect.match({ onFailure: (reason) => reason, onSuccess: () => null }),
       );
+      if (failure === null) {
+        yield* save;
+      }
       if (failure === null && (mustLoad || !isLive())) {
         mustLoad = false;
         failures = 0;
@@ -258,7 +308,7 @@ function makeEntry<A>(
 
   const restart = (mustLoad: boolean) => {
     watching?.interruptUnsafe();
-    watching = listeners.size > 0 ? fork(watch(mustLoad)) : null;
+    watching = watchers.size > 0 ? fork(watch(mustLoad)) : null;
   };
 
   const clear = () => {
@@ -266,6 +316,7 @@ function makeEntry<A>(
     watching?.interruptUnsafe();
     watching = null;
     base = undefined;
+    lastSaved = undefined;
     changes.clear();
     error = null;
     loadedAt = null;
@@ -285,43 +336,65 @@ function makeEntry<A>(
   // Rendering makes an entry, and can be thrown away.
   expire();
 
-  return {
-    getState: () => state,
-    subscribe: (listener) => {
-      place.take();
-      expiring?.interruptUnsafe();
-      expiring = null;
-      isForgotten = false;
-      const isFirst = listeners.size === 0;
-      listeners.add(listener);
+  const listen = (isWatching: boolean) => (listener: () => void) => {
+    place.take();
+    expiring?.interruptUnsafe();
+    expiring = null;
+    isForgotten = false;
+    listeners.add(listener);
+    if (isWatching) {
+      const isFirst = watchers.size === 0;
+      watchers.add(listener);
       if (isFirst || (isStale() && loading === null)) {
         restart(isStale());
       }
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size > 0) {
-          return;
-        }
+    }
+    return () => {
+      listeners.delete(listener);
+      if (watchers.delete(listener) && watchers.size === 0) {
         restart(false);
         // A screen that opens in its place at once can still use the request.
         fork(
           Effect.andThen(
             Effect.yieldNow,
             Effect.sync(() => {
-              if (listeners.size === 0) {
+              if (watchers.size === 0) {
                 stopLoad();
                 publish();
               }
             }),
           ),
         );
-        if (isForgotten) {
-          remove();
-        } else {
-          expire();
-        }
-      };
-    },
+      }
+      if (listeners.size > 0) {
+        return;
+      }
+      if (isForgotten) {
+        remove();
+      } else {
+        expire();
+      }
+    };
+  };
+
+  const invalidateNow = () => {
+    loadedAt = null;
+    stopLoad();
+    publish();
+    restart(true);
+  };
+
+  return {
+    getState: () => state,
+    subscribe: listen(true),
+    hold: listen(false),
+    reload: Effect.suspend(() => {
+      invalidateNow();
+      return Fiber.join(startLoad());
+    }).pipe(
+      // Whoever asked for it wants to know at once.
+      Effect.tapError((failure) => Effect.sync(() => fail(failure))),
+    ),
     preload: Effect.gen(function* () {
       for (;;) {
         // Old data will do: the screen that opens loads it again.
@@ -354,7 +427,7 @@ function makeEntry<A>(
     update: (change) => {
       const wasLive = isLive();
       // Also when that load has not started yet, or waits to try again.
-      const mustLoad = loading !== null || (listeners.size > 0 && loadedAt === null);
+      const mustLoad = loading !== null || (watchers.size > 0 && loadedAt === null);
       // Its answer can be from before the change.
       stopLoad();
       if (base !== undefined) {
@@ -365,12 +438,7 @@ function makeEntry<A>(
         restart(mustLoad);
       }
     },
-    invalidate: () => {
-      loadedAt = null;
-      stopLoad();
-      publish();
-      restart(true);
-    },
+    invalidate: invalidateNow,
     forget: () => {
       if (listeners.size === 0) {
         expiring?.interruptUnsafe();
@@ -386,7 +454,7 @@ function makeEntry<A>(
     },
     resume: () => {
       const wantsData = error !== null || (options.refreshOnReturn !== false && isStale());
-      if (listeners.size > 0 && loading === null && !isForgotten && wantsData) {
+      if (watchers.size > 0 && loading === null && !isForgotten && wantsData) {
         restart(true);
       }
     },
@@ -431,7 +499,7 @@ export function defineQuery<Args extends readonly Argument[], A>(
         if (found) {
           return found;
         }
-        const entry: Entry<A> = makeEntry(cache, describe(...args), {
+        const entry: Entry<A> = makeEntry(cache, key, describe(...args), {
           take: () => {
             entries.set(key, entry);
             cache.entries.add(entry);
@@ -483,6 +551,10 @@ export const invalidate = (query: AnyQuery | AnyFamily) =>
       query.find(cache).invalidate();
     }
   });
+
+/** Loads it again, and waits for that. For a screen that shows it, when the user asks. */
+export const reload = <A>(query: Query<A>) =>
+  Effect.flatMap(Cache, (cache) => query.find(cache).reload);
 
 /** For what was deleted. A screen that still shows it keeps it until it is gone, without requests. */
 export const forget = (query: AnyQuery) => Effect.map(Cache, (cache) => query.find(cache).forget());

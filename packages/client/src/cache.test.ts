@@ -1,14 +1,16 @@
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import { defineApi, endpoint } from "@clanki/contracts/api/contract";
 
-import { Cache, defineQuery, invalidate, optimistic, preload, update } from "./cache.ts";
+import { Cache, defineQuery, invalidate, optimistic, preload, reload, update } from "./cache.ts";
 import { request } from "./request.ts";
+import { SavedAnswers } from "./saved.ts";
 import {
   data,
   fakeServer,
@@ -223,3 +225,103 @@ it.effect("forgets everything and asks for nothing more when the session ends", 
     expect(yield* Effect.flip(preload(filmsQuery()))).toMatchObject({ _tag: "SessionEnded" });
   }).pipe(Effect.provide(services)),
 );
+
+it.effect("loads nothing for a screen that nobody can see, and goes on when it is back", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer(FILMS, data(["Soon"]));
+    const wait = Effect.andThen(TestClock.adjust("10 minutes"), settle);
+    const films = yield* open(filmsQuery());
+    // As React does it: the new subscription comes after the end of the old one.
+    films.close();
+    const entry = filmsQuery().find(yield* Cache);
+    const release = entry.hold(() => undefined);
+    yield* wait;
+    expect(server.requests).toHaveLength(1);
+    expect(entry.getState().data).toStrictEqual(["Soon"]);
+
+    release();
+    server.answer(FILMS, data(["Heat"]));
+    expect((yield* open(filmsQuery())).read().data).toStrictEqual(["Heat"]);
+    expect(server.requests).toHaveLength(2);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("tells at once why loading failed that the user asked for", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer(FILMS, data(["Heat"]));
+    const films = yield* open(filmsQuery());
+    server.answer(FILMS, null);
+    expect(yield* Effect.flip(reload(filmsQuery()))).toMatchObject({ _tag: "Unreachable" });
+    expect(films.read()).toMatchObject({ data: ["Heat"], error: { _tag: "Unreachable" } });
+    server.answer(FILMS, data(["Alien"]));
+    yield* reload(filmsQuery());
+    expect(films.read()).toMatchObject({ data: ["Alien"], error: null });
+  }).pipe(Effect.provide(services)),
+);
+
+/** Another start of the app has a new cache, and the same files. */
+const startApp = (files: Map<string, unknown>) =>
+  Layer.fresh(services).pipe(
+    Layer.provideMerge(
+      Layer.succeed(SavedAnswers, {
+        read: (key) => Effect.sync(() => files.get(key)),
+        write: (key, answer) => Effect.sync(() => void files.set(key, answer)),
+        clear: Effect.sync(() => files.clear()),
+      }),
+    ),
+  );
+
+describe("saved data", () => {
+  const savedQuery = defineQuery(() => ({
+    load: request(filmsApi, "GET"),
+    saved: { name: "films", schema: Schema.Array(Schema.String) },
+  }));
+  it.effect("shows at the next start while it loads, also without a server", () =>
+    Effect.gen(function* () {
+      const files = new Map<string, unknown>();
+      const server = fakeServer();
+      server.answer(FILMS, data(["Heat"]));
+      yield* open(savedQuery()).pipe(Effect.provide(startApp(files)));
+
+      yield* Effect.gen(function* () {
+        server.answer(FILMS, null);
+        const films = yield* open(savedQuery());
+        expect(films.read()).toMatchObject({ data: ["Heat"], error: null });
+        yield* TestClock.adjust("1 second");
+        yield* settle;
+        expect(films.read()).toMatchObject({ data: ["Heat"], error: { _tag: "Unreachable" } });
+        server.answer(FILMS, data(["Alien"]));
+        yield* TestClock.adjust("3 seconds");
+        yield* settle;
+        expect(films.read()).toMatchObject({ data: ["Alien"], error: null });
+      }).pipe(Effect.provide(startApp(files)));
+    }),
+  );
+
+  it.effect("leaves out what another version of the app saved", () =>
+    Effect.gen(function* () {
+      fakeServer();
+      const files = new Map<string, unknown>([["films []", [1, 2]]]);
+      const films = yield* open(savedQuery()).pipe(Effect.provide(startApp(files)));
+      expect(films.read().data).toBeUndefined();
+    }),
+  );
+
+  it.effect("is gone when the session ends", () =>
+    Effect.gen(function* () {
+      const files = new Map<string, unknown>();
+      const server = fakeServer();
+      yield* Effect.gen(function* () {
+        server.answer(FILMS, data(["Heat"]));
+        yield* open(savedQuery());
+        expect(files.size).toBe(1);
+        server.answer(FILMS, refusal("unauthorized", 401));
+        yield* invalidate(savedQuery());
+        yield* settle;
+        expect(files.size).toBe(0);
+      }).pipe(Effect.provide(startApp(files)));
+    }),
+  );
+});

@@ -26,13 +26,23 @@ export function useSessionEnded(): boolean {
 }
 
 const nothing: QueryState<never> = { data: undefined, error: null, isLoading: false };
-const noQuery = { getState: () => nothing, subscribe: () => () => undefined };
+const doNothing = () => () => undefined;
+const noQuery = { getState: () => nothing, subscribe: doNothing, hold: doNothing };
 
-/** The data of a query, kept up to date while the component is there. Null loads nothing. */
-export function useQuery<A>(query: Query<A> | null): QueryState<A> {
+/**
+ * The data of a query, kept up to date while the component is there. Null loads nothing. While
+ * `isPaused`, it keeps the data as it is, for a screen that is there but that nobody can see.
+ */
+export function useQuery<A>(
+  query: Query<A> | null,
+  { isPaused = false }: { isPaused?: boolean } = {},
+): QueryState<A> {
   const { cache } = useClient();
   const entry = query?.find(cache) ?? noQuery;
-  return useSyncExternalStore<QueryState<A>>(entry.subscribe, entry.getState);
+  return useSyncExternalStore<QueryState<A>>(
+    isPaused ? entry.hold : entry.subscribe,
+    entry.getState,
+  );
 }
 
 type MutationState = {

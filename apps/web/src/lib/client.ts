@@ -10,7 +10,8 @@ import { log } from "@clanki/contracts/log";
 const platform = Layer.succeed(Platform, {
   connection: Effect.succeed<Connection>({ type: "cookie" }),
   keep: () => Effect.void,
-  forget: Effect.void,
+  forget: () => Effect.void,
+  timeout: null,
   unreachable: "The server did not answer. Check that Clanki is running.",
   reportError: (error) => {
     log.error(error);
