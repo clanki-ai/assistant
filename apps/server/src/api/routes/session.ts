@@ -26,8 +26,7 @@ export const sessionRoute = defineRoute("/api/session", {
     runApiHandler(async () => {
       const auth = { ...getConfig().auth, trustedOrigins: getTrustedOrigins() };
       const options = { db: getDb(), auth, getLocalSecret, limiter };
-      const cookie = await exchangeForSession(request, options);
-      return new Response(null, { status: 204, headers: { "set-cookie": cookie } });
+      return exchangeForSession(request, options);
     }),
   DELETE: ({ request }) =>
     runApiHandler(async () => {

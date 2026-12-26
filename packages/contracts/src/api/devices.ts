@@ -27,7 +27,7 @@ export const savePhoneAddressSchema = z.object({ address: phoneAddressSchema.nul
 
 export const deviceSchema = z.object({
   id: z.string(),
-  kind: z.enum(["desktop", "browser"]),
+  kind: z.enum(["desktop", "browser", "app"]),
   device: z.string().nullable(),
   createdAt: z.coerce.date(),
   lastUsedAt: z.coerce.date(),

@@ -12,14 +12,14 @@ export const user = sqliteTable("user", {
     .notNull(),
 });
 
-/** A browser or desktop window that may use the server. The cookie holds `<id>.<secret>`. */
+/** A browser, desktop window or phone app that may use the server. It holds `<id>.<secret>`. */
 export const sessions = sqliteTable("sessions", {
   id: text().primaryKey(),
   secretHash: text("secret_hash").notNull(),
   userId: text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-  kind: text({ enum: ["desktop", "browser"] }).notNull(),
+  kind: text({ enum: ["desktop", "browser", "app"] }).notNull(),
   /** What kind of device it is on, such as `iPhone`. Null when the browser did not say. */
   device: text(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

@@ -16,7 +16,7 @@ export function apiSuccessSchema<T extends z.ZodType>(dataSchema: T) {
 }
 
 export const sessionInfoSchema = z.object({
-  kind: z.enum(["desktop", "browser"]),
+  kind: z.enum(["desktop", "browser", "app"]),
   createdAt: z.coerce.date(),
 });
 

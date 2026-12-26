@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { z } from "zod";
+
 import { oneTimeLinks, sessions } from "@clanki/db/auth-schema";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
@@ -31,7 +33,7 @@ afterEach(() => {
 
 type Options = { origin?: string; headers?: Record<string, string> };
 
-function exchange(body: unknown, { origin = LOCAL, headers = {} }: Options = {}): Promise<string> {
+function send(body: unknown, { origin = LOCAL, headers = {} }: Options = {}): Promise<Response> {
   const request = new Request(`${origin}/api/session`, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
@@ -45,6 +47,11 @@ function exchange(body: unknown, { origin = LOCAL, headers = {} }: Options = {})
   });
 }
 
+/** The cookie of a new session. */
+async function exchange(body: unknown, options?: Options): Promise<string> {
+  return (await send(body, options)).headers.get("set-cookie") ?? "";
+}
+
 async function createLink(): Promise<string> {
   return new URL((await createOneTimeLink(database.db, PUBLIC)).href).hash.slice(1);
 }
@@ -54,7 +61,7 @@ const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
 /** The session that a later request with this cookie has. */
 function openSession(setCookie: string, origin = LOCAL) {
   const request = new Request(origin, { headers: { cookie: toCookieHeader(setCookie) } });
-  return findSession(database.db, readSessionCookie(request, auth.trustedOrigins) ?? "");
+  return findSession(database.db, readSessionCookie(request, auth.trustedOrigins) ?? "", "cookie");
 }
 
 const passDays = (days: number) => vi.setSystemTime(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -85,6 +92,39 @@ describe("one-time links", () => {
   });
 });
 
+describe("the phone app", () => {
+  it("gets a token and no cookie, and leaves the session of a browser alone", async () => {
+    const browser = await exchange({ link: await createLink() });
+    const response = await send(
+      { link: await createLink(), app: "iPhone" },
+      { headers: { cookie: toCookieHeader(browser) } },
+    );
+
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { data } = z
+      .object({ data: z.object({ token: z.string() }) })
+      .parse(await response.json());
+    expect(await findSession(database.db, data.token, "bearer")).toMatchObject({
+      kind: "app",
+      device: "iPhone",
+    });
+    expect(await openSession(browser)).not.toBeNull();
+  });
+
+  it.each<Record<string, string>>([{ origin: LOCAL }, { "sec-fetch-site": "same-origin" }])(
+    "is not a browser that sends %j, which keeps its link",
+    async (headers) => {
+      const link = await createLink();
+
+      await expect(send({ link, app: "iPhone" }, { headers })).rejects.toMatchObject({
+        status: 403,
+      });
+      await expect(exchange({ link })).resolves.toContain("clanki_session");
+    },
+  );
+});
+
 describe("the local secret", () => {
   it("opens a desktop session", async () => {
     expect(await openSession(await exchange({ secret: SECRET }))).toMatchObject({
@@ -111,6 +151,8 @@ describe("the local secret", () => {
 it.each<[string, unknown, Options, number]>([
   ["a form", { secret: SECRET }, { headers: { "content-type": "text/plain" } }, 415],
   ["both credentials", { secret: SECRET, link: "a" }, {}, 400],
+  ["an app that names itself", { link: "a", app: "My phone" }, {}, 400],
+  ["the secret from the phone app", { secret: SECRET, app: "iPhone" }, {}, 400],
   ["broken JSON", "{", {}, 400],
   ["a large body", { link: "a".repeat(2_000) }, {}, 413],
 ])("refuses %s", async (_name, body, options, status) => {

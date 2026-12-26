@@ -142,7 +142,7 @@ function Preparation({ port }: { port: number }) {
 function Pairing({ address, known }: { address: string; known: Set<string> | null }) {
   const [attempt, setAttempt] = useState(1);
   const { data: devices } = useQuery({ ...devicesQueryOptions, refetchInterval: 2_000 });
-  const added = devices?.find(({ id, kind }) => kind === "browser" && known?.has(id) === false);
+  const added = devices?.find(({ id, kind }) => kind !== "desktop" && known?.has(id) === false);
 
   if (added) {
     return (
