@@ -32,9 +32,9 @@ async function followToEnd(
   signal: AbortSignal,
   onChat: (chat: Chat) => void,
 ) {
-  let chat = await loadChat(session, chatId);
+  let chat = await loadChat(session, chatId, signal);
   onChat(chat);
-  if (!findRunningMessage(chat)) {
+  if (signal.aborted || !findRunningMessage(chat)) {
     return;
   }
   for await (const event of followChat(session, chatId, signal)) {

@@ -18,8 +18,8 @@ const STOP_TIMEOUT_MS = 30_000;
 
 export const loadChats = (session: Session) => apiRequest(session, chatsApi, "GET");
 
-export const loadChat = (session: Session, chatId: string) =>
-  apiRequest(session, chatApi, "GET", { params: { chatId } });
+export const loadChat = (session: Session, chatId: string, signal: AbortSignal) =>
+  apiRequest(session, chatApi, "GET", { params: { chatId }, signal });
 
 /** The running answer. Starts with the whole chat, and ends with the answer. */
 export const followChat = (session: Session, chatId: string, signal: AbortSignal) =>

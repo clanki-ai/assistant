@@ -89,6 +89,23 @@ it("reads events however the network cuts them", async () => {
   await expect(follow()).resolves.toStrictEqual(["Amélie", "Alien"]);
 });
 
+it("opens no stream for a screen that is gone, and ends a request with its screen", async () => {
+  const gone = new AbortController();
+  request.mockImplementationOnce(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      }),
+  );
+  const loading = apiRequest(server, filmsApi, "GET", { signal: gone.signal });
+  gone.abort();
+  await expect(loading).rejects.toMatchObject({ code: "unreachable" });
+
+  const events = apiEvents(server, "/api/films/events", z.string(), gone.signal);
+  await expect(events.next()).resolves.toStrictEqual({ done: true, value: undefined });
+  expect(request).toHaveBeenCalledOnce();
+});
+
 it("ends a stream that went silent", async () => {
   respondWithChunks([new TextEncoder().encode('data: "Alien"\n\n')], { isOpen: true });
   await Promise.all([
