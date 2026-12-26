@@ -78,7 +78,8 @@ const config = defineConfig({
   // while pages still load them ("Outdated Optimize Dep"). Has to be in a `node_modules` folder, or the
   // React Compiler goes through every dependency.
   ...(process.env.CLANKI_VITE_CACHE ? { cacheDir: process.env.CLANKI_VITE_CACHE } : {}),
-  resolve: { tsconfigPaths: true },
+  // `packages/client` has its own copy of React for its types, and two of them do not work together.
+  resolve: { tsconfigPaths: true, dedupe: ["react", "react-dom"] },
   server: { fs: { deny: privateFiles } },
   build: {
     // Generate maps for Sentry upload without exposing sourceMappingURL in bundles.

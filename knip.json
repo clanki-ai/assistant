@@ -22,6 +22,10 @@
       "project": ["**/*.{js,ts,tsx,css}!", "!src/**/testing/**!"],
       "ignore": ["src/components/ui/**"]
     },
+    "packages/client": {
+      "includeEntryExports": true,
+      "project": ["**/*.ts!", "!src/testing/**!"]
+    },
     "packages/contracts": {
       "includeEntryExports": true
     },

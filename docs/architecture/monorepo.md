@@ -6,7 +6,7 @@ Clanki is greenfield: breaking changes are fine, and no old data or behavior has
 
 ## Where we are
 
-Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/db`, `packages/ontology`, `packages/engine`, `packages/integrations` and `apps/server`, which serves the API and the build of `apps/web`.
+Done: pnpm, Node 24, portless, Vite+, `t3.json`, the whole app moved to `apps/web`, imports that follow the planned packages, pages that use only the API, `packages/contracts`, `packages/client`, `packages/db`, `packages/ontology`, `packages/engine`, `packages/integrations` and `apps/server`, which serves the API and the build of `apps/web`.
 
 Being built in other threads:
 
@@ -26,6 +26,7 @@ apps/
 packages/
   home/           where Clanki stores things: `~/.clanki` or `CLANKI_HOME`
   contracts/      Effect schemas and types shared by client and server
+  client/         data for the web app and the phone app: requests, session, cache, live updates
   db/             Drizzle schema, migrations, opening and locking the database
   ontology/       the data model: entities, links, rows, validation, core types
   engine/         workflows: triggers, automations, steps, runs, and the job runner
@@ -44,18 +45,20 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 | -------------- | ------------------------------------------------------ |
 | `home`         | nothing of ours                                        |
 | `contracts`    | nothing of ours                                        |
+| `client`       | `contracts`                                            |
 | `db`           | `contracts`                                            |
 | `ontology`     | `db`, `contracts`                                      |
 | `engine`       | `ontology`, `db`, `contracts`, types of `providers`    |
 | `integrations` | `engine`, `ontology`, `db`, `contracts`                |
 | `providers`    | `home`, `contracts`                                    |
-| `apps/server`  | all packages                                           |
-| `apps/web`     | `contracts`; it reaches the server only through HTTP   |
+| `apps/server`  | all packages except `client`                           |
+| `apps/web`     | `client`, `contracts`; reaches the server through HTTP |
 | `apps/desktop` | `home`, `contracts`; it starts the server as a process |
-| `apps/mobile`  | `contracts`; it reaches the server only through HTTP   |
+| `apps/mobile`  | `client`, `contracts`; reaches the server through HTTP |
 
 - Rows publish change events and the engine subscribes. `ontology` never knows about automations.
 - The engine gets its AI provider as an argument. Integrations register job handlers and triggers with the engine, which never imports them.
+- `client` holds what the web app and the phone app do with data. What differs between them, such as where the session is kept, each app hands to it. See [data in the apps](client.md).
 - `apps/server` connects everything at startup. Only it reads the configuration and reports to Sentry. Packages get settings and an error callback as arguments.
 
 ### Where today's code goes
@@ -64,7 +67,7 @@ All code is in the place where it belongs.
 
 ## How today's code keeps to these rules
 
-`pnpm check` runs [dependency-cruiser](https://github.com/sverweij/dependency-cruiser), which finds the file behind every import, including types and `import()`, and reports what the table above does not allow. The table is `mayImport` in `dependency-cruiser.config.ts`. A new package or app has to be added there before it may import anything. The same file keeps `node:` modules out of `contracts`, and Sentry and the web framework out of `packages/`. `pnpm vp run check:boundaries` runs only this check.
+`pnpm check` runs [dependency-cruiser](https://github.com/sverweij/dependency-cruiser), which finds the file behind every import, including types and `import()`, and reports what the table above does not allow. The table is `mayImport` in `dependency-cruiser.config.ts`. A new package or app has to be added there before it may import anything. The same file keeps `node:` modules out of `contracts` and `client`, and Sentry and the web framework out of `packages/`. `pnpm vp run check:boundaries` runs only this check.
 
 Pages use only `/api`, and the server sends the same empty page for each of them. The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 

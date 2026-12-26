@@ -1,13 +1,12 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
 
+import { useSessionEnded } from "@clanki/client/react";
 import { NeutralScreen } from "#/components/NeutralScreen.tsx";
-import { sessionQueryOptions } from "#/lib/session-client.ts";
+import { client } from "#/lib/client.ts";
 
-/** Leaves the app when its session ends elsewhere, such as in another tab. */
+/** Leaves the app when its session ends, also when that happens elsewhere, such as in another tab. */
 export function SessionGuard({ children }: { children: React.ReactNode }) {
-  const { data: session } = useQuery(sessionQueryOptions);
-  const hasEnded = session === null;
+  const hasEnded = useSessionEnded();
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- leaves the page when the session ends
   useEffect(() => {
@@ -16,6 +15,18 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
       window.location.replace("/connect");
     }
   }, [hasEnded]);
+
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- tells the client when the user is back
+  useEffect(() => {
+    const follow = () =>
+      document.visibilityState === "visible" ? client.resume() : client.pause();
+    document.addEventListener("visibilitychange", follow);
+    window.addEventListener("online", follow);
+    return () => {
+      document.removeEventListener("visibilitychange", follow);
+      window.removeEventListener("online", follow);
+    };
+  }, []);
 
   return hasEnded ? <NeutralScreen /> : children;
 }

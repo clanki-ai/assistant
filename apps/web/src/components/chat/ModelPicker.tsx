@@ -1,12 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Settings2 } from "lucide-react";
 
-import {
-  aiModelsQueryOptions,
-  aiProvidersQueryOptions,
-  chooseModel,
-} from "#/lib/api/ai-provider.ts";
+import { chooseModel, modelsQuery, providersQuery } from "@clanki/client/data/ai-provider";
+import { useMutation, useQuery } from "@clanki/client/react";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -29,12 +25,7 @@ type ModelPickerProps = {
 
 /** Chooses the model for the next messages, in every chat with this provider. */
 export function ModelPicker({ providerName, onErrorChange }: ModelPickerProps) {
-  // Asking starts the program of every provider, so not each time that a chat opens.
-  const { data: providers } = useQuery({
-    ...aiProvidersQueryOptions,
-    staleTime: 10 * 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const { data: providers } = useQuery(providersQuery());
   if (!providers) {
     return null;
   }
@@ -62,29 +53,9 @@ function ModelMenu({
   provider: ProviderInfo;
   onErrorChange: (error: Error | null) => void;
 }) {
-  const queryClient = useQueryClient();
-  const choose = useMutation({
-    mutationFn: (model: string) => chooseModel(name, { purpose: "chat", model }),
-    onSuccess: (_, model) => {
-      queryClient.setQueryData(aiProvidersQueryOptions.queryKey, (current) =>
-        current?.map((provider) =>
-          provider.name === name
-            ? { ...provider, models: { ...provider.models, chat: model } }
-            : provider,
-        ),
-      );
-    },
-    onMutate: () => onErrorChange(null),
-    onError: onErrorChange,
-  });
-
-  const { data: available, error } = useQuery({
-    ...aiModelsQueryOptions(name),
-    enabled: status.state === "ready",
-  });
-  const chosen =
-    (choose.isPending ? choose.variables : models.chat) ??
-    available?.find(({ isDefault }) => isDefault)?.id;
+  const choose = useMutation(chooseModel);
+  const { data: available, error } = useQuery(status.state === "ready" ? modelsQuery(name) : null);
+  const chosen = models.chat ?? available?.find(({ isDefault }) => isDefault)?.id;
   const chosenModel = available?.find(({ id }) => id === chosen);
   const label = chosenModel?.name ?? chosen ?? displayName;
 
@@ -107,7 +78,10 @@ function ModelMenu({
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuRadioGroup
           value={chosen ?? null}
-          onValueChange={(model: string) => choose.mutate(model)}
+          onValueChange={(model: string) => {
+            onErrorChange(null);
+            choose.run({ provider: name, purpose: "chat", model }, { onError: onErrorChange });
+          }}
         >
           <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
           {/* Keeps a choice visible that the provider no longer offers, or did not tell yet. */}

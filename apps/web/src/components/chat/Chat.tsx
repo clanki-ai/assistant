@@ -1,29 +1,31 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import {
+  chatQuery,
+  decideToolCall,
+  isRunning as isChatRunning,
+  sendMessage,
+  stopChat,
+} from "@clanki/client/data/chats";
+import type { ClientError } from "@clanki/client/errors";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
-import {
-  chatImagePath,
-  createChat,
-  decideToolCall,
-  sendMessage,
-  stopChat,
-} from "#/lib/api/chats.ts";
 import { getAssistantActivity } from "#/lib/chats/activity.ts";
-import type { ChatMessage, ChatPart, UserMessageInput } from "@clanki/contracts/chats/types";
+import { buildPath } from "@clanki/contracts/api/contract";
+import { chatImageApi } from "@clanki/contracts/api/endpoints";
+import type { ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button } from "@/components/ui/button";
 
 import { ChatComposer } from "./ChatComposer.tsx";
 import { ReasoningPanel } from "./ReasoningPanel.tsx";
-import { showChat, useChat } from "./use-chat.ts";
 
 const SCROLL_END_THRESHOLD = 80;
 
@@ -68,14 +70,14 @@ function AnswerError({
   error,
 }: {
   title: string;
-  error: { code?: string; message: string } | null;
+  error: ClientError | ChatMessage["error"];
 }) {
   return (
     <ErrorAlert
       title={title}
       error={error?.message}
       action={
-        error?.code && PROVIDER_ERRORS.has(error.code) ? (
+        error && "code" in error && PROVIDER_ERRORS.has(error.code) ? (
           <Link to="." search={{ settings: "providers" }} className="touch-target">
             Open settings
           </Link>
@@ -135,7 +137,7 @@ function ChatMessageRow({
             return (
               <div key={part.id} className="overflow-hidden rounded-2xl border border-primary/20">
                 <img
-                  src={chatImagePath(chatId, part.id)}
+                  src={buildPath(chatImageApi.path, { chatId, imageId: part.id })}
                   alt="Attachment"
                   className="max-h-80 max-w-full object-contain"
                 />
@@ -163,7 +165,7 @@ function ChatMessageRow({
   );
 }
 
-const NO_MESSAGES: ChatMessage[] = [];
+const NO_MESSAGES: readonly ChatMessage[] = [];
 
 /** One chat, or the start of a new one without `chatId`. */
 export function Chat({ chatId }: { chatId?: string }) {
@@ -172,27 +174,14 @@ export function Chat({ chatId }: { chatId?: string }) {
   const parentRef = useRef<HTMLDivElement>(null);
 
   const visibleArea = useVisibleArea();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { chat, error: loadError, isRunning } = useChat(chatId);
+  const { data: chat, error: loadError } = useQuery(chatId ? chatQuery(chatId) : null);
+  const isRunning = chat !== undefined && isChatRunning(chat);
   const messages = chat?.messages ?? NO_MESSAGES;
 
-  const send = useMutation({
-    mutationFn: ({ message }: { message: UserMessageInput; onSent: () => void }) =>
-      chatId ? sendMessage(chatId, message) : createChat(message),
-    onSuccess: async (sent, { onSent }) => {
-      onSent();
-      await showChat(queryClient, sent);
-      if (!chatId) {
-        await navigate({ to: "/chats/$chatId", params: { chatId: sent.id } });
-      }
-    },
-  });
-  const decide = useMutation({
-    mutationFn: ({ callId, approved }: { callId: string; approved: boolean }) =>
-      decideToolCall(chatId ?? "", callId, approved),
-  });
-  const stop = useMutation({ mutationFn: () => stopChat(chatId ?? "") });
+  const send = useMutation(sendMessage);
+  const decide = useMutation(decideToolCall);
+  const stop = useMutation(stopChat);
 
   // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
   // oxlint-disable-next-line clanki/no-manual-memo -- see above
@@ -255,7 +244,10 @@ export function Chat({ chatId }: { chatId?: string }) {
 
   const composer = (
     <div className="flex flex-col gap-2">
-      <ErrorAlert title="Could not load the chat" error={loadError} />
+      <ErrorAlert
+        title={chat ? "Could not refresh the chat" : "Could not load the chat"}
+        error={loadError}
+      />
       <AnswerError title="Could not send the message" error={send.error} />
       <AnswerError title="Could not save your decision" error={decide.error} />
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
@@ -267,9 +259,23 @@ export function Chat({ chatId }: { chatId?: string }) {
         onSend={(message, onSent) => {
           decide.reset();
           stop.reset();
-          send.mutate({ message, onSent });
+          send.run(
+            { chatId, message },
+            {
+              onSuccess: (sent) => {
+                onSent();
+                if (!chatId) {
+                  void navigate({ to: "/chats/$chatId", params: { chatId: sent.id } });
+                }
+              },
+            },
+          );
         }}
-        onStop={() => stop.mutate()}
+        onStop={() => {
+          if (chatId) {
+            stop.run(chatId);
+          }
+        }}
       />
     </div>
   );
@@ -327,7 +333,9 @@ export function Chat({ chatId }: { chatId?: string }) {
                                 }));
                               }}
                               isDeciding={decide.isPending}
-                              onDecide={(callId, approved) => decide.mutate({ callId, approved })}
+                              onDecide={(callId, approved) =>
+                                decide.run({ chatId, callId, approved })
+                              }
                             />
                           ) : null}
                         </div>

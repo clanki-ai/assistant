@@ -1,7 +1,7 @@
 import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
 
+import { isClientError } from "@clanki/client/errors";
 import { PageBar } from "#/components/Page.tsx";
-import { ApiError } from "#/lib/api/client.ts";
 import { Button } from "@/components/ui/button";
 
 function ErrorMessage({ reason, onRetry }: { reason?: string; onRetry: () => void }) {
@@ -26,7 +26,7 @@ function reload() {
 function RouteErrorMessage({ error }: Pick<ErrorComponentProps, "error">) {
   const router = useRouter();
   // Loading the data again does not help when the page itself broke.
-  return error instanceof ApiError ? (
+  return isClientError(error) ? (
     <ErrorMessage reason={error.message} onRetry={() => void router.invalidate()} />
   ) : (
     <ErrorMessage onRetry={reload} />
