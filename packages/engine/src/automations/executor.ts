@@ -27,14 +27,10 @@ type StepOptions = {
 
 async function runStructuredAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
+  outputSchema: Record<string, unknown>,
   context: RunContext,
   { signal, generate }: StepOptions,
 ): Promise<Record<string, unknown>> {
-  const outputSchema = step.outputSchema;
-  if (!outputSchema) {
-    throw new Error(`run_agent step "${step.key}" requires outputSchema for structured extraction`);
-  }
-
   const contextBlock = await buildAgentContextPrompt(context, step.context);
 
   const prompt = contextBlock
@@ -67,20 +63,17 @@ async function runAgent(
   context: RunContext,
   options: StepOptions,
 ): Promise<Record<string, unknown>> {
-  const hasTools = step.tools !== undefined && step.tools.length > 0;
-  const hasOutputSchema = step.outputSchema !== undefined;
-
-  if (hasTools) {
+  if (step.tools !== undefined && step.tools.length > 0) {
     throw new Error(
       `run_agent step "${step.key}" with tools is not implemented yet; use outputSchema-only steps for now`,
     );
   }
 
-  if (hasOutputSchema) {
-    return runStructuredAgent(step, context, options);
+  if (step.outputSchema === undefined) {
+    throw new Error(`run_agent step "${step.key}" requires outputSchema and/or tools`);
   }
 
-  throw new Error(`run_agent step "${step.key}" requires outputSchema and/or tools`);
+  return runStructuredAgent(step, step.outputSchema, context, options);
 }
 
 async function runInsertRow(
@@ -91,17 +84,12 @@ async function runInsertRow(
 ): Promise<Record<string, unknown>> {
   const values = resolveRowValues(context, step.values);
 
-  const rows = await withRowWriteContextAsync(
+  const [row] = await withRowWriteContextAsync(
     {
       source: { type: "automation", userId, automationRunId },
     },
     () => insertRows(step.entity, [values]),
   );
-
-  const row = rows.at(0);
-  if (!row) {
-    throw new Error(`insert_row failed for entity "${step.entity}"`);
-  }
 
   return { row, created: true };
 }
@@ -155,17 +143,12 @@ async function runUpsertRow(
     return { row, created: false };
   }
 
-  const rows = await withRowWriteContextAsync(
+  const [row] = await withRowWriteContextAsync(
     {
       source: { type: "automation", userId, automationRunId },
     },
     () => insertRows(step.entity, [values]),
   );
-
-  const row = rows.at(0);
-  if (!row) {
-    throw new Error(`upsert_row failed for entity "${step.entity}"`);
-  }
 
   return { row, created: true };
 }
