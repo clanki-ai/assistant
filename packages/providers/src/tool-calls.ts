@@ -1,3 +1,5 @@
+import * as Effect from "effect/Effect";
+
 /**
  * What may happen to a call:
  *
@@ -28,29 +30,32 @@ export type ToolCallRecord = ToolCallKey & {
   result?: string;
 };
 
+/** That it fails is unexpected, so no error is in the types. */
 export type ToolCallStore = {
   /** Saves a new call. False when the session already has one with this id. */
-  add: (call: ToolCallRecord) => Promise<boolean>;
+  add: (call: ToolCallRecord) => Effect.Effect<boolean>;
   /** Changes the state in one atomic step. False when the call is not in the state `from`. */
   move: (
     key: ToolCallKey,
     from: ToolCallState,
     to: ToolCallState,
     result?: string,
-  ) => Promise<boolean>;
+  ) => Effect.Effect<boolean>;
 };
 
 /** Forgets everything when the process ends, so only for tests and scripts. */
 export class MemoryToolCallStore implements ToolCallStore {
   readonly calls = new Map<string, ToolCallRecord>();
 
-  add(call: ToolCallRecord): Promise<boolean> {
-    const key = keyOf(call);
-    if (this.calls.has(key)) {
-      return Promise.resolve(false);
-    }
-    this.calls.set(key, call);
-    return Promise.resolve(true);
+  add(call: ToolCallRecord): Effect.Effect<boolean> {
+    return Effect.sync(() => {
+      const key = keyOf(call);
+      if (this.calls.has(key)) {
+        return false;
+      }
+      this.calls.set(key, call);
+      return true;
+    });
   }
 
   move(
@@ -58,13 +63,19 @@ export class MemoryToolCallStore implements ToolCallStore {
     from: ToolCallState,
     to: ToolCallState,
     result?: string,
-  ): Promise<boolean> {
-    const call = this.calls.get(keyOf(key));
-    if (call?.state !== from) {
-      return Promise.resolve(false);
-    }
-    this.calls.set(keyOf(key), { ...call, state: to, ...(result === undefined ? {} : { result }) });
-    return Promise.resolve(true);
+  ): Effect.Effect<boolean> {
+    return Effect.sync(() => {
+      const call = this.calls.get(keyOf(key));
+      if (call?.state !== from) {
+        return false;
+      }
+      this.calls.set(keyOf(key), {
+        ...call,
+        state: to,
+        ...(result === undefined ? {} : { result }),
+      });
+      return true;
+    });
   }
 }
 

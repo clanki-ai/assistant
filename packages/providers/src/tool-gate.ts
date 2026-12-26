@@ -1,12 +1,20 @@
-import { setTimeout } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
+
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import type * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 
 import {
   CallNotWaiting,
+  CallRefused,
   ContainmentBroken,
   foreignToolError,
-  ProviderFailed,
-  toAiError,
+  OutcomeNotSaved,
+  TurnEnded,
 } from "./errors.ts";
 import type { ToolCallState, ToolCallStore } from "./tool-calls.ts";
 import type { AgentTool, SessionEvent, ToolOutcome } from "./types.ts";
@@ -19,14 +27,31 @@ export type ToolResult = { text: string; isError: boolean };
 type OpenCall = {
   id: string;
   tool: AgentTool;
-  args: unknown;
-  /** What runs: `args` after validation. */
+  /** What runs: the arguments after validation. */
   input: unknown;
-  approval: PromiseWithResolvers<boolean>;
+  /** Whether the user approved it. False too when the turn ended first. */
+  approval: Deferred.Deferred<boolean>;
   /** Set as soon as the tool is done, also when that could not be saved. */
   result?: ToolResult;
 };
-type Opened = { call: OpenCall } | { refused: string };
+type Opened = Deferred.Deferred<OpenCall, CallRefused | TurnEnded>;
+
+export type ToolGate = {
+  /** Waits until the call may run. For an SDK that asks before it calls the handler. */
+  readonly authorize: (
+    vendorCall: VendorCall,
+  ) => Effect.Effect<{ allowed: true } | { refused: string }, ContainmentBroken | TurnEnded>;
+  /** Waits until the call may run, and runs it. A call that must not run has an error as result. */
+  readonly run: (
+    vendorCall: VendorCall,
+  ) => Effect.Effect<ToolResult, ContainmentBroken | TurnEnded>;
+  readonly decide: (callId: string, approved: boolean) => Effect.Effect<void, CallNotWaiting>;
+  /**
+   * Run after `signal` aborted. Cancels the calls that did not start, and waits for the ones that
+   * did, so that nothing of this turn happens later.
+   */
+  readonly close: Effect.Effect<void, OutcomeNotSaved>;
+};
 
 /** Both vendors move larger results to a file, which the agent has no tool to read. */
 const MAX_RESULT_BYTES = 38_000;
@@ -39,127 +64,145 @@ const DECLINED = "The user declined this call.";
  * Every handler that we give to a vendor's SDK ends in `run()`. That asks the
  * user itself when the tool needs it, so nothing depends on the SDK asking
  * first. It runs the input that was recorded and shown to the user, once.
+ *
+ * A check that finds something wrong fails, so that nothing after it runs. The
+ * steps of a call are uninterruptible, except the wait for the user.
  */
-export class ToolGate {
-  private readonly tools: ReadonlyMap<string, AgentTool>;
-  private readonly calls = new Map<string, { vendorCall: VendorCall; opened: Promise<Opened> }>();
-  private readonly unstarted = new Map<string, OpenCall>();
-  private readonly running = new Set<OpenCall>();
+export function createToolGate(options: {
+  vendor: string;
+  sessionId: string;
+  tools: readonly AgentTool[];
+  store: ToolCallStore;
+  emit: (event: SessionEvent) => void;
+  signal: AbortSignal;
+  /** Ends the turn with this error. */
+  block: (error: ContainmentBroken) => void;
+  /** How long a turn that ended waits for a tool that ignores its signal, and for the store. */
+  stopLimit?: Duration.Input;
+}): ToolGate {
+  const { vendor, sessionId, store, emit, signal, stopLimit = "10 seconds" } = options;
+  const tools: ReadonlyMap<string, AgentTool> = new Map(
+    options.tools.map((tool) => [tool.name, tool]),
+  );
+  const calls = new Map<string, { vendorCall: VendorCall; opened: Opened }>();
+  const unstarted = new Map<string, OpenCall>();
+  const running = new Set<OpenCall>();
   /** Everything that is going on in this gate. */
-  private readonly busy = new Set<Promise<unknown>>();
-  private readonly options: {
-    vendor: string;
-    sessionId: string;
-    store: ToolCallStore;
-    emit: (event: SessionEvent) => void;
-    signal: AbortSignal;
-    /** Ends the turn with this error. */
-    block: (error: ContainmentBroken) => void;
-    /** How long a turn that ended waits for a tool that ignores its signal, and for the store. */
-    stopLimitMs?: number;
-  };
+  const busy = new Set<Deferred.Deferred<void>>();
 
-  constructor(options: ToolGate["options"] & { tools: readonly AgentTool[] }) {
-    this.options = options;
-    this.tools = new Map(options.tools.map((tool) => [tool.name, tool]));
-  }
+  const hasEnded = () => signal.aborted;
 
-  /** Waits until the call may run. For an SDK that asks before it calls the handler. */
-  authorize(vendorCall: VendorCall): Promise<{ allowed: true } | { refused: string }> {
-    return this.track(async () => {
-      const opened = await this.open(vendorCall);
-      if ("refused" in opened) {
-        return opened;
-      }
-      return (await this.waitForApproval(opened.call)) ? { allowed: true } : { refused: DECLINED };
+  /** Lets `close` wait for this work. */
+  const track = <A, E>(work: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+    Effect.suspend(() => {
+      const ended: Deferred.Deferred<void> = Deferred.makeUnsafe();
+      busy.add(ended);
+      return Effect.ensuring(
+        work,
+        Effect.suspend(() => {
+          busy.delete(ended);
+          return Deferred.succeed(ended, undefined);
+        }),
+      );
     });
-  }
 
-  run(vendorCall: VendorCall): Promise<ToolResult> {
-    return this.track(async () => {
-      const opened = await this.open(vendorCall);
-      if ("refused" in opened) {
-        return { text: opened.refused, isError: true };
-      }
-      const { call } = opened;
-      if (!(await this.waitForApproval(call))) {
-        return { text: DECLINED, isError: true };
-      }
+  const authorize = Effect.fnUntraced(
+    function* (vendorCall: VendorCall) {
+      yield* waitForApproval(yield* open(vendorCall));
+      return { allowed: true as const };
+    },
+    Effect.catchTag("CallRefused", ({ message }) => Effect.succeed({ refused: message })),
+    track,
+    Effect.uninterruptible,
+  );
 
-      const started = await this.move(call.id, "ready", "running");
+  const run = Effect.fn("ToolGate.run")(
+    function* (vendorCall: VendorCall) {
+      const call = yield* open(vendorCall);
+      yield* waitForApproval(call);
+
+      const started = yield* move(call.id, "ready", "running");
       // The turn can end while the store is working.
-      if (this.hasEnded()) {
+      if (hasEnded()) {
         if (started) {
-          await this.finish(call, "running", "cancelled");
+          yield* finish(call, "running", "cancelled");
         }
-        this.options.signal.throwIfAborted();
+        return yield* Effect.fail(new TurnEnded({ cause: signal.reason }));
       }
       if (!started) {
-        return { text: "This call already ran. It was not run again.", isError: true };
+        return yield* Effect.fail(new CallRefused("This call already ran. It was not run again."));
       }
 
-      this.unstarted.delete(call.id);
-      this.running.add(call);
-      this.options.emit({ type: "tool-running", id: call.id });
-      const result = await execute(call, this.options.signal);
+      unstarted.delete(call.id);
+      running.add(call);
+      emit({ type: "tool-running", id: call.id });
+      const result = yield* execute(call, signal);
       call.result = result;
-      // The tool did its work, so the model must hear that, whatever the store does. close() saves
+      // The tool did its work, so the model must hear that, whatever the store does. `close` saves
       // and reports what stays in `running`.
-      await this.saveResult(call, result).then(
-        () => this.running.delete(call),
-        () => {},
-      );
+      const saved = yield* Effect.exit(saveResult(call, result));
+      if (Exit.isSuccess(saved)) {
+        running.delete(call);
+      }
       return result;
-    });
-  }
+    },
+    Effect.catchTag("CallRefused", ({ message }) =>
+      Effect.succeed({ text: message, isError: true }),
+    ),
+    track,
+    Effect.uninterruptible,
+  );
 
-  decide(callId: string, approved: boolean): Promise<void> {
-    return this.track(async () => {
-      const refused = new CallNotWaiting();
-      const call = this.unstarted.get(callId);
-      if (!call || this.hasEnded()) {
-        throw refused;
+  const decide = Effect.fnUntraced(
+    function* (callId: string, approved: boolean) {
+      const call = unstarted.get(callId);
+      if (!call || hasEnded()) {
+        return yield* Effect.fail(new CallNotWaiting());
       }
 
       if (!approved) {
-        if (!(await this.finish(call, "waiting", "denied"))) {
-          throw refused;
+        if (!(yield* finish(call, "waiting", "denied"))) {
+          return yield* Effect.fail(new CallNotWaiting());
         }
-        this.unstarted.delete(callId);
-      } else if (!(await this.move(callId, "waiting", "ready"))) {
-        throw refused;
-      } else if (this.hasEnded()) {
+        unstarted.delete(callId);
+      } else if (!(yield* move(callId, "waiting", "ready"))) {
+        return yield* Effect.fail(new CallNotWaiting());
+      } else if (hasEnded()) {
         // The turn ended while the store was working, so this will not run any more.
-        await this.finish(call, "ready", "cancelled");
-        throw refused;
+        yield* finish(call, "ready", "cancelled");
+        return yield* Effect.fail(new CallNotWaiting());
       }
-      call.approval.resolve(approved);
-    });
-  }
+      yield* Deferred.succeed(call.approval, approved);
+    },
+    track,
+    Effect.uninterruptible,
+  );
 
-  /**
-   * Call after `signal` aborted. Cancels the calls that did not start, and waits for the ones that
-   * did, so that nothing of this turn happens later.
-   */
-  async close(): Promise<void> {
-    const calls = [...this.unstarted.values()];
-    for (const { approval } of calls) {
-      approval.resolve(false);
+  const close = Effect.gen(function* () {
+    const waiting = [...unstarted.values()];
+    for (const { approval } of waiting) {
+      yield* Deferred.succeed(approval, false);
     }
-    const [cancelled] = await Promise.all([
-      this.settleInTime(
-        calls.map(
-          async (call) =>
-            (await this.finish(call, "waiting", "cancelled")) ||
-            (await this.finish(call, "ready", "cancelled")),
+    const [cancelled] = yield* Effect.all(
+      [
+        settleInTime(
+          waiting.map((call) =>
+            Effect.gen(function* () {
+              if (!(yield* finish(call, "waiting", "cancelled"))) {
+                yield* finish(call, "ready", "cancelled");
+              }
+            }),
+          ),
         ),
-      ),
-      this.settleInTime([...this.busy]),
-    ]);
+        // What takes longer is still in `running`.
+        settleInTime([...busy].map((ended) => Deferred.await(ended))),
+      ],
+      { concurrency: "unbounded" },
+    );
 
-    const saved = await this.settleInTime(
-      [...this.running].map((call) =>
-        this.saveResult(
+    const saved = yield* settleInTime(
+      [...running].map((call) =>
+        saveResult(
           call,
           call.result ?? {
             text: "The tool did not stop in time. It may still take effect.",
@@ -169,53 +212,51 @@ export class ToolGate {
       ),
     );
 
-    if (!cancelled || !saved) {
-      throw new ProviderFailed("The outcome of a tool call could not be saved in time.");
+    if (Option.isNone(cancelled) || Option.isNone(saved)) {
+      return yield* Effect.fail(new OutcomeNotSaved());
     }
-    const error = [...cancelled, ...saved].find((result) => result.status === "rejected");
-    if (error) {
-      throw toAiError(error.reason);
+    const failed = [...cancelled.value, ...saved.value].find((exit) => Exit.isFailure(exit));
+    if (failed) {
+      return yield* Effect.failCause(failed.cause);
     }
-  }
+  }).pipe(Effect.uninterruptible);
 
-  /** Nothing when it takes longer than the limit. */
-  private async settleInTime(work: ReadonlyArray<Promise<unknown>>) {
-    const timeout = new AbortController();
-    try {
-      return await Promise.race([
-        Promise.allSettled(work),
-        setTimeout(this.options.stopLimitMs ?? 10_000, undefined, { signal: timeout.signal }),
-      ]);
-    } finally {
-      timeout.abort();
+  /** How each of these ended. Nothing when that takes longer than the limit. */
+  const settleInTime = (work: ReadonlyArray<Effect.Effect<unknown>>) =>
+    Effect.all(
+      work.map((step) => Effect.exit(step)),
+      { concurrency: "unbounded" },
+    ).pipe(
+      // Apart, because a timeout waits for what it interrupts, and nothing can interrupt a query.
+      Effect.forkDetach({ startImmediately: true }),
+      Effect.flatMap((fiber) => Fiber.join(fiber)),
+      Effect.timeoutOption(stopLimit),
+    );
+
+  const saveResult = (call: OpenCall, { text, isError }: ToolResult) =>
+    finish(call, "running", isError ? "failed" : "finished", text);
+
+  /** Fails unless the user approved this call and the turn still goes on. */
+  const waitForApproval = Effect.fnUntraced(function* ({ approval }: OpenCall) {
+    const approved = yield* Effect.interruptible(Deferred.await(approval));
+    if (hasEnded()) {
+      return yield* Effect.fail(new TurnEnded({ cause: signal.reason }));
     }
-  }
-
-  private saveResult(call: OpenCall, { text, isError }: ToolResult) {
-    return this.finish(call, "running", isError ? "failed" : "finished", text);
-  }
-
-  private hasEnded() {
-    return this.options.signal.aborted;
-  }
-
-  /** False when the user declined. Throws when the turn ended. */
-  private async waitForApproval(call: OpenCall): Promise<boolean> {
-    const approved = await call.approval.promise;
-    this.options.signal.throwIfAborted();
-    return approved;
-  }
+    if (!approved) {
+      return yield* Effect.fail(new CallRefused(DECLINED));
+    }
+  });
 
   /** Reports the outcome, unless the call got another one before. */
-  private async finish(
+  const finish = Effect.fnUntraced(function* (
     { id }: OpenCall,
     from: ToolCallState,
     outcome: ToolOutcome,
     result?: string,
-  ): Promise<boolean> {
-    const moved = await this.move(id, from, outcome, result);
+  ) {
+    const moved = yield* move(id, from, outcome, result);
     if (moved) {
-      this.options.emit({
+      emit({
         type: "tool-finished",
         id,
         outcome,
@@ -223,89 +264,99 @@ export class ToolGate {
       });
     }
     return moved;
-  }
-
-  private track<T>(work: () => Promise<T>): Promise<T> {
-    const running = work();
-    this.busy.add(running);
-    const forget = () => this.busy.delete(running);
-    running.then(forget, forget);
-    return running;
-  }
+  });
 
   /** Records the call the first time it is seen, and holds later mentions of it to that record. */
-  private open(vendorCall: VendorCall): Promise<Opened> {
-    this.options.signal.throwIfAborted();
+  const open = Effect.fnUntraced(function* (vendorCall: VendorCall) {
+    if (hasEnded()) {
+      return yield* Effect.fail(new TurnEnded({ cause: signal.reason }));
+    }
     const { id, name, args } = vendorCall;
-    const tool = this.tools.get(name);
+    const tool = tools.get(name);
     if (!tool) {
-      return this.block(foreignToolError(this.options.vendor, name));
+      return yield* endTurn(foreignToolError(vendor, name));
     }
     if (!id) {
-      return this.block(new ContainmentBroken(`A call to ${name} came without an id.`));
+      return yield* endTurn(new ContainmentBroken(`A call to ${name} came without an id.`));
     }
 
-    const known = this.calls.get(id);
+    const known = calls.get(id);
     if (known) {
-      return known.vendorCall.name === name && isDeepStrictEqual(known.vendorCall.args, args)
-        ? known.opened
-        : this.block(new ContainmentBroken(`A call to ${name} was changed after it was made.`));
+      if (known.vendorCall.name !== name || !isDeepStrictEqual(known.vendorCall.args, args)) {
+        return yield* endTurn(
+          new ContainmentBroken(`A call to ${name} was changed after it was made.`),
+        );
+      }
+      return yield* Deferred.await(known.opened);
     }
 
-    const opened = this.record(id, tool, args);
-    this.calls.set(id, { vendorCall: { id, name, args: structuredClone(args) }, opened });
-    return opened;
-  }
+    const opened: Opened = Deferred.makeUnsafe();
+    // The vendor can still change its own object while the check of the input pauses.
+    const ownArgs = structuredClone(args);
+    calls.set(id, { vendorCall: { id, name, args: ownArgs }, opened });
+    return yield* Effect.onExit(record(id, tool, ownArgs), (exit) => Deferred.done(opened, exit));
+  });
 
-  private async record(id: string, tool: AgentTool, args: unknown): Promise<Opened> {
+  const record = Effect.fnUntraced(function* (id: string, tool: AgentTool, args: unknown) {
+    // The check can pause. A promise that is not awaited has no `issues`, so it would allow all.
     const result = tool.inputSchema["~standard"].validate(args);
-    const parsed = result instanceof Promise ? await result : result;
+    const parsed = result instanceof Promise ? yield* Effect.promise(() => result) : result;
     if (parsed.issues) {
-      return { refused: `Invalid input: ${JSON.stringify(parsed.issues, null, 2)}` };
+      return yield* Effect.fail(
+        new CallRefused(`Invalid input: ${JSON.stringify(parsed.issues, null, 2)}`),
+      );
     }
 
-    const { store, sessionId, emit, signal } = this.options;
     const { name, needsApproval } = tool;
     // Nobody else gets this copy, so what runs stays what was recorded and shown.
     const input = structuredClone(parsed.value);
     const state = needsApproval ? "waiting" : "ready";
-    if (!(await store.add({ sessionId, callId: id, name, input: structuredClone(input), state }))) {
-      return { refused: "This call was already made. Check whether it took effect." };
-    }
-    if (signal.aborted) {
-      await this.move(id, state, "cancelled");
-      signal.throwIfAborted();
+    if (
+      !(yield* store.add({ sessionId, callId: id, name, input: structuredClone(input), state }))
+    ) {
+      return yield* Effect.fail(
+        new CallRefused("This call was already made. Check whether it took effect."),
+      );
     }
 
-    const approval = Promise.withResolvers<boolean>();
-    const call: OpenCall = { id, tool, args, input, approval };
-    this.unstarted.set(id, call);
+    const approval = yield* Deferred.make<boolean>();
     if (!needsApproval) {
-      call.approval.resolve(true);
+      yield* Deferred.succeed(approval, true);
     }
+    if (hasEnded()) {
+      yield* move(id, state, "cancelled");
+      return yield* Effect.fail(new TurnEnded({ cause: signal.reason }));
+    }
+    const call: OpenCall = { id, tool, input, approval };
+    unstarted.set(id, call);
     emit({ type: "tool-call", id, name, input: structuredClone(input), needsApproval });
-    return { call };
-  }
+    return call;
+  });
 
-  private move(callId: string, from: ToolCallState, to: ToolCallState, result?: string) {
-    const { store, sessionId } = this.options;
-    return store.move({ sessionId, callId }, from, to, result);
-  }
+  const move = (callId: string, from: ToolCallState, to: ToolCallState, result?: string) =>
+    store.move({ sessionId, callId }, from, to, result);
 
-  private block(error: ContainmentBroken): Promise<never> {
-    this.options.block(error);
-    return Promise.reject(error);
-  }
+  const endTurn = (error: ContainmentBroken) =>
+    Effect.suspend(() => {
+      options.block(error);
+      return Effect.fail(error);
+    });
+
+  return { authorize, run, decide, close };
 }
 
-async function execute({ id, tool, input }: OpenCall, signal: AbortSignal): Promise<ToolResult> {
-  try {
-    const result = await tool.execute(input, { callId: id, signal });
-    return { text: limit(JSON.stringify(result ?? null)), isError: false };
-  } catch (error) {
-    return { text: error instanceof Error ? error.message : "The tool failed.", isError: true };
-  }
-}
+/** Never fails: the model gets the message of whatever went wrong. */
+const execute = ({ id, tool, input }: OpenCall, signal: AbortSignal): Effect.Effect<ToolResult> =>
+  Effect.suspend(() => tool.execute(input, { callId: id, signal })).pipe(
+    Effect.map((result) => ({ text: limit(JSON.stringify(result ?? null)), isError: false })),
+    Effect.catchCause((cause) => {
+      const error = Cause.squash(cause);
+      return Effect.succeed({
+        text: error instanceof Error ? error.message : "The tool failed.",
+        isError: true,
+      });
+    }),
+  );
 
 function limit(result: string): string {
   const bytes = Buffer.from(result);

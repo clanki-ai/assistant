@@ -32,7 +32,7 @@ Try one in the terminal with `pnpm --filter @clanki/providers chat claude`.
 
 The text that an agent reads (mail, rows) can try to make it do things. These hold regardless:
 
-- **Approval**, `src/tool-gate.ts`: every tool of the app runs through `ToolGate.run()`, which
+- **Approval**, `src/tool-gate.ts`: every tool of the app runs through `run()` of the gate, which
   waits for the user itself, and runs the recorded input once. `src/tool-calls.ts` describes the
   states of a call. The app has to store them, so that a call cannot run again after a restart.
 - **Claude**, `src/claude/lockdown.ts`: the options that take away Claude Code's own tools and the

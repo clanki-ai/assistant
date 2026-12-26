@@ -10,8 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod";
 
 import type { AiError } from "../errors.ts";
-import type { AgentSession, AgentTool, AiProvider, SessionEvent, UserMessage } from "../types.ts";
+import type { AgentSession, AiProvider, SessionEvent, UserMessage } from "../types.ts";
 import { MemoryToolCallStore } from "../tool-calls.ts";
+import { type PromiseTool, toExecute } from "./promise-tool.ts";
 
 /** What the model does next. A turn ends after the last step. */
 export type ModelStep =
@@ -82,8 +83,8 @@ export function describeSessions(vendor: FakeVendor): void {
     let provider: AiProvider;
     let toolCalls: MemoryToolCallStore;
     let session: AgentSession;
-    const listRows = vi.fn<AgentTool["execute"]>();
-    const createRow = vi.fn<AgentTool["execute"]>();
+    const listRows = vi.fn<PromiseTool>();
+    const createRow = vi.fn<PromiseTool>();
 
     const open = (id?: string) =>
       provider.openSession({
@@ -95,14 +96,14 @@ export function describeSessions(vendor: FakeVendor): void {
             description: "Lists rows",
             inputSchema: z.object({ limit: z.number().default(10) }),
             needsApproval: false,
-            execute: listRows,
+            execute: toExecute(listRows),
           },
           {
             name: "create_row",
             description: "Creates a row",
             inputSchema: z.object({ name: z.string() }),
             needsApproval: true,
-            execute: createRow,
+            execute: toExecute(createRow),
           },
         ],
         ...(id ? { id, mustExist: true } : {}),

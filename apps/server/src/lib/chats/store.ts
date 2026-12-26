@@ -1,17 +1,17 @@
-import type { ToolCallKey, ToolCallRecord, ToolCallState, ToolCallStore } from "@clanki/providers";
+import type { ToolCallStore } from "@clanki/providers";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { z } from "zod";
 
-import { getDb, type Database } from "@clanki/db";
+import type { Database } from "@clanki/db";
 import {
   chatImages,
   chatMessages as messages,
   chats,
   chatToolCalls as toolCalls,
 } from "@clanki/db/schema";
-import { query } from "@clanki/db/service";
+import { Db, query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
 import { closeToolCall, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
@@ -24,38 +24,41 @@ import {
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 
-/** Saves every state before the gate acts on it. See `ToolGate` in `@clanki/providers`. */
-export const chatToolCallStore: ToolCallStore = {
-  async add({ sessionId, callId, name, input, state }: ToolCallRecord) {
-    const added = await getDb()
-      .insert(toolCalls)
-      .values({ chatId: sessionId, callId, name, input: JSON.stringify(input), state })
-      .onConflictDoNothing()
-      .returning({ callId: toolCalls.callId });
-    return added.length > 0;
-  },
+/** Saves every state before the gate acts on it. See `createToolGate()` in `@clanki/providers`. */
+export const chatToolCallStore = Effect.gen(function* () {
+  const db = yield* Db;
+  const store: ToolCallStore = {
+    add: ({ sessionId, callId, name, input, state }) =>
+      db
+        .query((database) =>
+          database
+            .insert(toolCalls)
+            .values({ chatId: sessionId, callId, name, input: JSON.stringify(input), state })
+            .onConflictDoNothing()
+            .returning({ callId: toolCalls.callId }),
+        )
+        .pipe(Effect.map((added) => added.length > 0)),
 
-  // One statement, so two answers that arrive together cannot both succeed.
-  async move(
-    { sessionId, callId }: ToolCallKey,
-    from: ToolCallState,
-    to: ToolCallState,
-    result?: string,
-  ) {
-    const moved = await getDb()
-      .update(toolCalls)
-      .set({ state: to, ...(result === undefined ? {} : { result }) })
-      .where(
-        and(
-          eq(toolCalls.chatId, sessionId),
-          eq(toolCalls.callId, callId),
-          eq(toolCalls.state, from),
-        ),
-      )
-      .returning({ callId: toolCalls.callId });
-    return moved.length > 0;
-  },
-};
+    // One statement, so two answers that arrive together cannot both succeed.
+    move: ({ sessionId, callId }, from, to, result) =>
+      db
+        .query((database) =>
+          database
+            .update(toolCalls)
+            .set({ state: to, ...(result === undefined ? {} : { result }) })
+            .where(
+              and(
+                eq(toolCalls.chatId, sessionId),
+                eq(toolCalls.callId, callId),
+                eq(toolCalls.state, from),
+              ),
+            )
+            .returning({ callId: toolCalls.callId }),
+        )
+        .pipe(Effect.map((moved) => moved.length > 0)),
+  };
+  return store;
+});
 
 type ChatRow = typeof chats.$inferSelect;
 

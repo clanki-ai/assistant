@@ -10,6 +10,7 @@ import type {
   ProviderUnavailable,
   SessionBusy,
   SignInRequired,
+  ToolFailed,
 } from "./errors.ts";
 import type { ToolCallStore } from "./tool-calls.ts";
 
@@ -35,8 +36,14 @@ export type AgentTool = {
   inputSchema: Pick<z.ZodType, "~standard">;
   /** Never runs before the user approved this call. */
   needsApproval: boolean;
-  /** Receives input that passed `inputSchema`. The result is sent to the model as JSON. */
-  execute: (input: unknown, context: { callId: string; signal: AbortSignal }) => Promise<unknown>;
+  /**
+   * Receives input that passed `inputSchema`. The result is sent to the model as JSON. Nothing
+   * interrupts it: `signal` only tells it that the turn ended.
+   */
+  execute: (
+    input: unknown,
+    context: { callId: string; signal: AbortSignal },
+  ) => Effect.Effect<unknown, ToolFailed>;
 };
 
 export type SessionOptions = {

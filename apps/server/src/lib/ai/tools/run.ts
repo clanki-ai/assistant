@@ -1,16 +1,22 @@
-import { isAppError } from "@clanki/contracts/errors";
+import { type AppError, isAppError } from "@clanki/contracts/errors";
+import { ToolFailed } from "@clanki/providers";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** The model gets the message of an error, so details of unexpected ones are only reported. */
-export async function runAgentTool<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (error) {
-    if (isAppError(error)) {
-      throw error;
-    }
+export const runAgentTool = <A, R>(
+  work: Effect.Effect<A, AppError, R>,
+): Effect.Effect<A, ToolFailed, R> =>
+  work.pipe(
+    Effect.catchCause((failure) => {
+      const cause = Cause.squash(failure);
+      if (isAppError(cause)) {
+        return Effect.fail(new ToolFailed(cause.message, { cause }));
+      }
 
-    captureUnexpectedError(error, { source: "agent_tool" });
-    throw new Error("An unexpected error occurred", { cause: error });
-  }
-}
+      captureUnexpectedError(cause, { source: "agent_tool" });
+      return Effect.fail(new ToolFailed("An unexpected error occurred", { cause }));
+    }),
+  );

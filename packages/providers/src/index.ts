@@ -7,7 +7,7 @@ import { createGrokProvider } from "./grok/index.ts";
 import { checkStatus } from "./status.ts";
 import type { AiProvider } from "./types.ts";
 
-export type { AiError } from "./errors.ts";
+export { type AiError, ToolFailed } from "./errors.ts";
 export {
   MemoryToolCallStore,
   type ToolCallKey,
