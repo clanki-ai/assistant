@@ -18,9 +18,6 @@ export type MailSettings = {
   provider: MailProvider;
   credentials: CredentialStore;
   onError: ReportError;
-  /** Only for a server in a test. See `ConnectMailOptions`. */
-  ca?: string;
-  timing?: Partial<typeof TIMING>;
   logins: LoginLimit;
 };
 
@@ -38,6 +35,9 @@ const TIMING = {
   pollMs: 15 * 60_000,
   tickMs: 30_000,
 };
+
+const getBackoff = (count: number) =>
+  Math.min(TIMING.firstRetryMs * 4 ** (count - 1), TIMING.maxRetryMs);
 
 /** The user has to do something. Until then, mail stops. */
 const NEEDS_USER = new Set<MailProblem["code"]>([
@@ -73,8 +73,7 @@ export function keepMailbox(
   settings: MailSettings,
   firstLogin: LoginKind = "automatic",
 ) {
-  const { provider, credentials, onError, logins, ca } = settings;
-  const timing = { ...TIMING, ...settings.timing };
+  const { provider, credentials, onError, logins } = settings;
   const stopping = new AbortController();
   const isStopping = () => stopping.signal.aborted;
   const reading = createReadingState();
@@ -94,8 +93,6 @@ export function keepMailbox(
   let endPause: (() => void) | undefined;
   let waiting: Array<(connection: MailConnection | null) => void> = [];
 
-  const getBackoff = (count: number) =>
-    Math.min(timing.firstRetryMs * 4 ** (count - 1), timing.maxRetryMs);
   const onQueued = () => {
     queueFailures = 0;
   };
@@ -139,7 +136,6 @@ export function keepMailbox(
       key,
       signal,
       onChange: queueSync,
-      ca,
     }).catch((error: unknown) => {
       refusedAt = isRefusal(error) ? Date.now() : 0;
       throw error;
@@ -155,16 +151,16 @@ export function keepMailbox(
     let lastPoll = lastTick;
     const timer = setInterval(() => {
       const now = Date.now();
-      if (now - lastTick > 3 * timing.tickMs) {
+      if (now - lastTick > 3 * TIMING.tickMs) {
         // The computer slept, so the server has probably given up on this connection.
         connection?.close();
-      } else if (now - lastPoll > timing.pollMs) {
+      } else if (now - lastPoll > TIMING.pollMs) {
         lastPoll = now;
         isThorough = true;
         queueSync();
       }
       lastTick = now;
-    }, timing.tickMs);
+    }, TIMING.tickMs);
     try {
       problem = (await used.ended) ?? problem;
     } finally {
@@ -173,7 +169,7 @@ export function keepMailbox(
     }
     const lastedMs = Date.now() - connectedAt;
     await lastSync;
-    if (reading.passed > passedBefore || lastedMs > timing.stableMs) {
+    if (reading.passed > passedBefore || lastedMs > TIMING.stableMs) {
       failures = 0;
     }
     await saveReceivedBytes(integrationId, reading, used.takeReceivedBytes());
@@ -230,7 +226,7 @@ export function keepMailbox(
     if (wait > 0) {
       return wait;
     }
-    return isRefusal(problem) ? timing.refusedRetryMs : getBackoff(failures);
+    return isRefusal(problem) ? TIMING.refusedRetryMs : getBackoff(failures);
   }
 
   /** The next sync that succeeds removes it again. */
@@ -322,7 +318,7 @@ export function keepMailbox(
       if (isStopping()) {
         throw toMailError(undefined, provider);
       }
-      if (problem && Date.now() - refusedAt < timing.cooldownMs) {
+      if (problem && Date.now() - refusedAt < TIMING.cooldownMs) {
         throw problem;
       }
       if (logins.getWait("user") > 0) {

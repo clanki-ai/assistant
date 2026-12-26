@@ -22,8 +22,7 @@ const loginsSchema = z.object({ automatic: timesSchema, user: timesSchema });
  * not use by itself, and cannot use up the rest.
  * The count is in the database too, so that a server that keeps restarting has the same maximum.
  */
-export function createLoginLimit(maximum: Partial<typeof LOGINS_PER_HOUR> = {}) {
-  const limits = { ...LOGINS_PER_HOUR, ...maximum };
+export function createLoginLimit() {
   let logins: z.infer<typeof loginsSchema> = { automatic: [], user: [] };
 
   /** How long until `count` more may start. 0 when they may now. */
@@ -32,8 +31,8 @@ export function createLoginLimit(maximum: Partial<typeof LOGINS_PER_HOUR> = {}) 
     // Those in the future are from before the clock was set back.
     const recent = logins[by].filter((time) => time > now - HOUR_MS && time <= now);
     logins[by] = recent;
-    const blocking = recent.at(count - 1 - limits[by]);
-    return recent.length + count <= limits[by] || blocking === undefined
+    const blocking = recent.at(count - 1 - LOGINS_PER_HOUR[by]);
+    return recent.length + count <= LOGINS_PER_HOUR[by] || blocking === undefined
       ? 0
       : blocking + HOUR_MS - now;
   }

@@ -17,13 +17,10 @@ import { createLoginLimit } from "./login-limit.ts";
 import { findMailbox, listMailboxIds } from "./store.ts";
 import type { ConnectMailboxInput } from "@clanki/contracts/integrations/mail/types";
 
-export type MailSyncOptions = Omit<MailSettings, "logins"> & {
-  logins?: MailSettings["logins"];
-  /** For the test of a key, from the first byte until all mail is open. */
-  signInMs?: number;
-  /** Until the next try to erase what another program kept in use. */
-  eraseRetryMs?: number;
-};
+/** Until the next try to erase what another program kept in use. */
+const ERASE_RETRY_MS = 30_000;
+
+export type MailSyncOptions = Omit<MailSettings, "logins">;
 
 export type MailSync = ReturnType<typeof createMailSync>;
 
@@ -55,14 +52,10 @@ async function createIntegration(userId: string) {
 }
 
 /** Connects and disconnects mailboxes, and keeps the connected ones up to date. */
-export function createMailSync({
-  signInMs = SIGN_IN_TIMEOUT_MS,
-  logins = createLoginLimit(),
-  eraseRetryMs = 30_000,
-  ...others
-}: MailSyncOptions) {
-  const settings: MailSettings = { ...others, logins };
-  const { provider, credentials, onError, ca } = settings;
+export function createMailSync(mailOptions: MailSyncOptions) {
+  const logins = createLoginLimit();
+  const settings: MailSettings = { ...mailOptions, logins };
+  const { provider, credentials, onError } = settings;
   const live = new Map<number, LiveMailbox>();
   let lastChange: Promise<unknown> = Promise.resolve();
   let connecting = new AbortController();
@@ -91,8 +84,8 @@ export function createMailSync({
     if (logins.getWait("user", 2) > 0 || !(await logins.take("user"))) {
       throw createLoginLimitError(provider);
     }
-    const signal = AbortSignal.any([cancelled, AbortSignal.timeout(signInMs)]);
-    const test = await connectMail({ provider, address, key, signal, ca });
+    const signal = AbortSignal.any([cancelled, AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)]);
+    const test = await connectMail({ provider, address, key, signal });
     try {
       await test.openAllMail();
     } finally {
@@ -114,7 +107,7 @@ export function createMailSync({
       }
       eraseTimer = setTimeout(
         () => void oneAtATime(() => eraseRemoved(true)),
-        eraseRetryMs,
+        ERASE_RETRY_MS,
       ).unref();
     }
   }
