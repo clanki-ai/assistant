@@ -209,11 +209,6 @@ export async function updateEntity(input: UpdateEntityInput) {
   };
 }
 
-/**
- * Gives an entity that exists to an integration.
- *
- * @public For the next integration. There is none now.
- */
 export async function markEntityManagedBy(
   entityName: string,
   managedBy: string,

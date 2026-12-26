@@ -50,6 +50,18 @@ not delete `server.lock` while it runs: a second server could then start on the 
 
 Everything has a default. [`.env.example`](.env.example) lists the settings, including Sentry.
 
+## Gmail
+
+Connect it in the app, under Settings > Integrations. You need an
+[app password](https://myaccount.google.com/apppasswords), for which 2-Step Verification must be on.
+The app explains each step. Clanki first imports your newest 50 messages, and then new mail within
+seconds.
+
+An app password can read, send and delete all your mail. Clanki only reads: it opens the mailbox
+read-only and downloads no attachments. Mail that you delete for good at Google is deleted here too.
+Disconnecting deletes the stored password and keeps the imported mail. To make the password useless
+everywhere, delete it at Google.
+
 ## AI
 
 Chat and `run_agent` automation steps need an AI provider. The rest of the app works without one.
@@ -68,9 +80,9 @@ assistant gets only this app's tools: it cannot read files or run commands on yo
 
 ## Automations and background work
 
-Automations run inside the server process. Their jobs are stored in the database: they survive a
-restart, and failed ones are retried. A step that was interrupted runs again, so a webhook can be
-called twice.
+Automations and the import of mail run inside the server process. Their jobs are stored in the
+database: they survive a restart, and failed ones are retried. A step that was interrupted runs again, so a
+webhook can be called twice.
 
 ## Development
 

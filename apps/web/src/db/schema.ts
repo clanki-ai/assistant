@@ -122,6 +122,51 @@ export const integrationExternalIds = sqliteTable(
   ],
 );
 
+/** How far the mailbox of an integration has been read. Deleted when it is disconnected. */
+export const imapMailboxes = sqliteTable("imap_mailboxes", {
+  integrationId: int("integration_id")
+    .primaryKey()
+    .references(() => integrations.id, { onDelete: "cascade" }),
+  address: text().notNull(),
+  credentialId: text("credential_id")
+    .notNull()
+    .references(() => storedCredentials.id),
+  /** The numbering that `nextUid` and the UIDs of the messages belong to. Null before the first sync. */
+  uidValidity: text("uid_validity"),
+  /** Everything from this UID on is new. */
+  nextUid: int("next_uid").notNull().default(1),
+  /** How many messages the server had below `nextUid`. Fewer means that some are gone. */
+  messageCount: int("message_count").notNull().default(0),
+  /** While the first import has not finished, it goes on after a restart. */
+  isImporting: integer("is_importing", { mode: "boolean" }).notNull().default(false),
+  /** The day, in UTC, that `receivedBytes` is about. */
+  receivedOn: text("received_on"),
+  receivedBytes: int("received_bytes").notNull().default(0),
+  /** The part of it that was for messages that could not be read before. */
+  retriedBytes: int("retried_bytes").notNull().default(0),
+});
+
+/** The messages that the server still has, and that were imported or should have been. */
+export const imapMessages = sqliteTable(
+  "imap_messages",
+  {
+    integrationId: int("integration_id")
+      .notNull()
+      .references(() => imapMailboxes.integrationId, { onDelete: "cascade" }),
+    externalId: text("external_id").notNull(),
+    /** Null for a message in the bin or in spam. */
+    uid: int(),
+    /** When it last could not be read. Null for a message that was imported. */
+    failedAt: int("failed_at", { mode: "timestamp_ms" }),
+    /** The version of the reader that can never read it. See `READER_VERSION`. */
+    refusedBy: int("refused_by"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.integrationId, table.externalId] }),
+    index("imap_messages_uid").on(table.integrationId, table.uid),
+  ],
+);
+
 export const automations = sqliteTable("automations", {
   id: int().primaryKey({ autoIncrement: true }),
   userId: text("user_id")

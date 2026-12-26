@@ -11,7 +11,8 @@
     "apps/web": {
       "entry": ["src/client.tsx!", "src/server.ts!", "bin/start.mjs!", "scripts/clanki.ts!"],
       "project": ["**/*.{js,mjs,ts,tsx,css}!", "!src/**/testing/**!", "!src/test/**!"],
-      "ignore": ["src/components/ui/**"]
+      "ignore": ["src/components/ui/**"],
+      "ignoreBinaries": ["openssl"]
     },
     "packages/providers": {
       "entry": ["scripts/chat.ts!"],

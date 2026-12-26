@@ -1,0 +1,42 @@
+import { eq } from "drizzle-orm";
+
+import { getDb } from "#/db/index.ts";
+import { integrationSyncRuns } from "#/db/schema.ts";
+import { AppError } from "#/lib/errors.ts";
+import { parseJsonRecord } from "#/lib/zod/json.ts";
+
+import {
+  integrationSyncRunRecordSchema,
+  type IntegrationSyncRunRecord,
+  type SyncStats,
+} from "./types.ts";
+
+export const emptyStats = (): SyncStats => ({
+  fetched: 0,
+  inserted: 0,
+  updated: 0,
+  deleted: 0,
+  skipped: 0,
+  errors: 0,
+});
+
+export async function requireSyncRun(id: number): Promise<IntegrationSyncRunRecord> {
+  const rows = await getDb()
+    .select({ status: integrationSyncRuns.status, stats: integrationSyncRuns.stats })
+    .from(integrationSyncRuns)
+    .where(eq(integrationSyncRuns.id, id));
+  const row = rows.at(0);
+  if (!row) {
+    throw new AppError(`Sync run ${id} not found`, "sync_run_not_found", 404);
+  }
+  return integrationSyncRunRecordSchema.parse({ ...row, stats: parseJsonRecord(row.stats) });
+}
+
+/** Syncs run inside this process, so any still marked as running at startup died with the last one. */
+export async function failInterruptedSyncRuns(): Promise<void> {
+  const db = getDb();
+  await db
+    .update(integrationSyncRuns)
+    .set({ status: "failed", finishedAt: new Date() })
+    .where(eq(integrationSyncRuns.status, "running"));
+}

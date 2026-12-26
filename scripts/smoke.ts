@@ -302,9 +302,15 @@ async function useApp(
     await page.waitForURL(`${origin}/`);
   });
 
-  await step("the settings say that there are no integrations", async () => {
+  await step("the settings offer to connect Gmail", async () => {
     await page.goto("/entities?settings=integrations");
-    await page.getByText("There are no integrations to connect yet.").waitFor();
+    const key = page.getByLabel("Paste the app password");
+    await key.fill("abcd");
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await key.waitFor({ state: "detached" });
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Integrations" }).click();
+    assert.equal(await key.inputValue(), "", "the app password is still in the form");
   });
 
   await step("a new row reaches the page and a webhook automation", async () => {

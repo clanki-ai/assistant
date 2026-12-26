@@ -16,6 +16,9 @@ import { automationRunJob } from "#/lib/automations/job.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "#/lib/automations/run.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
+import { mailSyncJob } from "#/lib/integrations/mail/job.ts";
+import { failInterruptedSyncRuns } from "#/lib/integrations/sync-runs.ts";
+import { getMail, startMail, stopMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
 
@@ -52,10 +55,12 @@ async function start(migrationsFolder: string): Promise<void> {
     await holder.clankiJobRunner.stop(0);
   } else {
     await deleteUnusedLinks(db);
+    await failInterruptedSyncRuns();
     await endInterruptedAnswers();
   }
 
   subscribeAutomationsToRowEvents(captureUnexpectedError);
+  await startMail();
 
   const runner = createJobRunner({
     db,
@@ -63,6 +68,9 @@ async function start(migrationsFolder: string): Promise<void> {
       handleJob(automationRunJob, {
         run: (job, context) => executeAutomationRun(job, context, generateStructured),
         onFailed: recordAutomationRunFailure,
+      }),
+      handleJob(mailSyncJob, {
+        run: (job, { signal }) => getMail().runJob(job, signal),
       }),
     ],
     onError: captureUnexpectedError,
@@ -84,6 +92,8 @@ export function startRuntime(
 
 /** Lets running jobs finish or hands them back for the next start, and stops the assistant. */
 export async function stopRuntime(): Promise<void> {
+  // First, because its jobs would otherwise wait for mail until they are interrupted.
+  await stopMail();
   await Promise.all([holder.clankiJobRunner?.stop(), stopAllChats(), cancelAllSignIns()]);
   holder.clankiJobRunner = undefined;
   await flushServerSentry();
