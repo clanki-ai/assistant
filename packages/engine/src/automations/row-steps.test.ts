@@ -117,3 +117,14 @@ it.effect.each<[string, RowValues, RowValues]>([
     expect(yield* listRows("parcel")).toStrictEqual(before);
   }).pipe(Effect.provide(Db.layer)),
 );
+
+it.effect("upserts one row for runs at the same time with the same match value", () =>
+  Effect.gen(function* () {
+    const step = upsertParcel({ code: "{{trigger.row.code}}" });
+    const runs = yield* runsForMails(step, [{ code: "1Z" }, { code: "1Z" }]);
+
+    yield* Effect.all(runs, { concurrency: "unbounded" });
+
+    expect(yield* listRows("parcel")).toMatchObject([{ id: 1, code: "1Z" }]);
+  }).pipe(Effect.provide(Db.layer)),
+);
