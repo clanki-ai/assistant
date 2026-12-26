@@ -4,7 +4,14 @@ import * as Fiber from "effect/Fiber";
 import { afterEach, vi } from "vite-plus/test";
 
 import { data, fakeServer, lateAnswer, open, services, settle } from "../testing/server.ts";
-import { loadOlderRows, reloadRowList, rowListQuery, rowQuery } from "./entities.ts";
+import {
+  entitiesQuery,
+  loadOlderRows,
+  preloadEntity,
+  reloadRowList,
+  rowListQuery,
+  rowQuery,
+} from "./entities.ts";
 
 const film = { entity: "film", columns: "id,title" };
 const address = (limit: number, beforeId?: number) =>
@@ -64,5 +71,19 @@ it.effect("finds a row by its ID, and knows that there is none for another text"
     const none = yield* open(rowQuery("film", "abc"));
     expect(row.read().data).toStrictEqual({ id: 1, title: "Alien" });
     expect(none.read()).toMatchObject({ data: null, error: null });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("loads the entities again for one that is not in the list yet", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer("GET /api/entities", data([]));
+    const entities = yield* open(entitiesQuery());
+    expect(entities.read().data).toStrictEqual([]);
+
+    const made = { id: 1, name: "film", managedBy: null, contractVersion: null, columns: [] };
+    server.answer("GET /api/entities", data([{ ...made, createdAt: "2026-01-01T00:00:00.000Z" }]));
+    yield* preloadEntity("film");
+    expect(entities.read().data).toMatchObject([made]);
   }).pipe(Effect.provide(services)),
 );

@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { preload } from "@clanki/client/cache";
-import { entitiesQuery, linksQuery, rowQuery } from "@clanki/client/data/entities";
+import { entitiesQuery, linksQuery, preloadEntity, rowQuery } from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -17,7 +17,7 @@ const entityListBackTo = { to: "/entities" as const, label: "Back to entities" }
 export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
   loader: async ({ params }) => {
     await Promise.all([
-      client.run(preload(entitiesQuery())),
+      client.run(preloadEntity(params.entity)),
       client.run(preload(linksQuery())),
       client
         .run(preload(rowQuery(params.entity, params.rowId)))
