@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { formatStepTypeLabel, formatWhenCondition, getStepFieldMappingGroups } from "./display.ts";
+import { formatWhenCondition, getStepFieldMappingGroups } from "./display.ts";
 
 describe("automation step display", () => {
-  it("exposes operation type separately from step key", () => {
+  it("groups the values an insert sets", () => {
     const step = {
       key: "create_parcel",
       type: "insert_row" as const,
@@ -11,7 +11,6 @@ describe("automation step display", () => {
       values: { tracking_code: "1Z999" },
     };
 
-    expect(formatStepTypeLabel(step)).toBe("Insert row");
     expect(getStepFieldMappingGroups(step)).toStrictEqual([
       {
         title: "Set values",

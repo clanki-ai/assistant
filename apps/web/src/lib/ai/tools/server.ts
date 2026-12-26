@@ -1,7 +1,8 @@
 import type { AgentTool } from "@clanki/providers";
 import { z } from "zod";
 
-import { AutomationError } from "#/lib/automations/errors.ts";
+import { AppError } from "@clanki/contracts/errors";
+
 import {
   createAutomation,
   deleteAutomation,
@@ -136,7 +137,7 @@ export function createAgentTools(userId: string): AgentTool[] {
       run: async ({ id }) => {
         const automation = await getAutomationById(id, userId);
         if (!automation) {
-          throw new AutomationError(`Automation ${id} not found`, "automation_not_found", 404);
+          throw new AppError(`Automation ${id} not found`, "automation_not_found", 404);
         }
         return serializeAutomation(automation);
       },

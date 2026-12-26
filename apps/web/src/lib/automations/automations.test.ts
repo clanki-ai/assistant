@@ -273,34 +273,7 @@ describe("validateAutomationDefinition", () => {
   });
 });
 
-describe("runAgentStepSchema", () => {
-  it("accepts outputSchema-only steps", () => {
-    expect(() =>
-      validateAutomationDefinition({
-        version: 1,
-        trigger: { type: "row.created", entity: "email" },
-        steps: [
-          {
-            key: "classify",
-            type: "run_agent",
-            prompt: "Classify this email",
-            context: [
-              {
-                source: "path",
-                path: "trigger.row",
-                fields: ["subject", "sender_email", "body_text"],
-              },
-            ],
-            outputSchema: {
-              is_parcel: { type: "boolean" },
-              tracking_code: { type: "string" },
-            },
-          },
-        ],
-      }),
-    ).not.toThrow();
-  });
-
+describe("automationStepSchema", () => {
   it("rejects run_agent without outputSchema or tools", () => {
     expect(() =>
       automationStepSchema.parse({

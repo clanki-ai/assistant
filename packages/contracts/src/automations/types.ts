@@ -5,6 +5,7 @@ import {
   identifierSchema,
   ontologyEventTypeSchema,
   rowValueSchema,
+  rowValuesSchema,
   type OntologyEvent,
 } from "../ontology/types.ts";
 
@@ -87,21 +88,21 @@ export const runAgentStepSchema = automationStepBaseSchema
 export const insertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("insert_row"),
   entity: identifierSchema,
-  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  values: rowValuesSchema,
 });
 
 export const updateRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("update_row"),
   entity: identifierSchema,
   rowId: z.union([z.number().int().positive(), z.string().min(1)]),
-  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  values: rowValuesSchema,
 });
 
 export const upsertRowStepSchema = automationStepBaseSchema.extend({
   type: z.literal("upsert_row"),
   entity: identifierSchema,
-  matchOn: z.record(z.string(), z.union([z.string(), rowValueSchema])),
-  values: z.record(z.string(), z.union([z.string(), rowValueSchema])),
+  matchOn: rowValuesSchema,
+  values: rowValuesSchema,
 });
 
 export const webhookStepSchema = automationStepBaseSchema.extend({
@@ -183,16 +184,18 @@ export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
 export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
 export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
 
-export type AutomationRecord = {
-  id: number;
-  userId: string;
-  name: string;
-  description: string | null;
-  enabled: boolean;
-  definition: AutomationDefinition;
-  createdAt: Date;
-  updatedAt: Date;
-};
+export const automationRecordSchema = z.object({
+  id: z.number(),
+  userId: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  enabled: z.boolean(),
+  definition: automationDefinitionSchema,
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export type AutomationRecord = z.infer<typeof automationRecordSchema>;
 
 export type AutomationRunRecord = {
   id: number;
@@ -212,14 +215,3 @@ export type RunContext = {
   trigger: OntologyEvent;
   steps: Record<string, unknown>;
 };
-
-export const automationRecordSchema = z.object({
-  id: z.number(),
-  userId: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  enabled: z.boolean(),
-  definition: automationDefinitionSchema,
-  createdAt: z.coerce.date(),
-  updatedAt: z.coerce.date(),
-});

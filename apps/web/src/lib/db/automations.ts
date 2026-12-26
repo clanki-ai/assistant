@@ -3,14 +3,10 @@ import { queryCollectionOptions } from "@tanstack/query-db-collection";
 
 import {
   automationsQueryOptions,
-  automationsStaleTimeMs,
   patchAutomation,
   removeAutomation,
 } from "#/lib/automations/api.ts";
-import {
-  automationRecordSchema,
-  updateAutomationSchema,
-} from "@clanki/contracts/automations/types";
+import { automationRecordSchema } from "@clanki/contracts/automations/types";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
 export const automationCollection = createCollection(
@@ -18,15 +14,13 @@ export const automationCollection = createCollection(
     id: "automations",
     ...automationsQueryOptions(),
     queryClient: getQueryClient(),
-    staleTime: automationsStaleTimeMs,
     schema: automationRecordSchema,
     getKey: (item) => item.id,
     onUpdate: async ({ transaction }) => {
       await Promise.all(
-        transaction.mutations.map((mutation) => {
-          const body = updateAutomationSchema.parse(mutation.changes);
-          return patchAutomation(mutation.original.id, body);
-        }),
+        transaction.mutations.map((mutation) =>
+          patchAutomation(mutation.original.id, mutation.changes),
+        ),
       );
     },
     onDelete: async ({ transaction }) => {

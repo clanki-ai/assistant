@@ -11,9 +11,7 @@ import {
 
 export const automationsQueryKey = ["automations"] as const;
 
-export const automationsStaleTimeMs = 30_000;
-
-export const automationRunsStaleTimeMs = 15_000;
+const AUTOMATION_RUNS_STALE_TIME_MS = 15_000;
 
 export const automationRunRecordSchema = z.object({
   id: z.number(),
@@ -37,7 +35,7 @@ export function automationRunsQueryOptions(automationId: number) {
   return {
     queryKey: automationRunsQueryKey(automationId),
     queryFn: () => fetchAutomationRuns(automationId),
-    staleTime: automationRunsStaleTimeMs,
+    staleTime: AUTOMATION_RUNS_STALE_TIME_MS,
   };
 }
 
@@ -49,7 +47,6 @@ export function automationsQueryOptions() {
   return {
     queryKey: automationsQueryKey,
     queryFn: fetchAutomations,
-    staleTime: automationsStaleTimeMs,
   };
 }
 
@@ -58,10 +55,9 @@ export function fetchAutomations() {
 }
 
 export function patchAutomation(id: number, input: UpdateAutomationInput) {
-  const parsed = updateAutomationSchema.parse(input);
   return apiRequest(`/api/automations/${id}`, automationRecordSchema, {
     method: "PATCH",
-    body: JSON.stringify(parsed),
+    body: JSON.stringify(updateAutomationSchema.parse(input)),
   });
 }
 

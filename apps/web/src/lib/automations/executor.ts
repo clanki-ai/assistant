@@ -83,25 +83,23 @@ async function runAgent(
   throw new Error(`run_agent step "${step.key}" requires outputSchema and/or tools`);
 }
 
+function writeAsAutomation<T>(
+  { userId, automationRunId }: StepOptions,
+  write: () => Promise<T>,
+): Promise<T> {
+  return withRowWriteContextAsync(
+    { source: { type: "automation", userId, automationRunId } },
+    write,
+  );
+}
+
 async function runInsertRow(
   step: Extract<AutomationStep, { type: "insert_row" }>,
   context: RunContext,
-  userId: string,
-  automationRunId: number,
+  options: StepOptions,
 ): Promise<Record<string, unknown>> {
   const values = resolveRowValues(context, step.values);
-
-  const rows = await withRowWriteContextAsync(
-    {
-      source: { type: "automation", userId, automationRunId },
-    },
-    () => insertRows(step.entity, [values]),
-  );
-
-  const row = rows.at(0);
-  if (!row) {
-    throw new Error(`insert_row failed for entity "${step.entity}"`);
-  }
+  const [row] = await writeAsAutomation(options, () => insertRows(step.entity, [values]));
 
   return { row, created: true };
 }
@@ -109,8 +107,7 @@ async function runInsertRow(
 async function runUpdateRow(
   step: Extract<AutomationStep, { type: "update_row" }>,
   context: RunContext,
-  userId: string,
-  automationRunId: number,
+  options: StepOptions,
 ): Promise<Record<string, unknown>> {
   const values = resolveRowValues(context, step.values);
   const rowIdSource =
@@ -122,12 +119,7 @@ async function runUpdateRow(
     throw new Error(`Invalid row id for update_row step "${step.key}"`);
   }
 
-  const row = await withRowWriteContextAsync(
-    {
-      source: { type: "automation", userId, automationRunId },
-    },
-    () => updateRow(step.entity, rowIdSource, values),
-  );
+  const row = await writeAsAutomation(options, () => updateRow(step.entity, rowIdSource, values));
 
   return { row, updated: true };
 }
@@ -135,8 +127,7 @@ async function runUpdateRow(
 async function runUpsertRow(
   step: Extract<AutomationStep, { type: "upsert_row" }>,
   context: RunContext,
-  userId: string,
-  automationRunId: number,
+  options: StepOptions,
 ): Promise<Record<string, unknown>> {
   const matchOn = resolveRowValues(context, step.matchOn);
   const values = resolveRowValues(context, { ...matchOn, ...step.values });
@@ -146,26 +137,13 @@ async function runUpsertRow(
 
   if (existingRow && typeof existingRow.id === "number") {
     const existingRowId = existingRow.id;
-    const row = await withRowWriteContextAsync(
-      {
-        source: { type: "automation", userId, automationRunId },
-      },
-      () => updateRow(step.entity, existingRowId, values),
+    const row = await writeAsAutomation(options, () =>
+      updateRow(step.entity, existingRowId, values),
     );
     return { row, created: false };
   }
 
-  const rows = await withRowWriteContextAsync(
-    {
-      source: { type: "automation", userId, automationRunId },
-    },
-    () => insertRows(step.entity, [values]),
-  );
-
-  const row = rows.at(0);
-  if (!row) {
-    throw new Error(`upsert_row failed for entity "${step.entity}"`);
-  }
+  const [row] = await writeAsAutomation(options, () => insertRows(step.entity, [values]));
 
   return { row, created: true };
 }
@@ -212,11 +190,11 @@ export async function executeAutomationStep(
     case "run_agent":
       return runAgent(step, context, options);
     case "insert_row":
-      return runInsertRow(step, context, options.userId, options.automationRunId);
+      return runInsertRow(step, context, options);
     case "update_row":
-      return runUpdateRow(step, context, options.userId, options.automationRunId);
+      return runUpdateRow(step, context, options);
     case "upsert_row":
-      return runUpsertRow(step, context, options.userId, options.automationRunId);
+      return runUpsertRow(step, context, options);
     case "webhook":
       return runWebhook(step, context, options.signal);
     default:

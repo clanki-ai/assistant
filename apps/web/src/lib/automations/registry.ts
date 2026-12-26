@@ -4,7 +4,7 @@ import { getDb } from "@clanki/db";
 import { automations } from "@clanki/db/schema";
 import { parseUnknown } from "@clanki/contracts/zod/json";
 
-import { AutomationError } from "./errors.ts";
+import { AppError } from "@clanki/contracts/errors";
 import type {
   AutomationDefinition,
   AutomationRecord,
@@ -20,16 +20,7 @@ function parseDefinition(value: string): AutomationDefinition {
 }
 
 function toAutomationRecord(row: typeof automations.$inferSelect): AutomationRecord {
-  return {
-    id: row.id,
-    userId: row.userId,
-    name: row.name,
-    description: row.description,
-    enabled: row.enabled,
-    definition: parseDefinition(row.definition),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
+  return { ...row, definition: parseDefinition(row.definition) };
 }
 
 export async function listAutomations(userId: string): Promise<AutomationRecord[]> {
@@ -61,7 +52,7 @@ export async function getAutomationById(
 export async function requireAutomation(id: number, userId: string): Promise<AutomationRecord> {
   const automation = await getAutomationById(id, userId);
   if (!automation) {
-    throw new AutomationError(`Automation ${id} not found`, "automation_not_found", 404);
+    throw new AppError(`Automation ${id} not found`, "automation_not_found", 404);
   }
   return automation;
 }
@@ -80,7 +71,6 @@ export async function createAutomation(
   validateAutomationDefinition(input.definition);
 
   const db = getDb();
-  const now = new Date();
   const rows = await db
     .insert(automations)
     .values({
@@ -89,14 +79,12 @@ export async function createAutomation(
       description: input.description ?? null,
       enabled: input.enabled,
       definition: JSON.stringify(input.definition),
-      createdAt: now,
-      updatedAt: now,
     })
     .returning();
 
   const row = rows.at(0);
   if (!row) {
-    throw new AutomationError("Automation could not be created", "internal_error", 500);
+    throw new AppError("Automation could not be created", "internal_error", 500);
   }
 
   return toAutomationRecord(row);
@@ -128,7 +116,7 @@ export async function updateAutomation(
 
   const row = rows.at(0);
   if (!row) {
-    throw new AutomationError(`Automation ${id} not found`, "automation_not_found", 404);
+    throw new AppError(`Automation ${id} not found`, "automation_not_found", 404);
   }
 
   return toAutomationRecord(row);
@@ -142,7 +130,7 @@ export async function deleteAutomation(id: number, userId: string): Promise<void
     .returning();
 
   if (!rows.at(0)) {
-    throw new AutomationError(`Automation ${id} not found`, "automation_not_found", 404);
+    throw new AppError(`Automation ${id} not found`, "automation_not_found", 404);
   }
 }
 

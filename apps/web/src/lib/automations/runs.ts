@@ -5,7 +5,7 @@ import { getDb } from "@clanki/db";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "#/jobs/index.ts";
 import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
-import { parseUnknown } from "@clanki/contracts/zod/json";
+import { jsonRecordSchema, parseUnknown, parseUnknownOrNull } from "@clanki/contracts/zod/json";
 
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
@@ -29,16 +29,8 @@ function parseTriggerSnapshot(value: string): OntologyEvent {
   return parseUnknown(ontologyEventSchema, parsed, "Invalid trigger snapshot");
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function parseStepResults(value: string | null): Record<string, unknown> | null {
-  if (!value) {
-    return null;
-  }
-  const parsed: unknown = JSON.parse(value);
-  return isRecord(parsed) ? parsed : null;
+  return value ? parseUnknownOrNull(jsonRecordSchema, JSON.parse(value)) : null;
 }
 
 function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): AutomationRunRecord {

@@ -5,16 +5,10 @@ import type { RunContext } from "@clanki/contracts/automations/types";
 export const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
 
 export function extractTemplatePaths(value: string): string[] {
-  const paths: string[] = [];
-
-  for (const match of value.matchAll(TEMPLATE_PATTERN)) {
-    paths.push(match[1].trim());
-  }
-
-  return paths;
+  return Array.from(value.matchAll(TEMPLATE_PATTERN), (match) => match[1].trim());
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -55,10 +49,7 @@ export function resolveTemplateString(context: RunContext, template: string): st
   });
 }
 
-export function resolveRowValues(
-  context: RunContext,
-  values: Record<string, string | RowValues[string]>,
-): RowValues {
+export function resolveRowValues(context: RunContext, values: RowValues): RowValues {
   const resolved: RowValues = {};
 
   for (const [key, value] of Object.entries(values)) {

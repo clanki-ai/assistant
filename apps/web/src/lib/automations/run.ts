@@ -17,8 +17,7 @@ import { log } from "@clanki/contracts/log";
 
 function toStepError(step: AutomationStep, error: unknown): Error {
   const message = error instanceof Error ? error.message : "Automation step failed";
-  const prefix = `automation step "${step.key}" (${step.type}) failed`;
-  const fullMessage = message.startsWith(prefix) ? message : `${prefix}: ${message}`;
+  const fullMessage = `automation step "${step.key}" (${step.type}) failed: ${message}`;
 
   return error instanceof AiPermanentError ||
     (isAppError(error) && error.code === AI_NOT_CONFIGURED)
