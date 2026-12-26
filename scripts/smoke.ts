@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseEnv } from "node:util";
 
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Page, type Request } from "playwright-core";
 
 /**
  * Proves that the app works for a new user: `pnpm smoke dev` for the development server,
@@ -414,6 +414,18 @@ async function startReportListener() {
   return { reports, server, dsn: `http://public@127.0.0.1:${await listen(server)}/1` };
 }
 
+/** Keeps the requests of the page that have no answer yet, to explain a step that takes too long. */
+function watchRequests(page: Page) {
+  const startedAt = new Map<Request, number>();
+  page.on("request", (request) => startedAt.set(request, Date.now()));
+  page.on("requestfinished", (request) => startedAt.delete(request));
+  page.on("requestfailed", (request) => startedAt.delete(request));
+  return () =>
+    [...startedAt].map(
+      ([request, time]) => `${request.method()} ${request.url()} (${Date.now() - time} ms)`,
+    );
+}
+
 async function checkReports(page: Page, reports: string[]) {
   await page.goto("/entities?settings=providers");
   await page.getByRole("group", { name: "Grok" }).waitFor();
@@ -458,6 +470,9 @@ async function smoke(mode: Mode) {
   });
   const problems: string[] = [];
   const browser = await chromium.launch({ channel: "chrome" });
+  const page = await browser.newPage({ baseURL: origin });
+  page.setDefaultTimeout(STEP_TIMEOUT_MS);
+  const listUnfinished = watchRequests(page);
   try {
     await step("the server starts with an empty data folder", async () => {
       const deadline = Date.now() + STARTUP_TIMEOUT_MS;
@@ -472,8 +487,6 @@ async function smoke(mode: Mode) {
         await sleep(100);
       }
     });
-    const page = await browser.newPage({ baseURL: origin });
-    page.setDefaultTimeout(STEP_TIMEOUT_MS);
     await useApp(page, origin, mode, problems, () => createLink(mode));
     if (mode === "dev") {
       await step("an error report has no bodies or queries of requests", () =>
@@ -488,6 +501,7 @@ async function smoke(mode: Mode) {
   } catch (error) {
     console.error(`\nServer output:\n${server.output}`);
     console.error(`Browser errors:\n${problems.join("\n")}\n`);
+    console.error(`Unfinished requests of the page:\n${listUnfinished().join("\n")}\n`);
     throw error;
   } finally {
     await browser.close();
