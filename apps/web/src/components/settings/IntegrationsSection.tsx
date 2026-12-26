@@ -39,6 +39,7 @@ export function IntegrationsSection() {
   const { data: integrations, isReady } = useLiveQuery((q) =>
     q.from({ integration: integrationsCollection }),
   );
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- polls the integrations while the section is open
   useEffect(() => {
     const timer = setInterval(() => void refreshIntegrations(), REFRESH_MS);
     return () => clearInterval(timer);
