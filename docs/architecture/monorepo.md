@@ -139,10 +139,9 @@ Still to check: whether Anthropic's terms allow personal subscriptions in other 
 
 ### Packages
 
-- Never delete `pnpm-lock.yaml` to solve a conflict: a fresh resolve breaks the build, because newer TanStack DB packages do not match each other. Take the version from `main` and run `pnpm install`.
+- Never delete `pnpm-lock.yaml` to solve a conflict: a fresh resolve takes newer versions of everything. Take the version from `main` and run `pnpm install`.
 - `npm` and `npx` refuse to run inside the repository on another Node version. Use `pnpm dlx`.
 - pnpm settings live in `pnpm-workspace.yaml`. A package with an install script needs a line under `allowBuilds`.
-- `pnpm install` reports unmet peers for `@tanstack/ai-react`, which cause no known problem.
 
 ### Vite+
 
