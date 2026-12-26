@@ -1,11 +1,10 @@
 import { Stack } from "expo-router";
 
-import { ConnectionContext } from "#/lib/connection.ts";
+import { ConnectionContext, useSession } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
-import { useSession } from "#/lib/use-session.ts";
 
 export default function ConnectedLayout() {
-  const { session } = useSession();
+  const session = useSession();
   const colors = useColors();
   if (!session) {
     return null;

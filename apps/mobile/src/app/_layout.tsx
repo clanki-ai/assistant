@@ -1,18 +1,13 @@
-import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
-import { AppState, useColorScheme } from "react-native";
+import { useColorScheme } from "react-native";
 
-import { SessionProvider } from "#/components/session-provider.tsx";
+import { ClientContext } from "@clanki/client/react";
+import { client } from "#/lib/client.ts";
+import { useSession } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
-import { useSession } from "#/lib/use-session.ts";
-
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-// Loads again what is on screen when the user comes back to the app.
-AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 
 function Screens() {
-  const { session } = useSession();
+  const session = useSession();
   const colors = useColors();
   const base = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
   const theme = {
@@ -42,10 +37,8 @@ function Screens() {
 
 export default function Layout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <SessionProvider>
-        <Screens />
-      </SessionProvider>
-    </QueryClientProvider>
+    <ClientContext value={client}>
+      <Screens />
+    </ClientContext>
   );
 }

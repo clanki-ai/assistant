@@ -1,16 +1,16 @@
-import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Alert, Keyboard, TextInput, View } from "react-native";
+import { Alert, Keyboard, Platform, TextInput, View } from "react-native";
 
+import { openSession } from "@clanki/client/data/session";
+import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { CodeScanner } from "#/components/code-scanner.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Page } from "#/components/page.tsx";
 import { type PairingLink, parsePairingLink } from "#/lib/pairing-link.ts";
-import { connect } from "#/lib/session.ts";
+import { getNotice } from "#/lib/session.ts";
 import { useColors } from "#/lib/theme.ts";
-import { useSession } from "#/lib/use-session.ts";
 
 /** Whoever makes a code chooses the server, and that server then sees everything the user does. */
 function confirmServer({ origin }: PairingLink): Promise<boolean> {
@@ -22,32 +22,52 @@ function confirmServer({ origin }: PairingLink): Promise<boolean> {
   });
 }
 
+const APP = Platform.OS === "ios" && Platform.isPad ? "iPad" : "iPhone";
+
+const openLink = ({ origin, token }: PairingLink) =>
+  openSession({ link: token, app: APP }, { type: "token", origin, token: null });
+
+function readLink(text: string): PairingLink | Error {
+  try {
+    return parsePairingLink(text);
+  } catch (error) {
+    return error instanceof Error
+      ? error
+      : new Error("This link cannot be read.", { cause: error });
+  }
+}
+
 export default function ConnectScreen() {
-  const { notice, open } = useSession();
   const colors = useColors();
+  const [notice, setNotice] = useState(getNotice);
   const [text, setText] = useState("");
-  const pairing = useMutation({
-    mutationFn: async (link: string) => {
-      // Else it can cover what went wrong.
-      Keyboard.dismiss();
-      const parsed = parsePairingLink(link);
-      return (await confirmServer(parsed)) ? connect(parsed) : null;
-    },
-    onSuccess: (session) => {
-      if (session) {
-        open(session);
-      }
-    },
-  });
+  const [linkError, setLinkError] = useState<Error | null>(null);
+  const pairing = useMutation(openLink);
+
+  const connect = async (scannedOrPasted: string) => {
+    // Else it can cover what went wrong.
+    Keyboard.dismiss();
+    setNotice(null);
+    pairing.reset();
+    const link = readLink(scannedOrPasted);
+    if (link instanceof Error) {
+      setLinkError(link);
+      return;
+    }
+    setLinkError(null);
+    if (await confirmServer(link)) {
+      pairing.run(link);
+    }
+  };
 
   return (
     <Page>
-      {pairing.isIdle ? <ErrorAlert title={notice?.title ?? ""} error={notice?.error} /> : null}
+      <ErrorAlert title={notice?.title ?? ""} error={notice?.error} />
       <BodyText>
         On your computer, open Settings in Clanki and choose “Connect a phone”. Tailscale has to be
         connected on this phone.
       </BodyText>
-      <CodeScanner onScan={(code) => pairing.mutate(code)} />
+      <CodeScanner onScan={(code) => void connect(code)} />
       <View style={{ gap: 12 }}>
         <BodyText isMuted>Or paste a link</BodyText>
         <TextInput
@@ -61,7 +81,7 @@ export default function ConnectScreen() {
           keyboardType="url"
           textContentType="none"
           returnKeyType="go"
-          onSubmitEditing={() => pairing.mutate(text)}
+          onSubmitEditing={() => void connect(text)}
           style={{
             minHeight: 50,
             paddingHorizontal: 16,
@@ -75,10 +95,10 @@ export default function ConnectScreen() {
         <Button
           label={pairing.isPending ? "Connecting…" : "Connect"}
           isDisabled={pairing.isPending || text.trim() === ""}
-          onPress={() => pairing.mutate(text)}
+          onPress={() => void connect(text)}
         />
       </View>
-      <ErrorAlert title="Could not connect" error={pairing.error} />
+      <ErrorAlert title="Could not connect" error={linkError ?? pairing.error} />
     </Page>
   );
 }

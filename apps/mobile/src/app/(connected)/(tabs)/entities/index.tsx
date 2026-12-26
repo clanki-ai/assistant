@@ -1,17 +1,18 @@
 import { useRouter } from "expo-router";
 
+import { entitiesQuery, reloadEntities } from "@clanki/client/data/entities";
+import { useMutation } from "@clanki/client/react";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
-import { useEntities } from "#/lib/use-entities.ts";
-import { useRefresh } from "#/lib/use-refresh.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function EntitiesScreen() {
   const router = useRouter();
-  const entities = useEntities();
-  const { isRefreshing, refresh } = useRefresh(entities.refetch);
+  const { data: entities, error } = useScreenQuery(entitiesQuery());
+  const refresh = useMutation(reloadEntities);
 
   return (
     <ItemList
-      items={entities.data}
+      items={entities}
       getKey={({ name }) => name}
       renderItem={({ name }) => (
         <ListRow
@@ -21,9 +22,9 @@ export default function EntitiesScreen() {
       )}
       emptyText="No entities yet"
       errorTitle="Could not load the entities"
-      error={entities.error}
-      isRefreshing={isRefreshing}
-      onRefresh={refresh}
+      error={error}
+      isRefreshing={refresh.isPending}
+      onRefresh={refresh.run}
     />
   );
 }

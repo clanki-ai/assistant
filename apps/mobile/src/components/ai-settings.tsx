@@ -1,62 +1,78 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
+import {
+  checkProviders,
+  chooseModel,
+  chooseProvider,
+  modelsQuery,
+  providersQuery,
+  reloadModels,
+  reloadProviders,
+} from "@clanki/client/data/ai-provider";
+import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { OptionRow, RowGroup, RowText, Section } from "#/components/section.tsx";
-import { chooseModel, chooseProvider, loadModels, loadProviders } from "#/lib/api/settings.ts";
-import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
-import { useSessionEnd } from "#/lib/use-session-end.ts";
+import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 
 /** Signing in is only possible on the computer, because it starts the program of the provider. */
 export function AiSettings() {
-  const session = useConnection();
-  const endSession = useSessionEnd();
-  const providers = useQuery({
-    queryKey: ["providers"],
-    queryFn: () => loadProviders(session),
-    gcTime: 0,
-  });
-  const reload = () => providers.refetch();
-  const choose = useMutation({
-    mutationFn: (name: string) => chooseProvider(session, name),
-    onError: (error) => endSession(error),
-    // Waits for the list, so that it never shows the old choice again. Also after an error, because
-    // the server can have made the change when only its answer got lost.
-    onSettled: reload,
-  });
-  const changeModel = useMutation({
-    mutationFn: ({ provider, purpose, model }: ModelChoice) =>
-      chooseModel(session, provider, purpose, model),
-    onError: (error) => endSession(error),
-    onSettled: reload,
-  });
+  const isOnScreen = useIsOnScreen();
+  const providers = useScreenQuery(providersQuery());
+  const check = useMutation(checkProviders);
+  const checkNow = useEffectEvent(() => check.run());
+  const reload = useMutation(reloadProviders);
+  const choose = useMutation(chooseProvider);
+  const changeModel = useMutation(chooseModel);
+  /** What the user chose last. */
+  const [wantedProvider, setWantedProvider] = useState<string | null>(null);
+  const [wantedModel, setWantedModel] = useState<ModelChoice | null>(null);
+
+  // The user can have signed in on the computer in the meantime.
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the server for the state of now
+  useEffect(() => {
+    if (isOnScreen) {
+      checkNow();
+    }
+  }, [isOnScreen]);
+
   const chosen = providers.data?.find(({ isChosen }) => isChosen);
-  const chooseError = choose.variables === chosen?.name ? null : choose.error;
-  const wanted = changeModel.variables;
+  // Also until the list is there again, so that it never shows the old choice in between.
+  const isChoosing =
+    choose.isPending ||
+    (choose.isSuccess && chosen?.name !== wantedProvider && providers.isLoading);
+  // The server can have made a change when only its answer got lost.
+  const chooseError = wantedProvider === chosen?.name ? null : choose.error;
   const modelError =
-    wanted?.provider === chosen?.name && wanted && chosen?.models[wanted.purpose] !== wanted.model
+    wantedModel &&
+    wantedModel.provider === chosen?.name &&
+    chosen.models[wantedModel.purpose] !== wantedModel.model
       ? changeModel.error
       : null;
+  const pickProvider = (name: string) => {
+    setWantedProvider(name);
+    choose.run(name, { onError: () => check.run() });
+  };
   // One error is enough, next to what the user changed. It has a button to try again.
   const hasChangeError =
-    choose.isPending || changeModel.isPending || chooseError !== null || modelError !== null;
+    isChoosing || changeModel.isPending || chooseError !== null || modelError !== null;
 
   return (
     <Section title="Providers">
-      {providers.isLoading ? (
+      {!providers.data && !providers.error ? (
         <ActivityIndicator accessibilityLabel="Loading the providers" />
       ) : null}
       <LoadError
         title="Could not load the AI providers"
         error={providers.data && hasChangeError ? null : providers.error}
-        isRetrying={providers.isFetching}
-        onRetry={() => void reload()}
+        isRetrying={reload.isPending}
+        onRetry={reload.run}
       />
       {providers.data && !chosen ? (
         <BodyText isMuted>Choose a provider, so that Clanki can answer.</BodyText>
@@ -68,9 +84,9 @@ export function AiSettings() {
               key={name}
               label={displayName}
               detail={describeStatus(displayName, status)}
-              isChosen={choose.isPending ? choose.variables === name : isChosen}
-              isDisabled={choose.isPending || status.state !== "ready"}
-              onPress={() => choose.mutate(name)}
+              isChosen={isChoosing ? wantedProvider === name : isChosen}
+              isDisabled={isChoosing || status.state !== "ready"}
+              onPress={() => pickProvider(name)}
             />
           ))}
         </RowGroup>
@@ -78,17 +94,20 @@ export function AiSettings() {
       <ErrorAlert
         title="Could not change the provider"
         error={chooseError}
-        action={<Button label="Try again" onPress={() => choose.mutate(choose.variables ?? "")} />}
+        action={<Button label="Try again" onPress={() => pickProvider(wantedProvider ?? "")} />}
       />
       {chosen?.status.state === "ready" ? (
         // Only hidden while the provider changes, so that it does not have to load again after that.
-        <View style={{ gap: 10, display: choose.isPending ? "none" : "flex" }}>
+        <View style={{ gap: 10, display: isChoosing ? "none" : "flex" }}>
           <ModelSettings
             key={chosen.name}
             provider={chosen}
-            pending={changeModel.isPending ? changeModel.variables : null}
-            failed={modelError && wanted ? { ...wanted, error: modelError } : null}
-            onChoose={changeModel.mutate}
+            isChanging={changeModel.isPending}
+            failed={modelError && wantedModel ? { ...wantedModel, error: modelError } : null}
+            onChoose={(choice, onSuccess) => {
+              setWantedModel(choice);
+              changeModel.run(choice, { onSuccess, onError: () => check.run() });
+            }}
           />
         </View>
       ) : null}
@@ -114,36 +133,31 @@ type ModelChoice = { provider: string; purpose: Purpose; model: string };
 
 type ModelSettingsProps = {
   provider: ProviderInfo;
-  /** The change that the server is making. */
-  pending: ModelChoice | null;
+  isChanging: boolean;
   failed: (ModelChoice & { error: Error }) | null;
-  onChoose: (choice: ModelChoice, options: { onSuccess: () => void }) => void;
+  onChoose: (choice: ModelChoice, onSuccess: () => void) => void;
 };
 
 function ModelSettings({
   provider: { name, models },
-  pending,
+  isChanging,
   failed,
   onChoose,
 }: ModelSettingsProps) {
-  const session = useConnection();
   const colors = useColors();
   const [open, setOpen] = useState<Purpose | null>(null);
-  const available = useQuery({
-    queryKey: ["models", name],
-    queryFn: () => loadModels(session, name),
-    gcTime: 0,
-  });
+  const available = useScreenQuery(modelsQuery(name));
+  const reload = useMutation(reloadModels);
   const change = (purpose: Purpose, model: string) =>
-    onChoose({ provider: name, purpose, model }, { onSuccess: () => setOpen(null) });
+    onChoose({ provider: name, purpose, model }, () => setOpen(null));
 
   if (!available.data) {
     return available.error ? (
       <LoadError
         title="Could not load the models"
         error={available.error}
-        isRetrying={available.isFetching}
-        onRetry={() => void available.refetch()}
+        isRetrying={reload.isPending}
+        onRetry={() => reload.run(name)}
       />
     ) : (
       <ActivityIndicator accessibilityLabel="Loading the models" />
@@ -157,7 +171,6 @@ function ModelSettings({
         // The provider can have stopped offering the chosen one.
         const chosenName = offered.find(({ id }) => id === chosen)?.name ?? chosen ?? "None";
         const isOpen = open === purpose;
-        const shown = pending ? pending.model : chosen;
         return (
           <View key={purpose} style={{ gap: 10 }}>
             <RowGroup>
@@ -165,7 +178,7 @@ function ModelSettings({
                 accessibilityRole="button"
                 accessibilityLabel={`${label}, ${chosenName}`}
                 accessibilityState={{ expanded: isOpen }}
-                disabled={pending !== null}
+                disabled={isChanging}
                 onPress={() => setOpen(isOpen ? null : purpose)}
                 style={({ pressed }) => ({
                   paddingVertical: 12,
@@ -183,8 +196,8 @@ function ModelSettings({
                     <OptionRow
                       key={model.id}
                       label={model.name}
-                      isChosen={model.id === shown}
-                      isDisabled={pending !== null}
+                      isChosen={model.id === chosen}
+                      isDisabled={isChanging}
                       onPress={() => change(purpose, model.id)}
                     />
                   ))

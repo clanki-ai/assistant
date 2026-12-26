@@ -6,7 +6,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
-import { chatImageSource } from "#/lib/api/chats.ts";
+import { chatImageSource } from "#/lib/chat-image.ts";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
 import {

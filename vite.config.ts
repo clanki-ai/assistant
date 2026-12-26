@@ -2,7 +2,7 @@ import { defineConfig } from "vite-plus";
 import { configDefaults } from "vite-plus/test/config";
 
 const useSharedClient =
-  "Make requests with `request()` of `@clanki/client`, which checks the response and explains failures to the user. The phone app has its own `lib/api/client.ts` for now.";
+  "Make requests with `request()` of `@clanki/client`, which checks the response and explains failures to the user.";
 
 const runWithTheClient =
   "Give the effect to `useMutation()` or `defineQuery()`, or to `client.run()` outside of components, so that it has its services.";
@@ -408,10 +408,9 @@ export default defineConfig({
         },
       },
       {
-        // The shared client, the one of the phone app, and tests.
+        // The shared client, and tests.
         files: [
           "packages/client/src/request.ts",
-          "apps/mobile/src/lib/api/client.ts",
           "{apps/web,apps/mobile,packages/client}/**/*.{test,spec}.{ts,tsx}",
         ],
         rules: {
@@ -476,7 +475,7 @@ export default defineConfig({
         rules: { "eslint/no-restricted-properties": ["error", ...restrictRunning(runAtTheEdges)] },
       },
       {
-        files: ["apps/web/src/**", "packages/client/src/**"],
+        files: ["apps/web/src/**", "apps/mobile/src/**", "packages/client/src/**"],
         rules: {
           "eslint/no-restricted-properties": [
             "error",
@@ -487,7 +486,7 @@ export default defineConfig({
       },
       {
         // The rest that has `void` there is a promise, such as `navigate()`.
-        files: ["apps/web/src/**"],
+        files: ["apps/web/src/**", "apps/mobile/src/**"],
         rules: { "clanki/no-void-effect": ["error", { from: "@clanki/client/" }] },
       },
       {

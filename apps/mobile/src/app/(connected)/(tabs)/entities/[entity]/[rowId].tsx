@@ -1,18 +1,21 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 
+import { linksQuery, reloadRow, rowQuery } from "@clanki/client/data/entities";
+import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { formatValue, toPieces } from "#/lib/row-display.ts";
 import { useColors } from "#/lib/theme.ts";
-import { useRow } from "#/lib/use-entities.ts";
-import { useRefresh } from "#/lib/use-refresh.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 /** All values of one row, as plain text: also a mail that is a web page. */
 export default function RowScreen() {
   const { entity: name, rowId } = useLocalSearchParams<{ entity: string; rowId: string }>();
-  const { row, links } = useRow(name, rowId);
-  const { isRefreshing, refresh } = useRefresh(() => Promise.all([row.refetch(), links.refetch()]));
+  const row = useScreenQuery(rowQuery(name, rowId));
+  const links = useScreenQuery(linksQuery());
+  const reload = useMutation(reloadRow);
+  const refresh = () => reload.run({ entity: name, rowId });
 
   const targets = new Map(
     links.data
@@ -40,14 +43,16 @@ export default function RowScreen() {
         renderItem={({ item: { column, text, target } }) => (
           <Piece column={column} text={text} target={target} />
         )}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} />}
+        refreshControl={<RefreshControl refreshing={reload.isPending} onRefresh={refresh} />}
         ListHeaderComponent={
           <View style={{ paddingTop: 20 }}>
-            {row.isLoading ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+            {row.data === undefined && !row.error ? (
+              <ActivityIndicator accessibilityLabel="Loading" />
+            ) : null}
             <LoadError
               title={row.error ? "Could not load this row" : "Could not load the links of this row"}
               error={error}
-              isRetrying={isRefreshing}
+              isRetrying={reload.isPending}
               onRetry={refresh}
             />
             {row.data === null ? <BodyText isMuted>This row no longer exists.</BodyText> : null}

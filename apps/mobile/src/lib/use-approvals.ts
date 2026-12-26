@@ -1,9 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { decideToolCall } from "#/lib/api/chats.ts";
-import { useConnection } from "#/lib/connection.ts";
-import { useSessionEnd } from "#/lib/use-session-end.ts";
+import { decideToolCall } from "@clanki/client/data/chats";
+import { useMutation } from "@clanki/client/react";
 import type { Chat } from "@clanki/contracts/chats/types";
 
 /** Longer than the time between the taps of a double tap. */
@@ -33,35 +31,30 @@ export type Approvals = {
  */
 export function useApprovals(
   chatId: string | null,
-  chat: Chat | null,
+  chat: Chat | undefined,
   reload: () => void,
 ): Approvals {
-  const session = useConnection();
-  const endSession = useSessionEnd();
   const waiting = (chat?.messages ?? [])
     .flatMap(({ parts }) => parts)
     .flatMap((part) => (part.type === "tool-call" && part.state === "waiting" ? part.id : []));
   const isSettled = useIsSettled(waiting.join(","));
-  const decision = useMutation({
-    mutationFn: async ({ callId, approved }: { callId: string; approved: boolean }) => {
-      if (chatId !== null) {
-        await decideToolCall(session, chatId, callId, approved);
-      }
-    },
-    onError: (error) => {
-      endSession(error);
-      // The call can have moved on already.
-      reload();
-    },
-  });
-  const { variables, error } = decision;
+  const decision = useMutation(decideToolCall);
+  /** The call of the last decision. */
+  const [decided, setDecided] = useState<string | null>(null);
+  const { error } = decision;
   // Also when it is sent, until the chat hears that the call moved on.
   const isDeciding =
-    decision.isPending || (decision.isSuccess && waiting.includes(decision.variables.callId));
+    decision.isPending || (decision.isSuccess && decided !== null && waiting.includes(decided));
 
   return {
-    decide: (callId, approved) => decision.mutate({ callId, approved }),
+    decide: (callId, approved) => {
+      if (chatId !== null) {
+        setDecided(callId);
+        // After an error, because the call can have moved on already.
+        decision.run({ chatId, callId, approved }, { onError: reload });
+      }
+    },
     canDecide: isSettled && !isDeciding,
-    failure: variables && error ? { callId: variables.callId, error } : null,
+    failure: decided !== null && error ? { callId: decided, error } : null,
   };
 }
