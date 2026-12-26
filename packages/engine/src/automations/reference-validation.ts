@@ -32,11 +32,11 @@ function isTriggerField(field: string): field is keyof typeof TRIGGER_FIELDS {
 }
 
 function validateTriggerPath(segments: string[], location: ReferenceLocation): void {
-  if (segments.length === 0) {
+  const [first, ...rest] = segments;
+
+  if (first === undefined) {
     validationError(`Trigger reference must include a field in ${location}`);
   }
-
-  const [first, ...rest] = segments;
 
   if (!isTriggerField(first)) {
     validationError(`Unknown trigger field "${first}" in ${location}`);
@@ -51,7 +51,7 @@ function validateTriggerPath(segments: string[], location: ReferenceLocation): v
 
 function validateRunAgentOutputPath(
   step: Extract<AutomationStep, { type: "run_agent" }>,
-  segments: string[],
+  [first, ...rest]: [string, ...string[]],
   location: ReferenceLocation,
 ): void {
   if (!step.outputSchema) {
@@ -59,8 +59,6 @@ function validateRunAgentOutputPath(
       `Step "${step.key}" does not define outputSchema, so its output fields cannot be referenced in ${location}`,
     );
   }
-
-  const [first, ...rest] = segments;
 
   if (!(first in step.outputSchema)) {
     validationError(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
@@ -75,10 +73,9 @@ function validateRunAgentOutputPath(
 
 function validateRowMutationOutputPath(
   step: Extract<AutomationStep, { type: "insert_row" | "update_row" | "upsert_row" }>,
-  segments: string[],
+  [first, ...rest]: [string, ...string[]],
   location: ReferenceLocation,
 ): void {
-  const [first, ...rest] = segments;
   const allowedFields = ROW_MUTATION_META_FIELDS[step.type];
 
   if (!allowedFields.has(first)) {
@@ -109,21 +106,21 @@ function validateStepOutputPath(
   segments: string[],
   location: ReferenceLocation,
 ): void {
-  if (segments.length === 0) {
+  const [first, ...rest] = segments;
+  if (first === undefined) {
     return;
   }
 
   switch (step.type) {
     case "run_agent":
-      validateRunAgentOutputPath(step, segments, location);
+      validateRunAgentOutputPath(step, [first, ...rest], location);
       break;
     case "insert_row":
     case "update_row":
     case "upsert_row":
-      validateRowMutationOutputPath(step, segments, location);
+      validateRowMutationOutputPath(step, [first, ...rest], location);
       break;
     case "webhook": {
-      const [first, ...rest] = segments;
       if (!WEBHOOK_OUTPUT_FIELDS.has(first)) {
         validationError(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
       }
@@ -168,7 +165,8 @@ function validateReferencePath(
   }
 
   const referencedStepIndex = steps.findIndex((step) => step.key === stepKey);
-  if (referencedStepIndex === -1) {
+  const referencedStep = steps[referencedStepIndex];
+  if (!referencedStep) {
     validationError(`Unknown step key "${stepKey}" in ${location}`);
   }
 
@@ -176,7 +174,6 @@ function validateReferencePath(
     validationError(`Step "${stepKey}" is referenced before it runs in ${location}`);
   }
 
-  const referencedStep = steps[referencedStepIndex];
   validateStepOutputPath(referencedStep, rest.slice(1), location);
 }
 

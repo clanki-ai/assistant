@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   AI_NOT_CONFIGURED,
@@ -65,6 +65,7 @@ async function triggerRun(steps: AutomationStep[]) {
     insertRows("order", [{}]),
   );
   const [run] = await listAutomationRuns(automation.id);
+  assert(run);
   const loadRun = async () => (await listAutomationRuns(automation.id))[0];
   return { job: { automationId: automation.id, eventId: run.eventId }, loadRun };
 }

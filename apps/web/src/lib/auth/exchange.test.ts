@@ -49,10 +49,11 @@ async function createLink(): Promise<string> {
   return new URL(await createOneTimeLink(database.db, PUBLIC)).hash.slice(1);
 }
 
+const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
+
 /** The session that a later request with this cookie has. */
 function openSession(setCookie: string, origin = LOCAL) {
-  const cookie = setCookie.split(";")[0];
-  const request = new Request(origin, { headers: { cookie } });
+  const request = new Request(origin, { headers: { cookie: toCookieHeader(setCookie) } });
   return findSession(database.db, readSessionCookie(request, auth.trustedOrigins) ?? "");
 }
 
@@ -140,7 +141,7 @@ describe("sessions", () => {
 
   it("replace the one the browser had", async () => {
     const first = await exchange({ link: await createLink() });
-    const headers = { cookie: first.split(";")[0] };
+    const headers = { cookie: toCookieHeader(first) };
     const second = await exchange({ link: await createLink() }, { headers });
 
     expect(await openSession(first)).toBeNull();

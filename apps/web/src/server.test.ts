@@ -319,8 +319,8 @@ describe("server", () => {
     expect(second.output).toContain("Another Clanki");
     expect((await send("GET", "/api/entities", { headers: { cookie } })).status).toBe(200);
 
-    children[0].kill("SIGKILL");
-    await vi.waitFor(() => expect(children[0].signalCode).toBe("SIGKILL"));
+    server.child.kill("SIGKILL");
+    await vi.waitFor(() => expect(server.child.signalCode).toBe("SIGKILL"));
     // Another program could have taken the address of the link.
     await expect(getLink()).rejects.toThrow("Clanki is not running");
     startServer(port);

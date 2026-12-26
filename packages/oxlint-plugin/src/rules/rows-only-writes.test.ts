@@ -5,6 +5,7 @@ ruleTester.run("rows-only-writes", rowsOnlyWrites, {
   valid: [
     "db.all(sql`SELECT * FROM film`);",
     "db.run(sql`CREATE TABLE film (title TEXT)`);",
+    "db.run(sql.raw());",
     "const text = `INSERT INTO film`;",
   ],
   invalid: [

@@ -33,8 +33,11 @@ function isAttachment({ disposition, dispositionParameters, parameters }: Messag
 export function chooseTextParts(structure: MessagePart): TextPart[] {
   const longest = new Map<string, TextPart>();
   const queue = [structure];
-  for (let index = 0; index < queue.length && index < MAX_PARTS; index += 1) {
-    const part = queue[index];
+  // This also visits the parts that are added on the way.
+  for (const [index, part] of queue.entries()) {
+    if (index >= MAX_PARTS) {
+      break;
+    }
     queue.push(...(part.childNodes ?? []).slice(0, MAX_PARTS));
 
     const type = part.type.toLowerCase();

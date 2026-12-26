@@ -12,6 +12,9 @@ export async function callApi(
   const handler = z.record(z.string(), z.custom<Handler>()).parse(route.options.server?.handlers)[
     method
   ];
+  if (!handler) {
+    throw new Error(`The route has no handler for ${method}.`);
+  }
   const { params = {}, body } = options;
   return requestHandler((request) => handler({ request, params }))(
     new Request("http://localhost/api", {

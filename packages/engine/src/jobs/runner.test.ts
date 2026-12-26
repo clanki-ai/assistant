@@ -77,8 +77,9 @@ describe("job runner", () => {
 
     await waitForNoJobs();
     expect(startedAt).toHaveLength(3);
-    expect(startedAt[1] - startedAt[0]).toBeGreaterThanOrEqual(10);
-    expect(startedAt[2] - startedAt[1]).toBeGreaterThanOrEqual(20);
+    const [first = Number.NaN, second = Number.NaN, third = Number.NaN] = startedAt;
+    expect(second - first).toBeGreaterThanOrEqual(10);
+    expect(third - second).toBeGreaterThanOrEqual(20);
   });
 
   it("records a job that keeps failing and reports it once", async () => {
@@ -222,7 +223,7 @@ describe("job runner", () => {
 
     await vi.waitFor(async () => {
       const [job] = await storedJobs();
-      expect(job.runAt.getTime()).toBeGreaterThan(Date.now());
+      expect(job?.runAt.getTime()).toBeGreaterThan(Date.now());
     });
     expect(run).toHaveBeenCalledOnce();
   });

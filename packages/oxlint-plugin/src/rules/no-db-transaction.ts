@@ -12,12 +12,13 @@ export const noDbTransaction = defineRule({
     return {
       CallExpression(node) {
         const { callee } = node;
+        const [first] = node.arguments;
         if (
           callee.type === "MemberExpression" &&
           callee.property.type === "Identifier" &&
           callee.property.name === "transaction" &&
-          node.arguments.length > 0 &&
-          functions.has(node.arguments[0].type)
+          first &&
+          functions.has(first.type)
         ) {
           context.report({
             node: callee.property,

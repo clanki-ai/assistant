@@ -322,6 +322,9 @@ async function writeRowChanges(
     sql`UPDATE ${sql.raw(entityTableSql(entityName))} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
     [createRowEvent("row.updated", entityName, { ...current, ...changes, id: rowId }, externalKey)],
   );
+  if (!row) {
+    throw new AppError("Row was updated but could not be loaded", "internal_error", 500);
+  }
   return row;
 }
 
@@ -374,6 +377,9 @@ export async function upsertRow(
     }
 
     const [row] = await writeNewRows(entityName, [values], options);
+    if (!row) {
+      throw new AppError("Row was created but could not be loaded", "internal_error", 500);
+    }
     return { row, created: true };
   });
 }

@@ -47,7 +47,7 @@ function getProcessTree(child: ChildProcess): number[] {
   const tree = new Set(child.pid === undefined ? [] : [child.pid]);
   for (const parent of tree) {
     for (const [pid, ppid] of processes) {
-      if (ppid === parent) {
+      if (pid !== undefined && ppid === parent) {
         tree.add(pid);
       }
     }
