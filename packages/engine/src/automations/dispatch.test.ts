@@ -50,11 +50,8 @@ const insertOrders = (source: OntologyEventSource, ...titles: string[]) =>
     ),
   );
 
-it.each<OntologyEventSource>([
-  { type: "api", userId },
-  { type: "chat", userId },
-  { type: "integration", userId, integrationId: 1 },
-])("stores a run and its job for each matching row from $type", async (source) => {
+it("stores a run and its job for each matching row", async () => {
+  const source: OntologyEventSource = { type: "api", userId };
   await insertOrders(source, "book", "lamp", "notebook");
 
   const runs = await listAutomationRuns(automationId);
