@@ -1,12 +1,13 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AppSidebar } from "#/components/AppSidebar.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
 import { GmailNotice } from "#/components/GmailNotice.tsx";
 import { SessionGuard } from "#/components/SessionGuard.tsx";
-import { QueryProvider } from "#/components/QueryProvider.tsx";
 import { settingsSearchSchema } from "#/components/settings/sections.ts";
 import { SettingsDialog } from "#/components/settings/SettingsDialog.tsx";
+import { getQueryClient } from "#/lib/query-client.ts";
 import { useThemeMode } from "#/lib/theme-mode.ts";
 import { fetchSession } from "#/lib/session-client.ts";
 import { isSidebarOpen } from "#/lib/sidebar-state.ts";
@@ -30,7 +31,7 @@ function AuthenticatedLayout() {
   useThemeMode();
 
   return (
-    <QueryProvider>
+    <QueryClientProvider client={getQueryClient()}>
       <SessionGuard>
         <SidebarProvider defaultOpen={isSidebarOpen()}>
           <AppSidebar />
@@ -41,6 +42,6 @@ function AuthenticatedLayout() {
           <GmailNotice />
         </SidebarProvider>
       </SessionGuard>
-    </QueryProvider>
+    </QueryClientProvider>
   );
 }

@@ -1,9 +1,6 @@
-import {
-  formatApprovalPayload,
-  getToolApprovalDescription,
-  getToolApprovalTitle,
-  parseToolApprovalDetails,
-} from "#/lib/ai/tool-approval/index.ts";
+import { getToolApprovalDescription } from "#/lib/ai/tool-approval/description.ts";
+import { parseToolApprovalDetails } from "#/lib/ai/tool-approval/parse.ts";
+import { getToolApprovalTitle } from "#/lib/ai/tool-approval/title.ts";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,13 +51,13 @@ export function ToolApprovalCard({ call, disabled, onDecide }: ToolApprovalCardP
         details.kind === "update_automation" ||
         details.kind === "delete_automation" ? (
           <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-            {formatApprovalPayload(details.input)}
+            {JSON.stringify(details.input, null, 2)}
           </pre>
         ) : null}
 
         {details.kind === "fallback" ? (
           <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">
-            {formatApprovalPayload(call.input)}
+            {JSON.stringify(call.input, null, 2)}
           </pre>
         ) : null}
       </CardContent>

@@ -1,9 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowRight, Workflow } from "lucide-react";
 
 import {
-  ClientCollectionRoute,
   CollectionStatusPage,
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
@@ -34,13 +33,13 @@ function AutomationsIndexHeader() {
 
 function AutomationsIndexRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={
         <CollectionStatusPage header={<AutomationsIndexHeader />} message="Loading automations…" />
       }
     >
       <AutomationsIndexPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
 }
 

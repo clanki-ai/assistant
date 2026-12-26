@@ -1,22 +1,6 @@
-import type { z } from "zod";
-
 import { createEntitySchema } from "@clanki/contracts/ontology/types";
 
 import type { CreateEntityApprovalDetails } from "./types.ts";
-
-function createEntityApprovalDetailsFromInput(
-  input: z.output<typeof createEntitySchema>,
-): CreateEntityApprovalDetails {
-  return {
-    kind: "create_entity",
-    name: input.name,
-    columns: input.columns.map((column) => ({
-      name: column.name,
-      type: column.type,
-      required: column.required,
-    })),
-  };
-}
 
 export function parseCreateEntityApprovalDetails(
   input: unknown,
@@ -26,7 +10,7 @@ export function parseCreateEntityApprovalDetails(
     return null;
   }
 
-  return createEntityApprovalDetailsFromInput(parsed.data);
+  return { kind: "create_entity", ...parsed.data };
 }
 
 export function getCreateEntityApprovalTitle(details: CreateEntityApprovalDetails) {

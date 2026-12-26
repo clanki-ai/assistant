@@ -1,11 +1,7 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
-import {
-  ClientCollectionRoute,
-  CollectionStatusPage,
-} from "#/components/collection/CollectionPage.tsx";
-import { allCollectionsReady } from "#/components/collection/collections-ready.ts";
+import { CollectionStatusPage } from "#/components/collection/CollectionPage.tsx";
 import { Page } from "#/components/Page.tsx";
 import {
   entitiesCollection,
@@ -31,11 +27,11 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")(
 
 function EntityRowRoute() {
   return (
-    <ClientCollectionRoute
+    <ClientOnly
       fallback={<CollectionStatusPage backTo={entityListBackTo} message="Loading row…" />}
     >
       <EntityRowPage />
-    </ClientCollectionRoute>
+    </ClientOnly>
   );
 }
 
@@ -78,9 +74,7 @@ function EntityRowPage() {
     return (
       <CollectionStatusPage
         backTo={backTo}
-        message={
-          allCollectionsReady(entityReady, rowReady, linksReady) ? "Row not found." : "Loading row…"
-        }
+        message={entityReady && rowReady && linksReady ? "Row not found." : "Loading row…"}
       />
     );
   }

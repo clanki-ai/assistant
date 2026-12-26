@@ -1,10 +1,8 @@
 import { expect, it } from "vite-plus/test";
 
-import {
-  getToolApprovalDescription,
-  getToolApprovalTitle,
-  parseToolApprovalDetails,
-} from "./index.ts";
+import { getToolApprovalDescription } from "./description.ts";
+import { parseToolApprovalDetails } from "./parse.ts";
+import { getToolApprovalTitle } from "./title.ts";
 
 it("describes create_link with derived column name", () => {
   const details = parseToolApprovalDetails("create_link", {

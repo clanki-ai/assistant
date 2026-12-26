@@ -1,21 +1,6 @@
-import type { z } from "zod";
-
 import { createLinkSchema, linkColumnName } from "@clanki/contracts/ontology/types";
 
 import type { CreateLinkApprovalDetails } from "./types.ts";
-
-function createLinkApprovalDetailsFromInput(
-  input: z.output<typeof createLinkSchema>,
-): CreateLinkApprovalDetails {
-  return {
-    kind: "create_link",
-    source: input.source,
-    target: input.target,
-    linkName: input.linkName,
-    columnName: linkColumnName(input.linkName),
-    required: input.required,
-  };
-}
 
 export function parseCreateLinkApprovalDetails(input: unknown): CreateLinkApprovalDetails | null {
   const parsed = createLinkSchema.safeParse(input);
@@ -23,7 +8,11 @@ export function parseCreateLinkApprovalDetails(input: unknown): CreateLinkApprov
     return null;
   }
 
-  return createLinkApprovalDetailsFromInput(parsed.data);
+  return {
+    kind: "create_link",
+    ...parsed.data,
+    columnName: linkColumnName(parsed.data.linkName),
+  };
 }
 
 export function getCreateLinkApprovalTitle(details: CreateLinkApprovalDetails) {

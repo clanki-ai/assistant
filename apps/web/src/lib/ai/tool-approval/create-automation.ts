@@ -1,22 +1,6 @@
-import type { z } from "zod";
-
 import { createAutomationSchema } from "@clanki/contracts/automations/types";
 
 import type { CreateAutomationApprovalDetails } from "./types.ts";
-
-function createAutomationApprovalDetailsFromInput(
-  input: z.output<typeof createAutomationSchema>,
-): CreateAutomationApprovalDetails {
-  return {
-    kind: "create_automation",
-    name: input.name,
-    enabled: input.enabled,
-    triggerType: input.definition.trigger.type,
-    triggerEntity: input.definition.trigger.entity,
-    stepCount: input.definition.steps.length,
-    input,
-  };
-}
 
 export function parseCreateAutomationApprovalDetails(
   input: unknown,
@@ -26,7 +10,16 @@ export function parseCreateAutomationApprovalDetails(
     return null;
   }
 
-  return createAutomationApprovalDetailsFromInput(parsed.data);
+  const { name, enabled, definition } = parsed.data;
+  return {
+    kind: "create_automation",
+    name,
+    enabled,
+    triggerType: definition.trigger.type,
+    triggerEntity: definition.trigger.entity,
+    stepCount: definition.steps.length,
+    input: parsed.data,
+  };
 }
 
 export function getCreateAutomationApprovalTitle(details: CreateAutomationApprovalDetails) {
