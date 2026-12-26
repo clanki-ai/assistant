@@ -1,9 +1,10 @@
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { parseApiBody, parseApiQuery, parseJsonBody, runApiHandler } from "./response.ts";
+import { handleApiError, parseBody, parseQuery, readJson } from "./response.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
+import { runEffect, stopServices } from "#/lib/services.ts";
 import { testSession } from "#/test/session.ts";
 import { createAutomationSchema } from "@clanki/contracts/automations/types";
 import { AppError } from "@clanki/contracts/errors";
@@ -16,21 +17,24 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
 beforeEach(() => {
   session = testSession;
 });
+afterEach(() => stopServices());
 
 const toRequest = (body: unknown) =>
   new Request("http://localhost/api/entities", { method: "POST", body: JSON.stringify(body) });
 
-describe("parseJsonBody", () => {
-  it("throws AppError for malformed JSON", async () => {
+describe("readJson", () => {
+  it("refuses malformed JSON", async () => {
     const request = new Request("http://localhost/api/entities", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "{not-json",
     });
 
-    await expect(parseJsonBody(request)).rejects.toStrictEqual(
-      new AppError("Request body must be valid JSON", "invalid_json", 400),
-    );
+    await expect(runEffect(readJson(request))).rejects.toMatchObject({
+      message: "Request body must be valid JSON",
+      code: "invalid_json",
+      status: 400,
+    });
   });
 
   it("refuses a body that ends after its session did", async () => {
@@ -44,11 +48,11 @@ describe("parseJsonBody", () => {
     const init = { method: "POST", body, duplex: "half" };
     const request = new Request("http://localhost/api/entities", init);
 
-    await expect(parseJsonBody(request)).rejects.toMatchObject({ status: 401 });
+    await expect(runEffect(readJson(request))).rejects.toMatchObject({ status: 401 });
   });
 });
 
-describe("parseApiBody", () => {
+describe("parseBody", () => {
   const trigger = { type: "row.created", entity: "book" };
   const mail = { name: "Mail", definition: { version: 1, trigger, steps: [{ type: "mail" }] } };
 
@@ -67,36 +71,32 @@ describe("parseApiBody", () => {
     // Our own words are for the user, who does not know the names of fields.
     ["what the user chose", { name: "book", addColumns: [] }, "At least one column is required"],
   ])("says what is wrong with %s", async (_, body, message) => {
-    await expect(parseApiBody(toRequest(body), updateEntitySchema)).rejects.toStrictEqual(
-      new AppError(message, "validation_error", 400),
-    );
+    await expect(runEffect(parseBody(toRequest(body), updateEntitySchema))).rejects.toMatchObject({
+      message,
+      code: "validation_error",
+      status: 400,
+    });
   });
 
   it("says which kinds of an object it knows", async () => {
-    await expect(parseApiBody(toRequest(mail), createAutomationSchema)).rejects.toThrow(
+    await expect(runEffect(parseBody(toRequest(mail), createAutomationSchema))).rejects.toThrow(
       'definition.steps.0: Expected "type" to be "run_agent" | "insert_row" | "update_row" | "upsert_row" | "webhook"',
     );
   });
 });
 
-describe("parseApiQuery", () => {
+describe("parseQuery", () => {
   const schema = Schema.Struct({ limit: Schema.FiniteFromString.check(Schema.isGreaterThan(0)) });
 
-  it("throws AppError for invalid query data", () => {
-    expect(() => parseApiQuery(schema, new URLSearchParams("limit=-1"))).toThrow(
-      expect.objectContaining({
-        code: "validation_error",
-        status: 400,
-      }),
-    );
+  it("refuses invalid query data", async () => {
+    const parsing = runEffect(parseQuery(schema, new URLSearchParams("limit=-1")));
+    await expect(parsing).rejects.toMatchObject({ code: "validation_error", status: 400 });
   });
 });
 
-describe("runApiHandler", () => {
-  it("maps thrown errors through handleApiError", async () => {
-    const response = await runApiHandler(() =>
-      Promise.reject(new AppError("Not found", "not_found", 404)),
-    );
+describe("handleApiError", () => {
+  it("answers with the status and the code of the error", async () => {
+    const response = handleApiError(new AppError("Not found", "not_found", 404));
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toStrictEqual({

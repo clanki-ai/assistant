@@ -77,6 +77,27 @@ it("signs in from the user's browser, with the page and the code of the vendor",
   expect((await callApi(codeRoute, "POST", { params, body: { code: "again" } })).status).toBe(409);
 });
 
+it("tells whoever waits for a sign-in that the user cancelled it", async () => {
+  providers.mockReturnValue(
+    createScriptedProvider({
+      signIn: async ({ onUrl, readCode }) => {
+        await onUrl("https://vendor.example/login");
+        await readCode();
+      },
+    }),
+  );
+  await callApi(signInRoute, "POST", { params });
+  const outcome = callApi(signInRoute, "GET", { params });
+  expect((await callApi(signInRoute, "DELETE", { params })).status).toBe(200);
+
+  expect(await (await outcome).json()).toMatchObject({
+    error: { message: "The sign-in was cancelled." },
+  });
+  expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
+    data: [{ signIn: null }, {}],
+  });
+});
+
 it("does not pass on a sign-in page that is not a web page", async () => {
   providers.mockReturnValue(
     createScriptedProvider({ signIn: async ({ onUrl }) => onUrl("javascript:alert(1)") }),

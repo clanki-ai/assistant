@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import type { AppConfig } from "#/config/index.ts";
 import { apiNoContent, apiSuccess, readSmallBody, type ApiResponse } from "#/lib/api/response.ts";
 import { credentialSchema, type SessionOpened } from "@clanki/contracts/api/schemas";
-import { attempt } from "@clanki/contracts/effect";
 import { AppError } from "@clanki/contracts/errors";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
@@ -86,7 +85,7 @@ export const exchangeForSession = Effect.fnUntraced(function* (
     return yield* Effect.fail(new NotJson());
   }
   // The only wait for the sender, which the server must not wait for when it stops.
-  const body = yield* Effect.interruptible(attempt(() => readSmallBody(request, MAX_BODY_BYTES)));
+  const body = yield* Effect.interruptible(readSmallBody(request, MAX_BODY_BYTES));
   const credential = parseOrNull(credentialSchema, parseJsonRecord(body));
   if (!credential) {
     return yield* Effect.fail(new NoCredential());

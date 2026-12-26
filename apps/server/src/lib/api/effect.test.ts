@@ -5,7 +5,6 @@ import type { Session } from "#/lib/auth/sessions.ts";
 import { stopServices } from "#/lib/services.ts";
 import { testSession } from "#/test/session.ts";
 
-import { runAuthenticatedApiHandler } from "./authenticated.ts";
 import { runAuthenticatedApiEffect, runDesktopApiEffect } from "./effect.ts";
 import { apiSuccess } from "./response.ts";
 
@@ -26,17 +25,11 @@ const answer = (userId: string) =>
   });
 const wrappers = {
   runAuthenticatedApiEffect: () => runAuthenticatedApiEffect(request, answer),
-  runAuthenticatedApiHandler: () =>
-    runAuthenticatedApiHandler(request, (userId) => {
-      work(userId);
-      return Promise.resolve(apiSuccess("films"));
-    }),
   runDesktopApiEffect: () => runDesktopApiEffect(request, answer),
 };
 
 it.each([
   ["runAuthenticatedApiEffect", null, 401],
-  ["runAuthenticatedApiHandler", null, 401],
   ["runDesktopApiEffect", null, 401],
   ["runDesktopApiEffect", "browser", 403],
   ["runDesktopApiEffect", "app", 403],
@@ -48,7 +41,7 @@ it.each([
 
 it.each([
   ["runAuthenticatedApiEffect", "browser", testSession.userId],
-  ["runAuthenticatedApiHandler", "app", testSession.userId],
+  ["runAuthenticatedApiEffect", "app", testSession.userId],
   ["runDesktopApiEffect", "desktop", testSession.userId],
 ] as const)("%s does its work for the session of a %s", async (name, kind, userId) => {
   session = { ...testSession, kind };

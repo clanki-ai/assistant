@@ -7,8 +7,8 @@ import {
 } from "@clanki/contracts/api/contract";
 import {
   ApiResponse,
-  parseApiBody,
-  parseApiQuery,
+  parseBody,
+  parseQuery,
   writeAnswer,
   type ApiErrorResponse,
 } from "#/lib/api/response.ts";
@@ -20,8 +20,8 @@ type Context<Path extends string, T extends EndpointTypes> = {
   request: Request;
   params: PathParams<Path>;
   /** Checks the session again, which can end while the sender holds back the rest of the body. */
-  readBody: (maxBytes?: number) => Promise<T["body"]>;
-  readQuery: () => T["query"];
+  readBody: (maxBytes?: number) => ReturnType<typeof parseBody<T["body"]>>;
+  readQuery: () => ReturnType<typeof parseQuery<T["query"]>>;
 };
 
 type Handlers<Path extends string, Types extends Record<keyof Types, EndpointTypes>> = {
@@ -74,8 +74,8 @@ export function defineRoute<Path extends string, Types extends Record<keyof Type
       const answer = await handlers[method]({
         request,
         params,
-        readBody: (maxBytes) => parseApiBody(request, body, maxBytes),
-        readQuery: () => parseApiQuery(query, new URL(request.url).searchParams),
+        readBody: (maxBytes) => parseBody(request, body, maxBytes),
+        readQuery: () => parseQuery(query, new URL(request.url).searchParams),
       });
       return answer instanceof ApiResponse ? writeAnswer(answer, data) : answer;
     },

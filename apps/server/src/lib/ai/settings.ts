@@ -1,55 +1,59 @@
 import { isProviderName, type ProviderName } from "@clanki/providers";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
-import { getDb } from "@clanki/db";
+import type { ModelChoice } from "@clanki/contracts/api/schemas";
+import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
+import { nonEmptyStringSchema, recordOf, withDefault } from "@clanki/contracts/schema";
 import { appSettings } from "@clanki/db/schema";
-import { parseJsonRecord } from "@clanki/contracts/parse";
+import { query } from "@clanki/db/service";
 
 const SETTING = "ai";
 
-const providerNameSchema = z.string().refine(isProviderName);
-const modelsSchema = z.object({
-  /** Null for the provider's own default. */
-  chat: z.string().min(1).nullable().default(null),
-  automation: z.string().min(1).nullable().default(null),
+const providerNameSchema = Schema.String.pipe(Schema.refine(isProviderName));
+/** Null for the provider's own default. */
+const modelSchema = Schema.NullOr(nonEmptyStringSchema).pipe((schema) => withDefault(schema, null));
+/** By the name of the provider. */
+const modelsSchema = recordOf(Schema.Struct({ chat: modelSchema, automation: modelSchema }));
+
+export type AiPurpose = ModelChoice["purpose"];
+type AiSettings = { provider: ProviderName | null; models: typeof modelsSchema.Type };
+
+export const loadAiSettings = Effect.gen(function* () {
+  const rows = yield* query((db) =>
+    db.select().from(appSettings).where(eq(appSettings.name, SETTING)),
+  );
+  const { provider, models } = parseJsonRecord(rows.at(0)?.value ?? "{}");
+  const settings: AiSettings = {
+    provider: parseOrNull(providerNameSchema, provider),
+    models: parseOrNull(modelsSchema, models) ?? {},
+  };
+  return settings;
 });
 
-const aiSettingsSchema = z.object({
-  provider: providerNameSchema.nullable().catch(null),
-  models: z.partialRecord(providerNameSchema, modelsSchema).catch({}),
-});
-
-export type AiPurpose = keyof z.infer<typeof modelsSchema>;
-export type AiSettings = z.infer<typeof aiSettingsSchema>;
-
-export async function loadAiSettings(): Promise<AiSettings> {
-  const rows = await getDb().select().from(appSettings).where(eq(appSettings.name, SETTING));
-  const row = rows.at(0);
-  return aiSettingsSchema.parse(row ? parseJsonRecord(row.value) : {});
-}
-
-async function saveAiSettings(settings: AiSettings): Promise<void> {
+function saveAiSettings(settings: AiSettings) {
   const value = JSON.stringify(settings);
-  await getDb()
-    .insert(appSettings)
-    .values({ name: SETTING, value })
-    .onConflictDoUpdate({ target: appSettings.name, set: { value } });
+  return query((db) =>
+    db
+      .insert(appSettings)
+      .values({ name: SETTING, value })
+      .onConflictDoUpdate({ target: appSettings.name, set: { value } }),
+  );
 }
 
-export async function chooseAiProvider(provider: ProviderName): Promise<void> {
-  await saveAiSettings({ ...(await loadAiSettings()), provider });
-}
+export const chooseAiProvider = Effect.fnUntraced(function* (provider: ProviderName) {
+  yield* saveAiSettings({ ...(yield* loadAiSettings), provider });
+});
 
-export async function chooseAiModel(
+export const chooseAiModel = Effect.fnUntraced(function* (
   provider: ProviderName,
-  purpose: AiPurpose,
-  model: string | null,
-): Promise<void> {
-  const { models, ...settings } = await loadAiSettings();
-  const current = modelsSchema.parse(models[provider] ?? {});
-  await saveAiSettings({
+  { purpose, model }: ModelChoice,
+) {
+  const { models, ...settings } = yield* loadAiSettings;
+  const current = models[provider] ?? { chat: null, automation: null };
+  yield* saveAiSettings({
     ...settings,
     models: { ...models, [provider]: { ...current, [purpose]: model } },
   });
-}
+});

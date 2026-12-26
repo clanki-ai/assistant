@@ -24,21 +24,12 @@ class WorkBegins extends AppError {
   }
 }
 const beginWork = () => Effect.fail(new WorkBegins());
-const beginWorkWithPromises = () => Promise.reject(new WorkBegins());
 vi.mock(import("#/lib/api/effect.ts"), async (importOriginal) => {
   const original = await importOriginal();
   return {
     ...original,
     runAuthenticatedApiEffect: (request) => original.runAuthenticatedApiEffect(request, beginWork),
     runDesktopApiEffect: (request) => original.runDesktopApiEffect(request, beginWork),
-  };
-});
-vi.mock(import("#/lib/api/authenticated.ts"), async (importOriginal) => {
-  const original = await importOriginal();
-  return {
-    ...original,
-    runAuthenticatedApiHandler: (request) =>
-      original.runAuthenticatedApiHandler(request, beginWorkWithPromises),
   };
 });
 // No database is open, so a handler that does anything before its checks fails in another way.

@@ -1,19 +1,21 @@
+import * as Effect from "effect/Effect";
+
 import { defineRoute } from "#/api/route.ts";
 import { automationRunsApi } from "@clanki/contracts/api/endpoints";
 
-import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
+import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { requireAutomation } from "@clanki/engine/automations/registry";
-import { runEffect } from "#/lib/services.ts";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
 
 export const automationRunsRoute = defineRoute(automationRunsApi, {
   GET: async ({ request, params }) =>
-    runAuthenticatedApiHandler(request, async (userId) => {
-      const id = requirePositiveIntParam(params.id, "automation id");
-      await runEffect(requireAutomation(id, userId));
-      const runs = await runEffect(listAutomationRuns(id));
-      return apiSuccess(runs);
-    }),
+    runAuthenticatedApiEffect(request, (userId) =>
+      Effect.gen(function* () {
+        const id = yield* requirePositiveIntParam(params.id, "automation id");
+        yield* requireAutomation(id, userId);
+        return apiSuccess(yield* listAutomationRuns(id));
+      }),
+    ),
 });

@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import { requireDesktopSession, requireSession } from "#/lib/api/authenticated.ts";
-import { runApiHandler, type ApiErrorResponse } from "#/lib/api/response.ts";
+import { handleApiError, type ApiErrorResponse } from "#/lib/api/response.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect, type Services } from "#/lib/services.ts";
 import type { AppError } from "@clanki/contracts/errors";
@@ -17,7 +17,11 @@ export async function runApiEffect<Answer extends Response, E extends TaggedAppE
   effect: Effect.Effect<Answer, E, Services>,
   options?: { uninterruptible: boolean },
 ): Promise<Answer | ApiErrorResponse> {
-  return runApiHandler(() => runEffect(effect, options));
+  try {
+    return await runEffect(effect, options);
+  } catch (error) {
+    return handleApiError(error);
+  }
 }
 
 type Handler<Answer, E> = (userId: string, session: Session) => Effect.Effect<Answer, E, Services>;

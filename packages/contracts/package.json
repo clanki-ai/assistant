@@ -17,7 +17,6 @@
     "./chats/tool-approval/types": "./src/chats/tool-approval/types.ts",
     "./chats/turn-events": "./src/chats/turn-events.ts",
     "./chats/types": "./src/chats/types.ts",
-    "./effect": "./src/effect.ts",
     "./errors": "./src/errors.ts",
     "./integrations/mail/provider": "./src/integrations/mail/provider.ts",
     "./integrations/mail/types": "./src/integrations/mail/types.ts",
@@ -26,6 +25,7 @@
     "./ontology/types": "./src/ontology/types.ts",
     "./providers/status": "./src/providers/status.ts",
     "./parse": "./src/parse.ts",
+    "./schema": "./src/schema.ts",
     "./tool-input": "./src/tool-input.ts"
   },
   "dependencies": {

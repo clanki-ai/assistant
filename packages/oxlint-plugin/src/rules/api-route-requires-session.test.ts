@@ -2,13 +2,12 @@ import { ruleTester } from "../testing/rule-tester.ts";
 import { apiRouteRequiresSession } from "./api-route-requires-session.ts";
 
 const importChecks = `
-  import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
   import { runAuthenticatedApiEffect, runDesktopApiEffect } from "#/lib/api/effect.ts";
 `;
 const route = (handler: string, imports = importChecks) =>
   `${imports} export const filmsRoute = defineRoute(filmsApi, { GET: ${handler} });`;
 
-const checked = "({ request }) => runAuthenticatedApiHandler(request, async () => apiSuccess([]))";
+const checked = "({ request }) => runAuthenticatedApiEffect(request, () => listFilms())";
 const list = "apps/server/src/api/routes.ts";
 const importFilms = `import { filmsRoute } from "./routes/films.ts";`;
 
@@ -16,18 +15,15 @@ ruleTester.run("api-route-requires-session", apiRouteRequiresSession, {
   valid: [
     route(checked),
     route("({ request }) => runDesktopApiEffect(request, () => listFilms())"),
-    route("({ request }) => runAuthenticatedApiEffect(request, () => listFilms())"),
     route("async ({ request }) => runAuthenticatedApiEffect(request, (userId) => find(userId))"),
     { filename: list, code: `${importFilms} export const routes = [filmsRoute];` },
   ],
   invalid: [
     ...[
-      "({ request }) => runApiHandler(async () => apiSuccess([]))",
       "({ request }) => runApiEffect(listFilms())",
       // Each of these can do its work without the outcome of the check.
       "({ request }) => runApiEffect(Effect.gen(function* () { requireSession(request); return apiSuccess([]); }))",
       "({ request }) => runApiEffect(Effect.gen(function* () { yield* Effect.exit(requireSession(request)); return apiSuccess([]); }))",
-      "({ request }) => runApiHandler(async () => { void runEffect(requireSession(request)); return apiSuccess([]); })",
       "({ request }) => { void runAuthenticatedApiEffect(request, () => listFilms()); return apiSuccess([]); }",
       "({ request }) => { deleteFilms(); return runAuthenticatedApiEffect(request, () => listFilms()); }",
       "({ request }) => runAuthenticatedApiEffect(request, () => listFilms()) && apiSuccess([])",

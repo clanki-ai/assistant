@@ -7,11 +7,11 @@ import { gunzipSync } from "node:zlib";
 import { captureException, close } from "@sentry/node";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql/node";
+import * as Schema from "effect/Schema";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
 
 import { automations } from "@clanki/db/schema";
-import { runApiHandler } from "#/lib/api/response.ts";
+import { handleApiError } from "#/lib/api/response.ts";
 
 import { captureUnexpectedError } from "./capture.ts";
 import { flushServerSentry, initServerSentry } from "./server.ts";
@@ -20,9 +20,11 @@ let received: string;
 let sentry: Server;
 let app: Server;
 
+const parseAddress = Schema.decodeUnknownSync(Schema.Struct({ port: Schema.Int }));
+
 async function listen(server: Server): Promise<number> {
   await once(server.listen(0, "127.0.0.1"), "listening");
-  return z.object({ port: z.number() }).parse(server.address()).port;
+  return parseAddress(server.address()).port;
 }
 
 /** Once, because closing Sentry does not make room for another. */
@@ -92,11 +94,13 @@ it("reports a failed save of an automation without the headers of its webhook", 
   const value = `Bearer ${randomUUID()}`;
   const step = { key: "call", type: "webhook", headers: { Authorization: value } };
   const db = drizzle(":memory:");
-  const response = await runApiHandler(async () => {
-    const definition = JSON.stringify({ steps: [step] });
-    await db.insert(automations).values({ userId: "u1", name: "Call", definition });
-    return new Response();
-  });
+  const definition = JSON.stringify({ steps: [step] });
+  const values = { userId: "u1", name: "Call", definition };
+  const failure = await db
+    .insert(automations)
+    .values(values)
+    .catch((error: unknown) => error);
+  const response = handleApiError(failure);
   await flushServerSentry();
 
   expect(response.status).toBe(500);

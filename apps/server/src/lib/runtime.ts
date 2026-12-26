@@ -79,7 +79,7 @@ export async function stopRuntime(): Promise<void> {
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),
     runEffect(stopAllChats),
     runEffect(stopAiRequests),
-    cancelAllSignIns(),
+    runEffect(cancelAllSignIns),
   ]);
   await stopServices();
   await flushServerSentry();
