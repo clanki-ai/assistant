@@ -7,7 +7,7 @@ export function entityTableSql(entityName: string): string {
   return quoteIdentifier(entityTableName(entityName));
 }
 
-export function sqlType(type: ColumnType): string {
+function sqlType(type: ColumnType): string {
   switch (type) {
     case "text":
       return "TEXT";

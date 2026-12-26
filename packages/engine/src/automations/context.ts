@@ -77,7 +77,7 @@ async function resolveEntityRowContextValue(
   return shapeContextValue(row, item);
 }
 
-export function validateAgentContextPath(path: string): void {
+function validateAgentContextPath(path: string): void {
   if (!RUN_CONTEXT_PATH_PATTERN.test(path)) {
     throw new Error(`Invalid agent context path "${path}"`);
   }

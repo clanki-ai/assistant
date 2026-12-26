@@ -29,7 +29,7 @@ export const automationRunRecordSchema = z.object({
   finishedAt: z.coerce.date().nullable(),
 });
 
-export function automationRunsQueryKey(automationId: number) {
+function automationRunsQueryKey(automationId: number) {
   return ["automation-runs", automationId] as const;
 }
 
@@ -41,7 +41,7 @@ export function automationRunsQueryOptions(automationId: number) {
   };
 }
 
-export function fetchAutomationRuns(automationId: number) {
+function fetchAutomationRuns(automationId: number) {
   return apiRequest(`/api/automations/${automationId}/runs`, z.array(automationRunRecordSchema));
 }
 
@@ -53,7 +53,7 @@ export function automationsQueryOptions() {
   };
 }
 
-export function fetchAutomations() {
+function fetchAutomations() {
   return apiRequest("/api/automations", z.array(automationRecordSchema));
 }
 

@@ -17,8 +17,8 @@ import {
   type JobContext,
   type JobRunner,
   type JobType,
-  type Schedule,
 } from "./index.ts";
+import type { Schedule } from "./types.ts";
 import { jobs } from "@clanki/db/jobs-schema";
 
 const greet: JobType<{ name: string }> = {

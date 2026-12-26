@@ -40,5 +40,5 @@
       "project": ["**/*.ts!", "!src/testing/**!"]
     }
   },
-  "ignoreExportsUsedInFile": true
+  "ignoreExportsUsedInFile": false
 }

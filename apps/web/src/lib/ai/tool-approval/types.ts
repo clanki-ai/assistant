@@ -51,7 +51,7 @@ export type DeleteAutomationApprovalDetails = {
   input: z.output<typeof automationIdSchema>;
 };
 
-export type FallbackApprovalDetails = {
+type FallbackApprovalDetails = {
   kind: "fallback";
 };
 

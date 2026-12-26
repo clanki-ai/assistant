@@ -1,12 +1,12 @@
 import type { IntegrationType } from "@clanki/contracts/integrations/types";
 import type { CoreTypeName, EntityColumn } from "@clanki/contracts/ontology/types";
 
-export type IntegrationContractEntity = {
+type IntegrationContractEntity = {
   name: CoreTypeName;
   columns: EntityColumn[];
 };
 
-export type IntegrationContractLink = {
+type IntegrationContractLink = {
   source: string;
   target: string;
   linkName: string;

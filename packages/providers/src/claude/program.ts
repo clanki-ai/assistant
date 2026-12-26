@@ -59,6 +59,7 @@ export function createClaudeEnvironment(extra: Record<string, string>): Record<s
   return { ...Object.fromEntries(passed), ...extra };
 }
 
+/** @internal Exported for its tests. */
 export async function findProgram(): Promise<string> {
   const name = process.platform === "win32" ? "claude.exe" : "claude";
   const directories = [
