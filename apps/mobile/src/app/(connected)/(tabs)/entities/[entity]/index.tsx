@@ -55,10 +55,9 @@ export default function RowsScreen() {
   }
 
   const loadMore = () => {
-    const last = rows.data?.rows.at(-1);
     // Also while the rows are loaded again, because the list tells only once that its end is reached.
-    if (list && last && rows.data?.hasMore && !older.isPending) {
-      older.run({ ...list, before: last.id });
+    if (list && rows.data?.hasMore && !older.isPending) {
+      older.run(list);
     }
   };
   return (
