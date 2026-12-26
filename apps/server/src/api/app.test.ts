@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
@@ -9,7 +10,9 @@ import { createApp } from "./app.ts";
 import { defineRoute } from "./route.ts";
 
 const getSession = vi.fn<() => Promise<typeof testSession | null>>();
-vi.mock(import("#/lib/auth-session.ts"), () => ({ getSessionFromRequest: () => getSession() }));
+vi.mock(import("#/lib/auth-session.ts"), () => ({
+  getSessionFromRequest: () => Effect.promise(() => getSession()),
+}));
 
 const answer = (data: unknown) => Promise.resolve(apiSuccess(data));
 const GET = endpoint({ data: Schema.Unknown });

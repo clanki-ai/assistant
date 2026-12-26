@@ -5,10 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import type { Database } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder } from "@clanki/db/migrations";
+import { Db } from "@clanki/db/service";
 import { createOneTimeLink, redeemLink } from "#/lib/auth/links.ts";
 // `start()` loads it again for each test. Reading all of its files the first time takes seconds, and
 // would count towards the time limit of the first test.
@@ -34,6 +37,12 @@ async function start(folder: string) {
     listNotes: () => getDb().all(sql`SELECT text FROM note`),
   };
 }
+
+/** With the database of the runtime that runs now, whose modules are not the ones loaded here. */
+const run = <A, E>(effect: Effect.Effect<A, E, Db>, db: Database) =>
+  Effect.runPromise(
+    Effect.provideService(effect, Db, { query: (query) => Effect.promise(async () => query(db)) }),
+  );
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "clanki-runtime-"));
@@ -84,14 +93,14 @@ it("makes links worthless that were created before it started", async () => {
   const address = "http://127.0.0.1:3000";
   await start("data");
   const { getDb } = await import("@clanki/db");
-  const { href: link } = await createOneTimeLink(getDb(), address);
+  const { href: link } = await run(createOneTimeLink(address), getDb());
   await stop?.();
 
   await start("data");
   const { getDb: getDbAgain } = await import("@clanki/db");
-  const redeem = async (url: string) => redeemLink(getDbAgain(), new URL(url).hash.slice(1));
+  const redeem = async (url: string) => run(redeemLink(new URL(url).hash.slice(1)), getDbAgain());
   expect(await redeem(link)).toBe(false);
-  expect(await redeem((await createOneTimeLink(getDbAgain(), address)).href)).toBe(true);
+  expect(await redeem((await run(createOneTimeLink(address), getDbAgain())).href)).toBe(true);
 });
 
 it.each([0o770, 0o702])(

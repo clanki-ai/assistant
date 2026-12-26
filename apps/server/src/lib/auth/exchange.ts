@@ -1,13 +1,15 @@
+import * as Effect from "effect/Effect";
+
 import type { AppConfig } from "#/config/index.ts";
-import type { Database } from "@clanki/db";
 import { apiNoContent, apiSuccess, readSmallBody, type ApiResponse } from "#/lib/api/response.ts";
 import { credentialSchema, type SessionOpened } from "@clanki/contracts/api/schemas";
+import { attempt } from "@clanki/contracts/effect";
 import { AppError } from "@clanki/contracts/errors";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 import { formatSessionCookie, readSessionCookie } from "./cookie.ts";
-import type { createFailureLimiter } from "./limiter.ts";
+import { countFailure } from "./limiter.ts";
 import { redeemLink } from "./links.ts";
 import { describeDevice } from "./device.ts";
 import { createSession, deleteSession, findSession } from "./sessions.ts";
@@ -15,75 +17,124 @@ import { hashSecret, matchesHash } from "./tokens.ts";
 
 const MAX_BODY_BYTES = 1_024;
 
+class NotJson extends AppError {
+  readonly _tag = "NotJson";
+
+  constructor() {
+    super("Send JSON", "unsupported_media_type", 415);
+  }
+}
+
+class NoCredential extends AppError {
+  readonly _tag = "NoCredential";
+
+  constructor() {
+    super("Send either a link or a secret", "validation_error", 400);
+  }
+}
+
+class SecretNotAccepted extends AppError {
+  readonly _tag = "SecretNotAccepted";
+
+  constructor() {
+    super("The secret is not accepted from here", "forbidden", 403);
+  }
+}
+
+class TokenForBrowser extends AppError {
+  readonly _tag = "TokenForBrowser";
+
+  constructor() {
+    super("Only the phone app can ask for a token", "forbidden", 403);
+  }
+}
+
+class WrongCredential extends AppError {
+  readonly _tag = "WrongCredential";
+
+  constructor() {
+    super("This link has expired or was used already.", "unauthorized", 401);
+  }
+}
+
+class TooManyAttempts extends AppError {
+  readonly _tag = "TooManyAttempts";
+
+  constructor() {
+    super("Too many attempts. Try again in a minute.", "rate_limited", 429);
+  }
+}
+
 type ExchangeOptions = {
-  db: Database;
   auth: AppConfig["auth"];
   /** Reads what the desktop app also reads from the data folder. */
   getLocalSecret: () => string;
-  limiter: ReturnType<typeof createFailureLimiter>;
 };
 
 /**
  * Trades a one-time link, or the local secret, for a session. The answer sets the cookie that holds
  * it, or gives the phone app its token. This is the only way in. It replaces the session of a browser.
+ *
+ * Run it as `uninterruptible`: cut off after the link is used, nobody would get in with that.
  */
-export async function exchangeForSession(
+export const exchangeForSession = Effect.fnUntraced(function* (
   request: Request,
-  { db, auth, getLocalSecret, limiter }: ExchangeOptions,
-): Promise<ApiResponse<SessionOpened>> {
+  { auth, getLocalSecret }: ExchangeOptions,
+) {
   // A web page cannot send this type to another site without asking, which is refused.
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
-    throw new AppError("Send JSON", "unsupported_media_type", 415);
+    return yield* Effect.fail(new NotJson());
   }
-  const credential = parseOrNull(
-    credentialSchema,
-    parseJsonRecord(await readSmallBody(request, MAX_BODY_BYTES)),
-  );
+  // The only wait for the sender, which the server must not wait for when it stops.
+  const body = yield* Effect.interruptible(attempt(() => readSmallBody(request, MAX_BODY_BYTES)));
+  const credential = parseOrNull(credentialSchema, parseJsonRecord(body));
   if (!credential) {
-    throw new AppError("Send either a link or a secret", "validation_error", 400);
+    return yield* Effect.fail(new NoCredential());
   }
   const usesSecret = "secret" in credential;
   if (usesSecret && !maySendSecret(request, auth.baseUrl)) {
-    throw new AppError("The secret is not accepted from here", "forbidden", 403);
+    return yield* Effect.fail(new SecretNotAccepted());
   }
   const app = "link" in credential ? credential.app : undefined;
   if (app && isFromBrowser(request)) {
     // A script could read the token, unlike the cookie. Before the check, so that the link still works.
-    throw new AppError("Only the phone app can ask for a token", "forbidden", 403);
+    return yield* Effect.fail(new TokenForBrowser());
   }
 
-  const isValid =
+  // Both checks with their type, because an effect that did not run would count as true.
+  const isValid: boolean =
     "secret" in credential
       ? matchesHash(credential.secret, hashSecret(getLocalSecret()))
-      : await redeemLink(db, credential.link);
+      : yield* redeemLink(credential.link);
   if (!isValid) {
     // After the check, or any page could lock out the owner by sending wrong links.
     const address = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
-    if (!limiter.countFailure(`${usesSecret ? "secret" : "link"} ${address}`)) {
-      throw new AppError("Too many attempts. Try again in a minute.", "rate_limited", 429);
-    }
-    throw new AppError("This link has expired or was used already.", "unauthorized", 401);
+    const mayTryAgain: boolean = yield* countFailure(
+      `${usesSecret ? "secret" : "link"} ${address}`,
+    );
+    return yield* Effect.fail(mayTryAgain ? new WrongCredential() : new TooManyAttempts());
   }
 
   if (app) {
-    const token = await createSession(db, "app", app);
-    return apiSuccess({ token });
+    const response: ApiResponse<SessionOpened> = apiSuccess({
+      token: yield* createSession("app", app),
+    });
+    return response;
   }
 
   const cookie = readSessionCookie(request, auth.trustedOrigins) ?? "";
-  const previous = await findSession(db, cookie, "cookie");
-  const token = await createSession(
-    db,
+  const previous = yield* findSession(cookie, "cookie");
+  const token = yield* createSession(
     usesSecret ? "desktop" : "browser",
     describeDevice(request.headers.get("user-agent")),
   );
   if (previous) {
-    await deleteSession(db, previous.id);
+    yield* deleteSession(previous.id);
   }
   return apiNoContent({
     "set-cookie": formatSessionCookie(request, auth.trustedOrigins, token),
   });
-}
+});
 
 /** Browsers mark every request that can open a session with at least one of these. */
 function isFromBrowser({ headers }: Request): boolean {

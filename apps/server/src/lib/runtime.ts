@@ -37,15 +37,15 @@ async function start(migrationsFolder: string): Promise<void> {
   // Creates it, or refuses to start when others could have read it.
   getLocalSecret(config);
   saveServerAddress(config);
-  const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
-  await loadPhoneAddress(db);
+  await initDatabase({ file: config.databaseFile, migrationsFolder });
 
   await startServices();
+  await runEffect(loadPhoneAddress);
   if (holder.clankiHasStarted) {
     // A reload that did not replace the services. The jobs of replaced ones have stopped with them.
     await runEffect(JobRunner.use((runner) => runner.stop(0)));
   } else {
-    await deleteUnusedLinks(db);
+    await runEffect(deleteUnusedLinks);
     await runEffect(failInterruptedSyncRuns);
     await runEffect(endInterruptedAnswers());
   }
@@ -54,7 +54,7 @@ async function start(migrationsFolder: string): Promise<void> {
   await runEffect(startMail);
 
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
-  runTailscale("check").catch(captureUnexpectedError);
+  runEffect(runTailscale("check")).catch(captureUnexpectedError);
 
   // Last, because the cleanup above would mark the work of a job as interrupted.
   await runEffect(JobRunner.use((runner) => runner.start));
@@ -72,7 +72,7 @@ export function startRuntime(migrationsFolder = sourceMigrations): Promise<void>
 
 /** Lets running jobs finish or hands them back for the next start, and stops the assistant. */
 export async function stopRuntime(): Promise<void> {
-  stopTailscaleRetries();
+  await runEffect(stopTailscaleRetries);
   // First, because its jobs would otherwise wait for mail until they are interrupted.
   await runEffect(stopMailboxes);
   await Promise.all([

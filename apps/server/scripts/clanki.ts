@@ -1,10 +1,13 @@
 import { existsSync } from "node:fs";
 
+import * as Effect from "effect/Effect";
+
 import { loadCheckoutHome } from "@clanki/home";
 
 import { getConfig } from "../src/config/index.ts";
 import { connectDatabase } from "@clanki/db/connect";
 import { isDataDirectoryInUse } from "@clanki/db/lock";
+import { Db } from "@clanki/db/service";
 import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
 import { createOneTimeLink } from "../src/lib/auth/links.ts";
 
@@ -33,7 +36,11 @@ async function main() {
   }
   const db = await connectDatabase(databaseFile);
   try {
-    const { href: link } = await createOneTimeLink(db, address);
+    const { href: link } = await Effect.runPromise(
+      createOneTimeLink(address).pipe(
+        Effect.provideService(Db, { query: (run) => Effect.promise(async () => run(db)) }),
+      ),
+    );
     // Only the link when another program reads it.
     process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link}\n`);
   } finally {

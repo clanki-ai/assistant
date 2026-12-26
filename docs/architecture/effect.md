@@ -42,6 +42,8 @@ export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: 
 - **An unexpected error** is not in the type: it is a defect, from `Effect.promise()` or `Effect.die()`. Routes answer it with a 500 and report it. A failed query is one. Use `Effect.catchCause()` where the work must go on.
 - Write `return yield* Effect.fail()`, or `??` as above. Without `return`, TypeScript thinks that the code after it still runs.
 - **Between two `yield*`, nothing else runs.** So check and change shared state without one in between.
+- **A check must not be possible to skip.** Give the outcome of one a type, `const isValid: boolean = yield* redeemLink(link)`: without `yield*` it is an effect, which counts as true, and then does not compile. Better still, let the check fail, and make what comes after it from what it returns, as `runAuthenticatedApiEffect()` does. What it returns needs its type for the same reason: `const desktop: Session = isDesktop ? session : yield* Effect.fail(…)`. Never put a check in `Effect.exit()`, `Effect.option()` or `Effect.result()`, or in a fiber that nobody waits for.
+- Take the time from `yield* Clock.currentTimeMillis`, not `Date.now()`, so that a test can move it.
 - Use `Effect.fn("runJob")` instead of `fnUntraced` for the few steps that are worth finding in a trace, such as a job or a call to a vendor. It adds a span with that name to each run, which is wasted on a small function or a query.
 
 ## Services
@@ -115,7 +117,7 @@ export class Jobs extends Context.Service<Jobs, { readonly start: Effect.Effect<
 
 ## Cancellation and cleanup
 
-Stop work by interrupting its fiber, and wait for that: `Fiber.interrupt()`, or `FiberMap.remove()` for work with a key. Clean up with `Effect.acquireUseRelease()`, `Effect.ensuring()` or `Effect.onInterrupt()`. Interruption skips everything else that would come after it. So code that must still save its outcome is `Effect.uninterruptible`, with `Effect.interruptible` around only the wait. `readAnswer()` does this. Two writes that belong together need one `Effect.uninterruptible()` around both: `query()` protects only one.
+Stop work by interrupting its fiber, and wait for that: `Fiber.interrupt()`, or `FiberMap.remove()` for work with a key. Clean up with `Effect.acquireUseRelease()`, `Effect.ensuring()` or `Effect.onInterrupt()`. Interruption skips everything else that would come after it. So code that must still save its outcome is `Effect.uninterruptible`, with `Effect.interruptible` around only the wait. `readAnswer()` does this. Two writes that belong together need one `Effect.uninterruptible()` around both: `query()` protects only one. Either way the result is lost, because the interruption follows right after it. When the caller must get that too, as for a sign-in that has used its link, give `runEffect()` the option `uninterruptible`.
 
 ### Connections
 
@@ -193,7 +195,7 @@ export const loadFeed = (url: string) =>
 await runEffect(requireAutomation(id, userId));
 ```
 
-A route uses `runAuthenticatedApiEffect()`, which checks the session first. It only takes a handler whose typed errors are of `AppError`:
+A route uses `runAuthenticatedApiEffect()`, which checks the session first, or `runDesktopApiEffect()`, which only lets the desktop app in. Both take a function, written in place, whose typed errors are of `AppError`. They give it the id of the user, and the session for the few that need more of it:
 
 ```ts
 PATCH: async ({ request, params, readBody }) =>
@@ -282,9 +284,9 @@ The schemas in `packages/contracts` check what comes from outside, and describe 
 `pnpm check` catches the mistakes that compile but do not work as they look. Fix the code instead of turning a rule off; when a rule is wrong about good code, change it for everyone.
 
 - **The rules of Effect itself**, from `@effect/tsgo`, in `effect.oxlintrc.json`: its correctness and anti-pattern rules. They know the types, so they find an effect that nobody runs, `yield` without `*`, a missing `return` before `yield* Effect.fail()`, `try` and timers inside an effect, errors of type `unknown` or `Error`, a layer that is provided outside of `lib/services.ts`, and unstable APIs. Tests may use unstable ones, because `@effect/vitest` is.
-- **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts`, tests, and the test helpers and scripts of packages, so that everything uses the same services and stops with the server. The apps have [one place of their own](client.md#checks).
+- **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts`, tests, and the test helpers and scripts of packages, so that everything uses the same services and stops with the server. `pnpm clanki link` does it too, because it is a process of its own. The apps have [one place of their own](client.md#checks).
 - **Four rules of our own**, in `packages/oxlint-plugin`: no `throw` in a generator, no `getDb()` in an effect, no `void` in front of what can be an effect, which hides from the other rules that nobody runs it, and no `Effect.ignore` or `Effect.catch(() => …)` that drops an error without a look at it.
-- **Sessions**: the rule that every route checks the session ignores a check in an effect that nobody runs.
+- **Sessions**: every handler of a route is one call of a wrapper that checks the session, with nothing around it and its work as a function in place. An argument such as `after(runEffect(deleteLink(id)))` would begin before the check.
 - **Importing `effect`** as a whole.
 
 `@effect/tsgo` brings its own build of Oxlint, for the exact versions in its README. So upgrade it together with `vite-plus`. It changes nothing in `node_modules`. Only this check uses it: `vp check` and editors use the normal one and do not show these rules.

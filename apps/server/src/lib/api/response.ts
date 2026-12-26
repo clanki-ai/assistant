@@ -4,7 +4,9 @@ import * as SchemaIssue from "effect/SchemaIssue";
 
 import { AppError, isAppError } from "@clanki/contracts/errors";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
+import type { Session } from "#/lib/auth/sessions.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { runEffect } from "#/lib/services.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -76,7 +78,8 @@ export async function readSmallBody(request: Request, maxBytes: number): Promise
 export async function parseJsonBody(request: Request, maxBytes?: number): Promise<unknown> {
   const body =
     maxBytes === undefined ? await request.text() : await readSmallBody(request, maxBytes);
-  if (!(await getSessionFromRequest(request))) {
+  const session: Session | null = await runEffect(getSessionFromRequest(request));
+  if (!session) {
     throw new AppError("Sign in required", "unauthorized", 401);
   }
 

@@ -11,6 +11,10 @@ import { LoginLimit } from "@clanki/integrations/mail/login-limit";
 import { MailSync } from "@clanki/integrations/mail/mail-sync";
 import { AiRequests } from "#/lib/ai/requests.ts";
 import { AiProviders } from "#/lib/ai/service.ts";
+import { FailureLimiter } from "#/lib/auth/limiter.ts";
+import { PhoneAddresses } from "#/lib/auth/phone-address.ts";
+import { SessionEnds } from "#/lib/auth/session-end.ts";
+import { Tailscale } from "#/lib/auth/tailscale.ts";
 import { Turns } from "#/lib/chats/turns.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mailSettings } from "#/lib/mail.ts";
@@ -22,6 +26,10 @@ const layer = jobRunnerLayer.pipe(
     Layer.mergeAll(
       AiProviders.layer,
       AiRequests.layer,
+      FailureLimiter.layer,
+      PhoneAddresses.layer,
+      SessionEnds.layer,
+      Tailscale.layer,
       Turns.layer,
       LoginLimit.layer,
       MailServer.layer,
@@ -60,11 +68,12 @@ class Interrupted extends AppError {
 
 /**
  * The way from code that is not moved to Effect yet into code that is. Rejects with the typed error,
- * or with what went wrong unexpectedly. `signal` interrupts the work.
+ * or with what went wrong unexpectedly. `signal` interrupts the work. When the services stop, work that
+ * is `uninterruptible` still finishes and gives its result.
  */
 export async function runEffect<A, E>(
   effect: Effect.Effect<A, E, Services>,
-  options?: { signal: AbortSignal },
+  options?: { signal?: AbortSignal; uninterruptible?: boolean },
 ): Promise<A> {
   if (isReplaced) {
     throw new Interrupted();

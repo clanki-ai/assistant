@@ -491,9 +491,11 @@ export default defineConfig({
         rules: { "clanki/no-void-effect": ["error", { from: "@clanki/client/" }] },
       },
       {
-        // Starts the services and runs effects with them. Tests and scripts do so for what they need.
+        // Starts the services and runs effects with them. Tests and scripts do so for what they need, and
+        // `clanki link` is a process of its own, without the services.
         files: [
           "apps/server/src/lib/services.ts",
+          "apps/server/scripts/clanki.ts",
           "packages/client/src/client.ts",
           "{apps/server,packages}/**/*.test.ts",
           "packages/**/testing/**",

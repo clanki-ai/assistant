@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
+import { runEffect, stopServices } from "./services.ts";
 import { getSessionFromRequest } from "./auth-session.ts";
 import { formatSessionCookie } from "./auth/cookie.ts";
 import { createSession, type Session } from "./auth/sessions.ts";
@@ -14,13 +15,16 @@ beforeEach(async () => {
   database = await openTestDatabase();
   await createTestUser(database.db);
 });
-afterEach(() => database.dispose());
+afterEach(async () => {
+  await stopServices();
+  database.dispose();
+});
 
-const open = (kind: Session["kind"]) => createSession(database.db, kind);
+const open = (kind: Session["kind"]) => runEffect(createSession(kind));
 const toCookie = (token: string) =>
   formatSessionCookie(new Request(URL_OF_SERVER), [], token).replace(/;.*/, "");
 const getKind = async (headers: Record<string, string>) =>
-  (await getSessionFromRequest(new Request(URL_OF_SERVER, { headers })))?.kind;
+  (await runEffect(getSessionFromRequest(new Request(URL_OF_SERVER, { headers }))))?.kind;
 
 it.each(["browser", "desktop"] as const)(
   "takes the token of a %s only as a cookie",

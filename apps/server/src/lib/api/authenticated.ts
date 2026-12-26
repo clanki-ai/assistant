@@ -1,38 +1,48 @@
+import * as Effect from "effect/Effect";
+
 import { runApiHandler, type ApiErrorResponse } from "#/lib/api/response.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
+import { runEffect } from "#/lib/services.ts";
 import { AppError } from "@clanki/contracts/errors";
 
-export async function requireSession(request: Request): Promise<Session> {
-  const session = await getSessionFromRequest(request);
-  if (!session) {
-    throw new AppError("Sign in required", "unauthorized", 401);
+class SignInRequired extends AppError {
+  readonly _tag = "SignInRequired";
+
+  constructor() {
+    super("Sign in required", "unauthorized", 401);
   }
+}
 
+class DesktopAppOnly extends AppError {
+  readonly _tag = "DesktopAppOnly";
+
+  constructor() {
+    super("Only the desktop app can do this", "forbidden", 403);
+  }
+}
+
+// Both outcomes have their type, because a failure without `yield*` would be returned like a session.
+export const requireSession = Effect.fnUntraced(function* (request: Request) {
+  const found: Session | null = yield* getSessionFromRequest(request);
+  const session: Session = found ?? (yield* Effect.fail(new SignInRequired()));
   return session;
-}
+});
 
-export async function requireUserId(request: Request): Promise<string> {
-  return (await requireSession(request)).userId;
-}
+export const requireDesktopSession = Effect.fnUntraced(function* (request: Request) {
+  const session = yield* requireSession(request);
+  const desktop: Session =
+    session.kind === "desktop" ? session : yield* Effect.fail(new DesktopAppOnly());
+  return desktop;
+});
 
-/** Checks the session itself, so a gap in the request middleware does not expose data. */
+/** `runAuthenticatedApiEffect()` for a handler that is not moved to Effect yet. */
 export async function runAuthenticatedApiHandler<Answer extends Response>(
   request: Request,
-  fn: (userId: string) => Promise<Answer>,
-): Promise<Answer | ApiErrorResponse> {
-  return runApiHandler(async () => fn(await requireUserId(request)));
-}
-
-/** Refuses every session but that of the desktop app, on the computer that runs Clanki. */
-export async function runDesktopApiHandler<Answer extends Response>(
-  request: Request,
-  fn: () => Promise<Answer>,
+  fn: (userId: string, session: Session) => Promise<Answer>,
 ): Promise<Answer | ApiErrorResponse> {
   return runApiHandler(async () => {
-    if ((await requireSession(request)).kind !== "desktop") {
-      throw new AppError("Only the desktop app can do this", "forbidden", 403);
-    }
-    return fn();
+    const session = await runEffect(requireSession(request));
+    return fn(session.userId, session);
   });
 }

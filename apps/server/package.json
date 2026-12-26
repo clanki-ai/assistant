@@ -22,6 +22,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@libsql/client": "^0.18.0",
     "@types/node": "^26.0.1",
     "vite": "catalog:",

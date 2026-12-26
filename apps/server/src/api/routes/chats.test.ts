@@ -49,7 +49,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => {
     const id = signedInUser();
-    return Promise.resolve(id ? { ...testSession, userId: id } : null);
+    return Effect.succeed(id ? { ...testSession, userId: id } : null);
   },
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
@@ -492,7 +492,7 @@ describe("chats", () => {
     const reader = response.body?.getReader();
     expect(new TextDecoder().decode((await reader?.read())?.value)).toContain("call-1");
 
-    await deleteSession(database.db, testSession.id);
+    await runEffect(deleteSession(testSession.id));
 
     expect((await reader?.read())?.done).toBe(true);
     expect(await entityNames()).toStrictEqual(["groceries"]);

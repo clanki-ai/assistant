@@ -1,15 +1,12 @@
 import { defineRoute } from "#/api/route.ts";
 import { chatEventsApi } from "@clanki/contracts/api/endpoints";
 
-import { requireSession } from "#/lib/api/authenticated.ts";
-import { runApiHandler } from "#/lib/api/response.ts";
-import { onSessionEnd } from "#/lib/auth/session-end.ts";
-import { hasSession } from "#/lib/auth/sessions.ts";
+import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
+import { whileSessionLasts } from "#/lib/auth/sessions.ts";
 import { findChatRow } from "#/lib/chats/store.ts";
 import { followChat } from "#/lib/chats/turns.ts";
 import { runEffect } from "#/lib/services.ts";
 import type { ChatStreamEvent } from "@clanki/contracts/chats/types";
-import { getDb } from "@clanki/db";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** Shows a connection that is gone, and keeps proxies from ending a quiet one. */
@@ -20,8 +17,7 @@ const MAX_WAITING_BYTES = 4_000_000;
 export const chatEventsRoute = defineRoute(chatEventsApi, {
   /** The running answer as server-sent events. Ends with the answer, or with the session. */
   GET: async ({ request, params }) =>
-    runApiHandler(async () => {
-      const { id: sessionId, userId } = await requireSession(request);
+    runAuthenticatedApiHandler(request, async (userId, { id: sessionId }) => {
       await runEffect(findChatRow(params.chatId, userId));
       const gone = new AbortController();
       const encoder = new TextEncoder();
@@ -47,18 +43,11 @@ export const chatEventsRoute = defineRoute(chatEventsApi, {
           };
           const heartbeat = setInterval(() => write(":\n\n"), HEARTBEAT_MS);
           const send = (event: ChatStreamEvent) => write(`data: ${JSON.stringify(event)}\n\n`);
-          const stopWaiting = onSessionEnd(sessionId, end);
-          const follow = async () => {
-            // It can have ended before this waited for that.
-            if (await hasSession(getDb(), sessionId)) {
-              await runEffect(followChat(params.chatId, userId, send), { signal: gone.signal });
-            }
-          };
-          void follow()
+          const follow = whileSessionLasts(sessionId, followChat(params.chatId, userId, send));
+          void runEffect(follow, { signal: gone.signal })
             .catch((error: unknown) => captureUnexpectedError(error, { source: "chat_events" }))
             .finally(() => {
               clearInterval(heartbeat);
-              stopWaiting();
               end();
             });
         },

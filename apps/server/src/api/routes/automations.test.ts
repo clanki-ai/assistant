@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { createAutomation } from "@clanki/engine/automations/registry";
@@ -10,7 +11,7 @@ import { testSession } from "#/test/session.ts";
 import { automationRoute } from "./automations/$id.ts";
 
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => Promise.resolve(testSession),
+  getSessionFromRequest: () => Effect.succeed(testSession),
 }));
 
 const notify: AutomationStep = {
