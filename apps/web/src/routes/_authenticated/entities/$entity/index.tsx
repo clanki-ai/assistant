@@ -209,7 +209,7 @@ function EntityDetailPage() {
                                 >
                                   <dt className="shrink-0 text-muted-foreground">{column.name}</dt>
                                   <dd className="m-0 truncate text-right">
-                                    {formatCellValue(row[column.name])}
+                                    {formatCellValue(row[column.name], column.type)}
                                   </dd>
                                 </div>
                               ))}
@@ -243,10 +243,10 @@ function EntityDetailPage() {
                                   params={{ entity: entity.name, rowId: String(row.id) }}
                                   className="touch-target font-medium"
                                 >
-                                  {formatCellValue(row[column.name])}
+                                  {formatCellValue(row[column.name], column.type)}
                                 </Link>
                               ) : (
-                                formatCellValue(row[column.name])
+                                formatCellValue(row[column.name], column.type)
                               )}
                             </TableCell>
                           ))}

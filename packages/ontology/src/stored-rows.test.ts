@@ -10,6 +10,7 @@ import { trustRows } from "@clanki/db/trust-rows";
 
 import { createEntity, updateEntity } from "./entities.ts";
 import { subscribeToRowEvents } from "./events.ts";
+import { getEntityColumns } from "./introspect.ts";
 import { createLink } from "./links.ts";
 import {
   deleteRow,
@@ -50,6 +51,16 @@ const listFilms = (query: Record<string, string>) =>
   );
 
 describe("rows in the database", () => {
+  it("knows a boolean column from an integer, and finds its rows", async () => {
+    const seen = { name: "seen", type: "boolean" as const, required: false };
+    await runWithDb(createEntity({ name: "film", columns: [seen] }));
+    await runWithDb(insertRows("film", [{ seen: true }, { seen: false }]));
+
+    expect(await runWithDb(getEntityColumns("film"))).toContainEqual(seen);
+    expect(await listFilms({ seen: "true" })).toStrictEqual([{ id: 1, seen: 1 }]);
+    expect(await listFilms({ seen: "1" })).toStrictEqual([{ id: 1, seen: 1 }]);
+  });
+
   it("inserts several rows without values", async () => {
     await runWithDb(createEntity({ name: "tick", columns: [] }));
 

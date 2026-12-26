@@ -1,7 +1,14 @@
-import type { EntityColumn, RowValues } from "@clanki/contracts/ontology/types";
+import type { ColumnType, EntityColumn, RowValues } from "@clanki/contracts/ontology/types";
 
-export function formatCellValue(value: RowValues[string] | undefined) {
-  return value === null || value === undefined ? "—" : String(value);
+export function formatCellValue(value: RowValues[string] | undefined, type: ColumnType) {
+  if (value === null || value === undefined) {
+    return "—";
+  }
+  if (type === "boolean") {
+    // The server gives 1 or 0.
+    return value === 0 ? "No" : "Yes";
+  }
+  return String(value);
 }
 
 /** The column that names a row, if there is one. */

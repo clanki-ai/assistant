@@ -11,7 +11,8 @@ const SQL_TYPES: Record<ColumnType, string> = {
   text: "TEXT",
   integer: "INTEGER",
   real: "REAL",
-  boolean: "INTEGER",
+  // SQLite keeps it as 1 or 0. The name tells it from an integer.
+  boolean: "BOOLEAN",
 };
 
 function columnSql(column: EntityColumn): string {
