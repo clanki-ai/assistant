@@ -1,4 +1,6 @@
-import { AppError } from "@clanki/contracts/errors";
+import * as Effect from "effect/Effect";
+
+import { InvalidAutomation } from "./errors.ts";
 import { extractTemplatePaths } from "./templates.ts";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 
@@ -23,63 +25,61 @@ const ROW_MUTATION_META_FIELDS = {
 
 const WEBHOOK_OUTPUT_FIELDS = new Set(["status", "body", "skipped"]);
 
-function validationError(message: string): never {
-  throw new AppError(message, "validation_error", 400);
-}
+const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));
 
 function isTriggerField(field: string): field is keyof typeof TRIGGER_FIELDS {
   return field in TRIGGER_FIELDS;
 }
 
-function validateTriggerPath(segments: string[], location: string): void {
+const validateTriggerPath = Effect.fnUntraced(function* (segments: string[], location: string) {
   const [first, ...rest] = segments;
 
   if (first === undefined) {
-    validationError(`Trigger reference must include a field in ${location}`);
+    return yield* refuse(`Trigger reference must include a field in ${location}`);
   }
 
   if (!isTriggerField(first)) {
-    validationError(`Unknown trigger field "${first}" in ${location}`);
+    return yield* refuse(`Unknown trigger field "${first}" in ${location}`);
   }
 
   const fieldKind = TRIGGER_FIELDS[first];
 
   if (fieldKind === "leaf" && rest.length > 0) {
-    validationError(`Trigger field "${first}" is not an object in ${location}`);
+    return yield* refuse(`Trigger field "${first}" is not an object in ${location}`);
   }
-}
+});
 
-function validateRunAgentOutputPath(
+const validateRunAgentOutputPath = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "run_agent" }>,
   [first, ...rest]: [string, ...string[]],
   location: string,
-): void {
+) {
   if (!step.outputSchema) {
-    validationError(
+    return yield* refuse(
       `Step "${step.key}" does not define outputSchema, so its output fields cannot be referenced in ${location}`,
     );
   }
 
   if (!(first in step.outputSchema)) {
-    validationError(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
+    return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
   }
 
   if (rest.length > 0) {
-    validationError(
+    return yield* refuse(
       `Output field "${first}" on step "${step.key}" is not an object in ${location}`,
     );
   }
-}
+});
 
-function validateRowMutationOutputPath(
+const validateRowMutationOutputPath = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "insert_row" | "update_row" | "upsert_row" }>,
   [first, ...rest]: [string, ...string[]],
   location: string,
-): void {
+) {
   const allowedFields = ROW_MUTATION_META_FIELDS[step.type];
 
   if (!allowedFields.has(first)) {
-    validationError(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
+    return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
   }
 
   if (first === "row") {
@@ -87,17 +87,21 @@ function validateRowMutationOutputPath(
       return;
     }
 
-    validationError(`Row field path is too deep in ${location}`);
+    return yield* refuse(`Row field path is too deep in ${location}`);
   }
 
   if (rest.length > 0) {
-    validationError(
+    return yield* refuse(
       `Output field "${first}" on step "${step.key}" is not an object in ${location}`,
     );
   }
-}
+});
 
-function validateStepOutputPath(step: AutomationStep, segments: string[], location: string): void {
+const validateStepOutputPath = Effect.fnUntraced(function* (
+  step: AutomationStep,
+  segments: string[],
+  location: string,
+) {
   const [first, ...rest] = segments;
   if (first === undefined) {
     return;
@@ -105,69 +109,71 @@ function validateStepOutputPath(step: AutomationStep, segments: string[], locati
 
   switch (step.type) {
     case "run_agent":
-      validateRunAgentOutputPath(step, [first, ...rest], location);
+      yield* validateRunAgentOutputPath(step, [first, ...rest], location);
       break;
     case "insert_row":
     case "update_row":
     case "upsert_row":
-      validateRowMutationOutputPath(step, [first, ...rest], location);
+      yield* validateRowMutationOutputPath(step, [first, ...rest], location);
       break;
     case "webhook": {
       if (!WEBHOOK_OUTPUT_FIELDS.has(first)) {
-        validationError(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
+        return yield* refuse(
+          `Unknown output field "${first}" on step "${step.key}" in ${location}`,
+        );
       }
       if (rest.length > 0) {
-        validationError(
+        return yield* refuse(
           `Output field "${first}" on step "${step.key}" is not an object in ${location}`,
         );
       }
       return;
     }
     default:
-      validationError(`Unsupported step type in ${location}`);
+      return yield* refuse(`Unsupported step type in ${location}`);
   }
-}
+});
 
-function validateReferencePath(
+const validateReferencePath = Effect.fnUntraced(function* (
   path: string,
   currentStepIndex: number,
   steps: readonly AutomationStep[],
   location: string,
-): void {
+) {
   const segments = path.split(".").filter(Boolean);
 
   if (segments.length === 0) {
-    validationError(`Reference path cannot be empty in ${location}`);
+    return yield* refuse(`Reference path cannot be empty in ${location}`);
   }
 
   const [root, ...rest] = segments;
 
   if (root === "trigger") {
-    validateTriggerPath(rest, location);
+    yield* validateTriggerPath(rest, location);
     return;
   }
 
   if (root !== "steps") {
-    validationError(`Reference path must start with trigger. or steps. in ${location}`);
+    return yield* refuse(`Reference path must start with trigger. or steps. in ${location}`);
   }
 
   const stepKey = rest[0];
   if (!stepKey) {
-    validationError(`Step reference must include a step key in ${location}`);
+    return yield* refuse(`Step reference must include a step key in ${location}`);
   }
 
   const referencedStepIndex = steps.findIndex((step) => step.key === stepKey);
   const referencedStep = steps[referencedStepIndex];
   if (!referencedStep) {
-    validationError(`Unknown step key "${stepKey}" in ${location}`);
+    return yield* refuse(`Unknown step key "${stepKey}" in ${location}`);
   }
 
   if (referencedStepIndex >= currentStepIndex) {
-    validationError(`Step "${stepKey}" is referenced before it runs in ${location}`);
+    return yield* refuse(`Step "${stepKey}" is referenced before it runs in ${location}`);
   }
 
-  validateStepOutputPath(referencedStep, rest.slice(1), location);
-}
+  yield* validateStepOutputPath(referencedStep, rest.slice(1), location);
+});
 
 function collectTemplateReferences(value: string, location: string, references: Reference[]): void {
   for (const path of extractTemplatePaths(value)) {
@@ -233,13 +239,15 @@ function collectStepReferences(step: AutomationStep, references: Reference[]): v
   }
 }
 
-export function validateAutomationReferences(definition: AutomationDefinition): void {
+export const validateAutomationReferences = Effect.fnUntraced(function* (
+  definition: AutomationDefinition,
+) {
   for (const [stepIndex, step] of definition.steps.entries()) {
     const references: Reference[] = [];
     collectStepReferences(step, references);
 
     for (const reference of references) {
-      validateReferencePath(reference.path, stepIndex, definition.steps, reference.location);
+      yield* validateReferencePath(reference.path, stepIndex, definition.steps, reference.location);
     }
   }
-}
+});

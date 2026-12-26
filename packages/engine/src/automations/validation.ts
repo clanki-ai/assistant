@@ -1,28 +1,32 @@
+import * as Effect from "effect/Effect";
+
 import { isCoreTypeName } from "@clanki/contracts/ontology/types";
 
-import { AppError } from "@clanki/contracts/errors";
+import { InvalidAutomation } from "./errors.ts";
 import { validateAutomationReferences } from "./reference-validation.ts";
 import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 
-export function validateAutomationDefinition(definition: AutomationDefinition): void {
+export const validateAutomationDefinition = Effect.fnUntraced(function* (
+  definition: AutomationDefinition,
+) {
   const stepKeys = new Set<string>();
 
   for (const step of definition.steps) {
     if (stepKeys.has(step.key)) {
-      throw new AppError(`Duplicate step key "${step.key}"`, "validation_error", 400);
+      return yield* Effect.fail(new InvalidAutomation(`Duplicate step key "${step.key}"`));
     }
     stepKeys.add(step.key);
   }
 
   for (const step of definition.steps) {
     if ("entity" in step && isCoreTypeName(step.entity)) {
-      throw new AppError(
-        `Entity "${step.entity}" is reserved for integrations and cannot be targeted by automation actions`,
-        "validation_error",
-        400,
+      return yield* Effect.fail(
+        new InvalidAutomation(
+          `Entity "${step.entity}" is reserved for integrations and cannot be targeted by automation actions`,
+        ),
       );
     }
   }
 
-  validateAutomationReferences(definition);
-}
+  yield* validateAutomationReferences(definition);
+});

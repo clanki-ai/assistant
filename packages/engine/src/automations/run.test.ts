@@ -1,21 +1,27 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 
+import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { assert, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
+import { assert, afterEach, beforeEach, describe, vi } from "vite-plus/test";
 
 import {
   AI_NOT_CONFIGURED,
   AiPermanentError,
   AppError,
+  isAppError,
   type ReportError,
 } from "@clanki/contracts/errors";
+import { Db } from "@clanki/db/service";
 import { createEntity } from "@clanki/ontology/entities";
-import { insertRows } from "@clanki/ontology/rows";
+import { subscribeToRowEvents } from "@clanki/ontology/events";
+import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
-import { NonRetryableJobError } from "../jobs/index.ts";
 import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
 
+import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
 import type { GenerateStructured } from "./executor.ts";
@@ -33,6 +39,13 @@ const generate = vi.fn<GenerateStructured>();
 
 const webhooks = createServer((request, response) => {
   hits.push(request.url ?? "");
+  if (request.url === "/silent") {
+    return;
+  }
+  if (request.url === "/endless") {
+    response.writeHead(500).write("part of a body");
+    return;
+  }
   response.statusCode = request.url === "/second" && failSecond ? 500 : 200;
   response.end("{}");
 });
@@ -44,6 +57,7 @@ beforeEach(async () => {
   userId = await createTestUser(database.db);
   subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   await runWithDb(createEntity({ name: "order", columns: [] }));
+  await runWithDb(createEntity({ name: "copy", columns: [] }));
   webhooks.listen(0, "127.0.0.1");
   await once(webhooks, "listening");
   const address = webhooks.address();
@@ -51,60 +65,115 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   webhooks.close();
+  webhooks.closeAllConnections();
   await once(webhooks, "close");
   database.dispose();
 });
 
 /** Creates an automation, triggers it with a new row, and returns the job of its run. */
-async function triggerRun(steps: AutomationStep[]) {
-  const automation = await createAutomation(userId, {
+const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
+  const automation = yield* createAutomation(userId, {
     name: "On order",
     enabled: true,
     definition: { version: 1, trigger: { type: "row.created", entity: "order" }, steps },
   });
-  await runWithDb(
-    insertRows("order", [{}]).pipe(Effect.provideService(RowSource, { type: "api", userId })),
-  );
-  const [run] = await listAutomationRuns(automation.id);
+  yield* insertRows("order", [{}]).pipe(Effect.provideService(RowSource, { type: "api", userId }));
+  const loadRun = Effect.map(listAutomationRuns(automation.id), (runs) => runs[0]);
+  const run = yield* loadRun;
   assert(run);
-  const loadRun = async () => (await listAutomationRuns(automation.id))[0];
-  return { job: { automationId: automation.id, eventId: run.eventId }, loadRun };
-}
+  const job = { automationId: automation.id, eventId: run.eventId };
+  return {
+    execute: executeAutomationRun(job, { checkpoint: Effect.void }, generate),
+    recordFailure: (error: Error) => recordAutomationRunFailure(job, error),
+    loadRun,
+  };
+});
 
 function webhookStep(key: string): AutomationStep {
   return { key, type: "webhook", method: "POST", url: `${webhookOrigin}/${key}` };
 }
 
-const context = () => ({
-  signal: new AbortController().signal,
-  checkpoint: vi.fn<() => Promise<void>>(async () => {}),
-});
-
 describe("executeAutomationRun", () => {
-  it("continues after the last finished step when a run is retried", async () => {
-    const { job, loadRun } = await triggerRun([webhookStep("first"), webhookStep("second")]);
+  it.effect("continues after the last finished step when a run is retried", () =>
+    Effect.gen(function* () {
+      const { execute, loadRun } = yield* triggerRun([webhookStep("first"), webhookStep("second")]);
 
-    failSecond = true;
-    await expect(executeAutomationRun(job, context(), generate, runWithDb)).rejects.toThrow(
-      /"second".*status 500/,
-    );
-    expect(await loadRun()).toMatchObject({ status: "running", stepResults: { first: {} } });
+      failSecond = true;
+      const error = yield* Effect.flip(execute);
+      expect(error.message).toMatch(/"second".*status 500/);
+      // Those are not reported.
+      expect(isAppError(error)).toBe(false);
+      expect(yield* loadRun).toMatchObject({ status: "running", stepResults: { first: {} } });
 
-    failSecond = false;
-    await executeAutomationRun(job, context(), generate, runWithDb);
-    await executeAutomationRun(job, context(), generate, runWithDb);
+      failSecond = false;
+      yield* execute;
+      yield* execute;
 
-    expect(hits).toStrictEqual(["/first", "/second", "/second"]);
-    expect(await loadRun()).toMatchObject({ status: "success", error: null });
-  });
+      expect(hits).toStrictEqual(["/first", "/second", "/second"]);
+      expect(yield* loadRun).toMatchObject({ status: "success", error: null });
+    }).pipe(Effect.provide(Db.layer)),
+  );
 
-  it("records why a run failed", async () => {
-    const { job, loadRun } = await triggerRun([webhookStep("first")]);
+  it.effect("records why a run failed", () =>
+    Effect.gen(function* () {
+      const { recordFailure, loadRun } = yield* triggerRun([webhookStep("first")]);
 
-    await recordAutomationRunFailure(job, new Error("gave up"));
+      yield* recordFailure(new Error("gave up"));
 
-    expect(await loadRun()).toMatchObject({ status: "failed", error: "gave up" });
-  });
+      expect(yield* loadRun).toMatchObject({ status: "failed", error: "gave up" });
+    }).pipe(Effect.provide(Db.layer)),
+  );
+
+  it.effect("gives up on a webhook that does not answer", () =>
+    Effect.gen(function* () {
+      const { execute } = yield* triggerRun([webhookStep("silent")]);
+      const asked = once(webhooks, "request");
+      const running = yield* Effect.forkChild(Effect.flip(execute));
+      yield* Effect.promise(() => asked);
+
+      yield* TestClock.adjust("10 minutes");
+
+      expect((yield* Fiber.join(running)).message).toMatch(/did not answer/);
+    }).pipe(Effect.provide(Db.layer)),
+  );
+
+  it.effect("does not wait for the body of an error", () =>
+    Effect.gen(function* () {
+      const { execute } = yield* triggerRun([webhookStep("endless")]);
+
+      expect((yield* Effect.flip(execute)).message).toMatch(/status 500/);
+    }).pipe(Effect.provide(Db.layer)),
+  );
+
+  it.effect("saves the result of a row that it was writing when it is interrupted", () =>
+    Effect.gen(function* () {
+      const steps: AutomationStep[] = [
+        { key: "copy", type: "insert_row", entity: "copy", values: {} },
+        webhookStep("next"),
+      ];
+      const { execute, loadRun } = yield* triggerRun(steps);
+      const writing = Promise.withResolvers<undefined>();
+      subscribeToRowEvents("writing", () => {
+        writing.resolve(undefined);
+        return Effect.succeed(() => []);
+      });
+      const running = yield* Effect.forkChild(execute);
+      yield* Effect.promise(() => writing.promise);
+
+      yield* Fiber.interrupt(running);
+      expect(yield* loadRun).toMatchObject({ stepResults: { copy: { created: true } } });
+      expect(hits).toStrictEqual([]);
+
+      yield* execute;
+      expect(yield* listRows("copy")).toHaveLength(1);
+      expect(hits).toStrictEqual(["/next"]);
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => subscribeToRowEvents("writing", () => Effect.succeed(() => []))),
+      ),
+      Effect.provide(Db.layer),
+    ),
+  );
 
   const askStep: AutomationStep = {
     key: "ask",
@@ -114,31 +183,56 @@ describe("executeAutomationRun", () => {
     outputSchema: { label: { type: "string" } },
   };
 
-  it("saves the answer of an AI step when it has the requested shape", async () => {
-    const { job, loadRun } = await triggerRun([askStep]);
+  it.effect("saves the answer of an AI step when it has the requested shape", () =>
+    Effect.gen(function* () {
+      const { execute, loadRun } = yield* triggerRun([askStep]);
 
-    generate.mockResolvedValueOnce({ label: 7 });
-    await expect(executeAutomationRun(job, context(), generate, runWithDb)).rejects.toThrow(
-      /"ask"/,
-    );
+      generate.mockResolvedValueOnce({ label: 7 });
+      expect((yield* Effect.flip(execute)).message).toMatch(/"ask"/);
 
-    generate.mockResolvedValueOnce({ label: "bill" });
-    await executeAutomationRun(job, context(), generate, runWithDb);
+      generate.mockResolvedValueOnce({ label: "bill" });
+      yield* execute;
 
-    expect(await loadRun()).toMatchObject({ stepResults: { ask: { label: "bill" } } });
-    expect(generate.mock.lastCall?.[0].schema).toMatchObject({ required: ["label"] });
-  });
+      expect(yield* loadRun).toMatchObject({ stepResults: { ask: { label: "bill" } } });
+      expect(generate.mock.lastCall?.[0].schema).toMatchObject({ required: ["label"] });
+    }).pipe(Effect.provide(Db.layer)),
+  );
 
-  it.each<[string, Error]>([
-    ["no provider is configured", new AppError("No provider", AI_NOT_CONFIGURED, 503)],
-    ["the user has to sign in", new AiPermanentError("Not signed in")],
-  ])("does not retry an AI step when %s", async (_, error) => {
-    const { job } = await triggerRun([askStep]);
-    generate.mockRejectedValueOnce(error);
+  it.effect("waits until the AI has stopped when it is interrupted", () =>
+    Effect.gen(function* () {
+      const { execute } = yield* triggerRun([askStep]);
+      const asked = Promise.withResolvers<undefined>();
+      const hasStopped = vi.fn<() => void>();
+      generate.mockImplementationOnce(async ({ signal }) => {
+        asked.resolve(undefined);
+        await once(signal, "abort");
+        // As a program that needs a moment to end.
+        await runWithDb(listRows("order"));
+        hasStopped();
+        throw new Error("stopped");
+      });
+      const running = yield* Effect.forkChild(execute);
+      yield* Effect.promise(() => asked.promise);
 
-    const failure = executeAutomationRun(job, context(), generate, runWithDb);
+      yield* Fiber.interrupt(running);
 
-    await expect(failure).rejects.toBeInstanceOf(NonRetryableJobError);
-    await expect(failure).rejects.toThrow(error.message);
-  });
+      expect(hasStopped).toHaveBeenCalledOnce();
+    }).pipe(Effect.provide(Db.layer)),
+  );
+
+  it.effect("does not retry an AI step when the user has to do something first", () =>
+    Effect.gen(function* () {
+      const { execute } = yield* triggerRun([askStep]);
+      const causes = [
+        new AppError("No provider", AI_NOT_CONFIGURED, 503),
+        new AiPermanentError("Not signed in"),
+      ];
+      for (const cause of causes) {
+        generate.mockRejectedValueOnce(cause);
+        const error = yield* Effect.flip(execute);
+        expect(error).toBeInstanceOf(NonRetryableJobError);
+        expect(error.message).toContain(cause.message);
+      }
+    }).pipe(Effect.provide(Db.layer)),
+  );
 });

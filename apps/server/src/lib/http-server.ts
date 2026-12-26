@@ -3,8 +3,7 @@ import type { Server as HttpServer } from "node:http";
 import { createServer, type Server } from "node:net";
 
 import { isEveryAddress } from "#/config/index.ts";
-
-const FINISH_TIMEOUT_MS = 2_000;
+import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
 /**
  * Lets a server on every address of this machine also listen on 127.0.0.1 itself, to which links
@@ -59,7 +58,7 @@ export function createDrain(server: HttpServer) {
       if (responses.size > 0) {
         await new Promise<void>((resolve) => {
           finish = resolve;
-          setTimeout(resolve, FINISH_TIMEOUT_MS);
+          setTimeout(resolve, STOP_LIMITS.requests);
         });
       }
     },

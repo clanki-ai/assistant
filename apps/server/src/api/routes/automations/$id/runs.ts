@@ -14,7 +14,7 @@ export const automationRunsRoute = defineRoute(automationRunsApi, {
       const userId = await requireUserId(request);
       const id = requirePositiveIntParam(params.id, "automation id");
       await runEffect(requireAutomation(id, userId));
-      const runs = await listAutomationRuns(id);
+      const runs = await runEffect(listAutomationRuns(id));
       return apiSuccess(runs);
     }),
 });

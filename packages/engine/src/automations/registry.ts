@@ -1,12 +1,10 @@
 import { and, asc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
-import { getDb } from "@clanki/db";
 import { query } from "@clanki/db/service";
 import { automations } from "@clanki/db/schema";
 import { parseUnknown } from "@clanki/contracts/parse";
 
-import { attempt } from "@clanki/contracts/effect";
 import { AppError } from "@clanki/contracts/errors";
 import type {
   AutomationDefinition,
@@ -34,16 +32,17 @@ function toAutomationRecord(row: typeof automations.$inferSelect): AutomationRec
   return { ...row, definition: parseDefinition(row.definition) };
 }
 
-export async function listAutomations(userId: string): Promise<AutomationRecord[]> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(automations)
-    .where(eq(automations.userId, userId))
-    .orderBy(asc(automations.createdAt));
+export const listAutomations = Effect.fnUntraced(function* (userId: string) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(automations)
+      .where(eq(automations.userId, userId))
+      .orderBy(asc(automations.createdAt)),
+  );
 
   return rows.map((row) => toAutomationRecord(row));
-}
+});
 
 export const requireAutomation = Effect.fnUntraced(function* (id: number, userId: string) {
   const rows = yield* query((db) =>
@@ -57,41 +56,40 @@ export const requireAutomation = Effect.fnUntraced(function* (id: number, userId
   return toAutomationRecord(rows.at(0) ?? (yield* Effect.fail(new AutomationNotFound(id))));
 });
 
-export async function getAutomationByIdForExecution(id: number): Promise<AutomationRecord | null> {
-  const db = getDb();
-  const rows = await db.select().from(automations).where(eq(automations.id, id)).limit(1);
+export const getAutomationByIdForExecution = Effect.fnUntraced(function* (id: number) {
+  const rows = yield* query((db) =>
+    db.select().from(automations).where(eq(automations.id, id)).limit(1),
+  );
   const row = rows.at(0);
   return row ? toAutomationRecord(row) : null;
-}
+});
 
-export async function createAutomation(
+export const createAutomation = Effect.fnUntraced(function* (
   userId: string,
   input: CreateAutomationInput,
-): Promise<AutomationRecord> {
-  validateAutomationDefinition(input.definition);
+) {
+  yield* validateAutomationDefinition(input.definition);
 
-  const db = getDb();
   const now = new Date();
-  const rows = await db
-    .insert(automations)
-    .values({
-      userId,
-      name: input.name,
-      description: input.description ?? null,
-      enabled: input.enabled,
-      definition: JSON.stringify(input.definition),
-      createdAt: now,
-      updatedAt: now,
-    })
-    .returning();
+  const rows = yield* query((db) =>
+    db
+      .insert(automations)
+      .values({
+        userId,
+        name: input.name,
+        description: input.description ?? null,
+        enabled: input.enabled,
+        definition: JSON.stringify(input.definition),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning(),
+  );
 
-  const row = rows.at(0);
-  if (!row) {
-    throw new AppError("Automation could not be created", "internal_error", 500);
-  }
-
-  return toAutomationRecord(row);
-}
+  return toAutomationRecord(
+    rows.at(0) ?? (yield* Effect.die(new Error("The database did not return the automation"))),
+  );
+});
 
 export const updateAutomation = Effect.fnUntraced(function* (
   id: number,
@@ -102,7 +100,7 @@ export const updateAutomation = Effect.fnUntraced(function* (
 
   const { definition } = input;
   if (definition) {
-    yield* attempt(() => validateAutomationDefinition(definition));
+    yield* validateAutomationDefinition(definition);
   }
 
   const rows = yield* query((db) =>
@@ -135,16 +133,17 @@ export const deleteAutomation = Effect.fnUntraced(function* (id: number, userId:
   }
 });
 
-export async function listEnabledAutomationsForTrigger(
+export const listEnabledAutomationsForTrigger = Effect.fnUntraced(function* (
   userId: string,
   entity: string,
   triggerType: AutomationRecord["definition"]["trigger"]["type"],
-): Promise<AutomationRecord[]> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(automations)
-    .where(and(eq(automations.userId, userId), eq(automations.enabled, true)));
+) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(automations)
+      .where(and(eq(automations.userId, userId), eq(automations.enabled, true))),
+  );
 
   return rows
     .map((row) => toAutomationRecord(row))
@@ -153,4 +152,4 @@ export async function listEnabledAutomationsForTrigger(
         automation.definition.trigger.entity === entity &&
         automation.definition.trigger.type === triggerType,
     );
-}
+});

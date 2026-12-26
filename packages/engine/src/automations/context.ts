@@ -1,6 +1,8 @@
-import type { RunWithDb } from "@clanki/db/service";
+import * as Effect from "effect/Effect";
+
 import { listRows } from "@clanki/ontology/rows";
 
+import { StepFailed } from "./errors.ts";
 import { isRecord } from "./is-record.ts";
 import { getRunContextValue, resolveRowId } from "./templates.ts";
 import type { AgentContextItem, RunContext } from "@clanki/contracts/automations/types";
@@ -50,30 +52,32 @@ function formatContextSection(label: string, value: unknown): string {
   return `## ${label}\n${serialized}`;
 }
 
-async function resolveEntityRowContextValue(
+const resolveEntityRowContextValue = Effect.fnUntraced(function* (
   item: Extract<AgentContextItem, { source: "entity_row" }>,
   context: RunContext,
-  runEffect: RunWithDb,
-): Promise<unknown> {
+) {
   const rowId = resolveRowId(context, item.rowId);
   if (rowId === null) {
-    throw new Error(`Invalid row id for context entity_row "${item.entity}"`);
+    return yield* Effect.fail(
+      new StepFailed(`Invalid row id for context entity_row "${item.entity}"`),
+    );
   }
 
-  const rows = await runEffect(listRows(item.entity, { filters: { id: rowId }, limit: 1 }));
+  const rows = yield* listRows(item.entity, { filters: { id: rowId }, limit: 1 });
   const row = rows.at(0);
   if (!row) {
-    throw new Error(`Context entity_row "${item.entity}" #${rowId} not found`);
+    return yield* Effect.fail(
+      new StepFailed(`Context entity_row "${item.entity}" #${rowId} not found`),
+    );
   }
 
   return shapeContextValue(row, item);
-}
+});
 
-export async function buildAgentContextPrompt(
+export const buildAgentContextPrompt = Effect.fnUntraced(function* (
   context: RunContext,
   items: readonly AgentContextItem[],
-  runEffect: RunWithDb,
-): Promise<string> {
+) {
   const sections: string[] = [];
 
   for (const item of items) {
@@ -89,7 +93,7 @@ export async function buildAgentContextPrompt(
     }
 
     const label = item.label ?? `${item.entity}#${item.rowId}`;
-    const value = await resolveEntityRowContextValue(item, context, runEffect);
+    const value = yield* resolveEntityRowContextValue(item, context);
     sections.push(formatContextSection(label, value));
   }
 
@@ -98,4 +102,4 @@ export async function buildAgentContextPrompt(
   }
 
   return `Context:\n\n${sections.join("\n\n")}`;
-}
+});

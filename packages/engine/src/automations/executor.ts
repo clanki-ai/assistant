@@ -1,17 +1,18 @@
 import * as Effect from "effect/Effect";
 
-import { AiPermanentError, isAppError } from "@clanki/contracts/errors";
-import type { RunWithDb } from "@clanki/db/service";
+import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
+import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "@clanki/contracts/errors";
 import { insertRows, listRows, updateRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
-import { buildAgentContextPrompt } from "./context.ts";
+import { NonRetryableJobError } from "../jobs/index.ts";
 import { evaluateStepCondition } from "./conditions.ts";
+import { buildAgentContextPrompt } from "./context.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
+import { StepFailed } from "./errors.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { resolveRowId, resolveRowValues } from "./templates.ts";
-import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
 
 /** Has a model answer in the shape of a JSON Schema. The answer is not checked yet. */
 export type GenerateStructured = (options: {
@@ -24,167 +25,178 @@ export type GenerateStructured = (options: {
 type StepOptions = {
   userId: string;
   automationRunId: number;
-  signal: AbortSignal;
   generate: GenerateStructured;
-  runEffect: RunWithDb;
 };
 
-async function runStructuredAgent(
-  step: Extract<AutomationStep, { type: "run_agent" }>,
-  outputSchema: Record<string, unknown>,
-  context: RunContext,
-  { signal, generate, runEffect }: StepOptions,
-): Promise<Record<string, unknown>> {
-  const contextBlock = await buildAgentContextPrompt(context, step.context, runEffect);
+type AgentStep = Extract<AutomationStep, { type: "run_agent" }>;
 
-  const prompt = contextBlock
-    ? `${step.prompt}
-
-${contextBlock}`
-    : step.prompt;
-
-  try {
-    const answer = await generate({
-      systemPrompt: "You extract structured data from trigger events.",
-      prompt,
-      schema: toStructuredOutputJsonSchema(outputSchema),
-      signal,
-    });
-
-    return parseAgentOutput(answer, outputSchema);
-  } catch (error) {
-    if (error instanceof AiPermanentError || isAppError(error)) {
-      throw error;
-    }
-    throw new Error(`run_agent step "${step.key}" failed: ${formatUpstreamError(error)}`, {
-      cause: error,
-    });
+function toAnswerError({ key }: AgentStep, cause: unknown): NonRetryableJobError | StepFailed {
+  if (cause instanceof AiPermanentError) {
+    return new NonRetryableJobError(cause.message, { cause });
   }
+  if (isAppError(cause)) {
+    const { code, message } = cause;
+    return code === AI_NOT_CONFIGURED
+      ? new NonRetryableJobError(message, { cause })
+      : new StepFailed(message, { cause });
+  }
+  const message = `run_agent step "${key}" failed: ${formatUpstreamError(cause)}`;
+  return new StepFailed(message, { cause });
 }
 
-async function runAgent(
-  step: Extract<AutomationStep, { type: "run_agent" }>,
+/** An interruption waits until the vendor's program has ended, or a new try could run next to it. */
+const ask = (
+  step: AgentStep,
+  generate: GenerateStructured,
+  question: Omit<Parameters<GenerateStructured>[0], "signal">,
+) =>
+  Effect.callback<unknown, NonRetryableJobError | StepFailed>((resume, signal) => {
+    const asking = generate({ ...question, signal }).then(
+      (answer) => resume(Effect.succeed(answer)),
+      (error: unknown) => resume(Effect.fail(toAnswerError(step, error))),
+    );
+    return Effect.promise(() => asking);
+  });
+
+const runAgent = Effect.fnUntraced(function* (
+  step: AgentStep,
   context: RunContext,
-  options: StepOptions,
-): Promise<Record<string, unknown>> {
+  { generate }: StepOptions,
+) {
   if (step.tools !== undefined && step.tools.length > 0) {
-    throw new Error(
-      `run_agent step "${step.key}" with tools is not implemented yet; use outputSchema-only steps for now`,
+    return yield* Effect.fail(
+      new StepFailed(
+        `run_agent step "${step.key}" with tools is not implemented yet; use outputSchema-only steps for now`,
+      ),
     );
   }
 
-  if (step.outputSchema === undefined) {
-    throw new Error(`run_agent step "${step.key}" requires outputSchema and/or tools`);
+  const { outputSchema } = step;
+  if (outputSchema === undefined) {
+    return yield* Effect.fail(
+      new StepFailed(`run_agent step "${step.key}" requires outputSchema and/or tools`),
+    );
   }
 
-  return runStructuredAgent(step, step.outputSchema, context, options);
-}
+  const contextBlock = yield* buildAgentContextPrompt(context, step.context);
+  const answer = yield* Effect.interruptible(
+    ask(step, generate, {
+      systemPrompt: "You extract structured data from trigger events.",
+      prompt: contextBlock ? `${step.prompt}\n\n${contextBlock}` : step.prompt,
+      schema: toStructuredOutputJsonSchema(outputSchema),
+    }),
+  );
+  return yield* parseAgentOutput(answer, outputSchema).pipe(
+    Effect.mapError((error) => toAnswerError(step, new Error(error.message))),
+  );
+});
 
-async function runInsertRow(
+const runInsertRow = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "insert_row" }>,
   context: RunContext,
-  runEffect: RunWithDb,
-): Promise<Record<string, unknown>> {
+) {
   const values = resolveRowValues(context, step.values);
-
-  const [row] = await runEffect(insertRows(step.entity, [values]));
+  const [row] = yield* insertRows(step.entity, [values]);
 
   return { row, created: true };
-}
+});
 
-async function runUpdateRow(
+const runUpdateRow = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "update_row" }>,
   context: RunContext,
-  runEffect: RunWithDb,
-): Promise<Record<string, unknown>> {
+) {
   const values = resolveRowValues(context, step.values);
   const rowId = resolveRowId(context, step.rowId);
   if (rowId === null) {
-    throw new Error(`Invalid row id for update_row step "${step.key}"`);
+    return yield* Effect.fail(new StepFailed(`Invalid row id for update_row step "${step.key}"`));
   }
-
-  const row = await runEffect(updateRow(step.entity, rowId, values));
+  const row = yield* updateRow(step.entity, rowId, values);
 
   return { row, updated: true };
-}
+});
 
-async function runUpsertRow(
+const runUpsertRow = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "upsert_row" }>,
   context: RunContext,
-  runEffect: RunWithDb,
-): Promise<Record<string, unknown>> {
+) {
   const matchOn = resolveRowValues(context, step.matchOn);
   const values = resolveRowValues(context, { ...matchOn, ...step.values });
 
-  const existing = await runEffect(listRows(step.entity, { filters: matchOn, limit: 1 }));
+  const existing = yield* listRows(step.entity, { filters: matchOn, limit: 1 });
   const existingRow = existing.at(0);
 
   if (existingRow) {
-    const row = await runEffect(updateRow(step.entity, existingRow.id, values));
+    const row = yield* updateRow(step.entity, existingRow.id, values);
     return { row, created: false };
   }
 
-  const [row] = await runEffect(insertRows(step.entity, [values]));
+  const [row] = yield* insertRows(step.entity, [values]);
 
   return { row, created: true };
-}
+});
 
-const WEBHOOK_TIMEOUT_MS = 10 * 60 * 1000;
+const WEBHOOK_TIMEOUT = "10 minutes";
 
-async function runWebhook(
+const runWebhook = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "webhook" }>,
   context: RunContext,
-  signal: AbortSignal,
-): Promise<Record<string, unknown>> {
-  const response = await fetch(step.url, {
-    method: step.method,
-    headers: {
-      "content-type": "application/json",
-      ...step.headers,
+) {
+  const call = Effect.tryPromise({
+    try: async (signal) => {
+      const response = await fetch(step.url, {
+        method: step.method,
+        headers: { "content-type": "application/json", ...step.headers },
+        body: JSON.stringify({ trigger: context.trigger, steps: context.steps }),
+        signal,
+      });
+      // An error can come with a body that never ends.
+      return { status: response.status, text: response.ok ? await response.text() : null };
     },
-    body: JSON.stringify({
-      trigger: context.trigger,
-      steps: context.steps,
+    catch: (cause) =>
+      new StepFailed(cause instanceof Error ? cause.message : "Webhook failed", { cause }),
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: WEBHOOK_TIMEOUT,
+      orElse: () => Effect.fail(new StepFailed(`Webhook did not answer within ${WEBHOOK_TIMEOUT}`)),
     }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(WEBHOOK_TIMEOUT_MS)]),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Webhook failed with status ${response.status}`);
+  );
+  const { status, text } = yield* Effect.interruptible(call);
+  if (text === null) {
+    return yield* Effect.fail(new StepFailed(`Webhook failed with status ${status}`));
   }
 
-  const bodyText = await response.text();
+  return { status, body: parseWebhookResponseBody(text) };
+});
 
-  return { status: response.status, body: parseWebhookResponseBody(bodyText) };
-}
-
-export async function executeAutomationStep(
+/** Only waiting for others can be interrupted, not a write. */
+export const executeAutomationStep = Effect.fn("executeAutomationStep")(function* (
   step: AutomationStep,
   context: RunContext,
   options: StepOptions,
-): Promise<Record<string, unknown>> {
+) {
   if (!evaluateStepCondition(step.when, context)) {
     return { skipped: true };
   }
 
-  const { userId, automationRunId, runEffect } = options;
-  const writeRows: RunWithDb = (write) =>
-    runEffect(
-      write.pipe(Effect.provideService(RowSource, { type: "automation", userId, automationRunId })),
-    );
+  const { userId, automationRunId } = options;
+  const asAutomation = Effect.provideService(RowSource, {
+    type: "automation",
+    userId,
+    automationRunId,
+  });
 
   switch (step.type) {
     case "run_agent":
-      return runAgent(step, context, options);
+      return yield* runAgent(step, context, options);
     case "insert_row":
-      return runInsertRow(step, context, writeRows);
+      return yield* runInsertRow(step, context).pipe(asAutomation);
     case "update_row":
-      return runUpdateRow(step, context, writeRows);
+      return yield* runUpdateRow(step, context).pipe(asAutomation);
     case "upsert_row":
-      return runUpsertRow(step, context, writeRows);
+      return yield* runUpsertRow(step, context).pipe(asAutomation);
     case "webhook":
-      return runWebhook(step, context, options.signal);
+      return yield* runWebhook(step, context);
     default:
-      throw new Error(`Unsupported automation step type`);
+      return yield* Effect.fail(new StepFailed("Unsupported automation step type"));
   }
-}
+}, Effect.uninterruptible);

@@ -28,19 +28,21 @@ beforeEach(async () => {
   await runWithDb(
     createEntity({ name: "order", columns: [{ name: "title", type: "text", required: true }] }),
   );
-  const automation = await createAutomation(userId, {
-    name: "On order",
-    enabled: true,
-    definition: {
-      version: 1,
-      trigger: {
-        type: "row.created",
-        entity: "order",
-        filter: { all: [{ field: "title", op: "contains", value: "book" }] },
+  const automation = await runWithDb(
+    createAutomation(userId, {
+      name: "On order",
+      enabled: true,
+      definition: {
+        version: 1,
+        trigger: {
+          type: "row.created",
+          entity: "order",
+          filter: { all: [{ field: "title", op: "contains", value: "book" }] },
+        },
+        steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
       },
-      steps: [{ key: "notify", type: "webhook", method: "POST", url: "http://127.0.0.1:1/" }],
-    },
-  });
+    }),
+  );
   automationId = automation.id;
 });
 afterEach(() => database.dispose());
@@ -57,9 +59,9 @@ it("stores a run and its job for each matching row", async () => {
   const source: OntologyEventSource = { type: "api", userId };
   await insertOrders(source, "book", "lamp", "notebook");
 
-  const runs = await listAutomationRuns(automationId);
+  const runs = await runWithDb(listAutomationRuns(automationId));
   expect(
-    runs.map((run) => run.triggerSnapshot).toSorted((a, b) => a.rowId - b.rowId),
+    runs.map(({ triggerSnapshot }) => triggerSnapshot).toSorted((a, b) => a.rowId - b.rowId),
   ).toMatchObject([
     { rowId: 1, source, row: { id: 1, title: "book" } },
     { rowId: 3, source, row: { id: 3, title: "notebook" } },
@@ -70,7 +72,7 @@ it("stores a run and its job for each matching row", async () => {
 it("does not start automations for rows that an automation wrote", async () => {
   await insertOrders({ type: "automation", userId, automationRunId: 1 }, "book");
 
-  expect(await listAutomationRuns(automationId)).toStrictEqual([]);
+  expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
 });
 
 it.each(["automation_runs", "jobs"])(
@@ -84,7 +86,7 @@ it.each(["automation_runs", "jobs"])(
     await expect(insertOrders({ type: "api", userId }, "book")).rejects.toThrow(/interrupted/);
 
     expect(await runWithDb(listRows("order"))).toStrictEqual([]);
-    expect(await listAutomationRuns(automationId)).toStrictEqual([]);
+    expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
   },
 );
 
@@ -116,5 +118,5 @@ it("saves the row when a matching automation is deleted just before", async () =
   }
 
   expect(await runWithDb(listRows("order"))).toHaveLength(1);
-  expect(await listAutomationRuns(automationId)).toStrictEqual([]);
+  expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
 });

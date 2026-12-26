@@ -36,7 +36,7 @@ export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: 
 ```
 
 - **An expected error** is a class of its own that extends `AppError`, with a `_tag`. It has the status and the code of the response, and `Effect.catchTag()` can tell it from others. Never fail with `AppError` itself: in a union, TypeScript lets it swallow the others. Routes do not accept it. This way of modelling errors is to be looked at again (`Schema.TaggedError`) once the contracts are on Effect Schema.
-- **An expected error that its caller has to report** extends `Error`, also with a `_tag`: `captureUnexpectedError()` ignores an `AppError`. Routes do not accept it, so this is for an error that its caller always turns into something else, like `UnreadableCredentialError` in `packages/db`. An error that is also the response extends `AppError`, and is reported where it happens.
+- **An expected error that its caller has to report** extends `Error`, also with a `_tag`: `captureUnexpectedError()` ignores an `AppError`. Routes do not accept it, so this is for an error that its caller always turns into something else, like `UnreadableCredentialError` in `packages/db`, or that never becomes a response, like `StepFailed` of a background job in `packages/engine`. An error that is also the response extends `AppError`, and is reported where it happens.
 - **An unexpected error** is not in the type: it is a defect, from `Effect.promise()` or `Effect.die()`. Routes answer it with a 500 and report it. A failed query is one. Use `Effect.catchCause()` where the work must go on.
 - Write `return yield* Effect.fail()`, or `??` as above. Without `return`, TypeScript thinks that the code after it still runs.
 - **Between two `yield*`, nothing else runs.** So check and change shared state without one in between.
@@ -109,7 +109,7 @@ export class Jobs extends Context.Service<Jobs, { readonly start: Effect.Effect<
 }
 ```
 
-`startRuntime()` starts it after the cleanup, where it starts the job runner now: `await runEffect(Jobs.use(({ start }) => start))`.
+`startRuntime()` starts it after the cleanup: `await runEffect(Jobs.use(({ start }) => start))`. `JobRunner` in `packages/engine` works like this.
 
 ## Cancellation and cleanup
 
@@ -123,6 +123,18 @@ What has to be closed is acquired with `Effect.acquireRelease()`, and lives as l
 - An event of the library cannot `yield*`. Let it open a `Latch` or complete a `Deferred`, with `Latch.openUnsafe()` and `Deferred.doneUnsafe()`, and let a fiber wait for that.
 - Its errors can hold what was sent, such as a password. Make an error of your own, without the original as its `cause`.
 - A mistake in the library, or an answer that no schema expects, says nothing about the data. Report it at once, and fail with the same typed error as a connection that ended, so that the next connection tries again. As a defect it would look like a mistake of the caller, which keeps the connection.
+
+An interrupted promise is not waited for: its `signal` is aborted, and the fiber goes on at once. When something else may only start after the promise has ended, wait for it in `Effect.callback()`. The effect that its function returns runs after an interruption:
+
+```ts
+Effect.callback<Answer, StepFailed>((resume, signal) => {
+  const asking = generate({ prompt, signal }).then(
+    (answer) => resume(Effect.succeed(answer)),
+    (cause: unknown) => resume(Effect.fail(new StepFailed("No answer", { cause }))),
+  );
+  return Effect.promise(() => asking);
+});
+```
 
 ## Timeouts and retries
 
@@ -223,6 +235,8 @@ it.effect("tries again when the feed does not answer", () =>
   }),
 );
 ```
+
+The clock does not wait for the database, which answers in real time. So move it in small steps with a query in between, until the rows are as expected, as `passTimeUntil()` in `runner.test.ts` of `packages/engine` does.
 
 Import the rest, such as `vi` and `beforeEach`, from `vite-plus/test`: both use the same Vitest. Packages take `@effect/vitest` from the catalog, in the version of `effect`.
 

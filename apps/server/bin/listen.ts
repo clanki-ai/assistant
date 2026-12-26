@@ -5,6 +5,7 @@ import { serve } from "srvx";
 import { getConfig } from "../src/config/index.ts";
 import { claimLoopback, createDrain } from "../src/lib/http-server.ts";
 import type { Site } from "../src/lib/site.ts";
+import { STOP_LIMITS } from "../src/lib/stop-limits.ts";
 import type * as AppModule from "../src/server.ts";
 
 type App = Pick<
@@ -62,6 +63,10 @@ export async function listen({ loadApp, createSite }: Options): Promise<void> {
       process.exit(1);
     }
     stopping = true;
+    setTimeout(() => {
+      console.warn("Clanki stops, although not everything has ended.");
+      process.exit(0);
+    }, STOP_LIMITS.everything);
     // They ask the desktop app, which can be gone while the open requests finish.
     (await loadApp()).stopTailscaleRetries();
 

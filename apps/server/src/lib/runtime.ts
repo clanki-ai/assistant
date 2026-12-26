@@ -3,32 +3,26 @@ import { closeDatabase, initDatabase } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder as sourceMigrations } from "@clanki/db/migrations";
 import { ensurePrivateDirectory } from "@clanki/db/private-file";
-import { createJobRunner, handleJob, type JobRunner } from "@clanki/engine/jobs";
-import { generateStructured } from "#/lib/ai/index.ts";
+import { JobRunner } from "@clanki/engine/jobs";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { saveServerAddress } from "#/lib/auth/address.ts";
 import { loadPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { runTailscale, stopTailscaleRetries } from "#/lib/auth/tailscale.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
-import { automationRunJob } from "@clanki/engine/automations/job";
-import { executeAutomationRun, recordAutomationRunFailure } from "@clanki/engine/automations/run";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
-import { mailSyncJob } from "@clanki/integrations/mail/job";
-import { runMailSyncJob, stopMailboxes } from "@clanki/integrations/mail/mail-sync";
+import { stopMailboxes } from "@clanki/integrations/mail/mail-sync";
 import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
 import { startMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { runEffect, startServices, stopServices } from "#/lib/services.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
+import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
-/**
- * Kept on `globalThis` so a dev-server reload can stop the runner of the previous
- * module version and keep its claim on the data directory.
- */
+/** Kept on `globalThis` so a dev-server reload knows that this process already started. */
 const holder = globalThis as typeof globalThis & {
-  clankiJobRunner?: JobRunner | undefined;
+  clankiHasStarted?: boolean;
   clankiDataLock?: (() => void) | undefined;
 };
 let started: Promise<void> | undefined;
@@ -45,11 +39,11 @@ async function start(migrationsFolder: string): Promise<void> {
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
   await loadPhoneAddress(db);
 
-  // Before the services of the previous version stop, which its jobs use. They close its mailboxes.
-  const previousRunner = holder.clankiJobRunner;
-  await previousRunner?.stop(0);
   await startServices();
-  if (!previousRunner) {
+  if (holder.clankiHasStarted) {
+    // A reload that did not replace the services. The jobs of replaced ones have stopped with them.
+    await runEffect(JobRunner.use((runner) => runner.stop(0)));
+  } else {
     await deleteUnusedLinks(db);
     await runEffect(failInterruptedSyncRuns);
     await runEffect(endInterruptedAnswers());
@@ -61,21 +55,9 @@ async function start(migrationsFolder: string): Promise<void> {
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
   runTailscale("check").catch(captureUnexpectedError);
 
-  const runner = createJobRunner({
-    db,
-    handlers: [
-      handleJob(automationRunJob, {
-        run: (job, context) => executeAutomationRun(job, context, generateStructured, runEffect),
-        onFailed: recordAutomationRunFailure,
-      }),
-      handleJob(mailSyncJob, {
-        run: (job, { signal }) => runEffect(runMailSyncJob(job), { signal }),
-      }),
-    ],
-    onError: captureUnexpectedError,
-  });
-  holder.clankiJobRunner = runner;
-  await runner.start();
+  // Last, because the cleanup above would mark the work of a job as interrupted.
+  await runEffect(JobRunner.use((runner) => runner.start));
+  holder.clankiHasStarted = true;
 }
 
 /** Opens the database, applies migrations and starts background jobs. Later calls share the first. */
@@ -92,12 +74,16 @@ export async function stopRuntime(): Promise<void> {
   stopTailscaleRetries();
   // First, because its jobs would otherwise wait for mail until they are interrupted.
   await runEffect(stopMailboxes);
-  await Promise.all([holder.clankiJobRunner?.stop(), runEffect(stopAllChats), cancelAllSignIns()]);
-  holder.clankiJobRunner = undefined;
+  await Promise.all([
+    runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),
+    runEffect(stopAllChats),
+    cancelAllSignIns(),
+  ]);
   await stopServices();
   await flushServerSentry();
   closeDatabase();
   holder.clankiDataLock?.();
   holder.clankiDataLock = undefined;
+  holder.clankiHasStarted = false;
   started = undefined;
 }

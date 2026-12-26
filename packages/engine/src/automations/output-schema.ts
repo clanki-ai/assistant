@@ -1,5 +1,7 @@
+import * as Effect from "effect/Effect";
 import { z } from "zod";
 
+import { StepFailed } from "./errors.ts";
 import { isRecord } from "./is-record.ts";
 
 function propertySchemaFromJsonSchema(property: unknown): z.ZodType {
@@ -67,17 +69,17 @@ export function toStructuredOutputJsonSchema(
   };
 }
 
-export function parseAgentOutput(
+export const parseAgentOutput = Effect.fnUntraced(function* (
   output: unknown,
   schema: Record<string, unknown>,
-): Record<string, unknown> {
+) {
   const zodSchema = buildZodSchemaFromOutputSchema(schema);
   const parsed = zodSchema.safeParse(output);
 
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? "Agent output did not match outputSchema";
-    throw new Error(message);
+    return yield* Effect.fail(new StepFailed(message));
   }
 
   return parsed.data;
-}
+});

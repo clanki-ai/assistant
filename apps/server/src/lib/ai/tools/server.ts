@@ -130,7 +130,8 @@ export function createAgentTools(userId: string, runEffect: RunWithDb): AgentToo
       name: "list_automations",
       description: "List the names of all automations owned by the signed-in user.",
       inputSchema: noInputSchema,
-      run: async () => (await listAutomations(userId)).map(({ id, name }) => ({ id, name })),
+      run: async () =>
+        (await runEffect(listAutomations(userId))).map(({ id, name }) => ({ id, name })),
     }),
     defineTool({
       name: "get_automation",
@@ -153,7 +154,7 @@ Step types (each needs a unique lowercase key):
 Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...] }.`,
       inputSchema: toToolInput(createAutomationSchema),
       needsApproval: true,
-      run: (input) => createAutomation(userId, input),
+      run: (input) => runEffect(createAutomation(userId, input)),
     }),
     defineTool({
       name: "update_automation",
