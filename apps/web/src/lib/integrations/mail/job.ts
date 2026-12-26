@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { JobType } from "#/jobs/index.ts";
+import type { JobType } from "@clanki/engine/jobs";
 
 const mailSyncPayloadSchema = z.object({ integrationId: z.number().int().positive() });
 

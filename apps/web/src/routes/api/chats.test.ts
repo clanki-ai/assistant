@@ -7,9 +7,9 @@ import { z } from "zod";
 
 import { chatToolCalls } from "@clanki/db/schema";
 import { chooseAiProvider } from "#/lib/ai/settings.ts";
-import { subscribeAutomationsToRowEvents } from "#/lib/automations/dispatch.ts";
-import { createAutomation } from "#/lib/automations/registry.ts";
-import { listAutomationRuns } from "#/lib/automations/runs.ts";
+import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
+import { createAutomation } from "@clanki/engine/automations/registry";
+import { listAutomationRuns } from "@clanki/engine/automations/runs";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
 import { type Chat, chatSchema, chatStreamEventSchema } from "@clanki/contracts/chats/types";

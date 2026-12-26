@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { JobType } from "#/jobs/index.ts";
+import type { JobType } from "../jobs/index.ts";
 
 const automationRunJobSchema = z.object({
   automationId: z.number().int(),

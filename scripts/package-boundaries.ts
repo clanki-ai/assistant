@@ -18,8 +18,6 @@ const destinations: Array<[path: string, name: string]> = [
   // Stays in `web`, but gives Start the nonce for its scripts.
   ["router.tsx", "start"],
 
-  ["lib/automations/api.ts", "web"],
-  ["lib/automations/display.", "web"],
   ["lib/integrations/api.ts", "web"],
   ["lib/integrations/client.ts", "web"],
   ["lib/api/ai-provider.ts", "web"],
@@ -31,8 +29,6 @@ const destinations: Array<[path: string, name: string]> = [
   ["lib/sentry/report-issue.ts", "web"],
 
   ["test/session.ts", "server"],
-  ["lib/automations/", "engine"],
-  ["jobs/", "engine"],
   ["lib/integrations/", "integrations"],
 
   ["config/", "server"],
