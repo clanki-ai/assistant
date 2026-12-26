@@ -1,8 +1,4 @@
-import {
-  ontologyEventSchema,
-  type OntologyEvent,
-  type OntologyEventType,
-} from "@clanki/contracts/ontology/types";
+import type { OntologyEventType } from "@clanki/contracts/ontology/types";
 
 import type {
   AutomationRunStatus,
@@ -16,10 +12,6 @@ const TRIGGER_LABELS: Record<OntologyEventType, string> = {
   "row.updated": "Row updated",
   "row.deleted": "Row deleted",
 };
-
-export function asOntologyEvent(value: unknown): OntologyEvent {
-  return ontologyEventSchema.parse(value);
-}
 
 export function formatTriggerLabel(type: OntologyEventType): string {
   return TRIGGER_LABELS[type];

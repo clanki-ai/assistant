@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 
@@ -6,9 +7,11 @@ import {
   CollectionStatusCard,
 } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
-import { asOntologyEvent, formatRunStatusLabel } from "#/lib/automations/display.ts";
+import { automationRunsQueryOptions } from "#/lib/automations/api.ts";
+import { formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { getAutomationRunsCollection, prefetchAutomationRuns } from "#/lib/db/automation-runs.ts";
 import { automationCollection, prefetchAutomations } from "#/lib/db/automations.ts";
 import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
@@ -61,10 +64,12 @@ function AutomationRunsPage() {
         .findOne(),
     [automationId],
   );
-  const { data: runPages, isReady: runsReady } = useLiveQuery(
+  const { data: runs, isReady: runsReady } = useLiveQuery(
     (q) => q.from({ run: runsCollection }).orderBy(({ run }) => run.id, "desc"),
     [runsCollection],
   );
+  // The collection keeps the runs it had when loading them again fails, and does not say so.
+  const { error: runsError } = useQuery(automationRunsQueryOptions(automationId ?? -1));
 
   if (!automation) {
     return (
@@ -74,11 +79,6 @@ function AutomationRunsPage() {
       />
     );
   }
-
-  const runs = runPages.map((run) => ({
-    ...run,
-    triggerSnapshot: asOntologyEvent(run.triggerSnapshot),
-  }));
 
   return (
     <Page
@@ -96,13 +96,17 @@ function AutomationRunsPage() {
           <p className="m-0 text-sm text-muted-foreground">{automation.name}</p>
         </div>
 
+        <ErrorAlert title="Could not load the runs" error={runsError} />
+
         {runsReady ? (
           runs.length === 0 ? (
-            <Card>
-              <CardContent className="py-6 text-sm text-muted-foreground">
-                No runs yet. Runs appear when a matching row event triggers this automation.
-              </CardContent>
-            </Card>
+            runsError ? null : (
+              <Card>
+                <CardContent className="py-6 text-sm text-muted-foreground">
+                  No runs yet. Runs appear when a matching row event triggers this automation.
+                </CardContent>
+              </Card>
+            )
           ) : (
             <>
               <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
