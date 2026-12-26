@@ -4,7 +4,7 @@ import * as Fiber from "effect/Fiber";
 import { afterEach, vi } from "vite-plus/test";
 
 import { data, fakeServer, lateAnswer, open, services, settle } from "../testing/server.ts";
-import { loadOlderRows, reloadRowList, rowListQuery } from "./entities.ts";
+import { loadOlderRows, reloadRowList, rowListQuery, rowQuery } from "./entities.ts";
 
 const film = { entity: "film", columns: "id,title" };
 const address = (limit: number, beforeId?: number) =>
@@ -52,5 +52,17 @@ it.effect("adds the older rows also when the list was loaded again in the meanti
     late.resolve(data(rows(10, 10))());
     yield* Fiber.join(loading);
     expect(list.read().data).toStrictEqual({ rows: rows(61, 61), hasMore: false });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("finds a row by its ID, and knows that there is none for another text", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer("GET /api/entities/film/rows?id=1", data(rows(1, 1)));
+
+    const row = yield* open(rowQuery("film", "1"));
+    const none = yield* open(rowQuery("film", "abc"));
+    expect(row.read().data).toStrictEqual({ id: 1, title: "Alien" });
+    expect(none.read()).toMatchObject({ data: null, error: null });
   }).pipe(Effect.provide(services)),
 );

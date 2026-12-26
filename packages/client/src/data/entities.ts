@@ -101,9 +101,12 @@ export const reloadRowList = ({ entity, columns }: RowListName) =>
 
 /** All values of one row. Null when there is no such row. */
 export const rowQuery = defineQuery((entity: string, rowId: string) => ({
-  load: request(rowsApi, "GET", { params: { entity }, query: { id: rowId } }).pipe(
-    Effect.map((rows) => rows.at(0) ?? null),
-  ),
+  // The server refuses to look for anything but a number.
+  load: /^\d+$/.test(rowId)
+    ? request(rowsApi, "GET", { params: { entity }, query: { id: rowId } }).pipe(
+        Effect.map((rows) => rows.at(0) ?? null),
+      )
+    : Effect.succeed(null),
   saved: { name: "row", schema: Schema.NullOr(rowRecordSchema) },
 }));
 

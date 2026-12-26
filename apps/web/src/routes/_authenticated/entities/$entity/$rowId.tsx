@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { preload } from "@clanki/client/cache";
-import { entitiesQuery, linksQuery, rowsQuery } from "@clanki/client/data/entities";
+import { entitiesQuery, linksQuery, rowQuery } from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -19,7 +19,9 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")(
     await Promise.all([
       client.run(preload(entitiesQuery())),
       client.run(preload(linksQuery())),
-      client.run(preload(rowsQuery(params.entity))).catch(ignoreApiError("entity_not_found")),
+      client
+        .run(preload(rowQuery(params.entity, params.rowId)))
+        .catch(ignoreApiError("entity_not_found")),
     ]);
   },
   component: EntityRowPage,
@@ -28,16 +30,15 @@ export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")(
 function EntityRowPage() {
   const { entity: entityName, rowId } = Route.useParams();
   const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
-  const { data: rows, error: rowsError } = useQuery(rowsQuery(entityName));
+  const { data: row, error: rowError } = useQuery(rowQuery(entityName, rowId));
   const { data: links, error: linksError } = useQuery(linksQuery());
 
   const entity = entities?.find(({ name }) => name === entityName);
-  const row = rows?.find(({ id }) => id === Number(rowId));
-  // The server refuses the rows of an entity that does not exist.
-  const error = entitiesError ?? (entity ? (rowsError ?? linksError) : null);
+  // The server refuses a row of an entity that does not exist.
+  const error = entitiesError ?? (entity ? (rowError ?? linksError) : null);
 
   if (!entity || !row || !links) {
-    const isMissing = entity ? rows && !row : entities !== undefined;
+    const isMissing = entity ? row === null : entities !== undefined;
     return (
       <Page backTo={entityListBackTo}>
         {error ? (
