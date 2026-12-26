@@ -64,7 +64,7 @@ const LOCK_SCRIPT = `
   import { createClient } from "@libsql/client";
   import { setTimeout as sleep } from "node:timers/promises";
   const [url, ms] = process.argv.slice(1);
-  const transaction = await createClient({ url }).transaction("write");
+  const transaction = await createClient({ url, timeout: 5_000 }).transaction("write");
   console.log("locked");
   await sleep(Number(ms));
   await transaction.commit();
