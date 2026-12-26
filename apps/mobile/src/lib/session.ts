@@ -3,12 +3,11 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { z } from "zod";
 
-import { apiRequest } from "#/lib/api/client.ts";
+import { apiRequest, unreadable } from "#/lib/api/client.ts";
 import type { PairingLink } from "#/lib/pairing-link.ts";
-import { sessionInfoSchema } from "@clanki/contracts/api/schemas";
+import { sessionApi } from "@clanki/contracts/api/endpoints";
 import { parseJsonRecord } from "@clanki/contracts/zod/json";
 
-const PATH = "/api/session";
 const KEY = "session";
 /** Never leaves this phone, also not in a backup. */
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
@@ -36,19 +35,19 @@ export async function forgetSession(): Promise<void> {
 /** Uses up the link, and keeps the session that it opens. */
 export async function connect({ origin, token: link }: PairingLink): Promise<Session> {
   const app = Platform.OS === "ios" && Platform.isPad ? "iPad" : "iPhone";
-  const { token } = await apiRequest(
-    { origin, token: null },
-    PATH,
-    z.object({ token: z.string() }),
-    { method: "POST", body: { link, app } },
-  );
-  const session = { origin, token };
+  const opened = await apiRequest({ origin, token: null }, sessionApi, "POST", {
+    body: { link, app },
+  });
+  // The other clients get a cookie instead.
+  if (!opened) {
+    throw unreadable();
+  }
+  const session = { origin, token: opened.token };
   await SecureStore.setItemAsync(KEY, JSON.stringify(session), OPTIONS);
   return session;
 }
 
-export const checkSession = (session: Session) => apiRequest(session, PATH, sessionInfoSchema);
+export const checkSession = (session: Session) => apiRequest(session, sessionApi, "GET");
 
 /** Ends the session on the server. Also succeeds when it has ended already. */
-export const endSession = (session: Session) =>
-  apiRequest(session, PATH, z.unknown(), { method: "DELETE" });
+export const endSession = (session: Session) => apiRequest(session, sessionApi, "DELETE");

@@ -1,0 +1,221 @@
+import type { ListItem, Nodes, PhrasingContent, Table } from "mdast";
+import { createContext, type ReactNode, use } from "react";
+import { Linking, ScrollView, Text, type TextStyle, View } from "react-native";
+
+import { parseMarkdown, toPlainText, toSafeLink } from "#/lib/markdown.ts";
+import { useColors } from "#/lib/theme.ts";
+
+const CODE_FONT = "Menlo";
+const HEADING_SIZES = [24, 22, 20, 18, 17, 17];
+
+/** The color of text, which differs on the background of a message of the user. */
+const TextColor = createContext<string | null>(null);
+
+function useTextColor(): string {
+  const colors = useColors();
+  return use(TextColor) ?? colors.text;
+}
+
+function Paragraph({ children, style }: { children: ReactNode; style?: TextStyle }) {
+  const color = useTextColor();
+  return (
+    <Text selectable style={[{ color, fontSize: 17, lineHeight: 24 }, style]}>
+      {children}
+    </Text>
+  );
+}
+
+function LinkText({ address, children }: { address: string; children: ReactNode }) {
+  const link = toSafeLink(address);
+  if (link === null) {
+    return children;
+  }
+  return (
+    <Text
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(link)}
+      style={{ textDecorationLine: "underline" }}
+    >
+      {children}
+    </Text>
+  );
+}
+
+function Inline({ nodes }: { nodes: PhrasingContent[] }) {
+  // oxlint-disable-next-line react/no-array-index-key -- nodes have no ID, and are only added at the end
+  return nodes.map((node, index) => <InlineNode key={index} node={node} />);
+}
+
+function InlineNode({ node }: { node: PhrasingContent }) {
+  switch (node.type) {
+    case "text":
+    case "html":
+      return node.value;
+    case "strong":
+      return (
+        <Text style={{ fontWeight: "600" }}>
+          <Inline nodes={node.children} />
+        </Text>
+      );
+    case "emphasis":
+      return (
+        <Text style={{ fontStyle: "italic" }}>
+          <Inline nodes={node.children} />
+        </Text>
+      );
+    case "delete":
+      return (
+        <Text style={{ textDecorationLine: "line-through" }}>
+          <Inline nodes={node.children} />
+        </Text>
+      );
+    case "inlineCode":
+      return <Text style={{ fontFamily: CODE_FONT, fontSize: 15 }}>{node.value}</Text>;
+    case "break":
+      return "\n";
+    case "link":
+      return (
+        <LinkText address={node.url}>
+          <Inline nodes={node.children} />
+        </LinkText>
+      );
+    case "image":
+      // Loading it would tell its server the address, and a mail that the assistant read could have
+      // it write one with the user's data in it. So it is only a link.
+      return (
+        <LinkText address={node.url}>{node.alt ? `${node.alt} (${node.url})` : node.url}</LinkText>
+      );
+    default:
+      return toPlainText(node);
+  }
+}
+
+function Blocks({ nodes, gap = 12 }: { nodes: Nodes[]; gap?: number }) {
+  return (
+    <View style={{ gap }}>
+      {nodes.map((node, index) => (
+        // oxlint-disable-next-line react/no-array-index-key -- nodes have no ID, and are only added at the end
+        <Block key={index} node={node} />
+      ))}
+    </View>
+  );
+}
+
+function Block({ node }: { node: Nodes }) {
+  const colors = useColors();
+  switch (node.type) {
+    case "paragraph":
+      return (
+        <Paragraph>
+          <Inline nodes={node.children} />
+        </Paragraph>
+      );
+    case "heading": {
+      const fontSize = HEADING_SIZES[node.depth - 1] ?? 17;
+      return (
+        <Paragraph style={{ fontSize, lineHeight: fontSize * 1.3, fontWeight: "600" }}>
+          <Inline nodes={node.children} />
+        </Paragraph>
+      );
+    }
+    case "list":
+      return (
+        <View style={{ gap: 6 }}>
+          {node.children.map((item, index) => (
+            <Item
+              // oxlint-disable-next-line react/no-array-index-key -- nodes have no ID, and are only added at the end
+              key={index}
+              item={item}
+              marker={node.ordered ? `${(node.start ?? 1) + index}.` : "•"}
+            />
+          ))}
+        </View>
+      );
+    case "blockquote":
+      return (
+        <View style={{ paddingLeft: 12, borderLeftWidth: 3, borderLeftColor: colors.border }}>
+          <Blocks nodes={node.children} />
+        </View>
+      );
+    case "code":
+      return (
+        <ScrollView
+          horizontal
+          style={{ borderRadius: 12, borderCurve: "continuous", backgroundColor: colors.card }}
+          contentContainerStyle={{ padding: 12 }}
+        >
+          <Text
+            selectable
+            style={{ color: colors.text, fontFamily: CODE_FONT, fontSize: 14, lineHeight: 20 }}
+          >
+            {node.value}
+          </Text>
+        </ScrollView>
+      );
+    case "table":
+      return <TableBlock table={node} />;
+    case "thematicBreak":
+      return <View style={{ height: 1, backgroundColor: colors.border }} />;
+    default:
+      return <Paragraph>{toPlainText(node)}</Paragraph>;
+  }
+}
+
+function Item({ item, marker }: { item: ListItem; marker: string }) {
+  const isTask = typeof item.checked === "boolean";
+  return (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      <Paragraph style={{ minWidth: 16, fontVariant: ["tabular-nums"] }}>
+        {isTask ? (item.checked ? "☑" : "☐") : marker}
+      </Paragraph>
+      <View style={{ flex: 1 }}>
+        <Blocks nodes={item.children} gap={6} />
+      </View>
+    </View>
+  );
+}
+
+const COLUMN_WIDTH = 160;
+
+function TableBlock({ table }: { table: Table }) {
+  const colors = useColors();
+  return (
+    <ScrollView horizontal>
+      <View>
+        {table.children.map((row, rowIndex) => (
+          <View
+            // oxlint-disable-next-line react/no-array-index-key -- nodes have no ID, and are only added at the end
+            key={rowIndex}
+            style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.border }}
+          >
+            {row.children.map((cell, index) => (
+              <View
+                // oxlint-disable-next-line react/no-array-index-key -- see above
+                key={index}
+                style={{ width: COLUMN_WIDTH, paddingVertical: 8, paddingRight: 12 }}
+              >
+                <Paragraph
+                  style={{
+                    fontSize: 15,
+                    lineHeight: 20,
+                    fontWeight: rowIndex === 0 ? "600" : "400",
+                  }}
+                >
+                  <Inline nodes={cell.children} />
+                </Paragraph>
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+export function Markdown({ text, color }: { text: string; color?: string }) {
+  return (
+    <TextColor value={color ?? null}>
+      <Blocks nodes={parseMarkdown(text).children} />
+    </TextColor>
+  );
+}
