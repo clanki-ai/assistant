@@ -1,11 +1,7 @@
 import { createCollection } from "@tanstack/db";
 import { queryCollectionOptions } from "@tanstack/query-db-collection";
 
-import {
-  automationRunRecordSchema,
-  automationRunsQueryOptions,
-  automationRunsStaleTimeMs,
-} from "#/lib/automations/api.ts";
+import { automationRunRecordSchema, automationRunsQueryOptions } from "#/lib/automations/api.ts";
 import { ignoreApiError } from "#/lib/api/client.ts";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
 
@@ -20,7 +16,6 @@ function createAutomationRunsCollection(automationId: number) {
       id: `automation-runs:${automationId}`,
       ...automationRunsQueryOptions(automationId),
       queryClient: getQueryClient(),
-      staleTime: automationRunsStaleTimeMs,
       schema: automationRunRecordSchema,
       getKey: (item) => item.id,
     }),

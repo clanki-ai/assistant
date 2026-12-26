@@ -23,9 +23,9 @@ export const linkRecordSchema = z.object({
 
 export const rowRecordSchema = z.object({ id: z.number() }).catchall(rowValueSchema);
 
-export const entitiesStaleTimeMs = 30_000;
-export const linksStaleTimeMs = 30_000;
-export const rowsStaleTimeMs = 30_000;
+const entitiesStaleTimeMs = 30_000;
+const linksStaleTimeMs = 30_000;
+const rowsStaleTimeMs = 30_000;
 
 /** Matches the row cap used by the entity detail list and shared by the row collection. */
 const rowsListLimit = 100;

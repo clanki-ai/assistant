@@ -5,15 +5,14 @@ import { apiRequest } from "#/lib/api/client.ts";
 import {
   automationRecordSchema,
   automationRunStatusSchema,
-  updateAutomationSchema,
   type UpdateAutomationInput,
 } from "@clanki/contracts/automations/types";
 
 export const automationsQueryKey = ["automations"] as const;
 
-export const automationsStaleTimeMs = 30_000;
+const automationsStaleTimeMs = 30_000;
 
-export const automationRunsStaleTimeMs = 15_000;
+const automationRunsStaleTimeMs = 15_000;
 
 export const automationRunRecordSchema = z.object({
   id: z.number(),
@@ -58,10 +57,9 @@ function fetchAutomations() {
 }
 
 export function patchAutomation(id: number, input: UpdateAutomationInput) {
-  const parsed = updateAutomationSchema.parse(input);
   return apiRequest(`/api/automations/${id}`, automationRecordSchema, {
     method: "PATCH",
-    body: JSON.stringify(parsed),
+    body: JSON.stringify(input),
   });
 }
 

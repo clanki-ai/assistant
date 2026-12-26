@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/ai-provider/$provider/sign-in-code")(
     handlers: {
       POST: async ({ request, params }) =>
         runAuthenticatedApiHandler(request, async () => {
-          const { code } = await parseApiBody(request, signInCodeSchema, "Enter the code");
+          const { code } = await parseApiBody(request, signInCodeSchema);
           submitSignInCode(requireProviderName(params.provider), code);
           return apiSuccess({ received: true });
         }),
