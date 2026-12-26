@@ -17,7 +17,7 @@ type PendingImage = { id: string; image: UserMessageInput["images"][number] };
 
 type ChatComposerProps = {
   /** The provider that a saved chat stays with. Null until it is known. */
-  providerName?: string | null;
+  providerName?: string | null | undefined;
   isRunning: boolean;
   isSending: boolean;
   isStopping: boolean;

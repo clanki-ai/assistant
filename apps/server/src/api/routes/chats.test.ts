@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import * as Schema from "effect/Schema";
 import { z } from "zod";
 
 import { sessions } from "@clanki/db/auth-schema";
@@ -29,6 +30,9 @@ import { chatImageRoute as imageRoute } from "./chats/$chatId/images/$imageId.ts
 import { chatMessagesRoute as messagesRoute } from "./chats/$chatId/messages.ts";
 import { chatStopRoute as stopRoute } from "./chats/$chatId/stop.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
+
+const parseChat = Schema.decodeUnknownSync(chatSchema);
+const parseStreamEvent = Schema.decodeUnknownSync(chatStreamEventSchema);
 
 /** What the model does in the next turns. */
 const runTurn = vi.fn<(turn: Turn) => Promise<void>>();
@@ -94,14 +98,14 @@ const readError = async (response: Response) => ({
 
 async function startChat(text = "Hi", images: Array<{ mimeType: string; data: string }> = []) {
   const response = await callApi(chatsRoute, "POST", { body: { text, images } });
-  return chatSchema.parse(await readData(response));
+  return parseChat(await readData(response));
 }
 const send = (chatId: string, text = "Go on") =>
   callApi(messagesRoute, "POST", { params: { chatId }, body: { text } });
 const decide = (chatId: string, callId: string, approved: boolean) =>
   callApi(toolCallRoute, "POST", { params: { chatId, callId }, body: { approved } });
 const loadChat = async (chatId: string) =>
-  chatSchema.parse(await readData(await callApi(chatRoute, "GET", { params: { chatId } })));
+  parseChat(await readData(await callApi(chatRoute, "GET", { params: { chatId } })));
 
 const follow = async (chatId: string) =>
   readEvents(await callApi(eventsRoute, "GET", { params: { chatId } }));
@@ -110,9 +114,7 @@ async function readEvents(response: Response) {
   return (await response.text())
     .split("\n\n")
     .flatMap((line) =>
-      line.startsWith("data: ")
-        ? [chatStreamEventSchema.parse(JSON.parse(line.slice("data: ".length)))]
-        : [],
+      line.startsWith("data: ") ? [parseStreamEvent(JSON.parse(line.slice("data: ".length)))] : [],
     );
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
 import { parseListRowsQueryParams } from "./row-query.ts";
@@ -136,26 +137,29 @@ describe("shouldCheckForeignKey", () => {
   });
 });
 
+const parse = (schema: Schema.Decoder<unknown>, value: unknown) =>
+  Schema.decodeUnknownSync(schema)(value);
+
 describe("row schemas", () => {
   it("rejects empty bulk inserts and payloads over the row limit", () => {
-    expect(() => insertRowsBodySchema.parse({ rows: [] })).toThrow(/Too small/);
+    expect(() => parse(insertRowsBodySchema, { rows: [] })).toThrow(/length of at least 1/);
     expect(() =>
-      insertRowsSchema.parse({
+      parse(insertRowsSchema, {
         entity: "people",
         rows: Array.from({ length: MAX_INSERT_ROWS + 1 }, () => ({ email: "a@b.com" })),
       }),
-    ).toThrow(/Too big/);
+    ).toThrow(/length of at most 100/);
   });
 
   it("rejects empty updates", () => {
-    expect(() => updateRowBodySchema.parse({ values: {} })).toThrow(/At least one value/);
+    expect(() => parse(updateRowBodySchema, { values: {} })).toThrow(/At least one value/);
   });
 
   it.each([
     ["update", updateRowSchema, { values: { email: "new@example.com" } }],
     ["delete", deleteRowSchema, {}],
   ])("rejects invalid row ids for %s", (_, schema, rest) => {
-    expect(() => schema.parse({ entity: "people", rowId: 0, ...rest })).toThrow(/Too small/);
+    expect(() => parse(schema, { entity: "people", rowId: 0, ...rest })).toThrow(/greater than 0/);
   });
 
   it.each([
@@ -164,7 +168,7 @@ describe("row schemas", () => {
     ["delete", deleteRowSchema, { rowId: 1 }],
   ])("rejects integration-managed entity names for %s", (_, schema, rest) => {
     for (const entity of ["email", "person"]) {
-      expect(() => schema.parse({ entity, ...rest })).toThrow(/integration-managed entities/);
+      expect(() => parse(schema, { entity, ...rest })).toThrow(/integration-managed entities/);
     }
   });
 });

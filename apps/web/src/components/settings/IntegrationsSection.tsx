@@ -64,8 +64,7 @@ export function IntegrationsSection() {
 
   const integration = integrations.at(0);
   const isConnected = integration !== undefined && integration.status !== "disconnected";
-  const badge =
-    isConnected && integration.status !== "disconnected" ? STATUS_BADGES[integration.status] : null;
+  const badge = isConnected ? STATUS_BADGES[integration.status] : null;
 
   return (
     <Card className="shrink-0" role="group" aria-label="Gmail">

@@ -32,7 +32,7 @@ function columnSql(column: EntityColumn): string {
   ].join(" ");
 }
 
-export function buildCreateTableSql(entityName: string, columns: EntityColumn[]): string {
+export function buildCreateTableSql(entityName: string, columns: readonly EntityColumn[]): string {
   const columnDefs = [
     `${quoteIdentifier("id")} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL`,
     ...columns.map((column) => columnSql(column)),

@@ -109,7 +109,7 @@ async function openSession(options: AccessOptions): Promise<void> {
     throw new Error(`Its server refused this app (${response.status}).`);
   }
 
-  const [, name, value, maxAge] = cookie;
+  const [, name = "", value = "", maxAge] = cookie;
   await session.cookies.set({
     url: origin,
     name,

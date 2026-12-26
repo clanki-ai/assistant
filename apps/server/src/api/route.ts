@@ -6,10 +6,11 @@ import {
   type PathParams,
 } from "@clanki/contracts/api/contract";
 import {
+  ApiResponse,
   parseApiBody,
   parseApiQuery,
+  writeAnswer,
   type ApiErrorResponse,
-  type ApiResponse,
 } from "#/lib/api/response.ts";
 
 /** `ApiResponse` holds its data, which is compared with the schema. Of `notJson` nothing is known. */
@@ -69,13 +70,14 @@ export function defineRoute<Path extends string, Types extends Record<keyof Type
       if (!hasMethod(endpoints, method) || !hasParamsOf(path, params)) {
         throw new Error(`${method} ${path} cannot answer this request.`);
       }
-      const { body, query } = endpoints[method];
-      return handlers[method]({
+      const { data, body, query } = endpoints[method];
+      const answer = await handlers[method]({
         request,
         params,
         readBody: (maxBytes) => parseApiBody(request, body, maxBytes),
         readQuery: () => parseApiQuery(query, new URL(request.url).searchParams),
       });
+      return answer instanceof ApiResponse ? writeAnswer(answer, data) : answer;
     },
   };
 }

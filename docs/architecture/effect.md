@@ -202,6 +202,24 @@ Import the rest, such as `vi` and `beforeEach`, from `vite-plus/test`: both use 
 
 Test routes as before, with `callApi()` and the normal `it`, and end with `await stopServices()` before the database closes.
 
+## Schemas
+
+The schemas in `packages/contracts` check what comes from outside, and describe the tools of the assistant to the model. Some forms of `effect/Schema` accept too much, or do not tell the model what they refuse. The helpers in `src/schema.ts` of that package replace them, and the lint rule `clanki/no-raw-schema` asks for them there:
+
+| Instead of                                                        | Use                                                      | Why                                            |
+| ----------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------- |
+| `Schema.Number`, `Schema.NumberFromString`                        | `Schema.Finite`, `Schema.Int`, `Schema.FiniteFromString` | Accepts `NaN` and infinity                     |
+| `Schema.Record`, `Schema.StructWithRest`                          | `recordOf()`, `recordWith()`                             | Keeps `__proto__`                              |
+| `Schema.optional()`                                               | `Schema.optionalKey()`                                   | Tells the model that the field may be `null`   |
+| `Schema.withDecodingDefault()`, `Schema.withDecodingDefaultKey()` | `withDefault()`                                          | Does not tell the model the default            |
+| `Schema.Trim`                                                     | `trimmed()`                                              | Does not tell the model the limits that follow |
+
+- **`Schema.Struct` leaves out fields that it does not know.** Use `strictStruct()` to refuse them. It has no `fields`, because a struct made of those would not be strict.
+- **Use `unionBy()` for objects that differ by one field**, for an error that names the known values.
+- **A field is left out, never `undefined`.** The compiler option `exactOptionalPropertyTypes` checks this, because JSON has no `undefined`.
+- **The server encodes its answers with the schema of the endpoint.** So a route answers with a `Date` where the schema is `Schema.DateFromString`, and the client gets a `Date` too. Fields that are not in the schema are not sent.
+- **A tool takes its schema through `toToolInput()`.** A test in `lib/ai/tools/server.test.ts` of `apps/server` compares what each tool tells the model with what its check accepts. Add a sample input there for a new tool.
+
 ## Checks
 
 `pnpm check` catches the mistakes that compile but do not work as they look. Fix the code instead of turning a rule off; when a rule is wrong about good code, change it for everyone.

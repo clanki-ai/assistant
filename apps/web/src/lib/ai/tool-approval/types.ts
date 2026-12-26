@@ -1,5 +1,3 @@
-import type { z } from "zod";
-
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 import type {
@@ -11,13 +9,13 @@ import type {
 export type CreateEntityApprovalDetails = {
   kind: "create_entity";
   name: string;
-  columns: EntityColumn[];
+  columns: readonly EntityColumn[];
 };
 
 export type ModifyEntityApprovalDetails = {
   kind: "modify_entity";
   name: string;
-  addColumns: EntityColumn[];
+  addColumns: readonly EntityColumn[];
 };
 
 export type CreateLinkApprovalDetails = {
@@ -36,19 +34,19 @@ export type CreateAutomationApprovalDetails = {
   triggerType: string;
   triggerEntity: string;
   stepCount: number;
-  input: z.output<typeof createAutomationSchema>;
+  input: typeof createAutomationSchema.Type;
 };
 
 export type UpdateAutomationApprovalDetails = {
   kind: "update_automation";
   id: number;
-  input: z.output<typeof updateAutomationToolSchema>;
+  input: typeof updateAutomationToolSchema.Type;
 };
 
 export type DeleteAutomationApprovalDetails = {
   kind: "delete_automation";
   id: number;
-  input: z.output<typeof automationIdSchema>;
+  input: typeof automationIdSchema.Type;
 };
 
 type FallbackApprovalDetails = {

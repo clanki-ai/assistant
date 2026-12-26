@@ -9,7 +9,7 @@ type MarkdownContentProps = {
 
 const InsideLink = createContext(false);
 
-function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
+function MarkdownLink({ href, children }: { href?: string | undefined; children?: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
       <InsideLink value>{children}</InsideLink>
@@ -24,7 +24,7 @@ const LOCAL_IMAGE = /^(?:data:image\/|blob:|\/api\/chats\/[\w-]+\/images\/[\w-]+
  * Loading an image tells its server the address, without a click. A mail that the assistant read
  * could have it write an address with the user's data in it, so other images are only a link.
  */
-function MarkdownImage({ src, alt }: { src?: unknown; alt?: string }) {
+function MarkdownImage({ src, alt }: { src?: unknown; alt?: string | undefined }) {
   const isInsideLink = useContext(InsideLink);
   if (typeof src !== "string") {
     return alt;

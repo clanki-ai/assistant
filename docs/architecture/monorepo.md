@@ -25,7 +25,7 @@ apps/
   mobile/         native iPhone app, built with Expo
 packages/
   home/           where Clanki stores things: `~/.clanki` or `CLANKI_HOME`
-  contracts/      Zod schemas and types shared by client and server
+  contracts/      Effect schemas and types shared by client and server
   db/             Drizzle schema, migrations, opening and locking the database
   ontology/       the data model: entities, links, rows, validation, core types
   engine/         workflows: triggers, automations, steps, runs, and the job runner

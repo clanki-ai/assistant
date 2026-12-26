@@ -1,6 +1,7 @@
 import type { ToolCallKey, ToolCallRecord, ToolCallState, ToolCallStore } from "@clanki/providers";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { z } from "zod";
 
 import { getDb, type Database } from "@clanki/db";
@@ -57,6 +58,9 @@ export const chatToolCallStore: ToolCallStore = {
 };
 
 type ChatRow = typeof chats.$inferSelect;
+
+const parseStoredPart = Schema.decodeUnknownSync(storedPartSchema);
+const parseStoredParts = Schema.decodeUnknownSync(Schema.Array(storedPartSchema));
 
 class ChatNotFound extends AppError {
   readonly _tag = "ChatNotFound";
@@ -115,18 +119,15 @@ export const loadChat = Effect.fnUntraced(function* ({
     title,
     provider,
     messages: messageRows.map((row): ChatMessage => {
-      const parts = z
-        .array(storedPartSchema)
-        .parse(parseJson(row.parts))
-        .flatMap((part): ChatPart[] => {
-          if (part.type !== "tool-call") {
-            return [part];
-          }
-          const call = calls.get(part.id);
-          return call
-            ? [{ ...part, name: call.name, input: parseJson(call.input), state: call.state }]
-            : [];
-        });
+      const parts = parseStoredParts(parseJson(row.parts)).flatMap((part): ChatPart[] => {
+        if (part.type !== "tool-call") {
+          return [part];
+        }
+        const call = calls.get(part.id);
+        return call
+          ? [{ ...part, name: call.name, input: parseJson(call.input), state: call.state }]
+          : [];
+      });
       return {
         id: row.id,
         role: row.role,
@@ -141,7 +142,7 @@ export const loadChat = Effect.fnUntraced(function* ({
 
 function toStoredParts(parts: readonly ChatPart[]): string {
   // Leaves out what the other tables hold.
-  return JSON.stringify(parts.map((part): StoredPart => storedPartSchema.parse(part)));
+  return JSON.stringify(parts.map((part): StoredPart => parseStoredPart(part)));
 }
 
 /** Saves the message of the user together with the start of the answer, whose id it returns. */

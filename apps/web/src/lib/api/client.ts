@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type * as Schema from "effect/Schema";
 
 import {
   buildRequest,
@@ -8,6 +8,7 @@ import {
   type Method,
 } from "@clanki/contracts/api/contract";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
+import { parseOrNull } from "@clanki/contracts/parse";
 
 /** A request that failed. The message is for the user. */
 export class ApiError extends Error {
@@ -45,20 +46,20 @@ async function send(...[path, init]: Parameters<typeof fetch>): Promise<Response
   }
 }
 
-async function readData<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
+async function readData<T>(response: Response, schema: Schema.Codec<T, unknown>): Promise<T> {
   const body: unknown =
     response.status === 204 ? { data: undefined } : await response.json().catch(() => null);
-  const failure = apiFailureSchema.safeParse(body);
-  if (failure.success) {
-    throw new ApiError(failure.data.error.code, failure.data.error.message);
+  const failure = parseOrNull(apiFailureSchema, body);
+  if (failure) {
+    throw new ApiError(failure.error.code, failure.error.message);
   }
 
-  const success = apiSuccessSchema(schema).safeParse(body);
-  if (!response.ok || !success.success) {
+  const success = parseOrNull(apiSuccessSchema(schema), body);
+  if (!response.ok || !success) {
     throw new ApiError("unreadable", "The server gave an answer that Clanki cannot read.");
   }
 
-  return success.data.data;
+  return success.data;
 }
 
 /** Calls an endpoint through its contract, and checks the answer against it. */

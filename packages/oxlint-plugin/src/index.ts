@@ -8,6 +8,7 @@ import { noGetDbInEffect } from "./rules/no-get-db-in-effect.ts";
 import { noHooklessUseFunction } from "./rules/no-hookless-use-function.ts";
 import { noManualMemo } from "./rules/no-manual-memo.ts";
 import { noRawErrorAlert } from "./rules/no-raw-error-alert.ts";
+import { noRawSchema } from "./rules/no-raw-schema.ts";
 import { noRealTimeWaitInTests } from "./rules/no-real-time-wait-in-tests.ts";
 import { noTestInLoop } from "./rules/no-test-in-loop.ts";
 import { noTestTimeoutOrUnreasonedSkip } from "./rules/no-test-timeout-or-unreasoned-skip.ts";
@@ -31,6 +32,7 @@ export default definePlugin({
     "no-hookless-use-function": noHooklessUseFunction,
     "no-manual-memo": noManualMemo,
     "no-raw-error-alert": noRawErrorAlert,
+    "no-raw-schema": noRawSchema,
     "no-real-time-wait-in-tests": noRealTimeWaitInTests,
     "no-test-in-loop": noTestInLoop,
     "no-test-timeout-or-unreasoned-skip": noTestTimeoutOrUnreasonedSkip,

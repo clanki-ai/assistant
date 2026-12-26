@@ -5,6 +5,7 @@ import {
   type TailscaleState,
 } from "@clanki/contracts/api/tailscale";
 import { AppError } from "@clanki/contracts/errors";
+import { parseOrNull } from "@clanki/contracts/parse";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { setTailscaleAddress } from "./phone-address.ts";
@@ -20,9 +21,9 @@ let lastId = 0;
 const waiting = new Map<number, (state: TailscaleState) => void>();
 
 function receive(message: unknown): void {
-  const reply = tailscaleReplySchema.safeParse(message);
-  if (reply.success) {
-    waiting.get(reply.data.id)?.(reply.data.state);
+  const reply = parseOrNull(tailscaleReplySchema, message);
+  if (reply) {
+    waiting.get(reply.id)?.(reply.state);
   }
 }
 

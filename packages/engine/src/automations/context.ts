@@ -9,7 +9,7 @@ const DEFAULT_MAX_FIELD_LENGTH = 8_000;
 
 function selectRecordFields(
   record: Record<string, unknown>,
-  options: { fields?: string[]; exclude?: string[] },
+  options: { fields?: readonly string[]; exclude?: readonly string[] },
 ): Record<string, unknown> {
   const excluded = new Set([...DEFAULT_EXCLUDED_FIELDS, ...(options.exclude ?? [])]);
   const keys = options.fields ?? Object.keys(record);
@@ -34,7 +34,7 @@ function selectRecordFields(
 
 function shapeContextValue(
   value: unknown,
-  options: { fields?: string[]; exclude?: string[] },
+  options: { fields?: readonly string[]; exclude?: readonly string[] },
 ): unknown {
   if (isRecord(value)) {
     return selectRecordFields(value, options);
@@ -69,7 +69,7 @@ async function resolveEntityRowContextValue(
 
 export async function buildAgentContextPrompt(
   context: RunContext,
-  items: AgentContextItem[],
+  items: readonly AgentContextItem[],
 ): Promise<string> {
   const sections: string[] = [];
 

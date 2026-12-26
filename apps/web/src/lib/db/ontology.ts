@@ -4,6 +4,7 @@ import { queryCollectionOptions } from "@tanstack/query-db-collection";
 import { entitiesQueryOptions, linksQueryOptions, rowsQueryOptions } from "#/lib/entities/api.ts";
 import { ignoreApiError } from "#/lib/api/client.ts";
 import { getQueryClient, prefetchQuery } from "#/lib/query-client.ts";
+import { toRowSchema } from "./row-schema.ts";
 import {
   entityRecordSchema,
   linkRecordSchema,
@@ -15,7 +16,7 @@ export const entitiesCollection = createCollection(
     id: "entities",
     ...entitiesQueryOptions(),
     queryClient: getQueryClient(),
-    schema: entityRecordSchema,
+    schema: toRowSchema(entityRecordSchema),
     getKey: (item) => item.id,
   }),
 );
@@ -25,7 +26,7 @@ export const linksCollection = createCollection(
     id: "links",
     ...linksQueryOptions(),
     queryClient: getQueryClient(),
-    schema: linkRecordSchema,
+    schema: toRowSchema(linkRecordSchema),
     getKey: (item) => item.id,
   }),
 );
@@ -38,7 +39,7 @@ function createRowsCollection(entity: string) {
       id: `rows:${entity}`,
       ...rowsQueryOptions(entity),
       queryClient: getQueryClient(),
-      schema: rowRecordSchema,
+      schema: toRowSchema(rowRecordSchema),
       getKey: (item) => item.id,
     }),
   );

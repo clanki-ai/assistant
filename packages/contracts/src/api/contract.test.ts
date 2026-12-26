@@ -1,15 +1,15 @@
 import { expect, it } from "vite-plus/test";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { buildPath, buildRequest, defineApi, endpoint } from "./contract.ts";
 
-const query = z.object({
-  sort: z.string().optional(),
-  limit: z.coerce.number<number>().optional(),
+const query = Schema.Struct({
+  sort: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(Schema.FiniteFromString),
 });
 const actorsApi = defineApi("/api/films/$film/actors", {
-  GET: endpoint({ query, data: z.unknown() }),
-  POST: endpoint({ body: z.object({ name: z.string() }), data: z.unknown() }),
+  GET: endpoint({ query, data: Schema.Unknown }),
+  POST: endpoint({ body: Schema.Struct({ name: Schema.String }), data: Schema.Unknown }),
 });
 
 it("keeps a parameter within its own part of the address", () => {
@@ -21,7 +21,7 @@ it("refuses an empty parameter, which would lead to another address", () => {
 });
 
 it("puts a query in the address, without what is left out", () => {
-  const input = { params: { film: "1" }, query: { sort: undefined, limit: 5 } };
+  const input = { params: { film: "1" }, query: { sort: undefined, limit: "5" } };
   expect(buildRequest(actorsApi, "GET", input)).toStrictEqual({
     path: "/api/films/1/actors?limit=5",
     init: { method: "GET" },

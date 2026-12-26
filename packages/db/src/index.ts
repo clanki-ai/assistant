@@ -6,7 +6,7 @@ export type { Database } from "./client.ts";
  * The connection lives on `globalThis` because the dev server re-evaluates
  * modules on every change, while the database should stay open.
  */
-const holder = globalThis as typeof globalThis & { clankiDatabase?: Promise<Database> };
+const holder = globalThis as typeof globalThis & { clankiDatabase?: Promise<Database> | undefined };
 let current: Database | undefined;
 
 /** Opens the database once per process. Must finish before `getDb()` is used. */

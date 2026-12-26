@@ -1,6 +1,6 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
-import { jsonRecordSchema } from "../zod/json.ts";
+import { jsonRecordSchema } from "../parse.ts";
 import {
   identifierSchema,
   ontologyEventSchema,
@@ -8,8 +8,17 @@ import {
   rowValueSchema,
   type OntologyEvent,
 } from "../ontology/types.ts";
+import {
+  nonEmptyStringSchema,
+  positiveIntSchema,
+  recordOf,
+  trimmed,
+  unionBy,
+  urlSchema,
+  withDefault,
+} from "../schema.ts";
 
-const filterOpSchema = z.enum([
+const filterOpSchema = Schema.Literals([
   "eq",
   "neq",
   "contains",
@@ -23,101 +32,111 @@ const filterOpSchema = z.enum([
   "is_not_null",
 ]);
 
-const filterClauseSchema = z.object({
-  field: z.string().min(1),
+const filterClauseSchema = Schema.Struct({
+  field: nonEmptyStringSchema,
   op: filterOpSchema,
-  value: rowValueSchema.optional(),
+  value: Schema.optionalKey(rowValueSchema),
 });
 
-const filterSchema = z.object({
-  all: z.array(filterClauseSchema).optional(),
+const filterSchema = Schema.Struct({
+  all: Schema.optionalKey(Schema.Array(filterClauseSchema)),
 });
 
-const stepConditionSchema = z.object({
-  path: z.string().min(1),
-  op: z.enum(["eq", "neq", "truthy", "falsy"]).default("eq"),
-  value: rowValueSchema.optional(),
+const stepConditionSchema = Schema.Struct({
+  path: nonEmptyStringSchema,
+  op: withDefault(Schema.Literals(["eq", "neq", "truthy", "falsy"]), "eq"),
+  value: Schema.optionalKey(rowValueSchema),
 });
 
-const automationStepBaseSchema = z.object({
-  key: z
-    .string()
-    .regex(/^[a-z][a-z0-9_-]*$/, "Step key must be lowercase alphanumeric with _ or -"),
-  when: stepConditionSchema.optional(),
-});
+const stepFields = {
+  key: Schema.String.check(
+    Schema.isPattern(/^[a-z][a-z0-9_-]*$/u, {
+      message: "Step key must be lowercase alphanumeric with _ or -",
+    }),
+  ),
+  when: Schema.optionalKey(stepConditionSchema),
+};
 
-const rowIdReferenceSchema = z.union([z.number().int().positive(), z.string().min(1)]);
+const rowIdReferenceSchema = Schema.Union([positiveIntSchema, nonEmptyStringSchema]);
 
-const templatedValuesSchema = z.record(z.string(), z.union([z.string(), rowValueSchema]));
+const templatedValuesSchema = recordOf(rowValueSchema);
 
-const agentContextFieldSelectionSchema = z.object({
-  fields: z.array(z.string().min(1)).optional(),
-  exclude: z.array(z.string().min(1)).optional(),
-  label: z.string().min(1).optional(),
-});
+const fieldSelectionFields = {
+  fields: Schema.optionalKey(Schema.Array(nonEmptyStringSchema)),
+  exclude: Schema.optionalKey(Schema.Array(nonEmptyStringSchema)),
+  label: Schema.optionalKey(nonEmptyStringSchema),
+};
 
-const agentContextItemSchema = z.discriminatedUnion("source", [
-  agentContextFieldSelectionSchema.extend({
-    source: z.literal("path"),
-    path: z
-      .string()
-      .min(1)
-      .regex(
-        /^(trigger(\.[a-zA-Z0-9_]+)*|steps\.[a-z][a-z0-9_-]*(\.[a-zA-Z0-9_]+)*)$/,
-        "Path must start with trigger. or steps.<stepKey>",
-      ),
+const agentContextItemSchema = unionBy("source", [
+  Schema.Struct({
+    ...fieldSelectionFields,
+    source: Schema.Literal("path"),
+    path: nonEmptyStringSchema.check(
+      Schema.isPattern(/^(trigger(\.[a-zA-Z0-9_]+)*|steps\.[a-z][a-z0-9_-]*(\.[a-zA-Z0-9_]+)*)$/u, {
+        message: "Path must start with trigger. or steps.<stepKey>",
+      }),
+    ),
   }),
-  agentContextFieldSelectionSchema.extend({
-    source: z.literal("entity_row"),
+  Schema.Struct({
+    ...fieldSelectionFields,
+    source: Schema.Literal("entity_row"),
     entity: identifierSchema,
     rowId: rowIdReferenceSchema,
   }),
 ]);
 
-const runAgentStepSchema = automationStepBaseSchema
-  .extend({
-    type: z.literal("run_agent"),
-    prompt: z.string().min(1),
-    context: z.array(agentContextItemSchema).default([]),
-    outputSchema: jsonRecordSchema.optional(),
-    tools: z.array(z.string().min(1)).optional(),
-    maxIterations: z.number().int().positive().max(20).optional(),
-  })
-  .refine(
+const runAgentStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("run_agent"),
+  prompt: nonEmptyStringSchema,
+  context: withDefault(Schema.Array(agentContextItemSchema), []),
+  outputSchema: Schema.optionalKey(jsonRecordSchema),
+  tools: Schema.optionalKey(Schema.Array(nonEmptyStringSchema)),
+  maxIterations: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+  ),
+}).check(
+  Schema.makeFilter(
     (step) =>
-      step.outputSchema !== undefined || (step.tools !== undefined && step.tools.length > 0),
-    "run_agent requires outputSchema and/or tools",
-  );
+      step.outputSchema !== undefined ||
+      (step.tools !== undefined && step.tools.length > 0) ||
+      "run_agent requires outputSchema and/or tools",
+  ),
+);
 
-const insertRowStepSchema = automationStepBaseSchema.extend({
-  type: z.literal("insert_row"),
+const insertRowStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("insert_row"),
   entity: identifierSchema,
   values: templatedValuesSchema,
 });
 
-const updateRowStepSchema = automationStepBaseSchema.extend({
-  type: z.literal("update_row"),
+const updateRowStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("update_row"),
   entity: identifierSchema,
   rowId: rowIdReferenceSchema,
   values: templatedValuesSchema,
 });
 
-const upsertRowStepSchema = automationStepBaseSchema.extend({
-  type: z.literal("upsert_row"),
+const upsertRowStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("upsert_row"),
   entity: identifierSchema,
   matchOn: templatedValuesSchema,
   values: templatedValuesSchema,
 });
 
-const webhookStepSchema = automationStepBaseSchema.extend({
-  type: z.literal("webhook"),
-  url: z.url(),
-  method: z.enum(["POST", "PUT", "PATCH"]).default("POST"),
-  headers: z.record(z.string(), z.string()).optional(),
+const webhookStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("webhook"),
+  url: urlSchema,
+  method: withDefault(Schema.Literals(["POST", "PUT", "PATCH"]), "POST"),
+  headers: Schema.optionalKey(recordOf(Schema.String)),
 });
 
 /** @internal Exported for its tests. */
-export const automationStepSchema = z.discriminatedUnion("type", [
+export const automationStepSchema = unionBy("type", [
   runAgentStepSchema,
   insertRowStepSchema,
   updateRowStepSchema,
@@ -125,53 +144,49 @@ export const automationStepSchema = z.discriminatedUnion("type", [
   webhookStepSchema,
 ]);
 
-export const automationDefinitionSchema = z.object({
-  version: z.literal(1),
-  trigger: z.object({
+export const automationDefinitionSchema = Schema.Struct({
+  version: Schema.Literal(1),
+  trigger: Schema.Struct({
     type: ontologyEventTypeSchema,
     entity: identifierSchema,
-    filter: filterSchema.optional(),
+    filter: Schema.optionalKey(filterSchema),
   }),
-  steps: z.array(automationStepSchema).min(1),
+  steps: Schema.Array(automationStepSchema).check(Schema.isMinLength(1)),
 });
 
-export const createAutomationSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(2000).optional(),
-  enabled: z.boolean().default(true),
+const nameSchema = trimmed({ minLength: 1, maxLength: 120 });
+const descriptionSchema = trimmed({ maxLength: 2000 });
+
+export const createAutomationSchema = Schema.Struct({
+  name: nameSchema,
+  description: Schema.optionalKey(descriptionSchema),
+  enabled: withDefault(Schema.Boolean, true),
   definition: automationDefinitionSchema,
 });
 
-const updateAutomationFieldsSchema = z.object({
-  name: z.string().trim().min(1).max(120).optional(),
-  description: z.string().trim().max(2000).nullable().optional(),
-  enabled: z.boolean().optional(),
-  definition: automationDefinitionSchema.optional(),
-});
+const updateFields = {
+  name: Schema.optionalKey(nameSchema),
+  description: Schema.optionalKey(Schema.NullOr(descriptionSchema)),
+  enabled: Schema.optionalKey(Schema.Boolean),
+  definition: Schema.optionalKey(automationDefinitionSchema),
+};
 
-export const updateAutomationSchema = updateAutomationFieldsSchema.refine(
-  (value) => Object.keys(value).length > 0,
-  "At least one field is required",
+export const updateAutomationSchema = Schema.Struct(updateFields).check(
+  Schema.makeFilter((value) => Object.keys(value).length > 0 || "At least one field is required"),
 );
 
-export const automationIdSchema = z.object({
-  id: z.number().int().positive(),
-});
+export const automationIdSchema = Schema.Struct({ id: positiveIntSchema });
 
-export const updateAutomationToolSchema = updateAutomationFieldsSchema
-  .extend({
-    id: z.number().int().positive(),
-  })
-  .refine(
-    (value) =>
-      value.name !== undefined ||
-      value.description !== undefined ||
-      value.enabled !== undefined ||
-      value.definition !== undefined,
-    "At least one field besides id is required",
-  );
+export const updateAutomationToolSchema = Schema.Struct({
+  ...updateFields,
+  ...automationIdSchema.fields,
+}).check(
+  Schema.makeFilter(
+    (value) => Object.keys(value).length > 1 || "At least one field besides id is required",
+  ),
+);
 
-export const automationRunStatusSchema = z.enum([
+export const automationRunStatusSchema = Schema.Literals([
   "pending",
   "running",
   "success",
@@ -179,46 +194,46 @@ export const automationRunStatusSchema = z.enum([
   "skipped",
 ]);
 
-export type FilterClause = z.infer<typeof filterClauseSchema>;
-export type FilterDSL = z.infer<typeof filterSchema>;
-export type StepCondition = z.infer<typeof stepConditionSchema>;
-export type AgentContextItem = z.infer<typeof agentContextItemSchema>;
-export type AutomationStep = z.infer<typeof automationStepSchema>;
-export type AutomationDefinition = z.infer<typeof automationDefinitionSchema>;
-export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
-export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
-export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
+export type FilterClause = typeof filterClauseSchema.Type;
+export type FilterDSL = typeof filterSchema.Type;
+export type StepCondition = typeof stepConditionSchema.Type;
+export type AgentContextItem = typeof agentContextItemSchema.Type;
+export type AutomationStep = typeof automationStepSchema.Type;
+export type AutomationDefinition = typeof automationDefinitionSchema.Type;
+export type CreateAutomationInput = typeof createAutomationSchema.Type;
+export type UpdateAutomationInput = typeof updateAutomationSchema.Type;
+export type AutomationRunStatus = typeof automationRunStatusSchema.Type;
 
-export const automationRunRecordSchema = z.object({
-  id: z.number(),
-  automationId: z.number(),
-  eventId: z.string(),
-  workflowInstanceId: z.string().nullable(),
+export const automationRunRecordSchema = Schema.Struct({
+  id: Schema.Finite,
+  automationId: Schema.Finite,
+  eventId: Schema.String,
+  workflowInstanceId: Schema.NullOr(Schema.String),
   status: automationRunStatusSchema,
   definitionSnapshot: automationDefinitionSchema,
   triggerSnapshot: ontologyEventSchema,
-  stepResults: jsonRecordSchema.nullable(),
-  error: z.string().nullable(),
-  startedAt: z.coerce.date().nullable(),
-  finishedAt: z.coerce.date().nullable(),
+  stepResults: Schema.NullOr(jsonRecordSchema),
+  error: Schema.NullOr(Schema.String),
+  startedAt: Schema.NullOr(Schema.DateFromString),
+  finishedAt: Schema.NullOr(Schema.DateFromString),
 });
 
-export type AutomationRunRecord = z.infer<typeof automationRunRecordSchema>;
+export type AutomationRunRecord = typeof automationRunRecordSchema.Type;
 
 export type RunContext = {
   trigger: OntologyEvent;
   steps: Record<string, unknown>;
 };
 
-export const automationRecordSchema = z.object({
-  id: z.number(),
-  userId: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  enabled: z.boolean(),
+export const automationRecordSchema = Schema.Struct({
+  id: Schema.Finite,
+  userId: Schema.String,
+  name: Schema.String,
+  description: Schema.NullOr(Schema.String),
+  enabled: Schema.Boolean,
   definition: automationDefinitionSchema,
-  createdAt: z.coerce.date(),
-  updatedAt: z.coerce.date(),
+  createdAt: Schema.DateFromString,
+  updatedAt: Schema.DateFromString,
 });
 
-export type AutomationRecord = z.infer<typeof automationRecordSchema>;
+export type AutomationRecord = typeof automationRecordSchema.Type;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { apiEvents, apiRequest } from "./client.ts";
 import { defineApi, endpoint, noContent } from "@clanki/contracts/api/contract";
@@ -9,7 +9,7 @@ vi.stubGlobal("fetch", request);
 
 const server = { origin: "https://mac.example.ts.net", token: "a.b" };
 const filmsApi = defineApi("/api/films", {
-  GET: endpoint({ data: z.array(z.string()) }),
+  GET: endpoint({ data: Schema.Array(Schema.String) }),
   DELETE: endpoint({ data: noContent }),
 });
 const load = () => apiRequest(server, filmsApi, "GET");
@@ -77,7 +77,7 @@ function respondWithChunks(chunks: Uint8Array[], { isOpen = false } = {}) {
 async function follow() {
   const events: string[] = [];
   const { signal } = new AbortController();
-  for await (const event of apiEvents(server, "/api/films/events", z.string(), signal)) {
+  for await (const event of apiEvents(server, "/api/films/events", Schema.String, signal)) {
     events.push(event);
   }
   return events;
@@ -101,7 +101,7 @@ it("opens no stream for a screen that is gone, and ends a request with its scree
   gone.abort();
   await expect(loading).rejects.toMatchObject({ code: "unreachable" });
 
-  const events = apiEvents(server, "/api/films/events", z.string(), gone.signal);
+  const events = apiEvents(server, "/api/films/events", Schema.String, gone.signal);
   await expect(events.next()).resolves.toStrictEqual({ done: true, value: undefined });
   expect(request).toHaveBeenCalledOnce();
 });

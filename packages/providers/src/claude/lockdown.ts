@@ -74,7 +74,7 @@ export class ClaudeGuard {
   }
 
   /** Runs before every tool call, also for those that need no permission. */
-  readonly hooks: Options["hooks"] = {
+  readonly hooks: NonNullable<Options["hooks"]> = {
     PreToolUse: [
       {
         hooks: [

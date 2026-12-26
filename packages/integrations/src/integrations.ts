@@ -9,6 +9,7 @@ import {
   integrationTypeSchema,
   type IntegrationRecord,
 } from "@clanki/contracts/integrations/types";
+import { parseUnknown } from "@clanki/contracts/parse";
 
 async function findIntegrations(where: SQL | undefined): Promise<IntegrationRecord[]> {
   const rows = await getDb()
@@ -34,8 +35,8 @@ async function findIntegrations(where: SQL | undefined): Promise<IntegrationReco
     .orderBy(asc(integrations.createdAt));
   return rows.map((row) => ({
     ...row,
-    type: integrationTypeSchema.parse(row.type),
-    status: integrationStatusSchema.parse(row.status),
+    type: parseUnknown(integrationTypeSchema, row.type, "Invalid integration type"),
+    status: parseUnknown(integrationStatusSchema, row.status, "Invalid integration status"),
   }));
 }
 

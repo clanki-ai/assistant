@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@clanki/db";
 import { integrationSyncRuns } from "@clanki/db/schema";
 import { AppError } from "@clanki/contracts/errors";
-import { parseJsonRecord } from "@clanki/contracts/zod/json";
+import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 
 import {
   integrationSyncRunRecordSchema,
@@ -29,7 +29,11 @@ export async function requireSyncRun(id: number): Promise<IntegrationSyncRunReco
   if (!row) {
     throw new AppError(`Sync run ${id} not found`, "sync_run_not_found", 404);
   }
-  return integrationSyncRunRecordSchema.parse({ ...row, stats: parseJsonRecord(row.stats) });
+  return parseUnknown(
+    integrationSyncRunRecordSchema,
+    { ...row, stats: parseJsonRecord(row.stats) },
+    "Unexpected record of a sync",
+  );
 }
 
 /** Syncs run inside this process, so any still marked as running at startup died with the last one. */

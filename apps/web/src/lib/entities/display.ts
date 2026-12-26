@@ -5,13 +5,13 @@ export function formatCellValue(value: RowValues[string] | undefined) {
 }
 
 /** The column that names a row, if there is one. */
-export function getRowPrimaryColumn(columns: EntityColumn[]): string | undefined {
+export function getRowPrimaryColumn(columns: readonly EntityColumn[]): string | undefined {
   return columns.find((column) => column.type === "text" && column.name !== "id")?.name;
 }
 
 export function getRowPrimaryLabel(
   row: Partial<Record<string, string | number | boolean | null>>,
-  columns: EntityColumn[],
+  columns: readonly EntityColumn[],
 ) {
   const column = getRowPrimaryColumn(columns);
   const label = column && row[column];
@@ -22,7 +22,7 @@ export function getRowPrimaryLabel(
   return `#${row.id}`;
 }
 
-export function getEntityListColumns(columns: EntityColumn[]) {
+export function getEntityListColumns(columns: readonly EntityColumn[]) {
   return columns.filter((column) => column.name !== "body_text" && column.name !== "body_html");
 }
 

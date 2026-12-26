@@ -5,7 +5,7 @@ import { integrations } from "@clanki/db/schema";
 import type { ReportError } from "@clanki/contracts/errors";
 import { deleteRowByExternalKey, upsertRow } from "@clanki/ontology/rows";
 import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
-import { parseJsonRecord } from "@clanki/contracts/zod/json";
+import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
 import { MailError } from "./errors.ts";
@@ -373,7 +373,11 @@ function createSession(
       await replaceProgress(integrationId, changes, []);
     }
 
-    const { maxMessages, query } = mailOptionsSchema.parse(parseJsonRecord(integration.config));
+    const { maxMessages, query } = parseUnknown(
+      mailOptionsSchema,
+      parseJsonRecord(integration.config),
+      "Unexpected settings of a mailbox",
+    );
     const newest = await connection.listNewestUids(maxMessages, query);
     const tracked = await listTrackedMessages(integrationId);
     const done = new Set(tracked.map(({ uid }) => uid));

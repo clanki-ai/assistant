@@ -1,14 +1,18 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type Method = (typeof METHODS)[number];
 
-/** What an address can hold. A schema with `z.coerce` has to say which of these it takes. */
-type QueryValues = Record<string, string | number | boolean | undefined>;
+/** An address holds only text, such as `"5"` for a schema that makes a number of it. */
+type QueryValues = Record<string, string | undefined>;
 
-/** What an endpoint takes and answers. An `Input` is what a client sends, before it is parsed. */
+/**
+ * What an endpoint takes and answers. An `Input` is what a client sends, before it is parsed. An
+ * `Output` is what the server sends, before the client parses it.
+ */
 export type EndpointTypes = {
   data: unknown;
+  dataOutput: unknown;
   body: unknown;
   bodyInput: unknown;
   query: unknown;
@@ -16,9 +20,9 @@ export type EndpointTypes = {
 };
 
 export type Endpoint<T extends EndpointTypes> = {
-  data: z.ZodType<T["data"]>;
-  body: z.ZodType<T["body"], T["bodyInput"]>;
-  query: z.ZodType<T["query"], T["queryInput"]>;
+  data: Schema.Codec<T["data"], T["dataOutput"]>;
+  body: Schema.Codec<T["body"], T["bodyInput"]>;
+  query: Schema.Codec<T["query"], T["queryInput"]>;
 };
 
 /** An address of the API, such as `/api/chats/$chatId`, and the endpoint of each method there. */
@@ -36,29 +40,31 @@ type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest
 export type PathParams<Path extends string> = Record<ParamNames<Path>, string>;
 
 /** An empty answer, with status 204. */
-export const noContent = z.undefined();
+export const noContent = Schema.Undefined;
 /** An answer that is not JSON, such as an image. The browser opens its address itself. */
-export const notJson = z.never();
+export const notJson = Schema.Never;
 
 /** `data` is what a success answers. Without a body or query, the endpoint takes none. */
 export function endpoint<
   Data,
+  DataOutput,
   Body = never,
   BodyInput = never,
   Query = never,
   QueryInput extends QueryValues = never,
 >(schemas: {
-  data: z.ZodType<Data>;
-  body?: z.ZodType<Body, BodyInput>;
-  query?: z.ZodType<Query, QueryInput>;
+  data: Schema.Codec<Data, DataOutput>;
+  body?: Schema.Codec<Body, BodyInput>;
+  query?: Schema.Codec<Query, QueryInput>;
 }): Endpoint<{
   data: Data;
+  dataOutput: DataOutput;
   body: Body;
   bodyInput: BodyInput;
   query: Query;
   queryInput: QueryInput;
 }> {
-  return { body: z.never(), query: z.never(), ...schemas };
+  return { body: Schema.Never, query: Schema.Never, ...schemas };
 }
 
 export function defineApi<
@@ -87,11 +93,16 @@ export function buildPath<Path extends string>(path: Path, params: PathParams<Pa
 }
 
 type AnyInput = {
-  params?: Record<string, string>;
-  query?: QueryValues;
+  params?: Record<string, string> | undefined;
+  query?: QueryValues | undefined;
   body?: unknown;
   signal?: AbortSignal;
   keepalive?: boolean;
+};
+
+/** What is `undefined` does not go into the address, unlike in a body. */
+type QueryArgument<T> = {
+  [K in keyof T]: Partial<Pick<T, K>> extends Pick<T, K> ? T[K] | undefined : T[K];
 };
 
 /** Asks for what the endpoint takes, and refuses the rest. */
@@ -103,8 +114,8 @@ type Input<Path extends string, T extends EndpointTypes> = Pick<AnyInput, "signa
   ([T["queryInput"]] extends [never]
     ? { query?: undefined }
     : Partial<T["queryInput"]> extends T["queryInput"]
-      ? { query?: T["queryInput"] }
-      : { query: T["queryInput"] });
+      ? { query?: QueryArgument<T["queryInput"]> }
+      : { query: QueryArgument<T["queryInput"]> });
 
 /** Only an endpoint that needs something has an argument that must be given. */
 export type InputArgument<Path extends string, T extends EndpointTypes> =
@@ -118,9 +129,7 @@ export function buildRequest<
 >(contract: ApiContract<Path, Types>, method: M, ...[input]: InputArgument<Path, Types[M]>) {
   const { params = {}, query = {}, body, ...init }: AnyInput = input ?? {};
   const search = new URLSearchParams(
-    Object.entries(query).flatMap(([name, value]) =>
-      value === undefined ? [] : [[name, String(value)]],
-    ),
+    Object.entries(query).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
   ).toString();
   return {
     path: `${buildPath<string>(contract.path, params)}${search && `?${search}`}`,

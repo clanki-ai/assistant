@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import { defineApi, endpoint, notJson } from "@clanki/contracts/api/contract";
 import { apiSuccess } from "#/lib/api/response.ts";
@@ -12,8 +12,12 @@ const getSession = vi.fn<() => Promise<typeof testSession | null>>();
 vi.mock(import("#/lib/auth-session.ts"), () => ({ getSessionFromRequest: () => getSession() }));
 
 const answer = (data: unknown) => Promise.resolve(apiSuccess(data));
-const GET = endpoint({ data: z.unknown() });
+const GET = endpoint({ data: Schema.Unknown });
 const cancel = vi.fn<() => void>();
+const ticketSchema = Schema.Struct({
+  seats: Schema.fromJsonString(Schema.Array(Schema.Finite)),
+  pages: Schema.Int,
+});
 const app = createApp([
   defineRoute(defineApi("/api/films/$id", { GET, DELETE: GET }), {
     GET: ({ params }) => answer(params.id),
@@ -24,6 +28,12 @@ const app = createApp([
     GET: ({ params }) => answer(params),
   }),
   defineRoute(defineApi("/api/session", { GET }), { GET: () => answer("open to all") }),
+  defineRoute(defineApi("/api/tickets/$pages", { GET: endpoint({ data: ticketSchema }) }), {
+    GET: ({ params }) => {
+      const ticket = { seats: [1, 2], pages: Number(params.pages), secret: "a.b" };
+      return Promise.resolve(apiSuccess(ticket));
+    },
+  }),
   defineRoute(defineApi("/api/events", { GET: endpoint({ data: notJson }) }), {
     GET: () =>
       Promise.resolve(
@@ -49,6 +59,15 @@ describe("an API path", () => {
     ["/api/films/1/actors/2", { id: "1", actor: "2" }],
   ])("%s leads to its route", async (path, data) => {
     expect(await (await ask(path))?.json()).toStrictEqual({ data });
+  });
+
+  it("answers what the schema of the endpoint says, and nothing else", async () => {
+    const response = await ask("/api/tickets/3");
+    expect(await response?.json()).toStrictEqual({ data: { seats: "[1,2]", pages: 3 } });
+
+    const refusal = await ask("/api/tickets/1.5");
+    expect(refusal?.status).toBe(500);
+    expect(await refusal?.text()).not.toContain("a.b");
   });
 
   it.each([

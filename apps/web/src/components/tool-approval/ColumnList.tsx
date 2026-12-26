@@ -2,7 +2,7 @@ import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 type ColumnListProps = {
-  columns: EntityColumn[];
+  columns: readonly EntityColumn[];
 };
 
 export function ColumnList({ columns }: ColumnListProps) {

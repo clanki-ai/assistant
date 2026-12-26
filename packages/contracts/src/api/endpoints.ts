@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
 import {
   automationRecordSchema,
@@ -45,10 +45,10 @@ import {
 } from "./schemas.ts";
 import { switchTailscaleSchema, tailscaleStateSchema } from "./tailscale.ts";
 
-const isTrue = z.literal(true);
+const isTrue = Schema.Literal(true);
 
 export const aiProvidersApi = defineApi("/api/ai-provider", {
-  GET: endpoint({ data: z.array(providerInfoSchema) }),
+  GET: endpoint({ data: Schema.Array(providerInfoSchema) }),
   PATCH: endpoint({ body: chooseProviderSchema, data: chooseProviderSchema }),
 });
 export const modelsApi = defineApi("/api/ai-provider/$provider/models", {
@@ -56,37 +56,37 @@ export const modelsApi = defineApi("/api/ai-provider/$provider/models", {
   PATCH: endpoint({ body: chooseModelSchema, data: chooseModelSchema }),
 });
 export const signInApi = defineApi("/api/ai-provider/$provider/sign-in", {
-  GET: endpoint({ data: z.object({ signedIn: isTrue }) }),
+  GET: endpoint({ data: Schema.Struct({ signedIn: isTrue }) }),
   POST: endpoint({ data: signInStepSchema }),
-  DELETE: endpoint({ data: z.object({ cancelled: isTrue }) }),
+  DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
 });
 export const signInCodeApi = defineApi("/api/ai-provider/$provider/sign-in-code", {
-  POST: endpoint({ body: signInCodeSchema, data: z.object({ received: isTrue }) }),
+  POST: endpoint({ body: signInCodeSchema, data: Schema.Struct({ received: isTrue }) }),
 });
 export const signOutApi = defineApi("/api/ai-provider/$provider/sign-out", {
-  POST: endpoint({ data: z.object({ signedOut: isTrue }) }),
+  POST: endpoint({ data: Schema.Struct({ signedOut: isTrue }) }),
 });
 
 export const automationsApi = defineApi("/api/automations", {
-  GET: endpoint({ data: z.array(automationRecordSchema) }),
+  GET: endpoint({ data: Schema.Array(automationRecordSchema) }),
   POST: endpoint({ body: createAutomationSchema, data: automationRecordSchema }),
 });
 export const automationApi = defineApi("/api/automations/$id", {
   GET: endpoint({ data: automationRecordSchema }),
   PATCH: endpoint({ body: updateAutomationSchema, data: automationRecordSchema }),
-  DELETE: endpoint({ data: z.object({ deleted: isTrue }) }),
+  DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
 export const automationRunsApi = defineApi("/api/automations/$id/runs", {
-  GET: endpoint({ data: z.array(automationRunRecordSchema) }),
+  GET: endpoint({ data: Schema.Array(automationRunRecordSchema) }),
 });
 
 export const chatsApi = defineApi("/api/chats", {
-  GET: endpoint({ data: z.array(chatSummarySchema) }),
+  GET: endpoint({ data: Schema.Array(chatSummarySchema) }),
   POST: endpoint({ body: userMessageSchema, data: chatSchema }),
 });
 export const chatApi = defineApi("/api/chats/$chatId", {
   GET: endpoint({ data: chatSchema }),
-  DELETE: endpoint({ data: z.object({ deleted: isTrue }) }),
+  DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
 /** Server-sent events, each a `ChatStreamEvent`. */
 export const chatEventsApi = defineApi("/api/chats/$chatId/events", {
@@ -99,23 +99,23 @@ export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
   POST: endpoint({ body: userMessageSchema, data: chatSchema }),
 });
 export const chatStopApi = defineApi("/api/chats/$chatId/stop", {
-  POST: endpoint({ data: z.object({ stopped: isTrue }) }),
+  POST: endpoint({ data: Schema.Struct({ stopped: isTrue }) }),
 });
 export const toolCallApi = defineApi("/api/chats/$chatId/tool-calls/$callId", {
   POST: endpoint({ body: toolCallDecisionSchema, data: toolCallDecisionSchema }),
 });
 
 export const devicesApi = defineApi("/api/devices", {
-  GET: endpoint({ data: z.array(deviceSchema) }),
+  GET: endpoint({ data: Schema.Array(deviceSchema) }),
 });
 export const deviceApi = defineApi("/api/devices/$id", {
-  DELETE: endpoint({ data: z.null() }),
+  DELETE: endpoint({ data: Schema.Null }),
 });
 export const pairingLinksApi = defineApi("/api/pairing-links", {
   POST: endpoint({ data: pairingLinkSchema }),
 });
 export const pairingLinkApi = defineApi("/api/pairing-links/$id", {
-  DELETE: endpoint({ data: z.null() }),
+  DELETE: endpoint({ data: Schema.Null }),
 });
 export const phoneAddressApi = defineApi("/api/phone-address", {
   GET: endpoint({ data: phoneAccessSchema }),
@@ -123,8 +123,8 @@ export const phoneAddressApi = defineApi("/api/phone-address", {
 });
 /** Null when no desktop app started the server. */
 export const tailscaleApi = defineApi("/api/tailscale", {
-  GET: endpoint({ data: tailscaleStateSchema.nullable() }),
-  PUT: endpoint({ body: switchTailscaleSchema, data: tailscaleStateSchema.nullable() }),
+  GET: endpoint({ data: Schema.NullOr(tailscaleStateSchema) }),
+  PUT: endpoint({ body: switchTailscaleSchema, data: Schema.NullOr(tailscaleStateSchema) }),
 });
 export const sessionApi = defineApi("/api/session", {
   GET: endpoint({ data: sessionInfoSchema }),
@@ -136,26 +136,26 @@ export const sessionsApi = defineApi("/api/sessions", {
 });
 
 export const entitiesApi = defineApi("/api/entities", {
-  GET: endpoint({ data: z.array(entityRecordSchema) }),
+  GET: endpoint({ data: Schema.Array(entityRecordSchema) }),
   POST: endpoint({ body: createEntitySchema, data: entityRecordSchema }),
   PATCH: endpoint({ body: updateEntitySchema, data: entityRecordSchema }),
 });
 export const rowsApi = defineApi("/api/entities/$entity/rows", {
   /** Also takes the name of any column, as a filter. Its names are not known here. */
-  GET: endpoint({ query: listRowsQuerySchema, data: z.array(rowRecordSchema) }),
-  POST: endpoint({ body: insertRowsBodySchema, data: z.array(rowRecordSchema) }),
+  GET: endpoint({ query: listRowsQuerySchema, data: Schema.Array(rowRecordSchema) }),
+  POST: endpoint({ body: insertRowsBodySchema, data: Schema.Array(rowRecordSchema) }),
 });
 export const rowApi = defineApi("/api/entities/$entity/rows/$rowId", {
   PATCH: endpoint({ body: updateRowBodySchema, data: rowRecordSchema }),
   DELETE: endpoint({ data: rowRecordSchema }),
 });
 export const linksApi = defineApi("/api/links", {
-  GET: endpoint({ data: z.array(linkRecordSchema) }),
+  GET: endpoint({ data: Schema.Array(linkRecordSchema) }),
   POST: endpoint({ body: createLinkSchema, data: linkRecordSchema }),
 });
 
 export const integrationsApi = defineApi("/api/integrations", {
-  GET: endpoint({ data: z.array(integrationRecordSchema) }),
+  GET: endpoint({ data: Schema.Array(integrationRecordSchema) }),
   POST: endpoint({ body: connectMailboxSchema, data: integrationRecordSchema }),
 });
 export const integrationApi = defineApi("/api/integrations/$id", {

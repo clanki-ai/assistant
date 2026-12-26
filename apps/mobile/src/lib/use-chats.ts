@@ -18,7 +18,7 @@ export function useChats() {
   const isOnScreen = useIsOnScreen();
   const onSessionEnd = useEffectEvent(useSessionEnd());
   /** Null until they loaded once. */
-  const [chats, setChats] = useState<ChatSummary[] | null>(null);
+  const [chats, setChats] = useState<readonly ChatSummary[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const loop = useRef<Loop | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);

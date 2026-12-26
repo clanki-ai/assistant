@@ -9,6 +9,7 @@ import {
   type TailscaleRequest,
   type TailscaleState,
 } from "@clanki/contracts/api/tailscale";
+import { parseOrNull } from "@clanki/contracts/parse";
 import { z } from "zod";
 
 import { log } from "./log.ts";
@@ -420,6 +421,6 @@ export async function answerTailscaleRequest(
   message: unknown,
   flip: ReturnType<typeof createTailscaleSwitch>["flip"],
 ): Promise<TailscaleReply | null> {
-  const { data: request } = tailscaleRequestSchema.safeParse(message);
+  const request = parseOrNull(tailscaleRequestSchema, message);
   return request ? { type: "tailscale", id: request.id, state: await flip(request.action) } : null;
 }

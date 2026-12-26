@@ -27,8 +27,8 @@ import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
  * module version and keep its claim on the data directory.
  */
 const holder = globalThis as typeof globalThis & {
-  clankiJobRunner?: JobRunner;
-  clankiDataLock?: () => void;
+  clankiJobRunner?: JobRunner | undefined;
+  clankiDataLock?: (() => void) | undefined;
 };
 let started: Promise<void> | undefined;
 

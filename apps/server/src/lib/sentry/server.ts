@@ -33,7 +33,11 @@ export function initServerSentry({
       for (const exception of event.exception?.values ?? []) {
         exception.value &&= withoutStatementValues(exception.value);
       }
-      return { ...event, request: { method, url: url?.replace(/[?#].*/s, "") } };
+      const request = {
+        ...(method === undefined ? {} : { method }),
+        ...(url === undefined ? {} : { url: url.replace(/[?#].*/s, "") }),
+      };
+      return { ...event, request };
     },
     beforeBreadcrumb: (breadcrumb) => {
       // The console shows the link that signs in, and may quote mail.

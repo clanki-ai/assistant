@@ -19,7 +19,8 @@ if (existsSync(envFile)) {
   process.loadEnvFile(envFile);
 }
 
-const uploadSourcemaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+const { SENTRY_AUTH_TOKEN: authToken, SENTRY_ORG: org, SENTRY_PROJECT: project } = process.env;
+const uploadSourcemaps = authToken !== undefined && authToken !== "";
 
 /**
  * Files the development server must never send. It answers for everything in the
@@ -76,7 +77,7 @@ const config = defineConfig({
   // Tests set this for the servers they start. Servers that share a cache replace each other's files
   // while pages still load them ("Outdated Optimize Dep"). Has to be in a `node_modules` folder, or the
   // React Compiler goes through every dependency.
-  cacheDir: process.env.CLANKI_VITE_CACHE,
+  ...(process.env.CLANKI_VITE_CACHE ? { cacheDir: process.env.CLANKI_VITE_CACHE } : {}),
   resolve: { tsconfigPaths: true },
   server: { fs: { deny: privateFiles } },
   build: {
@@ -97,9 +98,9 @@ const config = defineConfig({
     }),
     uploadSourcemaps &&
       sentryVitePlugin({
-        authToken: process.env.SENTRY_AUTH_TOKEN,
-        org: process.env.SENTRY_ORG,
-        project: process.env.SENTRY_PROJECT,
+        authToken,
+        ...(org ? { org } : {}),
+        ...(project ? { project } : {}),
         sourcemaps: {
           filesToDeleteAfterUpload: [join(import.meta.dirname, "dist/**/*.map")],
         },

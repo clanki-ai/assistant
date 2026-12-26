@@ -21,8 +21,10 @@ export function automationRunsQueryOptions(automationId: number) {
   };
 }
 
-function fetchAutomationRuns(automationId: number) {
-  return apiRequest(automationRunsApi, "GET", { params: { id: String(automationId) } });
+// Each fetch copies its list, because TanStack DB takes only arrays that may change.
+async function fetchAutomationRuns(automationId: number) {
+  const params = { id: String(automationId) };
+  return [...(await apiRequest(automationRunsApi, "GET", { params }))];
 }
 
 export function automationsQueryOptions() {
@@ -33,8 +35,8 @@ export function automationsQueryOptions() {
   };
 }
 
-function fetchAutomations() {
-  return apiRequest(automationsApi, "GET");
+async function fetchAutomations() {
+  return [...(await apiRequest(automationsApi, "GET"))];
 }
 
 export function patchAutomation(id: number, input: UpdateAutomationInput) {

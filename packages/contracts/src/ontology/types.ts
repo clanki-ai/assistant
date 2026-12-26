@@ -1,181 +1,203 @@
-import { z } from "zod";
+import * as Schema from "effect/Schema";
 
-import { jsonRecordSchema } from "../zod/json.ts";
+import { jsonRecordSchema } from "../parse.ts";
+import {
+  nonEmptyStringSchema,
+  positiveIntSchema,
+  recordOf,
+  recordWith,
+  strictStruct,
+  withDefault,
+} from "../schema.ts";
 
-export const identifierSchema = z
-  .string()
-  .regex(
-    /^[a-z][a-z0-9_]*$/,
-    "Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores",
-  );
+export const identifierSchema = Schema.String.check(
+  Schema.isPattern(/^[a-z][a-z0-9_]*$/u, {
+    message:
+      "Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores",
+  }),
+);
 
 /**
  * Entities the app defines itself. Users and automations cannot create them or change
  * their rows. See `docs/design/core-types.md` for the types that will replace these two.
  */
-const coreTypeNameSchema = z.enum(["email", "person"]);
+const coreTypeNameSchema = Schema.Literals(["email", "person"]);
 
-export type CoreTypeName = z.infer<typeof coreTypeNameSchema>;
+export type CoreTypeName = typeof coreTypeNameSchema.Type;
 
-export function isCoreTypeName(name: string): boolean {
-  return coreTypeNameSchema.safeParse(name).success;
-}
+export const isCoreTypeName: (name: string) => boolean = Schema.is(coreTypeNameSchema);
 
-const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
+const columnTypeSchema = Schema.Literals(["text", "integer", "real", "boolean"]);
 
-const entityColumnSchema = z.object({
+const entityColumnSchema = Schema.Struct({
   name: identifierSchema,
   type: columnTypeSchema,
-  required: z.boolean().default(false),
+  required: withDefault(Schema.Boolean, false),
 });
 
-export const entityRecordSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  managedBy: z.string().nullable(),
-  contractVersion: z.number().nullable(),
-  createdAt: z.coerce.date(),
-  columns: z.array(entityColumnSchema),
+export const entityRecordSchema = Schema.Struct({
+  id: Schema.Finite,
+  name: Schema.String,
+  managedBy: Schema.NullOr(Schema.String),
+  contractVersion: Schema.NullOr(Schema.Finite),
+  createdAt: Schema.DateFromString,
+  columns: Schema.Array(entityColumnSchema),
 });
 
-export const linkRecordSchema = z.object({
-  id: z.number(),
-  source: z.string().nullable(),
-  target: z.string().nullable(),
-  linkName: z.string(),
-  columnName: z.string(),
-  createdAt: z.coerce.date(),
+export const linkRecordSchema = Schema.Struct({
+  id: Schema.Finite,
+  source: Schema.NullOr(Schema.String),
+  target: Schema.NullOr(Schema.String),
+  linkName: Schema.String,
+  columnName: Schema.String,
+  createdAt: Schema.DateFromString,
 });
 
-export const createEntitySchema = z.object({
-  name: identifierSchema.refine(
-    (name) => !isCoreTypeName(name),
-    "Entity name is reserved for integrations",
+export const createEntitySchema = Schema.Struct({
+  name: identifierSchema.check(
+    Schema.makeFilter(
+      (name) => !isCoreTypeName(name) || "Entity name is reserved for integrations",
+    ),
   ),
-  columns: z.array(entityColumnSchema).default([]),
+  columns: withDefault(Schema.Array(entityColumnSchema), []),
 });
 
-export const updateEntitySchema = z
-  .object({
-    name: identifierSchema,
-    addColumns: z.array(entityColumnSchema).min(1, "At least one column is required"),
-  })
-  .strict();
+export const updateEntitySchema = strictStruct({
+  name: identifierSchema,
+  addColumns: Schema.Array(entityColumnSchema).check(
+    Schema.isMinLength(1, { message: "At least one column is required" }),
+  ),
+});
 
-export const createLinkSchema = z.object({
+export const createLinkSchema = Schema.Struct({
   source: identifierSchema,
   target: identifierSchema,
   linkName: identifierSchema,
-  required: z.boolean().default(false),
+  required: withDefault(Schema.Boolean, false),
 });
 
-export const rowValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export const rowValueSchema = Schema.Union([
+  Schema.String,
+  Schema.Finite,
+  Schema.Boolean,
+  Schema.Null,
+]);
 
-export const rowRecordSchema = z.object({ id: z.number() }).catchall(rowValueSchema);
+const rowValuesSchema = recordOf(rowValueSchema);
 
-const rowValuesSchema = z.record(z.string(), rowValueSchema);
+export const rowRecordSchema = recordWith({ id: Schema.Finite }, rowValueSchema);
 
 /** @internal Exported for its tests. */
 export const MAX_INSERT_ROWS = 100;
 
-const nonEmptyRowValuesSchema = rowValuesSchema.refine(
-  (values) => Object.keys(values).length > 0,
-  "At least one value is required",
+const nonEmptyRowValuesSchema = rowValuesSchema.check(
+  Schema.makeFilter((values) => Object.keys(values).length > 0 || "At least one value is required"),
 );
 
-const mutableEntitySchema = identifierSchema.refine(
-  (name) => !isCoreTypeName(name),
-  "Cannot modify rows in integration-managed entities",
+const mutableEntitySchema = identifierSchema.check(
+  Schema.makeFilter(
+    (name) => !isCoreTypeName(name) || "Cannot modify rows in integration-managed entities",
+  ),
 );
 
-export const insertRowsSchema = z.object({
-  entity: mutableEntitySchema,
-  rows: z.array(rowValuesSchema).min(1).max(MAX_INSERT_ROWS),
+export const insertRowsBodySchema = Schema.Struct({
+  rows: Schema.Array(rowValuesSchema).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MAX_INSERT_ROWS),
+  ),
 });
 
-export const insertRowsBodySchema = insertRowsSchema.omit({ entity: true });
-
-export const updateRowSchema = z.object({
+export const insertRowsSchema = Schema.Struct({
   entity: mutableEntitySchema,
-  rowId: z.number().int().positive(),
-  values: nonEmptyRowValuesSchema,
+  ...insertRowsBodySchema.fields,
 });
 
-export const updateRowBodySchema = updateRowSchema.pick({ values: true });
+export const updateRowBodySchema = Schema.Struct({ values: nonEmptyRowValuesSchema });
 
-export const deleteRowSchema = z.object({
+export const updateRowSchema = Schema.Struct({
   entity: mutableEntitySchema,
-  rowId: z.number().int().positive(),
+  rowId: positiveIntSchema,
+  ...updateRowBodySchema.fields,
 });
 
-const listRowsOrderSchema = z.enum(["asc", "desc"]);
+export const deleteRowSchema = Schema.Struct({
+  entity: mutableEntitySchema,
+  rowId: positiveIntSchema,
+});
 
-export const listRowsSchema = z.object({
+const listRowsOrderSchema = Schema.Literals(["asc", "desc"]);
+const isListRowsLimit = Schema.isBetween({ minimum: 1, maximum: 1000 });
+
+export const listRowsSchema = Schema.Struct({
   entity: identifierSchema,
-  sort: identifierSchema.optional(),
-  order: listRowsOrderSchema.default("asc"),
-  limit: z.number().int().min(1).max(1000).default(100),
-  filters: rowValuesSchema.default({}),
+  sort: Schema.optionalKey(identifierSchema),
+  order: withDefault(listRowsOrderSchema, "asc"),
+  limit: withDefault(Schema.Int.check(isListRowsLimit), 100),
+  filters: withDefault(rowValuesSchema, {}),
 });
 
-export const listRowsQuerySchema = z.object({
-  sort: identifierSchema.optional(),
-  order: listRowsOrderSchema.default("asc"),
-  limit: z.coerce.number<number>().int().min(1).max(1000).default(100),
+export const listRowsQuerySchema = Schema.Struct({
+  sort: Schema.optionalKey(identifierSchema),
+  order: withDefault(listRowsOrderSchema, "asc"),
+  limit: withDefault(Schema.FiniteFromString.check(Schema.isInt(), isListRowsLimit), "100"),
 });
 
-export type ColumnType = z.infer<typeof columnTypeSchema>;
-export type EntityColumn = z.infer<typeof entityColumnSchema>;
-export type CreateEntityInput = z.infer<typeof createEntitySchema>;
-export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
-export type CreateLinkInput = z.infer<typeof createLinkSchema>;
-export type ListRowsOptions = Omit<z.input<typeof listRowsSchema>, "entity">;
-export type ListRowsQuery = z.infer<typeof listRowsQuerySchema>;
-export type RowValues = z.infer<typeof rowValuesSchema>;
+export type ColumnType = typeof columnTypeSchema.Type;
+export type EntityColumn = typeof entityColumnSchema.Type;
+export type CreateEntityInput = typeof createEntitySchema.Type;
+export type UpdateEntityInput = typeof updateEntitySchema.Type;
+export type CreateLinkInput = typeof createLinkSchema.Type;
+export type ListRowsOptions = Omit<typeof listRowsSchema.Encoded, "entity">;
+export type ListRowsQuery = typeof listRowsQuerySchema.Type;
+export type RowValues = typeof rowValuesSchema.Type;
 
 /** The column on the source entity that holds a link. */
 export function linkColumnName(linkName: string): string {
   return `${linkName}_id`;
 }
 
-export const ontologyEventTypeSchema = z.enum(["row.created", "row.updated", "row.deleted"]);
+export const ontologyEventTypeSchema = Schema.Literals([
+  "row.created",
+  "row.updated",
+  "row.deleted",
+]);
 
-const ontologyEventSourceSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("api"), userId: z.string() }),
-  z.object({ type: z.literal("chat"), userId: z.string() }),
-  z.object({
-    type: z.literal("integration"),
-    userId: z.string(),
-    integrationId: z.number().int().positive(),
-    syncRunId: z.number().int().positive().optional(),
+const ontologyEventSourceSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("api"), userId: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("chat"), userId: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("integration"),
+    userId: Schema.String,
+    integrationId: positiveIntSchema,
+    syncRunId: Schema.optionalKey(positiveIntSchema),
   }),
-  z.object({
-    type: z.literal("automation"),
-    userId: z.string(),
-    automationRunId: z.number().int().positive(),
+  Schema.Struct({
+    type: Schema.Literal("automation"),
+    userId: Schema.String,
+    automationRunId: positiveIntSchema,
   }),
-  z.object({ type: z.literal("system") }),
+  Schema.Struct({ type: Schema.Literal("system") }),
 ]);
 
 /** What an integration calls the item that a row was made from. */
-const externalKeySchema = z.object({
-  integrationId: z.number().int().positive(),
-  externalKind: z.string().min(1),
-  externalId: z.string().min(1),
+const externalKeySchema = Schema.Struct({
+  integrationId: positiveIntSchema,
+  externalKind: nonEmptyStringSchema,
+  externalId: nonEmptyStringSchema,
 });
 
-export const ontologyEventSchema = z.object({
-  id: z.string().min(1),
+export const ontologyEventSchema = Schema.Struct({
+  id: nonEmptyStringSchema,
   type: ontologyEventTypeSchema,
   entity: identifierSchema,
-  rowId: z.number().int().positive(),
+  rowId: positiveIntSchema,
   row: jsonRecordSchema,
-  external: externalKeySchema.optional(),
+  external: Schema.optionalKey(externalKeySchema),
   source: ontologyEventSourceSchema,
-  occurredAt: z.string().min(1),
+  occurredAt: nonEmptyStringSchema,
 });
 
-export type OntologyEventType = z.infer<typeof ontologyEventTypeSchema>;
-export type OntologyEventSource = z.infer<typeof ontologyEventSourceSchema>;
-export type ExternalKey = z.infer<typeof externalKeySchema>;
-export type OntologyEvent = z.infer<typeof ontologyEventSchema>;
+export type OntologyEventType = typeof ontologyEventTypeSchema.Type;
+export type OntologyEventSource = typeof ontologyEventSourceSchema.Type;
+export type ExternalKey = typeof externalKeySchema.Type;
+export type OntologyEvent = typeof ontologyEventSchema.Type;
