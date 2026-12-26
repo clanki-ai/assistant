@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
 import { rowRecordSchema } from "@clanki/contracts/ontology/types";
 
-import { Cache, defineQuery, reload } from "../cache.ts";
+import { Cache, defineQuery, preload, reload } from "../cache.ts";
 import { request } from "../request.ts";
 
 export const entitiesQuery = defineQuery(() => ({
@@ -13,6 +13,14 @@ export const entitiesQuery = defineQuery(() => ({
 }));
 
 export const reloadEntities = reload(entitiesQuery());
+
+/** The entities for the page of one. It can be newer than the list. */
+export const preloadEntity = Effect.fnUntraced(function* (name: string) {
+  const entities = yield* preload(entitiesQuery());
+  if (!entities.some((entity) => entity.name === name)) {
+    yield* reloadEntities;
+  }
+});
 
 /** The links between all entities. */
 export const linksQuery = defineQuery(() => ({
