@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Applies the theme before the page is painted. The server lets no other script run in the page. -->
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem("theme");
+          var mode = stored === "light" || stored === "dark" || stored === "auto" ? stored : "auto";
+          var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var resolved = mode === "auto" ? (prefersDark ? "dark" : "light") : mode;
+          var root = document.documentElement;
+          root.classList.remove("light", "dark");
+          root.classList.add(resolved);
+          if (mode === "auto") {
+            root.removeAttribute("data-theme");
+          } else {
+            root.setAttribute("data-theme", mode);
+          }
+          root.style.colorScheme = resolved;
+        } catch (e) {}
+      })();
+    </script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <!-- Otherwise the browser looks up the host of every link in a mail or an answer. -->
+    <meta http-equiv="x-dns-prefetch-control" content="off" />
+    <title>Clanki</title>
+    <meta name="description" content="A personal assistant that works on your own data" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Clanki" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body class="font-sans antialiased [overflow-wrap:anywhere]">
+    <div id="root">
+      <!-- `NeutralScreen`, until the scripts have loaded. -->
+      <div
+        class="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground"
+        aria-live="polite"
+        aria-busy="true"
+        data-testid="neutral-screen"
+      >
+        Loading…
+      </div>
+    </div>
+    <script type="module" src="/src/client.tsx"></script>
+  </body>
+</html>

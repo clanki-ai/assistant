@@ -69,6 +69,8 @@ const envSchema = z.object({
   PORTLESS_URL: optionalText.pipe(httpUrl.optional()),
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
+  // Set by `bin/start.ts` and `bin/dev.ts`.
+  NODE_ENV: optionalText,
 });
 
 export type AppConfig = {
@@ -87,10 +89,14 @@ export type AppConfig = {
   };
   /** Where the sign-ins with AI providers are. */
   clankiHome: string;
-  sentry: { dsn: string | undefined; release: string | undefined };
+  sentry: {
+    dsn: string | undefined;
+    release: string | undefined;
+    environment: "production" | "development";
+  };
 };
 
-/** @internal Exported for `vite.config.ts` and its tests. */
+/** @internal Exported for its tests. */
 export function parseConfig(env: Record<string, string | undefined>): AppConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -126,7 +132,11 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
       ],
     },
     clankiHome,
-    sentry: { dsn: values.SENTRY_DSN, release: values.SENTRY_RELEASE },
+    sentry: {
+      dsn: values.SENTRY_DSN,
+      release: values.SENTRY_RELEASE,
+      environment: values.NODE_ENV === "production" ? "production" : "development",
+    },
   };
 }
 

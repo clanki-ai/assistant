@@ -5,13 +5,10 @@ import { join } from "node:path";
  * app that has it in its resources folder, changes nothing else.
  */
 const repository = join(import.meta.dirname, "../../..");
-const web = join(repository, "apps/web");
+const server = join(repository, "apps/server");
 
 /** Serves the built app. Importing it resolves once the server listens. Needs `pnpm build`. */
-export const serverEntry = join(web, "bin/start.mjs");
+export const serverEntry = join(server, "bin/start.ts");
 
-/** Serves the source with hot reload. Runs in plain Node, from its own folder. */
-export const devServer = {
-  command: [join(web, "node_modules/vite-plus/bin/vp"), "dev"],
-  cwd: web,
-};
+/** Serves the source with hot reload. Runs in plain Node. */
+export const devServerEntry = join(server, "bin/dev.ts");

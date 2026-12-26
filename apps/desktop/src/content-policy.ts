@@ -14,7 +14,7 @@ const LOCAL_PROTOCOLS = new Set(["data:", "blob:", "devtools:"]);
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  // The built server's policy refuses inline scripts without its nonce, which is not known here.
+  // The built server's policy refuses all inline scripts but its own, which are not known here.
   // The development server sends no policy and needs them.
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",

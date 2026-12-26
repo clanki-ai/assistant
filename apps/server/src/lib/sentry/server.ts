@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { z } from "zod";
 
+import type { AppConfig } from "#/config/index.ts";
 import { withoutStatementValues } from "@clanki/db/errors";
 
 /** What is kept of a request that this server made. */
@@ -11,7 +12,11 @@ const requestSchema = z.object({
 });
 
 /** Without a DSN nothing is initialised, and capturing errors only logs them. */
-export function initServerSentry({ dsn, release }: { dsn?: string; release?: string }): void {
+export function initServerSentry({
+  dsn,
+  release,
+  environment,
+}: Partial<AppConfig["sentry"]>): void {
   if (!dsn || Sentry.isInitialized()) {
     return;
   }
@@ -19,7 +24,7 @@ export function initServerSentry({ dsn, release }: { dsn?: string; release?: str
   Sentry.init({
     dsn,
     release,
-    environment: import.meta.env.PROD ? "production" : "development",
+    environment,
     // Requests carry passwords, keys and sign-in links, which by default all go along with an error.
     integrations: [Sentry.httpIntegration({ maxIncomingRequestBodySize: "none" })],
     beforeSend: (event) => {
