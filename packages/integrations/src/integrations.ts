@@ -1,7 +1,8 @@
 import { and, asc, eq, isNotNull, type SQL } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 
-import { getDb } from "@clanki/db";
 import { imapMailboxes, imapMessages, integrations } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
 import {
@@ -11,46 +12,51 @@ import {
 } from "@clanki/contracts/integrations/types";
 import { parseUnknown } from "@clanki/contracts/parse";
 
-async function findIntegrations(where: SQL | undefined): Promise<IntegrationRecord[]> {
-  const rows = await getDb()
-    .select({
-      id: integrations.id,
-      type: integrations.type,
-      status: integrations.status,
-      lastSyncAt: integrations.lastSyncAt,
-      lastSyncError: integrations.lastSyncError,
-      address: imapMailboxes.address,
-      failedMessages: getDb().$count(
-        imapMessages,
-        and(
-          eq(imapMessages.integrationId, integrations.id),
-          isNotNull(imapMessages.failedAt),
-          isNotNull(imapMessages.uid),
+class IntegrationNotFound extends AppError {
+  readonly _tag = "IntegrationNotFound";
+
+  constructor(id: number) {
+    super(`Integration ${id} not found`, "integration_not_found", 404);
+  }
+}
+
+const findIntegrations = Effect.fnUntraced(function* (where: SQL | undefined) {
+  const rows = yield* query((db) =>
+    db
+      .select({
+        id: integrations.id,
+        type: integrations.type,
+        status: integrations.status,
+        lastSyncAt: integrations.lastSyncAt,
+        lastSyncError: integrations.lastSyncError,
+        address: imapMailboxes.address,
+        failedMessages: db.$count(
+          imapMessages,
+          and(
+            eq(imapMessages.integrationId, integrations.id),
+            isNotNull(imapMessages.failedAt),
+            isNotNull(imapMessages.uid),
+          ),
         ),
-      ),
-    })
-    .from(integrations)
-    .leftJoin(imapMailboxes, eq(imapMailboxes.integrationId, integrations.id))
-    .where(where)
-    .orderBy(asc(integrations.createdAt));
-  return rows.map((row) => ({
+      })
+      .from(integrations)
+      .leftJoin(imapMailboxes, eq(imapMailboxes.integrationId, integrations.id))
+      .where(where)
+      .orderBy(asc(integrations.createdAt)),
+  );
+  return rows.map((row): IntegrationRecord => ({
     ...row,
     type: parseUnknown(integrationTypeSchema, row.type, "Invalid integration type"),
     status: parseUnknown(integrationStatusSchema, row.status, "Invalid integration status"),
   }));
-}
+});
 
-export function listIntegrations(userId: string): Promise<IntegrationRecord[]> {
-  return findIntegrations(eq(integrations.userId, userId));
-}
+export const listIntegrations = (userId: string) =>
+  findIntegrations(eq(integrations.userId, userId));
 
-export async function requireIntegration(id: number, userId: string): Promise<IntegrationRecord> {
-  const found = await findIntegrations(
+export const requireIntegration = Effect.fnUntraced(function* (id: number, userId: string) {
+  const found = yield* findIntegrations(
     and(eq(integrations.id, id), eq(integrations.userId, userId)),
   );
-  const integration = found.at(0);
-  if (!integration) {
-    throw new AppError(`Integration ${id} not found`, "integration_not_found", 404);
-  }
-  return integration;
-}
+  return found.at(0) ?? (yield* Effect.fail(new IntegrationNotFound(id)));
+});

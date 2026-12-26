@@ -87,6 +87,8 @@ Layer.mergeAll(Feeds.layer, Digests.layer.pipe(Layer.provide(Feeds.layer)))
   .pipe(Layer.provideMerge(Db.layer));
 ```
 
+What a package needs from the server, such as its settings and the error callback, is a service too. The package declares the class without a layer, and the server provides it: `MailSettings` in `packages/integrations`, from `lib/mail.ts`. It must not read the configuration while it is built, because tests of other things build every layer.
+
 ### Services that run work
 
 A layer only gets a service ready. It must not begin work, such as taking jobs: the layers are built before `startRuntime()` cleans up after the previous run (`failInterruptedSyncRuns()`, `endInterruptedAnswers()`), which would then mark the new work as failed. Give the service a `start`, and keep what it starts in a `FiberSet` or `FiberMap` of the layer, so that it stops with the services:
@@ -111,7 +113,16 @@ export class Jobs extends Context.Service<Jobs, { readonly start: Effect.Effect<
 
 ## Cancellation and cleanup
 
-Stop work by interrupting its fiber, and wait for that: `Fiber.interrupt()`, or `FiberMap.remove()` for work with a key. Clean up with `Effect.acquireUseRelease()`, `Effect.ensuring()` or `Effect.onInterrupt()`. Interruption skips everything else that would come after it. So code that must still save its outcome is `Effect.uninterruptible`, with `Effect.interruptible` around only the wait. `readAnswer()` does this.
+Stop work by interrupting its fiber, and wait for that: `Fiber.interrupt()`, or `FiberMap.remove()` for work with a key. Clean up with `Effect.acquireUseRelease()`, `Effect.ensuring()` or `Effect.onInterrupt()`. Interruption skips everything else that would come after it. So code that must still save its outcome is `Effect.uninterruptible`, with `Effect.interruptible` around only the wait. `readAnswer()` does this. Two writes that belong together need one `Effect.uninterruptible()` around both: `query()` protects only one.
+
+### Connections
+
+What has to be closed is acquired with `Effect.acquireRelease()`, and lives as long as the `Effect.scoped()` around its use. `mail/connection.ts` of `packages/integrations` is the example, for a library with promises:
+
+- Its promises cannot be cancelled, so interrupting one leaves the connection busy with it. Close the connection then, with `Effect.onInterrupt()` on each step. A timeout around a step works for the same reason.
+- An event of the library cannot `yield*`. Let it open a `Latch` or complete a `Deferred`, with `Latch.openUnsafe()` and `Deferred.doneUnsafe()`, and let a fiber wait for that.
+- Its errors can hold what was sent, such as a password. Make an error of your own, without the original as its `cause`.
+- A mistake in the library, or an answer that no schema expects, says nothing about the data. Report it at once, and fail with the same typed error as a connection that ended, so that the next connection tries again. As a defect it would look like a mistake of the caller, which keeps the connection.
 
 ## Timeouts and retries
 

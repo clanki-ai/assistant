@@ -16,8 +16,9 @@ import { executeAutomationRun, recordAutomationRunFailure } from "@clanki/engine
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
 import { mailSyncJob } from "@clanki/integrations/mail/job";
+import { runMailSyncJob, stopMailboxes } from "@clanki/integrations/mail/mail-sync";
 import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
-import { getMail, startMail, stopMail } from "#/lib/mail.ts";
+import { startMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { runEffect, startServices, stopServices } from "#/lib/services.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
@@ -44,19 +45,18 @@ async function start(migrationsFolder: string): Promise<void> {
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
   await loadPhoneAddress(db);
 
-  // Before the services of the previous version stop, which its mail and jobs use.
-  await stopMail();
+  // Before the services of the previous version stop, which its jobs use. They close its mailboxes.
   const previousRunner = holder.clankiJobRunner;
   await previousRunner?.stop(0);
   await startServices();
   if (!previousRunner) {
     await deleteUnusedLinks(db);
-    await failInterruptedSyncRuns();
+    await runEffect(failInterruptedSyncRuns);
     await runEffect(endInterruptedAnswers());
   }
 
   subscribeAutomationsToRowEvents(captureUnexpectedError);
-  await startMail();
+  await runEffect(startMail);
 
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
   runTailscale("check").catch(captureUnexpectedError);
@@ -69,7 +69,7 @@ async function start(migrationsFolder: string): Promise<void> {
         onFailed: recordAutomationRunFailure,
       }),
       handleJob(mailSyncJob, {
-        run: (job, { signal }) => getMail().runJob(job, signal),
+        run: (job, { signal }) => runEffect(runMailSyncJob(job), { signal }),
       }),
     ],
     onError: captureUnexpectedError,
@@ -91,7 +91,7 @@ export function startRuntime(migrationsFolder = sourceMigrations): Promise<void>
 export async function stopRuntime(): Promise<void> {
   stopTailscaleRetries();
   // First, because its jobs would otherwise wait for mail until they are interrupted.
-  await stopMail();
+  await runEffect(stopMailboxes);
   await Promise.all([holder.clankiJobRunner?.stop(), runEffect(stopAllChats), cancelAllSignIns()]);
   holder.clankiJobRunner = undefined;
   await stopServices();
