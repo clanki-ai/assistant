@@ -47,7 +47,7 @@ export function applyTurnEvent(message: ChatMessage, event: TurnEvent): ChatMess
 }
 
 /** Nothing can approve or finish a call after its turn, whatever was saved about it. */
-export function closeToolCall(part: ChatPart): ChatPart {
+function closeToolCall(part: ChatPart): ChatPart {
   if (part.type !== "tool-call") {
     return part;
   }

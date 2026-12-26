@@ -13,12 +13,11 @@ import {
 import { Db, query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
-import { closeToolCall, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
+import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
   type ChatMessage,
   type ChatPart,
-  type StoredPart,
   storedPartSchema,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
@@ -61,7 +60,6 @@ export const chatToolCallStore = Effect.gen(function* () {
 
 type ChatRow = typeof chats.$inferSelect;
 
-const parseStoredPart = Schema.decodeUnknownSync(storedPartSchema);
 const parseInserted = Schema.decodeUnknownSync(Schema.Tuple([Schema.Struct({ id: Schema.Int })]));
 const parseStoredParts = Schema.decodeUnknownSync(Schema.Array(storedPartSchema));
 
@@ -136,7 +134,7 @@ export const loadChat = Effect.fnUntraced(function* ({
         role: row.role,
         status: row.status,
         error: row.error === null ? null : { code: row.errorCode ?? "failed", message: row.error },
-        parts: row.status === "running" ? parts : parts.map((part) => closeToolCall(part)),
+        parts,
       };
     }),
   };
@@ -145,7 +143,7 @@ export const loadChat = Effect.fnUntraced(function* ({
 
 function toStoredParts(parts: readonly ChatPart[]): string {
   // Leaves out what the other tables hold.
-  return JSON.stringify(parts.map((part): StoredPart => parseStoredPart(part)));
+  return JSON.stringify(parseStoredParts(parts));
 }
 
 /** Saves the message of the user together with the start of the answer, whose id it returns. */

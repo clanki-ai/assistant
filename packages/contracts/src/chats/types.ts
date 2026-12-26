@@ -115,7 +115,6 @@ export const toolCallDecisionSchema = Schema.Struct({ approved: Schema.Boolean }
 
 export type ToolCallPart = typeof toolCallPartSchema.Type;
 export type ChatPart = typeof chatPartSchema.Type;
-export type StoredPart = typeof storedPartSchema.Type;
 export type ChatMessage = typeof chatMessageSchema.Type;
 export type Chat = typeof chatSchema.Type;
 export type ChatSummary = typeof chatSummarySchema.Type;
