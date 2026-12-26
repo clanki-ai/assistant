@@ -17,7 +17,7 @@ export type JobContext = {
   readonly checkpoint: Effect.Effect<void, never, Db>;
 };
 
-/** An expected error of a job. One that is no `AppError` is reported when the job fails for good. */
+/** An expected error of a job. It is reported when the job fails for good. */
 export type JobError = Error & { readonly _tag: string };
 
 /**

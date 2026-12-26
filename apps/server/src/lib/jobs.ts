@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { generateStructured } from "#/lib/ai/generate.ts";
 import type { AiProviders } from "#/lib/ai/service.ts";
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
 /** Everything that runs in the background. `startRuntime()` lets it begin. */
@@ -26,6 +26,7 @@ export const jobRunnerLayer = JobRunner.layer<AiProviders | Db | MailSettings | 
     }),
     handleJob(mailSyncJob, { run: runMailSyncJob }),
   ],
-  onError: captureUnexpectedError,
+  // Also expected errors: nobody waits for the answer of a job.
+  onError: captureError,
   endLimit: STOP_LIMITS.jobEnd,
 });
