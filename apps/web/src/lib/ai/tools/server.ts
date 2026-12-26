@@ -14,9 +14,9 @@ import {
   createAutomationSchema,
   updateAutomationToolSchema,
 } from "@clanki/contracts/automations/types";
-import { createEntity, listEntities, updateEntity } from "#/lib/ontology/entities.ts";
-import { createLink, listLinks } from "#/lib/ontology/links.ts";
-import { deleteRow, insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
+import { createEntity, listEntities, updateEntity } from "@clanki/ontology/entities";
+import { createLink, listLinks } from "@clanki/ontology/links";
+import { deleteRow, insertRows, listRows, updateRow } from "@clanki/ontology/rows";
 import {
   createEntitySchema,
   createLinkSchema,
@@ -26,7 +26,7 @@ import {
   updateEntitySchema,
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
-import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
+import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
 import { serializeAutomation, serializeCreatedAt } from "./serialize.ts";

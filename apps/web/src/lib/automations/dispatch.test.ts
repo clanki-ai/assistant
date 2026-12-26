@@ -3,11 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "@clanki/db/schema";
 import type { ReportError } from "@clanki/contracts/errors";
-import { createEntity } from "#/lib/ontology/entities.ts";
-import { subscribeToRowEvents } from "#/lib/ontology/events.ts";
-import { insertRows, listRows } from "#/lib/ontology/rows.ts";
+import { createEntity } from "@clanki/ontology/entities";
+import { subscribeToRowEvents } from "@clanki/ontology/events";
+import { insertRows, listRows } from "@clanki/ontology/rows";
 import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
-import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
+import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";

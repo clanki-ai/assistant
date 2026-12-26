@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { runAuthenticatedApiHandler } from "#/lib/api/authenticated.ts";
 import { apiSuccess, parseApiBody, parseApiQuery } from "#/lib/api/response.ts";
-import { insertRows, listRowsFromQuery } from "#/lib/ontology/rows.ts";
+import { insertRows, listRowsFromQuery } from "@clanki/ontology/rows";
 import { insertRowsBodySchema, listRowsQuerySchema } from "@clanki/contracts/ontology/types";
-import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
+import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 
 export const Route = createFileRoute("/api/entities/$entity/rows")({
   server: {

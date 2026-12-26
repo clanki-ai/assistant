@@ -1,6 +1,6 @@
 import { AiPermanentError, isAppError } from "@clanki/contracts/errors";
-import { insertRows, listRows, updateRow } from "#/lib/ontology/rows.ts";
-import { withRowWriteContextAsync } from "#/lib/ontology/write-context.ts";
+import { insertRows, listRows, updateRow } from "@clanki/ontology/rows";
+import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { evaluateStepCondition } from "./conditions.ts";

@@ -1,4 +1,4 @@
-import { listRows } from "#/lib/ontology/rows.ts";
+import { listRows } from "@clanki/ontology/rows";
 
 import { getRunContextValue, resolveTemplateString } from "./templates.ts";
 import type { AgentContextItem, RunContext } from "@clanki/contracts/automations/types";
