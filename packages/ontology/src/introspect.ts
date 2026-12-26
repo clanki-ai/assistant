@@ -1,12 +1,13 @@
 import { sql } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 
-import type { Database } from "@clanki/db";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
+import { query } from "@clanki/db/service";
 import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
 import type { TableColumnInfo } from "./row-validation.ts";
 import { sqliteTypeToColumnType } from "./sqlite-type.ts";
-import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 type TableInfoRow = {
   name: string;
@@ -16,37 +17,28 @@ type TableInfoRow = {
   pk: number;
 };
 
-async function readTableInfo(db: Database, entityName: string): Promise<TableInfoRow[]> {
-  return trustRows(await db.all(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`)));
-}
+const readTableInfo = (entityName: string) =>
+  Effect.map(
+    query((db) => db.all(sql.raw(`PRAGMA table_info(${entityTableSql(entityName)})`))),
+    (rows) => trustRows<TableInfoRow>(rows),
+  );
 
-function tableInfoRowToEntityColumn(row: TableInfoRow): EntityColumn {
-  return {
-    name: row.name,
-    type: sqliteTypeToColumnType(row.type),
-    required: row.notnull === 1,
-  };
-}
+export const getEntityColumns = (entityName: string) =>
+  Effect.map(readTableInfo(entityName), (rows) =>
+    rows.map((row): EntityColumn => ({
+      name: row.name,
+      type: sqliteTypeToColumnType(row.type),
+      required: row.notnull === 1,
+    })),
+  );
 
-function tableInfoRowToTableColumnInfo(row: TableInfoRow): TableColumnInfo {
-  return {
-    name: row.name,
-    sqlType: row.type,
-    notNull: row.notnull === 1,
-    defaultValue: row.dflt_value,
-    primaryKey: row.pk === 1,
-  };
-}
-
-export async function getEntityColumns(db: Database, entityName: string): Promise<EntityColumn[]> {
-  const rows = await readTableInfo(db, entityName);
-  return rows.map((row) => tableInfoRowToEntityColumn(row));
-}
-
-export async function getTableColumns(
-  db: Database,
-  entityName: string,
-): Promise<TableColumnInfo[]> {
-  const rows = await readTableInfo(db, entityName);
-  return rows.map((row) => tableInfoRowToTableColumnInfo(row));
-}
+export const getTableColumns = (entityName: string) =>
+  Effect.map(readTableInfo(entityName), (rows) =>
+    rows.map((row): TableColumnInfo => ({
+      name: row.name,
+      sqlType: row.type,
+      notNull: row.notnull === 1,
+      defaultValue: row.dflt_value,
+      primaryKey: row.pk === 1,
+    })),
+  );

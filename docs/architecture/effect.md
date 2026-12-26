@@ -36,6 +36,7 @@ export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: 
 ```
 
 - **An expected error** is a class of its own that extends `AppError`, with a `_tag`. It has the status and the code of the response, and `Effect.catchTag()` can tell it from others. Never fail with `AppError` itself: in a union, TypeScript lets it swallow the others. Routes do not accept it. This way of modelling errors is to be looked at again (`Schema.TaggedError`) once the contracts are on Effect Schema.
+- **An expected error that its caller has to report** extends `Error`, also with a `_tag`: `captureUnexpectedError()` ignores an `AppError`. Routes do not accept it, so this is for an error that its caller always turns into something else, like `UnreadableCredentialError` in `packages/db`. An error that is also the response extends `AppError`, and is reported where it happens.
 - **An unexpected error** is not in the type: it is a defect, from `Effect.promise()` or `Effect.die()`. Routes answer it with a 500 and report it. A failed query is one. Use `Effect.catchCause()` where the work must go on.
 - Write `return yield* Effect.fail()`, or `??` as above. Without `return`, TypeScript thinks that the code after it still runs.
 - **Between two `yield*`, nothing else runs.** So check and change shared state without one in between.
@@ -59,7 +60,24 @@ export class Turns extends Context.Service<
 
 Add the layer to `Layer.mergeAll()` in `lib/services.ts` of `apps/server`, which starts all of them with the server. What a layer acquires is released when the server stops, and when the development server loads new code, so a service needs no `globalThis`. Use `const { places } = yield* Turns` to get one.
 
-The database is the service `Db` in `@clanki/db/service`. Run each query or `db.batch()` with `query((db) => …)`. For now it takes the database that `initDatabase()` opened.
+The database is the service `Db` in `@clanki/db/service`. Run each query or `db.batch()` with `query((db) => …)`. For now it takes the database that `initDatabase()` opened, because code with promises shares it through `getDb()`.
+
+A function that adds statements to the batch of another one gets `db` as an argument, and is no effect: `closeToolCalls(db, chatId)`. When it has to look something up first, it is an effect that returns such a function. Subscribers of row events do that:
+
+```ts
+subscribeToRowEvents("digests", (event) =>
+  Effect.map(
+    findDigests(event.entity),
+    (found) => (db) => found.map(({ id }) => db.insert(digestItems).values({ id })),
+  ),
+);
+```
+
+A value that belongs to the work, and that few functions read, is a `Context.Reference`, not an `AsyncLocalStorage`. It has a default, so it is not in the type of every function in between. `RowSource` says who writes rows:
+
+```ts
+insertRows("film", rows).pipe(Effect.provideService(RowSource, { type: "api", userId }));
+```
 
 `Layer.mergeAll()` puts services next to each other, and gives none of them to another. Every layer there gets `Db`, from the `Layer.provideMerge(Db.layer)` after it. A layer that needs another service gets it with `Layer.provide()`. Both places then share one `Feeds`, because a layer is made once:
 
@@ -158,13 +176,10 @@ When the providers move to Effect, `AiError` goes away. Each code that somebody 
 
 **A callback that others call**, such as a tool of the assistant, cannot `yield*`. Give it a function that runs effects with the services of the code around it: `Effect.runPromiseWith(yield* Effect.context<Db>())`.
 
-**Code with promises in a package** that calls a function in Effect has no services around it, and only the server has `runEffect()`. Let the server hand it over, as `createAgentTools()` gets it:
+**Code with promises in a package** that calls a function in Effect has no services around it, and only the server has `runEffect()`. Let the server hand it over, as `createAgentTools()` gets it. `RunWithDb` in `@clanki/db/service` is its type:
 
 ```ts
-export async function runJob(
-  job: Job,
-  runEffect: <A, E>(effect: Effect.Effect<A, E, Db>) => Promise<A>,
-) {
+export async function runJob(job: Job, runEffect: RunWithDb) {
   const automation = await runEffect(requireAutomation(job.automationId, job.userId));
 }
 ```
@@ -173,7 +188,7 @@ When the last caller with promises is gone, remove its `runEffect()` or `attempt
 
 ## Tests
 
-Test a function with `it.effect` of `@effect/vitest`, and give it its services. `Db.layer` uses the database of `openTestDatabase()`. To replace a service, use `Effect.provideService(AiProviders, { … })`.
+Test a function with `it.effect` of `@effect/vitest`, and give it its services. `Db.layer` uses the database of `openTestDatabase()`. To replace a service, use `Effect.provideService(AiProviders, { … })`. A test of code with promises runs an effect that only needs the database with `runWithDb()` of `@clanki/db/testing`.
 
 ```ts
 import { expect, it } from "@effect/vitest";

@@ -1,4 +1,5 @@
 import { NonRetryableJobError, type JobContext } from "../jobs/index.ts";
+import type { RunWithDb } from "@clanki/db/service";
 import { AI_NOT_CONFIGURED, AiPermanentError, isAppError } from "@clanki/contracts/errors";
 
 import { executeAutomationStep, type GenerateStructured } from "./executor.ts";
@@ -33,6 +34,7 @@ export async function executeAutomationRun(
   job: AutomationRunJob,
   { signal, checkpoint }: JobContext,
   generate: GenerateStructured,
+  runEffect: RunWithDb,
 ): Promise<void> {
   const run = await findAutomationRun(job);
   const automation = await getAutomationByIdForExecution(job.automationId);
@@ -60,7 +62,7 @@ export async function executeAutomationRun(
       stepResults[step.key] = await executeAutomationStep(
         step,
         { trigger: run.triggerSnapshot, steps: { ...stepResults } },
-        { userId: automation.userId, automationRunId: run.id, signal, generate },
+        { userId: automation.userId, automationRunId: run.id, signal, generate, runEffect },
       );
     } catch (error) {
       throw toStepError(step, error);

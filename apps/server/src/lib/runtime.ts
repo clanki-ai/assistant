@@ -44,7 +44,8 @@ async function start(migrationsFolder: string): Promise<void> {
   const db = await initDatabase({ file: config.databaseFile, migrationsFolder });
   await loadPhoneAddress(db);
 
-  // Before the services of the previous version stop, which its jobs use.
+  // Before the services of the previous version stop, which its mail and jobs use.
+  await stopMail();
   const previousRunner = holder.clankiJobRunner;
   await previousRunner?.stop(0);
   await startServices();
@@ -64,7 +65,7 @@ async function start(migrationsFolder: string): Promise<void> {
     db,
     handlers: [
       handleJob(automationRunJob, {
-        run: (job, context) => executeAutomationRun(job, context, generateStructured),
+        run: (job, context) => executeAutomationRun(job, context, generateStructured, runEffect),
         onFailed: recordAutomationRunFailure,
       }),
       handleJob(mailSyncJob, {

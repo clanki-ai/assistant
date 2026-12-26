@@ -1,7 +1,15 @@
-import { AppError } from "@clanki/contracts/errors";
-import { validateRowValue, type RowRecord, type TableColumnInfo } from "./row-validation.ts";
-import { classifySqliteStorageKind } from "./sqlite-type.ts";
+import * as Effect from "effect/Effect";
+
 import type { ListRowsOptions, ListRowsQuery, RowValues } from "@clanki/contracts/ontology/types";
+
+import {
+  InvalidRowInput,
+  requireColumn,
+  validateRowValue,
+  type RowRecord,
+  type TableColumnInfo,
+} from "./row-validation.ts";
+import { classifySqliteStorageKind } from "./sqlite-type.ts";
 
 export type NormalizedListRowsOptions = {
   sortColumn: string;
@@ -38,60 +46,52 @@ function parseQueryFilterValue(
   return raw;
 }
 
-export function validateListRowsOptions(
+export const validateListRowsOptions = Effect.fnUntraced(function* (
   columns: TableColumnInfo[],
   options: ListRowsOptions,
-): NormalizedListRowsOptions {
+) {
   const columnByName = new Map(columns.map((column) => [column.name, column]));
-  const filters = options.filters ?? {};
-
-  const filteredColumns = Object.entries(filters).map(([name, value]) => {
-    const column = columnByName.get(name);
-    if (!column) {
-      throw new AppError(`Unknown column "${name}"`, "unknown_column", 400);
-    }
-    return { column, value };
-  });
+  const filteredColumns: Array<{ column: TableColumnInfo; value: unknown }> = [];
+  for (const [name, value] of Object.entries(options.filters ?? {})) {
+    filteredColumns.push({ column: yield* requireColumn(columnByName, name), value });
+  }
 
   const sortColumn = options.sort ?? "id";
   if (!columnByName.has(sortColumn)) {
-    throw new AppError(`Unknown sort column "${sortColumn}"`, "unknown_column", 400);
+    return yield* Effect.fail(
+      new InvalidRowInput(`Unknown sort column "${sortColumn}"`, "unknown_column"),
+    );
   }
 
-  const normalizedFilters: RowRecord = {};
+  const filters: RowRecord = {};
   for (const { column, value } of filteredColumns) {
-    normalizedFilters[column.name] = validateRowValue(column, value);
+    filters[column.name] = yield* validateRowValue(column, value);
   }
 
-  return {
+  const normalized: NormalizedListRowsOptions = {
     sortColumn,
     order: options.order === "desc" ? "DESC" : "ASC",
     limit: options.limit ?? 100,
-    filters: normalizedFilters,
+    filters,
   };
-}
+  return normalized;
+});
 
-export function parseListRowsQueryParams(
+const RESERVED = new Set(["sort", "order", "limit"]);
+
+export const parseListRowsQueryParams = Effect.fnUntraced(function* (
   columns: TableColumnInfo[],
   searchParams: URLSearchParams,
   query: ListRowsQuery,
 ) {
   const columnByName = new Map(columns.map((column) => [column.name, column]));
-  const reserved = new Set(["sort", "order", "limit"]);
   const filters: RowValues = {};
 
   for (const [key, value] of searchParams.entries()) {
-    if (reserved.has(key)) {
-      continue;
+    if (!RESERVED.has(key)) {
+      filters[key] = parseQueryFilterValue(yield* requireColumn(columnByName, key), value);
     }
-
-    const column = columnByName.get(key);
-    if (!column) {
-      throw new AppError(`Unknown column "${key}"`, "unknown_column", 400);
-    }
-
-    filters[key] = parseQueryFilterValue(column, value);
   }
 
-  return validateListRowsOptions(columns, { ...query, filters });
-}
+  return yield* validateListRowsOptions(columns, { ...query, filters });
+});

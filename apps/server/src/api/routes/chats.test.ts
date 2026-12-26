@@ -65,10 +65,12 @@ beforeEach(async () => {
   runTurn.mockReset();
   deletedAtVendor.mockReset();
   await chooseAiProvider("claude");
-  await createEntity({
-    name: "groceries",
-    columns: [{ name: "item", type: "text", required: false }],
-  });
+  await runEffect(
+    createEntity({
+      name: "groceries",
+      columns: [{ name: "item", type: "text", required: false }],
+    }),
+  );
 });
 afterEach(async () => {
   await stopServices();
@@ -128,8 +130,9 @@ const waitForApproval = (chatId: string, callId = "call-1") =>
     const parts = lastAnswer(await loadChat(chatId))?.parts;
     expect(parts).toContainEqual(expect.objectContaining({ id: callId, state: "waiting" }));
   });
-const entityNames = async () => (await listEntities()).map(({ name }) => name).toSorted();
-const countGroceries = async () => (await listRows("groceries", {})).length;
+const entityNames = async () =>
+  (await runEffect(listEntities())).map(({ name }) => name).toSorted();
+const countGroceries = async () => (await runEffect(listRows("groceries", {}))).length;
 
 /** Has the model ask for a new entity, up to the moment that the user must answer. */
 async function askForBooks() {

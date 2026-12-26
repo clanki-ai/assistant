@@ -1,5 +1,5 @@
 import type { AgentTool } from "@clanki/providers";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
 import { z } from "zod";
 
 import {
@@ -26,9 +26,9 @@ import {
   updateEntitySchema,
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
-import type { Db } from "@clanki/db/service";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import type { RunWithDb } from "@clanki/db/service";
+import { RowSource } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
 
@@ -56,12 +56,9 @@ function defineTool<Input>(definition: {
 }
 
 /** Everything the assistant can do, on behalf of this user. */
-export function createAgentTools(
-  userId: string,
-  runEffect: <A, E>(effect: Effect.Effect<A, E, Db>) => Promise<A>,
-): AgentTool[] {
-  const writeRows = <T>(write: () => Promise<T>) =>
-    withRowWriteContextAsync({ source: { type: "chat", userId } }, write);
+export function createAgentTools(userId: string, runEffect: RunWithDb): AgentTool[] {
+  const writeRows: RunWithDb = (write) =>
+    runEffect(write.pipe(Effect.provideService(RowSource, { type: "chat", userId })));
 
   return [
     defineTool({
@@ -69,7 +66,7 @@ export function createAgentTools(
       description:
         "List all entities (dynamic SQLite tables) registered in the schema, including each table's column definitions.",
       inputSchema: noInputSchema,
-      run: () => listEntities(),
+      run: () => runEffect(listEntities()),
     }),
     defineTool({
       name: "create_entity",
@@ -77,7 +74,7 @@ export function createAgentTools(
         "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean.",
       inputSchema: toToolInput(createEntitySchema),
       needsApproval: true,
-      run: (input) => createEntity(input),
+      run: (input) => runEffect(createEntity(input)),
     }),
     defineTool({
       name: "modify_entity",
@@ -85,13 +82,13 @@ export function createAgentTools(
         "Add columns to an existing entity. Only adding optional columns is supported; renaming entities/columns, removing columns, and changing column types are rejected. Required columns cannot be added when the table already has rows.",
       inputSchema: toToolInput(updateEntitySchema),
       needsApproval: true,
-      run: (input) => updateEntity(input),
+      run: (input) => runEffect(updateEntity(input)),
     }),
     defineTool({
       name: "list_links",
       description: "List all links (foreign-key relationships between entities).",
       inputSchema: noInputSchema,
-      run: () => listLinks(),
+      run: () => runEffect(listLinks()),
     }),
     defineTool({
       name: "create_link",
@@ -99,35 +96,35 @@ export function createAgentTools(
         "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities.",
       inputSchema: toToolInput(createLinkSchema),
       needsApproval: true,
-      run: (input) => createLink(input),
+      run: (input) => runEffect(createLink(input)),
     }),
     defineTool({
       name: "insert_rows",
       description:
         "Insert one or more rows into an existing entity table (up to 100 rows). Each row must provide values for required columns and valid foreign-key ids for link columns.",
       inputSchema: toToolInput(insertRowsSchema),
-      run: ({ entity, rows }) => writeRows(() => insertRows(entity, rows)),
+      run: ({ entity, rows }) => writeRows(insertRows(entity, rows)),
     }),
     defineTool({
       name: "list_rows",
       description:
         "Read rows from an existing entity table. Supports optional equality filters, sorting by a column, and a result limit (default 100, max 1000).",
       inputSchema: toToolInput(listRowsSchema),
-      run: ({ entity, ...options }) => listRows(entity, options),
+      run: ({ entity, ...options }) => runEffect(listRows(entity, options)),
     }),
     defineTool({
       name: "update_row",
       description:
         "Update an existing row in a user-managed entity table by id. Provide only the columns to change; at least one value is required. Cannot modify integration-managed tables (e.g. email, person). Foreign-key link columns must reference existing target rows.",
       inputSchema: toToolInput(updateRowSchema),
-      run: ({ entity, rowId, values }) => writeRows(() => updateRow(entity, rowId, values)),
+      run: ({ entity, rowId, values }) => writeRows(updateRow(entity, rowId, values)),
     }),
     defineTool({
       name: "delete_row",
       description:
         "Delete an existing row from a user-managed entity table by id. Cannot modify integration-managed tables (e.g. email, person). Fails if other rows still reference this row through link columns.",
       inputSchema: toToolInput(deleteRowSchema),
-      run: ({ entity, rowId }) => writeRows(() => deleteRow(entity, rowId)),
+      run: ({ entity, rowId }) => writeRows(deleteRow(entity, rowId)),
     }),
     defineTool({
       name: "list_automations",

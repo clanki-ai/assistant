@@ -15,11 +15,11 @@
   "dependencies": {
     "@clanki/contracts": "workspace:*",
     "@clanki/db": "workspace:*",
-    "drizzle-orm": "^0.45.2"
+    "drizzle-orm": "^0.45.2",
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@types/node": "^26.0.1",
-    "effect": "catalog:",
     "vite-plus": "catalog:"
   }
 }

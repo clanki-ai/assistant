@@ -1,6 +1,9 @@
+import * as Effect from "effect/Effect";
+
 import { AiPermanentError, isAppError } from "@clanki/contracts/errors";
+import type { RunWithDb } from "@clanki/db/service";
 import { insertRows, listRows, updateRow } from "@clanki/ontology/rows";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
+import { RowSource } from "@clanki/ontology/write-context";
 
 import { buildAgentContextPrompt } from "./context.ts";
 import { evaluateStepCondition } from "./conditions.ts";
@@ -23,15 +26,16 @@ type StepOptions = {
   automationRunId: number;
   signal: AbortSignal;
   generate: GenerateStructured;
+  runEffect: RunWithDb;
 };
 
 async function runStructuredAgent(
   step: Extract<AutomationStep, { type: "run_agent" }>,
   outputSchema: Record<string, unknown>,
   context: RunContext,
-  { signal, generate }: StepOptions,
+  { signal, generate, runEffect }: StepOptions,
 ): Promise<Record<string, unknown>> {
-  const contextBlock = await buildAgentContextPrompt(context, step.context);
+  const contextBlock = await buildAgentContextPrompt(context, step.context, runEffect);
 
   const prompt = contextBlock
     ? `${step.prompt}
@@ -79,10 +83,11 @@ async function runAgent(
 async function runInsertRow(
   step: Extract<AutomationStep, { type: "insert_row" }>,
   context: RunContext,
+  runEffect: RunWithDb,
 ): Promise<Record<string, unknown>> {
   const values = resolveRowValues(context, step.values);
 
-  const [row] = await insertRows(step.entity, [values]);
+  const [row] = await runEffect(insertRows(step.entity, [values]));
 
   return { row, created: true };
 }
@@ -90,6 +95,7 @@ async function runInsertRow(
 async function runUpdateRow(
   step: Extract<AutomationStep, { type: "update_row" }>,
   context: RunContext,
+  runEffect: RunWithDb,
 ): Promise<Record<string, unknown>> {
   const values = resolveRowValues(context, step.values);
   const rowId = resolveRowId(context, step.rowId);
@@ -97,7 +103,7 @@ async function runUpdateRow(
     throw new Error(`Invalid row id for update_row step "${step.key}"`);
   }
 
-  const row = await updateRow(step.entity, rowId, values);
+  const row = await runEffect(updateRow(step.entity, rowId, values));
 
   return { row, updated: true };
 }
@@ -105,19 +111,20 @@ async function runUpdateRow(
 async function runUpsertRow(
   step: Extract<AutomationStep, { type: "upsert_row" }>,
   context: RunContext,
+  runEffect: RunWithDb,
 ): Promise<Record<string, unknown>> {
   const matchOn = resolveRowValues(context, step.matchOn);
   const values = resolveRowValues(context, { ...matchOn, ...step.values });
 
-  const existing = await listRows(step.entity, { filters: matchOn, limit: 1 });
+  const existing = await runEffect(listRows(step.entity, { filters: matchOn, limit: 1 }));
   const existingRow = existing.at(0);
 
   if (existingRow) {
-    const row = await updateRow(step.entity, existingRow.id, values);
+    const row = await runEffect(updateRow(step.entity, existingRow.id, values));
     return { row, created: false };
   }
 
-  const [row] = await insertRows(step.entity, [values]);
+  const [row] = await runEffect(insertRows(step.entity, [values]));
 
   return { row, created: true };
 }
@@ -160,19 +167,21 @@ export async function executeAutomationStep(
     return { skipped: true };
   }
 
-  const { userId, automationRunId } = options;
-  const writeRows = <T>(write: () => Promise<T>) =>
-    withRowWriteContextAsync({ source: { type: "automation", userId, automationRunId } }, write);
+  const { userId, automationRunId, runEffect } = options;
+  const writeRows: RunWithDb = (write) =>
+    runEffect(
+      write.pipe(Effect.provideService(RowSource, { type: "automation", userId, automationRunId })),
+    );
 
   switch (step.type) {
     case "run_agent":
       return runAgent(step, context, options);
     case "insert_row":
-      return writeRows(() => runInsertRow(step, context));
+      return runInsertRow(step, context, writeRows);
     case "update_row":
-      return writeRows(() => runUpdateRow(step, context));
+      return runUpdateRow(step, context, writeRows);
     case "upsert_row":
-      return writeRows(() => runUpsertRow(step, context));
+      return runUpsertRow(step, context, writeRows);
     case "webhook":
       return runWebhook(step, context, options.signal);
     default:

@@ -3,14 +3,13 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "@clanki/db/schema";
-import { Db } from "@clanki/db/service";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
-import { withRowWriteContextAsync } from "@clanki/ontology/write-context";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { RowSource } from "@clanki/ontology/write-context";
+import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation, deleteAutomation } from "./registry.ts";
@@ -26,7 +25,9 @@ beforeEach(async () => {
   subscribeAutomationsToRowEvents(onError);
   database = await openTestDatabase();
   await createTestUser(database.db);
-  await createEntity({ name: "order", columns: [{ name: "title", type: "text", required: true }] });
+  await runWithDb(
+    createEntity({ name: "order", columns: [{ name: "title", type: "text", required: true }] }),
+  );
   const automation = await createAutomation(userId, {
     name: "On order",
     enabled: true,
@@ -45,11 +46,11 @@ beforeEach(async () => {
 afterEach(() => database.dispose());
 
 const insertOrders = (source: OntologyEventSource, ...titles: string[]) =>
-  withRowWriteContextAsync({ source }, () =>
+  runWithDb(
     insertRows(
       "order",
       titles.map((title) => ({ title })),
-    ),
+    ).pipe(Effect.provideService(RowSource, source)),
   );
 
 it("stores a run and its job for each matching row", async () => {
@@ -82,7 +83,7 @@ it.each(["automation_runs", "jobs"])(
 
     await expect(insertOrders({ type: "api", userId }, "book")).rejects.toThrow(/interrupted/);
 
-    expect(await listRows("order")).toStrictEqual([]);
+    expect(await runWithDb(listRows("order"))).toStrictEqual([]);
     expect(await listAutomationRuns(automationId)).toStrictEqual([]);
   },
 );
@@ -95,23 +96,25 @@ it("saves the row and reports the error when automations cannot be read", async 
 
   await insertOrders({ type: "api", userId }, "book");
 
-  expect(await listRows("order")).toHaveLength(1);
+  expect(await runWithDb(listRows("order"))).toHaveLength(1);
   expect(onError).toHaveBeenCalledOnce();
 });
 
 it("saves the row when a matching automation is deleted just before", async () => {
   // Runs after the automations were looked up, and before the row is written.
-  subscribeToRowEvents("deletion", async () => {
-    await Effect.runPromise(deleteAutomation(automationId, userId).pipe(Effect.provide(Db.layer)));
-    return [];
-  });
+  subscribeToRowEvents("deletion", () =>
+    deleteAutomation(automationId, userId).pipe(
+      Effect.orDie,
+      Effect.as(() => []),
+    ),
+  );
 
   try {
     await insertOrders({ type: "api", userId }, "book");
   } finally {
-    subscribeToRowEvents("deletion", () => Promise.resolve([]));
+    subscribeToRowEvents("deletion", () => Effect.succeed(() => []));
   }
 
-  expect(await listRows("order")).toHaveLength(1);
+  expect(await runWithDb(listRows("order"))).toHaveLength(1);
   expect(await listAutomationRuns(automationId)).toStrictEqual([]);
 });

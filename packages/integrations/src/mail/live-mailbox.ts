@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { UnreadableCredentialError, type CredentialStore } from "@clanki/db/credentials";
 import { getDb } from "@clanki/db";
 import { integrations } from "@clanki/db/schema";
+import type { RunWithDb } from "@clanki/db/service";
 import { enqueueJob } from "@clanki/engine/jobs";
 import { isAppError, type ReportError } from "@clanki/contracts/errors";
 
@@ -18,6 +19,7 @@ export type MailSettings = {
   provider: MailProvider;
   credentials: CredentialStore;
   onError: ReportError;
+  runEffect: RunWithDb;
   logins: LoginLimit;
 };
 
@@ -73,7 +75,7 @@ export function keepMailbox(
   settings: MailSettings,
   firstLogin: LoginKind = "automatic",
 ) {
-  const { provider, credentials, onError, logins } = settings;
+  const { provider, credentials, onError, runEffect, logins } = settings;
   const stopping = new AbortController();
   const isStopping = () => stopping.signal.aborted;
   const reading = createReadingState();
@@ -123,7 +125,7 @@ export function keepMailbox(
       return;
     }
     const { address, credentialId } = found.mailbox;
-    const key = await credentials.read(credentialId);
+    const key = await runEffect(credentials.read(credentialId));
     const login = getNextLogin();
     nextLogin = "automatic";
     if (!(await logins.take(login))) {
@@ -264,6 +266,7 @@ export function keepMailbox(
         provider,
         connection: current,
         onError,
+        runEffect,
         signal: AbortSignal.any(signals),
         reading,
         isThorough: wasThorough || isRequested,

@@ -1,12 +1,29 @@
 import { eq, sql } from "drizzle-orm";
+import * as Effect from "effect/Effect";
 
-import { getDb } from "@clanki/db";
+import { AppError } from "@clanki/contracts/errors";
+import { linkColumnName, type CreateLinkInput } from "@clanki/contracts/ontology/types";
 import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 
 import { buildAddForeignKeyColumnSql } from "./ddl.ts";
-import { AppError } from "@clanki/contracts/errors";
-import { getEntityByName } from "./entities.ts";
-import { linkColumnName, type CreateLinkInput } from "@clanki/contracts/ontology/types";
+import { EntityNotFound, getEntityByName } from "./entities.ts";
+
+class SelfLink extends AppError {
+  readonly _tag = "SelfLink";
+
+  constructor() {
+    super("Source and target entities must be different", "self_link", 400);
+  }
+}
+
+class LinkExists extends AppError {
+  readonly _tag = "LinkExists";
+
+  constructor({ linkName, source }: CreateLinkInput) {
+    super(`Link "${linkName}" already exists on "${source}"`, "link_exists", 409);
+  }
+}
 
 export type OutboundForeignKey = {
   columnName: string;
@@ -15,7 +32,7 @@ export type OutboundForeignKey = {
 
 export function outboundForeignKeys(
   entityName: string,
-  links: Awaited<ReturnType<typeof listLinks>>,
+  links: Effect.Success<ReturnType<typeof listLinks>>,
 ): OutboundForeignKey[] {
   return links.flatMap((link) =>
     link.source === entityName && link.target
@@ -24,12 +41,10 @@ export function outboundForeignKeys(
   );
 }
 
-export async function listLinks() {
-  const db = getDb();
-
-  const links = await db.select().from(ontologyLinks);
-
-  const entities = await db.select().from(ontologyEntities);
+export const listLinks = Effect.fnUntraced(function* () {
+  const [links, entities] = yield* query((db) =>
+    db.batch([db.select().from(ontologyLinks), db.select().from(ontologyEntities)]),
+  );
   const entityById = new Map(entities.map((entity) => [entity.id, entity.name]));
 
   return links.map((link) => ({
@@ -40,70 +55,58 @@ export async function listLinks() {
     columnName: link.columnName,
     createdAt: link.createdAt,
   }));
-}
+});
 
-export async function createLink(input: CreateLinkInput) {
-  const db = getDb();
-
+export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
   if (input.source === input.target) {
-    throw new AppError("Source and target entities must be different", "self_link", 400);
+    return yield* Effect.fail(new SelfLink());
   }
 
-  const sourceEntity = await getEntityByName(input.source);
-  if (!sourceEntity) {
-    throw new AppError(`Source entity "${input.source}" not found`, "entity_not_found", 404);
-  }
+  const sourceEntity =
+    (yield* getEntityByName(input.source)) ??
+    (yield* Effect.fail(new EntityNotFound(`Source entity "${input.source}" not found`)));
+  const targetEntity =
+    (yield* getEntityByName(input.target)) ??
+    (yield* Effect.fail(new EntityNotFound(`Target entity "${input.target}" not found`)));
 
-  const targetEntity = await getEntityByName(input.target);
-  if (!targetEntity) {
-    throw new AppError(`Target entity "${input.target}" not found`, "entity_not_found", 404);
+  const existingLinks = yield* query((db) =>
+    db.select().from(ontologyLinks).where(eq(ontologyLinks.sourceEntityId, sourceEntity.id)),
+  );
+  if (existingLinks.some((link) => link.linkName === input.linkName)) {
+    return yield* Effect.fail(new LinkExists(input));
   }
 
   const columnName = linkColumnName(input.linkName);
-
-  const existingLinksOnSource = await db
-    .select()
-    .from(ontologyLinks)
-    .where(eq(ontologyLinks.sourceEntityId, sourceEntity.id));
-
-  for (const link of existingLinksOnSource) {
-    if (link.linkName === input.linkName) {
-      throw new AppError(
-        `Link "${input.linkName}" already exists on "${input.source}"`,
-        "link_exists",
-        409,
-      );
-    }
-  }
-
   const alterTableSql = buildAddForeignKeyColumnSql(
     sourceEntity.name,
     columnName,
     targetEntity.name,
     input.required,
   );
-
-  await db.batch([
-    db.insert(ontologyLinks).values({
-      sourceEntityId: sourceEntity.id,
-      targetEntityId: targetEntity.id,
-      linkName: input.linkName,
-      columnName,
-    }),
-    db.run(sql.raw(alterTableSql)),
-  ]);
-
-  const links = await listLinks();
-  const created = links.find(
-    (link) =>
-      link.source === input.source &&
-      link.target === input.target &&
-      link.linkName === input.linkName,
+  const [[created]] = yield* query((db) =>
+    db.batch([
+      db
+        .insert(ontologyLinks)
+        .values({
+          sourceEntityId: sourceEntity.id,
+          targetEntityId: targetEntity.id,
+          linkName: input.linkName,
+          columnName,
+        })
+        .returning(),
+      db.run(sql.raw(alterTableSql)),
+    ]),
   );
-
   if (!created) {
-    throw new AppError("Link was created but could not be loaded", "internal_error", 500);
+    return yield* Effect.die(new Error("The link was not returned after it was created"));
   }
 
-  return created;
-}
+  return {
+    id: created.id,
+    source: sourceEntity.name,
+    target: targetEntity.name,
+    linkName: created.linkName,
+    columnName: created.columnName,
+    createdAt: created.createdAt,
+  };
+});
