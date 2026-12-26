@@ -16,9 +16,7 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
       return yield* Effect.fail(new InvalidAutomation(`Duplicate step key "${step.key}"`));
     }
     stepKeys.add(step.key);
-  }
 
-  for (const step of definition.steps) {
     if ("entity" in step && isCoreTypeName(step.entity)) {
       return yield* Effect.fail(
         new InvalidAutomation(

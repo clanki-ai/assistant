@@ -74,7 +74,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
     }
   }
 
-  yield* markAutomationRunSuccess(run.id, stepResults);
+  yield* markAutomationRunSuccess(run.id);
 });
 
 export const recordAutomationRunFailure = Effect.fnUntraced(function* (

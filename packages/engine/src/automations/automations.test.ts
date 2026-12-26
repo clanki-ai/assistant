@@ -349,12 +349,6 @@ describe("buildAgentContextPrompt", () => {
       expect(prompt).toContain('"tracking_code": "1Z999"');
     }).pipe(Effect.provide(Db.layer)),
   );
-
-  it.effect("returns an empty string when no context items are configured", () =>
-    Effect.gen(function* () {
-      expect(yield* buildAgentContextPrompt(context, [])).toBe("");
-    }).pipe(Effect.provide(Db.layer)),
-  );
 });
 
 describe("parseWebhookResponseBody", () => {

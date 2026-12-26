@@ -62,10 +62,7 @@ export function resolveRowId(context: RunContext, rowId: number | string): numbe
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-export function resolveRowValues(
-  context: RunContext,
-  values: Record<string, string | RowValues[string]>,
-): RowValues {
+export function resolveRowValues(context: RunContext, values: RowValues): RowValues {
   const resolved: RowValues = {};
 
   for (const [key, value] of Object.entries(values)) {
@@ -81,7 +78,7 @@ export function resolveRowValues(
         resolvedValue === null
       ) {
         resolved[key] = resolvedValue;
-      } else if (typeof resolvedValue === "object") {
+      } else {
         resolved[key] = JSON.stringify(resolvedValue);
       }
       continue;

@@ -42,8 +42,6 @@ function evaluateClause(row: Record<string, unknown>, clause: FilterClause): boo
       return value === null || value === undefined;
     case "is_not_null":
       return value !== null && value !== undefined;
-    default:
-      return false;
   }
 }
 
