@@ -1,3 +1,5 @@
+import * as Context from "effect/Context";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -15,7 +17,7 @@ import { parseOrNull } from "@clanki/contracts/parse";
 
 import { Cache, type ClientServices } from "./cache.ts";
 import { Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
-import { type Connection, Platform } from "./platform.ts";
+import { type Connection, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
 
@@ -50,6 +52,24 @@ const reach = <A>(ask: (signal: AbortSignal) => PromiseLike<A>) =>
     }),
   );
 
+/** For what takes the server longer than other answers. Only counts in an app that has a limit. */
+const LongerTimeout = Context.Reference<Duration.Input | null>("@clanki/client/LongerTimeout", {
+  defaultValue: () => null,
+});
+
+export const allowTime = (duration: Duration.Input) =>
+  Effect.provideService(LongerTimeout, duration);
+
+/** Takes a server that is silent for this long for gone. */
+const waitFor = (duration: Duration.Input) =>
+  Effect.timeoutOrElse({
+    duration,
+    orElse: () =>
+      Effect.flatMap(Platform, ({ unreachable }) =>
+        Effect.fail(new Unreachable({ message: unreachable })),
+      ),
+  });
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -64,21 +84,21 @@ function toRefusal(text: string): Refused | Unreadable {
 }
 
 /** Stops everything that needs the session, and forgets what it loaded. */
-export const endSession = Effect.gen(function* () {
+export const endSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   const { forget } = yield* Platform;
   const { clear } = yield* SavedAnswers;
   const session = yield* Session;
   const cache = yield* Cache;
-  yield* forget;
+  yield* forget(reason);
   yield* clear;
   session.setEnded(true);
   cache.clear();
   // It can be a request of the cache that found out, which `cache.clear()` then interrupts.
-}).pipe(Effect.uninterruptible);
+}, Effect.uninterruptible);
 
 const noticeEnd = (error: Refused): Effect.Effect<never, Refused | SessionEnded, ClientServices> =>
   error.code === "unauthorized"
-    ? Effect.andThen(endSession, Effect.fail(new SessionEnded()))
+    ? Effect.andThen(endSession("refused"), Effect.fail(new SessionEnded()))
     : Effect.fail(error);
 
 /** For opening a session: there, `unauthorized` is about the link. Use `request()` for the rest. */
@@ -95,10 +115,13 @@ export const requestAt = <
   Effect.gen(function* () {
     const { path, init } = buildRequest(contract, method, ...input);
     const [url, options] = connect(connection, path, init);
-    const { ok, text } = yield* reach(async (signal) => {
+    const answer = reach(async (signal) => {
       const response = await fetch(url, { ...options, signal });
       return { ok: response.ok, text: await response.text() };
     });
+    const { timeout } = yield* Platform;
+    const longer = yield* LongerTimeout;
+    const { ok, text } = yield* timeout === null ? answer : waitFor(longer ?? timeout)(answer);
     if (!ok) {
       return yield* Effect.fail(toRefusal(text));
     }
@@ -146,16 +169,14 @@ export const requestEvents = <Path extends string, Event>(
       buildPath(contract.path, params),
       {},
     );
-    const silent = Effect.timeoutOrElse({
-      duration: SILENCE,
-      orElse: () => Effect.fail(new Unreachable({ message: platform.unreachable })),
-    });
 
     const gone = yield* Effect.acquireRelease(
       Effect.sync(() => new AbortController()),
       (controller) => Effect.sync(() => controller.abort()),
     );
-    const response = yield* silent(reach(() => fetch(url, { ...options, signal: gone.signal })));
+    const response = yield* reach(() => fetch(url, { ...options, signal: gone.signal })).pipe(
+      waitFor(platform.timeout ?? SILENCE),
+    );
     if (!response.ok || !response.body) {
       return yield* Effect.fail(toRefusal(yield* reach(() => response.text())));
     }
@@ -164,7 +185,7 @@ export const requestEvents = <Path extends string, Event>(
     const decoder = new TextDecoder();
     let text = "";
     for (;;) {
-      const { done, value } = yield* silent(reach(() => reader.read()));
+      const { done, value } = yield* waitFor(SILENCE)(reach(() => reader.read()));
       if (done) {
         return;
       }

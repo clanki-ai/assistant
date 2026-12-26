@@ -9,22 +9,27 @@ import {
 } from "@clanki/contracts/api/endpoints";
 import type { ModelChoice } from "@clanki/contracts/api/schemas";
 
-import { defineQuery, invalidate, optimistic } from "../cache.ts";
-import { request } from "../request.ts";
+import { defineQuery, invalidate, optimistic, reload } from "../cache.ts";
+import { allowTime, request } from "../request.ts";
+
+/** The programs of the providers can be slow to start. */
+const START_TIME = "1 minute";
 
 /** Asking starts the program of every provider, so not each time that a chat opens. */
 export const providersQuery = defineQuery(() => ({
-  load: request(aiProvidersApi, "GET"),
+  load: request(aiProvidersApi, "GET").pipe(allowTime(START_TIME)),
   staleAfter: "10 minutes",
   refreshOnReturn: false,
 }));
 
 export const modelsQuery = defineQuery((provider: string) => ({
-  load: request(modelsApi, "GET", { params: { provider } }),
+  load: request(modelsApi, "GET", { params: { provider } }).pipe(allowTime(START_TIME)),
   staleAfter: "10 minutes",
 }));
 
 export const checkProviders = invalidate(providersQuery());
+export const reloadProviders = reload(providersQuery());
+export const reloadModels = (provider: string) => reload(modelsQuery(provider));
 
 export const chooseProvider = (provider: string) =>
   request(aiProvidersApi, "PATCH", { body: { provider } }).pipe(Effect.andThen(checkProviders));

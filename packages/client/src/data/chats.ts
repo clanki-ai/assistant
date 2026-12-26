@@ -16,8 +16,8 @@ import {
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 
-import { defineQuery, forget, invalidate, show, update } from "../cache.ts";
-import { request, requestEvents } from "../request.ts";
+import { defineQuery, forget, invalidate, reload, show, update } from "../cache.ts";
+import { allowTime, request, requestEvents } from "../request.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
@@ -25,7 +25,10 @@ export const chatsQuery = defineQuery(() => ({
   load: request(chatsApi, "GET"),
   // Only an open chat has a stream of events.
   refreshEvery: (chats) => (chats.some(({ activity }) => activity !== "idle") ? "3 seconds" : null),
+  saved: { name: "chats", schema: chatsApi.endpoints.GET.data },
 }));
+
+export const reloadChats = reload(chatsQuery());
 
 function applyStreamEvent(chat: Chat, event: ChatStreamEvent): Chat {
   if (event.type === "chat") {
@@ -50,7 +53,10 @@ export const chatQuery = defineQuery((chatId: string) => ({
         change((chat) => applyStreamEvent(chat, event)),
       ).pipe(Effect.andThen(invalidate(chatsQuery()))),
   },
+  saved: { name: "chat", schema: chatApi.endpoints.GET.data },
 }));
+
+export const reloadChat = (chatId: string) => reload(chatQuery(chatId));
 
 /** Starts a chat when there is none yet. */
 export const sendMessage = Effect.fnUntraced(function* ({
@@ -77,7 +83,9 @@ export const deleteChat = Effect.fnUntraced(function* (chatId: string) {
 
 // The events of the chat show what these two do.
 
-export const stopChat = (chatId: string) => request(chatStopApi, "POST", { params: { chatId } });
+/** Waits for the program of the AI provider to end. */
+export const stopChat = (chatId: string) =>
+  request(chatStopApi, "POST", { params: { chatId } }).pipe(allowTime("30 seconds"));
 
 export const decideToolCall = ({
   approved,

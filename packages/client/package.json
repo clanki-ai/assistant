@@ -10,7 +10,8 @@
     "./errors": "./src/errors.ts",
     "./platform": "./src/platform.ts",
     "./react": "./src/react.ts",
-    "./request": "./src/request.ts"
+    "./request": "./src/request.ts",
+    "./saved": "./src/saved.ts"
   },
   "dependencies": {
     "@clanki/contracts": "workspace:*",

@@ -9,7 +9,7 @@ import {
   tailscaleApi,
 } from "@clanki/contracts/api/endpoints";
 
-import { defineQuery, invalidate, show, update } from "../cache.ts";
+import { defineQuery, invalidate, reload, show, update } from "../cache.ts";
 import { request } from "../request.ts";
 
 /** Everything that has access. */
@@ -17,6 +17,8 @@ export const devicesQuery = defineQuery(() => ({
   load: request(devicesApi, "GET"),
   staleAfter: 0,
 }));
+
+export const reloadDevices = reload(devicesQuery());
 
 /** For the screen that waits for a phone. Keeps `devicesQuery()` up to date, which has the list. */
 export const newDevicesQuery = defineQuery(() => ({

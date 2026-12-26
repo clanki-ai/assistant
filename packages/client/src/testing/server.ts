@@ -3,7 +3,7 @@ import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";
 
 import { Cache, type Query } from "../cache.ts";
-import { type Connection, Platform } from "../platform.ts";
+import { type Connection, Platform, type SessionEnd } from "../platform.ts";
 import { makeServices } from "../services.ts";
 
 type Answer = (init: RequestInit) => Response | Promise<Response>;
@@ -66,7 +66,7 @@ export function eventStream() {
   };
 }
 
-export const forget = vi.fn<() => void>();
+export const forget = vi.fn<(reason: SessionEnd) => void>();
 export const reportError = vi.fn<(error: unknown) => void>();
 
 export const servicesFor = (connection: Connection) =>
@@ -74,7 +74,8 @@ export const servicesFor = (connection: Connection) =>
     Layer.succeed(Platform, {
       connection: Effect.succeed(connection),
       keep: () => Effect.void,
-      forget: Effect.sync(forget),
+      forget: (reason) => Effect.sync(() => forget(reason)),
+      timeout: connection.type === "token" ? "10 seconds" : null,
       unreachable: "Is Clanki running?",
       reportError,
     }),
