@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
@@ -43,13 +43,15 @@ function ConnectPage() {
   // Follows the system theme while the page is open.
   useThemeMode();
 
-  // The router misses a link that is opened in this tab before it has started.
+  const router = useRouter();
+  // The router follows the address only from its first render on, and misses a link that is opened in
+  // this tab just before. Loads that one too. It alone uses links: each of them works only once.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- see above
   useEffect(() => {
-    if (window.location.hash) {
-      window.location.reload();
+    if (router.history.location.href !== router.state.location.href) {
+      void router.load();
     }
-  }, []);
+  }, [router]);
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-sidebar px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-background">
