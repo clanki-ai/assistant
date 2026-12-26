@@ -13,27 +13,16 @@ import {
   type UpdateEntityInput,
 } from "@clanki/contracts/ontology/types";
 
-type TableCountRow = {
-  count: number;
-};
-
 async function getRowCount(entityName: string): Promise<number> {
   const db = getDb();
-  const rows = await db.all<TableCountRow>(
+  const rows = await db.all<{ count: number }>(
     sql.raw(`SELECT COUNT(*) as count FROM ${entityTableSql(entityName)}`),
   );
 
   return rows.at(0)?.count ?? 0;
 }
 
-export type EntityWithColumns = {
-  id: number;
-  name: string;
-  managedBy: string | null;
-  contractVersion: number | null;
-  createdAt: Date;
-  columns: EntityColumn[];
-};
+export type EntityWithColumns = typeof ontologyEntities.$inferSelect & { columns: EntityColumn[] };
 
 export type CreateEntityOptions = {
   managedBy?: string;
