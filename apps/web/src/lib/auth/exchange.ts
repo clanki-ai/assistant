@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { AppConfig } from "#/config/index.ts";
 import type { Database } from "#/db/index.ts";
+import { readSmallBody } from "#/lib/api/response.ts";
 import { AppError } from "#/lib/errors.ts";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord } from "#/lib/zod/json.ts";
@@ -39,7 +40,9 @@ export async function exchangeForSession(
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
     throw new AppError("Send JSON", "unsupported_media_type", 415);
   }
-  const credential = credentialSchema.safeParse(parseJsonRecord(await readSmallBody(request)));
+  const credential = credentialSchema.safeParse(
+    parseJsonRecord(await readSmallBody(request, MAX_BODY_BYTES)),
+  );
   if (!credential.success) {
     throw new AppError("Send either a link or a secret", "validation_error", 400);
   }
@@ -77,18 +80,4 @@ function maySendSecret(request: Request, baseUrl: string): boolean {
     !request.headers.has("sec-fetch-site") &&
     (hostname === "127.0.0.1" || host === new URL(baseUrl).host)
   );
-}
-
-/** Anyone may send a body here, so it does not read more than it needs. */
-async function readSmallBody(request: Request): Promise<string> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of request.body ?? []) {
-    size += chunk.byteLength;
-    if (size > MAX_BODY_BYTES) {
-      throw new AppError("The request is too large", "too_large", 413);
-    }
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }

@@ -28,7 +28,7 @@ packages/
   db/             Drizzle schema, migrations, opening and locking the database
   ontology/       the data model: entities, links, rows, validation, core types
   engine/         workflows: triggers, automations, steps, runs, and the job runner
-  integrations/   external services that ship with Clanki
+  integrations/   external services that ship with Clanki, starting with Gmail
   providers/      AI vendors: sign-in, models and agent sessions
 ```
 
@@ -59,14 +59,15 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 Paths are inside `apps/web/src`.
 
-| Code                                                                                                                                                                                     | Goes to        |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `session-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval` | stays in `web` |
-| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, and the `types.ts` files of ontology, automations and chats                        | `contracts`    |
-| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                    | `db`           |
-| `lib/ontology`                                                                                                                                                                           | `ontology`     |
-| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                       | `engine`       |
-| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/runtime.ts`, `../bin`                                                         | `server`       |
+| Code                                                                                                                                                                                                                                 | Goes to        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| `components/`, pages in `routes/`, `lib/db`, `lib/entities`, theme, all `api.ts` clients, `automations/display.ts`, `session-client.ts`, `lib/chats/activity.ts`, `lib/ai/tool-approval`                                             | stays in `web` |
+| `lib/zod/json.ts`, `lib/errors.ts`, `lib/api/schemas.ts`, `lib/chats/images.ts` and `turn-events.ts`, `provider.ts` and `types.ts` in `integrations/mail`, and the `types.ts` files of ontology, automations, integrations and chats | `contracts`    |
+| `db/`, `jobs/schema.ts`, `../drizzle`                                                                                                                                                                                                | `db`           |
+| `lib/ontology`                                                                                                                                                                                                                       | `ontology`     |
+| `lib/automations`, the runner and queue in `jobs/`                                                                                                                                                                                   | `engine`       |
+| `lib/integrations`, without `client.ts`, `api.ts` and what `contracts` gets                                                                                                                                                          | `integrations` |
+| `routes/api`, `lib/auth*.ts`, `lib/api/response.ts`, the rest of `lib/ai` and `lib/chats`, `config/`, `lib/mail.ts`, `lib/runtime.ts`, `../bin`                                                                                      | `server`       |
 
 ## How today's code keeps to these rules
 
@@ -76,11 +77,12 @@ The lint rule in `scripts/package-boundaries.ts` knows which package each file w
 
 Pages use only `/api`, and Start sends an empty page for each of them (`defaultSsr: false`). The browser decides when to show the page that asks for a link. That protects nothing: the server checks the session of every API request.
 
+- **Mail** is kept up to date by `createMailSync()`, which takes the mail provider, the credential store and the error callback. The server makes one in `lib/mail.ts`, and hands it the jobs that say that something changed. What differs per mail service is in `integrations/mail/provider.ts`, and all use of the IMAP library in `connection.ts` next to it.
 - **The engine** gets a function that asks the AI provider as an argument of `executeAutomationRun()`, and the error callback in `subscribeAutomationsToRowEvents()` and `createJobRunner()`.
-- **Core type names** are in `ontology/types.ts`.
+- **Core type names** are in `ontology/types.ts`. An integration contract can only use those names.
 - **`lib/runtime.ts`** connects these at startup.
 
-There are no integrations at the moment. The one for Gmail was removed, and mail that it imported stays as rows.
+No integration has its own trigger yet: Gmail writes rows, and automations react to those.
 
 ### Row events
 

@@ -15,7 +15,6 @@ export const identifierSchema = z
  */
 const coreTypeNameSchema = z.enum(["email", "person"]);
 
-/** @public For the next integration. There is none now. */
 export type CoreTypeName = z.infer<typeof coreTypeNameSchema>;
 
 export function isCoreTypeName(name: string): boolean {

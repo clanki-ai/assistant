@@ -12,9 +12,25 @@ export function apiError(code: string, message: string, status: number) {
   return json({ error: { code, message } }, { status });
 }
 
-export async function parseJsonBody(request: Request): Promise<unknown> {
+/** Reads no more than `maxBytes`. */
+export async function readSmallBody(request: Request, maxBytes: number): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength;
+    if (size > maxBytes) {
+      throw new AppError("The request is too large", "too_large", 413);
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export async function parseJsonBody(request: Request, maxBytes?: number): Promise<unknown> {
   try {
-    return await request.json();
+    return maxBytes === undefined
+      ? await request.json()
+      : JSON.parse(await readSmallBody(request, maxBytes));
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new AppError("Request body must be valid JSON", "invalid_json", 400);
@@ -42,8 +58,9 @@ export async function parseApiBody<T>(
   request: Request,
   schema: z.ZodType<T>,
   fallbackMessage = "Invalid request body",
+  maxBytes?: number,
 ): Promise<T> {
-  const body = await parseJsonBody(request);
+  const body = await parseJsonBody(request, maxBytes);
   const parsed = schema.safeParse(body);
 
   if (!parsed.success) {
