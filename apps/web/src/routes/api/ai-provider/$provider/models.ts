@@ -19,13 +19,14 @@ export const Route = createFileRoute("/api/ai-provider/$provider/models")({
             return apiSuccess(await provider.models());
           } catch (error) {
             if (error instanceof AiError) {
-              throw new AppError(error.message, "models_unavailable", 502);
+              throw new AppError(error.message, "models_unavailable", 502, { cause: error });
             }
             captureUnexpectedError(error, { source: "ai_provider", provider: params.provider });
             throw new AppError(
               `The models of ${provider.displayName} could not be loaded.`,
               "models_unavailable",
               502,
+              { cause: error },
             );
           }
         }),

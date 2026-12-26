@@ -1,3 +1,4 @@
+/* oxlint-disable clanki/api-route-requires-session -- opens sessions, so `auth-policy.ts` lets it through */
 import { createFileRoute } from "@tanstack/react-router";
 
 import { getConfig, getLocalSecret } from "#/config/index.ts";

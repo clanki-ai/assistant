@@ -313,7 +313,9 @@ export default defineConfig({
       "clanki/no-unreasoned-state-sync": "error",
       "clanki/no-wall-clock-in-tests": "error",
       "clanki/package-boundaries": "error",
+      "clanki/require-error-cause": "error",
       "clanki/require-suppression-reason": "error",
+      "clanki/rows-only-writes": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
       "vite-plus/vitest-matcher-types": "error",
     },
@@ -350,6 +352,20 @@ export default defineConfig({
           "packages/providers/src/grok/sdk.ts",
         ],
         rules: { "node/no-process-env": "off" },
+      },
+      {
+        files: ["apps/web/src/routes/api/**/*.ts"],
+        rules: { "clanki/api-route-requires-session": "error" },
+      },
+      {
+        // The rows module, and tests that set up their data directly.
+        files: [
+          "packages/ontology/src/rows.ts",
+          "**/*.test.ts",
+          "**/testing/**",
+          "apps/web/src/test/**",
+        ],
+        rules: { "clanki/rows-only-writes": "off" },
       },
       {
         // Tests check that these are refused.

@@ -32,7 +32,7 @@ export async function parseJsonBody(request: Request, maxBytes?: number): Promis
       : JSON.parse(await readSmallBody(request, maxBytes));
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new AppError("Request body must be valid JSON", "invalid_json", 400);
+      throw new AppError("Request body must be valid JSON", "invalid_json", 400, { cause: error });
     }
 
     throw error;
