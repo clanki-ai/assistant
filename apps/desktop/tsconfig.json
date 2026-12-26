@@ -1,9 +1,4 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["**/*.ts"],
-  "exclude": ["node_modules"],
-  "compilerOptions": {
-    // Scripts contain functions that Playwright runs in the page.
-    "lib": ["ES2024", "DOM"]
-  }
+  "include": ["**/*.ts"]
 }
