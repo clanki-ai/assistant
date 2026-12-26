@@ -26,7 +26,7 @@ const columnTypeSchema = z.enum(["text", "integer", "real", "boolean"]);
 export const entityColumnSchema = z.object({
   name: identifierSchema,
   type: columnTypeSchema,
-  required: z.boolean().optional().default(false),
+  required: z.boolean().default(false),
 });
 
 export const createEntitySchema = z.object({
@@ -48,7 +48,7 @@ export const createLinkSchema = z.object({
   source: identifierSchema,
   target: identifierSchema,
   linkName: identifierSchema,
-  required: z.boolean().optional().default(false),
+  required: z.boolean().default(false),
 });
 
 export const rowValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
@@ -97,15 +97,15 @@ const listRowsOrderSchema = z.enum(["asc", "desc"]);
 export const listRowsSchema = z.object({
   entity: identifierSchema,
   sort: identifierSchema.optional(),
-  order: listRowsOrderSchema.optional().default("asc"),
-  limit: z.number().int().min(1).max(1000).optional().default(100),
-  filters: rowValuesSchema.optional().default({}),
+  order: listRowsOrderSchema.default("asc"),
+  limit: z.number().int().min(1).max(1000).default(100),
+  filters: rowValuesSchema.default({}),
 });
 
 export const listRowsQuerySchema = z.object({
   sort: identifierSchema.optional(),
-  order: listRowsOrderSchema.optional().default("asc"),
-  limit: z.coerce.number().int().min(1).max(1000).optional().default(100),
+  order: listRowsOrderSchema.default("asc"),
+  limit: z.coerce.number().int().min(1).max(1000).default(100),
 });
 
 export type ColumnType = z.infer<typeof columnTypeSchema>;
