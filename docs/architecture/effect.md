@@ -4,7 +4,7 @@ The server moves to [Effect](https://effect.website) piece by piece, for [#255](
 
 Every package takes `effect` from the catalog in `pnpm-workspace.yaml`, so that there is one version. Its documentation comes with it, in `node_modules/effect/AGENTS.md`. Trust that over what you remember, because version 4 renamed a lot. Prefer what is marked `@stability stable`.
 
-Import the module, not the package: `import * as Effect from "effect/Effect"`. The server is not bundled, and `effect` itself loads every module, which takes about 20 MB and 70 ms more. A lint rule checks this.
+Import the module, not the package: `import * as Effect from "effect/Effect"`. The server is not bundled, and `effect` itself loads every module, which takes about 20 MB and 70 ms more.
 
 ## Functions and errors
 
@@ -150,3 +150,15 @@ it.effect("tries again when the feed does not answer", () =>
 Import the rest, such as `vi` and `beforeEach`, from `vite-plus/test`: both use the same Vitest. Packages take `@effect/vitest` from the catalog, in the version of `effect`.
 
 Test routes as before, with `callApi()` and the normal `it`, and end with `await stopServices()` before the database closes.
+
+## Checks
+
+`pnpm check` catches the mistakes that compile but do not work as they look. Fix the code instead of turning a rule off; when a rule is wrong about good code, change it for everyone.
+
+- **The rules of Effect itself**, from `@effect/tsgo`, in `effect.oxlintrc.json`: its correctness and anti-pattern rules. They know the types, so they find an effect that nobody runs, `yield` without `*`, a missing `return` before `yield* Effect.fail()`, `try` and timers inside an effect, errors of type `unknown` or `Error`, a layer that is provided outside of `lib/services.ts`, and unstable APIs. Tests may use unstable ones, because `@effect/vitest` is.
+- **Running effects** (`Effect.runPromise()` and the like) is only for `lib/services.ts` and tests, so that everything uses the same services and stops with the server.
+- **Three rules of our own**, in `packages/oxlint-plugin`: no `throw` in a generator, no `getDb()` in an effect, and no `Effect.ignore` or `Effect.catch(() => …)` that drops an error without a look at it.
+- **Sessions**: the rule that every route checks the session ignores a check in an effect that nobody runs.
+- **Importing `effect`** as a whole.
+
+`@effect/tsgo` brings its own build of Oxlint, for the exact versions in its README. So upgrade it together with `vite-plus`. It changes nothing in `node_modules`. Only this check uses it: `vp check` and editors use the normal one and do not show these rules.

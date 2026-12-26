@@ -4,11 +4,14 @@ import { configDefaults } from "vite-plus/test/config";
 const useSharedClient =
   "Make requests through `lib/api/client.ts`, which checks the response and explains failures to the user.";
 
+const runAtTheEdges =
+  "Return the effect, and let the route wrapper or `runEffect()` run it with the services of the server. In a callback, use `Effect.runPromiseWith()`.";
+
 export default defineConfig({
   // `vp run` caches these, and CI keeps the cache between runs. Commands run directly are not cached.
   run: {
     tasks: {
-      "check:code": "vp check",
+      "check:code": "vp check && effect-tsgo oxlint --config effect.oxlintrc.json --deny-warnings",
       "check:boundaries": "depcruise --config dependency-cruiser.config.ts apps packages",
       "check:deps": "knip --no-config-hints && knip --production",
       "check:tests": "vp test run",
@@ -318,13 +321,16 @@ export default defineConfig({
       "vitest/prefer-to-have-length": "error",
       "vitest/prefer-todo": "error",
       "clanki/no-db-transaction": "error",
+      "clanki/no-dropped-effect-error": "error",
       "clanki/no-em-dash-copy": "error",
+      "clanki/no-get-db-in-effect": "error",
       "clanki/no-hookless-use-function": "error",
       "clanki/no-manual-memo": "error",
       "clanki/no-raw-error-alert": "error",
       "clanki/no-real-time-wait-in-tests": "error",
       "clanki/no-test-in-loop": "error",
       "clanki/no-test-timeout-or-unreasoned-skip": "error",
+      "clanki/no-throw-in-effect": "error",
       "clanki/no-unreasoned-state-sync": "error",
       "clanki/no-wall-clock-in-tests": "error",
       "clanki/require-error-cause": "error",
@@ -431,6 +437,33 @@ export default defineConfig({
         // looks like a returned value, which the compiler (`noImplicitReturns`) knows better.
         files: ["apps/server/**", "packages/**"],
         rules: { "react/rules-of-hooks": "off", "typescript/consistent-return": "off" },
+      },
+      {
+        files: ["apps/server/**", "packages/**"],
+        rules: {
+          "eslint/no-restricted-properties": [
+            "error",
+            ...[
+              "runPromise",
+              "runPromiseExit",
+              "runSync",
+              "runSyncExit",
+              "runFork",
+              "runCallback",
+            ].map((property) => ({ object: "Effect", property, message: runAtTheEdges })),
+            { object: "ManagedRuntime", property: "make", message: runAtTheEdges },
+          ],
+        },
+      },
+      {
+        // Starts the services and runs effects with them. Tests do so for what they test.
+        files: ["apps/server/src/lib/services.ts", "{apps/server,packages}/**/*.test.ts"],
+        rules: { "eslint/no-restricted-properties": "off" },
+      },
+      {
+        // The service itself.
+        files: ["packages/db/src/service.ts"],
+        rules: { "clanki/no-get-db-in-effect": "off" },
       },
       {
         files: ["apps/web/src/components/ErrorAlert.tsx"],

@@ -3,7 +3,8 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.ts!", "dependency-cruiser.config.ts"],
-      "ignoreBinaries": ["ps"]
+      "ignoreBinaries": ["ps"],
+      "ignoreDependencies": ["@effect/tsgo"]
     },
     "apps/desktop": {
       "entry": ["scripts/start.ts!"]

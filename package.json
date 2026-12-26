@@ -19,6 +19,7 @@
     "pr-screenshots": "node scripts/pr-screenshots.ts"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.80.0",
     "@types/node": "^26.0.1",
     "dependency-cruiser": "18.9.1",
     "knip": "^6.23.0",
