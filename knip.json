@@ -19,7 +19,9 @@
     "packages/db": {
       "includeEntryExports": true,
       "project": ["**/*.ts!", "!src/testing/**!"],
-      "ignoreIssues": { "src/testing/**": ["exports"] }
+      "ignoreIssues": {
+        "src/testing/**": ["exports"]
+      }
     },
     "packages/engine": {
       "includeEntryExports": true
@@ -30,6 +32,9 @@
     "packages/providers": {
       "entry": ["scripts/chat.ts!"],
       "project": ["**/*.ts!", "!src/**/testing/**!"]
+    },
+    "packages/oxlint-plugin": {
+      "project": ["**/*.ts!"]
     }
   },
   "ignoreExportsUsedInFile": true

@@ -348,7 +348,7 @@ export default defineConfig({
       },
       {
         // Loaded by a tool or framework that asks for a default export.
-        files: ["**/*.config.ts", "apps/web/src/server.ts", "scripts/package-boundaries.ts"],
+        files: ["**/*.config.ts", "apps/web/src/server.ts", "packages/oxlint-plugin/src/index.ts"],
         rules: { "import/no-default-export": "off" },
       },
       {
@@ -389,7 +389,7 @@ export default defineConfig({
       },
       {
         name: "clanki",
-        specifier: "./scripts/package-boundaries.ts",
+        specifier: "./packages/oxlint-plugin/src/index.ts",
       },
     ],
   },
