@@ -38,6 +38,8 @@ export const sessionOpenedSchema = z.union([z.object({ token: z.string() }), noC
 
 export type SessionOpened = z.infer<typeof sessionOpenedSchema>;
 
+export type Credential = z.infer<typeof credentialSchema>;
+
 export const signInStepSchema = z.object({ url: z.string(), needsCode: z.boolean() });
 
 export const providerInfoSchema = z.object({

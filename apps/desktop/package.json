@@ -8,6 +8,7 @@
     "dev": "node scripts/start.ts --dev-server"
   },
   "dependencies": {
+    "@clanki/contracts": "workspace:*",
     "@clanki/home": "workspace:*"
   },
   "devDependencies": {

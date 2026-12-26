@@ -39,18 +39,18 @@ Packages are named `@clanki/*`. They export TypeScript source and have no build 
 
 ### Who may import whom
 
-| Package        | May import                                           |
-| -------------- | ---------------------------------------------------- |
-| `home`         | nothing of ours                                      |
-| `contracts`    | nothing of ours                                      |
-| `db`           | `contracts`                                          |
-| `ontology`     | `db`, `contracts`                                    |
-| `engine`       | `ontology`, `db`, `contracts`, types of `providers`  |
-| `integrations` | `engine`, `ontology`, `db`, `contracts`              |
-| `providers`    | `home`, `contracts`                                  |
-| `apps/server`  | all packages                                         |
-| `apps/web`     | `contracts`; it reaches the server only through HTTP |
-| `apps/desktop` | `home`; it starts the server as a process            |
+| Package        | May import                                             |
+| -------------- | ------------------------------------------------------ |
+| `home`         | nothing of ours                                        |
+| `contracts`    | nothing of ours                                        |
+| `db`           | `contracts`                                            |
+| `ontology`     | `db`, `contracts`                                      |
+| `engine`       | `ontology`, `db`, `contracts`, types of `providers`    |
+| `integrations` | `engine`, `ontology`, `db`, `contracts`                |
+| `providers`    | `home`, `contracts`                                    |
+| `apps/server`  | all packages                                           |
+| `apps/web`     | `contracts`; it reaches the server only through HTTP   |
+| `apps/desktop` | `home`, `contracts`; it starts the server as a process |
 
 - Rows publish change events and the engine subscribes. `ontology` never knows about automations.
 - The engine gets its AI provider as an argument. Integrations register job handlers and triggers with the engine, which never imports them.
