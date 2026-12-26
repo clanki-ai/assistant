@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, expect, it } from "vite-plus/test";
+import { assert, afterEach, beforeEach, expect, it } from "vite-plus/test";
 
 import { openTestDatabase } from "./testing/database.ts";
 
@@ -44,6 +44,7 @@ it("refuses another key, and a value that was changed or moved from another row"
 
   const isOther = eq(storedCredentials.id, other);
   const [row] = await database.db.select().from(storedCredentials).where(isOther);
+  assert(row);
   const update = (sealed: Buffer) =>
     database.db.update(storedCredentials).set({ sealed }).where(eq(storedCredentials.id, id));
   await update(row.sealed);

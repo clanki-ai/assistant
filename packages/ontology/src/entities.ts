@@ -183,6 +183,9 @@ export async function updateEntity(input: UpdateEntityInput) {
   }
 
   const [firstColumn, ...remainingColumns] = input.addColumns;
+  if (!firstColumn) {
+    throw new AppError("At least one column is required", "missing_column", 400);
+  }
 
   await db.batch([
     db.run(sql.raw(buildAddColumnSql(entity.name, firstColumn))),

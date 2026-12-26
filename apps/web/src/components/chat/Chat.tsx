@@ -213,10 +213,13 @@ export function Chat({ chatId }: { chatId?: string }) {
 
   // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
   // oxlint-disable-next-line clanki/no-manual-memo -- see above
-  const getItemKey = useCallback((index: number) => messages[index].id, [messages]);
+  const getItemKey = useCallback((index: number) => messages[index]?.id ?? index, [messages]);
   // oxlint-disable-next-line clanki/no-manual-memo -- see above
   const estimateSize = useCallback(
-    (index: number) => estimateMessageSize(messages[index]),
+    (index: number) => {
+      const message = messages[index];
+      return message ? estimateMessageSize(message) : 0;
+    },
     [messages],
   );
 
@@ -372,6 +375,9 @@ export function Chat({ chatId }: { chatId?: string }) {
               >
                 {virtualItems.map((virtualItem) => {
                   const message = messages[virtualItem.index];
+                  if (!message) {
+                    return null;
+                  }
                   const isVisible = hasVisibleContent(message);
 
                   return (

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { assert, afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { integrationExternalIds, integrations } from "@clanki/db/schema";
 import { createTestUser, openTestDatabase } from "@clanki/db/testing";
@@ -72,6 +72,7 @@ describe("rows in the database", () => {
     await createEntity({ name: "book", columns: [] });
     await createLink({ source: "book", target: "author", linkName: "written_by", required: false });
     const [author] = await insertRows("author", [{}]);
+    assert(author);
 
     await expect(insertRows("book", [{ written_by_id: 99 }])).rejects.toMatchObject({
       code: "foreign_key_not_found",

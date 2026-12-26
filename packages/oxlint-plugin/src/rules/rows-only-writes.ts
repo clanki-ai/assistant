@@ -25,7 +25,7 @@ export const rowsOnlyWrites = defineRule({
   create(context) {
     return {
       TaggedTemplateExpression(node) {
-        if (isSql(node.tag) && write.test(node.quasi.quasis[0].value.raw)) {
+        if (isSql(node.tag) && write.test(node.quasi.quasis[0]?.value.raw ?? "")) {
           context.report({ node, message });
         }
       },
@@ -33,7 +33,7 @@ export const rowsOnlyWrites = defineRule({
         const [first] = node.arguments;
         if (
           isSql(node.callee) &&
-          first.type === "Literal" &&
+          first?.type === "Literal" &&
           typeof first.value === "string" &&
           write.test(first.value)
         ) {

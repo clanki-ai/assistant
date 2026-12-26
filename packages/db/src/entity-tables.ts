@@ -47,7 +47,7 @@ export async function prefixEntityTables(db: Database): Promise<void> {
   });
 
   const [first, ...rest] = renames;
-  if (renames.length > 0) {
+  if (first) {
     await db.batch([first, ...rest]);
     log.info(`Gave the tables of ${renames.length} entities their new name`);
   }

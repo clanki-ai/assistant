@@ -21,7 +21,9 @@ export function createFailureLimiter() {
       // The oldest is first.
       if (windows.size > MAX_KEYS) {
         const [oldest] = windows.keys();
-        windows.delete(oldest);
+        if (oldest !== undefined) {
+          windows.delete(oldest);
+        }
       }
       return window.failures <= MAX_FAILURES;
     },

@@ -36,11 +36,10 @@ function findServers(): number[] {
   return run("ps", ["-axo", "pid=,args="])
     .split("\n")
     .flatMap((line) => {
-      const match = /^\s*(\d+) (.*)$/.exec(line);
-      if (!match) {
+      const [, pid, command] = /^\s*(\d+) (.*)$/.exec(line) ?? [];
+      if (pid === undefined || command === undefined) {
         return [];
       }
-      const [, pid, command] = match;
       const isServer = isServerOf(worktree, command, () => workingDirectory(Number(pid)));
       return isServer ? [Number(pid)] : [];
     });

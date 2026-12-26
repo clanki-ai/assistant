@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { assert, afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { collect, describeSessions, type ModelStep } from "../testing/session-contract.ts";
@@ -153,6 +153,7 @@ describe.skipIf(!claude)("Claude", () => {
 
     expect(events.at(-1)).toStrictEqual({ type: "done", stopped: false });
     const [request] = api.requests();
+    assert(request);
     const names = request.tools.map(({ name }) => name);
     // Claude Code adds the placeholder itself. It does nothing, and the guard refuses a call to it.
     expect(names.filter((name) => name !== "DeferredToolPlaceholder")).toStrictEqual([

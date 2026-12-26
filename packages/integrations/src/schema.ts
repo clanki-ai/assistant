@@ -36,11 +36,10 @@ async function ensureContractEntity(
   const existingColumns = await getEntityColumns(db, entity.name);
   const missingColumns = findMissingContractColumns(existingColumns, entity.columns);
 
-  if (missingColumns.length > 0) {
-    const statements = missingColumns.map((column) =>
-      db.run(sql.raw(buildAddColumnSql(entity.name, column))),
-    );
-    const [first, ...rest] = statements;
+  const [first, ...rest] = missingColumns.map((column) =>
+    db.run(sql.raw(buildAddColumnSql(entity.name, column))),
+  );
+  if (first) {
     await db.batch([first, ...rest]);
   }
 

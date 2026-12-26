@@ -7,8 +7,10 @@ const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
 export function extractTemplatePaths(value: string): string[] {
   const paths: string[] = [];
 
-  for (const match of value.matchAll(TEMPLATE_PATTERN)) {
-    paths.push(match[1].trim());
+  for (const [, path] of value.matchAll(TEMPLATE_PATTERN)) {
+    if (path !== undefined) {
+      paths.push(path.trim());
+    }
   }
 
   return paths;

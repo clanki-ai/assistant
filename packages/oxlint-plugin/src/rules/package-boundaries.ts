@@ -83,7 +83,7 @@ function destinationOf(file: string): string | undefined {
 /** The text of a string, or of a template without expressions. */
 function literalText(node: ESTree.Expression): unknown {
   if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
-    return node.quasis[0].value.cooked;
+    return node.quasis[0]?.value.cooked;
   }
   return node.type === "Literal" ? node.value : undefined;
 }

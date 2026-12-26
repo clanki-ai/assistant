@@ -134,12 +134,12 @@ export async function connectDatabase(file: string) {
  */
 export async function emptyWriteAheadLog(client: Client): Promise<void> {
   const [database] = (await client.execute("PRAGMA database_list")).rows;
-  const url = pathToFileURL(z.string().parse(database.file)).href;
+  const url = pathToFileURL(z.string().parse(database?.file)).href;
   // The timeout belongs to a connection, so this takes one of its own.
   const other = createClient({ url, timeout: CHECKPOINT_TIMEOUT_MS, concurrency: 1 });
   try {
     const [result] = (await other.execute("PRAGMA wal_checkpoint(TRUNCATE)")).rows;
-    if (result.busy !== 0) {
+    if (result?.busy !== 0) {
       throw new Error("Another program has the database open.");
     }
   } finally {
