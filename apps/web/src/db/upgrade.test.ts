@@ -1,35 +1,26 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { z } from "zod";
+import { copyMigrationsUntil, migrationsFolder } from "#/test/database.ts";
 
 import { openDatabase, type Database } from "./client.ts";
 
-const migrations = join(import.meta.dirname, "../../drizzle");
 /** The last one of the version that had accounts. */
 const LAST_WITH_ACCOUNTS = "0010_assistant_chats";
-const journalSchema = z.looseObject({ entries: z.array(z.looseObject({ tag: z.string() })) });
 
 let directory: string;
 let db: Database;
 
-const open = (migrationsFolder: string) =>
-  openDatabase({ file: join(directory, "clanki.db"), migrationsFolder });
+const open = (folder: string) =>
+  openDatabase({ file: join(directory, "clanki.db"), migrationsFolder: folder });
 
 /** A database as the version with accounts made it. */
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), "clanki-upgrade-"));
-  const old = join(directory, "drizzle");
-  cpSync(migrations, old, { recursive: true });
-  const file = join(old, "meta/_journal.json");
-  const journal = journalSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-  const end = journal.entries.findIndex(({ tag }) => tag === LAST_WITH_ACCOUNTS) + 1;
-  writeFileSync(file, JSON.stringify({ ...journal, entries: journal.entries.slice(0, end) }));
-
-  db = await open(old);
+  db = await open(copyMigrationsUntil(LAST_WITH_ACCOUNTS, directory));
   // That version did not have it.
   await db.run(sql`PRAGMA user_version = 0`);
   await db.run(
@@ -44,6 +35,20 @@ beforeEach(async () => {
     ('a2', '9', 'google', 'u1', NULL, 'old-google-access', 'old-google-refresh', 'openid https://www.googleapis.com/auth/gmail.readonly', 1)`);
   await db.run(sql`INSERT INTO automations (user_id, name, definition, created_at, updated_at)
     VALUES ('u1', 'mine', '{}', 1, 1)`);
+  await db.run(sql`CREATE TABLE email (id INTEGER PRIMARY KEY, subject TEXT)`);
+  await db.run(sql`INSERT INTO email VALUES (7, 'Your parcel')`);
+  await db.run(sql`INSERT INTO integrations
+    (id, user_id, type, display_name, status, config, credential_ref, contract_version, gmail_address, created_at)
+    VALUES (3, 'u1', 'gmail', 'Gmail', 'connected', '{"maxMessages":9}', 'a2', 2, 'ada@example.com', 1)`);
+  await db.run(sql`INSERT INTO integration_external_ids
+    (integration_id, external_kind, external_id, entity_name, row_id)
+    VALUES (3, 'message', '18f0', 'email', 7)`);
+  await db.run(sql`INSERT INTO integration_sync_runs (integration_id, status, started_at, stats)
+    VALUES (3, 'running', 1, '{}')`);
+  for (const type of ["gmail-sync", "schedule:gmail-watch-renewal", "automation-run"]) {
+    await db.run(sql`INSERT INTO jobs (id, type, payload, run_at, created_at, updated_at)
+      VALUES (${type}, ${type}, '{}', 1, 1, 1)`);
+  }
 });
 afterEach(() => {
   db.$client.close();
@@ -52,7 +57,7 @@ afterEach(() => {
 
 async function upgrade() {
   db.$client.close();
-  db = await open(migrations);
+  db = await open(migrationsFolder);
 }
 
 it("keeps the user, and what belongs to them", async () => {
@@ -62,6 +67,29 @@ it("keeps the user, and what belongs to them", async () => {
   expect(await db.all(sql`SELECT user_id, name FROM automations`)).toEqual([
     { user_id: "u1", name: "mine" },
   ]);
+});
+
+it("disconnects Gmail and keeps its mail", async () => {
+  await upgrade();
+
+  expect(await db.all(sql`SELECT id, status, config, last_address FROM integrations`)).toEqual([
+    {
+      id: 3,
+      status: "disconnected",
+      config: '{"maxMessages":9}',
+      last_address: "ada@example.com",
+    },
+  ]);
+  expect(
+    await db.all(sql`SELECT subject, external_id FROM email
+      JOIN integration_external_ids ON row_id = email.id WHERE integration_id = 3`),
+  ).toEqual([{ subject: "Your parcel", external_id: "18f0" }]);
+  // It would keep the next sync from starting.
+  expect(await db.all(sql`SELECT status FROM integration_sync_runs`)).toEqual([
+    { status: "failed" },
+  ]);
+  // Those of Gmail have nothing left that could run them.
+  expect(await db.all(sql`SELECT type FROM jobs`)).toEqual([{ type: "automation-run" }]);
 });
 
 it("names the table when an entity already has the name of a new one", async () => {

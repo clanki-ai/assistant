@@ -99,6 +99,13 @@
       "when": 1798268668004,
       "tag": "0013_stored_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798268687379,
+      "tag": "0014_drop_google_connection",
+      "breakpoints": true
     }
   ]
 }

@@ -68,20 +68,16 @@ export const integrations = sqliteTable(
     displayName: text("display_name").notNull(),
     status: text().notNull(),
     config: text().notNull(),
-    credentialRef: text("credential_ref"),
     contractVersion: int("contract_version").notNull(),
     lastSyncAt: int("last_sync_at", { mode: "timestamp" }),
     lastSyncError: text("last_sync_error"),
-    gmailAddress: text("gmail_address"),
-    watchExpiration: int("watch_expiration", { mode: "timestamp" }),
+    /** The mailbox of the imported mail. Kept after a disconnect, to recognise the mailbox again. */
+    lastAddress: text("last_address"),
     createdAt: int("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (table) => [
-    uniqueIndex("integrations_user_type_unique").on(table.userId, table.type),
-    uniqueIndex("integrations_gmail_address_unique").on(table.gmailAddress),
-  ],
+  (table) => [uniqueIndex("integrations_user_type_unique").on(table.userId, table.type)],
 );
 
 export const integrationSyncRuns = sqliteTable(
