@@ -257,6 +257,9 @@ importers:
       '@clanki/home':
         specifier: workspace:*
         version: link:../../packages/home
+      '@clanki/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@clanki/ontology':
         specifier: workspace:*
         version: link:../../packages/ontology
@@ -314,15 +317,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.2(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)
-      imapflow:
-        specifier: 2.15.1
-        version: 2.15.1
       lucide-react:
         specifier: ^1.22.0
         version: 1.22.0(react@19.2.7)
-      postal-mime:
-        specifier: 4.2.1
-        version: 4.2.1
       react:
         specifier: ^19.2.7
         version: 19.2.7
@@ -467,6 +464,40 @@ importers:
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
 
   packages/home:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.0.1
+        version: 26.0.1
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
+
+  packages/integrations:
+    dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@clanki/db':
+        specifier: workspace:*
+        version: link:../db
+      '@clanki/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@clanki/ontology':
+        specifier: workspace:*
+        version: link:../ontology
+      drizzle-orm:
+        specifier: ^0.45.2
+        version: 0.45.2(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)
+      imapflow:
+        specifier: 2.15.1
+        version: 2.15.1
+      postal-mime:
+        specifier: 4.2.1
+        version: 4.2.1
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: ^26.0.1
