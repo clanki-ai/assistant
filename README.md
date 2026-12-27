@@ -2,94 +2,59 @@
 
 A personal assistant that works on your own data, and runs on your own computer.
 
-- **Keep track of anything.** Make lists of what matters to you, such as books, parcels or people, and
-  link them to each other.
+- **Keep track of anything.** Clanki keeps lists of what matters to you, such as books, parcels or
+  people, and links them to each other.
 - **Ask the assistant.** It looks things up in your data, and makes lists, automations and apps for you.
-- **Automate.** When something is added, changed or deleted, Clanki can let AI read it, update your data
-  or call another service. For example: save a parcel when a mail with a tracking number arrives.
-- **Bring in your mail.** Clanki imports new mail from Gmail. It only reads your mailbox, and never
-  sends or deletes mail.
-- **Use it anywhere.** Clanki has a desktop app and an iPhone app, and works in your browser.
+- **Automate.** At a set time, or when something in a list changes, Clanki can let AI read it, update
+  your lists, notify your phone or use another service. For example: save a parcel when a mail with a
+  tracking number arrives.
+- **Bring in your mail.** Clanki imports your latest mail from Gmail, and new mail when it arrives. It
+  only reads your mailbox, and never sends or deletes mail.
+- **Use it on your other devices.** Your phone and other computers can use the same Clanki.
 
 ## Start
 
-You need [pnpm](https://pnpm.io/installation) 11 or newer. In the folder of this project, run:
+You need a Mac with an Apple chip (M1 or newer) and macOS 13 or newer.
 
-```bash
-pnpm install
-pnpm desktop
-```
+1. Open the [latest version](https://github.com/clanki-ai/assistant/releases/latest) and download the
+   file that ends in `.dmg`. A version that just came out can take ten minutes to get that file.
+2. Open that file, and drag Clanki to Applications.
+3. Open Clanki. It keeps itself up to date.
 
-To use Clanki in your browser instead, quit the desktop app and run:
-
-```bash
-pnpm build
-pnpm start
-```
-
-This prints a link that opens Clanki. It works once, and `pnpm clanki link` makes a new one. Keep it to
-yourself: whoever opens it first can see and change all your data.
+You can also [run Clanki from source](docs/run-from-source.md), which is for people who know their way
+around a terminal.
 
 ## Set up
 
 Open Settings in Clanki to:
 
-- **Turn on the assistant**, under Providers. Sign in with [Claude Code](https://claude.com/claude-code),
-  which you install first, or with your Grok plan. The rest of Clanki works without one.
-- **Connect Gmail**, under Integrations. This needs an
-  [app password](https://myaccount.google.com/apppasswords) from Google.
-- **Connect your phone or another computer**, under Account in the desktop app. Turn on Connect, or use
-  [Tailscale](https://tailscale.com/download), and scan the code or copy the link. Connect asks you to
-  sign in with Apple or Google, for one computer and up to 6 devices. The computer that runs Clanki has
-  to stay on, with Clanki open.
+- **Turn on the assistant**, under AI. Sign in with [Claude Code](https://claude.com/claude-code), which
+  you install first, or with your Grok plan. The rest of Clanki works without one.
+- **Connect Gmail and other services**, such as Notion or Todoist, under Connected services. Gmail needs
+  an [app password](https://myaccount.google.com/apppasswords) from Google.
+- **Connect your phone or another computer**, under Account on the computer that runs Clanki. That
+  computer has to stay on, with Clanki open. There are two ways:
+  - **Connect** works with the Clanki app, on up to 6 devices. You sign in with Apple or Google.
+  - **[Tailscale](https://tailscale.com/download)** also works in a browser. You install it on both
+    devices.
+
+The iPhone app is still in a private test, so you cannot download it yet. Until then, use Tailscale and
+the browser on your phone.
 
 ## Apps
 
 An app is a page of your own that shows your data, such as the parcels that are on the way. Ask for one
-in a chat: "Make me an app with the parcels that arrive this week, grouped by carrier". You approve what
-it will show, in words. The AI then writes the page and checks it, which can take a few minutes, and you
-open it from the chat or under Apps, also on your iPhone. Ask in a chat to change or delete it as well. A
-change replaces the page, and Clanki keeps no earlier versions.
+in a chat: "Make me an app with the parcels that arrive this week, grouped by carrier". You first see
+what it will show, and approve that. Making it can take a few minutes. You then find it under Apps.
 
-The AI that writes the page gets those words and the names of your tables and columns, but none of what
-is in them. Nothing is saved when the check finds something that a page does not need, such as a
-link to a website.
+To change or delete an app, ask in a chat as well. Clanki does not keep the earlier version.
 
-You can also write a page yourself. Put it in the data folder as `apps/parcels/index.html`, with its name
-in `apps/parcels/app.json` as `{ "name": "Parcels" }` if you like. Clanki does not check that page.
+An app can see everything in your lists, but cannot change it. The AI that makes an app does not see
+what is in your lists, and Clanki checks the app before it saves it. That check can miss something, and a
+malicious app can send your data to someone else. So only use apps that you trust, and be careful with
+one that somebody gives you.
 
-```html
-<ul id="list"></ul>
-<script>
-  clanki.live(
-    "SELECT shop, expected FROM entity_parcel WHERE arrived = ? ORDER BY expected",
-    [false],
-    (rows) => {
-      document
-        .getElementById("list")
-        .replaceChildren(
-          ...rows.map(({ shop, expected }) =>
-            Object.assign(document.createElement("li"), { textContent: `${shop}: ${expected}` }),
-          ),
-        );
-    },
-  );
-</script>
-```
-
-An app asks for its data with SQL for SQLite. The table of `parcel` is `entity_parcel`, and a yes or no
-in it is `1` or `0`. The values for each `?` come in a list.
-
-- `clanki.live(query, values, show)` calls `show` with the rows now, and again when they change, at most
-  about once a second. When the query fails, Clanki shows why at the bottom of the page. Give a function
-  as the fourth argument to do that yourself. The function that `clanki.live` gives back ends it, such as
-  before you start another one because the user picked a filter.
-- `await clanki.sql(query, values)` gives the rows once, and throws an error that says why it failed.
-
-An app can read everything under Data, and change nothing. It cannot load a script, font or image from
-elsewhere, and on the iPhone its links do nothing. In a browser and on the iPhone, a malicious app can
-still [send your data out](https://github.com/clanki-ai/assistant/issues/362), and the check of the AI
-can miss that, so only add pages that you trust.
+If you know HTML, you can also [write an app yourself](docs/apps.md).
 
 ## Your data
 
@@ -98,10 +63,11 @@ can miss that, so only add pages that you trust.
 - The account for Connect keeps your email address and which computer is connected. Connect cannot read
   what it carries, and you can delete the account at [account.clanki.ai](https://account.clanki.ai).
 - Your messages to the assistant, and the data and mail that it or an automation reads with AI, go to
-  the AI provider that you use.
+  the AI company that you use.
 - The assistant cannot read other files or run programs on your computer. It asks you before it makes or
-  changes a list, an automation or an app. It saves notes for itself without asking, and you can read
-  them in Settings, under Notes.
+  changes a list, an automation or an app. It also asks before it uses a connected service, unless you
+  chose "Always allow" for that. It saves notes for itself without asking, and you can read them in
+  Settings, under Notes.
 - The assistant cannot add, change or delete what is in your lists. Only the automations that you
   approved and the import of your mail do that.
 
