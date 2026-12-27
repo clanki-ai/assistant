@@ -13,14 +13,15 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
-import type { GenerateStructured } from "./executor.ts";
+import type { StepServices } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
 import { executeAutomationRun } from "./run.ts";
 import { listAutomationRuns } from "./runs.ts";
 
 const textColumn = (name: string) => ({ name, type: "text" as const, required: false });
 
-const generate: GenerateStructured = () => Effect.die(new Error("Not part of this test"));
+const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
+const services: StepServices = { generate: notPartOfThis, sendNotification: notPartOfThis };
 
 const database = setUpTestDatabase();
 let userId: string;
@@ -42,7 +43,7 @@ const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: R
   });
   yield* insertRows("mail", mails).pipe(Effect.provideService(RowSource, { type: "api", userId }));
   return (yield* listAutomationRuns(id)).map(({ eventId }) =>
-    executeAutomationRun({ automationId: id, eventId }, { checkpoint: Effect.void }, generate),
+    executeAutomationRun({ automationId: id, eventId }, { checkpoint: Effect.void }, services),
   );
 });
 

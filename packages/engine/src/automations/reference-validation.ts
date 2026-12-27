@@ -32,6 +32,7 @@ const OUTPUT_FIELDS = {
   update_row: ["row", "updated", "skipped"],
   upsert_row: ["row", "created", "skipped"],
   webhook: ["status", "body", "skipped"],
+  send_notification: ["phones", "skipped"],
 };
 
 const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));
@@ -182,6 +183,10 @@ function collectStepReferences(step: AutomationStep, references: Reference[]): v
     case "upsert_row":
       collectRecordTemplateReferences(step.matchOn, `matchOn on step "${step.key}"`, references);
       collectRecordTemplateReferences(step.values, `values on step "${step.key}"`, references);
+      break;
+    case "send_notification":
+      collectTemplateReferences(step.title ?? "", `title on step "${step.key}"`, references);
+      collectTemplateReferences(step.message, `message on step "${step.key}"`, references);
       break;
     case "webhook":
       break;

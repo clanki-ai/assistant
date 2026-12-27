@@ -150,6 +150,7 @@ Step types (each needs a unique lowercase key):
 - run_agent: LLM step with prompt; requires outputSchema. It uses the model of this chat, and only the user can pick another, on the page of the automation. Leave out tools, which do not work yet. Use context to inject the user's data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
 - insert_row / update_row / upsert_row: write to user-managed entities only (not email or person). Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
 - webhook: POST/PUT/PATCH to a URL.
+- send_notification: notifies the user on their phones, with a message and an optional title. Both support the same templates as values. Keep them short, and put in only what the user needs, because Expo and Apple deliver the text. Only phones with the Clanki app get it, after the user turned on "Notify this phone" in the settings of the app: tell them so. Steps after it can use {{steps.<key>.phones}}, the number of phones.
 
 Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "schedule", cron, timeZone }, steps: [...] }.`,
       inputSchema: toToolInput(createAutomationToolSchema),

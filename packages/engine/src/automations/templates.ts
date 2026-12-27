@@ -33,7 +33,7 @@ export function getRunContextValue(context: RunContext, path: string): unknown {
   return current;
 }
 
-function resolveTemplateString(context: RunContext, template: string): string {
+export function resolveTemplateString(context: RunContext, template: string): string {
   return template.replaceAll(TEMPLATE_PATTERN, (_match, path: string) => {
     const value = getRunContextValue(context, path.trim());
     if (value === null || value === undefined) {

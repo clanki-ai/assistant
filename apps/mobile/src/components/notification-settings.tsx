@@ -104,7 +104,7 @@ export function NotificationSettings() {
           >
             <RowText
               title="Notify this phone"
-              detail="When Clanki answers, or needs your approval"
+              detail="When Clanki answers, needs your approval, or an automation has news"
             />
             <Switch
               accessibilityLabel="Notify this phone"

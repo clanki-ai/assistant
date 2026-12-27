@@ -30,6 +30,7 @@ const definition = {
     { key: "change", type: "update_row", entity: "book", rowId: "steps.add.id", values: { a: 1 } },
     { key: "keep", type: "upsert_row", entity: "book", matchOn: { a: 1 }, values: { b: null } },
     { key: "tell", type: "webhook", url: "https://a.example", method: "PUT", headers: { a: "b" } },
+    { key: "ring", type: "send_notification", title: "Sorted", message: "It is done" },
   ],
 };
 const automation = { name: "Sort", description: "Sorts books", enabled: false, definition };

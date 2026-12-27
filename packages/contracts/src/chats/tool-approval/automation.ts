@@ -216,6 +216,24 @@ function describeStep(
           { type: "values", title: "Gets", values: describeValues(step.values, scope) },
         ],
       };
+    case "send_notification":
+      return {
+        title: ["Send a notification to your phones"],
+        blocks: [
+          {
+            type: "values",
+            title: null,
+            values: describeValues(
+              { ...(step.title === undefined ? {} : { Title: step.title }), Message: step.message },
+              scope,
+            ),
+          },
+          {
+            type: "warning",
+            text: "Expo and Apple deliver this text, so they can read it.",
+          },
+        ],
+      };
     case "webhook": {
       const host = HOST.exec(step.url)?.[1];
       return {
