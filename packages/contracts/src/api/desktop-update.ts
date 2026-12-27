@@ -7,6 +7,8 @@ export const desktopUpdateSchema = Schema.Struct({
   current: Schema.NullOr(Schema.String),
   /** The newer version that is downloaded, and installed when the app starts again. */
   version: Schema.NullOr(Schema.String),
+  /** What its release says, as text. */
+  notes: Schema.NullOr(Schema.String),
 });
 export type DesktopUpdate = typeof desktopUpdateSchema.Type;
 

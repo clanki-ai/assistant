@@ -16,6 +16,7 @@ import { ChatList } from "#/components/chat/ChatList.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Sidebar,
   SidebarContent,
@@ -119,16 +120,31 @@ export function AppSidebar() {
             </span>
           ) : null}
           {newVersion === null ? null : (
-            <Button
-              size="icon-sm"
-              className="rounded-full"
-              aria-label={`Restart to update to ${newVersion}`}
-              title={`Restart to update to ${newVersion}`}
-              disabled={install.isPending}
-              onClick={() => install.run()}
-            >
-              <ArrowDownToLine aria-hidden />
-            </Button>
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    className="rounded-full"
+                    aria-label={`Update to ${newVersion}`}
+                    title={`Update to ${newVersion}`}
+                  />
+                }
+              >
+                <ArrowDownToLine aria-hidden />
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 gap-3 p-4">
+                <h2 className="font-heading font-medium">Version {newVersion}</h2>
+                {update.data?.notes ? (
+                  <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
+                    {update.data.notes}
+                  </p>
+                ) : null}
+                <Button disabled={install.isPending} onClick={() => install.run()}>
+                  Restart to update
+                </Button>
+              </PopoverContent>
+            </Popover>
           )}
         </div>
       </SidebarFooter>

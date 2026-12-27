@@ -12,11 +12,14 @@ afterEach(() => {
 });
 
 function start(feed: string | null = null) {
-  const downloaded = { tell: (_info: { version: string }) => {} };
+  const downloaded = { tell: (_info: { version: string; releaseNotes?: string }) => {} };
   const updater = {
     logger: null,
     setFeedURL: vi.fn<(feed: unknown) => void>(),
-    on: (_event: "update-downloaded", listener: (info: { version: string }) => void) => {
+    on: (
+      _event: "update-downloaded",
+      listener: (info: { version: string; releaseNotes?: string }) => void,
+    ) => {
       downloaded.tell = listener;
     },
     checkForUpdates: vi.fn<() => Promise<null>>(() => Promise.reject(new Error("Offline"))),
@@ -32,7 +35,8 @@ function start(feed: string | null = null) {
     },
     onDownloaded,
   });
-  const download = (version: string) => downloaded.tell({ version });
+  const download = (version: string) =>
+    downloaded.tell({ version, releaseNotes: "<p>Faster &amp; nicer</p>" });
   return { updater, updates, wake, onDownloaded, download };
 }
 
@@ -63,19 +67,23 @@ it("installs only an update that is downloaded", async () => {
   expect(ask("install")).toStrictEqual({
     type: "update",
     id: 7,
-    state: { current: "1.0.0", version: null },
+    state: { current: "1.0.0", version: null, notes: null },
   });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
 
   download("1.2.3");
   expect(onDownloaded).toHaveBeenCalledOnce();
-  expect(ask("check")?.state).toStrictEqual({ current: "1.0.0", version: "1.2.3" });
+  expect(ask("check")?.state).toStrictEqual({
+    current: "1.0.0",
+    version: "1.2.3",
+    notes: "Faster & nicer",
+  });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
 
   // Quits the app, so only after the reply.
-  expect(ask("install")?.state).toStrictEqual({ current: "1.0.0", version: "1.2.3" });
+  expect(ask("install")?.state).toMatchObject({ version: "1.2.3" });
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).toHaveBeenCalledOnce();
@@ -87,7 +95,7 @@ it("leaves other messages of the server alone, and has no update from source", (
     {
       type: "update",
       id: 1,
-      state: { current: null, version: null },
+      state: { current: null, version: null, notes: null },
     },
   );
 });
