@@ -129,8 +129,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   An answer never approves a call. Grok's SDK (1.7.0) refuses every question, so it has none.
 - The page of an app is not trusted. All that it can ask of Clanki is in `methods` of
   `packages/client/src/data/apps.ts`, which may only read. Its policy, in
-  `packages/contracts/src/apps/frame.ts`, does not stop every way to send data out
-  (issue #362).
+  `packages/contracts/src/apps/frame.ts`, does not stop every way to send data out (issue #362). The
+  settings of the web view in `apps/mobile/src/components/app-view.tsx` close more of them on the phone.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
 - `dependency-cruiser.config.ts` enforces which package may import which. Packages get settings and an

@@ -37,8 +37,13 @@ const openApp = Effect.fnUntraced(function* () {
       },
       whileVisible: (start) => {
         let stop = start();
-        visibility.hide = () => stop();
+        const { hide, show } = visibility;
+        visibility.hide = () => {
+          hide();
+          stop();
+        };
         visibility.show = () => {
+          show();
           stop = start();
         };
         return () => stop();
@@ -239,6 +244,24 @@ it.effect("has no connection while the page is hidden, and runs a live query onc
     yield* later;
     expect(answers).toStrictEqual([result("1", 1), result("1", 2)]);
     expect(countQueries()).toBe(2);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("asks the server nothing while the page is hidden", () =>
+  Effect.gen(function* () {
+    const { change, countQueries, say, server, visibility } = yield* openLiveApp();
+    yield* later;
+    server.answer(QUERY, refusal("too_many_queries", 429));
+    yield* change("parcel");
+    visibility.hide();
+    yield* say(call("2", "sql"));
+    yield* TestClock.adjust("10 minutes");
+    yield* settle;
+    expect(countQueries()).toBe(2);
+
+    visibility.show();
+    yield* settle;
+    expect(countQueries()).toBe(4);
   }).pipe(Effect.provide(services)),
 );
 

@@ -11,7 +11,7 @@ import { appQuerySchema } from "@clanki/contracts/apps/query";
 import { describeIssues, parseOrNull } from "@clanki/contracts/parse";
 
 import { composeAppPage } from "../apps/page.ts";
-import { Cache, type ClientServices, defineQuery } from "../cache.ts";
+import { Cache, type ClientServices, defineQuery, reload } from "../cache.ts";
 import { type ClientError, Refused, Unreachable } from "../errors.ts";
 import { explain } from "../platform.ts";
 import { request } from "../request.ts";
@@ -23,6 +23,10 @@ export const appsQuery = defineQuery(() => ({ load: request(appsApi, "GET") }));
 export const appQuery = defineQuery((slug: string) => ({
   load: request(appApi, "GET", { params: { slug } }),
 }));
+
+export const reloadApps = reload(appsQuery());
+
+export const reloadApp = (slug: string) => reload(appQuery(slug));
 
 const messageSchema = Schema.fromJsonString(
   Schema.Union([
@@ -70,8 +74,7 @@ const canPass = (error: ClientError) =>
 type WhileVisible = (start: () => () => void) => () => void;
 
 const keepRunning = Effect.fnUntraced(function* (ask: Ask, tell: Tell, whileVisible: WhileVisible) {
-  const cache = yield* Cache;
-  const changes = rowChangesQuery().find(cache);
+  const changes = rowChangesQuery().find(yield* Cache);
   type Changes = ReturnType<typeof changes.getState>;
   const news = yield* Latch.make();
   yield* Effect.acquireRelease(
@@ -110,7 +113,6 @@ const keepRunning = Effect.fnUntraced(function* (ask: Ask, tell: Tell, whileVisi
     yield* Result.isFailure(answer) && canPass(answer.failure)
       ? Effect.timeoutOption(change, RETRY)
       : change;
-    yield* cache.isActive.await;
   }
 }, Effect.scoped);
 
@@ -137,7 +139,7 @@ export const serveApp = Effect.fnUntraced(function* ({
   /** Passes on each message of the page, until the function that it gives is called. */
   listen: (receive: (message: unknown) => void) => () => void;
   send: (message: string) => void;
-  /** For a browser, which allows few connections to one server for all of its tabs together. */
+  /** The queries of a page that nobody sees wait until somebody does. */
   whileVisible?: WhileVisible;
 }) {
   const inbox = yield* Queue.unbounded<unknown>();
@@ -145,6 +147,18 @@ export const serveApp = Effect.fnUntraced(function* ({
     Effect.sync(() =>
       listen((message) => {
         Queue.offerUnsafe(inbox, message);
+      }),
+    ),
+    (leave) => Effect.sync(leave),
+  );
+  const isVisible = yield* Latch.make();
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      whileVisible(() => {
+        isVisible.openUnsafe();
+        return () => {
+          isVisible.closeUnsafe();
+        };
       }),
     ),
     (leave) => Effect.sync(leave),
@@ -171,7 +185,8 @@ export const serveApp = Effect.fnUntraced(function* ({
       const { issue } = query.failure;
       return Effect.sync(() => tell(fail(describeIssues(issue))));
     }
-    return run(explain(oneOfFew(runAppQuery(query.success))), tell, whileVisible);
+    const ask = Effect.andThen(isVisible.await, explain(oneOfFew(runAppQuery(query.success))));
+    return run(ask, tell, whileVisible);
   };
 
   for (;;) {
