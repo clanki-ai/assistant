@@ -103,12 +103,6 @@ it("does not start the program while the switch is off", async () => {
   expect(read("calls")).toBe("");
 });
 
-it("follows the server to another port", async () => {
-  await open()("on");
-  expect(await open(PORT + 1)("check")).toStrictEqual(ON);
-  expect(JSON.parse(read("serve.json"))).toStrictEqual(toPort(PORT + 1));
-});
-
 describe("while the app is closed", () => {
   it("has no mapping, and makes it again at the next start", async () => {
     const app = start();

@@ -289,7 +289,7 @@ export function createTailscaleSwitch({
     }
   }
 
-  /** Makes the mapping, or moves ours to the port that the server has now. */
+  /** Makes the mapping, unless it is there. */
   async function turnOn(): Promise<string> {
     const { host, hasCertificates } = await findSelf();
     if (!hasCertificates) {
@@ -299,24 +299,17 @@ export function createTailscaleSwitch({
     if (isPublic) {
       throw new Problem("public");
     }
-    const { claimed } = readRecord();
-    // Also when the move to this port was interrupted.
-    const isOurs = claimed !== null && (root === claimed || root === port);
-    if (claimed !== null && !isOurs) {
+    if (root !== readRecord().claimed) {
       save({ claimed: null });
     }
-    if (isShared || (root !== "nobody" && root !== port && !isOurs)) {
+    if (isShared || (root !== "nobody" && root !== port)) {
       throw new Problem("port-taken");
     }
 
     if (root === "nobody") {
       // First, so that it is known to be ours when this is interrupted.
       save({ claimed: port });
-    }
-    if (root !== port) {
       await makeMapping(host);
-    } else if (isOurs) {
-      save({ claimed: port });
     }
     save({ isOn: true });
     isTurnedOff = false;
