@@ -14,7 +14,7 @@ import { z } from "zod";
 
 import { log } from "@clanki/contracts/log";
 
-/** Where Tailscale installs its program. Not looked up in `PATH`, which other programs can change. */
+/** Not looked up in `PATH`, which other programs can change. */
 const TAILSCALE_PROGRAMS: readonly string[] =
   {
     darwin: [
@@ -27,9 +27,7 @@ const TAILSCALE_PROGRAMS: readonly string[] =
   }[process.platform as string] ?? [];
 
 const TIMEOUT_MS = 10_000;
-/** How long quitting waits. */
 const RELEASE_TIMEOUT_MS = 3_000;
-/** The one port that needs no number in the address. */
 const HTTPS_PORT = 443;
 
 const statusSchema = z.object({
@@ -43,10 +41,7 @@ const statusSchema = z.object({
     .nullish(),
 });
 
-/**
- * The name of a computer in a tailnet, `<computer>.<tailnet>.ts.net`, which becomes a trusted address.
- * Without `xn--`, which stands for letters that can look like others.
- */
+/** Becomes a trusted address, so without `xn--`, which stands for letters that can look like others. */
 const hostSchema = z
   .string()
   .max(253)
@@ -67,7 +62,6 @@ const serveConfigSchema = z.object({
       }),
     )
     .nullish(),
-  /** What the whole internet can reach. */
   AllowFunnel: z.record(z.string(), z.boolean()).nullish(),
 });
 const serveStatusSchema = serveConfigSchema
@@ -77,21 +71,15 @@ type ServeConfig = z.infer<typeof serveConfigSchema>;
 
 const recordSchema = z.object({
   isOn: z.boolean(),
-  /**
-   * The port in the mapping that this app has made, until that is confirmed to be gone. It touches no
-   * other mapping.
-   */
+  /** The port in the mapping that this app has made. It touches no other mapping. */
   claimed: z.number().int().nullable(),
 });
 type SwitchRecord = z.infer<typeof recordSchema>;
 const NOTHING: SwitchRecord = { isOn: false, claimed: null };
 
 type Mapping = {
-  /** The internet reaches the address, or the server in another way. */
   isPublic: boolean;
-  /** Something else answers at the address too, such as at another path. */
   isShared: boolean;
-  /** Where the address itself leads: nowhere, to this port of this computer, or elsewhere. */
   root: "nobody" | "other" | number;
 };
 
@@ -105,7 +93,7 @@ class Problem extends Error {
 }
 const getReason = (error: unknown) => (error instanceof Problem ? error.reason : "failed");
 
-/** What the program prints when it fails. Never logged, because it can contain keys. */
+/** Never log what the program prints, because it can contain keys. */
 const FAILURES: Array<[pattern: RegExp, reason: TailscaleProblem]> = [
   [/logged out|not logged in|needs? login/i, "signed-out"],
   [
@@ -124,7 +112,6 @@ function toProblem(output: string): Problem {
 /** Every way to write a port of this computer that Tailscale accepts. */
 const LOCAL_TARGET = /^(?:[a-z+]+:\/\/)?(?:127(?:\.\d+){3}|localhost|\[::1\]):(\d+)(?:\/|$)/i;
 
-/** Whether the internet reaches this port of this computer through any address. */
 function isFunnelTo(port: number, configs: ServeConfig[]): boolean {
   const publicSites = configs.flatMap((config) =>
     Object.entries(config.AllowFunnel ?? {}).flatMap(([site, isAllowed]) =>
@@ -145,7 +132,7 @@ function readMapping(text: string, host: string, port: number): Mapping {
   // Fails on anything unexpected, because an address that only seems free could be overwritten.
   const status = serveStatusSchema.parse(JSON.parse(text)) ?? {};
   const site = `${host}:${HTTPS_PORT}`;
-  // Those of `tailscale serve` in a terminal, for as long as that runs.
+  // From `tailscale serve` in a terminal that still runs.
   const temporary = Object.values(status.Foreground ?? {});
   const configs = [status, ...temporary];
 
@@ -168,21 +155,14 @@ function readMapping(text: string, host: string, port: number): Mapping {
 }
 
 type Options = {
-  /** Remembers what this app has set up. */
   file: string;
-  /** Of the server of this app. */
   port: number;
-  /** The variables that the program gets. */
   env: NodeJS.ProcessEnv;
-  /** Where to look for the program. Tests have their own. */
   programs?: readonly string[];
   timeoutMs?: number;
 };
 
-/**
- * Leads the HTTPS address that this computer has in its Tailscale network to the server. Only
- * devices in that network can open it: this never uses Funnel, and stops when the address is public.
- */
+/** Never uses Funnel and stops when the address is public, so that only the owner's network can open it. */
 export function createTailscaleSwitch({
   file,
   port,
@@ -215,7 +195,7 @@ export function createTailscaleSwitch({
     }
     const options = {
       timeout: timeoutMs,
-      // It could ignore any other signal, and everything after it would wait.
+      // It could ignore any other signal.
       killSignal: "SIGKILL" as const,
       windowsHide: true,
       // The program of the Mac app otherwise opens its window.
@@ -255,7 +235,7 @@ export function createTailscaleSwitch({
   const findMapping = async (host: string) =>
     readMapping(await run("serve", "status", "--json"), host, port);
 
-  /** Makes the mapping, and gives up the claim on it only when it is not there. */
+  /** Keeps the claim while it cannot tell whether the mapping is there. */
   async function makeMapping(host: string): Promise<void> {
     const target = `http://127.0.0.1:${port}`;
     // It also ends well when it only printed what to do first.
@@ -273,7 +253,6 @@ export function createTailscaleSwitch({
     }
   }
 
-  /** Makes the mapping, unless it is there. */
   async function turnOn(): Promise<string> {
     const { host, hasCertificates } = await findSelf();
     if (!hasCertificates) {
@@ -300,7 +279,6 @@ export function createTailscaleSwitch({
     return `https://${host}`;
   }
 
-  /** Removes what this app has made. Fails while that is not confirmed to be gone. */
   async function removeOurs(): Promise<void> {
     const { claimed } = readRecord();
     if (claimed === null) {
@@ -330,7 +308,6 @@ export function createTailscaleSwitch({
     }
   }
 
-  /** Only turning it off still works from then on. */
   let isReleased = false;
 
   async function answer(action: TailscaleRequest["action"]): Promise<TailscaleState> {
@@ -365,10 +342,7 @@ export function createTailscaleSwitch({
 
   return {
     flip: (action: TailscaleRequest["action"]) => enqueue(() => answer(action)),
-    /**
-     * Call it before the port of the server becomes free, because the next program on that port would
-     * get the requests of the phone. The switch stays on for the next start. Does not wait for long.
-     */
+    /** Call it before the server's port is free: the next program on it would get the requests of the phone. */
     release: async (): Promise<void> => {
       isReleased = true;
       const timeout = sleep(RELEASE_TIMEOUT_MS, undefined, { ref: false });
@@ -380,7 +354,6 @@ export function createTailscaleSwitch({
   };
 }
 
-/** Answers a message of the server, if it is about this. */
 export async function answerTailscaleRequest(
   message: unknown,
   flip: ReturnType<typeof createTailscaleSwitch>["flip"],

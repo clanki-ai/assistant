@@ -1,6 +1,5 @@
 import type { MenuItemConstructorOptions } from "electron";
 
-/** Developer tools are only for the app that runs from source. */
 export function getMenuTemplate(isPackaged: boolean): MenuItemConstructorOptions[] {
   return [
     { role: process.platform === "darwin" ? "appMenu" : "fileMenu" },

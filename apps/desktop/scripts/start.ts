@@ -11,10 +11,6 @@ import { getOrigin, serverEnvironment } from "../src/server.ts";
 import { devServerEntry } from "../src/server-location.ts";
 import { appDirectory, getElectronPath } from "./electron.ts";
 
-/**
- * Starts the desktop app from source: `start.ts [--dev-server] [--hidden] [Electron switches]`.
- * With `--dev-server` it shows a development server with hot reload instead of the built app.
- */
 const options = new Set(process.argv.slice(2));
 const useDevServer = options.delete("--dev-server");
 const hidden = options.delete("--hidden");

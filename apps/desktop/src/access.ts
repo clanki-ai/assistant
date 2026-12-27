@@ -9,7 +9,6 @@ import type { Cookies, OnCompletedListenerDetails, WebRequestFilter } from "elec
 type SessionMethod = keyof typeof sessionApi.endpoints;
 
 type AccessOptions = {
-  /** The part of Electron's `Session` that this uses. */
   session: {
     cookies: Pick<Cookies, "get" | "set">;
     webRequest: {
@@ -23,16 +22,11 @@ type AccessOptions = {
   home: string;
   /** Once it has stopped, another program can answer in its place. */
   isServerRunning: () => boolean;
-  /** The page was refused, and will not be when it loads now. */
   onRenewed: () => void;
   onFailed: (reason: string) => void;
 };
 
-/**
- * Lets the window use the server, without asking its owner for anything. Await it before the first
- * page is loaded. When the server later refuses a request, because the session expired or was
- * removed, it opens another. The page only ever has the cookie, which its scripts cannot read.
- */
+/** Await it before the first page loads. The page only has the cookie, which its scripts cannot read. */
 export async function keepAccess(options: AccessOptions): Promise<void> {
   const { session, origin, onRenewed, onFailed } = options;
   await openSession(options);
@@ -50,7 +44,7 @@ export async function keepAccess(options: AccessOptions): Promise<void> {
           onRenewed();
         }
       },
-      // It stays off after this, so that whatever refuses the secret gets it once. The app ends.
+      // `isRenewing` stays true, so that whatever refuses the secret gets it only once.
       (error: unknown) => {
         if (options.isServerRunning()) {
           onFailed(error instanceof Error ? error.message : String(error));
@@ -78,11 +72,6 @@ async function hasSession(options: AccessOptions): Promise<boolean> {
   return response.ok;
 }
 
-/**
- * Trades the secret in the data folder for a session, unless the window still has one. Fails when
- * the new session does not work either, because the window would then ask for another forever.
- * Returns whether it opened one.
- */
 async function openSession(options: AccessOptions): Promise<boolean> {
   const { session, origin, home } = options;
   if (await hasSession(options)) {
@@ -112,6 +101,7 @@ async function openSession(options: AccessOptions): Promise<boolean> {
     sameSite: "lax",
     expirationDate: Date.now() / 1000 + Number(maxAge),
   });
+  // Otherwise the window would ask for another one forever.
   if (!(await hasSession(options))) {
     throw new Error("Its server keeps refusing this app.");
   }

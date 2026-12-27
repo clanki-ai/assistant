@@ -1,10 +1,6 @@
 import { pathToFileURL } from "node:url";
 
-/**
- * Runs a server in a child process: `server-host.ts <script> [arguments]`. The channel to the parent
- * doubles as a lifeline: when the parent closes it, or dies in any way, the server shuts down as if
- * it was asked to.
- */
+/** The parent has closed the channel or died, and this process would outlive it. */
 process.once("disconnect", () => {
   if (!process.emit("SIGTERM", "SIGTERM")) {
     process.exit();

@@ -7,27 +7,22 @@ import { stripVTControlCharacters } from "node:util";
 import { serverEntry } from "./server-location.ts";
 
 const START_TIMEOUT_MS = 60_000;
-/** Longer than `stop-limits.ts` of the server gives everything there. */
+/** Longer than `stop-limits.ts` of the server. */
 const STOP_TIMEOUT_MS = 15_000;
 const ERROR_LINES = 12;
 
 export type Server = {
   origin: string;
-  /** Resolves when the process ends, whether or not that was asked for. */
   exited: Promise<void>;
   isRunning: () => boolean;
   stop: () => Promise<void>;
 };
 
-/**
- * Settings for a server with its data in `home`, reachable only by a window on this machine. The one
- * other address it may answer to is that for phones, which the owner enters or switches on in the window.
- */
 export function serverEnvironment(home: string, port: number) {
   return {
     CLANKI_HOME: home,
     DATA_DIR: join(home, "data"),
-    // The window's address, and nothing else. Blank counts as set, so `.env` cannot widen it.
+    // Only the window's address. Blank counts as set, so `.env` cannot widen it.
     HOST: "127.0.0.1",
     PORT: String(port),
     PUBLIC_URL: getOrigin(port),
@@ -45,15 +40,10 @@ type ServerOptions = {
   home: string;
   port: number;
   logFile: string;
-  /** Answers what the server asks once it listens, or gives null when the message is not a question. */
   answer: (message: unknown) => Promise<Serializable | null>;
 };
 
-/**
- * Starts the server in its own process, with Electron's binary acting as Node, and waits until it
- * listens. Only our own child can say so: another program that answers on the port is not taken for
- * the server, as the child then fails to start.
- */
+/** Only our own child can say that it listens, because another program could answer on the port. */
 export async function startServer({ home, port, logFile, answer }: ServerOptions): Promise<Server> {
   const log = openLog(logFile);
   const host = fileURLToPath(new URL("server-host.ts", import.meta.url));
@@ -67,7 +57,7 @@ export async function startServer({ home, port, logFile, answer }: ServerOptions
       DESKTOP_APP: "1",
       ELECTRON_RUN_AS_NODE: "1",
     },
-    // Its own process group, so that Ctrl+C reaches only the app, which then stops the server.
+    // Ctrl+C then reaches only the app, which stops the server.
     detached: process.platform !== "win32",
     stdio: ["ignore", log, log, "ipc"],
   });
@@ -120,7 +110,6 @@ function waitUntilReady(child: ChildProcess, logFile: string): Promise<void> {
     child.once("error", (error) => settle(() => reject(error)));
     child.once("exit", (code, signal) => {
       const ending = `Its server stopped with ${signal ?? `exit code ${code}`}.`;
-      // The server prints why it cannot start, such as data that another Clanki is using.
       settle(() => reject(new Error(readLastLines(logFile) || ending)));
     });
   });
@@ -137,7 +126,6 @@ async function stopServer(child: ChildProcess, exited: Promise<void>): Promise<v
   clearTimeout(timeout);
 }
 
-/** Keeps the log of the run before, which is the interesting one after a crash. */
 function openLog(file: string): number {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   if (existsSync(file)) {

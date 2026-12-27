@@ -11,17 +11,14 @@ import { keepAccess } from "./access.ts";
 
 let home: string;
 let server: Server;
-/** What answers on the port of the server. */
 let received: string[];
 let isGenuine: boolean;
-/** Whether the server accepts the session of the window. */
 let isOpen: boolean;
 let isServerRunning: boolean;
 let refuse: () => void;
 const onRenewed = vi.fn<() => void>();
 const onFailed = vi.fn<(reason: string) => void>();
 
-/** Opens the window. Afterwards, `refuse()` is what the window reports about a 401. */
 beforeEach(async () => {
   vi.resetAllMocks();
   received = [];
