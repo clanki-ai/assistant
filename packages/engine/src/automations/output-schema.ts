@@ -31,7 +31,7 @@ function propertySchemaFromJsonSchema(property: unknown): Schema.Codec<unknown> 
   }
 }
 
-function resolvePropertyEntries(schema: Record<string, unknown>): {
+export function resolvePropertyEntries(schema: Record<string, unknown>): {
   properties: Record<string, unknown>;
   required: string[];
 } {

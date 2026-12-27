@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import { InvalidAutomation } from "./errors.ts";
+import { resolvePropertyEntries } from "./output-schema.ts";
 import { extractTemplatePaths } from "./templates.ts";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 
@@ -60,7 +61,7 @@ const validateRunAgentOutputPath = Effect.fnUntraced(function* (
     );
   }
 
-  if (!(first in step.outputSchema)) {
+  if (!Object.hasOwn(resolvePropertyEntries(step.outputSchema).properties, first)) {
     return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
   }
 

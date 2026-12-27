@@ -14,6 +14,7 @@ import { resolveRowValues } from "./templates.ts";
 import {
   automationStepSchema,
   type AutomationDefinition,
+  type AutomationStep,
   type RunContext,
 } from "@clanki/contracts/automations/types";
 import { validateAutomationDefinition } from "./validation.ts";
@@ -135,6 +136,22 @@ describe("validateAutomationDefinition", () => {
 
   it("accepts valid step and trigger references", () => {
     expect(() => validate(validDefinition)).not.toThrow();
+  });
+
+  it("finds the output fields of an outputSchema in normal JSON Schema form", () => {
+    const { outputSchema: properties } = classifyStep;
+    const outputSchema = { type: "object", properties, required: ["tracking_code"] };
+    const steps = (template: string): AutomationStep[] => [
+      { ...classifyStep, outputSchema },
+      { key: "add", type: "insert_row", entity: "parcel", values: { code: template } },
+    ];
+
+    expect(() =>
+      validate({ ...validDefinition, steps: steps("{{steps.classify.tracking_code}}") }),
+    ).not.toThrow();
+    expect(() =>
+      validate({ ...validDefinition, steps: steps("{{steps.classify.properties}}") }),
+    ).toThrow(/Unknown output field "properties"/);
   });
 
   it("rejects unknown step keys", () => {
