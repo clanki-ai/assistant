@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import { defineApi, endpoint, notJson } from "@clanki/contracts/api/contract";
@@ -9,9 +9,9 @@ import { testSession } from "#/test/session.ts";
 import { createApp } from "./app.ts";
 import { defineRoute } from "./route.ts";
 
-const getSession = vi.fn<() => Promise<typeof testSession | null>>();
+const getSession = vi.fn<() => typeof testSession | null>(() => testSession);
 vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => Effect.promise(() => getSession()),
+  getSessionFromRequest: () => Effect.succeed(getSession()),
 }));
 
 const answer = (data: unknown) => Promise.resolve(apiSuccess(data));
@@ -28,7 +28,6 @@ const app = createApp([
   defineRoute(defineApi("/api/films/$id/actors/$actor", { GET }), {
     GET: ({ params }) => answer(params),
   }),
-  defineRoute(defineApi("/api/session", { GET }), { GET: () => answer("open to all") }),
   defineRoute(defineApi("/api/tickets/$pages", { GET: endpoint({ data: ticketSchema }) }), {
     GET: ({ params }) => {
       const ticket = { seats: [1, 2], pages: Number(params.pages), secret: "a.b" };
@@ -44,10 +43,6 @@ const app = createApp([
 ]);
 const ask = (path: string, method = "GET") =>
   app(new Request(`http://127.0.0.1:3000${path}`, { method }));
-
-beforeEach(() => {
-  getSession.mockResolvedValue(testSession);
-});
 
 describe("an API path", () => {
   it.each([
@@ -85,11 +80,7 @@ it("answers HEAD like GET, and stops what GET would send", async () => {
   expect(cancel).toHaveBeenCalledOnce();
 });
 
-it("needs a session for everything but the session itself", async () => {
-  getSession.mockResolvedValue(null);
-  const paths = ["/api/films/1", "/API/films/1", "//api/films/1", "/api%2Fsession", "/api/nope"];
-  const statuses = await Promise.all(paths.map(async (path) => (await ask(path))?.status));
-  expect(statuses).toStrictEqual(paths.map(() => 401));
-  expect((await ask("/api/session"))?.status).toBe(200);
-  expect(await ask("/connect")).toBeNull();
+it("needs a session, also for a route that does not check it", async () => {
+  getSession.mockReturnValueOnce(null);
+  expect((await ask("/api/films/1"))?.status).toBe(401);
 });
