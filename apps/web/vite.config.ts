@@ -19,8 +19,7 @@ if (existsSync(envFile)) {
   process.loadEnvFile(envFile);
 }
 
-const { SENTRY_AUTH_TOKEN: authToken, SENTRY_ORG: org, SENTRY_PROJECT: project } = process.env;
-const uploadSourcemaps = authToken !== undefined && authToken !== "";
+const uploadSourcemaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
 /**
  * Files the development server must never send. It answers for everything in the
@@ -99,9 +98,6 @@ const config = defineConfig({
     }),
     uploadSourcemaps &&
       sentryVitePlugin({
-        authToken,
-        ...(org ? { org } : {}),
-        ...(project ? { project } : {}),
         sourcemaps: {
           filesToDeleteAfterUpload: [join(import.meta.dirname, "dist/**/*.map")],
         },
