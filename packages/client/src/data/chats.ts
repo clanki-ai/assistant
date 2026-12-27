@@ -104,9 +104,12 @@ export const sendMessage = Effect.fnUntraced(function* ({
   chatId: string | undefined;
   message: UserMessageInput;
 }) {
-  const chat = yield* chatId === undefined
-    ? request(chatsApi, "POST", { body: message })
-    : request(chatMessagesApi, "POST", { params: { chatId }, body: message });
+  const send =
+    chatId === undefined
+      ? request(chatsApi, "POST", { body: message })
+      : request(chatMessagesApi, "POST", { params: { chatId }, body: message });
+  // Photos take a while on a mobile network.
+  const chat = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
   yield* show(chatQuery(chat.id), chat);
   yield* invalidate(chatsQuery());
   return chat;

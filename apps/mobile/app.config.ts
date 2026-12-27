@@ -50,6 +50,14 @@ const app: ExpoConfig = {
         microphonePermission: false,
       },
     ],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Clanki uses the photos that you choose to add them to a message.",
+        cameraPermission: "Clanki uses the camera to scan the code that connects your phone.",
+        microphonePermission: false,
+      },
+    ],
     "expo-notifications",
     ["expo-dev-client", { toolsButton: false, addGeneratedScheme: !isRelease }],
   ],
