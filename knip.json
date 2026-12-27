@@ -10,8 +10,7 @@
       "entry": ["scripts/start.ts!"]
     },
     "apps/mobile": {
-      "entry": ["scripts/*.ts!"],
-      "ignoreDependencies": ["expo-updates"]
+      "entry": ["scripts/*.ts!"]
     },
     "apps/relay": {
       "ignoreDependencies": ["cloudflare"]
