@@ -13,9 +13,8 @@
   "exports": {
     "ServerRelay": { "type": "durable-object", "storage": "sqlite" },
   },
-  // Our relay requires an account. To run your own without accounts, remove these two.
+  // Our relay requires an account. To run your own without accounts, remove this.
   "services": [{ "binding": "ACCOUNTS", "service": "clanki-account", "entrypoint": "Accounts" }],
-  "vars": { "MAX_DEVICES": 6 },
   // Per address and Cloudflare location.
   "ratelimits": [
     { "name": "ATTEMPTS", "namespace_id": "2390", "simple": { "limit": 60, "period": 60 } },

@@ -186,7 +186,7 @@ it("connects to the relay only while the switch is on", async () => {
 const challenge = {
   type: "challenge",
   nonce: "n".repeat(43),
-  terms: { needsAccount: true, maxDevices: 2 },
+  terms: { needsAccount: true },
 } as const;
 
 /** The account service, which notes what the server proved that it wants. */
@@ -252,9 +252,9 @@ it("asks for a sign-in when the relay requires an account, and notices when it i
   ]);
 });
 
-it("keeps to the number of devices that the relay allows", async () => {
+it("keeps to 6 devices", async () => {
   await runEffect(switchConnect(true));
-  for (const days of [1, 2, 3]) {
+  for (const days of [1, 2, 3, 4, 5, 6, 7]) {
     const expiresAt = new Date(`2100-01-0${days}`);
     await database.db.insert(oneTimeLinks).values({
       id: `${days}`,
@@ -266,8 +266,10 @@ it("keeps to the number of devices that the relay allows", async () => {
   const socket = await findSocket(1);
   socket.say(challenge);
   socket.say({ type: "accepted" });
-  await eventually(() => expect(socket.devices).toStrictEqual(["3".repeat(43), "2".repeat(43)]));
-  await expect(runEffect(createConnectLink)).rejects.toThrow("Connect allows 2 devices");
+  await eventually(() =>
+    expect(socket.devices).toStrictEqual([7, 6, 5, 4, 3, 2].map((day) => `${day}`.repeat(43))),
+  );
+  await expect(runEffect(createConnectLink)).rejects.toThrow("Connect allows 6 devices");
 });
 
 it("connects again when the relay stays silent", async () => {

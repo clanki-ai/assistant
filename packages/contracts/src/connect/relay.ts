@@ -6,8 +6,8 @@ import { bytes32Schema, proofSchema } from "./proof.ts";
 /** A device sends its token as a second subprotocol, because every WebSocket client can do that. */
 export const SUBPROTOCOL = "clanki-connect.v1";
 
-/** Of any relay. Its settings can allow fewer. */
-export const MAX_DEVICES = 20;
+/** Per server. */
+export const MAX_DEVICES = 6;
 export const MAX_DATA_BYTES = 64 * 1024;
 
 /** A text frame that the relay answers with `PONG`, for clients that cannot send a WebSocket ping. */
@@ -43,7 +43,6 @@ export const proofText = (nonce: string) => `clanki-connect-server-v1${nonce}`;
 
 const relayTermsSchema = Schema.Struct({
   needsAccount: Schema.Boolean,
-  maxDevices: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_DEVICES })),
 });
 
 export type RelayTerms = typeof relayTermsSchema.Type;

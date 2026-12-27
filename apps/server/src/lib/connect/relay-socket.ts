@@ -24,7 +24,7 @@ import { getConfig } from "#/config/index.ts";
 import { TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-import { listRelayDevices, readMaxDevices, saveMaxDevices } from "./devices.ts";
+import { listRelayDevices } from "./devices.ts";
 import { getConnectKeys } from "./keys.ts";
 
 /** Answers a request of the device that has the token with this hash. */
@@ -63,7 +63,7 @@ function openSocket(answer: AnswerDevice, { onNoAccount }: RelayNews) {
   const tunnels = new Map<number, ReturnType<typeof serveTunnel>>();
   const accepted: Deferred.Deferred<RelayTerms> = Deferred.makeUnsafe();
   const hasEnded: Deferred.Deferred<void> = Deferred.makeUnsafe();
-  let terms: RelayTerms = { needsAccount: false, maxDevices: MAX_DEVICES };
+  let terms: RelayTerms = { needsAccount: false };
   const accept = () => {
     Deferred.doneUnsafe(accepted, Effect.succeed(terms));
   };
@@ -162,15 +162,12 @@ const checkSilence = Effect.fnUntraced(function* ({ socket, heard }: Open) {
 /** Looks again and again, because `clanki link --connect` is another process, and because links expire. */
 const keepDevicesCurrent = Effect.fnUntraced(function* (
   { socket }: Open,
-  { needsAccount, maxDevices }: RelayTerms,
+  { needsAccount }: RelayTerms,
   { onConnected }: RelayNews,
 ) {
-  if (maxDevices !== (yield* readMaxDevices)) {
-    yield* saveMaxDevices(maxDevices);
-  }
   let sent = "";
   for (;;) {
-    const devices = (yield* listRelayDevices).slice(0, maxDevices);
+    const devices = (yield* listRelayDevices).slice(0, MAX_DEVICES);
     const message = encodeMessage({ type: "devices", devices });
     if (message !== sent) {
       socket.send(message);
