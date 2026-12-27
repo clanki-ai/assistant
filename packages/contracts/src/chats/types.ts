@@ -7,7 +7,6 @@ import {
   MAX_CHAT_IMAGES_PER_MESSAGE,
 } from "./images.ts";
 
-/** The states of `ToolCallState` in `@clanki/providers`. */
 const toolCallStateSchema = Schema.Literals([
   "waiting",
   "ready",
