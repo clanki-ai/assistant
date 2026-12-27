@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import type { Database } from "@clanki/db";
 import { query } from "@clanki/db/service";
@@ -11,37 +12,30 @@ import { jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
-  AutomationDefinition,
   AutomationRecord,
   AutomationRunRecord,
   AutomationRunStatus,
 } from "@clanki/contracts/automations/types";
 import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 
-function parseDefinitionSnapshot(value: string): AutomationDefinition {
-  const parsed: unknown = JSON.parse(value);
-  return parseUnknown(automationDefinitionSchema, parsed, "Invalid definition snapshot");
-}
-
-function parseTriggerSnapshot(value: string): OntologyEvent {
-  const parsed: unknown = JSON.parse(value);
-  return parseUnknown(ontologyEventSchema, parsed, "Invalid trigger snapshot");
-}
-
-function parseStepResults(value: string | null): Record<string, unknown> | null {
-  if (value === null) {
-    return null;
-  }
-  const parsed: unknown = JSON.parse(value);
-  return parseUnknown(jsonRecordSchema, parsed, "Invalid step results");
-}
-
 function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): AutomationRunRecord {
   return {
     ...row,
-    definitionSnapshot: parseDefinitionSnapshot(row.definitionSnapshot),
-    triggerSnapshot: parseTriggerSnapshot(row.triggerSnapshot),
-    stepResults: parseStepResults(row.stepResults),
+    definitionSnapshot: parseUnknown(
+      Schema.fromJsonString(automationDefinitionSchema),
+      row.definitionSnapshot,
+      "Invalid definition snapshot",
+    ),
+    triggerSnapshot: parseUnknown(
+      Schema.fromJsonString(ontologyEventSchema),
+      row.triggerSnapshot,
+      "Invalid trigger snapshot",
+    ),
+    stepResults: parseUnknown(
+      Schema.NullOr(Schema.fromJsonString(jsonRecordSchema)),
+      row.stepResults,
+      "Invalid step results",
+    ),
   };
 }
 

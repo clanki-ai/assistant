@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import { query } from "@clanki/db/service";
 import { getEntityColumns } from "@clanki/ontology/introspect";
@@ -25,13 +26,13 @@ class AutomationNotFound extends AppError {
   }
 }
 
-function parseDefinition(value: string): AutomationDefinition {
-  const parsed: unknown = JSON.parse(value);
-  return parseUnknown(automationDefinitionSchema, parsed, "Invalid automation definition");
-}
-
 function toAutomationRecord(row: typeof automations.$inferSelect): AutomationRecord {
-  return { ...row, definition: parseDefinition(row.definition) };
+  const definition = parseUnknown(
+    Schema.fromJsonString(automationDefinitionSchema),
+    row.definition,
+    "Invalid automation definition",
+  );
+  return { ...row, definition };
 }
 
 export const listAutomations = Effect.fnUntraced(function* (userId: string) {
