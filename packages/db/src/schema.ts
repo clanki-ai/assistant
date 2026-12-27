@@ -312,6 +312,8 @@ export const automationRuns = sqliteTable(
   },
   (table) => [
     uniqueIndex("automation_runs_automation_event_unique").on(table.automationId, table.eventId),
+    // The other one does not have the runs in the order of their ID.
+    index("automation_runs_automation").on(table.automationId),
   ],
 );
 
