@@ -167,7 +167,6 @@ const NO_MESSAGES: readonly ChatMessage[] = [];
 
 /** One chat, or the start of a new one without `chatId`. */
 export function Chat({ chatId }: { chatId?: string }) {
-  const [didInitialScroll, setDidInitialScroll] = useState(false);
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({});
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -176,6 +175,7 @@ export function Chat({ chatId }: { chatId?: string }) {
   const { data: chat, error: loadError } = useQuery(chatId ? chatQuery(chatId) : null);
   const isRunning = chat !== undefined && isChatRunning(chat);
   const messages = chat?.messages ?? NO_MESSAGES;
+  const hasMessages = messages.length > 0;
 
   const send = useMutation(sendMessage);
   const decide = useMutation(decideToolCall);
@@ -209,13 +209,10 @@ export function Chat({ chatId }: { chatId?: string }) {
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- scrolls the virtualizer once its first messages are measured
   useLayoutEffect(() => {
-    if (didInitialScroll || messages.length === 0) {
-      return;
+    if (hasMessages) {
+      virtualizer.scrollToEnd();
     }
-
-    virtualizer.scrollToEnd();
-    setDidInitialScroll(true);
-  }, [didInitialScroll, messages.length, virtualizer]);
+  }, [hasMessages, virtualizer]);
 
   // An on-screen keyboard takes space from the end, where the newest message is.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- keeps the end in view when the list shrinks
@@ -297,11 +294,7 @@ export function Chat({ chatId }: { chatId?: string }) {
             <div ref={parentRef} className="h-full overflow-y-auto">
               <div className="mx-auto max-w-2xl px-4 py-6">
                 {chat ? (
-                  <div
-                    ref={virtualizer.containerRef}
-                    className="relative w-full"
-                    style={{ height: `${virtualizer.getTotalSize()}px` }}
-                  >
+                  <div ref={virtualizer.containerRef} className="relative w-full">
                     {virtualItems.map((virtualItem) => {
                       const message = messages[virtualItem.index];
                       if (!message) {
@@ -342,7 +335,7 @@ export function Chat({ chatId }: { chatId?: string }) {
               </div>
             </div>
 
-            {!isAtEnd && messages.length > 0 ? (
+            {!isAtEnd && hasMessages ? (
               <Button
                 size="sm"
                 variant="secondary"
