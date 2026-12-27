@@ -1,20 +1,23 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { preload } from "@clanki/client/cache";
-import { entitiesQuery, linksQuery, preloadEntity, rowsQuery } from "@clanki/client/data/entities";
+import {
+  entitiesQuery,
+  findTitleColumn,
+  formatValue,
+  getRowTitle,
+  isLongColumn,
+  linksQuery,
+  preloadEntity,
+  rowsQuery,
+} from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
-import {
-  formatCellValue,
-  formatEntityDate,
-  getEntityListColumns,
-  getRowPrimaryColumn,
-  getRowPrimaryLabel,
-} from "#/lib/entities/display.ts";
+import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -62,13 +65,12 @@ function EntityDetailPage() {
   );
 
   const userColumns = entity.columns.filter((column) => column.name !== "id");
-  const displayColumns = getEntityListColumns(entity.columns).filter(
-    (column) => !column.name.endsWith("_id"),
-  );
-  const tableColumns = getEntityListColumns(entity.columns);
+  const tableColumns = entity.columns.filter(({ name }) => !isLongColumn(name));
   // A card already has these in its title.
-  const titleColumn = getRowPrimaryColumn(entity.columns);
-  const cardColumns = displayColumns.filter(({ name }) => name !== "id" && name !== titleColumn);
+  const titleColumn = findTitleColumn(entity.columns);
+  const cardColumns = tableColumns.filter(
+    ({ name }) => name !== "id" && name !== titleColumn && !name.endsWith("_id"),
+  );
 
   return (
     <Page backTo={entityListBackTo}>
@@ -188,7 +190,7 @@ function EntityDetailPage() {
                       <Card size="sm" className="transition-colors hover:bg-muted/30">
                         <CardHeader className="pb-2">
                           <CardTitle className="truncate text-base">
-                            {getRowPrimaryLabel(row, entity.columns)}
+                            {getRowTitle(row, titleColumn)}
                           </CardTitle>
                           <CardDescription>id {row.id}</CardDescription>
                         </CardHeader>
@@ -202,7 +204,7 @@ function EntityDetailPage() {
                                 >
                                   <dt className="shrink-0 text-muted-foreground">{column.name}</dt>
                                   <dd className="m-0 truncate text-right">
-                                    {formatCellValue(row[column.name], column.type)}
+                                    {formatValue(row[column.name], column.type)}
                                   </dd>
                                 </div>
                               ))}
@@ -236,10 +238,10 @@ function EntityDetailPage() {
                                   params={{ entity: entity.name, rowId: String(row.id) }}
                                   className="touch-target font-medium"
                                 >
-                                  {formatCellValue(row[column.name], column.type)}
+                                  {formatValue(row[column.name], column.type)}
                                 </Link>
                               ) : (
-                                formatCellValue(row[column.name], column.type)
+                                formatValue(row[column.name], column.type)
                               )}
                             </TableCell>
                           ))}

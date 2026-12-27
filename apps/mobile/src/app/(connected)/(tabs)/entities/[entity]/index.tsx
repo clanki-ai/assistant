@@ -3,6 +3,8 @@ import { ActivityIndicator, View } from "react-native";
 
 import {
   entitiesQuery,
+  formatValue,
+  getRowTitle,
   loadOlderRows,
   reloadEntities,
   reloadRowList,
@@ -13,7 +15,7 @@ import { BodyText } from "#/components/body-text.tsx";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { formatValue, getListColumns, getRowTitle } from "#/lib/row-display.ts";
+import { getListColumns } from "#/lib/row-display.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 /** The rows of one entity, with the newest first. */

@@ -2,7 +2,12 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
-import { rowRecordSchema } from "@clanki/contracts/ontology/types";
+import {
+  type ColumnType,
+  type EntityColumn,
+  rowRecordSchema,
+  type RowValues,
+} from "@clanki/contracts/ontology/types";
 
 import { Cache, defineQuery, preload, reload } from "../cache.ts";
 import { request } from "../request.ts";
@@ -123,3 +128,25 @@ export const reloadRow = ({ entity, rowId }: { entity: string; rowId: string }) 
   Effect.all([reload(rowQuery(entity, rowId)), reload(linksQuery())], {
     concurrency: "unbounded",
   });
+
+/** The whole text of a mail is only for the screen of one row. */
+export const isLongColumn = (name: string) => name === "body_text" || name === "body_html";
+
+export const findTitleColumn = (columns: readonly EntityColumn[]) =>
+  columns.find(({ name, type }) => type === "text" && !isLongColumn(name))?.name;
+
+export function formatValue(value: RowValues[string] | undefined, type?: ColumnType): string {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+  if (type === "boolean") {
+    // The server gives 1 or 0.
+    return value === 0 ? "No" : "Yes";
+  }
+  return String(value);
+}
+
+export function getRowTitle(row: typeof rowRecordSchema.Type, column: string | undefined): string {
+  const title = column === undefined ? "" : String(row[column] ?? "").trim();
+  return title === "" ? `#${row.id}` : title;
+}
