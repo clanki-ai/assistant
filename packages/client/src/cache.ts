@@ -233,6 +233,8 @@ function makeEntry<A>(
         Effect.tapError(() =>
           Effect.sync(() => {
             loading = null;
+            // Or a write would take the old data for good, and end the retries.
+            loadedAt = null;
             publish();
           }),
         ),
