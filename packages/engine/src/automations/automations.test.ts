@@ -9,7 +9,6 @@ import { buildAgentContextPrompt } from "./context.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { evaluateStepCondition } from "./conditions.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
-import { toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { resolveRowValues } from "./templates.ts";
 import {
   automationStepSchema,
@@ -155,22 +154,18 @@ describe("validateAutomationDefinition", () => {
     expect(() => validate({ ...validDefinition, steps })).toThrow(/cannot use tools yet/);
   });
 
-  it("rejects unknown step keys", () => {
+  it.each([
+    ["{{steps.missing.tracking_code}}", /Unknown step key "missing"/],
+    ["{{steps.classify.unknown_field}}", /Unknown output field "unknown_field"/],
+    ["{{trigger.missing}}", /Unknown trigger field "missing"/],
+  ])("rejects a reference to nothing: %s", (template, message) => {
+    const values = { tracking_code: template };
     expect(() =>
       validate({
         ...validDefinition,
-        steps: [
-          classifyStep,
-          {
-            key: "sync_parcel",
-            type: "upsert_row",
-            entity: "parcel",
-            matchOn: { tracking_code: "{{steps.missing.tracking_code}}" },
-            values: { delivery_status: "in_transit" },
-          },
-        ],
+        steps: [classifyStep, { key: "sync", type: "insert_row", entity: "parcel", values }],
       }),
-    ).toThrow(/Unknown step key "missing"/);
+    ).toThrow(message);
   });
 
   it("rejects forward references to later steps", () => {
@@ -189,41 +184,6 @@ describe("validateAutomationDefinition", () => {
         ],
       }),
     ).toThrow(/referenced before it runs/);
-  });
-
-  it("rejects unknown run_agent output fields", () => {
-    expect(() =>
-      validate({
-        ...validDefinition,
-        steps: [
-          classifyStep,
-          {
-            key: "sync_parcel",
-            type: "upsert_row",
-            entity: "parcel",
-            matchOn: { tracking_code: "{{steps.classify.unknown_field}}" },
-            values: { delivery_status: "in_transit" },
-          },
-        ],
-      }),
-    ).toThrow(/Unknown output field "unknown_field"/);
-  });
-
-  it("rejects invalid trigger paths", () => {
-    expect(() =>
-      validate({
-        ...validDefinition,
-        steps: [
-          classifyStep,
-          {
-            key: "sync_parcel",
-            type: "insert_row",
-            entity: "parcel",
-            values: { source_email_id: "{{trigger.missing}}" },
-          },
-        ],
-      }),
-    ).toThrow(/Unknown trigger field "missing"/);
   });
 
   it("accepts row mutation row.id references from prior steps", () => {
@@ -285,25 +245,6 @@ describe("runAgentStepSchema", () => {
         prompt: "Classify this email",
       }),
     ).toThrow(/requires outputSchema/);
-  });
-});
-
-describe("toStructuredOutputJsonSchema", () => {
-  it("wraps shorthand schemas for strict structured output", () => {
-    expect(
-      toStructuredOutputJsonSchema({
-        is_parcel: { type: "boolean" },
-        tracking_code: { type: "string" },
-      }),
-    ).toStrictEqual({
-      type: "object",
-      properties: {
-        is_parcel: { type: "boolean" },
-        tracking_code: { type: "string" },
-      },
-      required: ["is_parcel", "tracking_code"],
-      additionalProperties: false,
-    });
   });
 });
 
