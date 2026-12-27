@@ -1,11 +1,14 @@
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Image, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import type { PickedImage } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
 import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
+
+/** Between the height of one line and of two, with the padding. */
+const TWO_LINES = 50;
 
 type ComposerProps = {
   isRunning: boolean;
@@ -14,7 +17,7 @@ type ComposerProps = {
   isAttaching: boolean;
   text: string;
   images: readonly PickedImage[];
-  modelPicker: ReactNode;
+  renderModelPicker: (isCompact: boolean) => ReactNode;
   onChangeText: (text: string) => void;
   onAttach: () => void;
   onRemoveImage: (image: PickedImage) => void;
@@ -29,7 +32,7 @@ export function Composer({
   isAttaching,
   text,
   images,
-  modelPicker,
+  renderModelPicker,
   onChangeText,
   onAttach,
   onRemoveImage,
@@ -40,6 +43,7 @@ export function Composer({
   // Before iOS 26 there is no glass.
   const hasGlass = isGlassEffectAPIAvailable();
   const Surface = hasGlass ? GlassView : View;
+  const [hasMoreLines, setHasMoreLines] = useState(false);
   const isEmpty = text.trim() === "" && images.length === 0;
   return (
     <Surface
@@ -74,6 +78,9 @@ export function Composer({
         editable={!isSending}
         value={text}
         onChangeText={onChangeText}
+        onContentSizeChange={({ nativeEvent }) =>
+          setHasMoreLines(nativeEvent.contentSize.height > TWO_LINES)
+        }
         style={{
           minHeight: 40,
           maxHeight: 160,
@@ -91,7 +98,9 @@ export function Composer({
           isDisabled={isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
           onPress={onAttach}
         />
-        <View style={{ flex: 1, flexDirection: "row" }}>{modelPicker}</View>
+        <View style={{ flex: 1, flexDirection: "row", justifyContent: "flex-end" }}>
+          {renderModelPicker(!hasMoreLines)}
+        </View>
         {isRunning ? (
           <RowButton
             label="Stop"
