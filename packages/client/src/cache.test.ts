@@ -121,6 +121,27 @@ it.effect("does not show an answer from before a write", () =>
   }).pipe(Effect.provide(services)),
 );
 
+it.effect("still tries again after a write that comes between two attempts", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer(FILMS, data(["Heat"]));
+    (yield* open(filmsQuery())).close();
+    yield* TestClock.adjust("1 minute");
+    server.answer(FILMS, null);
+    const films = yield* open(filmsQuery());
+    yield* TestClock.adjust("1 second");
+    yield* settle;
+    expect(films.read()).toMatchObject({ error: { _tag: "Unreachable" } });
+
+    server.answer(FILMS, data(["Heat", "Alien", "Jaws"]));
+    yield* update(filmsQuery(), addAlien);
+    yield* settle;
+    yield* TestClock.adjust("3 seconds");
+    yield* settle;
+    expect(films.read()).toMatchObject({ data: ["Heat", "Alien", "Jaws"], error: null });
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect("opens the next screen with what a write made old, and loads that again", () =>
   Effect.gen(function* () {
     const server = fakeServer();
