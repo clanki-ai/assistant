@@ -133,8 +133,8 @@ type Track = (messages: TrackedMessage[]) => Effect.Effect<void, never, Db>;
 /**
  * Brings the rows up to date with the mailbox. It saves its progress after every message, so it can
  * stop anywhere, also by a crash or an interruption, and the next one goes on. Doing it again changes
- * nothing. Only one may run per mailbox. Returns the run, which is only recorded when there was
- * something to do or when somebody asked for it.
+ * nothing. Only one may run per mailbox. It is only recorded when there was something to do or when
+ * somebody asked for it.
  */
 export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMailboxOptions) {
   const { integrationId, isRequested } = options;
@@ -170,7 +170,6 @@ export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMail
   yield* Effect.uninterruptibleMask((restore) =>
     Effect.andThen(restore(work), saveSuccess).pipe(Effect.onError(() => saveFailure)),
   );
-  return run;
 });
 
 function getCursor({ uidValidity, nextUid }: MailboxState): string | null {

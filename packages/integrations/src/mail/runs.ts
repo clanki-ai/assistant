@@ -2,7 +2,6 @@ import { and, eq } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import type { SyncStats } from "@clanki/contracts/integrations/types";
 import { integrationSyncRuns } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
@@ -15,7 +14,7 @@ export const createSyncRun = Effect.fnUntraced(function* (
   cursorBefore: string | null,
 ) {
   const startedAt = new Date(yield* Clock.currentTimeMillis);
-  const stats: SyncStats = {
+  const stats = {
     fetched: 0,
     inserted: 0,
     updated: 0,

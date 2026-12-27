@@ -314,7 +314,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     }
     const wasThorough = isThorough;
     isThorough = false;
-    const run = yield* syncMailbox({
+    yield* syncMailbox({
       integrationId,
       connection: current,
       reading,
@@ -332,7 +332,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     );
     endsSinceSync = 0;
     problem = null;
-    return run;
   });
 
   const handleFailure = Effect.fnUntraced(function* <E>(

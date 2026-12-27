@@ -274,8 +274,7 @@ it.effect("records a sync that lost its connection as failed, and goes on where 
       Effect.sync(() => {
         read.push(uid);
       });
-    const run = yield* settle(syncMailboxNow(integrationId));
-    expect(run).toBe(2);
+    yield* settle(syncMailboxNow(integrationId));
     expect(read).toStrictEqual([2, 1]);
     expect(yield* listRunStatuses()).toStrictEqual(["failed", "success"]);
     expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
