@@ -82,16 +82,18 @@ const proxies = Schema.String.pipe(
 );
 
 /** Without encryption only on this computer, where a relay can run for a test. */
-const relayUrl = Schema.String.check(
-  Schema.makeFilter((text) => {
-    const url = URL.parse(text);
-    return (
-      ((url?.protocol === "wss:" || (url?.protocol === "ws:" && url.hostname === "127.0.0.1")) &&
-        url.href === `${url.origin}/`) ||
-      "Enter an address such as wss://connect.clanki.ai"
-    );
-  }),
-);
+const originOf = (protocol: "wss" | "https", example: string) =>
+  Schema.String.check(
+    Schema.makeFilter((text) => {
+      const url = URL.parse(text);
+      const isLocal =
+        url?.hostname === "127.0.0.1" && `${protocol}:` === url.protocol.replace(/:$/, "s:");
+      return (
+        ((url?.protocol === `${protocol}:` || isLocal) && url.href === `${url.origin}/`) ||
+        `Enter an address such as ${example}`
+      );
+    }),
+  );
 
 const optionalText = Schema.optionalKey(Schema.String);
 const envSchema = Schema.Struct({
@@ -109,7 +111,11 @@ const envSchema = Schema.Struct({
   TRUST_PROXY: withDefault(proxies, ""),
   PUBLIC_URL: Schema.optionalKey(httpUrl),
   PORTLESS_URL: Schema.optionalKey(httpUrl),
-  CONNECT_RELAY: withDefault(relayUrl, "wss://connect.clanki.ai"),
+  CONNECT_RELAY: withDefault(originOf("wss", "wss://connect.clanki.ai"), "wss://connect.clanki.ai"),
+  CONNECT_ACCOUNT: withDefault(
+    originOf("https", "https://account.clanki.ai"),
+    "https://account.clanki.ai",
+  ),
   DESKTOP_APP: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
@@ -129,6 +135,8 @@ export type AppConfig = {
   };
   /** The origin of the relay of Connect, such as `wss://connect.clanki.ai`. */
   connectRelay: string;
+  /** The origin of the service that has the accounts of the relay. */
+  connectAccount: string;
   clankiHome: string;
   sentry: {
     dsn: string | undefined;
@@ -182,6 +190,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
       ],
     },
     connectRelay: new URL(values.CONNECT_RELAY).origin,
+    connectAccount: new URL(values.CONNECT_ACCOUNT).origin,
     clankiHome,
     sentry: {
       dsn: values.SENTRY_DSN,

@@ -7,10 +7,12 @@ import { data, fakeServer, open, refusal, services, settle } from "../testing/se
 import {
   connectQuery,
   devicesQuery,
+  disconnectFromAccount,
   newDevicesQuery,
   phoneAccessQuery,
   removeDevice,
   savePhoneAddress,
+  signInToConnect,
   switchConnect,
   switchTailscale,
   tailscaleQuery,
@@ -24,6 +26,14 @@ const makeDevice = (id: string) => ({
   createdAt: "2026-01-01T10:00:00.000Z",
   lastUsedAt: "2026-01-02T10:00:00.000Z",
   isCurrent: false,
+});
+
+const connectState = (state: object) => ({
+  isOn: false,
+  isConnected: false,
+  account: null,
+  signIn: null,
+  ...state,
 });
 
 afterEach(() => {
@@ -101,14 +111,30 @@ it.effect("shows what turning the Tailscale switch did, also to the address for 
 it.effect("follows whether the server reaches the relay once Connect is on", () =>
   Effect.gen(function* () {
     const server = fakeServer();
-    server.answer("GET /api/connect", data({ isOn: false, isConnected: false }));
-    server.answer("PUT /api/connect", data({ isOn: true, isConnected: false }));
+    server.answer("GET /api/connect", data(connectState({})));
+    server.answer("PUT /api/connect", data(connectState({ isOn: true })));
     const connect = yield* open(connectQuery());
-    server.answer("GET /api/connect", data({ isOn: true, isConnected: true }));
+    server.answer("GET /api/connect", data(connectState({ isOn: true, isConnected: true })));
     yield* switchConnect(true);
-    expect(connect.read().data).toStrictEqual({ isOn: true, isConnected: false });
+    expect(connect.read().data).toMatchObject({ isOn: true, isConnected: false });
     yield* TestClock.adjust("2 seconds");
     yield* settle;
-    expect(connect.read().data).toStrictEqual({ isOn: true, isConnected: true });
+    expect(connect.read().data).toMatchObject({ isOn: true, isConnected: true });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("shows what a sign-in at the relay led to", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const signIn = { url: "https://account.test/connect/1", code: "ABC-DEF" };
+    const missing = connectState({ isOn: true, account: "missing" });
+    server.answer("GET /api/connect", data(missing));
+    server.answer("POST /api/connect/account", data({ ...missing, signIn }));
+    server.answer("DELETE /api/connect/account", data(missing));
+    const connect = yield* open(connectQuery());
+    yield* signInToConnect;
+    expect(connect.read().data).toMatchObject({ account: "missing", signIn });
+    yield* disconnectFromAccount;
+    expect(connect.read().data).toMatchObject({ account: "missing", signIn: null });
   }).pipe(Effect.provide(services)),
 );

@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { connectQuery, switchConnect } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { ConnectedAccount, ConnectSignIn } from "#/components/settings/ConnectAccount.tsx";
 import { Switch } from "@/components/ui/switch";
 
 export function ConnectSwitch() {
@@ -34,7 +35,9 @@ export function ConnectSwitch() {
           }}
         />
       </label>
-      {state?.isOn ? (
+      {state?.account === "missing" ? <ConnectSignIn signIn={state.signIn} /> : null}
+      {state?.account === "connected" ? <ConnectedAccount /> : null}
+      {state?.isOn && state.account !== "missing" ? (
         <p className="text-sm text-muted-foreground" role="status">
           {state.isConnected
             ? "Connected to the relay."
