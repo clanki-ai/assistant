@@ -15,7 +15,7 @@ it.effect("answers in time when the vendor's program hangs", () =>
 
     expect(yield* Fiber.join(checking)).toStrictEqual({
       state: "unknown",
-      message: "Could not check Claude: it did not answer on the server in time.",
+      message: "Could not check Claude: it did not answer in time.",
     });
   }),
 );
@@ -35,7 +35,7 @@ it.effect(
 
       expect(status).toStrictEqual({
         state: "unknown",
-        message: "Could not check Claude: something went wrong on the server.",
+        message: "Could not check Claude: something went wrong in Clanki.",
       });
       expect(onError).toHaveBeenCalledExactlyOnceWith(error);
     }),

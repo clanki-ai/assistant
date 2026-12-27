@@ -39,7 +39,7 @@ const loadSdk = Effect.tryPromise({
   try: () => import("./sdk.ts"),
   catch: (cause) =>
     new ProviderUnavailable(
-      "Grok's agent software does not start on the server. Install Clanki again.",
+      "Grok does not start on the computer that runs Clanki. Install Clanki again.",
       { cause },
     ),
 });
@@ -234,7 +234,9 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
   const getCredentials = Effect.fnUntraced(function* (sdk: GrokSdk) {
     const credentials = yield* Effect.promise(async () => openCredentials(sdk).load());
     if (!credentials) {
-      return yield* Effect.fail(new SignInRequired("Grok is not signed in on the server."));
+      return yield* Effect.fail(
+        new SignInRequired("Grok is not signed in. Sign in under AI in Settings."),
+      );
     }
     if ((credentials.apiKeyExpiresAtMs ?? Infinity) <= (yield* Clock.currentTimeMillis)) {
       return yield* Effect.fail(new SignInRequired("The Grok sign-in expired."));
@@ -281,9 +283,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     });
     const saved = yield* Effect.promise(() => turnStore.store.agents.get({ agentId: sessionId }));
     if (!saved && turn.mustExist) {
-      return yield* Effect.fail(
-        new SessionLost("This Grok conversation is no longer on the server."),
-      );
+      return yield* Effect.fail(new SessionLost("Grok no longer has this conversation."));
     }
     // Closes the promise of an agent, because the SDK can still be busy making it.
     const { opening } = yield* Effect.acquireRelease(
@@ -369,7 +369,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       const sdk = yield* loadSdk;
       const status = yield* Effect.promise(() => sdk.auth.status({ store: openCredentials(sdk) }));
       if (status.status === "logged-out") {
-        return { state: "signed-out", message: "Grok is not signed in on the server." } as const;
+        return { state: "signed-out", message: "Grok is not signed in." } as const;
       }
       return {
         state: "ready",

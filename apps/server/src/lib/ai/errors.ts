@@ -5,7 +5,7 @@ export class AiNotConfigured extends AppError {
 
   constructor() {
     super(
-      "No AI model is chosen for chats. Choose one in the settings, under Providers.",
+      "No AI model is chosen for chats. Choose one in Settings, under AI.",
       AI_NOT_CONFIGURED,
       503,
     );

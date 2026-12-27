@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
+import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
 import { jsonRecordSchema, parseOrNull } from "@clanki/contracts/parse";
 
 import type { Access } from "./access.ts";
@@ -61,39 +62,43 @@ export type McpTool = (typeof toolsPageSchema.Type)["tools"][number];
 export type ServerContent = { name: string; tools: McpTool[] };
 
 /** Every request of the SDK goes through this, so that ending the scope ends them all. */
-const openWeb = Effect.map(
-  Effect.acquireRelease(
+const openWeb = Effect.fnUntraced(function* (server: string) {
+  const { signal } = yield* Effect.acquireRelease(
     Effect.sync(() => new AbortController()),
     (controller) => Effect.sync(() => controller.abort()),
-  ),
-  ({ signal }) => {
-    const state = { wantsSignIn: false };
-    const fetchUntilClosed: FetchLike = async (url, init) => {
-      const signals = init?.signal ? [signal, init.signal] : [signal];
-      const response = await fetch(url, { ...init, signal: AbortSignal.any(signals) }).catch(() => {
-        throw new McpUnavailable("Clanki could not reach the server. Check the address.");
-      });
-      state.wantsSignIn ||= response.status === 401;
-      return response;
-    };
-    const ask = <A>(work: () => Promise<A>, duration: Duration.Input): Effect.Effect<A, McpError> =>
-      Effect.tryPromise({
-        try: work,
-        catch: (error) => toMcpError(error, state.wantsSignIn),
-      }).pipe(withLimit(duration));
-    return { fetch: fetchUntilClosed, ask };
-  },
-);
+  );
+  // The user cannot correct the address of a service that Clanki knows.
+  const isTyped = !mcpCatalog.some(({ url }) => url === server);
+  const state = { wantsSignIn: false };
+  const fetchUntilClosed: FetchLike = async (url, init) => {
+    const signals = init?.signal ? [signal, init.signal] : [signal];
+    const response = await fetch(url, { ...init, signal: AbortSignal.any(signals) }).catch(() => {
+      throw new McpUnavailable(
+        isTyped
+          ? "Clanki could not reach the MCP server. Check the address."
+          : "Clanki could not reach the service. Try again later.",
+      );
+    });
+    state.wantsSignIn ||= response.status === 401;
+    return response;
+  };
+  const ask = <A>(work: () => Promise<A>, duration: Duration.Input): Effect.Effect<A, McpError> =>
+    Effect.tryPromise({
+      try: work,
+      catch: (error) => toMcpError(error, { wantsSignIn: state.wantsSignIn, isTyped }),
+    }).pipe(withLimit(duration));
+  return { fetch: fetchUntilClosed, ask };
+});
 
 const withLimit = (duration: Duration.Input) =>
   Effect.timeoutOrElse({
     duration,
-    orElse: () => Effect.fail(new McpUnavailable("The server took too long to answer.")),
+    orElse: () => Effect.fail(new McpUnavailable("The service took too long to answer.")),
   });
 
 const listTools = Effect.fnUntraced(function* (
   client: Client,
-  { ask }: Effect.Success<typeof openWeb>,
+  { ask }: Effect.Success<ReturnType<typeof openWeb>>,
 ) {
   const tools = new Map<string, McpTool>();
   let cursor: string | undefined;
@@ -107,7 +112,7 @@ const listTools = Effect.fnUntraced(function* (
     const page =
       parseOrNull(toolsPageSchema, result) ??
       (yield* Effect.fail(
-        new McpUnavailable("The server sent a list of tools that Clanki cannot read."),
+        new McpUnavailable("Clanki cannot read what the service says it can do."),
       ));
     for (const tool of page.tools) {
       tools.set(tool.name, tool);
@@ -119,7 +124,7 @@ const listTools = Effect.fnUntraced(function* (
 
 /** Fails with `McpSignInNeeded` when `access` does not suffice, and then has the page to sign in. */
 const connect = Effect.fnUntraced(function* (url: string, access: Access) {
-  const web = yield* openWeb;
+  const web = yield* openWeb(url);
   const { client, transport } = yield* Effect.acquireRelease(
     Effect.sync(() => ({
       client: new Client({ name: "Clanki", version: "1.0.0" }),
@@ -158,7 +163,7 @@ export type ToolAnswer = { text: string; structured: Record<string, unknown> | n
 function readToolResult(result: unknown): Effect.Effect<ToolAnswer, McpToolFailed> {
   const parsed = parseOrNull(toolResultSchema, result);
   if (!parsed) {
-    return Effect.fail(new McpToolFailed("The server sent a result that Clanki cannot read."));
+    return Effect.fail(new McpToolFailed("The service sent a result that Clanki cannot read."));
   }
   const { content = [], structuredContent, isError } = parsed;
   const texts = content.flatMap(({ text, resource }) => text ?? resource?.text ?? []);
@@ -174,7 +179,7 @@ function readToolResult(result: unknown): Effect.Effect<ToolAnswer, McpToolFaile
   }
   const text = texts.join("\n\n");
   return isError
-    ? Effect.fail(new McpToolFailed(text || "The tool failed, and the server did not say why."))
+    ? Effect.fail(new McpToolFailed(text || "This failed, and the service did not say why."))
     : Effect.succeed({
         text: text || "The tool gave no result.",
         structured: structuredContent ?? null,
@@ -221,7 +226,7 @@ export const exchangeCode = Effect.fnUntraced(function* (
   access: Access,
   authorizationCode: string,
 ) {
-  const web = yield* openWeb;
+  const web = yield* openWeb(url);
   yield* web.ask(
     () => auth(access.provider, { serverUrl: url, authorizationCode, fetchFn: web.fetch }),
     SIGN_IN_TIME,

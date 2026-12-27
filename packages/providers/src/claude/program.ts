@@ -86,7 +86,7 @@ export const findProgram = Effect.gen(function* () {
   }
   return yield* Effect.fail(
     new ProviderUnavailable(
-      "Claude Code was not found on the server. Install it there from https://claude.com/claude-code.",
+      "Claude Code is not installed on the computer that runs Clanki. Install it there from claude.com/claude-code.",
     ),
   );
 });
@@ -103,8 +103,8 @@ export function parseSupportedVersion(output: string): Result.Result<string, Pro
   return Result.fail(
     new ProviderUnavailable(
       isNewer
-        ? `The server has Claude Code ${version}, which this app does not support yet. It needs ${oldest} or a later ${oldestMajor}.${oldestMinor} version.`
-        : `Claude Code on the server is too old: it is version ${version || "unknown"}, and this app needs ${oldest}. Run \`claude update\` on the server.`,
+        ? `Clanki does not work with Claude Code ${version} yet. Update Clanki, and try again.`
+        : `Claude Code on the computer that runs Clanki is too old. Install version ${oldest} or later there from claude.com/claude-code.`,
     ),
   );
 }
@@ -175,7 +175,7 @@ export const readClaudeStatus = Effect.fnUntraced(function* (claude: ClaudeProgr
     : ({
         state: "signed-out",
         program,
-        message: "Claude Code is not signed in on the server.",
+        message: "Claude is not signed in.",
       } satisfies ProviderStatus);
 });
 

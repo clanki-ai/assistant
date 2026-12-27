@@ -13,7 +13,9 @@ export class Refused extends Data.TaggedError("Refused")<{
 
 export class Unreadable extends Data.TaggedError("Unreadable")<{ readonly message: string }> {
   constructor() {
-    super({ message: "The server gave an answer that Clanki cannot read." });
+    super({
+      message: "This app cannot read the answer from Clanki. Check that both are up to date.",
+    });
   }
 }
 

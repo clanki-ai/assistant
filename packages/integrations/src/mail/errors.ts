@@ -99,6 +99,6 @@ export function toMailError(error: unknown, provider: MailProvider): MailError {
   }
   return createMailError({
     code: "mail_unreachable",
-    message: `Clanki could not reach ${provider.name}. Check your internet connection. Some networks and VPNs block mail programs (port ${provider.port}).`,
+    message: `Clanki could not reach ${provider.name}. Check your internet connection. Some networks and VPNs block mail programs.`,
   });
 }

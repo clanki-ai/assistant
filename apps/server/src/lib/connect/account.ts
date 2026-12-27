@@ -21,7 +21,7 @@ class AccountUnavailable extends AppError {
 
   constructor(cause: unknown) {
     super(
-      `${new URL(getConfig().connectAccount).host} did not answer as expected. Check the internet connection of this computer, or try again later.`,
+      "Connect did not answer as expected. Check the internet connection of this computer, or try again later.",
       "account_unavailable",
       502,
       { cause },

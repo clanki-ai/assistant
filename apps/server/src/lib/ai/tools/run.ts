@@ -17,6 +17,6 @@ export const runAgentTool = <A, R>(
       }
 
       captureUnexpectedError(cause, { source: "agent_tool" });
-      return Effect.fail(new ToolFailed("An unexpected error occurred", { cause }));
+      return Effect.fail(new ToolFailed("Something went wrong in Clanki", { cause }));
     }),
   );

@@ -1,5 +1,5 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import {
   app,
@@ -33,10 +33,10 @@ import {
   webPreferences,
 } from "./security.ts";
 import { keepAccess } from "./access.ts";
-import { readLastLines, startServer, type Server } from "./server.ts";
+import { startServer, type Server } from "./server.ts";
 import { locateServer } from "./server-location.ts";
 import { createSetup } from "./setup.ts";
-import { openDesktopSettings } from "./settings.ts";
+import { InvalidSettings, openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 import { answerUpdateRequest, type Updates, watchForUpdates } from "./updates.ts";
@@ -199,19 +199,25 @@ function openExternal(url: string): void {
   shell.openExternal(url).catch((error: unknown) => log.error(error));
 }
 
-async function fail(message: string, reason: string): Promise<void> {
+/** Only the log says why, unless the user can solve it. */
+async function fail(message: string, error: unknown): Promise<void> {
   if (failing || quitting) {
     return;
   }
   failing = true;
-  const detail = `${reason}\n\nLog: ${logFile}`;
-  log.error(`${message}\n\n${detail}`);
+  const reason = error instanceof Error ? error.message : String(error);
+  log.error(`${message}\n\n${reason}\n\nLog: ${logFile}`);
+  mkdirSync(dirname(logFile), { recursive: true, mode: 0o700 });
+  appendFileSync(logFile, `${message}. ${reason}\n`, { mode: 0o600 });
 
   if (!hidden) {
     const { response } = await dialog.showMessageBox({
       type: "error",
       message,
-      detail,
+      detail:
+        error instanceof InvalidSettings
+          ? reason
+          : "Start Clanki again. If this keeps happening, choose “Show log” to see why.",
       buttons: ["Quit", "Show log"],
     });
     if (response === 1) {
@@ -263,10 +269,7 @@ async function startOwnServer(): Promise<string> {
     cutOff(session.defaultSession);
     if (server === started) {
       void release();
-      void fail(
-        "Clanki stopped unexpectedly",
-        `Start it again to continue. The last thing its server reported:\n\n${readLastLines(logFile)}`,
-      );
+      void fail("Clanki stopped unexpectedly", new Error("Its server ended by itself."));
     }
   });
   return started.origin;
@@ -287,7 +290,7 @@ async function openOwnServer(): Promise<void> {
       onFailed: (reason) => void fail("Clanki could not open your data", reason),
     });
   } catch (error) {
-    await fail("Clanki could not start", error instanceof Error ? error.message : String(error));
+    await fail("Clanki could not start", error);
     return;
   }
   showSource({ origin, session: own });
@@ -315,7 +318,9 @@ async function openConnection(): Promise<void> {
 
 async function connect(link: PairingLink): Promise<void> {
   if (!(await hasKeychain())) {
-    throw new Error("This computer has no keychain in which Clanki can keep the connection safe.");
+    throw new Error(
+      "Clanki cannot keep your sign-in safe on this computer. On Linux, set up a keyring first, such as GNOME Keyring.",
+    );
   }
   const leavePrevious = await connection.open(link);
   // Its page belongs to the previous server, and must not send anything to the new one.
