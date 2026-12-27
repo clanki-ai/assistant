@@ -6,6 +6,7 @@
   "exports": {
     "./api/connect": "./src/api/connect.ts",
     "./api/contract": "./src/api/contract.ts",
+    "./api/desktop": "./src/api/desktop.ts",
     "./api/devices": "./src/api/devices.ts",
     "./api/endpoints": "./src/api/endpoints.ts",
     "./api/schemas": "./src/api/schemas.ts",

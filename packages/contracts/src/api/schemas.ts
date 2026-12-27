@@ -12,15 +12,23 @@ export function apiSuccessSchema<Data>(dataSchema: Schema.Codec<Data, unknown>) 
   return Schema.Struct({ data: dataSchema });
 }
 
+/**
+ * Raise it with a change of the API that the desktop app, or the server on another computer that it
+ * uses, does not understand when only one of the two is updated.
+ */
+export const API_VERSION = 1;
+
 export const sessionInfoSchema = Schema.Struct({
   kind: Schema.Literals(["desktop", "browser", "app"]),
+  /** Servers from before there was a version do not send it. */
+  apiVersion: Schema.optionalKey(Schema.Int),
 });
 
 export const credentialSchema = Schema.Union([
   strictStruct({
     link: Schema.String,
-    /** A fixed value, because the devices list shows what the phone app sends. */
-    app: Schema.optionalKey(Schema.Literal("iPhone")),
+    /** Fixed values, because the devices list shows them. The desktop app is "a computer". */
+    app: Schema.optionalKey(Schema.Literals(["iPhone", "a computer"])),
   }),
   strictStruct({ secret: Schema.String }),
 ]);

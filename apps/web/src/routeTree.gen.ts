@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ConnectRouteImport } from './routes/connect'
+import { Route as ChooseServerRouteImport } from './routes/choose-server'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
@@ -23,6 +24,11 @@ import { Route as AuthenticatedAutomationsIdRunsRouteImport } from './routes/_au
 const ConnectRoute = ConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChooseServerRoute = ChooseServerRouteImport.update({
+  id: '/choose-server',
+  path: '/choose-server',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -79,6 +85,7 @@ const AuthenticatedAutomationsIdRunsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/choose-server': typeof ChooseServerRoute
   '/connect': typeof ConnectRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/entities/$entity/': typeof AuthenticatedEntitiesEntityIndexRoute
 }
 export interface FileRoutesByTo {
+  '/choose-server': typeof ChooseServerRoute
   '/connect': typeof ConnectRoute
   '/': typeof AuthenticatedIndexRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
@@ -102,6 +110,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/choose-server': typeof ChooseServerRoute
   '/connect': typeof ConnectRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/choose-server'
     | '/connect'
     | '/chats/$chatId'
     | '/automations/'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/entities/$entity/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/choose-server'
     | '/connect'
     | '/'
     | '/chats/$chatId'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/choose-server'
     | '/connect'
     | '/_authenticated/'
     | '/_authenticated/chats/$chatId'
@@ -151,6 +163,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  ChooseServerRoute: typeof ChooseServerRoute
   ConnectRoute: typeof ConnectRoute
 }
 
@@ -161,6 +174,13 @@ declare module '@tanstack/react-router' {
       path: '/connect'
       fullPath: '/connect'
       preLoaderRoute: typeof ConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/choose-server': {
+      id: '/choose-server'
+      path: '/choose-server'
+      fullPath: '/choose-server'
+      preLoaderRoute: typeof ChooseServerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -257,6 +277,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  ChooseServerRoute: ChooseServerRoute,
   ConnectRoute: ConnectRoute,
 }
 export const routeTree = rootRouteImport

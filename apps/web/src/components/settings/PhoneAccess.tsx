@@ -46,7 +46,7 @@ export function PhoneAccess({
   return (
     <section className="space-y-3" aria-labelledby="phone-access">
       <h3 id="phone-access" className="font-heading font-medium">
-        Phone
+        Phone and other computers
       </h3>
       <ErrorAlert
         title={
@@ -71,7 +71,7 @@ export function PhoneAccess({
           <ConnectSwitch />
           <Button size="sm" onClick={() => setIsConnecting(true)}>
             <Smartphone aria-hidden />
-            Connect a phone
+            Connect a phone or another computer
           </Button>
           <Dialog open={known !== null} onOpenChange={setIsConnecting}>
             <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
@@ -87,8 +87,8 @@ export function PhoneAccess({
       {access && !isDesktop ? (
         <p className="text-sm text-muted-foreground">
           {access.address === null
-            ? "To connect a phone, open Settings in the desktop app."
-            : `Phones open Clanki at ${access.address}. Change this in the desktop app.`}
+            ? "To connect a phone or another computer, open Settings in Clanki on the computer that runs it."
+            : `Phones open Clanki at ${access.address}. Change this in Settings on the computer that runs Clanki.`}
         </p>
       ) : null}
     </section>
@@ -136,10 +136,10 @@ function Preparation({ port, hasSwitch }: { port: number; hasSwitch: boolean }) 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Connect a phone</DialogTitle>
+        <DialogTitle>Connect a phone or another computer</DialogTitle>
         <DialogDescription>
-          Your phone reaches this computer through Tailscale, a private network between your own
-          devices. You set it up once.
+          Turn on Connect in Settings, or use Tailscale, a private network between your own devices.
+          You set it up once.
         </DialogDescription>
       </DialogHeader>
       {hasSwitch ? (
@@ -197,14 +197,18 @@ function Pairing({ address, known }: { address: string | null; known: Set<string
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Connect a phone</DialogTitle>
+        <DialogTitle>Connect a phone or another computer</DialogTitle>
         <DialogDescription>
           {address === null
             ? "Scan this code with the Clanki app or the camera of your phone. It opens the app, works once, and gives access to all your data."
             : `Scan this code with the Clanki app or the camera of your phone, with Tailscale connected. It opens ${address}, works once, and gives access to all your data.`}
         </DialogDescription>
       </DialogHeader>
-      <ErrorAlert title="Could not check whether the phone is connected" error={error} />
+      <p className="text-sm">
+        On another computer, choose “Connect to a server…” in the Server menu of the Clanki app, and
+        paste the link there.
+      </p>
+      <ErrorAlert title="Could not check whether the device is connected" error={error} />
       <PairingCode key={attempt} onRenew={() => setAttempt(attempt + 1)} />
     </>
   );
@@ -278,7 +282,7 @@ function PairingCode({ onRenew }: { onRenew: () => void }) {
     <div className="flex min-h-64 flex-col items-center gap-3">
       {link ? (
         <>
-          <QrCode text={link.href} label="Code that connects a phone" />
+          <QrCode text={link.href} label="Code that connects a device" />
           <p className="text-muted-foreground">
             Works until{" "}
             {link.expiresAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.

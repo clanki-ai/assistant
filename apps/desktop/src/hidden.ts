@@ -7,6 +7,9 @@ export function stayHidden(app: App): void {
     app.setActivationPolicy("accessory");
   }
 
+  // The keychain is the owner's, and can ask for a password on the screen.
+  app.commandLine.appendSwitch("use-mock-keychain");
+
   // Otherwise Electron shows a dialog.
   const exit = (error: unknown) => {
     log.error(error);
