@@ -79,7 +79,7 @@ export function ChatComposer({
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
       <ErrorAlert title="Could not attach the image" error={imageError} />
 
-      <div className="rounded-4xl border border-border bg-card shadow-lg shadow-black/5 transition-colors focus-within:border-ring">
+      <div className="rounded-4xl border border-border bg-card transition-colors focus-within:border-ring">
         {pendingImages.length > 0 ? (
           <div className="flex flex-wrap gap-2 px-4 pt-4">
             {pendingImages.map(({ id, image }) => (
