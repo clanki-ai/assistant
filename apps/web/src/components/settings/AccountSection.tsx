@@ -6,19 +6,10 @@ import { devicesQuery, getDeviceName, removeDevice } from "@clanki/client/data/a
 import { signOut } from "@clanki/client/data/session";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { PhoneAccess } from "#/components/settings/PhoneAccess.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import type { Device } from "@clanki/contracts/api/devices";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -127,27 +118,15 @@ function DeviceItem({
           )}
         </ItemActions>
       )}
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              It loses access to Clanki at once. To use it again, connect it again.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setIsConfirming(false);
-                remove.run(device.id);
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        title={`Remove ${name}?`}
+        action="Remove"
+        onConfirm={() => remove.run(device.id)}
+      >
+        It loses access to Clanki at once. To use it again, connect it again.
+      </ConfirmDialog>
     </Item>
   );
 }
