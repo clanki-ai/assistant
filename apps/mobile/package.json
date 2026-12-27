@@ -12,6 +12,7 @@
     "build:dev": "node scripts/build-dev.ts",
     "check:runtime-version": "node scripts/check-runtime-version.ts",
     "eas": "pnpm dlx eas-cli@28.5.0",
+    "plan:release": "node scripts/plan-release.ts",
     "publish:update": "node scripts/publish-update.ts",
     "release:ios": "node scripts/release-ios.ts"
   },

@@ -1,0 +1,110 @@
+name: iPhone preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    # What ends up in the app.
+    paths:
+      - apps/mobile/**
+      - packages/client/**
+      - packages/contracts/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+
+# Closing the pull request also stops a run that would make its branch on expo.dev again.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  # The README of the app says when to turn `IOS_UPDATES` and `IOS_BUILDS` on.
+  # These jobs run the code of the pull request with the token of Expo, so never that of a fork.
+  update:
+    if: vars.IOS_UPDATES == 'on' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      native: ${{ steps.native.outputs.native }}
+    steps:
+      - uses: useblacksmith/checkout@v1
+        with:
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - id: native
+        run: pnpm --filter @clanki/mobile check:runtime-version HEAD^1
+      - id: update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pnpm --silent --filter @clanki/mobile eas update --branch "pr-$PR" --environment preview --platform ios \
+            --message="$TITLE" --json --non-interactive > "$RUNNER_TEMP/update.json"
+          echo "group=$(jq -er '.[0].group' "$RUNNER_TEMP/update.json")" >> "$GITHUB_OUTPUT"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GROUP: ${{ steps.update.outputs.group }}
+          NATIVE: ${{ steps.native.outputs.native }}
+          BUILDS: ${{ vars.IOS_BUILDS }}
+        run: |
+          project=$(jq -er .expo.extra.eas.projectId apps/mobile/app.json)
+          qr="https://qr.expo.dev/eas-update?appScheme=clanki&projectId=$project&groupId=$GROUP"
+          if [ "$NATIVE" != true ]; then
+            app="You need Clanki dev on it."
+          elif [ "$BUILDS" = on ]; then
+            app="This changes the native app, so first install the development build that a second comment links to."
+          else
+            app="This changes the native app, so first make a development build of this branch: \`pnpm --filter @clanki/mobile build:dev\`."
+          fi
+          .github/comment.sh "$PR" ios-update "### iPhone preview
+
+          <img src=\"$qr\" alt=\"QR code that opens this pull request in Clanki dev\" width=\"200\" height=\"200\">
+
+          Scan this with the camera of your iPhone. $app"
+
+  build:
+    needs: update
+    if: vars.IOS_BUILDS == 'on' && needs.update.outputs.native == 'true'
+    uses: ./.github/workflows/ios-dev-build.yml
+    secrets: inherit
+
+  build-comment:
+    needs: build
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: useblacksmith/checkout@v1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LINK: ${{ needs.build.outputs.link }}
+        run: |
+          .github/comment.sh "$PR" ios-build "### iPhone development build
+
+          Open [this link]($LINK) on your iPhone and tap Install. Then scan the QR code of the preview."
+
+  clean-up:
+    if: vars.IOS_UPDATES == 'on' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    steps:
+      - uses: useblacksmith/checkout@v1
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      # There is no branch when no update was published.
+      - continue-on-error: true
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: pnpm --filter @clanki/mobile eas branch:delete "pr-$PR" --non-interactive

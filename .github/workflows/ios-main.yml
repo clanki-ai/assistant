@@ -1,0 +1,69 @@
+name: iPhone development update
+
+on:
+  push:
+    branches: [main]
+    # What ends up in the app.
+    paths:
+      - apps/mobile/**
+      - packages/client/**
+      - packages/contracts/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    # The README of the app says when to turn this on.
+    if: vars.IOS_UPDATES == 'on'
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    # One at a time, so that the newest commit is also the newest update.
+    concurrency: ios-updates
+    outputs:
+      native: ${{ steps.native.outputs.native }}
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      # All commits, to compare with the published one.
+      - uses: useblacksmith/checkout@v1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      # Not the commit before this push: its update may have failed, or never started.
+      - name: Find the commit that the development apps have
+        id: published
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          eas() { pnpm --silent --filter @clanki/mobile eas "$@" --json; }
+          commit=
+          group=$(eas update:list --branch development --limit 1 --non-interactive | jq -r '.currentPage[0].group // empty')
+          if [ -n "$group" ]; then
+            commit=$(eas update:view "$group" | jq -r '.[0].gitCommitHash // empty')
+          fi
+          if [[ -n "$commit" && ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Expo gave something that is not a commit: $commit"
+            exit 1
+          fi
+          # Someone can publish by hand, from a commit that is not on GitHub.
+          if ! git cat-file -e "$commit^{commit}"; then
+            commit=$BEFORE
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - id: native
+        env:
+          COMMIT: ${{ steps.published.outputs.commit }}
+        run: pnpm --filter @clanki/mobile check:runtime-version "$COMMIT"
+      - run: pnpm --filter @clanki/mobile publish:update development
+
+  build:
+    needs: update
+    if: vars.IOS_BUILDS == 'on' && needs.update.outputs.native == 'true'
+    uses: ./.github/workflows/ios-dev-build.yml
+    secrets: inherit

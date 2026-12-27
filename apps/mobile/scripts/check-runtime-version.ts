@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { compareNative } from "./native-changes.ts";
@@ -33,4 +34,7 @@ if (changes.length > 0 && !isRaised) {
     "\nRaise the major version of `runtimeVersion` in apps/mobile/app.config.ts. Without that, apps that are installed now would get JavaScript that needs the new native code.\n",
   );
   process.exit(1);
+}
+if (process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `native=${changes.length > 0}\n`);
 }
