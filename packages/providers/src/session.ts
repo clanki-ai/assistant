@@ -12,7 +12,6 @@ import {
   type ContainmentBroken,
   type ProviderUnavailable,
   SessionBusy,
-  toAiError,
 } from "./errors.ts";
 import { runUntil } from "./run-until.ts";
 import { createToolGate, type ToolGate, type ToolResult, type VendorCall } from "./tool-gate.ts";
@@ -100,7 +99,6 @@ export function createSession({
         // `end` resumes this before it aborts `signal`, which has to come first.
         Effect.andThen(Effect.yieldNow),
         Effect.andThen(gate.close),
-        Effect.catchDefect((error) => Effect.fail(toAiError(error))),
         Effect.forkChild({ uninterruptible: true }),
       );
       const outcome = yield* Effect.suspend(() =>

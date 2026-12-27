@@ -1,10 +1,7 @@
 import { AppError } from "@clanki/contracts/errors";
 
-/** Tells our errors from those of a vendor. Fail with one of the classes below. */
-abstract class ProviderError extends AppError {}
-
 /** The user has to sign in to the vendor, again or for the first time. */
-export class SignInRequired extends ProviderError {
+export class SignInRequired extends AppError {
   readonly _tag = "SignInRequired";
 
   constructor(message: string, options?: ErrorOptions) {
@@ -13,7 +10,7 @@ export class SignInRequired extends ProviderError {
 }
 
 /** The vendor's program is missing or too old on this machine. */
-export class ProviderUnavailable extends ProviderError {
+export class ProviderUnavailable extends AppError {
   readonly _tag = "ProviderUnavailable";
 
   constructor(message: string, options?: ErrorOptions) {
@@ -22,7 +19,7 @@ export class ProviderUnavailable extends ProviderError {
 }
 
 /** The agent stepped outside what the app allows it. */
-export class ContainmentBroken extends ProviderError {
+export class ContainmentBroken extends AppError {
   readonly _tag = "ContainmentBroken";
 
   constructor(message: string) {
@@ -31,7 +28,7 @@ export class ContainmentBroken extends ProviderError {
 }
 
 /** The vendor no longer has the session, so its conversation cannot continue. */
-export class SessionLost extends ProviderError {
+export class SessionLost extends AppError {
   readonly _tag = "SessionLost";
 
   constructor(message: string) {
@@ -40,7 +37,7 @@ export class SessionLost extends ProviderError {
 }
 
 /** The session is still working on the previous message. */
-export class SessionBusy extends ProviderError {
+export class SessionBusy extends AppError {
   readonly _tag = "SessionBusy";
 
   constructor() {
@@ -49,7 +46,7 @@ export class SessionBusy extends ProviderError {
 }
 
 /** An approval for a call that is not waiting for one. */
-export class CallNotWaiting extends ProviderError {
+export class CallNotWaiting extends AppError {
   readonly _tag = "CallNotWaiting";
 
   constructor() {
@@ -61,7 +58,7 @@ export class CallNotWaiting extends ProviderError {
  * Another failure that we can explain, such as a usage limit. The message is for the user, and the
  * vendor's own text is only in `cause`, for the log. What we cannot explain is a defect.
  */
-export class ProviderFailed extends ProviderError {
+export class ProviderFailed extends AppError {
   readonly _tag = "ProviderFailed";
 
   constructor(message: string, options?: ErrorOptions) {
@@ -70,7 +67,7 @@ export class ProviderFailed extends ProviderError {
 }
 
 /** A tool ran, but the store did not answer in time. */
-export class OutcomeNotSaved extends ProviderError {
+export class OutcomeNotSaved extends AppError {
   readonly _tag = "OutcomeNotSaved";
 
   constructor() {
@@ -88,16 +85,6 @@ export type AiError =
   | CallNotWaiting
   | ProviderFailed
   | OutcomeNotSaved;
-
-const isAiError = (error: unknown): error is AiError => error instanceof ProviderError;
-
-export function toAiError(error: unknown): AiError {
-  return isAiError(error)
-    ? error
-    : new ProviderFailed("Something went wrong with the AI provider on the server.", {
-        cause: error,
-      });
-}
 
 /** The turn is over, so nothing of it may go on. */
 export class TurnEnded extends AppError {
