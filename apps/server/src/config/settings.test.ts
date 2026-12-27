@@ -11,17 +11,14 @@ const { settingsFile } = setUpTestHome();
 const load = () => Effect.runPromise(loadSettings);
 const readFile = (): unknown => JSON.parse(readFileSync(settingsFile, "utf8"));
 
-const DEFAULTS = { ai: { defaultProvider: null, providers: {} } };
+const DEFAULTS = { ai: { chat: null, automation: null } };
 
 it("has defaults without a file, and writes only what differs from them", async () => {
   expect(await load()).toStrictEqual(DEFAULTS);
 
-  const providers = { claude: { models: { chat: "opus", automation: null } } };
-  const changed = { ai: { defaultProvider: "claude" as const, providers } };
+  const changed = { ai: { chat: { provider: "claude" as const, model: null }, automation: null } };
   await Effect.runPromise(updateSettings(() => changed));
-  expect(readFile()).toStrictEqual({
-    ai: { defaultProvider: "claude", providers: { claude: { models: { chat: "opus" } } } },
-  });
+  expect(readFile()).toStrictEqual({ ai: { chat: { provider: "claude" } } });
   expect(await load()).toStrictEqual(changed);
 
   await Effect.runPromise(updateSettings(() => DEFAULTS));
@@ -30,16 +27,16 @@ it("has defaults without a file, and writes only what differs from them", async 
 
 it("keeps what the owner edited meanwhile", async () => {
   await load();
-  writeFileSync(
-    settingsFile,
-    '{ "ai": { "providers": { "grok": { "models": { "chat": "grok-4" } } } } }',
-  );
+  writeFileSync(settingsFile, '{ "ai": { "automation": { "provider": "grok", "model": "x" } } }');
   await Effect.runPromise(
-    updateSettings(({ ai }) => ({ ai: { ...ai, defaultProvider: "claude" } })),
+    updateSettings(({ ai }) => ({ ai: { ...ai, chat: { provider: "claude", model: "opus" } } })),
   );
 
   expect(readFile()).toStrictEqual({
-    ai: { defaultProvider: "claude", providers: { grok: { models: { chat: "grok-4" } } } },
+    ai: {
+      chat: { provider: "claude", model: "opus" },
+      automation: { provider: "grok", model: "x" },
+    },
   });
 });
 
@@ -48,9 +45,8 @@ it.each([
   ["", /not valid JSON/],
   ["[]", /Expected object/],
   ['{ "ia": {} }', /ia/],
-  ['{ "ai": { "providers": { "claude": { "models": { "chat": 1 } } } } }', /claude\.models\.chat/],
-  ['{ "ai": { "defaultProvider": "x" } }', /ai\.defaultProvider: Unknown provider/],
-  ['{ "ai": { "providers": { "x": {} } } }', /ai\.providers: Unknown provider "x"/],
+  ['{ "ai": { "chat": { "provider": "claude", "model": 1 } } }', /ai\.chat\.model/],
+  ['{ "ai": { "chat": { "provider": "x" } } }', /ai\.chat\.provider: Unknown provider/],
 ])("refuses %s, says why, and does not overwrite it", async (content, problem) => {
   writeFileSync(settingsFile, content);
 

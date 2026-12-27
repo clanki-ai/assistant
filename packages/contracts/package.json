@@ -28,6 +28,7 @@
     "./integrations/types": "./src/integrations/types.ts",
     "./log": "./src/log.ts",
     "./ontology/types": "./src/ontology/types.ts",
+    "./providers/model": "./src/providers/model.ts",
     "./providers/status": "./src/providers/status.ts",
     "./parse": "./src/parse.ts",
     "./schema": "./src/schema.ts",

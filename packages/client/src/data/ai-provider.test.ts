@@ -8,8 +8,6 @@ import { providersQuery, startSignIn, waitForSignIn } from "./ai-provider.ts";
 const provider = {
   name: "acme",
   displayName: "Acme",
-  isChosen: true,
-  models: { chat: null, automation: null },
   status: { state: "signed-out", message: "Not signed in" },
   sharesSignIn: false,
   signIn: null,

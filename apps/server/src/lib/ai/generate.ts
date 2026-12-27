@@ -4,14 +4,13 @@ import * as Effect from "effect/Effect";
 import { AiPermanentError } from "@clanki/contracts/errors";
 import { captureError } from "#/lib/sentry/capture.ts";
 
-import { chosenProvider, getProvider, modelOption } from "./service.ts";
+import { getChosenModel, getProvider } from "./service.ts";
 
 export const generateStructured = Effect.fnUntraced(function* (
   options: Omit<GenerateOptions, "model">,
 ) {
-  const name = yield* chosenProvider;
+  const { provider: name, model } = yield* getChosenModel("automation");
   const provider = yield* getProvider(name);
-  const model = yield* modelOption(name, "automation");
 
   /** Fails with a plain error, because the engine leaves the cause of an `AppError` out of the run. */
   const failStep = (message: string, cause: unknown) =>
@@ -20,7 +19,7 @@ export const generateStructured = Effect.fnUntraced(function* (
       captureError(error, { source: "ai_step", provider: name });
       return Effect.die(error);
     });
-  return yield* provider.generate({ ...options, ...model }).pipe(
+  return yield* provider.generate({ ...options, ...(model === null ? {} : { model }) }).pipe(
     Effect.catchDefect((error) =>
       failStep("Something went wrong with the AI provider on the server.", error),
     ),

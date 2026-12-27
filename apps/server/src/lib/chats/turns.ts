@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import { chosenProvider, getProvider, modelOption } from "#/lib/ai/service.ts";
+import { getChosenModel, getProvider, requireModelChoice } from "#/lib/ai/service.ts";
 import { AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
 import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { AppError } from "@clanki/contracts/errors";
@@ -24,6 +24,7 @@ import {
   loadChat,
   saveAnswer,
   saveAnswerParts,
+  saveChatModel,
   saveUserMessage,
 } from "./store.ts";
 import { notifyPhones } from "#/lib/notifications.ts";
@@ -34,6 +35,7 @@ import type {
   ChatMessage,
   ChatStreamEvent,
   ChatSummary,
+  CreateChatInput,
   TurnEvent,
   UserMessageInput,
 } from "@clanki/contracts/chats/types";
@@ -176,11 +178,18 @@ export const getChat = (chatId: string, userId: string) =>
 
 const MAX_TITLE_LENGTH = 100;
 
-export const createChat = Effect.fnUntraced(function* (userId: string, message: UserMessageInput) {
+export const createChat = Effect.fnUntraced(function* (
+  userId: string,
+  { modelChoice, ...message }: CreateChatInput,
+) {
+  const { provider, model } = yield* modelChoice
+    ? requireModelChoice(modelChoice)
+    : getChosenModel("chat");
   const chat = {
     id: crypto.randomUUID(),
     userId,
-    provider: yield* chosenProvider,
+    provider,
+    model,
     title: message.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) || "Image",
     isSaved: false,
   };
@@ -189,6 +198,16 @@ export const createChat = Effect.fnUntraced(function* (userId: string, message: 
     takePlace(startTurn({ chat, values: chat, message, previous: undefined })),
   );
   return yield* getChat(chat.id, userId);
+});
+
+/** From the next answer on. */
+export const changeChatModel = Effect.fnUntraced(function* (
+  chatId: string,
+  userId: string,
+  model: string,
+) {
+  yield* findChatRow(chatId, userId);
+  yield* saveChatModel(chatId, model);
 });
 
 export const sendMessage = Effect.fnUntraced(function* (
@@ -220,7 +239,7 @@ const startTurn = Effect.fnUntraced(function* ({
   message,
   previous,
 }: {
-  chat: { id: string; userId: string; provider: string; isSaved: boolean };
+  chat: { id: string; userId: string; provider: string; model: string | null; isSaved: boolean };
   values: Parameters<typeof saveUserMessage>[0];
   message: UserMessageInput;
   previous: ChatMessage | undefined;
@@ -234,7 +253,7 @@ const startTurn = Effect.fnUntraced(function* ({
     tools: yield* createAgentTools(chat.userId),
     toolCalls: yield* chatToolCallStore,
     maxSteps: AGENT_MAX_STEPS,
-    ...(yield* modelOption(chat.provider, "chat")),
+    ...(chat.model === null ? {} : { model: chat.model }),
   });
   const id = yield* saveUserMessage(values, message);
 

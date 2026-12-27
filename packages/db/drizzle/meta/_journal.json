@@ -162,6 +162,13 @@
       "when": 1798368858104,
       "tag": "0022_drop_phone_address",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798370682669,
+      "tag": "0023_chat_model",
+      "breakpoints": true
     }
   ]
 }

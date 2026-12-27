@@ -2,12 +2,14 @@ import * as Effect from "effect/Effect";
 
 import {
   aiProvidersApi,
+  aiSettingsApi,
   modelsApi,
   signInApi,
   signInCodeApi,
   signOutApi,
 } from "@clanki/contracts/api/endpoints";
-import type { ModelChoice, ProviderInfo } from "@clanki/contracts/api/schemas";
+import type { AiPurpose, ProviderInfo } from "@clanki/contracts/api/schemas";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 import { defineQuery, invalidate, optimistic, reload, update } from "../cache.ts";
 import { allowTime, request } from "../request.ts";
@@ -26,29 +28,35 @@ export const modelsQuery = defineQuery((provider: string) => ({
   staleAfter: "10 minutes",
 }));
 
-export const getChosenModel = (
-  { models }: ProviderInfo,
-  purpose: ModelChoice["purpose"],
+export const aiSettingsQuery = defineQuery(() => ({ load: request(aiSettingsApi, "GET") }));
+
+export const findModelId = (
+  { model }: ModelChoice,
   available: typeof modelsApi.endpoints.GET.data.Type | undefined,
-) => models[purpose] ?? available?.find(({ isDefault }) => isDefault)?.id;
+) => model ?? available?.find(({ isDefault }) => isDefault)?.id;
+
+export const getOfferedProviders = (
+  providers: readonly ProviderInfo[],
+  choice: ModelChoice | null,
+  /** For a chat that exists, because its provider has the conversation. */
+  { isProviderFixed }: { isProviderFixed: boolean },
+) =>
+  providers.filter(
+    ({ name, status }) =>
+      name === choice?.provider || (!isProviderFixed && status.state === "ready"),
+  );
 
 export const checkProviders = invalidate(providersQuery());
 export const reloadProviders = reload(providersQuery());
 export const reloadModels = (provider: string) => reload(modelsQuery(provider));
 
-export const chooseProvider = (provider: string) =>
-  request(aiProvidersApi, "PATCH", { body: { provider } }).pipe(Effect.andThen(checkProviders));
+export const reloadAiSettings = reload(aiSettingsQuery());
 
-export const chooseModel = ({ provider, ...choice }: ModelChoice & { provider: string }) =>
+export const chooseModel = (change: { purpose: AiPurpose; choice: ModelChoice }) =>
   optimistic(
-    providersQuery(),
-    (providers) =>
-      providers.map((current) =>
-        current.name === provider
-          ? { ...current, models: { ...current.models, [choice.purpose]: choice.model } }
-          : current,
-      ),
-    request(modelsApi, "PATCH", { params: { provider }, body: choice }),
+    aiSettingsQuery(),
+    (settings) => ({ ...settings, [change.purpose]: change.choice }),
+    request(aiSettingsApi, "PATCH", { body: change }),
   );
 
 export const startSignIn = (provider: string) =>

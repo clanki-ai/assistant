@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema";
 
+import { modelChoiceSchema } from "../providers/model.ts";
 import { providerStatusSchema } from "../providers/status.ts";
-import { nonEmptyStringSchema, strictStruct, trimmed } from "../schema.ts";
+import { strictStruct, trimmed } from "../schema.ts";
 import { noContent } from "./contract.ts";
 
 export const apiFailureSchema = Schema.Struct({
@@ -16,7 +17,7 @@ export function apiSuccessSchema<Data>(dataSchema: Schema.Codec<Data, unknown>) 
  * Raise it with a change of the API that the desktop app, or the server on another computer that it
  * uses, does not understand when only one of the two is updated.
  */
-export const API_VERSION = 1;
+export const API_VERSION = 2;
 
 export const sessionInfoSchema = Schema.Struct({
   kind: Schema.Literals(["desktop", "browser", "app"]),
@@ -45,11 +46,6 @@ export const signInStepSchema = Schema.Struct({ url: Schema.String, needsCode: S
 export const providerInfoSchema = Schema.Struct({
   name: Schema.String,
   displayName: Schema.String,
-  isChosen: Schema.Boolean,
-  models: Schema.Struct({
-    chat: Schema.NullOr(Schema.String),
-    automation: Schema.NullOr(Schema.String),
-  }),
   status: providerStatusSchema,
   sharesSignIn: Schema.Boolean,
   signIn: Schema.NullOr(signInStepSchema),
@@ -59,15 +55,19 @@ export const modelsSchema = Schema.Array(
   Schema.Struct({ id: Schema.String, name: Schema.String, isDefault: Schema.Boolean }),
 );
 
-export const chooseProviderSchema = Schema.Struct({ provider: Schema.String });
+export const aiSettingsSchema = Schema.Struct({
+  /** For new chats. A chat keeps the model that it started with, until the user picks another. */
+  chat: Schema.NullOr(modelChoiceSchema),
+  automation: Schema.NullOr(modelChoiceSchema),
+});
 export const chooseModelSchema = Schema.Struct({
   purpose: Schema.Literals(["chat", "automation"]),
-  model: Schema.NullOr(nonEmptyStringSchema),
+  choice: modelChoiceSchema,
 });
 export const signInCodeSchema = Schema.Struct({
   code: trimmed({ maxLength: 2_000 }).check(Schema.isPattern(/^\S+$/)),
 });
 
-export type ModelChoice = typeof chooseModelSchema.Type;
+export type AiPurpose = (typeof chooseModelSchema.Type)["purpose"];
 export type ProviderInfo = typeof providerInfoSchema.Type;
 export type SignInStepInfo = typeof signInStepSchema.Type;

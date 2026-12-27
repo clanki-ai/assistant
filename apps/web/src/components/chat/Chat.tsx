@@ -5,6 +5,7 @@ import { ArrowDown } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  changeChatModel,
   chatQuery,
   reloadChat,
   getAssistantActivity,
@@ -23,10 +24,12 @@ import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.ts
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import type { ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button } from "@/components/ui/button";
 
 import { ChatComposer } from "./ChatComposer.tsx";
+import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
 import { ReasoningPanel } from "./ReasoningPanel.tsx";
 
 const SCROLL_END_THRESHOLD = 80;
@@ -159,6 +162,7 @@ const NO_MESSAGES: readonly ChatMessage[] = [];
 
 export function Chat({ chatId }: { chatId?: string }) {
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({});
+  const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
 
   const visibleArea = useVisibleArea();
@@ -176,6 +180,7 @@ export function Chat({ chatId }: { chatId?: string }) {
     }
   });
   const stop = useMutation(stopChat);
+  const changeModel = useMutation(changeChatModel);
 
   // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
   const getItemKey = useCallback((index: number) => messages[index]?.id ?? index, [messages]);
@@ -238,15 +243,25 @@ export function Chat({ chatId }: { chatId?: string }) {
       />
       <AnswerError title="Could not send the message" error={send.error} />
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
+      <ErrorAlert title="Could not change the model" error={changeModel.error} />
       <ChatComposer
-        providerName={chatId ? (chat?.provider ?? null) : undefined}
+        modelPicker={
+          chat ? (
+            <ChatModelPicker
+              chat={chat}
+              onChoose={(model) => changeModel.run({ chatId: chat.id, model })}
+            />
+          ) : chatId ? null : (
+            <NewChatModelPicker choice={newChatChoice} onChoose={setNewChatChoice} />
+          )
+        }
         isRunning={isRunning}
         isSending={send.isPending}
         isStopping={stop.isPending}
         onSend={(message, onSent) => {
           stop.reset();
           send.run(
-            { chatId, message },
+            { chatId, message, modelChoice: newChatChoice ?? undefined },
             {
               onSuccess: (sent) => {
                 onSent();

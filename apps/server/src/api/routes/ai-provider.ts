@@ -5,8 +5,7 @@ import { defineRoute } from "#/api/route.ts";
 import { aiProvidersApi } from "@clanki/contracts/api/endpoints";
 
 import { untilStopped } from "#/lib/ai/requests.ts";
-import { getProvider, requireProviderName } from "#/lib/ai/service.ts";
-import { chooseAiProvider, loadAiSettings, NO_MODELS } from "#/lib/ai/settings.ts";
+import { getProvider } from "#/lib/ai/service.ts";
 import { getSignInStep } from "#/lib/ai/sign-in.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
@@ -16,14 +15,11 @@ export const aiProvidersRoute = defineRoute(aiProvidersApi, {
   GET: async ({ request }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {
-        const settings = yield* loadAiSettings;
         const describe = Effect.fnUntraced(function* (name: (typeof PROVIDER_NAMES)[number]) {
           const provider = yield* getProvider(name);
           const info: ProviderInfo = {
             name,
             displayName: provider.displayName,
-            isChosen: settings.defaultProvider === name,
-            models: settings.providers[name]?.models ?? NO_MODELS,
             status: yield* untilStopped(provider.status),
             sharesSignIn: provider.sharesSignIn,
             signIn: yield* getSignInStep(name),
@@ -33,14 +29,6 @@ export const aiProvidersRoute = defineRoute(aiProvidersApi, {
         return apiSuccess(
           yield* Effect.forEach(PROVIDER_NAMES, describe, { concurrency: "unbounded" }),
         );
-      }),
-    ),
-  PATCH: async ({ request, readBody }) =>
-    runAuthenticatedApiEffect(request, () =>
-      Effect.gen(function* () {
-        const { provider } = yield* readBody();
-        yield* chooseAiProvider(yield* requireProviderName(provider));
-        return apiSuccess({ provider });
       }),
     ),
 });

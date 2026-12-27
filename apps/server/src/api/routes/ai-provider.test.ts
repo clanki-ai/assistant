@@ -10,7 +10,7 @@ import { setUpTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
 import { aiProvidersRoute as providersRoute } from "./ai-provider.ts";
-import { modelsRoute } from "./ai-provider/$provider/models.ts";
+import { aiSettingsRoute as settingsRoute } from "./ai-settings.ts";
 import { signInCodeRoute as codeRoute } from "./ai-provider/$provider/sign-in-code.ts";
 import { signInRoute } from "./ai-provider/$provider/sign-in.ts";
 
@@ -32,19 +32,17 @@ afterEach(() => stopServices());
 
 const params = { provider: "claude" };
 
-it("saves the provider and its models", async () => {
-  await callApi(providersRoute, "PATCH", { body: { provider: "claude" } });
-  await callApi(modelsRoute, "PATCH", { params, body: { purpose: "chat", model: "big" } });
-  await callApi(modelsRoute, "PATCH", { params, body: { purpose: "automation", model: "small" } });
-  await callApi(modelsRoute, "PATCH", { params, body: { purpose: "chat", model: null } });
+it("saves a model for each purpose, from any provider", async () => {
+  const chat = { provider: "claude", model: "big" };
+  const automation = { provider: "grok", model: null };
+  await callApi(settingsRoute, "PATCH", { body: { purpose: "chat", choice: chat } });
+  await callApi(settingsRoute, "PATCH", { body: { purpose: "automation", choice: automation } });
 
-  expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
-    data: [
-      { name: "claude", isChosen: true, models: { chat: null, automation: "small" } },
-      { name: "grok", isChosen: false },
-    ],
+  const unknown = { purpose: "chat", choice: { provider: "x", model: null } };
+  expect((await callApi(settingsRoute, "PATCH", { body: unknown })).status).toBe(404);
+  expect(await (await callApi(settingsRoute, "GET")).json()).toStrictEqual({
+    data: { chat, automation },
   });
-  expect((await callApi(providersRoute, "PATCH", { body: { provider: "x" } })).status).toBe(404);
 });
 
 it("signs in from the user's browser, with the page and the code of the vendor", async () => {

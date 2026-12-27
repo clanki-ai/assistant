@@ -2,12 +2,10 @@ import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import {
+  aiSettingsQuery,
   cancelSignIn,
   checkProviders,
   chooseModel,
-  chooseProvider,
-  getChosenModel,
-  modelsQuery,
   providersQuery,
   signOutOfProvider,
   startSignIn,
@@ -16,10 +14,10 @@ import {
 } from "@clanki/client/data/ai-provider";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { ModelPicker } from "#/components/ModelPicker.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -31,14 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
 export function ProvidersSection() {
   const { data, error, isLoading } = useQuery(providersQuery());
@@ -62,13 +53,7 @@ export function ProvidersSection() {
         </Button>
       </div>
       <ErrorAlert title="Could not check the providers" error={error} />
-      {data?.every(({ isChosen }) => !isChosen) ? (
-        <Alert>
-          <AlertDescription>
-            No provider is in use yet. Choose one to use chat and AI steps in automations.
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {data?.some(({ status }) => status.state === "ready") ? <ModelSettings /> : null}
       {data ? (
         data.map((provider) => <ProviderCard key={provider.name} provider={provider} />)
       ) : error ? null : (
@@ -98,10 +83,9 @@ function describeStatus(status: ProviderInfo["status"]): string {
 }
 
 function ProviderCard({ provider }: { provider: ProviderInfo }) {
-  const { name, displayName, status, isChosen } = provider;
+  const { name, displayName, status } = provider;
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [signIn, setSignIn] = useState<SignInStepInfo | null>(provider.signIn);
-  const choose = useMutation(chooseProvider);
   const leave = useMutation(signOutOfProvider);
   const start = useMutation(startSignIn);
 
@@ -115,7 +99,6 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         <CardTitle className="flex flex-wrap items-center gap-2">
           {displayName}
           <Badge variant={badge.variant}>{badge.label}</Badge>
-          {isChosen ? <Badge>In use for chat and automations</Badge> : null}
         </CardTitle>
         <CardDescription>
           {describeStatus(status)}
@@ -127,21 +110,17 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         </CardDescription>
       </CardHeader>
 
-      {isChosen || signIn ? (
-        <CardContent className="flex flex-col gap-3">
-          {isChosen ? <ModelChoice provider={provider} /> : null}
-          {signIn ? (
-            <SignInSteps provider={provider} step={signIn} onEnd={() => setSignIn(null)} />
-          ) : null}
+      {signIn ? (
+        <CardContent>
+          <SignInSteps provider={provider} step={signIn} onEnd={() => setSignIn(null)} />
         </CardContent>
       ) : null}
       <div className="flex flex-col gap-2 px-(--card-spacing) empty:hidden">
         <ErrorAlert title="Could not start the sign-in" error={start.error} />
         <ErrorAlert title="Could not sign out" error={leave.error} />
-        <ErrorAlert title="Could not use this provider" error={choose.error} />
       </div>
 
-      {signIn || (isChosen && !canSignIn && !canSignOut) ? null : (
+      {signIn || !(canSignIn || canSignOut) ? null : (
         <CardFooter className="flex-wrap gap-2">
           {canSignIn ? (
             <Button
@@ -152,16 +131,6 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
               {start.isPending ? "Starting…" : "Sign in"}
             </Button>
           ) : null}
-          {isChosen ? null : (
-            <Button
-              size="sm"
-              variant={status.state === "ready" ? "default" : "outline"}
-              disabled={choose.isPending || status.state === "unavailable"}
-              onClick={() => choose.run(name)}
-            >
-              Use this provider
-            </Button>
-          )}
           {canSignOut ? (
             <Button
               size="sm"
@@ -278,61 +247,44 @@ function SignInSteps({
   );
 }
 
-const MODEL_PURPOSES = [
-  { purpose: "chat", label: "Chat model" },
-  { purpose: "automation", label: "Automation model" },
+const PURPOSES = [
+  {
+    purpose: "chat",
+    title: "New chats",
+    description: "You can pick another model in each chat.",
+  },
+  {
+    purpose: "automation",
+    title: "Automations",
+    description: "For the steps that ask the AI.",
+  },
 ] as const;
 
-function ModelChoice({ provider }: { provider: ProviderInfo }) {
-  const { name, status } = provider;
-  const { data: available, error } = useQuery(status.state === "ready" ? modelsQuery(name) : null);
+function ModelSettings() {
+  const { data: settings, error } = useQuery(aiSettingsQuery());
   const choose = useMutation(chooseModel);
 
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {MODEL_PURPOSES.map(({ purpose, label }) => {
-          const chosen = getChosenModel(provider, purpose, available);
-          const items = available?.map(({ id, name: modelName }) => ({
-            value: id,
-            label: modelName,
-          }));
-          const options =
-            chosen && !items?.some(({ value }) => value === chosen)
-              ? [{ value: chosen, label: chosen }, ...(items ?? [])]
-              : (items ?? []);
-          const id = `${name}-${purpose}-model`;
-          return (
-            <div key={purpose} className="flex flex-col gap-1.5 text-muted-foreground">
-              <Label htmlFor={id} className="font-normal">
-                {label}
-              </Label>
-              <Select
-                items={options}
-                value={chosen ?? null}
-                disabled={!available || choose.isPending}
-                onValueChange={(model) => {
-                  if (model && model !== chosen) {
-                    choose.run({ provider: name, purpose, model });
-                  }
-                }}
-              >
-                <SelectTrigger id={id} className="w-full text-foreground">
-                  <SelectValue placeholder="No models loaded" />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.map(({ value, label: optionLabel }) => (
-                    <SelectItem key={value} value={value}>
-                      {optionLabel}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          );
-        })}
-      </div>
-      <ErrorAlert title="Could not load the models" error={error} />
+      <ErrorAlert title="Could not load the chosen models" error={error} />
+      {settings
+        ? PURPOSES.map(({ purpose, title, description }) => (
+            <Item key={purpose}>
+              <ItemContent>
+                <ItemTitle>{title}</ItemTitle>
+                <ItemDescription>{description}</ItemDescription>
+              </ItemContent>
+              <ItemActions className="min-w-0">
+                <ModelPicker
+                  label={`Model for ${title.toLowerCase()}`}
+                  value={settings[purpose]}
+                  variant="outline"
+                  onChoose={(choice) => choose.run({ purpose, choice })}
+                />
+              </ItemActions>
+            </Item>
+          ))
+        : null}
       <ErrorAlert title="Could not change the model" error={choose.error} />
     </>
   );

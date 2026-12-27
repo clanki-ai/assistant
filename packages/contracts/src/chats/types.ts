@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
-import { trimmed, withDefault } from "../schema.ts";
+import { modelChoiceSchema } from "../providers/model.ts";
+import { nonEmptyStringSchema, trimmed, withDefault } from "../schema.ts";
 import {
   chatImageMimeTypeSchema,
   MAX_CHAT_IMAGE_BYTES,
@@ -54,6 +55,8 @@ export const chatSchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   provider: Schema.String,
+  /** Null for the default of the provider. */
+  model: Schema.NullOr(Schema.String),
   messages: Schema.Array(chatMessageSchema),
 });
 
@@ -91,17 +94,27 @@ const imageSchema = Schema.Struct({
   ),
 });
 
-export const userMessageSchema = Schema.Struct({
+const userMessageFields = {
   text: trimmed({ maxLength: 100_000 }),
   images: withDefault(
     Schema.Array(imageSchema).check(Schema.isMaxLength(MAX_CHAT_IMAGES_PER_MESSAGE)),
     [],
   ),
-}).check(
-  Schema.makeFilter(
-    ({ text, images }) => text.length > 0 || images.length > 0 || "The message is empty",
-  ),
+};
+const isNotEmpty = Schema.makeFilter(
+  ({ text, images }: { text: string; images: readonly unknown[] }) =>
+    text.length > 0 || images.length > 0 || "The message is empty",
 );
+export const userMessageSchema = Schema.Struct(userMessageFields).check(isNotEmpty);
+
+export const createChatSchema = Schema.Struct({
+  ...userMessageFields,
+  /** Instead of the one for new chats in the settings. */
+  modelChoice: Schema.optionalKey(modelChoiceSchema),
+}).check(isNotEmpty);
+
+/** The provider has the conversation, so it cannot change. */
+export const updateChatSchema = Schema.Struct({ model: nonEmptyStringSchema });
 
 /** What runs is the recorded call, so there is no input here. */
 export const toolCallDecisionSchema = Schema.Struct({ approved: Schema.Boolean });
@@ -113,4 +126,5 @@ export type Chat = typeof chatSchema.Type;
 export type ChatSummary = typeof chatSummarySchema.Type;
 export type TurnEvent = typeof turnEventSchema.Type;
 export type ChatStreamEvent = typeof chatStreamEventSchema.Type;
+export type CreateChatInput = typeof createChatSchema.Type;
 export type UserMessageInput = typeof userMessageSchema.Type;

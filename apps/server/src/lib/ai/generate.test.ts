@@ -8,7 +8,7 @@ import { runEffect, stopServices } from "#/lib/services.ts";
 import { setUpTestHome } from "#/test/home.ts";
 
 import { generateStructured } from "./generate.ts";
-import { chooseAiProvider } from "./settings.ts";
+import { chooseModel } from "./settings.ts";
 
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({
@@ -27,7 +27,7 @@ setUpTestHome();
 setUpTestDatabase();
 
 beforeEach(async () => {
-  await runEffect(chooseAiProvider("claude"));
+  await runEffect(chooseModel("automation", { provider: "claude", model: null }));
 });
 afterEach(() => stopServices());
 

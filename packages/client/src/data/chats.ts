@@ -20,8 +20,9 @@ import {
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 
-import { defineQuery, forget, invalidate, reload, show, update } from "../cache.ts";
+import { defineQuery, forget, invalidate, optimistic, reload, show, update } from "../cache.ts";
 import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
@@ -100,13 +101,16 @@ export const chatImageQuery = defineQuery((chatId: string, imageId: string) => (
 export const sendMessage = Effect.fnUntraced(function* ({
   chatId,
   message,
+  modelChoice,
 }: {
   chatId: string | undefined;
   message: UserMessageInput;
+  /** Only for a new chat, instead of the one in the settings. */
+  modelChoice?: ModelChoice | undefined;
 }) {
   const send =
     chatId === undefined
-      ? request(chatsApi, "POST", { body: message })
+      ? request(chatsApi, "POST", { body: { ...message, ...(modelChoice && { modelChoice }) } })
       : request(chatMessagesApi, "POST", { params: { chatId }, body: message });
   // Photos take a while on a mobile network.
   const chat = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
@@ -114,6 +118,13 @@ export const sendMessage = Effect.fnUntraced(function* ({
   yield* invalidate(chatsQuery());
   return chat;
 });
+
+export const changeChatModel = ({ chatId, model }: { chatId: string; model: string }) =>
+  optimistic(
+    chatQuery(chatId),
+    (chat) => ({ ...chat, model }),
+    request(chatApi, "PATCH", { params: { chatId }, body: { model } }),
+  );
 
 export const deleteChat = Effect.fnUntraced(function* (chatId: string) {
   yield* request(chatApi, "DELETE", { params: { chatId } });
