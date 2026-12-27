@@ -11,7 +11,7 @@
       "ignoreDependencies": ["cloudflare"]
     },
     "apps/desktop": {
-      "entry": ["scripts/start.ts!"]
+      "entry": ["scripts/{start,build}.ts!", "src/server-host.ts!"]
     },
     "apps/mobile": {
       "entry": ["scripts/*.ts!"]
@@ -20,7 +20,7 @@
       "ignoreDependencies": ["cloudflare"]
     },
     "apps/server": {
-      "entry": ["bin/{start,dev}.ts!", "scripts/clanki.ts!"],
+      "entry": ["bin/{start,dev,desktop}.ts!", "scripts/clanki.ts!"],
       "project": ["**/*.ts!", "!src/test/**!"]
     },
     "apps/web": {

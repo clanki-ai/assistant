@@ -12,6 +12,7 @@ pnpm install
 pnpm dev               # asks for your password once, for HTTPS; `PORTLESS=0 pnpm dev` does not
 pnpm build && pnpm start
 pnpm desktop           # `pnpm desktop:dev` for hot reload
+pnpm desktop:installer # the `.dmg` in `dist/desktop`; `--dir` for only the app, `--signed` to notarize
 pnpm db:generate       # after changing the database schema
 pnpm generate-routes   # after changing routes while no dev server runs
 pnpm pr:check          # what your changes since `origin/main` need; `pnpm fix` corrects what it can

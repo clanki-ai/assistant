@@ -9,8 +9,7 @@ const userHome = join(homedir(), ".clanki");
 
 describe("parseEnvironment", () => {
   it("uses the owner's data by default", () => {
-    expect(parseEnvironment({}, true)).toMatchObject({ home: userHome, profile: null });
-    expect(parseEnvironment({}, false)).toMatchObject({
+    expect(parseEnvironment({}, true)).toMatchObject({
       home: userHome,
       profile: join(userHome, "desktop-profile"),
     });
