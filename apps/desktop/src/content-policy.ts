@@ -14,8 +14,9 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",
-  "frame-src 'none'",
-  "frame-ancestors 'none'",
+  // For the pages of apps. Every other page refuses to be in a frame.
+  "frame-src 'self'",
+  "frame-ancestors 'self'",
   "base-uri 'none'",
   "form-action 'self'",
 ].join("; ");

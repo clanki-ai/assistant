@@ -15,7 +15,9 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedDataIndexRouteImport } from './routes/_authenticated/data/index'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
+import { Route as AuthenticatedAppsIndexRouteImport } from './routes/_authenticated/apps/index'
 import { Route as AuthenticatedChatsChatIdRouteImport } from './routes/_authenticated/chats/$chatId'
+import { Route as AuthenticatedAppsSlugRouteImport } from './routes/_authenticated/apps/$slug'
 import { Route as AuthenticatedDataEntityIndexRouteImport } from './routes/_authenticated/data/$entity/index'
 import { Route as AuthenticatedAutomationsIdIndexRouteImport } from './routes/_authenticated/automations/$id/index'
 import { Route as AuthenticatedDataEntityRowIdRouteImport } from './routes/_authenticated/data/$entity/$rowId'
@@ -51,12 +53,22 @@ const AuthenticatedAutomationsIndexRoute =
     path: '/automations/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAppsIndexRoute = AuthenticatedAppsIndexRouteImport.update({
+  id: '/apps/',
+  path: '/apps/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedChatsChatIdRoute =
   AuthenticatedChatsChatIdRouteImport.update({
     id: '/chats/$chatId',
     path: '/chats/$chatId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAppsSlugRoute = AuthenticatedAppsSlugRouteImport.update({
+  id: '/apps/$slug',
+  path: '/apps/$slug',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedDataEntityIndexRoute =
   AuthenticatedDataEntityIndexRouteImport.update({
     id: '/data/$entity/',
@@ -86,7 +98,9 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/choose-server': typeof ChooseServerRoute
   '/connect': typeof ConnectRoute
+  '/apps/$slug': typeof AuthenticatedAppsSlugRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
+  '/apps/': typeof AuthenticatedAppsIndexRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/data/': typeof AuthenticatedDataIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
@@ -98,7 +112,9 @@ export interface FileRoutesByTo {
   '/choose-server': typeof ChooseServerRoute
   '/connect': typeof ConnectRoute
   '/': typeof AuthenticatedIndexRoute
+  '/apps/$slug': typeof AuthenticatedAppsSlugRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
+  '/apps': typeof AuthenticatedAppsIndexRoute
   '/automations': typeof AuthenticatedAutomationsIndexRoute
   '/data': typeof AuthenticatedDataIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
@@ -112,7 +128,9 @@ export interface FileRoutesById {
   '/choose-server': typeof ChooseServerRoute
   '/connect': typeof ConnectRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/apps/$slug': typeof AuthenticatedAppsSlugRoute
   '/_authenticated/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
+  '/_authenticated/apps/': typeof AuthenticatedAppsIndexRoute
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/_authenticated/data/': typeof AuthenticatedDataIndexRoute
   '/_authenticated/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
@@ -126,7 +144,9 @@ export interface FileRouteTypes {
     | '/'
     | '/choose-server'
     | '/connect'
+    | '/apps/$slug'
     | '/chats/$chatId'
+    | '/apps/'
     | '/automations/'
     | '/data/'
     | '/automations/$id/runs'
@@ -138,7 +158,9 @@ export interface FileRouteTypes {
     | '/choose-server'
     | '/connect'
     | '/'
+    | '/apps/$slug'
     | '/chats/$chatId'
+    | '/apps'
     | '/automations'
     | '/data'
     | '/automations/$id/runs'
@@ -151,7 +173,9 @@ export interface FileRouteTypes {
     | '/choose-server'
     | '/connect'
     | '/_authenticated/'
+    | '/_authenticated/apps/$slug'
     | '/_authenticated/chats/$chatId'
+    | '/_authenticated/apps/'
     | '/_authenticated/automations/'
     | '/_authenticated/data/'
     | '/_authenticated/automations/$id/runs'
@@ -210,11 +234,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAutomationsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/apps/': {
+      id: '/_authenticated/apps/'
+      path: '/apps'
+      fullPath: '/apps/'
+      preLoaderRoute: typeof AuthenticatedAppsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/chats/$chatId': {
       id: '/_authenticated/chats/$chatId'
       path: '/chats/$chatId'
       fullPath: '/chats/$chatId'
       preLoaderRoute: typeof AuthenticatedChatsChatIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/apps/$slug': {
+      id: '/_authenticated/apps/$slug'
+      path: '/apps/$slug'
+      fullPath: '/apps/$slug'
+      preLoaderRoute: typeof AuthenticatedAppsSlugRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/data/$entity/': {
@@ -250,7 +288,9 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedAppsSlugRoute: typeof AuthenticatedAppsSlugRoute
   AuthenticatedChatsChatIdRoute: typeof AuthenticatedChatsChatIdRoute
+  AuthenticatedAppsIndexRoute: typeof AuthenticatedAppsIndexRoute
   AuthenticatedAutomationsIndexRoute: typeof AuthenticatedAutomationsIndexRoute
   AuthenticatedDataIndexRoute: typeof AuthenticatedDataIndexRoute
   AuthenticatedAutomationsIdRunsRoute: typeof AuthenticatedAutomationsIdRunsRoute
@@ -261,7 +301,9 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedAppsSlugRoute: AuthenticatedAppsSlugRoute,
   AuthenticatedChatsChatIdRoute: AuthenticatedChatsChatIdRoute,
+  AuthenticatedAppsIndexRoute: AuthenticatedAppsIndexRoute,
   AuthenticatedAutomationsIndexRoute: AuthenticatedAutomationsIndexRoute,
   AuthenticatedDataIndexRoute: AuthenticatedDataIndexRoute,
   AuthenticatedAutomationsIdRunsRoute: AuthenticatedAutomationsIdRunsRoute,

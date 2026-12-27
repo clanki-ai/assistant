@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 
+import { APP_FRAME_PATH, createAppFrame } from "@clanki/contracts/apps/frame";
 import type { Protocol } from "electron";
 
 /** Not `clanki:`, which other programs open links with. */
@@ -38,7 +39,7 @@ export function serveApp(
     ([, script = ""]) => `'sha256-${hash("sha256", script, "base64")}'`,
   );
   // `security.ts` adds the rest, as it does for the pages of a server.
-  const policy = `script-src ${["'self'", ...scripts].join(" ")}`;
+  const policy = `script-src ${["'self'", ...scripts].join(" ")}; frame-ancestors 'none'`;
   // Only what is on this list is read, whatever the path says.
   const files = new Set(
     readdirSync(directory, { recursive: true, encoding: "utf8" }).map((file) =>
@@ -50,6 +51,9 @@ export function serveApp(
     const { pathname } = new URL(request.url);
     if (pathname.startsWith("/api/")) {
       return answerApi(request);
+    }
+    if (pathname === APP_FRAME_PATH) {
+      return createAppFrame();
     }
     const file = pathname.slice(1);
     const type = TYPES[extname(file)];

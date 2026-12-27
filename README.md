@@ -43,6 +43,33 @@ Open Settings in Clanki to:
   sign in with Apple or Google, for one computer and up to 6 devices. The computer that runs Clanki has
   to stay on, with Clanki open.
 
+## Apps
+
+An app is a page of your own that shows your data, such as the parcels that are on the way. This is an
+early version: you write the page yourself. Put it in the data folder as `apps/parcels/index.html`, with
+its name in `apps/parcels/app.json` as `{ "name": "Parcels" }` if you like, and open Apps in Clanki.
+
+```html
+<ul id="list"></ul>
+<script>
+  // Also takes `order`, `limit` (100, or up to 1000), `columns` and `beforeId`.
+  clanki.query("parcel", { filters: { arrived: false }, sort: "expected" }).then((rows) => {
+    document
+      .getElementById("list")
+      .append(
+        ...rows.map((row) =>
+          Object.assign(document.createElement("li"), { textContent: row.shop }),
+        ),
+      );
+  });
+</script>
+```
+
+An app can read everything under Data, and change nothing. It cannot load a script, font or image from
+elsewhere. In a browser, a malicious app can still
+[send your data out](https://github.com/clanki-ai/assistant/issues/362), so only add pages that you
+trust.
+
 ## Your data
 
 - Your data stays on your computer, in the folder `.clanki` in your home folder. To back it up, quit

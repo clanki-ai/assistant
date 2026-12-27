@@ -11,6 +11,8 @@
     "./api/endpoints": "./src/api/endpoints.ts",
     "./api/schemas": "./src/api/schemas.ts",
     "./api/tailscale": "./src/api/tailscale.ts",
+    "./apps/frame": "./src/apps/frame.ts",
+    "./apps/types": "./src/apps/types.ts",
     "./automations/schedule": "./src/automations/schedule.ts",
     "./automations/tool-input": "./src/automations/tool-input.ts",
     "./automations/types": "./src/automations/types.ts",

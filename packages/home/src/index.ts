@@ -22,6 +22,11 @@ export function getProviderHome(vendor: string, clankiHome: string): string {
   return join(clankiHome, "providers", vendor);
 }
 
+/** One folder for each app, with its page in `index.html`. */
+export function getAppsFolder(clankiHome: string): string {
+  return join(clankiHome, "apps");
+}
+
 /** Everything that starts from source calls this first, so a git worktree uses its own home. */
 export function loadCheckoutHome(
   env: Variables = process.env,

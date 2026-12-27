@@ -6,11 +6,11 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
+import { describeIssues } from "@clanki/contracts/parse";
 import { nonEmptyStringSchema, withDefault } from "@clanki/contracts/schema";
 import { isProviderName } from "@clanki/providers";
 
 import { getConfig } from "./index.ts";
-import { describeIssues } from "./issues.ts";
 
 const modelChoiceSchema = Schema.Struct({
   provider: Schema.String.pipe(Schema.refine(isProviderName, { message: "Unknown provider" })),
