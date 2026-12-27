@@ -170,6 +170,7 @@ export const integrationExternalIds = sqliteTable(
       table.externalKind,
       table.externalId,
     ),
+    index("integration_external_ids_row").on(table.entityName, table.rowId),
   ],
 );
 

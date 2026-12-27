@@ -1,0 +1,1 @@
+CREATE INDEX `integration_external_ids_row` ON `integration_external_ids` (`entity_name`,`row_id`);
