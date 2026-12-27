@@ -1,20 +1,14 @@
-import { getFeedback, getReplay } from "@sentry/react";
+import { getFeedback } from "@sentry/react";
 import { log } from "@clanki/contracts/log";
 
 let activeDialog: { removeFromDom: () => void } | null = null;
 
-/**
- * Opens Sentry's feedback form after starting session replay so the report
- * can include recent network activity from the active replay session.
- */
 export async function openReportIssueDialog(): Promise<void> {
   const feedback = getFeedback();
   if (!feedback) {
     log.warn("Sentry feedback is not configured");
     return;
   }
-
-  getReplay()?.start();
 
   activeDialog?.removeFromDom();
 
