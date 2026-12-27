@@ -20,7 +20,6 @@ import {
 import { runUntil } from "../run-until.ts";
 import { createSession, type Turn } from "../session.ts";
 import { reportUnavailable } from "../status.ts";
-import { toJsonSchema } from "../tool-schema.ts";
 import type { AgentTool, AiProvider, SessionOptions, UserMessage } from "../types.ts";
 import type * as Sdk from "./sdk.ts";
 import type { AgentOptions, ModelSelection, SDKCustomTool, SDKModel } from "./sdk.ts";
@@ -140,7 +139,9 @@ function createCustomTools(
       tool.name,
       {
         description: tool.description,
-        inputSchema: jsonObjectSchema.parse(toJsonSchema(tool.inputSchema)),
+        inputSchema: jsonObjectSchema.parse(
+          tool.inputSchema["~standard"].jsonSchema.input({ target: "draft-2020-12" }),
+        ),
         execute: async (args, { toolCallId }) => {
           const { text, isError } = await gate.run({ id: toolCallId, name: tool.name, args });
           return { content: [{ type: "text", text }], isError };
