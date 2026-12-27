@@ -17,6 +17,7 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ModelPicker } from "#/components/ModelPicker.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
+import { NewThread } from "#/components/settings/NewThread.tsx";
 import { ProviderLimits } from "#/components/settings/ProviderLimits.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
@@ -349,19 +350,19 @@ function ModelSettings() {
   }
   return (
     <SettingsGroup
-      title="New chats"
+      title="New thread"
       problem={<ErrorAlert title="Could not load the chosen model" error={error} />}
     >
       {settings ? (
         <Item>
           <ItemContent>
             <ItemTitle>Model</ItemTitle>
-            <ItemDescription>You can pick another model in each chat.</ItemDescription>
+            <ItemDescription>You can pick another one in the chat.</ItemDescription>
             <ErrorAlert title="Could not change the model" error={choose.error} />
           </ItemContent>
           <ItemActions className="min-w-0">
             <ModelPicker
-              label="Model for new chats"
+              label="Model for a new thread"
               value={settings.chat}
               variant="outline"
               onChoose={(choice) => choose.run(choice)}
@@ -369,6 +370,7 @@ function ModelSettings() {
           </ItemActions>
         </Item>
       ) : null}
+      <NewThread />
     </SettingsGroup>
   );
 }

@@ -1,0 +1,289 @@
+import { Stack, useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useRef, useState } from "react";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useApprovals } from "@clanki/client/approvals";
+import {
+  aiSettingsQuery,
+  providersQuery,
+  reloadAiSettings,
+  reloadProviders,
+} from "@clanki/client/data/ai-provider";
+import {
+  answerQuestion,
+  changeChatModel,
+  findOpenQuestion,
+  getObstacle,
+  getText,
+  isRunning as isChatRunning,
+  takeMessageBack,
+} from "@clanki/client/data/chats";
+import { Refused } from "@clanki/client/errors";
+import { useMutation } from "@clanki/client/react";
+import { BodyText } from "#/components/body-text.tsx";
+import { ChatMessage } from "#/components/chat-message.tsx";
+import { Composer } from "#/components/composer.tsx";
+import { EdgeFade } from "#/components/edge-fade.tsx";
+import { ErrorAlert } from "#/components/error-alert.tsx";
+import { LoadError } from "#/components/load-error.tsx";
+import { ModelPicker } from "#/components/model-picker.tsx";
+import { SetupHint } from "#/components/setup-hint.tsx";
+import { TasksAtWork } from "#/components/task-card.tsx";
+import { type PickedImage, pickImages } from "#/lib/pick-images.ts";
+import { useColors } from "#/lib/theme.ts";
+import { useChat } from "#/lib/use-chat.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
+import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
+import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
+import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
+
+const END_THRESHOLD = 40;
+/** Of a message field with one line, until it is measured. */
+const COMPOSER_HEIGHT = 92;
+
+/** The thread or one of its tasks. Without an ID, the first message makes the thread. */
+export function ChatView({ chatId }: { chatId: string | null }) {
+  const router = useRouter();
+  const colors = useColors();
+  const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
+  const list = useRef<FlatList<Message>>(null);
+  const [isAtEnd, setIsAtEnd] = useState(true);
+  const [draft, setDraft] = useState("");
+  const [images, setImages] = useState<readonly PickedImage[]>([]);
+  const [isAttaching, setIsAttaching] = useState(false);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const providers = useScreenQuery(providersQuery());
+  const retryProviders = useMutation(reloadProviders);
+  const settings = useScreenQuery(chatId === null ? aiSettingsQuery() : null);
+  const retrySettings = useMutation(reloadAiSettings);
+  const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
+  const changeModel = useMutation(changeChatModel);
+  const returnText = (text: string) =>
+    setDraft((current) => (current.trim() === "" ? text : current));
+
+  const { chat, error, load, isLoading, send, isSending, sendError, stop } = useChat(
+    chatId,
+    (message) => {
+      // It is back in the field when it seemed to fail. The user can have gone on writing.
+      setDraft((current) => (current.trim() === message.text ? "" : current));
+      setImages((current) => current.filter(({ image }) => !message.images.includes(image)));
+      list.current?.scrollToOffset({ offset: 0 });
+    },
+    returnText,
+  );
+
+  const approvals = useApprovals(chat, load);
+  const openQuestion = chat && findOpenQuestion(chat);
+  const obstacle = chat ? getObstacle(chat) : null;
+  const answer = useMutation(answerQuestion);
+  // Not in the message, which is gone once this worked.
+  const takeBack = useMutation(takeMessageBack);
+  const handleTakeBack = (message: Message) => {
+    if (chatId !== null) {
+      takeBack.run(
+        { chatId, messageId: message.id },
+        { onSuccess: () => returnText(getText(message)), onError: load },
+      );
+    }
+  };
+
+  const attach = async () => {
+    setIsAttaching(true);
+    setAttachError(null);
+    try {
+      const picked = await pickImages(MAX_CHAT_IMAGES_PER_MESSAGE - images.length);
+      setImages((current) => [...current, ...picked]);
+    } catch {
+      setAttachError("Choose another photo, or try again.");
+    }
+    setIsAttaching(false);
+  };
+
+  // Undefined until it is known.
+  const modelChoice = chat ?? newChatChoice ?? settings.data?.chat;
+  const bottomSpace = Math.max(insets.bottom + 8, 12);
+  const [footerHeight, setFooterHeight] = useState(COMPOSER_HEIGHT + bottomSpace);
+
+  const isRunning = chat !== undefined && isChatRunning(chat);
+  return (
+    <KeyboardAvoidingView
+      behavior="padding"
+      // There is no home indicator above the keyboard.
+      keyboardVerticalOffset={12 - bottomSpace}
+      style={{ flex: 1 }}
+    >
+      {/* The padding for the keyboard does not move what is absolute, so that needs a parent. */}
+      <View style={{ flex: 1 }}>
+        <Stack.Screen options={{ title: chat?.parentId ? chat.title : "Chat" }} />
+        {/* Also without a chat: the blur of iOS is only turned off for a list that is there when the screen appears. */}
+        <FlatList
+          ref={list}
+          inverted
+          data={chat ? chat.messages.toReversed() : []}
+          keyExtractor={({ id }) => String(id)}
+          renderItem={({ item, index }) =>
+            chat ? (
+              <ChatMessage
+                chatId={chat.id}
+                message={item}
+                isLatest={index === 0}
+                approvals={approvals}
+                onTakeBack={takeBack.isPending ? null : handleTakeBack}
+              />
+            ) : null
+          }
+          // Keeps the place of a user who reads back. From 1, because the answer itself grows.
+          maintainVisibleContentPosition={isAtEnd ? undefined : { minIndexForVisible: 1 }}
+          onScroll={({ nativeEvent }) => setIsAtEnd(nativeEvent.contentOffset.y < END_THRESHOLD)}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          contentInsetAdjustmentBehavior="never"
+          // The list is upside down.
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "flex-end",
+            gap: 20,
+            paddingHorizontal: 20,
+            paddingTop: footerHeight + 12,
+            paddingBottom: headerHeight + 12,
+          }}
+          scrollIndicatorInsets={{ top: footerHeight, bottom: headerHeight }}
+          automaticallyAdjustsScrollIndicatorInsets={false}
+        />
+        {chat ? null : (
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", left: 20, right: 20, top: headerHeight + 20 }}
+          >
+            {chatId === null ? <BodyText isMuted>What can I do for you?</BodyText> : null}
+            {chatId !== null && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+          </View>
+        )}
+        <EdgeFade edge="top" height={headerHeight + 16} />
+        <EdgeFade edge="bottom" height={bottomSpace + 12} />
+        <View
+          pointerEvents="box-none"
+          onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            gap: 8,
+            paddingHorizontal: 12,
+            paddingBottom: bottomSpace,
+          }}
+        >
+          {chat && chat.parentId === null ? <TasksAtWork threadId={chat.id} /> : null}
+          <LoadError
+            title="Could not load the chat"
+            error={sendError ? null : error}
+            isRetrying={isLoading}
+            onRetry={load}
+          />
+          <ErrorAlert
+            title="Could not send the message"
+            error={sendError}
+            action={
+              sendError instanceof Refused && sendError.code === AI_NOT_CONFIGURED ? (
+                <SetupHint />
+              ) : null
+            }
+          />
+          <ErrorAlert title="Could not send your answer" error={answer.error} />
+          <ErrorAlert title="Could not stop the answer" error={stop.error} />
+          <LoadError
+            title="Could not load the AI"
+            // Without a server, the chat already says so.
+            error={providers.data || error || sendError ? null : providers.error}
+            isRetrying={retryProviders.isPending}
+            onRetry={retryProviders.run}
+          />
+          <LoadError
+            title="Could not load the model"
+            error={settings.data || sendError || providers.error ? null : settings.error}
+            isRetrying={retrySettings.isPending}
+            onRetry={retrySettings.run}
+          />
+          <ErrorAlert title="Could not take the message back" error={takeBack.error} />
+          <ErrorAlert title="Could not change the model" error={changeModel.error} />
+          <ErrorAlert title="Could not add the photos" error={attachError} />
+          {obstacle === null ? null : (
+            <View
+              style={{
+                paddingVertical: 8,
+                paddingHorizontal: 14,
+                borderRadius: 14,
+                borderCurve: "continuous",
+                backgroundColor: colors.card,
+              }}
+            >
+              <BodyText isMuted>
+                {obstacle === "approval"
+                  ? "Clanki needs your approval first. What you write waits until then."
+                  : "Clanki has a question for you. What you write here answers it."}
+              </BodyText>
+            </View>
+          )}
+          <Composer
+            isRunning={isRunning}
+            isAsking={openQuestion !== undefined}
+            isSending={isSending || answer.isPending}
+            isStopping={stop.isPending}
+            isAttaching={isAttaching}
+            text={draft}
+            images={images}
+            renderModelPicker={(isCompact) =>
+              providers.data && modelChoice !== undefined ? (
+                <ModelPicker
+                  providers={providers.data}
+                  value={modelChoice}
+                  isProviderFixed={chat !== undefined}
+                  isCompact={isCompact}
+                  onOpenSettings={() => router.push("/settings/providers")}
+                  onChoose={(choice) =>
+                    chat
+                      ? changeModel.run({ chatId: chat.id, model: choice.model })
+                      : setNewChatChoice(choice)
+                  }
+                />
+              ) : null
+            }
+            onAttach={() => void attach()}
+            onRemoveImage={(removed) =>
+              setImages((current) => current.filter((image) => image !== removed))
+            }
+            onChangeText={setDraft}
+            onSend={() => {
+              stop.reset();
+              answer.reset();
+              const text = draft.trim();
+              if (chat && openQuestion) {
+                answer.run(
+                  {
+                    chatId: chat.id,
+                    questionId: openQuestion.id,
+                    reply: { type: "message", text },
+                  },
+                  { onSuccess: () => setDraft(""), onError: load },
+                );
+                return;
+              }
+              setDraft("");
+              send({ text, images: images.map(({ image }) => image) }, newChatChoice ?? undefined);
+            }}
+            onStop={() => {
+              if (chatId !== null) {
+                stop.run(chatId);
+              }
+            }}
+          />
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}

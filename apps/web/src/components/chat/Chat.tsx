@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ChevronLeft } from "lucide-react";
 // oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
@@ -9,12 +9,15 @@ import {
   changeChatModel,
   chatQuery,
   findOpenQuestion,
+  getObstacle,
+  getText,
   reloadChat,
   getAssistantActivity,
   isRunning as isChatRunning,
   sendMessage,
   SETUP_ERRORS,
   stopChat,
+  takeMessageBack,
 } from "@clanki/client/data/chats";
 import type { ClientError } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
@@ -64,6 +67,7 @@ function hasVisibleContent(message: ChatMessage) {
   return (
     message.parts.some(isVisiblePart) ||
     message.error !== null ||
+    message.status === "stopped" ||
     getAssistantActivity(message) !== null
   );
 }
@@ -111,6 +115,8 @@ type ChatMessageRowProps = {
   reasoningExpanded: boolean;
   onReasoningExpandedChange: (expanded: boolean) => void;
   approvals: Approvals;
+  /** Null while it takes one back. */
+  onTakeBack: ((message: ChatMessage) => void) | null;
 };
 
 function ChatMessageRow({
@@ -120,8 +126,9 @@ function ChatMessageRow({
   reasoningExpanded,
   onReasoningExpandedChange,
   approvals,
+  onTakeBack,
 }: ChatMessageRowProps) {
-  const { id: chatId, parent } = chat;
+  const { id: chatId, parentId } = chat;
   const activity = getAssistantActivity(message);
   const isUser = message.role === "user";
 
@@ -147,7 +154,7 @@ function ChatMessageRow({
                 key={index}
                 className={`rounded-2xl py-2.5 text-sm leading-relaxed ${
                   isUser
-                    ? "max-w-[90%] bg-primary px-4 text-primary-foreground"
+                    ? `max-w-[90%] bg-primary px-4 text-primary-foreground ${message.status === "waiting" ? "opacity-60" : ""}`
                     : "max-w-full px-1 text-foreground md:max-w-[90%] md:px-4"
                 }`}
               >
@@ -190,9 +197,23 @@ function ChatMessageRow({
         }
       })}
 
+      {isUser && message.status === "waiting" ? (
+        <p className="m-0 flex items-center gap-1 pl-1 text-xs text-muted-foreground">
+          Waiting
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-xs"
+            disabled={onTakeBack === null}
+            onClick={() => onTakeBack?.(message)}
+          >
+            Take back
+          </Button>
+        </p>
+      ) : null}
       {message.status === "stopped" ? (
         <p className="m-0 px-4 text-xs text-muted-foreground">
-          {parent ? "This answer was stopped." : "You stopped this answer."}
+          {parentId ? "This answer was stopped." : "You stopped this answer."}
         </p>
       ) : null}
       <AnswerError title="Could not finish the answer" error={message.error} />
@@ -202,13 +223,13 @@ function ChatMessageRow({
 
 const NO_MESSAGES: readonly ChatMessage[] = [];
 
-export function Chat({ chatId }: { chatId?: string }) {
+export function Chat({ chatId }: { chatId: string | undefined }) {
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({});
   const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
+  const [returned, setReturned] = useState<{ text: string } | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
 
   const visibleArea = useVisibleArea();
-  const navigate = useNavigate();
   const { data: chat, error: loadError } = useQuery(chatId ? chatQuery(chatId) : null);
   const isRunning = chat !== undefined && isChatRunning(chat);
   const messages = chat?.messages ?? NO_MESSAGES;
@@ -222,9 +243,23 @@ export function Chat({ chatId }: { chatId?: string }) {
     }
   });
   const openQuestion = chat && findOpenQuestion(chat);
+  const obstacle = chat ? getObstacle(chat) : null;
   const answer = useMutation(answerQuestion);
   const stop = useMutation(stopChat);
   const changeModel = useMutation(changeChatModel);
+  // Not in the message, which is gone once this worked.
+  const takeBack = useMutation(takeMessageBack);
+  const handleTakeBack = (message: ChatMessage) => {
+    if (chatId) {
+      takeBack.run(
+        { chatId, messageId: message.id },
+        {
+          onSuccess: () => setReturned({ text: getText(message) }),
+          onError: () => reload.run(chatId),
+        },
+      );
+    }
+  };
 
   // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
   const getItemKey = useCallback((index: number) => messages[index]?.id ?? index, [messages]);
@@ -288,8 +323,31 @@ export function Chat({ chatId }: { chatId?: string }) {
       <AnswerError title="Could not send the message" error={send.error} />
       <ErrorAlert title="Could not send your answer" error={answer.error} />
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
+      <ErrorAlert title="Could not take the message back" error={takeBack.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
+      {obstacle === null ? null : (
+        <div className="flex items-center gap-2 px-4 text-sm text-muted-foreground">
+          <p className="m-0 min-w-0 flex-1">
+            {obstacle === "approval"
+              ? "Clanki needs your approval first. What you write waits until then."
+              : "Clanki has a question for you. What you write here answers it."}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              virtualizer.scrollToIndex(
+                messages.findIndex(({ status }) => status === "running"),
+                { align: "end" },
+              )
+            }
+          >
+            Show
+          </Button>
+        </div>
+      )}
       <ChatComposer
+        returned={returned}
         modelPicker={
           chat ? (
             <ChatModelPicker
@@ -321,11 +379,9 @@ export function Chat({ chatId }: { chatId?: string }) {
           send.run(
             { chatId, message, modelChoice: newChatChoice ?? undefined },
             {
-              onSuccess: (sent) => {
+              onSuccess: () => {
                 onSent();
-                if (!chatId) {
-                  void navigate({ to: "/chats/$chatId", params: { chatId: sent.id } });
-                }
+                virtualizer.scrollToEnd();
               },
             },
           );
@@ -349,95 +405,89 @@ export function Chat({ chatId }: { chatId?: string }) {
       }
     >
       <PageBar>
-        {chat?.parent ? (
+        {chat?.parentId ? (
           <Link
-            to="/chats/$chatId"
-            params={{ chatId: chat.parent.id }}
-            aria-label={`Back to ${chat.parent.title}`}
-            title={`Back to ${chat.parent.title}`}
+            to="/"
+            aria-label="Back to the chat"
+            title="Back to the chat"
             className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
           >
             <ChevronLeft aria-hidden />
           </Link>
         ) : null}
-        <h1 className="m-0 truncate text-sm font-medium">
-          {chatId ? (chat?.title ?? "") : "New chat"}
-        </h1>
-        {chat?.parent ? (
+        <h1 className="m-0 truncate text-sm font-medium">{chat?.parentId ? chat.title : "Chat"}</h1>
+        {chat?.parentId ? (
           <span className="shrink-0 text-xs text-muted-foreground">Background task</span>
         ) : null}
       </PageBar>
 
-      {chatId ? (
-        <>
-          <div className="relative min-h-0 flex-1">
-            <div ref={parentRef} className="h-full overflow-y-auto">
-              <div className="mx-auto max-w-2xl px-4 py-6">
-                {chat ? (
-                  <div ref={virtualizer.containerRef} className="relative w-full">
-                    {virtualItems.map((virtualItem) => {
-                      const message = messages[virtualItem.index];
-                      if (!message) {
-                        return null;
-                      }
-                      const isVisible = hasVisibleContent(message);
-
-                      return (
-                        <div
-                          key={virtualItem.key}
-                          ref={virtualizer.measureElement}
-                          data-index={virtualItem.index}
-                          className={`absolute top-0 left-0 w-full ${isVisible ? "pb-4" : ""}`}
-                          aria-hidden={!isVisible}
-                        >
-                          {isVisible ? (
-                            <ChatMessageRow
-                              chat={chat}
-                              message={message}
-                              isLatest={virtualItem.index === messages.length - 1}
-                              reasoningExpanded={expandedReasoning[message.id] ?? false}
-                              onReasoningExpandedChange={(expanded) => {
-                                setExpandedReasoning((current) => ({
-                                  ...current,
-                                  [message.id]: expanded,
-                                }));
-                              }}
-                              approvals={approvals}
-                            />
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
+      {/* The composer keeps its place in the tree, and with it the focus, when the first message is sent. */}
+      <div className="relative min-h-0 flex-1">
+        <div ref={parentRef} className="h-full overflow-y-auto">
+          {chatId ? null : (
+            <div className="flex h-full flex-col justify-end px-4 pb-6">
+              <h2 className="m-0 text-center text-2xl font-medium">What can I do for you?</h2>
             </div>
+          )}
+          <div className="mx-auto max-w-2xl px-4 py-6 empty:hidden">
+            {chat ? (
+              <div ref={virtualizer.containerRef} className="relative w-full">
+                {virtualItems.map((virtualItem) => {
+                  const message = messages[virtualItem.index];
+                  if (!message) {
+                    return null;
+                  }
+                  const isVisible = hasVisibleContent(message);
 
-            {!isAtEnd && hasMessages ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="absolute bottom-4 z-10 left-1/2 -translate-x-1/2 shadow-md"
-                onClick={() => virtualizer.scrollToEnd()}
-              >
-                <ArrowDown className="size-4" aria-hidden />
-                Latest
-              </Button>
+                  return (
+                    <div
+                      key={virtualItem.key}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualItem.index}
+                      className={`absolute top-0 left-0 w-full ${isVisible ? "pb-4" : ""}`}
+                      aria-hidden={!isVisible}
+                    >
+                      {isVisible ? (
+                        <ChatMessageRow
+                          chat={chat}
+                          message={message}
+                          isLatest={virtualItem.index === messages.length - 1}
+                          reasoningExpanded={expandedReasoning[message.id] ?? false}
+                          onReasoningExpandedChange={(expanded) => {
+                            setExpandedReasoning((current) => ({
+                              ...current,
+                              [message.id]: expanded,
+                            }));
+                          }}
+                          approvals={approvals}
+                          onTakeBack={takeBack.isPending ? null : handleTakeBack}
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
             ) : null}
           </div>
-
-          <div className="relative shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-background before:to-transparent">
-            <div className="mx-auto max-w-2xl px-4">{composer}</div>
-          </div>
-        </>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-6 px-4 pb-12">
-            <h2 className="m-0 text-center text-2xl font-medium">What can I do for you?</h2>
-            {composer}
-          </div>
         </div>
-      )}
+
+        {!isAtEnd && hasMessages ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="absolute bottom-4 z-10 left-1/2 -translate-x-1/2 shadow-md"
+            onClick={() => virtualizer.scrollToEnd()}
+          >
+            <ArrowDown className="size-4" aria-hidden />
+            Latest
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="relative shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-background before:to-transparent">
+        <div className="mx-auto max-w-2xl px-4">{composer}</div>
+      </div>
+      {chatId ? null : <div className="flex-1" />}
     </div>
   );
 }

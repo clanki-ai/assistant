@@ -1,27 +1,20 @@
 import { Stack, useRouter } from "expo-router";
+import { ActivityIndicator, View } from "react-native";
 
-import { chatsQuery, reloadChats } from "@clanki/client/data/chats";
+import { reloadThread, threadQuery } from "@clanki/client/data/chats";
 import { useMutation } from "@clanki/client/react";
-import { TASK_STATE_LABELS } from "@clanki/client/tasks";
-import { ItemList, ListRow } from "#/components/item-list.tsx";
+import { ChatView } from "#/components/chat-view.tsx";
+import { LoadError } from "#/components/load-error.tsx";
+import { Page } from "#/components/page.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-const ACTIVITY_LABELS = {
-  idle: [],
-  running: ["Answering"],
-  waiting: ["Waiting for your approval"],
-  asking: ["Has a question for you"],
-};
-
-export default function ChatsScreen() {
+export default function ThreadScreen() {
   const router = useRouter();
-  const { data: chats, error } = useScreenQuery(chatsQuery());
-  const refresh = useMutation(reloadChats);
-
-  const open = (chatId: string) => router.push({ pathname: "/chats/[chatId]", params: { chatId } });
+  const { data: thread, error } = useScreenQuery(threadQuery());
+  const retry = useMutation(reloadThread);
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button
           icon="gearshape"
@@ -29,26 +22,19 @@ export default function ChatsScreen() {
           onPress={() => router.push("/settings")}
         />
       </Stack.Toolbar>
-      <ItemList
-        items={chats}
-        getKey={({ id }) => id}
-        renderItem={({ id, title, activity, task }) => (
-          <ListRow
-            title={title}
-            details={
-              task
-                ? [`Background task: ${TASK_STATE_LABELS[task.state]}`]
-                : ACTIVITY_LABELS[activity]
-            }
-            onPress={() => open(id)}
+      {thread === undefined ? (
+        <Page>
+          {error ? null : <ActivityIndicator accessibilityLabel="Loading" />}
+          <LoadError
+            title="Could not load the chat"
+            error={error}
+            isRetrying={retry.isPending}
+            onRetry={retry.run}
           />
-        )}
-        emptyText="No chats yet"
-        errorTitle="Could not load the chats"
-        error={error}
-        isRefreshing={refresh.isPending}
-        onRefresh={refresh.run}
-      />
-    </>
+        </Page>
+      ) : (
+        <ChatView chatId={thread?.id ?? null} />
+      )}
+    </View>
   );
 }

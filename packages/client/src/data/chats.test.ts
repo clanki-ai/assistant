@@ -11,7 +11,6 @@ import {
   data,
   eventStream,
   fakeServer,
-  lateAnswer,
   open,
   refusal,
   services,
@@ -19,11 +18,12 @@ import {
 } from "../testing/server.ts";
 import {
   chatQuery,
-  chatsQuery,
-  deleteChat,
   formatToolLabel,
   getAssistantActivity,
   sendMessage,
+  startNewThread,
+  takeMessageBack,
+  threadQuery,
 } from "./chats.ts";
 
 const EVENTS = "GET /api/chats/1/events";
@@ -33,9 +33,15 @@ const makeChat = (status: "running" | "done", text = ""): Chat => ({
   provider: "claude",
   model: null,
   messages: [{ id: 1, role: "assistant", status, error: null, parts: [{ type: "text", text }] }],
-  parent: null,
+  parentId: null,
 });
-const summary = { id: "1", title: "Films", activity: "idle", task: null };
+const makeWaiting = (id: number): ChatMessage => ({
+  id,
+  role: "user",
+  status: "waiting",
+  error: null,
+  parts: [],
+});
 const after = (duration: "1 second" | "3 seconds" | "45 seconds") =>
   Effect.andThen(TestClock.adjust(duration), settle);
 
@@ -48,7 +54,6 @@ it.effect("follows an answer, also when the connection breaks, until it is done"
     const server = fakeServer();
     const stream = eventStream();
     server.answer("GET /api/chats/1", data(makeChat("running")));
-    server.answer("GET /api/chats", data([summary]));
     server.answer(EVENTS, stream.answer);
     const chat = yield* open(chatQuery("1"));
 
@@ -153,19 +158,43 @@ it.effect("says that it cannot read an event", () =>
   }).pipe(Effect.provide(services)),
 );
 
-it.effect("shows a sent message without loading the chat, and the list again", () =>
+it.effect("shows the first message without loading the thread that it makes", () =>
   Effect.gen(function* () {
     const server = fakeServer();
-    server.answer("GET /api/chats", data([]));
-    server.answer("POST /api/chats", data(makeChat("running", "Hi")));
+    server.answer("GET /api/thread", data(null));
+    server.answer("POST /api/thread", data(makeChat("running", "Hi")));
     server.answer(EVENTS, eventStream().answer);
-    const chats = yield* open(chatsQuery());
-    server.answer("GET /api/chats", data([summary]));
+    const thread = yield* open(threadQuery());
+    expect(thread.read().data).toBeNull();
     yield* sendMessage({ chatId: undefined, message: { text: "Hi", images: [] } });
     const chat = yield* open(chatQuery("1"));
     expect(chat.read().data).toStrictEqual(makeChat("running", "Hi"));
-    expect(chats.read().data).toStrictEqual([summary]);
+    expect(thread.read().data).toStrictEqual({ id: "1", activity: "running" });
     expect(server.requests).not.toContain("GET /api/chats/1");
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("shows the messages that wait while it follows an answer, from here or elsewhere", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const stream = eventStream();
+    server.answer("GET /api/chats/1", data(makeChat("running")));
+    server.answer(EVENTS, stream.answer);
+    server.answer("DELETE /api/chats/1/messages/2", data({ removed: true }));
+    const chat = yield* open(chatQuery("1"));
+    const readIds = () => chat.read().data?.messages.map(({ id }) => id);
+
+    stream.send({ type: "message-added", message: makeWaiting(2) });
+    stream.send({ type: "message-added", message: makeWaiting(2) });
+    stream.send({ type: "message-added", message: makeWaiting(3) });
+    yield* settle;
+    expect(readIds()).toStrictEqual([1, 2, 3]);
+    stream.send({ type: "message-removed", id: 3 });
+    yield* settle;
+    expect(readIds()).toStrictEqual([1, 2]);
+
+    yield* takeMessageBack({ chatId: "1", messageId: 2 });
+    expect(readIds()).toStrictEqual([1]);
   }).pipe(Effect.provide(services)),
 );
 
@@ -240,7 +269,7 @@ describe("a change elsewhere", () => {
   it.effect("reaches a new chat too, which was never loaded", () =>
     Effect.gen(function* () {
       const { server, connect, change, end } = follow();
-      server.answer("POST /api/chats", data(makeChat("running")));
+      server.answer("POST /api/thread", data(makeChat("running")));
       yield* sendMessage({ chatId: undefined, message: { text: "Hi", images: [] } });
       const chat = yield* open(chatQuery("1"));
       server.answer(CHAT, data(makeChat("done")));
@@ -254,18 +283,17 @@ describe("a change elsewhere", () => {
   );
 });
 
-it.effect("takes a deleted chat off the list at once, and does not ask for it again", () =>
+it.effect("has no thread after starting over, and does not ask for the old one again", () =>
   Effect.gen(function* () {
     const server = fakeServer();
-    server.answer("GET /api/chats", data([summary]));
+    server.answer("GET /api/thread", data({ id: "1", activity: "idle" }));
     server.answer("GET /api/chats/1", data(makeChat("done")));
-    server.answer("DELETE /api/chats/1", data({ deleted: true }));
-    const chats = yield* open(chatsQuery());
+    server.answer("DELETE /api/thread", data({ ended: true }));
+    const thread = yield* open(threadQuery());
     const chat = yield* open(chatQuery("1"));
-    server.answer("GET /api/chats", lateAnswer().answer);
-    yield* deleteChat("1");
+    yield* startNewThread;
     yield* settle;
-    expect(chats.read().data).toStrictEqual([]);
+    expect(thread.read().data).toBeNull();
     expect(chat.read().error).toBeNull();
     expect(server.requests.filter((name) => name === "GET /api/chats/1")).toHaveLength(1);
   }).pipe(Effect.provide(services)),

@@ -27,7 +27,7 @@ const modelChoiceSchema = Schema.Struct({
 const settingsSchema = Schema.Struct({
   ai: withDefault(
     Schema.Struct({
-      /** For new chats. Each chat keeps its own in the database. */
+      /** For a new thread. Each chat keeps its own in the database. */
       chat: withDefault(Schema.NullOr(modelChoiceSchema), null),
     }),
     {},

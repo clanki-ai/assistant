@@ -15,6 +15,8 @@ type PendingImage = { id: string; image: UserMessageInput["images"][number] };
 
 type ChatComposerProps = {
   modelPicker: ReactNode;
+  /** A message that the user took back, to go on writing it. */
+  returned: { text: string } | null;
   isRunning: boolean;
   /** A message then answers the question. */
   isAsking: boolean;
@@ -26,6 +28,7 @@ type ChatComposerProps = {
 
 export function ChatComposer({
   modelPicker,
+  returned,
   isRunning,
   isAsking,
   isSending,
@@ -34,12 +37,18 @@ export function ChatComposer({
   onStop,
 }: ChatComposerProps) {
   const [input, setInput] = useState("");
+  const [lastReturned, setLastReturned] = useState(returned);
+  if (returned !== lastReturned) {
+    setLastReturned(returned);
+    if (returned && input.trim() === "") {
+      setInput(returned.text);
+    }
+  }
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isBusy = (isRunning && !isAsking) || isSending;
-  const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isBusy;
+  const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isSending;
 
   const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
@@ -122,8 +131,9 @@ export function ChatComposer({
           placeholder={isAsking ? "Choose above, or write your answer…" : "Message Clanki…"}
           enterKeyHint="send"
           rows={2}
-          disabled={isBusy}
-          className="block field-sizing-content max-h-[40dvh] min-h-18 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base outline-none placeholder:text-muted-foreground disabled:opacity-50 md:text-sm pointer-coarse:text-base"
+          // Not disabled, which would take the focus away from a user who goes on typing.
+          readOnly={isSending}
+          className="block field-sizing-content max-h-[40dvh] min-h-18 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base outline-none placeholder:text-muted-foreground read-only:opacity-50 md:text-sm pointer-coarse:text-base"
         />
 
         <div className="flex items-center gap-1 px-2 pb-2">
@@ -141,7 +151,7 @@ export function ChatComposer({
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
-            disabled={isBusy || isAsking || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
+            disabled={isSending || isAsking || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
             aria-label="Attach image"
             title="Attach image"
             onClick={() => fileInputRef.current?.click()}
@@ -152,6 +162,7 @@ export function ChatComposer({
           {isRunning ? (
             <Button
               size="icon"
+              variant="secondary"
               className="rounded-full"
               disabled={isStopping}
               onClick={onStop}
@@ -161,18 +172,16 @@ export function ChatComposer({
               <Square className="size-3.5 fill-current" aria-hidden />
             </Button>
           ) : null}
-          {isRunning && !isAsking ? null : (
-            <Button
-              type="submit"
-              size="icon"
-              className="rounded-full"
-              disabled={!canSend}
-              aria-label="Send message"
-              title="Send message"
-            >
-              <ArrowUp aria-hidden />
-            </Button>
-          )}
+          <Button
+            type="submit"
+            size="icon"
+            className="rounded-full"
+            disabled={!canSend}
+            aria-label="Send message"
+            title="Send message"
+          >
+            <ArrowUp aria-hidden />
+          </Button>
         </div>
       </div>
     </form>

@@ -15,7 +15,8 @@ export default function NotesScreen() {
   return (
     <Page>
       <BodyText isMuted>
-        What Clanki remembers in every chat. To change or remove a note, ask Clanki in a chat.
+        What Clanki remembers, also in a new thread. To change or remove a note, ask Clanki in the
+        chat.
       </BodyText>
       {!notes && !error ? <ActivityIndicator accessibilityLabel="Loading the notes" /> : null}
       <LoadError
@@ -32,7 +33,7 @@ export default function NotesScreen() {
         </RowGroup>
       ) : null}
       {notes?.length === 0 ? (
-        <BodyText>No notes yet. Tell Clanki in a chat what it should remember.</BodyText>
+        <BodyText>No notes yet. Tell Clanki in the chat what it should remember.</BodyText>
       ) : null}
     </Page>
   );

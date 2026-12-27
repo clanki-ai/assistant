@@ -6,32 +6,34 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { taskSchema } from "@clanki/contracts/chats/tasks";
-import { chatSchema, chatSummarySchema } from "@clanki/contracts/chats/types";
+import { chatSchema, chatStreamEventSchema, threadSchema } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
-import { jobs, sessions } from "@clanki/db/schema";
+import { chatMessages, jobs, sessions } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { listEntities } from "@clanki/ontology/entities";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
-import { startDeliveringReports, stopAllChats } from "#/lib/chats/turns.ts";
+import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
+import { listNotes } from "#/lib/notes.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
 
-import { chatsRoute } from "./chats.ts";
 import { chatRoute } from "./chats/$chatId.ts";
+import { chatEventsRoute } from "./chats/$chatId/events.ts";
 import { chatMessagesRoute } from "./chats/$chatId/messages.ts";
+import { chatMessageRoute } from "./chats/$chatId/messages/$messageId.ts";
 import { chatStopRoute } from "./chats/$chatId/stop.ts";
 import { chatTasksRoute } from "./chats/$chatId/tasks.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
+import { threadRoute } from "./thread.ts";
 
 type Work = (turn: Turn, signal: AbortSignal) => unknown;
 /** What the assistant does with a message that has this text. It answers "Ok." to any other. */
 const script = new Map<string, Work>();
 const heard: string[] = [];
-const deletedAtVendor = vi.fn<(id: string) => void>();
 const openedWith = vi.fn<(toolNames: string[]) => void>();
 
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
@@ -52,7 +54,6 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
     openedWith(options.tools.map(({ name }) => name));
     return openSession(options);
   };
-  provider.deleteSession = (id) => Effect.sync(() => deletedAtVendor(id));
   return { ...(await importOriginal()), createProvider: () => provider };
 });
 vi.mock(import("@clanki/db/changes"), { spy: true });
@@ -65,7 +66,7 @@ const database = setUpTestDatabase();
 /** As `startRuntime()` does it, after a crash or a normal stop. */
 async function startServer() {
   await runEffect(endInterruptedAnswers());
-  await runEffect(startDeliveringReports);
+  await runEffect(startDeliveringMessages);
 }
 
 beforeEach(async () => {
@@ -73,7 +74,6 @@ beforeEach(async () => {
   await database.db.insert(sessions).values({ ...testSession, secretHash: "" });
   script.clear();
   heard.length = 0;
-  deletedAtVendor.mockReset();
   openedWith.mockReset();
   await runEffect(chooseModelForNewChats({ provider: "claude", model: "big" }));
   await startServer();
@@ -85,17 +85,21 @@ const dataOf = <T>(schema: Schema.Decoder<T>) => {
   return async (response: Response) => parse(await response.json()).data;
 };
 const readChat = dataOf(chatSchema);
+const readThread = dataOf(threadSchema);
+const parseEvent = Schema.decodeUnknownSync(Schema.fromJsonString(chatStreamEventSchema));
 const readTasks = dataOf(Schema.Array(taskSchema));
-const readChats = dataOf(Schema.Array(chatSummarySchema));
 
 const startChat = async (text: string) =>
-  (await readChat(await callApi(chatsRoute, "POST", { body: { text, images: [] } }))).id;
+  (await readChat(await callApi(threadRoute, "POST", { body: { text, images: [] } }))).id;
 const send = (chatId: string, text: string) =>
   callApi(chatMessagesRoute, "POST", { params: { chatId }, body: { text } });
+const takeBack = (chatId: string, messageId = 0) =>
+  callApi(chatMessageRoute, "DELETE", { params: { chatId, messageId: String(messageId) } });
+const loadThread = async () => readThread(await callApi(threadRoute, "GET"));
+const startOver = () => callApi(threadRoute, "DELETE");
 const stop = (chatId: string) => callApi(chatStopRoute, "POST", { params: { chatId } });
 const load = async (chatId: string) =>
   readChat(await callApi(chatRoute, "GET", { params: { chatId } }));
-const listChats = async () => readChats(await callApi(chatsRoute, "GET"));
 const loadTasks = async (chatId: string) =>
   readTasks(await callApi(chatTasksRoute, "GET", { params: { chatId } }));
 
@@ -104,6 +108,7 @@ const settled = (chatId: string, count: number) =>
   vi.waitFor(async () => {
     const chat = await load(chatId);
     expect(chat.messages).toHaveLength(count);
+    expect(chat.messages.at(-1)).toMatchObject({ role: "assistant" });
     expect(chat.messages.at(-1)?.status).not.toBe("running");
     return chat;
   });
@@ -169,16 +174,11 @@ it("reports what tasks found by itself, while the user goes on talking", async (
   expect(reportsIn(heard)).toStrictEqual([]);
   busy.resolve();
 
-  const { messages } = await settled(chatId, 6);
+  const { messages } = await settled(chatId, 7);
   expect(messages.slice(3)).toMatchObject([
     { role: "assistant", parts: [{ text: "Sure." }] },
-    {
-      role: "clanki",
-      parts: [
-        { title: "First", status: "done", text: "Result of First" },
-        { title: "Second", status: "done", text: "Result of Second" },
-      ],
-    },
+    { role: "clanki", parts: [{ title: "First", status: "done", text: "Result of First" }] },
+    { role: "clanki", parts: [{ title: "Second", status: "done", text: "Result of Second" }] },
     { role: "assistant", parts: [{ text: "Ok." }] },
   ]);
   expect(reportsIn(heard)).toHaveLength(1);
@@ -256,8 +256,9 @@ it.each([
     "crashed",
     async () => {
       await runEffect(stopAllChats);
+      await database.db.run(`DELETE FROM assistant_messages WHERE status = 'waiting'`);
       await database.db.run(
-        `UPDATE assistant_messages SET status = 'running', error = NULL, error_code = NULL, is_report_due = 0 WHERE status = 'failed'`,
+        `UPDATE assistant_messages SET status = 'running', error = NULL, error_code = NULL WHERE status = 'failed'`,
       );
     },
   ],
@@ -282,7 +283,7 @@ it.each([
   expect(reportsIn(heard)).toHaveLength(1);
 });
 
-it("refuses a task without room, with what to do instead", async () => {
+it("refuses a fifth task, with what to do instead, and still answers the user", async () => {
   let last: { isError: boolean; text: string } | undefined;
   script.set("Too much", async (turn) => {
     for (const title of ["A", "B", "C", "D", "E"]) {
@@ -297,36 +298,9 @@ it("refuses a task without room, with what to do instead", async () => {
 
   expect(tasks.map(({ title }) => title)).toStrictEqual(["A", "B", "C", "D"]);
   expect(last).toMatchObject({ isError: true });
-  expect(last?.text).toMatch(/^Not started: 5 answers run already.*Do the work yourself/);
-});
-
-it("holds a report until there is room to answer it", async () => {
-  await stopServices();
-  const chatIds: string[] = [];
-  for (const title of ["A", "B", "C", "D", "E", "F"]) {
-    scriptTask(title).finish();
-    const chatId = await startWithTasks(title);
-    await waitForState(chatId, title, "done");
-    chatIds.push(chatId);
-  }
-  const pauses: Array<() => void> = [];
-  script.set("<task_report>", ({ onText }) => {
-    const pause: PromiseWithResolvers<void> = Promise.withResolvers();
-    pauses.push(() => pause.resolve());
-    return pause.promise.then(() => onText("Read."));
-  });
-
-  await startServer();
-  await vi.waitFor(() => expect(pauses).toHaveLength(5));
-  expect((await load(chatIds[5] ?? "")).messages).toHaveLength(2);
-  pauses[0]?.();
-  await vi.waitFor(() => expect(pauses).toHaveLength(6));
-  for (const resume of pauses) {
-    resume();
-  }
-
-  await Promise.all(chatIds.map((chatId) => settled(chatId, 4)));
-  expect(reportsIn(heard)).toHaveLength(6);
+  expect(last?.text).toMatch(/^Not started: 4 background tasks run already.*Do the work yourself/);
+  await send(chatId, "Next");
+  await settled(chatId, 4);
 });
 
 it("goes on with a task that ended when the assistant sends it a message", async () => {
@@ -345,7 +319,7 @@ it("goes on with a task that ended when the assistant sends it a message", async
   const { messages } = await settled(chatId, 8);
   expect(messages[6]).toMatchObject({ parts: [{ taskId: id, text: "Result by train" }] });
   expect(await load(id)).toMatchObject({
-    parent: { id: chatId, title: "Start them" },
+    parentId: chatId,
     messages: [
       { role: "clanki", parts: [{ text: "Brief of Trip" }] },
       { role: "assistant" },
@@ -425,19 +399,12 @@ it("tells an updated task what ran, and takes back the approval that waited", as
   expect(reportsIn(heard)).toHaveLength(1);
 });
 
-it("lists a task after its chat while it works, and lets it start none itself", async () => {
-  const { finish } = scriptTask("Trip");
-  const chatId = await startWithTasks("Trip");
+it("lets a task start none itself", async () => {
+  scriptTask("Trip");
+  await startWithTasks("Trip");
 
-  expect(await listChats()).toMatchObject([
-    { id: chatId, task: null },
-    { title: "Trip", task: { parentId: chatId, state: "running" } },
-  ]);
-  finish();
-  await settled(chatId, 4);
-  expect(await listChats()).toMatchObject([{ id: chatId }]);
-  const [ofChat, ofTask] = openedWith.mock.calls.map(([names]) => names);
-  expect(ofChat?.filter((name) => !ofTask?.includes(name))).toStrictEqual([
+  const [ofThread, ofTask] = openedWith.mock.calls.map(([names]) => names);
+  expect(ofThread?.filter((name) => !ofTask?.includes(name))).toStrictEqual([
     "start_background_task",
     "list_background_tasks",
     "read_background_task",
@@ -446,13 +413,150 @@ it("lists a task after its chat while it works, and lets it start none itself", 
   ]);
 });
 
-it("deletes the tasks of a chat with it, also while they run", async () => {
-  scriptTask("Trip");
+/** An answer that ends once the test says so, or when it is stopped. */
+function holdAnswer(message: string) {
+  const pause: PromiseWithResolvers<void> = Promise.withResolvers();
+  script.set(message, async ({ onText }, signal) => {
+    await Promise.race([pause.promise, once(signal, "abort")]);
+    onText(`Answer to ${message}`);
+  });
+  return { finish: () => pause.resolve() };
+}
+const textsOf = ({ messages }: typeof chatSchema.Type) =>
+  messages.map(({ parts }) => parts.map((part) => (part.type === "text" ? part.text : part.type)));
+
+it("is made by the first message, and gets all messages after that", async () => {
+  expect(await loadThread()).toBeNull();
+
+  const ids = await Promise.all([startChat("One"), startChat("Two")]);
+
+  expect(new Set(ids).size).toBe(1);
+  await vi.waitFor(() => expect(heard.join(",")).toMatch(/One.*Two/s));
+  expect(await loadThread()).toMatchObject({ id: ids[0] });
+});
+
+it("keeps messages that come during an answer, and answers them together with a report, in order", async () => {
+  const task = scriptTask("Trip");
+  const { finish } = holdAnswer("Talk on");
   const chatId = await startWithTasks("Trip");
-  const { id } = await findTask(chatId, "Trip");
+  await send(chatId, "Talk on");
 
-  expect((await callApi(chatRoute, "DELETE", { params: { chatId } })).status).toBe(200);
+  const sent = await readChat(await send(chatId, "First"));
+  expect(sent.messages.at(-1)).toMatchObject({ role: "user", status: "waiting" });
+  task.finish();
+  await vi.waitFor(async () => expect((await load(chatId)).messages).toHaveLength(6));
+  await send(chatId, "Second");
+  finish();
 
-  expect(deletedAtVendor.mock.calls).toStrictEqual([[id], [chatId]]);
-  expect((await callApi(chatRoute, "GET", { params: { chatId: id } })).status).toBe(404);
+  const chat = await settled(chatId, 8);
+  expect(textsOf(chat).slice(3)).toStrictEqual([
+    ["Answer to Talk on"],
+    ["First"],
+    ["report"],
+    ["Second"],
+    ["Ok."],
+  ]);
+  expect(chat.messages.map(({ status }) => status)).not.toContain("waiting");
+  expect(heard.at(-1)).toMatch(/^First\n\n<task_report>.*<\/task_report>\n\nSecond$/s);
+});
+
+it("lets the user take a waiting message back, but not one that the assistant has", async () => {
+  const { finish } = holdAnswer("Talk on");
+  const chatId = await startChat("Talk on");
+  await send(chatId, "Never mind");
+  const { messages } = await readChat(await send(chatId, "Stays"));
+
+  expect((await takeBack(chatId, messages.at(-2)?.id)).status).toBe(200);
+  expect((await takeBack(chatId, messages[0]?.id)).status).toBe(409);
+  finish();
+
+  expect(textsOf(await settled(chatId, 4))).toStrictEqual([
+    ["Talk on"],
+    ["Answer to Talk on"],
+    ["Stays"],
+    ["Ok."],
+  ]);
+  expect(heard.join(",")).not.toContain("Never mind");
+});
+
+it("tells whoever follows the answer which messages wait", async () => {
+  const { finish } = holdAnswer("Talk on");
+  const chatId = await startChat("Talk on");
+  const response = await callApi(chatEventsRoute, "GET", { params: { chatId } });
+  // The first event has the chat as it is when the stream begins.
+  await response.clone().body?.getReader().read();
+  const { messages } = await readChat(await send(chatId, "Later"));
+  const id = messages.at(-1)?.id;
+  await takeBack(chatId, id);
+  finish();
+
+  const events = (await response.text())
+    .split("\n\n")
+    .flatMap((line) => (line.startsWith("data: ") ? [parseEvent(line.slice(6))] : []));
+  expect(events.slice(1, 3)).toMatchObject([
+    { type: "message-added", message: { id, status: "waiting", parts: [{ text: "Later" }] } },
+    { type: "message-removed", id },
+  ]);
+});
+
+it("holds a message while an approval is open", async () => {
+  script.set("Make it", async ({ gate, onText }) => {
+    await gate.run(createEntity("call-1", "books"));
+    onText("Made.");
+  });
+  const chatId = await startChat("Make it");
+  await vi.waitFor(async () => expect((await loadThread())?.activity).toBe("waiting"));
+
+  await send(chatId, "And then?");
+  expect((await load(chatId)).messages.at(-1)).toMatchObject({ status: "waiting" });
+  await callApi(toolCallRoute, "POST", {
+    params: { chatId, callId: "call-1" },
+    body: { approved: true },
+  });
+
+  expect(textsOf(await settled(chatId, 4)).slice(2)).toStrictEqual([["And then?"], ["Ok."]]);
+});
+
+it("answers a waiting message after the server started again", async () => {
+  holdAnswer("Talk on");
+  const chatId = await startChat("Talk on");
+  await send(chatId, "Still there?");
+  await runEffect(stopAllChats);
+  await stopServices();
+  expect(heard).toHaveLength(1);
+
+  await startServer();
+
+  const { messages } = await settled(chatId, 4);
+  expect(messages[1]).toMatchObject({ status: "failed", error: { code: "interrupted" } });
+  expect(heard.at(-1)).toMatch(/Still there\?$/);
+});
+
+it("starts over: stops all work, closes the old thread and keeps the notes", async () => {
+  scriptTask("Trip");
+  const oldId = await startWithTasks("Trip");
+  const { id: taskId } = await findTask(oldId, "Trip");
+  script.set("Remember", async (turn, signal) => {
+    await call(turn, "save_note", { topic: "language", text: "Dutch" });
+    await once(signal, "abort");
+  });
+  await send(oldId, "Remember");
+  await vi.waitFor(async () => expect(await runEffect(listNotes("user-1"))).toHaveLength(1));
+  await send(oldId, "Left behind");
+
+  expect((await startOver()).status).toBe(200);
+
+  expect(await loadThread()).toBeNull();
+  for (const chatId of [oldId, taskId]) {
+    expect((await callApi(chatRoute, "GET", { params: { chatId } })).status).toBe(404);
+    expect((await send(chatId, "Hello?")).status).toBe(404);
+  }
+  const statuses = (await database.db.select().from(chatMessages)).map(({ status }) => status);
+  expect(statuses).not.toContain("running");
+
+  const newId = await startChat("Hi again");
+  expect(newId).not.toBe(oldId);
+  await settled(newId, 2);
+  expect(heard.at(-1)).toMatch(/- language: Dutch.*Hi again$/s);
+  expect(heard.join(",")).not.toContain("Left behind");
 });

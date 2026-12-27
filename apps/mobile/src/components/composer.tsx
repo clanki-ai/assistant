@@ -78,7 +78,6 @@ export function Composer({
         placeholder={isAsking ? "Choose above, or write your answer…" : "Message Clanki…"}
         placeholderTextColor={colors.mutedText}
         multiline
-        editable={!isSending}
         value={text}
         onChangeText={onChangeText}
         onContentSizeChange={({ nativeEvent }) =>
@@ -107,23 +106,15 @@ export function Composer({
           {renderModelPicker(!hasMoreLines)}
         </View>
         {isRunning ? (
-          <RowButton
-            label="Stop"
-            symbol="stop.fill"
-            isFilled
-            isDisabled={isStopping}
-            onPress={onStop}
-          />
+          <RowButton label="Stop" symbol="stop.fill" isDisabled={isStopping} onPress={onStop} />
         ) : null}
-        {isRunning && !isAsking ? null : (
-          <RowButton
-            label="Send message"
-            symbol="arrow.up"
-            isFilled
-            isDisabled={isSending || isAttaching || isEmpty}
-            onPress={onSend}
-          />
-        )}
+        <RowButton
+          label="Send message"
+          symbol="arrow.up"
+          isFilled
+          isDisabled={isSending || isAttaching || isEmpty}
+          onPress={onSend}
+        />
       </View>
     </Surface>
   );

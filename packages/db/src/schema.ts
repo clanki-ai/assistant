@@ -329,6 +329,8 @@ export const chats = sqliteTable(
     /** Null for the default of the provider. */
     model: text(),
     title: text().notNull(),
+    /** Whether it is the thread that the user talks to. The others are from before, and stay as they are. */
+    isThread: integer("is_thread", { mode: "boolean" }).notNull().default(false),
     /** The chat that started this one as a task. */
     parentId: text("parent_id").references((): AnySQLiteColumn => chats.id, {
       onDelete: "cascade",
@@ -349,6 +351,9 @@ export const chats = sqliteTable(
   (table) => [
     index("assistant_chats_user_updated_at").on(table.userId, table.updatedAt),
     index("assistant_chats_parent").on(table.parentId),
+    uniqueIndex("assistant_chats_one_thread")
+      .on(table.userId)
+      .where(sql`${table.isThread}`),
   ],
 );
 
@@ -361,21 +366,20 @@ export const chatMessages = sqliteTable(
       .references(() => chats.id, { onDelete: "cascade" }),
     role: text({ enum: ["user", "assistant", "clanki"] }).notNull(),
     parts: text().notNull(),
-    status: text({ enum: ["running", "done", "stopped", "failed"] }).notNull(),
+    /** Those that are `waiting` go to the AI together, in the order of their ids. */
+    status: text({ enum: ["waiting", "running", "done", "stopped", "failed"] }).notNull(),
     errorCode: text("error_code"),
     error: text(),
     errorResetsAt: int("error_resets_at", { mode: "timestamp_ms" }),
-    /** Whether the chat that started this task still has to hear how this answer ended. */
-    isReportDue: integer("is_report_due", { mode: "boolean" }).notNull().default(false),
     createdAt: int("created_at", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
   (table) => [
     index("assistant_messages_chat").on(table.chatId),
-    index("assistant_messages_report_due")
-      .on(table.id)
-      .where(sql`${table.isReportDue}`),
+    index("assistant_messages_waiting")
+      .on(table.chatId)
+      .where(sql`${table.status} = 'waiting'`),
     uniqueIndex("assistant_messages_one_running")
       .on(table.chatId)
       .where(sql`${table.status} = 'running'`),

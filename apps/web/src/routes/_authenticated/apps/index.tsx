@@ -46,7 +46,7 @@ function NoApps() {
       <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
         <AppWindow className="size-8 text-muted-foreground" aria-hidden />
         <p className="m-0 max-w-md text-sm text-muted-foreground">
-          No apps yet. An app is a page that shows your data. Ask for one in a chat, such as “Make
+          No apps yet. An app is a page that shows your data. Ask for one in the chat, such as “Make
           me an app with the parcels that arrive this week”.
         </p>
       </div>

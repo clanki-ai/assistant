@@ -50,7 +50,7 @@ export function NewChatModelPicker({
 }) {
   const { data: settings, error } = useQuery(aiSettingsQuery());
   if (!settings) {
-    return <ErrorAlert title="Could not load the model for new chats" error={error} />;
+    return <ErrorAlert title="Could not load the model" error={error} />;
   }
   return (
     <ModelPicker label="Model" value={choice ?? settings.chat} onChoose={onChoose}>

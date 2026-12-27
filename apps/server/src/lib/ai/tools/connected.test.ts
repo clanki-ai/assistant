@@ -93,7 +93,7 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
     results.push(await gate.run(sent), await gate.run(sent));
   });
 
-  const chat = await ask(chatSchema, "POST", "/api/chats", { text: "call-1" });
+  const chat = await ask(chatSchema, "POST", "/api/thread", { text: "call-1" });
   const decide = (approved: boolean) =>
     ask(Schema.Unknown, "POST", `/api/chats/${chat.id}/tool-calls/call-1`, { approved });
   await vi.waitFor(async () =>

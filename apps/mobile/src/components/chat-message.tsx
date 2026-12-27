@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
 import { type Approvals, isApprovalVisible } from "@clanki/client/approvals";
 import {
@@ -11,7 +11,7 @@ import {
   TOOL_STATE_LABELS,
 } from "@clanki/client/data/chats";
 import { getOfferedServer } from "@clanki/client/server-offer";
-import { REPORT_LABELS } from "@clanki/client/tasks";
+import { getStartedTask, REPORT_LABELS } from "@clanki/client/tasks";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { BodyText } from "#/components/body-text.tsx";
@@ -22,6 +22,7 @@ import { Markdown } from "#/components/markdown.tsx";
 import { QuestionCard } from "#/components/question-card.tsx";
 import { ServerOfferCard } from "#/components/server-offer-card.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
+import { TaskCard } from "#/components/task-card.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { useConnection } from "#/lib/connection.ts";
@@ -34,9 +35,18 @@ type ChatMessageProps = {
   message: Message;
   isLatest: boolean;
   approvals: Approvals;
+  /** Null while it takes one back. */
+  onTakeBack: ((message: Message) => void) | null;
 };
 
-export function ChatMessage({ chatId, message, isLatest, approvals }: ChatMessageProps) {
+export function ChatMessage({
+  chatId,
+  message,
+  isLatest,
+  approvals,
+  onTakeBack,
+}: ChatMessageProps) {
+  const colors = useColors();
   const isUser = message.role === "user";
   const activity = getAssistantActivity(message);
   const hasActivity =
@@ -54,11 +64,25 @@ export function ChatMessage({ chatId, message, isLatest, approvals }: ChatMessag
           chatId={chatId}
           part={part}
           role={message.role}
+          isWaiting={message.status === "waiting"}
           isLatest={isLatest && message.status !== "running"}
           approvals={approvals}
         />
       ))}
-      {message.status === "stopped" ? <BodyText isMuted>You stopped this answer.</BodyText> : null}
+      {isUser && message.status === "waiting" ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <BodyText isMuted>Waiting</BodyText>
+          <Pressable
+            accessibilityRole="button"
+            disabled={onTakeBack === null}
+            hitSlop={12}
+            onPress={() => onTakeBack?.(message)}
+          >
+            <Text style={{ color: colors.link, fontSize: 17 }}>Take back</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {message.status === "stopped" ? <BodyText isMuted>This answer was stopped.</BodyText> : null}
       <ErrorAlert
         title="Could not finish the answer"
         error={message.error && describeAnswerError(message.error, formatTime)}
@@ -79,11 +103,12 @@ type PartProps = {
   chatId: string;
   part: ChatPart;
   role: Message["role"];
+  isWaiting: boolean;
   isLatest: boolean;
   approvals: Approvals;
 };
 
-function Part({ chatId, part, role, isLatest, approvals }: PartProps) {
+function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps) {
   const colors = useColors();
   if (part.type === "image") {
     return <Attachment chatId={chatId} imageId={part.id} />;
@@ -93,6 +118,10 @@ function Part({ chatId, part, role, isLatest, approvals }: PartProps) {
   }
   if (part.type === "tool-call" && isApprovalVisible(part)) {
     return <ToolApprovalCard call={part} approvals={approvals} />;
+  }
+  const started = getStartedTask(part);
+  if (part.type === "tool-call" && started !== null) {
+    return <TaskCard chatId={chatId} callId={part.id} title={started} />;
   }
   const offered = getOfferedServer(part);
   if (offered !== null) {
@@ -127,6 +156,7 @@ function Part({ chatId, part, role, isLatest, approvals }: PartProps) {
         borderRadius: 20,
         borderCurve: "continuous",
         backgroundColor: colors.primary,
+        opacity: isWaiting ? 0.6 : 1,
       }}
     >
       <Markdown text={part.text} color={colors.primaryText} />

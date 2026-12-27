@@ -7,7 +7,7 @@ import { EntityQueries } from "@clanki/db/entity-queries";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows } from "@clanki/ontology/rows";
-import { chatsRoute } from "#/api/routes/chats.ts";
+import { threadRoute } from "#/api/routes/thread.ts";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
@@ -49,7 +49,7 @@ it("reads rows without approval, refuses all else, and says when an answer is to
     }
   });
 
-  await callApi(chatsRoute, "POST", { body: { text: "Which books do I have?" } });
+  await callApi(threadRoute, "POST", { body: { text: "Which books do I have?" } });
 
   await vi.waitFor(() => expect(results).toHaveLength(queries.length));
   expect(results.map(({ isError }) => isError)).toStrictEqual([false, true, true, false]);
