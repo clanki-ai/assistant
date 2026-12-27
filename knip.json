@@ -24,7 +24,7 @@
       "project": ["**/*.ts!", "!src/test/**!"]
     },
     "apps/web": {
-      "entry": ["src/styles.css!", "public/service-worker.js!"],
+      "entry": ["src/styles.css!", "public/service-worker.js!", "licenses.ts!"],
       "project": ["**/*.{js,ts,tsx,css}!"],
       "ignore": ["src/components/ui/**"]
     },

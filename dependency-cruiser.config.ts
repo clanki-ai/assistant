@@ -85,8 +85,9 @@ const forbidden: IForbiddenRuleType[] = [
     comment: "The boundaries cannot be checked for an import that leads nowhere.",
     severity: "error",
     from: {},
-    // Only the runtime of Cloudflare and its tests have these.
-    to: { couldNotResolve: true, pathNot: "^cloudflare:" },
+    // Only the runtime of Cloudflare and its tests have the first. The build of the web app makes the
+    // second, from `apps/web/licenses.ts`.
+    to: { couldNotResolve: true, pathNot: ["^cloudflare:", "^virtual:licenses$"] },
   },
 ];
 
