@@ -87,7 +87,6 @@ export function automationRunStatements(
             id: sql<null>`NULL`.as("id"),
             automationId: automations.id,
             eventId: sql`${event.id}`.as("event_id"),
-            workflowInstanceId: sql`${jobId}`.as("workflow_instance_id"),
             status: sql`'pending'`.as("status"),
             definitionSnapshot: sql`${JSON.stringify(automation.definition)}`.as(
               "definition_snapshot",

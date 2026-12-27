@@ -201,7 +201,6 @@ export const automationRunRecordSchema = Schema.Struct({
   id: Schema.Finite,
   automationId: Schema.Finite,
   eventId: Schema.String,
-  workflowInstanceId: Schema.NullOr(Schema.String),
   status: automationRunStatusSchema,
   definitionSnapshot: automationDefinitionSchema,
   triggerSnapshot: ontologyEventSchema,

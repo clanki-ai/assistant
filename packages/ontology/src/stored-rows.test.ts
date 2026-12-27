@@ -198,10 +198,7 @@ describe("row events", () => {
     await database.db.insert(integrations).values({
       userId,
       type: "gmail",
-      displayName: "Gmail",
       status: "connected",
-      config: "{}",
-      contractVersion: 1,
     });
     await runWithDb(
       createEntity({

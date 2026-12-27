@@ -116,10 +116,7 @@ export const integrations = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     type: text().$type<IntegrationType>().notNull(),
-    displayName: text("display_name").notNull(),
     status: text().$type<IntegrationRecord["status"]>().notNull(),
-    config: text().notNull(),
-    contractVersion: int("contract_version").notNull(),
     lastSyncAt: int("last_sync_at", { mode: "timestamp" }),
     lastSyncError: text("last_sync_error"),
     /** Kept after a disconnect, to recognise the mailbox again. */
@@ -142,8 +139,6 @@ export const integrationSyncRuns = sqliteTable(
     startedAt: int("started_at", { mode: "timestamp" }).notNull(),
     finishedAt: int("finished_at", { mode: "timestamp" }),
     stats: text().notNull(),
-    cursorBefore: text("cursor_before"),
-    cursorAfter: text("cursor_after"),
   },
   (table) => [
     uniqueIndex("integration_sync_runs_one_running")
@@ -238,7 +233,6 @@ export const automationRuns = sqliteTable(
       .notNull()
       .references(() => automations.id, { onDelete: "cascade" }),
     eventId: text("event_id").notNull(),
-    workflowInstanceId: text("workflow_instance_id"),
     status: text().$type<AutomationRunStatus>().notNull(),
     definitionSnapshot: text("definition_snapshot").notNull(),
     triggerSnapshot: text("trigger_snapshot").notNull(),

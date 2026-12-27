@@ -6,10 +6,7 @@ import { integrationSyncRuns } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
 /** Most checks find nothing, so a run is only written once `getId` is called. */
-export const createSyncRun = Effect.fnUntraced(function* (
-  integrationId: number,
-  cursorBefore: string | null,
-) {
+export const createSyncRun = Effect.fnUntraced(function* (integrationId: number) {
   const startedAt = new Date(yield* Clock.currentTimeMillis);
   const stats = {
     fetched: 0,
@@ -39,7 +36,6 @@ export const createSyncRun = Effect.fnUntraced(function* (
               status: "running",
               startedAt,
               stats: JSON.stringify(stats),
-              cursorBefore,
             })
             .returning({ id: integrationSyncRuns.id }),
         ]),
@@ -49,10 +45,7 @@ export const createSyncRun = Effect.fnUntraced(function* (
     return id ?? (yield* Effect.die(new Error("The sync run was not saved")));
   }).pipe(Effect.uninterruptible);
 
-  const finish = Effect.fnUntraced(function* (
-    status: "success" | "partial" | "failed",
-    cursorAfter: string | null,
-  ) {
+  const finish = Effect.fnUntraced(function* (status: "success" | "partial" | "failed") {
     if (id === undefined) {
       return;
     }
@@ -61,7 +54,7 @@ export const createSyncRun = Effect.fnUntraced(function* (
     yield* query((db) =>
       db
         .update(integrationSyncRuns)
-        .set({ status, finishedAt, stats: JSON.stringify(stats), cursorAfter })
+        .set({ status, finishedAt, stats: JSON.stringify(stats) })
         .where(finished),
     );
   });

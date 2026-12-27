@@ -1,20 +1,7 @@
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-import { trimmed, withDefault } from "../../schema.ts";
-
-const maxMessagesSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100_000 }));
-const querySchema = trimmed({ minLength: 1, maxLength: 500 });
-
-const DEFAULT_MAX_MESSAGES = 50;
-
-export const mailOptionsSchema = Schema.Struct({
-  maxMessages: withDefault(maxMessagesSchema, DEFAULT_MAX_MESSAGES).pipe(
-    Schema.catchDecoding(() => Effect.succeedSome(DEFAULT_MAX_MESSAGES)),
-  ),
-  query: Schema.optionalKey(querySchema).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
-});
+import { trimmed } from "../../schema.ts";
 
 /** What Zod 4 took for an address. */
 const EMAIL =
@@ -30,12 +17,6 @@ export const connectMailboxSchema = Schema.Struct({
       }),
     ),
   key: Schema.String.check(Schema.isMaxLength(200)),
-  options: Schema.optionalKey(
-    Schema.Struct({
-      maxMessages: Schema.optionalKey(maxMessagesSchema),
-      query: Schema.optionalKey(querySchema),
-    }),
-  ),
 });
 
 export type ConnectMailboxInput = typeof connectMailboxSchema.Type;

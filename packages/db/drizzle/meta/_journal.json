@@ -134,6 +134,13 @@
       "when": 1798360247572,
       "tag": "0018_push_token",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798361645074,
+      "tag": "0019_drop_unread_columns",
+      "breakpoints": true
     }
   ]
 }
