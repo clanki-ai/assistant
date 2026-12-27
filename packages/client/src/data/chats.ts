@@ -84,8 +84,6 @@ export function formatToolLabel({
 
 export const chatsQuery = defineQuery(() => ({
   load: request(chatsApi, "GET"),
-  // Only an open chat has a stream of events.
-  refreshEvery: (chats) => (chats.some(({ activity }) => activity !== "idle") ? "3 seconds" : null),
   saved: { name: "chats", schema: chatsApi.endpoints.GET.data },
 }));
 
@@ -111,7 +109,7 @@ export const chatQuery = defineQuery((chatId: string) => ({
     follow: (change) =>
       requestEvents(chatEventsApi, { chatId }, chatStreamEventSchema, (event) =>
         change((chat) => applyStreamEvent(chat, event)),
-      ).pipe(Effect.andThen(invalidate(chatsQuery()))),
+      ),
   },
   saved: { name: "chat", schema: chatApi.endpoints.GET.data },
 }));

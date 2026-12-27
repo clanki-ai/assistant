@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+import { announce } from "@clanki/db/changes";
 import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { saveNote } from "#/lib/notes.ts";
@@ -20,6 +21,7 @@ import {
   chatStreamEventSchema,
   chatSummarySchema,
 } from "@clanki/contracts/chats/types";
+import { topics } from "@clanki/contracts/topics";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
 import { callApi } from "#/test/api.ts";
 import { setUpTestHome } from "#/test/home.ts";
@@ -56,6 +58,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
   provider.deleteSession = (id) => Effect.sync(() => deletedAtVendor(id));
   return { ...(await importOriginal()), createProvider: () => provider };
 });
+vi.mock(import("@clanki/db/changes"), { spy: true });
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => {
     const id = signedInUser();
@@ -161,6 +164,9 @@ const readSetup = async () => [
 const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const notifications = async () =>
   (await database.db.select().from(jobs)).map(({ type, payload }) => [type, parseJson(payload)]);
+
+const countChatChanges = () =>
+  vi.mocked(announce).mock.calls.filter(([changed]) => changed.includes(topics.chats)).length;
 
 async function askForBooks() {
   runTurn.mockImplementationOnce(async ({ gate, onText }) => {
@@ -513,6 +519,29 @@ describe("chats", () => {
     await startChat();
 
     expect(usedModel.mock.calls).toStrictEqual([["other"], ["small"], ["big"]]);
+  });
+
+  it("tell open apps when an answer starts, waits, goes on or ends, and not of its text", async () => {
+    runTurn.mockImplementationOnce(async ({ gate, onReasoning, onText }) => {
+      onReasoning("Hmm.");
+      onText("I will ");
+      onText("ask.");
+      await gate.run(createBooks);
+      onText("Done.");
+    });
+    vi.mocked(announce).mockClear();
+
+    const { id } = await startChat();
+    await waitForApproval(id);
+    await vi.waitFor(() => expect(countChatChanges()).toBe(2));
+    await decide(id, "call-1", true);
+    await waitForAnswer(id);
+    expect(countChatChanges()).toBe(4);
+
+    await callApi(chatRoute, "PATCH", { params: { chatId: id }, body: { model: "other" } });
+    expect(announce).toHaveBeenLastCalledWith([topics.chat(id)]);
+    await callApi(chatRoute, "DELETE", { params: { chatId: id } });
+    expect(announce).toHaveBeenLastCalledWith([topics.chats, topics.chat(id)]);
   });
 
   it("notify the phone when they need an approval, and when an answer is ready", async () => {

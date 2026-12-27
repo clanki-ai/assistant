@@ -6,9 +6,15 @@ export const topics = {
   entities: "entities",
   /** Which rows an entity has, and what is in them. */
   rows: (entity: string) => `rows:${entity}` as const,
+  /** Which chats there are, and what the list says about each. */
+  chats: "chats",
+  /** Not each piece of an answer that is being written: the events of the chat have those. */
+  chat: (chatId: string) => `chat:${chatId}` as const,
 } as const;
 
-export type Topic = (typeof topics)["entities"] | ReturnType<(typeof topics)["rows"]>;
+export type Topic =
+  | (typeof topics)["entities" | "chats"]
+  | ReturnType<(typeof topics)["rows" | "chat"]>;
 
 /** `following` comes first. What changed before that is not told. */
 export const changeEventSchema = Schema.Union([
