@@ -71,4 +71,7 @@ export type McpSignInStep = typeof mcpSignInStepSchema.Type;
 export const mcpSignInAnswerSchema = Schema.Struct({
   state: Schema.String,
   code: Schema.optionalKey(Schema.String),
+  /** Who sends the answer. Not every server says so. */
+  iss: Schema.optionalKey(Schema.String),
 });
+export type McpSignInAnswer = typeof mcpSignInAnswerSchema.Type;

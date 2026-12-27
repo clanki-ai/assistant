@@ -97,6 +97,8 @@ can miss that, so only add pages that you trust.
   Clanki and copy that folder. Keep the copy private: it also gives access to your connected accounts.
 - The account for Connect keeps your email address and which computer is connected. Connect cannot read
   what it carries, and you can delete the account at [account.clanki.ai](https://account.clanki.ai).
+- When you connect a service on your phone, its sign-in returns to an address at account.clanki.ai. Your
+  iPhone gives that straight to the app, so account.clanki.ai does not see it.
 - Your messages to the assistant, and the data and mail that it or an automation reads with AI, go to
   the AI provider that you use.
 - The assistant cannot read other files or run programs on your computer. It asks you before it changes

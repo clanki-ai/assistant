@@ -118,6 +118,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - An answer to a question of the AI never approves a call.
 - The AI must not open web addresses, because an address can carry the owner's data away. For the same
   reason it never connects an MCP server, and never passes the address of one.
+- Never put a page at `MCP_RETURN_URL` that passes the sign-in of an MCP server on: a stranger could then
+  send someone the sign-in of their own Clanki, and get the access.
 - The AI only reads rows. Integrations write them, and the automations that the owner approved.
 - Read rows of entities with `listRows()` or `runEntityQuery()`, never on the connection of the server,
   where a slow read stops everything. Only a write may look there for the current state.

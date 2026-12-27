@@ -5,6 +5,8 @@ import type {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { parseOrNull } from "@clanki/contracts/parse";
+
 const text = Schema.optional(Schema.String);
 const grantFields = Schema.Struct({
   client: Schema.Struct({
@@ -25,6 +27,13 @@ const grantFields = Schema.Struct({
 /** What a sign-in gives, as text for the credential store. */
 export const grantSchema = Schema.fromJsonString(grantFields);
 export type Grant = typeof grantFields.Type;
+
+/** The server says that it names itself in every answer to a sign-in. */
+const namesItselfSchema = Schema.Struct({
+  authorization_response_iss_parameter_supported: Schema.Literal(true),
+});
+
+const withoutSlash = (url: string) => url.replace(/\/$/, "");
 
 export type Access = ReturnType<typeof createAccess>;
 
@@ -80,6 +89,15 @@ export function createAccess(redirectUrl: string, state: string, grant: Grant | 
   return {
     provider,
     getSignInUrl: () => signInUrl,
+    /**
+     * Whether the answer to the sign-in is from the server that the user signed in to (RFC 9207). If
+     * not, another server could get the code. The name that its metadata gives itself proves nothing.
+     */
+    isAnswerFrom: (iss: string | undefined): boolean =>
+      iss === undefined
+        ? parseOrNull(namesItselfSchema, discovery?.authorizationServerMetadata) === null
+        : discovery !== undefined &&
+          withoutSlash(iss) === withoutSlash(discovery.authorizationServerUrl),
     /** Null when there is nothing new to save. */
     getNewGrant: (): Grant | null =>
       isChanged

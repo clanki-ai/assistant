@@ -375,7 +375,7 @@ const withServer = <A, E>(
           yield* saveCheck(server, Result.fail(grant.failure), null);
           return yield* Effect.fail(grant.failure);
         }
-        const access = createAccess(getRedirectUrl(), "", grant.success);
+        const access = createAccess(getRedirectUrl("computer"), "", grant.success);
         const result = yield* restore(use(server.url, access)).pipe(
           Effect.result,
           Effect.onInterrupt(() => saveCheck(server, null, access.getNewGrant())),

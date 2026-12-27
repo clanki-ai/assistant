@@ -11,6 +11,7 @@ import {
 import type {
   AddMcpServer,
   McpServerRecord,
+  McpSignInAnswer,
   McpSignInStep,
   McpToolApproval,
 } from "@clanki/contracts/integrations/mcp";
@@ -60,6 +61,13 @@ export const waitForMcpSignIn = request(mcpSignInApi, "GET").pipe(
   allowTime("11 minutes"),
   Effect.tap(showServer),
 );
+
+/** For the phone, which gets the answer of the page itself. */
+export const completeMcpSignIn = (answer: McpSignInAnswer) =>
+  request(mcpSignInApi, "POST", { body: answer }).pipe(
+    allowTime(SERVER_TIME),
+    Effect.tap(showServer),
+  );
 
 export const cancelMcpSignIn = request(mcpSignInApi, "DELETE");
 

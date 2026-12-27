@@ -12,8 +12,7 @@ export const mcpSignInCallbackRoute = defineRoute(mcpSignInCallbackApi, {
   GET: ({ readQuery }) =>
     runApiEffect(
       Effect.gen(function* () {
-        const { state, code } = yield* readQuery();
-        yield* completeSignIn(state, code);
+        yield* completeSignIn(yield* readQuery(), null);
         return createMessagePage(
           "Connected",
           "You can close this page and go back to Clanki.",
