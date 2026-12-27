@@ -18,7 +18,10 @@ export type ToolSchemas = {
 /** By the key of the step. */
 export type StepTools = ReadonlyMap<string, ToolSchemas>;
 
-/** Must fail with a `NonRetryableJobError` when the call can have taken effect. */
+/**
+ * Does not go through the gate for the tools of the AI: the owner approved the whole automation instead.
+ * Must fail with a `NonRetryableJobError` when the call can have taken effect.
+ */
 export type CallTool = (call: {
   userId: string;
   serverId: string;

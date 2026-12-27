@@ -283,6 +283,7 @@ const startTurn = Effect.fnUntraced(function* ({
     { provider: chat.provider, model: chat.model },
     known,
   );
+  // In a message, because a new note in the system prompt would make every chat miss the vendor's cache.
   const news = hashNotes(notes) === chat.notesHash ? undefined : describeNotes(notes);
   const session = provider.openSession({
     id: chat.id,

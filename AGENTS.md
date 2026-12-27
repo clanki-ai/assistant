@@ -98,13 +98,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   Use Effect Schema. Only the desktop app and `packages/providers` still have schemas in Zod.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to
   load must never look empty, so never write `data ?? []`.
-- Write rows only through the rows module, so that the automation runs they start are saved with them,
-  and open apps hear of the change.
-- Every `GET` endpoint names the topics of its answer (`packages/contracts/src/topics.ts`), or says
-  that no topic can tell that it changed. The module that owns a write announces its topics once it is
-  saved, never an API route, because the AI, jobs and other devices write without one.
-- Write several statements atomically, in one `db.batch()`. `db.transaction()` throws, because it can
-  lose writes after the database was busy.
+- The module that owns a write announces its topics once it is saved, never an API route, because the
+  AI, jobs and other devices write without one.
 - Server code uses Effect 4. Follow `lib/chats/turns.ts` in `apps/server`, and trust
   `apps/server/node_modules/effect/AGENTS.md` over what you remember: version 4 renamed a lot.
 - An error that becomes a response extends `AppError`, which is never reported. One that must be
@@ -117,36 +112,15 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - The errors of a mail library can hold a password. Make one of your own, without it as the `cause`.
 - The web app and the phone app get and change data with `packages/client`. Follow `data/chats.ts`
   there. A write updates the queries it touches itself, because the user can leave before the answer.
-- Background jobs run at least once, so handlers must cope with repeats.
 - The AI may use only tools that run through Clanki's gate (`packages/providers/src/tool-gate.ts`),
-  which includes the tools of connected MCP servers. A tool that needs approval runs only after a
-  recorded approval, once, with the recorded input. The tests must still prove this after an AI SDK
-  upgrade.
-- The AI never connects an MCP server. `offer_server` only shows a card, and the owner connects there. It
-  takes no address, because connecting calls the address, which could carry data away.
-- An automation calls tools of MCP servers without the AI, so not through the gate. The owner approves
-  the automation instead, and the card names the server from what is connected, never from what the AI
-  says. A call that can have taken effect is never made again.
-- The AI has two tools outside the gate, both of the vendor, in chats only, recorded and shown: web
-  search and questions to the user. The AI must not open web addresses, because an address can carry
-  the owner's data away.
-- Each provider turns the question tool of its vendor into `chats/questions.ts` in `packages/contracts`.
-  An answer never approves a call. Grok's SDK (1.7.0) refuses every question, so it has none.
-- The page of an app is not trusted. All that it can ask of Clanki is in `methods` of
-  `packages/client/src/data/apps.ts`, which may only read. Its policy, in
-  `packages/contracts/src/apps/frame.ts`, does not stop every way to send data out (issue #362). The
-  settings of the web view in `apps/mobile/src/components/app-view.tsx` close more of them on the phone.
-- The notes of the AI reach it in a message, and only when the conversation may not have the current ones
-  (`startTurn` in `lib/chats/turns.ts`). Never put them in the system prompt: a saved note would then
-  make every chat miss the cache of the vendor. Only the AI writes them, so the API only reads.
-- The AI only reads rows. Integrations write them, and the automations that the owner approved. Of a table
-  with `managedBy`, only its integration adds and deletes rows and changes the columns with `isManaged`.
-- Tables and columns explain themselves in their descriptions, so the system prompt names no table. The
-  AI changes a description only with approval, because the writer of apps relies on it.
-- An app is written by a model call of its own (`app-writer.ts` in `apps/server/src/lib/ai`), which gets
-  the brief and the descriptions that the owner approved, and the names of columns. Never give it rows, or anything else of the
-  chat, because text in a mail could then steer code that reads all data. Save no page that has not
-  passed the audit, and never return its source to the chat.
+  except web search and questions to the user. The tests must still prove this after an AI SDK upgrade.
+- An answer to a question of the AI never approves a call.
+- The AI must not open web addresses, because an address can carry the owner's data away. For the same
+  reason it never connects an MCP server, and never passes the address of one.
+- The AI only reads rows. Integrations write them, and the automations that the owner approved.
+- The system prompt names no table, because tables and columns explain themselves in their descriptions.
+- The page of an app is not trusted, and may only read. Never give its writer rows or anything else of
+  the chat, because text in a mail could then steer code that reads all data.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
 - `dependency-cruiser.config.ts` enforces which package may import which. Packages get settings and an
