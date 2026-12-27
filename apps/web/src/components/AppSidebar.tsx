@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Bug, Database, Settings, SquarePen, Workflow } from "lucide-react";
+import { AppWindow, Bug, Database, Settings, SquarePen, Workflow } from "lucide-react";
 
 import { ChatList } from "#/components/chat/ChatList.tsx";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 
 const PAGES = [
+  { to: "/apps", label: "Apps", icon: AppWindow },
   { to: "/data", label: "Data", icon: Database },
   { to: "/automations", label: "Automations", icon: Workflow },
 ] as const;

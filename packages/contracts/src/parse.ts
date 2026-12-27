@@ -1,5 +1,6 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as SchemaIssue from "effect/SchemaIssue";
 
 import { recordOf } from "./schema.ts";
 
@@ -26,4 +27,14 @@ export function parseJsonRecord(value: string): Record<string, unknown> {
     return {};
   }
   return parseOrNull(jsonRecordSchema, parsed) ?? {};
+}
+
+/** Names each field that is wrong. */
+export function describeIssues(issue: SchemaIssue.Issue): string {
+  const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(issue);
+  return issues
+    .map(({ path = [], message }) =>
+      path.length === 0 ? message : `${path.map(String).join(".")}: ${message}`,
+    )
+    .join("; ");
 }

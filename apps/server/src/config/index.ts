@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { join, resolve } from "node:path";
 
+import { describeIssues } from "@clanki/contracts/parse";
 import { withDefault } from "@clanki/contracts/schema";
 import { getClankiHome, LOCAL_SECRET_FILE } from "@clanki/home";
 import * as Effect from "effect/Effect";
@@ -9,7 +10,6 @@ import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaIssue from "effect/SchemaIssue";
 
-import { describeIssues } from "./issues.ts";
 import { loadOrCreateSecret, loadSecret, replaceSecret } from "./secret.ts";
 
 function isLocalhost(hostname: string): boolean {

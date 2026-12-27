@@ -123,6 +123,10 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   says. A call that can have taken effect is never made again.
 - The AI has one tool outside the gate: the web search of the vendor, in chats only, which is recorded
   and shown. The AI must not open web addresses, because an address can carry the owner's data away.
+- The page of an app is not trusted. All that it can ask of Clanki is in `methods` of
+  `packages/client/src/data/apps.ts`, which may only read. Its policy, in
+  `packages/contracts/src/apps/frame.ts`, does not stop every way to send data out
+  (issue #362).
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
 - `dependency-cruiser.config.ts` enforces which package may import which. Packages get settings and an

@@ -8,7 +8,7 @@ import { stopTailscaleRetries as stopRetries } from "#/lib/auth/tailscale.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
 import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
 import { startRuntime as start } from "#/lib/runtime.ts";
-import { withPagePolicy } from "#/lib/script-policy.ts";
+import { answerAppFrame, withPagePolicy } from "#/lib/script-policy.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { runEffect } from "#/lib/services.ts";
 import type { Site } from "#/lib/site.ts";
@@ -58,6 +58,10 @@ async function checkAndRespond(
   const rejection = rejectUntrustedRequest(request, trustedOrigins);
   if (rejection) {
     return rejection;
+  }
+  const frame = answerAppFrame(request);
+  if (frame) {
+    return frame;
   }
   setClientIp(request, device ?? request.ip);
   return withPagePolicy(await respond(request, site, started), site.inlineScripts);

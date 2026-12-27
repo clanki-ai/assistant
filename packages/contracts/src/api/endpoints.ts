@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { appSchema, appSummarySchema } from "../apps/types.ts";
 import {
   automationRecordSchema,
   automationRunRecordSchema,
@@ -77,6 +78,13 @@ export const signInCodeApi = defineApi("/api/ai-provider/$provider/sign-in-code"
 });
 export const signOutApi = defineApi("/api/ai-provider/$provider/sign-out", {
   POST: endpoint({ data: Schema.Struct({ signedOut: isTrue }) }),
+});
+
+export const appsApi = defineApi("/api/apps", {
+  GET: endpoint({ data: Schema.Array(appSummarySchema) }),
+});
+export const appApi = defineApi("/api/apps/$slug", {
+  GET: endpoint({ data: appSchema }),
 });
 
 export const automationsApi = defineApi("/api/automations", {
