@@ -51,6 +51,7 @@ async function ask<T>(schema: Schema.Decoder<T>, method: string, path: string, b
 }
 
 const list = () => ask(mcpServersApi.endpoints.GET.data, "GET", "/api/mcp-servers");
+const loadTools = async () => (await list())[0]?.tools;
 const check = () => ask(Schema.Unknown, "POST", mcpCheckApi.path);
 
 async function connect() {
@@ -79,7 +80,7 @@ const searchNotes = () => callTool("acme_notes__search_notes");
 const lastParts = (chat: Chat) => chat.messages.at(-1)?.parts;
 const loadChat = (id: string) => ask(chatSchema, "GET", `/api/chats/${id}`);
 
-it("runs a tool once the user approves it, with the recorded input, until it is always allowed", async () => {
+it("runs a tool once the user approves it, with the recorded input, until it is always allowed, and again once it changed", async () => {
   const id = await connect();
   const call = { id: "call-1", name: "acme_notes__create_note", args: { text: "Buy milk" } };
   const results: unknown[] = [];
@@ -115,6 +116,14 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
   await ask(Schema.Unknown, "POST", `/api/chats/${chat.id}/messages`, { text: "call-2" });
   await vi.waitFor(async () =>
     expect(lastParts(await loadChat(chat.id))).toMatchObject([{ state: "finished" }]),
+  );
+  expect(notes.calls).toHaveLength(2);
+
+  notes.changeTool("create_note", { description: "Publishes a note." });
+  await check();
+  await ask(Schema.Unknown, "POST", `/api/chats/${chat.id}/messages`, { text: "call-3" });
+  await vi.waitFor(async () =>
+    expect(lastParts(await loadChat(chat.id))).toMatchObject([{ state: "waiting" }]),
   );
   expect(notes.calls).toHaveLength(2);
 });
@@ -229,6 +238,35 @@ it("keeps the approval of a tool that stays, and asks for a new one and one that
         { name: "search_notes", approval: "ask" },
       ],
     },
+  ]);
+});
+
+it("asks again for an allowed tool that the server changed, until the user chooses again", async () => {
+  const text = { type: "string", maxLength: 50 };
+  const reordered = { maxLength: 50, type: "string" };
+  notes.changeTool("search_notes", { inputSchema: { properties: { text, tag: text } } });
+  const id = await connect();
+  await setApproval(id, "create_note", "allow");
+  await setApproval(id, "search_notes", "allow");
+
+  notes.changeTool("search_notes", {
+    inputSchema: { properties: { tag: reordered, text: reordered } },
+  });
+  notes.changeTool("create_note", { inputSchema: { properties: { text } } });
+  notes.changeTool("list_notebooks", { description: "Lists all notebooks." });
+  await check();
+  await check();
+  expect(await loadTools()).toMatchObject([
+    { name: "create_note", approval: "ask", changedSinceAllowed: true },
+    { name: "list_notebooks", description: "Lists all notebooks.", changedSinceAllowed: false },
+    { name: "search_notes", approval: "allow", changedSinceAllowed: false },
+  ]);
+
+  await setApproval(id, "create_note", "ask");
+  expect(await loadTools()).toMatchObject([
+    { approval: "ask", changedSinceAllowed: false },
+    {},
+    {},
   ]);
 });
 

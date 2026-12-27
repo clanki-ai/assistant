@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -13,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
+import { parseJsonRecord } from "@clanki/contracts/parse";
 import type { Database } from "@clanki/db";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
@@ -79,6 +82,7 @@ export const listServers = Effect.fnUntraced(function* (userId: string) {
         name: mcpTools.name,
         description: mcpTools.description,
         approval: mcpTools.approval,
+        changedSinceAllowed: mcpTools.changedSinceAllowed,
       })
       .from(mcpTools)
       .innerJoin(mcpServers, eq(mcpServers.id, mcpTools.serverId))
@@ -94,7 +98,12 @@ export const listServers = Effect.fnUntraced(function* (userId: string) {
     lastError,
     tools: tools
       .filter(({ serverId }) => serverId === id)
-      .map(({ name: tool, description, approval }) => ({ name: tool, description, approval })),
+      .map(({ name: tool, description, approval, changedSinceAllowed }) => ({
+        name: tool,
+        description,
+        approval,
+        changedSinceAllowed,
+      })),
   }));
 });
 
@@ -123,7 +132,7 @@ const eraseRemoved = Effect.gen(function* () {
 });
 
 /** Keeps what the user chose for the tools that are still there. */
-const removeOtherTools = (db: Database, serverId: string, tools: McpTool[]) =>
+const removeOtherTools = (db: Database, serverId: string, tools: Array<{ name: string }>) =>
   db.delete(mcpTools).where(
     and(
       eq(mcpTools.serverId, serverId),
@@ -134,25 +143,41 @@ const removeOtherTools = (db: Database, serverId: string, tools: McpTool[]) =>
     ),
   );
 
-const saveTools = (db: Database, serverId: string, tools: McpTool[]) =>
-  tools.length === 0
+type ToolRow = typeof mcpTools.$inferInsert;
+
+/** Marks each tool that is not what the server said before, whatever the order of its keys. */
+const toToolRows = Effect.fnUntraced(function* (serverId: string, tools: McpTool[]) {
+  const stored = yield* query((db) =>
+    db.select().from(mcpTools).where(eq(mcpTools.serverId, serverId)),
+  );
+  const previous = new Map(stored.map((tool) => [tool.name, tool]));
+  return tools.map(({ name, ...tool }): ToolRow => {
+    const description = tool.description ?? null;
+    const inputSchema = JSON.stringify(tool.inputSchema);
+    const before = previous.get(name);
+    const hasChanged =
+      before !== undefined &&
+      (before.description !== description ||
+        !isDeepStrictEqual(parseJsonRecord(before.inputSchema), parseJsonRecord(inputSchema)));
+    return { serverId, name, description, inputSchema, changedSinceAllowed: hasChanged };
+  });
+});
+
+/** The database decides on the approval, because the user can have changed it since `toToolRows`. */
+const saveTools = (db: Database, rows: ToolRow[]) =>
+  rows.length === 0
     ? []
     : [
         db
           .insert(mcpTools)
-          .values(
-            tools.map(({ name, description, inputSchema }) => ({
-              serverId,
-              name,
-              description: description ?? null,
-              inputSchema: JSON.stringify(inputSchema),
-            })),
-          )
+          .values(rows)
           .onConflictDoUpdate({
             target: [mcpTools.serverId, mcpTools.name],
             set: {
               description: sql`excluded.description`,
               inputSchema: sql`excluded.input_schema`,
+              approval: sql`iif(excluded.changed_since_allowed, 'ask', ${mcpTools.approval})`,
+              changedSinceAllowed: sql`${mcpTools.changedSinceAllowed} or (excluded.changed_since_allowed and ${mcpTools.approval} = 'allow')`,
             },
           }),
       ];
@@ -174,6 +199,7 @@ export const saveSignedIn = Effect.fnUntraced(function* (
     const previous = id === null ? null : yield* requireStoredServer(id, userId);
     const serverId = previous?.id ?? crypto.randomUUID();
     const credential = grant && (yield* createCredential(grant));
+    const rows = yield* toToolRows(serverId, tools);
     const state = {
       status: "connected",
       lastError: null,
@@ -186,7 +212,7 @@ export const saveSignedIn = Effect.fnUntraced(function* (
         previous
           ? db.update(mcpServers).set(state).where(eq(mcpServers.id, serverId))
           : db.insert(mcpServers).values({ id: serverId, userId, url, name, ...state }),
-        ...saveTools(db, serverId, tools),
+        ...saveTools(db, rows),
         ...(previous?.credentialId ? credentials.remove(db, previous.credentialId) : []),
       ]),
     );
@@ -228,7 +254,8 @@ const saveCheck = Effect.fnUntraced(function* (
       return;
     }
     const credential = grant && (yield* createCredential(grant));
-    const tools = content && Result.isSuccess(content) ? content.success.tools : null;
+    const rows =
+      content && Result.isSuccess(content) ? yield* toToolRows(id, content.success.tools) : null;
     const outcome = content && describeOutcome(content);
     yield* query((db) =>
       db.batch([
@@ -236,7 +263,7 @@ const saveCheck = Effect.fnUntraced(function* (
           .update(mcpServers)
           .set(outcome ?? { status: current.status })
           .where(eq(mcpServers.id, id)),
-        ...(tools ? [removeOtherTools(db, id, tools), ...saveTools(db, id, tools)] : []),
+        ...(rows ? [removeOtherTools(db, id, rows), ...saveTools(db, rows)] : []),
         ...(credential
           ? [
               credential.insert(db),
@@ -368,7 +395,7 @@ export const setToolApproval = Effect.fnUntraced(function* (
   const changed = yield* query((db) =>
     db
       .update(mcpTools)
-      .set({ approval })
+      .set({ approval, changedSinceAllowed: false })
       .where(and(eq(mcpTools.serverId, id), eq(mcpTools.name, name)))
       .returning({ name: mcpTools.name }),
   );

@@ -42,15 +42,24 @@ function CustomBadge({ catalogId }: Pick<McpServerRecord, "catalogId">) {
   return catalogId === null ? <Badge variant="outline">Custom</Badge> : null;
 }
 
+/** Shows nothing for "connected", which the group of the card says already. */
+function ProblemBadge({ server: { status, tools } }: { server: McpServerRecord }) {
+  if (status !== "connected") {
+    return <StatusBadge status={status} />;
+  }
+  return tools.some(({ changedSinceAllowed }) => changedSinceAllowed) ? (
+    <Badge variant="destructive">Review tools</Badge>
+  ) : null;
+}
+
 export function McpServerItem({ server, onOpen }: { server: McpServerRecord; onOpen: () => void }) {
-  const { name, host, catalogId, status } = server;
+  const { name, host, catalogId } = server;
   return (
     <IntegrationItem
       icon={<LetterTile name={name} />}
       name={name}
       badge={<CustomBadge catalogId={catalogId} />}
-      // The group says already that it is connected.
-      status={status === "connected" ? null : <StatusBadge status={status} />}
+      status={<ProblemBadge server={server} />}
       description={host}
       onOpen={onOpen}
     />
@@ -167,7 +176,7 @@ function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
       </div>
       {tools.length === 0 ? null : (
         <ItemGroup role="list">
-          {tools.map(({ name, description, approval }) => {
+          {tools.map(({ name, description, approval, changedSinceAllowed }) => {
             const isWanted = wanted?.name === name;
             const current = change.isPending && isWanted ? wanted.approval : approval;
             return (
@@ -175,6 +184,11 @@ function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
                 <ItemContent className="min-w-0 basis-60">
                   <ItemTitle className="break-all">{name}</ItemTitle>
                   {description ? <ItemDescription>{description}</ItemDescription> : null}
+                  {changedSinceAllowed ? (
+                    <p className="m-0 text-sm text-destructive">
+                      This tool changed since you allowed it. Choose again.
+                    </p>
+                  ) : null}
                 </ItemContent>
                 <ItemActions>
                   <ToggleGroup
@@ -187,7 +201,7 @@ function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
                         key={value}
                         value={value}
                         onClick={() => {
-                          if (value !== current) {
+                          if (value !== current || changedSinceAllowed) {
                             setWanted({ name, approval: value });
                             change.run({ id, name, approval: value });
                           }
