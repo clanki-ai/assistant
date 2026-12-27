@@ -7,7 +7,7 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
 import { useThemeMode } from "#/lib/theme-mode.ts";
 import { client } from "#/lib/client.ts";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 /** Of the link that was opened, until it is used. */
@@ -80,9 +80,9 @@ function ConnectPage() {
         <CardContent className="space-y-4 text-sm">
           <ErrorAlert title="Could not use the link" error={problem} />
           {hasAccess ? (
-            <Button className="w-full" render={<Link to="/" />} nativeButton={false}>
+            <Link to="/" className={buttonVariants({ className: "w-full" })}>
               Open Clanki
-            </Button>
+            </Link>
           ) : (
             <>
               <p>
