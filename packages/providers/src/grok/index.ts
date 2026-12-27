@@ -244,7 +244,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     systemPrompt: string;
     model: (apiKey: string, sdk: GrokSdk) => Effect.Effect<ModelSelection, AiError>;
     tools: Record<string, SDKCustomTool>;
-    turn: Pick<Turn, "mustExist" | "block" | "onText" | "onReasoning"> & {
+    turn: Pick<Turn, "mustExist" | "block" | "onText" | "onReasoning" | "onForgot"> & {
       onWebSearch?: Turn["onWebSearch"] | undefined;
     };
     maxSteps?: number | undefined;
@@ -327,6 +327,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
         for await (const event of started.stream()) {
           if (event.type === "summary" && event.status === "completed") {
             summarized = true;
+            turn.onForgot();
             await record.forget();
           }
         }
@@ -469,6 +470,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
           },
           onText: () => {},
           onReasoning: () => {},
+          onForgot: () => {},
         },
       });
       const { structuredOutput } = yield* runUntil(blocked, work).pipe(

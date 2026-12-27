@@ -67,10 +67,10 @@ const setApproval = (id: string, name: string, approval: string) =>
 
 const modelChoice = { provider: "claude", model: null };
 const listToolNames = async (userId = USER) =>
-  (await runEffect(createAgentTools(userId, modelChoice))).map(({ name }) => name);
+  (await runEffect(createAgentTools(userId, modelChoice, { notes: null }))).map(({ name }) => name);
 
 const callTool = async (name: string, input: unknown = {}) => {
-  const tools = await runEffect(createAgentTools(USER, modelChoice));
+  const tools = await runEffect(createAgentTools(USER, modelChoice, { notes: null }));
   const tool = tools.find((candidate) => candidate.name === name);
   return Effect.runPromise(
     tool?.execute(input, new AbortController().signal) ?? Effect.die(new Error(`No tool ${name}`)),
@@ -87,10 +87,9 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
   const call = { id: "call-1", name: "acme_notes__create_note", args: { text: "Buy milk" } };
   const results: unknown[] = [];
   runTurn.mockImplementation(async ({ gate, message }) => {
-    results.push(
-      await gate.run({ ...call, id: message.text }),
-      await gate.run({ ...call, id: message.text }),
-    );
+    // The notes come first in the first message.
+    const sent = { ...call, id: message.text.split("\n").at(-1) };
+    results.push(await gate.run(sent), await gate.run(sent));
   });
 
   const chat = await ask(chatSchema, "POST", "/api/chats", { text: "call-1" });

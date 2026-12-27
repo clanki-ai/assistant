@@ -61,6 +61,8 @@ const inputs = {
   list_apps: {},
   save_app: { action: "change", name: "my-books", brief: "Show my books" },
   delete_app: { name: "my-books" },
+  save_note: { topic: "mail language", text: "Prefers Dutch" },
+  remove_note: { topic: "mail language" },
 };
 
 function variants(value: unknown): unknown[] {
@@ -96,7 +98,7 @@ const withoutUnknown = (value: unknown): unknown =>
   );
 
 const createTools = () =>
-  createOwnTools("owner", { provider: "claude", model: null }).map((tool) => ({
+  createOwnTools("owner", { provider: "claude", model: null }, { notes: null }).map((tool) => ({
     ...tool,
     execute: (input: unknown) =>
       Effect.provideService(tool.execute(input, new AbortController().signal), Db, {

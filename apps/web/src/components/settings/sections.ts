@@ -1,9 +1,10 @@
 import * as Schema from "effect/Schema";
-import { Bot, Palette, PlugZap, UserRound } from "lucide-react";
+import { Bot, NotebookText, Palette, PlugZap, UserRound } from "lucide-react";
 
 import { AccountSection } from "#/components/settings/AccountSection.tsx";
 import { AppearanceSection } from "#/components/settings/AppearanceSection.tsx";
 import { IntegrationsSection } from "#/components/settings/IntegrationsSection.tsx";
+import { NotesSection } from "#/components/settings/NotesSection.tsx";
 import { ProvidersSection } from "#/components/settings/ProvidersSection.tsx";
 
 export const SETTINGS_SECTIONS = [
@@ -11,6 +12,7 @@ export const SETTINGS_SECTIONS = [
   { id: "appearance", label: "Appearance", icon: Palette, component: AppearanceSection },
   { id: "providers", label: "Providers", icon: Bot, component: ProvidersSection },
   { id: "integrations", label: "Integrations", icon: PlugZap, component: IntegrationsSection },
+  { id: "notes", label: "Notes", icon: NotebookText, component: NotesSection },
 ] as const;
 
 type SettingsSearch = { settings?: (typeof SETTINGS_SECTIONS)[number]["id"] };

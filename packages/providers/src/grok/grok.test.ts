@@ -339,6 +339,15 @@ describe("Grok sessions", () => {
     });
   });
 
+  it("says that the model may have forgotten what it was told after a summary", async () => {
+    script = (run) => play(run, [{ type: "compaction", summary: "SUMMARY" }]);
+
+    expect(await collect(openSession(), { text: "Hi" })).toStrictEqual([
+      { type: "forgot" },
+      { type: "done", stopped: false },
+    ]);
+  });
+
   it("leaves no files behind when an answer in a shape is stopped", async () => {
     const stop = new AbortController();
     script = async (run) => {

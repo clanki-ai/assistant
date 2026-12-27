@@ -36,6 +36,7 @@ import { chatImageRoute as imageRoute } from "./chats/$chatId/images/$imageId.ts
 import { chatMessagesRoute as messagesRoute } from "./chats/$chatId/messages.ts";
 import { chatStopRoute as stopRoute } from "./chats/$chatId/stop.ts";
 import { chatQuestionRoute } from "./chats/$chatId/questions/$questionId.ts";
+import { notesRoute } from "./notes.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
 
 const parseChat = Schema.decodeUnknownSync(chatSchema);
@@ -44,6 +45,7 @@ const parseStreamEvent = Schema.decodeUnknownSync(chatStreamEventSchema);
 const runTurn = vi.fn<(turn: Turn, signal: AbortSignal) => Promise<void>>();
 const deletedAtVendor = vi.fn<(id: string) => void>();
 const usedModel = vi.fn<(model: string | undefined) => void>();
+const systemPrompt = vi.fn<(prompt: string) => void>();
 const signedInUser = vi.fn<() => string | undefined>();
 
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
@@ -51,6 +53,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const { openSession } = provider;
   provider.openSession = (options) => {
     usedModel(options.model);
+    systemPrompt(options.systemPrompt);
     return openSession(options);
   };
   provider.deleteSession = (id) => Effect.sync(() => deletedAtVendor(id));
@@ -384,6 +387,117 @@ describe("a tool call that needs approval", () => {
     });
     expect((await decide(id, "call-1", true)).status).toBe(409);
     expect((await send(id)).status).toBe(201);
+  });
+});
+
+const save = (text: string, topic = "mail language") => ({
+  id: crypto.randomUUID(),
+  name: "save_note",
+  args: { topic, text },
+});
+const remove = (topic: string) => ({
+  id: crypto.randomUUID(),
+  name: "remove_note",
+  args: { topic },
+});
+
+/** Has the assistant do this in its answer, and tells what the vendor got with the message. */
+async function answerWith(chatId: string | null, work: (turn: Turn) => unknown = () => {}) {
+  runTurn.mockImplementationOnce(async (turn) => {
+    await work(turn);
+  });
+  const id = chatId ?? (await startChat("Go on")).id;
+  if (chatId !== null) {
+    await send(id);
+  }
+  await waitForAnswer(id);
+  return { id, text: runTurn.mock.lastCall?.[0].message.text ?? "" };
+}
+const DUTCH = "- mail language: Dutch\n";
+const readNotes = async () => readData(await callApi(notesRoute, "GET"));
+
+describe("notes", () => {
+  it("are in the first message of a chat, and again only after another chat changed them", async () => {
+    const first = await answerWith(null, ({ gate }) => gate.run(save("Dutch")));
+    expect(first.text).toContain("There are no notes.");
+    // The chat that saved it knows it already.
+    expect((await answerWith(first.id)).text).toBe("Go on");
+
+    const second = await answerWith(null);
+    expect(second.text).toMatch(/^<notes>[^<]*- mail language: Dutch\n<\/notes>\n\nGo on$/);
+    await answerWith(second.id, ({ gate }) => gate.run(save("English")));
+
+    expect((await answerWith(first.id)).text).toContain("- mail language: English");
+    expect((await answerWith(first.id)).text).toBe("Go on");
+    await answerWith(second.id, ({ gate }) => gate.run(remove("mail language")));
+    expect((await answerWith(first.id)).text).toContain("There are no notes.");
+    expect(new Set(systemPrompt.mock.calls.flat()).size).toBe(1);
+  });
+
+  it("are not shown as something that the user typed", async () => {
+    const { id } = await answerWith(null);
+
+    expect((await loadChat(id)).messages[0]?.parts).toStrictEqual([
+      { type: "text", text: "Go on" },
+    ]);
+  });
+
+  it("come back with the next message when a summary can have lost them", async () => {
+    const { id } = await answerWith(null, ({ gate }) => gate.run(save("Dutch")));
+
+    await answerWith(id, async ({ gate, onForgot }) => {
+      onForgot();
+      await gate.run(save("Blue", "colour"));
+    });
+
+    expect((await answerWith(id)).text).toContain(DUTCH);
+    expect((await answerWith(id)).text).toBe("Go on");
+  });
+
+  it("are not sent again when the vendor took them right after the summary", async () => {
+    const { id } = await answerWith(null);
+    const other = await answerWith(null);
+    let recalled: string | undefined;
+
+    await answerWith(id, async ({ recall }) => {
+      await answerWith(other.id, ({ gate }) => gate.run(save("Dutch")));
+      recalled = await recall?.();
+    });
+
+    expect(recalled).toContain(DUTCH);
+    expect((await answerWith(id)).text).toBe("Go on");
+  });
+
+  it("are sent again after an answer that ended early, which the vendor may not have", async () => {
+    const { id } = await answerWith(null);
+    await answerWith(id, async ({ gate }) => {
+      await gate.run(save("Dutch"));
+      throw new Error("The vendor is gone");
+    });
+
+    expect((await answerWith(id)).text).toContain(DUTCH);
+  });
+
+  it("are refused when all of them would get too long, and the rest stays", async () => {
+    const results: Array<Awaited<ReturnType<Turn["gate"]["run"]>>> = [];
+    await answerWith(null, async ({ gate }) => {
+      for (let count = 10; count < 26; count += 1) {
+        results.push(await gate.run(save("x".repeat(500), `topic ${count}`)));
+      }
+    });
+
+    expect(results.filter(({ isError }) => !isError)).toHaveLength(15);
+    expect(results.at(-1)?.isError).toBe(true);
+    expect(results.at(-1)?.text).toMatch(/^Not saved.*Shorten, merge or remove/);
+    expect(await readNotes()).toHaveLength(15);
+  });
+
+  it("can be read by their owner only", async () => {
+    await answerWith(null, ({ gate }) => gate.run(save("Dutch")));
+
+    expect(await readNotes()).toMatchObject([{ topic: "mail language", text: "Dutch" }]);
+    signedInUser.mockReturnValue("user-2");
+    expect(await readNotes()).toStrictEqual([]);
   });
 });
 

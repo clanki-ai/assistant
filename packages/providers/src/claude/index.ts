@@ -127,6 +127,24 @@ async function* toPrompt({ text, images = [] }: UserMessage): AsyncGenerator<SDK
   };
 }
 
+/** Runs right after Claude Code compacted the conversation, also in the middle of a turn. */
+const recallAfterSummary = (recall: NonNullable<Turn["recall"]>) =>
+  ({
+    SessionStart: [
+      {
+        matcher: "compact",
+        hooks: [
+          async () => ({
+            hookSpecificOutput: {
+              hookEventName: "SessionStart",
+              additionalContext: await recall(),
+            },
+          }),
+        ],
+      },
+    ],
+  }) satisfies Options["hooks"];
+
 const startClaude = (prompt: AsyncIterable<SDKUserMessage>, options: Options) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -229,7 +247,7 @@ const run = Effect.fn("runClaude")(function* (input: {
 
   const { messages, errorOutput } = yield* startClaude(toPrompt(input.message), {
     ...input.options,
-    hooks: guard.hooks,
+    hooks: { ...input.options.hooks, ...guard.hooks },
   });
   yield* Stream.fromAsyncIterable(onlyNext(messages), (cause) =>
     seen.signedOut
@@ -379,6 +397,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
             // Otherwise Claude Code goes on with the prompt of the first turn, until it compacts.
             systemPrompt: { type: "custom", prompt: session.systemPrompt, snapshot: false },
             ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
+            ...(turn.recall && { hooks: recallAfterSummary(turn.recall) }),
             includePartialMessages: true,
             thinking: { type: "adaptive", display: "summarized" },
             mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },

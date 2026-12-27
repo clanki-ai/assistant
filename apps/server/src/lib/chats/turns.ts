@@ -33,8 +33,9 @@ import {
   saveChatModel,
   saveUserMessage,
 } from "./store.ts";
+import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
 import { notifyPhones } from "#/lib/notifications.ts";
-import { query } from "@clanki/db/service";
+import { Db, query } from "@clanki/db/service";
 import { applyTurnEvent, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import type { QuestionReply } from "@clanki/contracts/chats/questions";
 import type {
@@ -50,6 +51,7 @@ import type {
 type Turn = {
   session: AgentSession;
   answer: ChatMessage;
+  known: KnownNotes;
   listeners: Set<(event: TurnEvent) => void>;
 };
 
@@ -205,6 +207,7 @@ export const createChat = Effect.fnUntraced(function* (
     model,
     title: message.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) || "Image",
     isSaved: false,
+    notesHash: null,
   };
   yield* reserve(
     chat.id,
@@ -252,17 +255,29 @@ const startTurn = Effect.fnUntraced(function* ({
   message,
   previous,
 }: {
-  chat: { id: string; userId: string; provider: string; model: string | null; isSaved: boolean };
+  chat: {
+    id: string;
+    userId: string;
+    provider: string;
+    model: string | null;
+    isSaved: boolean;
+    notesHash: string | null;
+  };
   values: Parameters<typeof saveUserMessage>[0];
   message: UserMessageInput;
   previous: ChatMessage | undefined;
 }) {
   const { running, fibers } = yield* Turns;
   const provider = yield* getProvider(chat.provider);
-  const tools = yield* createAgentTools(chat.userId, {
-    provider: chat.provider,
-    model: chat.model,
-  });
+  const db = yield* Db;
+  const notes = yield* loadNotes(chat.userId);
+  const known: KnownNotes = { notes };
+  const tools = yield* createAgentTools(
+    chat.userId,
+    { provider: chat.provider, model: chat.model },
+    known,
+  );
+  const news = hashNotes(notes) === chat.notesHash ? undefined : describeNotes(notes);
   const session = provider.openSession({
     id: chat.id,
     mustExist: chat.isSaved,
@@ -272,6 +287,7 @@ const startTurn = Effect.fnUntraced(function* ({
     webSearch: true,
     questions: true,
     maxSteps: AGENT_MAX_STEPS,
+    recall: recallNotes(chat.userId, known).pipe(Effect.provideService(Db, db)),
     ...(chat.model === null ? {} : { model: chat.model }),
   });
   const id = yield* saveUserMessage(values, message);
@@ -279,6 +295,7 @@ const startTurn = Effect.fnUntraced(function* ({
   const turn: Turn = {
     session,
     answer: { id, role: "assistant", status: "running", error: null, parts: [] },
+    known,
     listeners: new Set(),
   };
   running.set(chat.id, turn);
@@ -286,12 +303,19 @@ const startTurn = Effect.fnUntraced(function* ({
     fibers,
     chat.id,
     runTurn(chat.id, turn, {
-      text: [describeUnfinishedCalls(previous), message.text || "See the attached image."]
+      text: [news, describeUnfinishedCalls(previous), message.text || "See the attached image."]
         .filter(Boolean)
         .join("\n\n"),
       images: message.images,
     }),
   );
+});
+
+/** They are unknown until this worked. */
+const recallNotes = Effect.fnUntraced(function* (userId: string, known: KnownNotes) {
+  known.notes = null;
+  known.notes = yield* loadNotes(userId);
+  return describeNotes(known.notes);
 });
 
 const report = (error: unknown) =>
@@ -308,9 +332,12 @@ const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message
     ),
   );
   const answer = applyTurnEvent(turn.answer, end);
-  yield* saveAnswer(chatId, answer, { isSaved: turn.session.isSaved }).pipe(
-    Effect.catchCause((cause) => report(Cause.squash(cause))),
-  );
+  const { notes } = turn.known;
+  yield* saveAnswer(chatId, answer, {
+    isSaved: turn.session.isSaved,
+    // The vendor's copy can miss the message or the calls of an answer that ended early.
+    notesHash: notes && answer.status === "done" ? hashNotes(notes) : null,
+  }).pipe(Effect.catchCause((cause) => report(Cause.squash(cause))));
   yield* Semaphore.release(places, 1);
   running.delete(chatId);
   publish(turn, end);
@@ -340,6 +367,10 @@ const readAnswer = Effect.fnUntraced(function* (chatId: string, turn: Turn, mess
 
 const followEvent = Effect.fnUntraced(function* (chatId: string, turn: Turn, event: SessionEvent) {
   if (event.type === "done") {
+    return;
+  }
+  if (event.type === "forgot") {
+    turn.known.notes = null;
     return;
   }
   publish(turn, toTurnEvent(event));
@@ -377,7 +408,7 @@ const endByError = (error: AiError) =>
     return failure(error.code, error.message);
   });
 
-function toTurnEvent(event: Exclude<SessionEvent, { type: "done" }>): TurnEvent {
+function toTurnEvent(event: Exclude<SessionEvent, { type: "done" | "forgot" }>): TurnEvent {
   switch (event.type) {
     case "tool-call": {
       const { needsApproval, ...call } = event;
