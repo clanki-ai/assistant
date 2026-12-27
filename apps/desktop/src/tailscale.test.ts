@@ -8,7 +8,6 @@ import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 
 vi.mock(import("@clanki/contracts/log"));
 
-/** Stands in for `tailscale`: it notes its arguments and keeps one mapping in `serve.json`. */
 const FAKE = `#!/bin/sh
 cd "$FAKE_STATE"
 echo "$*" >> calls
@@ -58,7 +57,6 @@ function write(name: string, content: unknown): void {
 }
 const read = (name: string) =>
   existsSync(join(folder, name)) ? readFileSync(join(folder, name), "utf8") : "";
-/** The commands that change something. */
 const changes = () =>
   read("calls")
     .split("\n")
@@ -72,7 +70,6 @@ function mapping(target: string, path = "/") {
 }
 const toPort = (port: number) => mapping(`http://127.0.0.1:${port}`);
 
-/** What the app has after a start. */
 const start = (port = PORT, programs = [PROGRAM], timeoutMs = 10_000) =>
   createTailscaleSwitch({
     file: join(folder, "record.json"),
@@ -111,7 +108,6 @@ describe("while the app is closed", () => {
     await app.flip("on");
     await app.release();
     expect(read("serve.json").trim()).toBe("{}");
-    // Asked just before the app quit.
     expect(await app.flip("check")).toMatchObject({ isOn: true, address: null });
     expect(read("serve.json").trim()).toBe("{}");
 
@@ -256,7 +252,6 @@ it("does not claim a mapping that Tailscale refused to make", async () => {
   write("refuse", "Access denied: serve config denied");
   const app = start();
   expect(await app.flip("on")).toStrictEqual({ ...OFF, problem: NOT_PERMITTED });
-  // By hand.
   write("serve.json", toPort(PORT));
   await app.release();
   expect(JSON.parse(read("serve.json"))).toStrictEqual(toPort(PORT));

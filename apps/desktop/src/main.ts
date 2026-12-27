@@ -33,14 +33,13 @@ let origin: string | undefined;
 let quitting = false;
 let failing = false;
 
-/** As tall as the top bar of the page, which centers the window buttons in it. */
+/** That of the top bar of the page. */
 const TITLE_BAR_HEIGHT = 48;
-/** The space above the window buttons, which are 14 high, also used to the left of them. */
+/** The window buttons are 14 high. */
 const WINDOW_BUTTONS_INSET = (TITLE_BAR_HEIGHT - 14) / 2;
 
 function openWindow(): void {
   if (!origin) {
-    // Still starting.
     return;
   }
   if (window) {
@@ -62,7 +61,7 @@ function openWindow(): void {
     title: "Clanki",
     show: false,
     autoHideMenuBar: true,
-    // The page fills the whole window. `styles.css` keeps the space of the window buttons free.
+    // `styles.css` keeps the space of the window buttons free.
     ...(process.platform === "darwin"
       ? {
           titleBarStyle: "hidden",
@@ -96,7 +95,6 @@ function openExternal(url: string): void {
   shell.openExternal(url).catch((error: unknown) => log.error(error));
 }
 
-/** Says what went wrong and where to read more, then quits. */
 async function fail(message: string, reason: string): Promise<void> {
   if (failing || quitting) {
     return;
@@ -120,7 +118,7 @@ async function fail(message: string, reason: string): Promise<void> {
   app.exit(1);
 }
 
-/** Ends what the window and the app send first: once the server is gone, its port is anyone's. */
+/** The server last: once it is gone, its port is anyone's. */
 async function quitServer(): Promise<void> {
   quitting = true;
   cutOff(session.defaultSession);
@@ -128,7 +126,6 @@ async function quitServer(): Promise<void> {
   await server?.stop();
 }
 
-/** Returns the address to show. */
 async function startOwnServer(): Promise<string> {
   const port = await loadOrPickPort(join(app.getPath("userData"), "server-port"));
   const { flip, release } = createTailscaleSwitch({
@@ -202,7 +199,7 @@ if (app.requestSingleInstanceLock()) {
   app.on("second-instance", openWindow);
   app.on("activate", openWindow);
   app.on("window-all-closed", () => {
-    // On macOS an app keeps running without windows, and so do the automations.
+    // On macOS, the automations keep running without a window.
     if (process.platform !== "darwin") {
       app.quit();
     }
