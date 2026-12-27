@@ -301,17 +301,42 @@ describe("Grok tool guard", () => {
   });
 });
 
+/** Sends messages in one chat, and tells which instructions Grok gets with each. */
+function startChat() {
+  const { id } = openSession();
+  let calls = 0;
+  return async (systemPrompt: string, ...steps: ModelStep[]) => {
+    calls += 1;
+    // The fake backend has the SDK save the conversation only with a call.
+    const call: ModelStep = { type: "call", id: `call-${calls}`, name: "list_rows", args: {} };
+    script = (run) => play(run, [call, ...steps]);
+    await collect(openSession({ id, systemPrompt }), { text: "What do I need?" });
+    expect(firstMessage()).toContain("What do I need?");
+    return /You are \w+\./.exec(firstMessage())?.[0];
+  };
+}
+
 describe("Grok sessions", () => {
-  it("gives the instructions once, at the start of the conversation", async () => {
-    const session = openSession();
-    script = (run) => play(run, [{ type: "call", id: "call-1", name: "list_rows", args: {} }]);
-    await collect(session, { text: "What do I need?" });
-    expect(firstMessage()).toMatch(/You are a test\..*What do I need\?/);
+  describe("instructions", () => {
+    it("are given at the start of the conversation, and again only when they changed", async () => {
+      const send = startChat();
 
-    await collect(openSession({ id: session.id, mustExist: true }), { text: "Are you sure?" });
+      expect(await send("You are old.")).toBe("You are old.");
+      expect(await send("You are old.")).toBeUndefined();
+      expect(await send("You are new.")).toBe("You are new.");
+      expect(await send("You are new.")).toBeUndefined();
+    });
 
-    expect(firstMessage()).toContain("Are you sure?");
-    expect(firstMessage()).not.toContain("You are a test.");
+    it("are given again after a summary, which can lose them", async () => {
+      const compaction: ModelStep = { type: "compaction", summary: "SUMMARY" };
+      const send = startChat();
+
+      await send("You are old.", compaction);
+      expect(await send("You are old.")).toBe("You are old.");
+      expect(await send("You are old.", compaction)).toBeUndefined();
+      expect(await send("You are old.")).toBe("You are old.");
+      expect(await send("You are old.")).toBeUndefined();
+    });
   });
 
   it("leaves no files behind when an answer in a shape is stopped", async () => {

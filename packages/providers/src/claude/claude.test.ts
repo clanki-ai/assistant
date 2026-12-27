@@ -320,6 +320,42 @@ describe.skipIf(!claude)("Claude", () => {
     expect(messages).toMatch(/image\/png.*What is this\?.*A cat\..*Are you sure\?/);
   });
 
+  it("sends the current system prompt in an old chat, and the same one when nothing changed", async () => {
+    const { id } = openSession();
+    const send = async (systemPrompt: string) => {
+      api.script({ type: "text", text: "Hi." });
+      await collect(openSession({ id, systemPrompt }), { text: "Hello" });
+      return JSON.stringify(api.requests()[0]?.system);
+    };
+
+    const first = await send("You are old.");
+    expect(await send("You are old.")).toBe(first);
+    expect(await send("You are new.")).toBe(first.replace("You are old.", "You are new."));
+  });
+
+  it("goes on from a summary and the current system prompt when a chat gets too long", async () => {
+    api.script({ type: "text", text: "Hi.", contextTokens: ALMOST_FULL });
+    const { id } = openSession();
+    await collect(openSession({ id, systemPrompt: "You are old." }), { text: "FIRST" });
+
+    api.script(
+      { type: "text", text: "<summary>SUMMARY</summary>" },
+      { type: "text", text: "Yes." },
+    );
+    const events = await collect(openSession({ id, systemPrompt: "You are new." }), {
+      text: "SECOND",
+    });
+
+    expect(events).toStrictEqual([
+      { type: "text", delta: "Yes." },
+      { type: "done", stopped: false },
+    ]);
+    const request = JSON.stringify(api.requests()[1]);
+    expect(request).toMatch(/SUMMARY.*SECOND/);
+    expect(request).toContain("You are new.");
+    expect(request).not.toContain("FIRST");
+  });
+
   it("ends the process when the turn stops", async () => {
     api.script({ type: "hang" });
     const session = openSession();

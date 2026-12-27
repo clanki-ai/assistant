@@ -376,7 +376,8 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
             ...base,
             ...allowBuiltIns({ webSearch, questions }),
             ...(isSaved ? { resume: id } : { sessionId: id }),
-            systemPrompt: session.systemPrompt,
+            // Otherwise Claude Code goes on with the prompt of the first turn, until it compacts.
+            systemPrompt: { type: "custom", prompt: session.systemPrompt, snapshot: false },
             ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
             includePartialMessages: true,
             thinking: { type: "adaptive", display: "summarized" },
