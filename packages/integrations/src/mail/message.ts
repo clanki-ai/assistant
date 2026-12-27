@@ -48,8 +48,7 @@ export function chooseTextParts(structure: MessagePart): TextPart[] {
     if ((type !== "text/plain" && type !== "text/html") || isAttachment(part)) {
       continue;
     }
-    const size = part.size ?? 0;
-    if (size > 0 && size > (longest.get(type)?.part.size ?? 0)) {
+    if ((part.size ?? 0) > (longest.get(type)?.part.size ?? 0)) {
       // A message without parts has its text at 1.
       longest.set(type, { path: part.part ?? "1", type, part });
     }
