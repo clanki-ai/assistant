@@ -26,7 +26,7 @@ const ADVICE: Record<TailscaleProblem, Advice> = {
     link: { label: "Open the DNS page", href: "https://login.tailscale.com/admin/dns" },
   },
   "port-taken": {
-    text: "Something else on this computer already uses its Tailscale address. Clanki left that alone. Free the address in Tailscale, or enter another address yourself while this is off.",
+    text: "Something else on this computer already uses its Tailscale address. Clanki left that alone. Free the address in Tailscale, or use Connect instead.",
   },
   public: {
     text: "Tailscale Funnel makes the address of this computer public, so everyone on the internet could reach Clanki. Clanki does not use the address while that is on. Turn off Funnel in Tailscale.",

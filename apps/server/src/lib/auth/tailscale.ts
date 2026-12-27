@@ -16,7 +16,7 @@ import { AppError } from "@clanki/contracts/errors";
 import { parseOrNull } from "@clanki/contracts/parse";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-import { PhoneAddresses } from "./phone-address.ts";
+import { PhoneAddress } from "./phone-address.ts";
 
 /** Longer than the desktop app gives the programs that it starts for one request. */
 const TIMEOUT = "90 seconds";
@@ -122,17 +122,17 @@ export const runTailscale: (
 ) => Effect.Effect<
   TailscaleState | null,
   DesktopAppGone | DesktopAppSilent,
-  Tailscale | PhoneAddresses
+  Tailscale | PhoneAddress
 > = Effect.fnUntraced(function* (action, ask = askDesktopApp) {
   if (!getConfig().isDesktopApp) {
     return null;
   }
   const { turn, state } = yield* Tailscale;
-  const addresses = yield* PhoneAddresses;
+  const phoneAddress = yield* PhoneAddress;
   if (action === "off") {
     // First, so that phones are refused whatever Tailscale does.
     state.turnedOff += 1;
-    addresses.tailscale = null;
+    phoneAddress.current = null;
   }
   const { turnedOff } = state;
   if (action === "off") {
@@ -145,7 +145,7 @@ export const runTailscale: (
       if (turnedOff !== state.turnedOff) {
         return Effect.void;
       }
-      addresses.tailscale = address;
+      phoneAddress.current = address;
       return shouldRetry ? retryLater(ask) : stopTailscaleRetries;
     });
   return yield* Effect.suspend(() => ask(action)).pipe(

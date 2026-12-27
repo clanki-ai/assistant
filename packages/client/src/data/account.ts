@@ -7,7 +7,6 @@ import {
   devicesApi,
   pairingLinkApi,
   pairingLinksApi,
-  phoneAddressApi,
   tailscaleApi,
 } from "@clanki/contracts/api/endpoints";
 import type { Device } from "@clanki/contracts/api/devices";
@@ -40,31 +39,20 @@ export const removeDevice = (id: string) =>
     Effect.ensuring(invalidate(devicesQuery())),
   );
 
-export const phoneAccessQuery = defineQuery(() => ({
-  load: request(phoneAddressApi, "GET"),
-}));
-
 // The server refuses the rest to all but the desktop app.
-
-export const savePhoneAddress = (address: string | null) =>
-  request(phoneAddressApi, "PUT", { body: { address } }).pipe(
-    Effect.tap((access) => show(phoneAccessQuery(), access)),
-  );
 
 /** Starts Tailscale on the computer when the switch is on, so not more often than needed. */
 export const tailscaleQuery = defineQuery(() => ({
-  // The check can have changed the address.
-  load: request(tailscaleApi, "GET").pipe(Effect.tap(() => invalidate(phoneAccessQuery()))),
+  load: request(tailscaleApi, "GET"),
   refreshOnReturn: false,
 }));
 
 export const checkTailscale = invalidate(tailscaleQuery());
 
-export const switchTailscale = Effect.fnUntraced(function* (isOn: boolean) {
-  const state = yield* request(tailscaleApi, "PUT", { body: { isOn } });
-  yield* show(tailscaleQuery(), state);
-  yield* invalidate(phoneAccessQuery());
-});
+export const switchTailscale = (isOn: boolean) =>
+  request(tailscaleApi, "PUT", { body: { isOn } }).pipe(
+    Effect.tap((state) => show(tailscaleQuery(), state)),
+  );
 
 /** The server connects to the relay after its answer, and again after a break. */
 export const connectQuery = defineQuery(() => ({

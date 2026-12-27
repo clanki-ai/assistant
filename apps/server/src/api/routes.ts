@@ -27,7 +27,6 @@ import { linksRoute } from "./routes/links.ts";
 import { notificationsRoute } from "./routes/notifications.ts";
 import { pairingLinksRoute } from "./routes/pairing-links.ts";
 import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
-import { phoneAddressRoute } from "./routes/phone-address.ts";
 import { sessionRoute } from "./routes/session.ts";
 import { sessionsRoute } from "./routes/sessions.ts";
 import { tailscaleRoute } from "./routes/tailscale.ts";
@@ -63,7 +62,6 @@ export const routes: ApiRoute[] = [
   notificationsRoute,
   pairingLinksRoute,
   pairingLinkRoute,
-  phoneAddressRoute,
   sessionRoute,
   sessionsRoute,
   tailscaleRoute,

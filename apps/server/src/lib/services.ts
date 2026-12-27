@@ -12,7 +12,7 @@ import { MailSync } from "@clanki/integrations/mail/mail-sync";
 import { AiRequests } from "#/lib/ai/requests.ts";
 import { SignIns } from "#/lib/ai/sign-in.ts";
 import { FailureLimiter } from "#/lib/auth/limiter.ts";
-import { PhoneAddresses } from "#/lib/auth/phone-address.ts";
+import { PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/auth/tailscale.ts";
 import { Turns } from "#/lib/chats/turns.ts";
@@ -27,7 +27,7 @@ const layer = jobRunnerLayer.pipe(
       AiRequests.layer,
       Connect.layer,
       FailureLimiter.layer,
-      PhoneAddresses.layer,
+      PhoneAddress.layer,
       SessionEnds.layer,
       SignIns.layer,
       Tailscale.layer,

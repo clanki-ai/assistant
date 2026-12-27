@@ -210,7 +210,6 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
     { name: "POST /api/connect/account", status: 403 },
     { name: "POST /api/pairing-links", status: 403 },
     { name: "PUT /api/connect", status: 403 },
-    { name: "PUT /api/phone-address", status: 403 },
     { name: "PUT /api/tailscale", status: 403 },
   ]);
 });
