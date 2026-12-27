@@ -37,6 +37,7 @@
     "./integrations/mcp": "./src/integrations/mcp.ts",
     "./integrations/mcp-catalog": "./src/integrations/mcp-catalog.ts",
     "./integrations/types": "./src/integrations/types.ts",
+    "./licenses": "./src/licenses.ts",
     "./log": "./src/log.ts",
     "./notes/types": "./src/notes/types.ts",
     "./ontology/types": "./src/ontology/types.ts",

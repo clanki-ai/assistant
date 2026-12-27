@@ -577,6 +577,9 @@ importers:
       '@babel/core':
         specifier: ^7.29.7
         version: 7.29.7(supports-color@8.1.1)
+      '@clanki/licenses':
+        specifier: workspace:*
+        version: link:../../packages/licenses
       '@rolldown/plugin-babel':
         specifier: ^0.2.3
         version: 0.2.3(@babel/core@7.29.7(supports-color@8.1.1))(@babel/plugin-transform-runtime@7.29.20(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@babel/runtime@7.29.7)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.0.1)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0))(rolldown@1.1.3)
@@ -805,6 +808,19 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
+
+  packages/licenses:
+    dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
+    devDependencies:
+      '@types/node':
+        specifier: ^26.0.1
+        version: 26.0.1
 
   packages/mcp:
     dependencies:

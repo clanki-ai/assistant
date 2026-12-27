@@ -57,7 +57,7 @@ tooling:
       - any-glob-to-any-file:
           - .github/**
           - scripts/**
-          - packages/oxlint-plugin/**
+          - packages/{licenses,oxlint-plugin}/**
           - "*.config.ts"
           - "{effect.oxlintrc,knip,tsconfig,tsconfig.base}.json"
 

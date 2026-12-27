@@ -1,0 +1,14 @@
+{
+  "name": "@clanki/licenses",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@clanki/contracts": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1"
+  }
+}
