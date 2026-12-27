@@ -71,12 +71,12 @@ function run(args: string[], env: Record<string, string>) {
   const blank = Object.fromEntries(Object.keys(example).map((name) => [name, ""]));
   const child = spawn("pnpm", args, {
     cwd: repository,
-    // The sign-ins of the developer stay out of reach: Grok's is in `CLANKI_HOME`.
     // Out of reach of Ctrl+C, which would end only a part of the tree that `signal` needs.
     detached: true,
     env: {
       ...process.env,
       ...blank,
+      // The sign-ins of the developer stay out of reach: Grok's is in `CLANKI_HOME`.
       CLANKI_HOME: home,
       CLANKI_VITE_CACHE: join(home, "node_modules/.vite"),
       CLAUDE_CONFIG_DIR: join(home, "claude"),
@@ -127,7 +127,7 @@ async function checkPortWhileStopping(child: ChildProcess, pid: number, origin: 
   const closed = once(child, "close");
   process.kill(pid, "SIGTERM");
   const answers: number[] = [];
-  while (isAlive(pid)) {
+  for (;;) {
     const answer = await fetch(`${origin}/connect`).then(
       ({ status }) => status,
       () => null,
@@ -146,14 +146,6 @@ async function checkPortWhileStopping(child: ChildProcess, pid: number, origin: 
   const refused = answers.slice(answers.indexOf(503));
   assert.ok(refused.length > 10, "the server waits for the request");
   assert.deepEqual([...new Set(refused)], [503]);
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
 }
 
 /** A process that has ended, or is about to, stays in the list until its parent has noticed. */
@@ -530,9 +522,6 @@ async function smoke(mode: Mode) {
   } finally {
     await browser.close();
     listener.server.close();
-    if (running.has(server.child)) {
-      signal(server.child, "SIGKILL");
-    }
   }
 }
 
