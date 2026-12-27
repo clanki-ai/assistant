@@ -52,6 +52,7 @@
   },
   "devDependencies": {
     "@clanki/licenses": "workspace:*",
+    "@expo/fingerprint": "~0.22.0",
     "@react-native/metro-config": "0.88.2",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.0.1",
