@@ -14,10 +14,7 @@ export class FailureLimiter extends Context.Service<
   FailureLimiter,
   { readonly windows: Map<string, Window> }
 >()("@clanki/server/auth/FailureLimiter") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.sync(() => ({ windows: new Map<string, Window>() })),
-  );
+  static readonly layer = Layer.sync(this, () => ({ windows: new Map<string, Window>() }));
 }
 
 /**

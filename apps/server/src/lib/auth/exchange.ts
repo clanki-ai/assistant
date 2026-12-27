@@ -1,8 +1,8 @@
 import * as Effect from "effect/Effect";
 
 import type { AppConfig } from "#/config/index.ts";
-import { apiNoContent, apiSuccess, readSmallBody, type ApiResponse } from "#/lib/api/response.ts";
-import { credentialSchema, type SessionOpened } from "@clanki/contracts/api/schemas";
+import { apiNoContent, apiSuccess, readSmallBody } from "#/lib/api/response.ts";
+import { credentialSchema } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
@@ -115,10 +115,7 @@ export const exchangeForSession = Effect.fnUntraced(function* (
   }
 
   if (app) {
-    const response: ApiResponse<SessionOpened> = apiSuccess({
-      token: yield* createSession("app", app),
-    });
-    return response;
+    return apiSuccess({ token: yield* createSession("app", app) });
   }
 
   const previous = yield* findSession(readSessionCookie(request, auth.trustedOrigins), "cookie");

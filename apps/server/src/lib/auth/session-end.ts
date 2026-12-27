@@ -8,10 +8,9 @@ export class SessionEnds extends Context.Service<
   SessionEnds,
   { readonly waiting: Map<string, Set<Deferred.Deferred<void>>> }
 >()("@clanki/server/auth/SessionEnds") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.sync(() => ({ waiting: new Map<string, Set<Deferred.Deferred<void>>>() })),
-  );
+  static readonly layer = Layer.sync(this, () => ({
+    waiting: new Map<string, Set<Deferred.Deferred<void>>>(),
+  }));
 }
 
 /** Gives `use` an effect that lasts until the session ends. It is told of an end from the start. */
