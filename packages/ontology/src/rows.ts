@@ -8,7 +8,6 @@ import type {
   EntityColumn,
   ExternalKey,
   ListRowsOptions,
-  ListRowsQuery,
   OntologyEvent,
   RowValues,
 } from "@clanki/contracts/ontology/types";
@@ -24,11 +23,7 @@ import { requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
 import { getEntityColumns } from "./introspect.ts";
 import { listLinks, outboundForeignKeys, type OutboundForeignKey } from "./links.ts";
-import {
-  parseListRowsQueryParams,
-  validateListRowsOptions,
-  type NormalizedListRowsOptions,
-} from "./row-query.ts";
+import { validateListRowsOptions, type NormalizedListRowsOptions } from "./row-query.ts";
 import {
   InvalidRowInput,
   validateAndNormalizeRowValues,
@@ -233,19 +228,6 @@ export const listRows = Effect.fnUntraced(function* (
   yield* requireEntityByName(entityName);
   const columns = yield* getEntityColumns(entityName);
   return yield* listRowRecords(entityName, yield* validateListRowsOptions(columns, options));
-});
-
-export const listRowsFromQuery = Effect.fnUntraced(function* (
-  entityName: string,
-  searchParams: URLSearchParams,
-  options: ListRowsQuery,
-) {
-  yield* requireEntityByName(entityName);
-  const columns = yield* getEntityColumns(entityName);
-  return yield* listRowRecords(
-    entityName,
-    yield* parseListRowsQueryParams(columns, searchParams, options),
-  );
 });
 
 const findExternalRowId = (externalKey: ExternalKey) =>

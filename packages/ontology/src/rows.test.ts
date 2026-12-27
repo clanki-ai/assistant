@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
-import { parseListRowsQueryParams } from "./row-query.ts";
 import {
   validateAndNormalizeRowValues,
   validatePartialRowValues,
@@ -137,42 +136,5 @@ describe("row schemas", () => {
     for (const entity of ["email", "person"]) {
       expect(() => parse(schema, { entity, ...rest })).toThrow(/integration-managed entities/);
     }
-  });
-});
-
-describe("parseListRowsQueryParams", () => {
-  it("parses filters, sort, order, and limit from query params", () => {
-    const params = new URLSearchParams("email=a%40b.com&age=30&sort=email&order=desc&limit=25");
-
-    expect(
-      Effect.runSync(
-        parseListRowsQueryParams(personColumns, params, {
-          sort: "email",
-          order: "desc",
-          limit: 25,
-        }),
-      ),
-    ).toStrictEqual({
-      sortColumn: "email",
-      order: "DESC",
-      limit: 25,
-      filters: {
-        email: "a@b.com",
-        age: 30,
-      },
-    });
-  });
-
-  it("defaults sort to id and rejects unknown columns", () => {
-    const params = new URLSearchParams("unknown=value");
-
-    expect(() =>
-      Effect.runSync(
-        parseListRowsQueryParams(personColumns, params, {
-          order: "asc",
-          limit: 100,
-        }),
-      ),
-    ).toThrow(AppError);
   });
 });

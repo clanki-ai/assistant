@@ -137,15 +137,13 @@ export const listRowsSchema = Schema.Struct({
 });
 
 export const listRowsQuerySchema = Schema.Struct({
-  sort: Schema.optionalKey(identifierSchema),
   order: withDefault(listRowsOrderSchema, "asc"),
   limit: withDefault(Schema.FiniteFromString.check(Schema.isInt(), isListRowsLimit), "100"),
   /** The columns to return, with commas between them. The ID always comes with them. */
   columns: Schema.optionalKey(Schema.String),
-  /** Only rows with a lower ID. With `order=desc` and the default sort, this gives the page after that row. */
+  /** Only rows with a lower ID. With `order=desc`, this gives the page after that row. */
   beforeId: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
-  /** A filter like that on any other column, but the only one that every entity has. */
-  id: Schema.optionalKey(Schema.String),
+  id: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
 });
 
 export type ColumnType = typeof columnTypeSchema.Type;
@@ -153,8 +151,11 @@ export type EntityColumn = typeof entityColumnSchema.Type;
 export type CreateEntityInput = typeof createEntitySchema.Type;
 export type UpdateEntityInput = typeof updateEntitySchema.Type;
 export type CreateLinkInput = typeof createLinkSchema.Type;
-export type ListRowsOptions = Omit<typeof listRowsSchema.Encoded, "entity">;
-export type ListRowsQuery = typeof listRowsQuerySchema.Type;
+export type ListRowsOptions = Omit<typeof listRowsSchema.Encoded, "entity"> & {
+  /** All of them by default. The ID always comes with them. */
+  columns?: string[];
+  beforeId?: number;
+};
 export type RowValues = typeof rowValuesSchema.Type;
 
 /** The column on the source entity that holds a link. */

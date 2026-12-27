@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import { assert, afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@clanki/db";
@@ -17,11 +16,10 @@ import {
   deleteRowByExternalKey,
   insertRows,
   listRows,
-  listRowsFromQuery,
   updateRow,
   upsertRow,
 } from "./rows.ts";
-import { listRowsQuerySchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let events: OntologyEvent[];
@@ -41,15 +39,6 @@ const failToStore = () =>
 
 const textColumn = (name: string) => ({ name, type: "text" as const, required: false });
 
-const listFilms = (query: Record<string, string>) =>
-  runWithDb(
-    listRowsFromQuery(
-      "film",
-      new URLSearchParams(query),
-      Schema.decodeUnknownSync(listRowsQuerySchema)(query),
-    ),
-  );
-
 describe("rows in the database", () => {
   it("knows a boolean column from an integer, and finds its rows", async () => {
     const seen = { name: "seen", type: "boolean" as const, required: false };
@@ -57,8 +46,10 @@ describe("rows in the database", () => {
     await runWithDb(insertRows("film", [{ seen: true }, { seen: false }]));
 
     expect(await runWithDb(getEntityColumns("film"))).toContainEqual(seen);
-    expect(await listFilms({ seen: "true" })).toStrictEqual([{ id: 1, seen: 1 }]);
-    expect(await listFilms({ seen: "1" })).toStrictEqual([{ id: 1, seen: 1 }]);
+    for (const value of [true, 1]) {
+      const rows = await runWithDb(listRows("film", { filters: { seen: value } }));
+      expect(rows).toStrictEqual([{ id: 1, seen: 1 }]);
+    }
   });
 
   it("inserts several rows without values", async () => {
@@ -96,12 +87,21 @@ describe("rows in the database", () => {
     );
 
     expect(
-      await listFilms({ columns: "title", beforeId: "4", order: "desc", title: "Metropolis" }),
+      await runWithDb(
+        listRows("film", {
+          columns: ["title"],
+          beforeId: 4,
+          order: "desc",
+          filters: { title: "Metropolis" },
+        }),
+      ),
     ).toStrictEqual([
       { id: 2, title: "Metropolis" },
       { id: 1, title: "Metropolis" },
     ]);
-    await expect(listFilms({ columns: "title,secret" })).rejects.toThrow('Unknown column "secret"');
+    await expect(runWithDb(listRows("film", { columns: ["title", "secret"] }))).rejects.toThrow(
+      'Unknown column "secret"',
+    );
   });
 
   it("does not reuse the id of a deleted row", async () => {
