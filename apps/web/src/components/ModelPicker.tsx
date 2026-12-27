@@ -51,7 +51,7 @@ export function ModelPicker({
     chosen?.status.state === "ready" ? modelsQuery(chosen.name) : null,
   );
   if (!providers) {
-    return <ErrorAlert title="Could not load the AI providers" error={error} />;
+    return <ErrorAlert title="Could not load the AI" error={error} />;
   }
 
   const offered = getOfferedProviders(providers, value, { isProviderFixed });
@@ -63,7 +63,7 @@ export function ModelPicker({
         search={{ settings: "providers" }}
         className={buttonVariants({ variant, className })}
       >
-        Sign in to a provider
+        Sign in to an AI
       </Link>
     );
   }
@@ -106,7 +106,7 @@ export function ModelPicker({
         >
           {hasRail ? (
             <Tabs.List
-              aria-label="Providers"
+              aria-label="AI"
               className="flex shrink-0 flex-col gap-1 overflow-y-auto border-r border-border/50 p-1.5"
             >
               {offered.map((provider) => (

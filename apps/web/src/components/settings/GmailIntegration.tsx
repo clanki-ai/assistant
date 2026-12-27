@@ -96,7 +96,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
     <>
       <dl className="m-0 grid gap-2 sm:grid-cols-2">
         <MetaItem label="Mailbox">{address}</MetaItem>
-        <MetaItem label="Last sync">
+        <MetaItem label="Last checked">
           {lastSyncAt ? formatEntityDate(lastSyncAt) : "Importing your newest mail…"}
         </MetaItem>
       </dl>
@@ -108,7 +108,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
           <AlertDescription>{lastSyncError}</AlertDescription>
         </Alert>
       ) : (
-        <ErrorAlert title="Could not sync Gmail" error={lastSyncError ?? sync.error} />
+        <ErrorAlert title="Could not check for new mail" error={lastSyncError ?? sync.error} />
       )}
 
       {failedMessages > 0 ? (
@@ -132,7 +132,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
           onClick={() => sync.run(id)}
         >
           <RefreshCw className={sync.isPending ? "animate-spin" : ""} aria-hidden />
-          {status === "error" ? "Try again" : "Sync now"}
+          {status === "error" ? "Try again" : "Check for new mail"}
         </Button>
         {table ? <EntityButton name={table.name} size="sm" /> : null}
         <Button

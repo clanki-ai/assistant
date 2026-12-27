@@ -7,6 +7,7 @@ import {
   setMcpToolApproval,
 } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
+import { getToolLabels } from "@clanki/client/tool-labels";
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
@@ -47,7 +48,7 @@ function ProblemBadge({ server: { status, tools } }: { server: McpServerRecord }
     return <StatusBadge status={status} />;
   }
   return tools.some(({ changedSinceAllowed }) => changedSinceAllowed) ? (
-    <Badge variant="destructive">Review tools</Badge>
+    <Badge variant="destructive">Review changes</Badge>
   ) : null;
 }
 
@@ -97,7 +98,7 @@ export function McpServerDetails({
 
       {signIn.url === null ? (
         <>
-          <ErrorAlert title="Clanki cannot use this server now" error={lastError} />
+          <ErrorAlert title={`Clanki cannot use ${name} now`} error={lastError} />
           <ErrorAlert title="Could not sign in" error={signIn.error} />
           <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
           <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +110,7 @@ export function McpServerDetails({
                 onClick={signIn.start}
               >
                 <KeyRound aria-hidden />
-                {signIn.isStarting ? "Asking the server…" : "Sign in again"}
+                {signIn.isStarting ? "Starting…" : "Sign in again"}
               </Button>
             ) : null}
             <Button
@@ -124,7 +125,7 @@ export function McpServerDetails({
           </div>
           {!canSignIn && status === "expired" ? (
             <p className="m-0 text-sm text-muted-foreground">
-              To sign in again, open the Clanki app on the computer that it runs on.
+              To sign in again, open the Clanki app on the computer that runs Clanki.
             </p>
           ) : null}
         </>
@@ -158,30 +159,34 @@ const APPROVALS = [
 function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
   const change = useMutation(setMcpToolApproval);
   const [wanted, setWanted] = useState<McpToolApproval | null>(null);
+  const labels = getToolLabels(tools.map(({ name }) => name));
 
   return (
-    <section className="space-y-3" aria-label="Tools">
+    <section className="space-y-3" aria-label="What it can do">
       <div>
-        <h4 className="text-sm font-medium">Tools</h4>
+        <h4 className="text-sm font-medium">What it can do</h4>
         <p className="m-0 text-sm text-muted-foreground">
           {tools.length === 0
-            ? "This server offers no tools."
-            : "Choose which ones the assistant can use without asking you first."}
+            ? "It offers nothing that the assistant can use."
+            : "Choose what the assistant can do without asking you first."}
         </p>
       </div>
       {tools.length === 0 ? null : (
         <ItemGroup role="list">
           {tools.map(({ name, description, approval, changedSinceAllowed }) => {
             const isWanted = wanted?.name === name;
+            const label = labels.get(name) ?? name;
             const current = change.isPending && isWanted ? wanted.approval : approval;
             return (
               <Item key={name} role="listitem">
                 <ItemContent className="min-w-0 basis-60">
-                  <ItemTitle className="break-all">{name}</ItemTitle>
+                  <ItemTitle className="break-words" title={name}>
+                    {label}
+                  </ItemTitle>
                   {description ? <ItemDescription>{description}</ItemDescription> : null}
                   {changedSinceAllowed ? (
                     <p className="m-0 text-sm text-destructive">
-                      This tool changed since you allowed it. Choose again.
+                      This changed since you allowed it. Choose again.
                     </p>
                   ) : null}
                 </ItemContent>
@@ -189,9 +194,9 @@ function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
                   <ToggleGroup
                     value={[current]}
                     disabled={change.isPending}
-                    aria-label={`Approval for ${name}`}
+                    aria-label={`Approval for ${label}`}
                   >
-                    {APPROVALS.map(({ value, label }) => (
+                    {APPROVALS.map(({ value, label: choice }) => (
                       <ToggleGroupItem
                         key={value}
                         value={value}
@@ -202,7 +207,7 @@ function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
                           }
                         }}
                       >
-                        {label}
+                        {choice}
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>

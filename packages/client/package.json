@@ -18,7 +18,8 @@
     "./relay": "./src/relay.ts",
     "./saved": "./src/saved.ts",
     "./server-offer": "./src/server-offer.ts",
-    "./tasks": "./src/tasks.ts"
+    "./tasks": "./src/tasks.ts",
+    "./tool-labels": "./src/tool-labels.ts"
   },
   "dependencies": {
     "@clanki/connect": "workspace:*",

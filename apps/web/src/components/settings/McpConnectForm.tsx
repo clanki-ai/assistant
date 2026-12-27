@@ -31,7 +31,7 @@ export function McpConnectForm({
           }}
         >
           <label htmlFor={inputId} className="font-medium">
-            Address of the server
+            Address of the MCP server
           </label>
           <div className="flex gap-2">
             <Input
@@ -48,7 +48,7 @@ export function McpConnectForm({
               {connect.isStarting ? "Connecting…" : "Connect"}
             </Button>
           </div>
-          <ErrorAlert title="Could not connect the server" error={connect.error} />
+          <ErrorAlert title="Could not connect the MCP server" error={connect.error} />
         </form>
       ) : (
         <McpSignInSteps url={connect.url} onCancel={connect.cancel} />

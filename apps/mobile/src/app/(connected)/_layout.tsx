@@ -28,7 +28,7 @@ export default function ConnectedLayout() {
           }}
         />
         <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
-        <Stack.Screen name="settings/providers" options={{ title: "Providers" }} />
+        <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
         <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />
         <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
         <Stack.Screen name="settings/devices" options={{ title: "Devices with access" }} />

@@ -257,7 +257,7 @@ async function tryApp(
     await api.delete("/api/session", { headers: { origin } });
     await comeBack();
     await page.waitForURL(`${origin}/connect`);
-    await page.getByText("pnpm clanki link").waitFor();
+    await page.getByText("This browser has no access yet").waitFor();
     allows401 = false;
     await page.goto(await makeLink());
     await page.getByRole("link", { name: "Settings" }).waitFor();
@@ -297,7 +297,7 @@ async function tryApp(
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await key.waitFor({ state: "detached" });
     await page.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "Integrations" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Connected services" }).click();
     await gmail.click();
     assert.equal(await key.inputValue(), "", "the app password is still in the form");
   });
@@ -340,7 +340,7 @@ async function tryApp(
   await step("the chat and the settings open, and ask for an AI provider", async () => {
     await page.goto("/");
     await page.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("link", { name: "Providers" }).click();
+    await page.getByRole("link", { name: "AI", exact: true }).click();
     const claude = page.getByRole("group", { name: "Claude" });
     await claude.getByText(/^(Signed out|Not available)$/).waitFor();
     await page.getByRole("group", { name: "Grok" }).getByText("Signed out").waitFor();
