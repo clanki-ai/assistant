@@ -174,7 +174,7 @@ async function step(name: string, action: () => Promise<unknown>) {
 }
 
 async function createLink(mode: Mode): Promise<string> {
-  const command = run(["clanki", "link"], { DATA_DIR: join(home, mode) });
+  const command = run(["clanki", "link"], { CLANKI_HOME: join(home, mode) });
   await once(command.child, "close");
   const link = /http\S+\/connect#\S+/.exec(command.output)?.[0];
   assert.ok(link, command.output);
@@ -465,7 +465,7 @@ async function smoke(mode: Mode) {
   const origin = `http://127.0.0.1:${port}`;
   const server = run([mode], {
     PORT: String(port),
-    DATA_DIR: join(home, mode),
+    CLANKI_HOME: join(home, mode),
     // The browser gets this at build time, so only the development server passes it on.
     ...(mode === "dev" ? { VITE_SENTRY_DSN: listener.dsn } : {}),
   });
