@@ -1,6 +1,7 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 const sessionChecks = new Map([
+  ["runAppApiEffect", "#/lib/api/effect.ts"],
   ["runAuthenticatedApiEffect", "#/lib/api/effect.ts"],
   ["runDesktopApiEffect", "#/lib/api/effect.ts"],
 ]);

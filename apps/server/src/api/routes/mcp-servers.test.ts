@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { mcpCheckApi, mcpServersApi, mcpSignInApi } from "@clanki/contracts/api/endpoints";
+import { MCP_RETURN_URL } from "@clanki/contracts/connect/account";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { mcpTools, storedCredentials } from "@clanki/db/schema";
@@ -166,4 +167,42 @@ it("takes a typed address that is in the catalog for that entry", async () => {
     name: "My Notes",
     catalogId: "notes",
   });
+});
+
+it("refuses an answer that is not from the server that the user signed in to", async () => {
+  const other = new URL(await signIn());
+  other.searchParams.set("iss", "https://other.example");
+  expect(await ask("GET", other.href)).toMatchObject({ status: 502 });
+
+  // The server says that it always names itself.
+  const nameless = new URL(await signIn());
+  nameless.searchParams.delete("iss");
+  expect(await ask("GET", nameless.href)).toMatchObject({ status: 502 });
+  expect(await list()).toStrictEqual([]);
+});
+
+it("lets only the phone that began a sign-in complete it", async () => {
+  catalog.push({ id: "notes", name: "My Notes", description: "", url: notes.url });
+  session = { ...testSession, kind: "app", id: "phone" };
+  const back = new URL(await signIn(choose({ catalogId: "notes" })));
+  expect(back.origin + back.pathname).toBe(MCP_RETURN_URL);
+
+  const answer = Object.fromEntries(back.searchParams);
+  const complete = () => ask("POST", mcpSignInApi.path, answer);
+  expect(await ask("GET", `${mcpSignInApi.path}/callback${back.search}`)).toMatchObject({
+    status: 409,
+  });
+  session = { ...testSession, kind: "app", id: "other-phone" };
+  expect(await complete()).toMatchObject({ status: 409 });
+
+  session = { ...testSession, kind: "app", id: "phone" };
+  const { status, text } = await complete();
+  expect(status).toBe(200);
+  expect(await list()).toStrictEqual([parseData(mcpSignInApi.endpoints.POST.data, text)]);
+  expect(await complete()).toMatchObject({ status: 409 });
+});
+
+it("does not call an address that a phone chose", async () => {
+  session = { ...testSession, kind: "app" };
+  expect(await add(notes.url)).toMatchObject({ status: 403 });
 });

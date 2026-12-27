@@ -100,6 +100,7 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
     const back = new URL(query.get("redirect_uri") ?? "");
     back.searchParams.set("code", code);
     back.searchParams.set("state", query.get("state") ?? "");
+    back.searchParams.set("iss", origin);
     response.writeHead(302, { location: back.href }).end();
   };
 
@@ -151,6 +152,7 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
           registration_endpoint: `${origin}/register`,
           response_types_supported: ["code"],
           code_challenge_methods_supported: ["S256"],
+          authorization_response_iss_parameter_supported: true,
           token_endpoint_auth_methods_supported: ["none"],
         });
         return;

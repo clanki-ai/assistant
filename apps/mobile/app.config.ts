@@ -32,6 +32,8 @@ const app: ExpoConfig = {
   ios: {
     bundleIdentifier: isRelease ? "ai.clanki.app" : "ai.clanki.app.dev",
     config: { usesNonExemptEncryption: false },
+    // For `MCP_RETURN_URL`. The account service names these apps in return.
+    associatedDomains: ["webcredentials:account.clanki.ai"],
     infoPlist: {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: false,

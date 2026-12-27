@@ -23,6 +23,13 @@ export type OtherSignIn = {
   signIn: (env: Env) => Promise<Headers>;
 };
 
+/** Where Apple looks for the apps that belong to a domain. */
+const APP_LINKS_PATH = "/.well-known/apple-app-site-association";
+/** Lets iOS give the addresses of this domain to our apps, by the ID of our team at Apple. */
+const APP_LINKS = {
+  webcredentials: { apps: ["R85JMPW7PW.ai.clanki.app", "R85JMPW7PW.ai.clanki.app.dev"] },
+};
+
 const refuse = (status: number) => new Response(null, { status });
 
 /** After a form, so that loading the page again does not send it again. */
@@ -139,6 +146,9 @@ export function createApp(otherSignIn?: OtherSignIn) {
     // The other paths of Better Auth are not reachable.
     if (CALLBACK_PATHS.includes(url.pathname)) {
       return createAuth(env).handler(request);
+    }
+    if (request.method === "GET" && url.pathname === APP_LINKS_PATH) {
+      return Response.json(APP_LINKS);
     }
     if (request.method === "GET") {
       return url.pathname === "/styles.css"

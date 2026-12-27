@@ -31,6 +31,7 @@ vi.mock(import("#/lib/api/effect.ts"), async (importOriginal) => {
     ...original,
     runAuthenticatedApiEffect: (request) => original.runAuthenticatedApiEffect(request, beginWork),
     runDesktopApiEffect: (request) => original.runDesktopApiEffect(request, beginWork),
+    runAppApiEffect: (request) => original.runAppApiEffect(request, beginWork),
   };
 });
 // No database is open, so a handler that does anything before its checks fails in another way.
@@ -213,8 +214,13 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
     { name: "GET /api/tailscale", status: 403 },
     { name: "POST /api/connect/account", status: 403 },
     { name: "POST /api/desktop-update", status: 403 },
-    { name: "POST /api/mcp-servers", status: 403 },
-    { name: "POST /api/mcp-servers/$id/sign-in", status: 403 },
+    ...(kind === "browser"
+      ? [
+          { name: "POST /api/mcp-servers", status: 403 },
+          { name: "POST /api/mcp-servers/$id/sign-in", status: 403 },
+          { name: "POST /api/mcp-sign-in", status: 403 },
+        ]
+      : []),
     { name: "POST /api/pairing-links", status: 403 },
     { name: "PUT /api/connect", status: 403 },
     { name: "PUT /api/tailscale", status: 403 },

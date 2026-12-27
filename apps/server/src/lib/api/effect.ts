@@ -1,6 +1,10 @@
 import * as Effect from "effect/Effect";
 
-import { requireDesktopSession, requireSession } from "#/lib/api/authenticated.ts";
+import {
+  requireAppSession,
+  requireDesktopSession,
+  requireSession,
+} from "#/lib/api/authenticated.ts";
 import { handleApiError, type ApiErrorResponse } from "#/lib/api/response.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect, type Services } from "#/lib/services.ts";
@@ -54,5 +58,15 @@ export async function runDesktopApiEffect<Answer extends Response, E extends Tag
 ): Promise<Answer | ApiErrorResponse> {
   return runApiEffect(
     Effect.flatMap(requireDesktopSession(request), (session) => handler(session.userId, session)),
+  );
+}
+
+/** For the desktop app and the phone app. */
+export async function runAppApiEffect<Answer extends Response, E extends TaggedAppError>(
+  request: Request,
+  handler: Handler<Answer, E>,
+): Promise<Answer | ApiErrorResponse> {
+  return runApiEffect(
+    Effect.flatMap(requireAppSession(request), (session) => handler(session.userId, session)),
   );
 }

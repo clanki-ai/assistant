@@ -365,3 +365,14 @@ it("sends Apple a secret that it signed itself, and takes the form that Apple an
   );
   expect(payload).toMatchObject({ iss: "TEAM", sub: "ai.clanki.account" });
 });
+
+it("lets iOS give the sign-in of an MCP server to our apps, and never answers it itself", async () => {
+  const links = await send("/.well-known/apple-app-site-association");
+  expect(links.status).toBe(200);
+  expect(links.headers.get("content-type")).toBe("application/json");
+  expect(await links.json()).toStrictEqual({
+    webcredentials: { apps: ["R85JMPW7PW.ai.clanki.app", "R85JMPW7PW.ai.clanki.app.dev"] },
+  });
+
+  expect((await send("/mcp-sign-in?state=a&code=one-time")).status).toBe(404);
+});

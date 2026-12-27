@@ -6,6 +6,12 @@ import { bytes32Schema, proofSchema } from "./proof.ts";
 /** What a server can ask for. It takes the nonce of a new challenge each time. */
 export type AccountAction = "request" | "email" | "disconnect";
 
+/**
+ * Where the sign-in of an MCP server returns to when it began on a phone. No page is there: iOS gives
+ * the address to our app instead of opening it, because the app and the account service name each other. A page that passed the answer on could be used to take the access of a stranger.
+ */
+export const MCP_RETURN_URL = "https://account.clanki.ai/mcp-sign-in";
+
 export const CHALLENGE_PATH = "/api/server/challenge";
 export const accountPath = (action: AccountAction) => `/api/server/${action}`;
 

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Text, View } from "react-native";
 
 import { sendMessage } from "@clanki/client/data/chats";
@@ -8,6 +8,7 @@ import { getContinueMessage, getServerOffer, type ServerOffer } from "@clanki/cl
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { canSignInHere, connectMcpServer, signInAgain } from "#/lib/mcp-sign-in.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -21,7 +22,6 @@ type ServerOfferCardProps = {
   isLatest: boolean;
 };
 
-/** The sign-in returns to the computer that Clanki runs on, so the phone only follows it. */
 export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardProps) {
   const colors = useColors();
   const { data: servers, error } = useScreenQuery(mcpServersQuery());
@@ -33,7 +33,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
   const refresh = useMutation(refreshMcpServers);
   const refreshNow = useEffectEvent(() => refresh.run());
   const isWaiting = useIsOnScreen() && isLatest && connected === null;
-  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- nothing tells the phone that the user connected it on the computer
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- nothing tells the phone when the user connects it on the computer instead
   useEffect(() => {
     const interval = isWaiting ? setInterval(refreshNow, REFRESH_MS) : undefined;
     return () => clearInterval(interval);
@@ -67,6 +67,18 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
         title={servers ? "Could not refresh the servers" : "Could not load the servers"}
         error={error}
       />
+      {offer?.type === "available" ? (
+        <SignIn name={offer.entry.name} label="Connect" write={connectMcpServer(offer.entry.id)} />
+      ) : offer?.type === "added" && !connected ? (
+        <>
+          <ErrorAlert title="Clanki cannot use this server now" error={offer.server.lastError} />
+          <SignIn
+            name={offer.server.name}
+            label="Sign in again"
+            write={signInAgain(offer.server.id)}
+          />
+        </>
+      ) : null}
       {connected && isLatest ? (
         <Button
           label="Continue"
@@ -78,6 +90,45 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
       ) : null}
       <ErrorAlert title="Could not send the message" error={send.error} />
     </View>
+  );
+}
+
+type SignInProps = {
+  name: string;
+  label: string;
+  write: ReturnType<typeof connectMcpServer>;
+};
+
+/** The list of servers tells the card when it is done. */
+function SignIn({ name, label, write }: SignInProps) {
+  const signIn = useMutation(write);
+  const [hasStopped, setHasStopped] = useState(false);
+  if (!canSignInHere) {
+    return (
+      <BodyText isMuted>
+        {`To connect ${name} on this phone, update it to iOS 17.4 or later. Or ${ON_COMPUTER}`}
+      </BodyText>
+    );
+  }
+  return (
+    <>
+      <ErrorAlert title={`Could not connect ${name}`} error={signIn.error} />
+      {hasStopped ? (
+        <BodyText isMuted>
+          {`${name} is not connected, because the sign-in did not finish. Try again, or ${ON_COMPUTER}`}
+        </BodyText>
+      ) : null}
+      <Button
+        label={signIn.isPending ? "Connecting…" : label}
+        isPrimary
+        isSmall
+        isDisabled={signIn.isPending}
+        onPress={() => {
+          setHasStopped(false);
+          signIn.run(undefined, { onSuccess: (isConnected) => setHasStopped(!isConnected) });
+        }}
+      />
+    </>
   );
 }
 
@@ -97,9 +148,9 @@ const ON_COMPUTER = "open the Clanki app on the computer that it runs on.";
 function getText(offer: ServerOffer): string {
   switch (offer.type) {
     case "added":
-      return offer.server.status === "connected" ? "Connected" : `To sign in again, ${ON_COMPUTER}`;
+      return offer.server.status === "connected" ? "Connected" : offer.server.host;
     case "available":
-      return `${offer.entry.description}. To connect it, ${ON_COMPUTER}`;
+      return offer.entry.description;
     case "custom":
       return `To connect a server of your own, ${ON_COMPUTER}`;
     default:

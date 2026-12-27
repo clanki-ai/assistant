@@ -20,6 +20,14 @@ class DesktopAppOnly extends AppError {
   }
 }
 
+class DesktopOrPhoneAppOnly extends AppError {
+  readonly _tag = "DesktopOrPhoneAppOnly";
+
+  constructor() {
+    super("Only the desktop app and the phone app can do this", "forbidden", 403);
+  }
+}
+
 // Both outcomes have their type, because a failure without `yield*` would be returned like a session.
 export const requireSession = Effect.fnUntraced(function* (request: Request) {
   const found: Session | null = yield* getSessionFromRequest(request);
@@ -32,4 +40,11 @@ export const requireDesktopSession = Effect.fnUntraced(function* (request: Reque
   const desktop: Session =
     session.kind === "desktop" ? session : yield* Effect.fail(new DesktopAppOnly());
   return desktop;
+});
+
+export const requireAppSession = Effect.fnUntraced(function* (request: Request) {
+  const session = yield* requireSession(request);
+  const app: Session =
+    session.kind === "browser" ? yield* Effect.fail(new DesktopOrPhoneAppOnly()) : session;
+  return app;
 });
