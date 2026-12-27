@@ -16,13 +16,11 @@ import { connectMailboxSchema } from "../integrations/mail/types.ts";
 import { integrationRecordSchema, integrationSyncRunRecordSchema } from "../integrations/types.ts";
 import {
   createEntitySchema,
-  createLinkSchema,
   entityRecordSchema,
   insertRowsBodySchema,
   linkRecordSchema,
   listRowsQuerySchema,
   rowRecordSchema,
-  updateEntitySchema,
   updateRowBodySchema,
 } from "../ontology/types.ts";
 import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
@@ -72,7 +70,6 @@ export const automationsApi = defineApi("/api/automations", {
   POST: endpoint({ body: createAutomationSchema, data: automationRecordSchema }),
 });
 export const automationApi = defineApi("/api/automations/$id", {
-  GET: endpoint({ data: automationRecordSchema }),
   PATCH: endpoint({ body: updateAutomationSchema, data: automationRecordSchema }),
   DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
@@ -138,10 +135,8 @@ export const sessionsApi = defineApi("/api/sessions", {
 export const entitiesApi = defineApi("/api/entities", {
   GET: endpoint({ data: Schema.Array(entityRecordSchema) }),
   POST: endpoint({ body: createEntitySchema, data: entityRecordSchema }),
-  PATCH: endpoint({ body: updateEntitySchema, data: entityRecordSchema }),
 });
 export const rowsApi = defineApi("/api/entities/$entity/rows", {
-  /** Also takes the name of any column, as a filter. Its names are not known here. */
   GET: endpoint({ query: listRowsQuerySchema, data: Schema.Array(rowRecordSchema) }),
   POST: endpoint({ body: insertRowsBodySchema, data: Schema.Array(rowRecordSchema) }),
 });
@@ -151,7 +146,6 @@ export const rowApi = defineApi("/api/entities/$entity/rows/$rowId", {
 });
 export const linksApi = defineApi("/api/links", {
   GET: endpoint({ data: Schema.Array(linkRecordSchema) }),
-  POST: endpoint({ body: createLinkSchema, data: linkRecordSchema }),
 });
 
 export const integrationsApi = defineApi("/api/integrations", {

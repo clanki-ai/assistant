@@ -166,7 +166,7 @@ it("names the methods of a route when it does not have the one asked for", async
   session = testSession;
   const response = await send("PUT", "/api/entities");
   expect(response.status).toBe(405);
-  expect(response.headers.get("allow")).toBe("GET, HEAD, POST, PATCH");
+  expect(response.headers.get("allow")).toBe("GET, HEAD, POST");
   expect(await response.json()).toMatchObject({ error: { code: "method_not_allowed" } });
 });
 
