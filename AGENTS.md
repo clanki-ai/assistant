@@ -99,6 +99,10 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   Use Effect Schema. Only the desktop app and `packages/providers` still have schemas in Zod.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to
   load must never look empty, so never write `data ?? []`.
+- Text in the app is short and free of jargon, for people who are not technical.
+- Write no code for hypothetical problems: no guards, states or options for cases that cannot happen or
+  that nobody needs yet.
+- Leave the README alone unless asked. It describes the product for its users, not internal details.
 - The module that owns a write announces its topics once it is saved, never an API route, because the
   AI, jobs and other devices write without one.
 - Server code uses Effect 4. Follow `lib/chats/turns.ts` in `apps/server`, and trust
@@ -154,6 +158,10 @@ parsing edge cases and logic that users would notice breaking. One test per beha
   `--force-with-lease`.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) in the imperative, with a subject
   under 72 characters: `feat(entities): add bulk delete`.
+- Versions follow semver: no major version without a breaking change.
 - Open or update a pull request only when `pnpm pr:check` passes on its latest commit.
+- Merge pull requests by rebase; GitHub refuses squash here. One in a stack needs `stack: true` in
+  `pull_request_merge`, or `PUT /repos/{owner}/{repo}/pulls/{number}/merge-async` with
+  `merge_method=rebase`. Both also merge every open pull request below it.
 - Name the area of an issue with labels, not with a prefix in its title. Pull requests get the same
   labels from `.github/labeler.yml`: update it when you add or move a package.
