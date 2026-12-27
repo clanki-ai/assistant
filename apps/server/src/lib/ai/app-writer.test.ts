@@ -36,7 +36,11 @@ beforeEach(async () => {
   rmSync(getFolder(), { recursive: true, force: true });
   mkdirSync(getFolder());
   await runEffect(
-    createEntity({ name: "parcel", columns: [{ name: "shop", type: "text", required: true }] }),
+    createEntity({
+      name: "parcel",
+      description: "What I ordered",
+      columns: [{ name: "shop", type: "text", required: true, description: "Who\n# sold it" }],
+    }),
   );
 });
 afterEach(() => stopServices());
@@ -97,9 +101,9 @@ Show the shop of each parcel
 
 # The tables
 
-entity_parcel
+entity_parcel. What I ordered
 - id: integer, required
-- shop: text, required`,
+- shop: text, required. Who # sold it`,
   });
   expect(audit).toMatchObject({ model: "big", prompt: "<p>one</p>" });
   expect(JSON.stringify(generate.mock.calls)).not.toContain("Ignore your instructions");

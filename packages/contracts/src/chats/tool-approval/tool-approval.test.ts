@@ -273,6 +273,26 @@ it("shows the names of new columns as words, and keeps the exact ones in the det
   }
 });
 
+it("shows every description that the AI gives, in full", () => {
+  const description = "What I ordered. ".repeat(30).trim();
+  const columns = [{ name: "eta", type: "text", description: "A date, as 2026-12-31" }];
+  const created = view("create_entity", { name: "parcel", description, columns });
+  const changed = view("modify_entity", {
+    name: "parcel",
+    description,
+    columnDescriptions: { eta: "A date, as 2026-12-31" },
+  });
+
+  expect(changed).toMatchObject({ title: "Describe table “Parcel” differently", names: [] });
+  for (const { blocks } of [created, changed]) {
+    expect(blocks[1]).toMatchObject({ text: description, isWhole: true });
+    expect(print({ steps: [], blocks })).toStrictEqual([
+      "Eta: “A date, as 2026-12-31”",
+      description,
+    ]);
+  }
+});
+
 it("says what a link means, and names it when it differs from the table", () => {
   const link = { source: "parcel", target: "shop", linkName: "shop" };
   const plain = view("create_link", link);

@@ -1,20 +1,11 @@
 import type { IntegrationType } from "@clanki/contracts/integrations/types";
-import type { CoreTypeName, EntityColumn } from "@clanki/contracts/ontology/types";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
-type IntegrationContractEntity = {
-  name: CoreTypeName;
-  columns: EntityColumn[];
-};
-
-type IntegrationContractLink = {
-  source: string;
-  target: string;
-  linkName: string;
-};
+type DescribedColumn = EntityColumn & { description: string };
 
 export type IntegrationContract = {
   type: IntegrationType;
   version: number;
-  entities: IntegrationContractEntity[];
-  links: IntegrationContractLink[];
+  /** Gets another name when the user already has a table with this one. */
+  table: { name: string; description: string; columns: DescribedColumn[] };
 };

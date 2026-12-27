@@ -1,51 +1,28 @@
 import * as Effect from "effect/Effect";
 
-import { addColumns, createEntity, getEntityByName } from "@clanki/ontology/entities";
-import { getEntityColumns } from "@clanki/ontology/introspect";
-import { createLink, listLinks } from "@clanki/ontology/links";
+import { createEntity, findManagedEntity, getEntityByName } from "@clanki/ontology/entities";
 
 import type { IntegrationContract } from "./contracts/types.ts";
 
-const ensureContractEntity = Effect.fnUntraced(function* (
-  contract: IntegrationContract,
-  entity: IntegrationContract["entities"][number],
-) {
-  if (!(yield* getEntityByName(entity.name))) {
-    yield* createEntity(
-      { name: entity.name, columns: entity.columns },
-      { managedBy: contract.type, contractVersion: contract.version },
-    );
-    return;
+const findFreeName = Effect.fnUntraced(function* (wanted: string) {
+  let name = wanted;
+  for (let count = 2; yield* getEntityByName(name); count += 1) {
+    name = `${wanted}_${count}`;
   }
-
-  const existing = new Set((yield* getEntityColumns(entity.name)).map(({ name }) => name));
-  yield* addColumns(
-    entity.name,
-    entity.columns.filter(({ name }) => !existing.has(name)),
-  );
+  return name;
 });
 
-const ensureContractLink = Effect.fnUntraced(function* (
-  link: IntegrationContract["links"][number],
-) {
-  const links = yield* listLinks;
-  const exists = links.some(
-    (entry) =>
-      entry.source === link.source &&
-      entry.target === link.target &&
-      entry.linkName === link.linkName,
-  );
-  if (!exists) {
-    yield* createLink({ ...link, required: false });
+/** Gives the name of the table that the integration fills. */
+export const ensureIntegrationTable = Effect.fnUntraced(function* ({
+  type,
+  version,
+  table,
+}: IntegrationContract) {
+  const existing = yield* findManagedEntity(type);
+  if (existing) {
+    return existing.name;
   }
-});
-
-export const ensureIntegrationSchema = Effect.fnUntraced(function* (contract: IntegrationContract) {
-  for (const entity of contract.entities) {
-    yield* ensureContractEntity(contract, entity);
-  }
-
-  for (const link of contract.links) {
-    yield* ensureContractLink(link);
-  }
+  const name = yield* findFreeName(table.name);
+  yield* createEntity({ ...table, name }, { managedBy: type, contractVersion: version });
+  return name;
 });

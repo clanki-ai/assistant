@@ -8,9 +8,8 @@ import * as Schema from "effect/Schema";
 
 import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
-import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
+import { saveNote } from "#/lib/notes.ts";
 import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
-import { listAutomationRuns } from "@clanki/engine/automations/runs";
 import { deleteSession } from "#/lib/auth/sessions.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
@@ -21,9 +20,7 @@ import {
   chatStreamEventSchema,
   chatSummarySchema,
 } from "@clanki/contracts/chats/types";
-import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
-import { listRows } from "@clanki/ontology/rows";
 import { callApi } from "#/test/api.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
@@ -92,11 +89,7 @@ const createBooks = {
   name: "create_entity",
   args: { name: "books", columns: [{ name: "title", type: "text" }] },
 };
-const insertMilk = {
-  id: "call-2",
-  name: "insert_rows",
-  args: { entity: "groceries", rows: [{ item: "milk" }] },
-};
+const forgetMilk = { id: "call-2", name: "remove_note", args: { topic: "milk" } };
 
 const notifyOnGroceries: CreateAutomationInput = {
   name: "On groceries",
@@ -164,7 +157,6 @@ const readSetup = async () => [
   await runEffect(listEntities()),
   await runEffect(listAutomations("user-1")),
 ];
-const countGroceries = async () => (await runEffect(listRows("groceries", {}))).length;
 
 const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const notifications = async () =>
@@ -544,15 +536,19 @@ describe("chats", () => {
   });
 
   it("runs a call that needs no approval once, also when the vendor repeats it later", async () => {
+    const milk = { topic: "milk", text: "Oat" };
+    await runEffect(saveNote("user-1", milk));
     runTurn.mockImplementation(async ({ gate }) => {
-      await gate.run(insertMilk);
+      await gate.run(forgetMilk);
     });
     const { id } = await startChat();
     await waitForAnswer(id);
+    expect(await readNotes()).toStrictEqual([]);
+
+    await runEffect(saveNote("user-1", milk));
     await send(id);
     await waitForAnswer(id);
-
-    expect(await countGroceries()).toBe(1);
+    expect(await readNotes()).toStrictEqual([milk]);
   });
 
   it("goes on without a browser, and shows a new one everything so far", async () => {
@@ -716,20 +712,6 @@ describe("chats", () => {
     expect(Buffer.from(await response.arrayBuffer()).toString("base64")).toBe(PIXEL);
     expect(runTurn.mock.lastCall?.[0].message.images).toStrictEqual([
       { mimeType: "image/png", data: PIXEL },
-    ]);
-  });
-
-  it("starts automations for rows the assistant writes", async () => {
-    subscribeAutomationsToRowEvents(vi.fn<ReportError>());
-    const automation = await runEffect(createAutomation("user-1", notifyOnGroceries));
-    runTurn.mockImplementationOnce(async ({ gate }) => {
-      await gate.run(insertMilk);
-    });
-
-    await waitForAnswer((await startChat()).id);
-
-    expect(await runEffect(listAutomationRuns(automation.id))).toMatchObject([
-      { triggerSnapshot: { source: { type: "chat", userId: "user-1" }, row: { item: "milk" } } },
     ]);
   });
 

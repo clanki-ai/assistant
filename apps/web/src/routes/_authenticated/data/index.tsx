@@ -62,7 +62,7 @@ function EntitiesIndexPage() {
               <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
                 <Database className="size-8 text-muted-foreground" aria-hidden />
                 <p className="m-0 text-sm text-muted-foreground">
-                  No data yet. Ask Clanki in chat to keep track of something.
+                  No data yet. Connect an integration, or ask Clanki to track something for you.
                 </p>
                 <Link to="/" className={buttonVariants()}>
                   Open chat
@@ -91,6 +91,10 @@ function EntitiesIndexPage() {
                         </h2>
                         <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                       </div>
+
+                      {entity.description ? (
+                        <p className="m-0 mt-1 text-sm wrap-anywhere">{entity.description}</p>
+                      ) : null}
 
                       {userColumns.length > 0 ? (
                         <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0">

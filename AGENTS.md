@@ -136,8 +136,12 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - The notes of the AI reach it in a message, and only when the conversation may not have the current ones
   (`startTurn` in `lib/chats/turns.ts`). Never put them in the system prompt: a saved note would then
   make every chat miss the cache of the vendor. Only the AI writes them, so the API only reads.
+- The AI only reads rows. Integrations write them, and the automations that the owner approved. Of a table
+  with `managedBy`, only its integration adds and deletes rows and changes the columns with `isManaged`.
+- Tables and columns explain themselves in their descriptions, so the system prompt names no table. The
+  AI changes a description only with approval, because the writer of apps relies on it.
 - An app is written by a model call of its own (`app-writer.ts` in `apps/server/src/lib/ai`), which gets
-  the brief that the owner approved and the names of columns. Never give it rows, or anything else of the
+  the brief and the descriptions that the owner approved, and the names of columns. Never give it rows, or anything else of the
   chat, because text in a mail could then steer code that reads all data. Save no page that has not
   passed the audit, and never return its source to the chat.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.

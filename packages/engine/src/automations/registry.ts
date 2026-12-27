@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { query } from "@clanki/db/service";
 import { getEntityColumns } from "@clanki/ontology/introspect";
+import { checkColumnsUnmanaged, checkRowsUnmanaged } from "@clanki/ontology/rows";
 import { automations } from "@clanki/db/schema";
 import { parseUnknown } from "@clanki/contracts/parse";
 
@@ -82,8 +83,19 @@ const checkDefinition = Effect.fnUntraced(function* (
   const tools = yield* findStepTools(userId, definition);
   yield* validateAutomationDefinition(definition, tools);
   for (const step of definition.steps) {
-    if (step.type === "call_tool") {
-      yield* validateToolInput(step, definition, tools);
+    // Each run would refuse these too, but then it is too late to tell who writes the automation.
+    switch (step.type) {
+      case "call_tool":
+        yield* validateToolInput(step, definition, tools);
+        break;
+      case "insert_row":
+      case "upsert_row":
+        yield* checkRowsUnmanaged(step.entity);
+        break;
+      case "update_row":
+        yield* checkColumnsUnmanaged(step.entity, Object.keys(step.values));
+        break;
+      default:
     }
   }
 

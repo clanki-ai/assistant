@@ -9,12 +9,9 @@ import {
   validateRowValue,
 } from "./row-validation.ts";
 import {
-  deleteRowSchema,
   insertRowsBodySchema,
-  insertRowsSchema,
   MAX_INSERT_ROWS,
   updateRowBodySchema,
-  updateRowSchema,
   type EntityColumn,
 } from "@clanki/contracts/ontology/types";
 
@@ -112,8 +109,7 @@ describe("row schemas", () => {
   it("rejects empty bulk inserts and payloads over the row limit", () => {
     expect(() => parse(insertRowsBodySchema, { rows: [] })).toThrow(/length of at least 1/);
     expect(() =>
-      parse(insertRowsSchema, {
-        entity: "people",
+      parse(insertRowsBodySchema, {
         rows: Array.from({ length: MAX_INSERT_ROWS + 1 }, () => ({ email: "a@b.com" })),
       }),
     ).toThrow(/length of at most 100/);
@@ -121,22 +117,5 @@ describe("row schemas", () => {
 
   it("rejects empty updates", () => {
     expect(() => parse(updateRowBodySchema, { values: {} })).toThrow(/At least one value/);
-  });
-
-  it.each([
-    ["update", updateRowSchema, { values: { email: "new@example.com" } }],
-    ["delete", deleteRowSchema, {}],
-  ])("rejects invalid row ids for %s", (_, schema, rest) => {
-    expect(() => parse(schema, { entity: "people", rowId: 0, ...rest })).toThrow(/greater than 0/);
-  });
-
-  it.each([
-    ["insert", insertRowsSchema, { rows: [{ subject: "Hi" }] }],
-    ["update", updateRowSchema, { rowId: 1, values: { subject: "Updated" } }],
-    ["delete", deleteRowSchema, { rowId: 1 }],
-  ])("rejects integration-managed entity names for %s", (_, schema, rest) => {
-    for (const entity of ["email", "person"]) {
-      expect(() => parse(schema, { entity, ...rest })).toThrow(/integration-managed tables/);
-    }
   });
 });

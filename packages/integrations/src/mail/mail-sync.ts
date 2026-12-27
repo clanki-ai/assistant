@@ -15,7 +15,7 @@ import { imapMailboxes, integrations } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
 import { gmailContract } from "../contracts/gmail.ts";
-import { ensureIntegrationSchema } from "../schema.ts";
+import { ensureIntegrationTable } from "../schema.ts";
 import { connectMail, SIGN_IN_TIMEOUT } from "./connection.ts";
 import { isMailError, NotConnected, toMailError } from "./errors.ts";
 import { createLiveMailbox, createLoginLimitError, type LiveMailbox } from "./live-mailbox.ts";
@@ -204,7 +204,7 @@ const connect = Effect.fnUntraced(function* (
   yield* Effect.raceFirst(Deferred.await(cancelled), testKey(address, key));
 
   const save = Effect.gen(function* () {
-    yield* ensureIntegrationSchema(gmailContract);
+    yield* ensureIntegrationTable(gmailContract);
     const { id } = existing ?? (yield* createIntegration(userId));
     // First, because it fails when the key file is damaged. The previous password then stays in use.
     const credential = yield* createCredential(key);

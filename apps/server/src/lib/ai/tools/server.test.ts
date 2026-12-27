@@ -41,17 +41,19 @@ const definition = {
   ],
 };
 const automation = { name: "Sort", description: "Sorts books", enabled: false, definition };
-const columns = [{ name: "title", type: "text", required: true }];
+const columns = [{ name: "title", type: "text", required: true, description: "On the cover" }];
 const inputs = {
   list_entities: {},
-  create_entity: { name: "book", columns },
-  modify_entity: { name: "book", addColumns: columns },
+  create_entity: { name: "book", description: "Books I own", columns },
+  modify_entity: {
+    name: "book",
+    description: "Books I own",
+    addColumns: columns,
+    columnDescriptions: { pages: "How many" },
+  },
   list_links: {},
   create_link: { source: "book", target: "shelf", linkName: "place", required: true },
-  insert_rows: { entity: "book", rows: [{ title: "A", pages: 3 }] },
   list_rows: { entity: "book", sort: "title", order: "desc", limit: 5, filters: { title: "A" } },
-  update_row: { entity: "book", rowId: 1, values: { title: "A", pages: 3 } },
-  delete_row: { entity: "book", rowId: 1 },
   list_automations: {},
   get_automation: { id: 1 },
   get_connected_tool: { name: "notes__add" },

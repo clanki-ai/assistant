@@ -56,7 +56,7 @@ describe("parseBody", () => {
   const mail = { name: "Mail", definition: { version: 1, trigger, steps: [{ type: "mail" }] } };
 
   it.each([
-    ["a field that is missing", { name: "book" }, "addColumns: Missing key"],
+    ["a field that is missing", { addColumns: [] }, "name: Missing key"],
     [
       "a field that it does not know",
       { name: "book", addColumns: [{ name: "a", type: "text" }], drop: 1 },
@@ -67,7 +67,7 @@ describe("parseBody", () => {
       { name: "book", addColumns: [{ name: "a", type: 1 }] },
       'addColumns.0.type: Expected "text" | "integer" | "real" | "boolean"',
     ],
-    ["what the user chose", { name: "book", addColumns: [] }, "At least one column is required"],
+    ["what the user chose", { name: "book", addColumns: [] }, "At least one change is required"],
   ])("says what is wrong with %s", async (_, body, message) => {
     await expect(runEffect(parseBody(toRequest(body), updateEntitySchema))).rejects.toMatchObject({
       message,

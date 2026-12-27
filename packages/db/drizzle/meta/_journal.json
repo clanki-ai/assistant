@@ -225,6 +225,13 @@
       "when": 1798401336341,
       "tag": "0031_external_ids_row",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798401581168,
+      "tag": "0032_entity_descriptions",
+      "breakpoints": true
     }
   ]
 }

@@ -111,23 +111,6 @@ describe("validateAutomationDefinition", () => {
     ],
   };
 
-  it("rejects reserved entity targets", () => {
-    expect(() =>
-      validate({
-        version: 1,
-        trigger: { type: "row.created", entity: "email" },
-        steps: [
-          {
-            key: "bad",
-            type: "insert_row",
-            entity: "email",
-            values: { subject: "nope" },
-          },
-        ],
-      }),
-    ).toThrow(/reserved/i);
-  });
-
   it("accepts valid step and trigger references", () => {
     expect(() => validate(validDefinition)).not.toThrow();
   });

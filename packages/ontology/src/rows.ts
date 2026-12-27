@@ -5,7 +5,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import { AppError } from "@clanki/contracts/errors";
 import type {
-  EntityColumn,
+  ColumnShape,
   ExternalKey,
   ListRowsOptions,
   OntologyEvent,
@@ -20,7 +20,7 @@ import { trustRows } from "@clanki/db/trust-rows";
 
 import { announceRowChanges } from "./changes.ts";
 import { entityTableSql } from "./ddl.ts";
-import { requireEntityByName } from "./entities.ts";
+import { getEntityByName, requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
 import { getEntityColumns } from "./introspect.ts";
 import { listLinks } from "./links.ts";
@@ -50,33 +50,52 @@ class RowReferenced extends AppError {
   }
 }
 
-class EntityManaged extends AppError {
-  readonly _tag = "EntityManaged";
+class RowsManaged extends AppError {
+  readonly _tag = "RowsManaged";
 
   constructor(entityName: string, managedBy: string) {
     super(
-      `Table "${entityName}" is managed by integration "${managedBy}" and its rows cannot be modified directly`,
+      `Only the integration "${managedBy}" can add and delete rows of "${entityName}"`,
       "integration_managed",
       403,
     );
   }
 }
 
-const requireMutableEntity = Effect.fnUntraced(function* (
-  entityName: string,
-  externalKey?: ExternalKey,
-) {
-  const { managedBy } = yield* requireEntityByName(entityName);
-  if (!externalKey && managedBy) {
-    return yield* Effect.fail(new EntityManaged(entityName, managedBy));
+class ColumnManaged extends AppError {
+  readonly _tag = "ColumnManaged";
+
+  constructor(entityName: string, columnName: string) {
+    super(
+      `Only the integration can change column "${columnName}" of "${entityName}"`,
+      "integration_managed",
+      403,
+    );
+  }
+}
+
+/** Adding and deleting rows. An integration says which row of its own it means, with a key. */
+export const checkRowsUnmanaged = Effect.fnUntraced(function* (entityName: string) {
+  const managedBy = (yield* getEntityByName(entityName))?.managedBy;
+  if (managedBy) {
+    return yield* Effect.fail(new RowsManaged(entityName, managedBy));
   }
 });
 
-const loadRowMutationContext = Effect.fnUntraced(function* (
+/** Others can fill the columns that they added to the table of an integration. */
+export const checkColumnsUnmanaged = Effect.fnUntraced(function* (
   entityName: string,
-  externalKey?: ExternalKey,
+  names: readonly string[],
 ) {
-  yield* requireMutableEntity(entityName, externalKey);
+  const columns = yield* getEntityColumns(entityName);
+  const managed = columns.find(({ name, isManaged }) => isManaged && names.includes(name));
+  if (managed) {
+    return yield* Effect.fail(new ColumnManaged(entityName, managed.name));
+  }
+});
+
+const loadRowMutationContext = Effect.fnUntraced(function* (entityName: string) {
+  yield* requireEntityByName(entityName);
   const columns = yield* getEntityColumns(entityName);
   const foreignKeys = (yield* listLinks).filter(({ source }) => source === entityName);
   return { columns, foreignKeys };
@@ -85,7 +104,7 @@ const loadRowMutationContext = Effect.fnUntraced(function* (
 type Links = Effect.Success<typeof listLinks>;
 
 const validateRowsForInsert = (
-  columns: EntityColumn[],
+  columns: ColumnShape[],
   foreignKeys: Links,
   rows: readonly RowValues[],
 ) =>
@@ -247,7 +266,10 @@ const writeNewRows = Effect.fnUntraced(function* (
   rows: readonly RowValues[],
   externalKey?: ExternalKey,
 ) {
-  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, externalKey);
+  if (!externalKey) {
+    yield* checkRowsUnmanaged(entityName);
+  }
+  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName);
   const normalized = yield* validateRowsForInsert(columns, foreignKeys, rows);
 
   // Ids are chosen here instead of by SQLite, so that events can carry the complete row.
@@ -285,7 +307,10 @@ const writeRowChanges = Effect.fnUntraced(function* (
   values: RowValues,
   externalKey?: ExternalKey,
 ) {
-  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, externalKey);
+  if (!externalKey) {
+    yield* checkColumnsUnmanaged(entityName, Object.keys(values));
+  }
+  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName);
   const changes = yield* validatePartialRowValues(columns, values);
   yield* assertForeignKeyTargetsExist(changes, foreignKeys);
 
@@ -364,7 +389,8 @@ export const upsertRow = Effect.fnUntraced(function* (
 }, oneAtATime);
 
 export const deleteRow = Effect.fnUntraced(function* (entityName: string, rowId: number) {
-  yield* requireMutableEntity(entityName);
+  yield* requireEntityByName(entityName);
+  yield* checkRowsUnmanaged(entityName);
   const row =
     (yield* findRow(entityName, "id", rowId)) ?? (yield* Effect.fail(new RowNotFound(rowId)));
   yield* assertNoInboundReferences(entityName, rowId);

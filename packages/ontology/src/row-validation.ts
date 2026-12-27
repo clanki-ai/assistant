@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
-import type { EntityColumn, RowValues } from "@clanki/contracts/ontology/types";
+import type { ColumnShape, RowValues } from "@clanki/contracts/ontology/types";
 
 export class InvalidRowInput extends AppError {
   readonly _tag = "InvalidRowInput";
@@ -16,7 +16,7 @@ export type RowRecord = Record<string, string | number | null>;
 export type SavedRow = RowRecord & { id: number };
 
 export const requireColumn = Effect.fnUntraced(function* (
-  columnByName: Map<string, EntityColumn>,
+  columnByName: Map<string, ColumnShape>,
   name: string,
 ) {
   return (
@@ -26,7 +26,7 @@ export const requireColumn = Effect.fnUntraced(function* (
 });
 
 export const validateRowValue = Effect.fnUntraced(function* (
-  column: EntityColumn,
+  column: ColumnShape,
   value: RowValues[string],
 ) {
   if (value === null) {
@@ -68,7 +68,7 @@ export const validateRowValue = Effect.fnUntraced(function* (
 });
 
 export const validateAndNormalizeRowValues = Effect.fnUntraced(function* (
-  columns: EntityColumn[],
+  columns: ColumnShape[],
   values: RowValues,
 ) {
   if (Object.hasOwn(values, "id")) {
@@ -94,7 +94,7 @@ export const validateAndNormalizeRowValues = Effect.fnUntraced(function* (
 });
 
 export const validatePartialRowValues = Effect.fnUntraced(function* (
-  columns: EntityColumn[],
+  columns: ColumnShape[],
   values: RowValues,
 ) {
   if (Object.hasOwn(values, "id")) {

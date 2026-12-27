@@ -82,7 +82,7 @@ it.effect("loads the entities again for one that is not in the list yet", () =>
     const entities = yield* open(entitiesQuery());
     expect(entities.read().data).toStrictEqual([]);
 
-    const made = { id: 1, name: "film", columns: [] };
+    const made = { id: 1, name: "film", description: null, managedBy: null, columns: [] };
     server.answer("GET /api/entities", data([{ ...made, createdAt: "2026-01-01T00:00:00.000Z" }]));
     yield* preloadEntity("film");
     expect(entities.read().data).toMatchObject([made]);

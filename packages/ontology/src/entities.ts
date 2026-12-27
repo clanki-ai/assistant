@@ -3,11 +3,13 @@ import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
 import type {
+  ColumnRecord,
   CreateEntityInput,
   EntityColumn,
   UpdateEntityInput,
 } from "@clanki/contracts/ontology/types";
-import { ontologyEntities } from "@clanki/db/schema";
+import type { Database } from "@clanki/db";
+import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
 import { buildAddColumnSql, buildCreateTableSql, entityTableSql } from "./ddl.ts";
@@ -45,11 +47,19 @@ class InvalidEntity extends AppError {
   }
 }
 
-/** SQLite cannot add a required column to a table with rows. */
-export const refuseRequiredColumnWithRows = Effect.fnUntraced(function* (
-  entityName: string,
+/** SQLite cannot add one to a table with rows, and an integration would not know to fill it. */
+export const refuseRequiredColumn = Effect.fnUntraced(function* (
+  { name: entityName, managedBy }: Pick<typeof ontologyEntities.$inferSelect, "name" | "managedBy">,
   columnName: string,
 ) {
+  if (managedBy) {
+    return yield* Effect.fail(
+      new InvalidEntity(
+        `Cannot add required column "${columnName}" to "${entityName}" because the integration "${managedBy}" adds its rows`,
+        "unsupported_modification",
+      ),
+    );
+  }
   const rows = yield* query((db) =>
     db.all(sql.raw(`SELECT 1 FROM ${entityTableSql(entityName)} LIMIT 1`)),
   );
@@ -63,7 +73,7 @@ export const refuseRequiredColumnWithRows = Effect.fnUntraced(function* (
   }
 });
 
-export type EntityWithColumns = typeof ontologyEntities.$inferSelect & { columns: EntityColumn[] };
+export type EntityWithColumns = typeof ontologyEntities.$inferSelect & { columns: ColumnRecord[] };
 
 export type CreateEntityOptions = {
   managedBy?: string;
@@ -91,6 +101,15 @@ export const getEntityByName = (name: string) =>
     (rows) => rows.at(0),
   );
 
+/** By the integration and not by name, because the user can have a table with any name. */
+export const findManagedEntity = (managedBy: string) =>
+  Effect.map(
+    query((db) =>
+      db.select().from(ontologyEntities).where(eq(ontologyEntities.managedBy, managedBy)).limit(1),
+    ),
+    (rows) => rows.at(0),
+  );
+
 export const requireEntityByName = Effect.fnUntraced(function* (name: string) {
   return (
     (yield* getEntityByName(name)) ??
@@ -113,6 +132,26 @@ const checkNewColumnNames = Effect.fnUntraced(function* (columns: readonly Entit
   }
 });
 
+const describeColumn = (
+  db: Database,
+  entityName: string,
+  column: { name: string; description?: string | undefined; isManaged?: boolean },
+) => {
+  const { name, description = null, isManaged } = column;
+  return db
+    .insert(ontologyColumns)
+    .values({
+      entityId: sql`(SELECT id FROM ${ontologyEntities} WHERE name = ${entityName})`,
+      name,
+      description,
+      isManaged,
+    })
+    .onConflictDoUpdate({
+      target: [ontologyColumns.entityId, ontologyColumns.name],
+      set: { description },
+    });
+};
+
 export const createEntity = Effect.fnUntraced(function* (
   input: CreateEntityInput,
   options: CreateEntityOptions = {},
@@ -129,11 +168,19 @@ export const createEntity = Effect.fnUntraced(function* (
         .insert(ontologyEntities)
         .values({
           name: input.name,
+          description: input.description ?? null,
           managedBy: options.managedBy ?? null,
           contractVersion: options.contractVersion ?? null,
         })
         .returning(),
       db.run(sql.raw(buildCreateTableSql(input.name, input.columns))),
+      ...input.columns.map(({ name, description }) =>
+        describeColumn(db, input.name, {
+          name,
+          description,
+          isManaged: options.managedBy !== undefined,
+        }),
+      ),
     ]),
   );
   if (!entity) {
@@ -142,15 +189,38 @@ export const createEntity = Effect.fnUntraced(function* (
   return yield* withColumns(entity);
 });
 
-export const addColumns = (entityName: string, columns: readonly EntityColumn[]) =>
-  query(async (db) => {
-    const [first, ...rest] = columns.map((column) =>
-      db.run(sql.raw(buildAddColumnSql(entityName, column))),
+class ManagedDescription extends AppError {
+  readonly _tag = "ManagedDescription";
+
+  constructor(what: string, managedBy: string) {
+    super(
+      `The description of ${what} comes from the integration "${managedBy}"`,
+      "integration_managed",
+      403,
     );
-    if (first) {
-      await db.batch([first, ...rest]);
+  }
+}
+
+const checkDescriptions = Effect.fnUntraced(function* (
+  { name, managedBy }: typeof ontologyEntities.$inferSelect,
+  columns: readonly ColumnRecord[],
+  { description, columnDescriptions }: UpdateEntityInput,
+) {
+  if (managedBy && description !== undefined) {
+    return yield* Effect.fail(new ManagedDescription(`"${name}"`, managedBy));
+  }
+  for (const columnName of Object.keys(columnDescriptions)) {
+    const column = columns.find((candidate) => candidate.name === columnName);
+    if (!column) {
+      return yield* Effect.fail(
+        new InvalidEntity(`Unknown column "${columnName}" on "${name}"`, "unknown_column"),
+      );
     }
-  });
+    if (managedBy && column.isManaged) {
+      return yield* Effect.fail(new ManagedDescription(`"${columnName}"`, managedBy));
+    }
+  }
+});
 
 export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInput) {
   const entity = yield* requireEntityByName(input.name);
@@ -165,9 +235,22 @@ export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInpu
 
   const required = input.addColumns.find((column) => column.required);
   if (required) {
-    yield* refuseRequiredColumnWithRows(entity.name, required.name);
+    yield* refuseRequiredColumn(entity, required.name);
   }
+  yield* checkDescriptions(entity, existingColumns, input);
 
-  yield* addColumns(entity.name, input.addColumns);
-  return yield* withColumns(entity);
+  const { description = entity.description } = input;
+  yield* query((db) =>
+    db.batch([
+      db.update(ontologyEntities).set({ description }).where(eq(ontologyEntities.id, entity.id)),
+      ...input.addColumns.flatMap((column) => [
+        db.run(sql.raw(buildAddColumnSql(entity.name, column))),
+        describeColumn(db, entity.name, column),
+      ]),
+      ...Object.entries(input.columnDescriptions).map(([name, text]) =>
+        describeColumn(db, entity.name, { name, description: text }),
+      ),
+    ]),
+  );
+  return yield* withColumns({ ...entity, description });
 });

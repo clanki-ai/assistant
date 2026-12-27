@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
 import {
   type ColumnType,
-  type EntityColumn,
+  type ColumnShape,
   rowRecordSchema,
   type RowValues,
 } from "@clanki/contracts/ontology/types";
@@ -122,7 +122,7 @@ export const reloadRow = ({ entity, rowId }: { entity: string; rowId: string }) 
 
 export const isLongColumn = (name: string) => name === "body_text" || name === "body_html";
 
-export const findTitleColumn = (columns: readonly EntityColumn[]) =>
+export const findTitleColumn = (columns: readonly ColumnShape[]) =>
   columns.find(({ name, type }) => type === "text" && !isLongColumn(name))?.name;
 
 export function formatValue(value: RowValues[string] | undefined, type?: ColumnType): string {

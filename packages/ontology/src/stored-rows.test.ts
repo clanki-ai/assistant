@@ -19,7 +19,7 @@ import {
   updateRow,
   upsertRow,
 } from "./rows.ts";
-import type { OntologyEvent } from "@clanki/contracts/ontology/types";
+import type { OntologyEvent, UpdateEntityInput } from "@clanki/contracts/ontology/types";
 
 const database = setUpTestDatabase();
 let events: OntologyEvent[];
@@ -43,7 +43,11 @@ describe("rows in the database", () => {
     await runWithDb(createEntity({ name: "film", columns: [seen] }));
     await runWithDb(insertRows("film", [{ seen: true }, { seen: false }]));
 
-    expect(await runWithDb(getEntityColumns("film"))).toContainEqual(seen);
+    expect(await runWithDb(getEntityColumns("film"))).toContainEqual({
+      ...seen,
+      description: null,
+      isManaged: false,
+    });
     for (const value of [true, 1]) {
       const rows = await runWithDb(listRows("film", { filters: { seen: value } }));
       expect(rows).toStrictEqual([{ id: 1, seen: 1 }]);
@@ -260,6 +264,94 @@ describe("entities and links that do not fit", () => {
   });
 });
 
+const changeMail = (changes: Partial<UpdateEntityInput>) =>
+  runWithDb(updateEntity({ name: "mail", addColumns: [], columnDescriptions: {}, ...changes }));
+
+describe("the table of an integration", () => {
+  const key = { integrationId: 1, externalKind: "message", externalId: "m1" };
+  const note = { name: "note", type: "text" as const, required: false };
+
+  beforeEach(async () => {
+    const userId = await createTestUser(database.db);
+    await database.db.insert(integrations).values({ userId, type: "gmail", status: "connected" });
+    const columns = [{ name: "subject", type: "text" as const, required: true }];
+    await runWithDb(createEntity({ name: "mail", columns }, { managedBy: "gmail" }));
+    await runWithDb(createEntity({ name: "parcel", columns: [] }));
+    await runWithDb(upsertRow("mail", { subject: "Hi" }, key));
+  });
+
+  it("keeps what others put in the columns that they added", async () => {
+    await changeMail({ addColumns: [note] });
+    await runWithDb(updateRow("mail", 1, { note: "Mine" }));
+    await runWithDb(upsertRow("mail", { subject: "Hello" }, key));
+
+    expect(await runWithDb(listRows("mail"))).toStrictEqual([
+      { id: 1, subject: "Hello", note: "Mine" },
+    ]);
+  });
+
+  it.each<[string, () => Promise<unknown>, string]>([
+    ["a new row", () => runWithDb(insertRows("mail", [{ subject: "A" }])), "integration_managed"],
+    ["a deletion", () => runWithDb(deleteRow("mail", 1)), "integration_managed"],
+    [
+      "a change of a managed column",
+      () => runWithDb(updateRow("mail", 1, { subject: "A" })),
+      "integration_managed",
+    ],
+    [
+      "a required column, which it would not fill",
+      () => changeMail({ addColumns: [{ ...note, required: true }] }),
+      "unsupported_modification",
+    ],
+    [
+      "a required link, which it would not fill",
+      () =>
+        runWithDb(
+          createLink({ source: "mail", target: "parcel", linkName: "parcel", required: true }),
+        ),
+      "unsupported_modification",
+    ],
+    ["another description", () => changeMail({ description: "A" }), "integration_managed"],
+    [
+      "another description of a managed column",
+      () => changeMail({ columnDescriptions: { subject: "A" } }),
+      "integration_managed",
+    ],
+  ])("refuses %s", async (_, attempt, code) => {
+    await expect(attempt()).rejects.toMatchObject({ code });
+  });
+});
+
+describe("descriptions", () => {
+  it("can be given with a table and changed later, also for columns without one", async () => {
+    await runWithDb(
+      createEntity({
+        name: "film",
+        description: "Seen",
+        columns: [textColumn("title"), { ...textColumn("year"), description: "As 1927" }],
+      }),
+    );
+    const { description, columns } = await runWithDb(
+      updateEntity({
+        name: "film",
+        addColumns: [{ ...textColumn("maker"), description: "The director" }],
+        columnDescriptions: { title: "The original one" },
+      }),
+    );
+
+    expect(description).toBe("Seen");
+    expect(columns.map((column) => [column.name, column.description])).toStrictEqual([
+      ["id", null],
+      ["title", "The original one"],
+      ["year", "As 1927"],
+      ["maker", "The director"],
+    ]);
+    await expect(
+      runWithDb(updateEntity({ name: "film", addColumns: [], columnDescriptions: { plot: "?" } })),
+    ).rejects.toMatchObject({ code: "unknown_column" });
+  });
+});
+
 describe("names of entities", () => {
   it("can be those of internal tables, without reaching them", async () => {
     const { db } = database;
@@ -307,6 +399,7 @@ describe("names of entities", () => {
         updateEntity({
           name,
           addColumns: [{ name: "note", type: "text", required: false }],
+          columnDescriptions: {},
         }),
       );
 
