@@ -29,37 +29,21 @@ const mayImport: Record<string, string[]> = {
   "apps/desktop": ["packages/home", "packages/contracts"],
   "apps/mobile": ["packages/client", "packages/contracts"],
 };
-const mayImportTypes: Record<string, string[]> = { "packages/engine": ["packages/providers"] };
 
 function inside(folders: string[]) {
   return folders.map((folder) => `^${folder}/`);
 }
 
 const forbidden: IForbiddenRuleType[] = [
-  ...Object.entries(mayImport).flatMap(([folder, allowed]): IForbiddenRuleType[] => {
-    const types = mayImportTypes[folder] ?? [];
-    const rule: IForbiddenRuleType = {
-      name: `boundary-of-${folder.replace("/", "-")}`,
-      severity: "error",
-      from: { path: inside([folder]) },
-      to: {
-        path: String.raw`^(apps|packages|scripts|docs)/|^[^/]+\.[^/]+$`,
-        pathNot: ["(^|/)node_modules/", ...inside([folder, ...allowed, ...types])],
-      },
-    };
-    if (types.length === 0) {
-      return [rule];
-    }
-    return [
-      rule,
-      {
-        name: `${rule.name}-types-only`,
-        severity: "error",
-        from: rule.from,
-        to: { path: inside(types), dependencyTypesNot: ["type-only"] },
-      },
-    ];
-  }),
+  ...Object.entries(mayImport).map(([folder, allowed]): IForbiddenRuleType => ({
+    name: `boundary-of-${folder.replace("/", "-")}`,
+    severity: "error",
+    from: { path: inside([folder]) },
+    to: {
+      path: String.raw`^(apps|packages|scripts|docs)/|^[^/]+\.[^/]+$`,
+      pathNot: ["(^|/)node_modules/", ...inside([folder, ...allowed])],
+    },
+  })),
   {
     name: "boundaries-unknown",
     comment: "Add the new package or app to `mayImport`.",
