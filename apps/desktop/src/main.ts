@@ -7,11 +7,13 @@ import {
   type BrowserWindowConstructorOptions,
   dialog,
   Menu,
+  powerMonitor,
   protocol,
   type Session,
   session,
   shell,
 } from "electron";
+import electronUpdater from "electron-updater";
 
 import { APP_ORIGIN, registerAppScheme, serveApp } from "./app-protocol.ts";
 import { createConnection, type Problem } from "./connection.ts";
@@ -35,13 +37,17 @@ import { createSetup } from "./setup.ts";
 import { openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
+import { answerUpdateRequest, type Updates, watchForUpdates } from "./updates.ts";
 import { createVault, hasKeychain } from "./vault.ts";
 
 // Before anything can fail, also reading the environment.
 if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
   stayHidden(app);
 }
-const { home, profile, hidden, devServerUrl } = parseEnvironment(process.env, app.isPackaged);
+const { home, profile, hidden, devServerUrl, updateFeed } = parseEnvironment(
+  process.env,
+  app.isPackaged,
+);
 const logFile = join(home, "logs", "desktop-server.log");
 const { host, entry, webBuild } = locateServer(app.isPackaged ? process.resourcesPath : null);
 mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -63,6 +69,8 @@ let hasStarted = false;
 let isSwitching = false;
 let server: Server | undefined;
 let tailscale: ReturnType<typeof createTailscaleSwitch> | undefined;
+/** Only an installed app has them. */
+let updates: Updates | null = null;
 let quitting = false;
 let failing = false;
 
@@ -244,7 +252,8 @@ async function startOwnServer(): Promise<string> {
     home,
     port,
     logFile,
-    answer: (message) => answerTailscaleRequest(message, flip),
+    answer: async (message) =>
+      (await answerTailscaleRequest(message, flip)) ?? answerUpdateRequest(message, updates),
   });
   server = started;
   void started.exited.then(() => {
@@ -341,6 +350,8 @@ function updateMenu(): void {
     onReturn: () => {
       switchServer(returnToOwnServer).catch((error: unknown) => log.warn(error));
     },
+    updateVersion: updates?.getVersion() ?? null,
+    onUpdate: () => updates?.install(),
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -367,6 +378,17 @@ async function prepareAppPages(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  // Agents and CI run it hidden, and get no other version than the one they test.
+  if (app.isPackaged && (!hidden || updateFeed !== null)) {
+    updates = watchForUpdates({
+      updater: electronUpdater.autoUpdater,
+      feed: updateFeed,
+      onWake: (check) => {
+        powerMonitor.on("resume", check);
+      },
+      onDownloaded: updateMenu,
+    });
+  }
   updateMenu();
   secureNavigation(
     app,
@@ -402,8 +424,8 @@ app.setAboutPanelOptions({
 });
 app.enableSandbox();
 registerAppScheme(protocol);
-if (app.isPackaged) {
-  // From source, the system would open Electron itself, without this app.
+if (app.isPackaged && !hidden) {
+  // From source, the system would open Electron itself, without this app. A hidden app is a test.
   app.setAsDefaultProtocolClient("clanki");
 }
 blockNameLookups(app);

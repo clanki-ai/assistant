@@ -20,6 +20,7 @@ import { chatQuestionRoute } from "./routes/chats/$chatId/questions/$questionId.
 import { toolCallRoute } from "./routes/chats/$chatId/tool-calls/$callId.ts";
 import { connectAccountRoute } from "./routes/connect-account.ts";
 import { connectRoute } from "./routes/connect.ts";
+import { desktopUpdateRoute } from "./routes/desktop-update.ts";
 import { devicesRoute } from "./routes/devices.ts";
 import { deviceRoute } from "./routes/devices/$id.ts";
 import { entitiesRoute } from "./routes/entities.ts";
@@ -68,6 +69,7 @@ export const routes: ApiRoute[] = [
   toolCallRoute,
   connectRoute,
   connectAccountRoute,
+  desktopUpdateRoute,
   devicesRoute,
   deviceRoute,
   entitiesRoute,

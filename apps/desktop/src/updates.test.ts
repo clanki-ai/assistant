@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { answerUpdateRequest, watchForUpdates } from "./updates.ts";
+
+vi.mock(import("@clanki/contracts/log"));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function start(feed: string | null = null) {
+  const downloaded = { tell: (_info: { version: string }) => {} };
+  const updater = {
+    logger: null,
+    setFeedURL: vi.fn<(feed: unknown) => void>(),
+    on: (_event: "update-downloaded", listener: (info: { version: string }) => void) => {
+      downloaded.tell = listener;
+    },
+    checkForUpdates: vi.fn<() => Promise<null>>(() => Promise.reject(new Error("Offline"))),
+    quitAndInstall: vi.fn<() => void>(),
+  };
+  const wake = { check: () => {} };
+  const onDownloaded = vi.fn<() => void>();
+  const updates = watchForUpdates({
+    updater,
+    feed,
+    onWake: (check) => {
+      wake.check = check;
+    },
+    onDownloaded,
+  });
+  const download = (version: string) => downloaded.tell({ version });
+  return { updater, updates, wake, onDownloaded, download };
+}
+
+it("checks after the start, every few hours and when the Mac wakes", async () => {
+  const { updater, wake } = start();
+  expect(updater.checkForUpdates).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(updater.checkForUpdates).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+  expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
+  wake.check();
+  expect(updater.checkForUpdates).toHaveBeenCalledTimes(3);
+});
+
+it("reads the releases on GitHub unless it gets another feed", () => {
+  expect(start().updater.setFeedURL).not.toHaveBeenCalled();
+  expect(start("http://127.0.0.1:1234").updater.setFeedURL).toHaveBeenCalledWith({
+    provider: "generic",
+    url: "http://127.0.0.1:1234",
+  });
+});
+
+it("installs only an update that is downloaded", async () => {
+  const { updater, updates, onDownloaded, download } = start();
+  const ask = (action: string) => answerUpdateRequest({ type: "update", id: 7, action }, updates);
+
+  expect(ask("install")).toStrictEqual({ type: "update", id: 7, state: { version: null } });
+  await vi.runOnlyPendingTimersAsync();
+  expect(updater.quitAndInstall).not.toHaveBeenCalled();
+
+  download("1.2.3");
+  expect(onDownloaded).toHaveBeenCalledOnce();
+  expect(ask("check")).toStrictEqual({ type: "update", id: 7, state: { version: "1.2.3" } });
+  await vi.runOnlyPendingTimersAsync();
+  expect(updater.quitAndInstall).not.toHaveBeenCalled();
+
+  // Quits the app, so only after the reply.
+  expect(ask("install")?.state).toStrictEqual({ version: "1.2.3" });
+  expect(updater.quitAndInstall).not.toHaveBeenCalled();
+  await vi.runOnlyPendingTimersAsync();
+  expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+});
+
+it("leaves other messages of the server alone, and has no update from source", () => {
+  expect(answerUpdateRequest({ type: "tailscale", id: 1, action: "check" }, null)).toBeNull();
+  expect(answerUpdateRequest({ type: "update", id: 1, action: "check" }, null)).toStrictEqual({
+    type: "update",
+    id: 1,
+    state: { version: null },
+  });
+});

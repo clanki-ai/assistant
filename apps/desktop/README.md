@@ -26,3 +26,12 @@ It uses these secrets of the repository: `CSC_LINK` (the certificate with its ke
 base64), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (the contents of the `.p8` file), `APPLE_API_KEY_ID` and
 `APPLE_API_ISSUER`. The certificate ends on 26 January 2028. Make a new one before that, at
 developer.apple.com under Certificates, and replace `CSC_LINK`.
+
+## Updates
+
+An installed app looks for a newer release shortly after it starts, every four hours and when the
+Mac wakes. It downloads one without asking, and installs it when the app quits. The button at the
+bottom of the sidebar and "Restart to Update" in the menu do that right away.
+
+To try an update out, build two versions with `CLANKI_VERSION`, both signed, serve the folder of
+the newer one over HTTP and start the older one with `CLANKI_UPDATE_FEED` set to that address.

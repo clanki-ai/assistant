@@ -39,6 +39,7 @@ import {
 import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
+import { desktopUpdateSchema } from "./desktop-update.ts";
 import {
   deviceSchema,
   notificationsSchema,
@@ -150,6 +151,12 @@ export const pairingLinkApi = defineApi("/api/pairing-links/$id", {
 export const tailscaleApi = defineApi("/api/tailscale", {
   GET: endpoint({ data: Schema.NullOr(tailscaleStateSchema) }),
   PUT: endpoint({ body: switchTailscaleSchema, data: Schema.NullOr(tailscaleStateSchema) }),
+});
+/** Of the desktop app that runs the server. */
+export const desktopUpdateApi = defineApi("/api/desktop-update", {
+  GET: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
+  /** Starts the app again with the update. */
+  POST: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
 });
 export const connectApi = defineApi("/api/connect", {
   GET: endpoint({ data: connectStateSchema }),

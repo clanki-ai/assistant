@@ -4,6 +4,7 @@ import {
   connectAccountApi,
   connectApi,
   deviceApi,
+  desktopUpdateApi,
   devicesApi,
   pairingLinkApi,
   pairingLinksApi,
@@ -85,3 +86,12 @@ export const createPairingLink = request(pairingLinksApi, "POST");
 /** Has to arrive also when the page is gone. */
 export const deletePairingLink = (id: string) =>
   request(pairingLinkApi, "DELETE", { params: { id }, keepalive: true });
+
+/** The desktop app looks for updates itself. This only asks whether one is ready. */
+export const desktopUpdateQuery = defineQuery(() => ({
+  load: request(desktopUpdateApi, "GET"),
+  refreshEvery: () => "1 minute",
+}));
+
+/** The app closes after the answer, and opens again as the new version. */
+export const installDesktopUpdate = request(desktopUpdateApi, "POST");
