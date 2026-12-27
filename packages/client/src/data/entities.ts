@@ -9,8 +9,9 @@ import {
   type RowValues,
 } from "@clanki/contracts/ontology/types";
 
-import { Cache, defineQuery, preload, reload } from "../cache.ts";
+import { defineQuery, preload, reload } from "../cache.ts";
 import { request } from "../request.ts";
+import { loadNewest, loadOlder } from "./pages.ts";
 
 export const entitiesQuery = defineQuery(() => ({
   load: request(entitiesApi, "GET"),
@@ -39,68 +40,27 @@ export const rowsQuery = defineQuery((entity: string) => ({
   }),
 }));
 
-const ROWS_PER_PAGE = 50;
-/** The most that the server gives at once. */
-const MAX_ROWS = 1000;
-
 const rowListSchema = Schema.Struct({
   rows: Schema.Array(rowRecordSchema),
   hasMore: Schema.Boolean,
 });
-type RowList = typeof rowListSchema.Type;
 
 /** Only some columns, because a row can hold a mail. */
 type RowListName = { entity: string; columns: string };
 
-const loadRowList = Effect.fnUntraced(function* (
-  { entity, columns }: RowListName,
-  count: number,
-  before?: number,
-) {
-  const rows: Array<typeof rowRecordSchema.Type> = [];
-  let hasMore = true;
-  while (hasMore && rows.length < count) {
-    const limit = Math.min(count - rows.length, MAX_ROWS);
-    const last = rows.at(-1)?.id ?? before;
-    const page = yield* request(rowsApi, "GET", {
-      params: { entity },
-      query: {
-        columns,
-        order: "desc",
-        limit: String(limit),
-        beforeId: last === undefined ? undefined : String(last),
-      },
-    });
-    rows.push(...page);
-    hasMore = page.length === limit;
-  }
-  return { rows, hasMore };
-});
+const rowPage =
+  ({ entity, columns }: RowListName) =>
+  (page: { limit: string; beforeId: string | undefined }) =>
+    request(rowsApi, "GET", { params: { entity }, query: { columns, order: "desc", ...page } });
 
 export const rowListQuery = defineQuery((entity: string, columns: string) => ({
-  load: (current: RowList | undefined) => {
-    const loaded = current?.rows.length ?? 0;
-    // A list with all rows makes room for new ones, or they push the oldest out.
-    return loadRowList({ entity, columns }, current?.hasMore ? loaded : loaded + ROWS_PER_PAGE);
-  },
+  load: (current: typeof rowListSchema.Type | undefined) =>
+    loadNewest(rowPage({ entity, columns }), current),
   saved: { name: "row-list", schema: rowListSchema },
 }));
 
-export const loadOlderRows = Effect.fnUntraced(function* (name: RowListName) {
-  const list = rowListQuery(name.entity, name.columns).find(yield* Cache);
-  const getLast = () => list.getState().data?.rows.at(-1)?.id;
-  let before = getLast();
-  while (before !== undefined) {
-    const older = yield* loadRowList(name, ROWS_PER_PAGE, before);
-    const last = getLast();
-    if (last === before) {
-      list.update(({ rows }) => ({ rows: [...rows, ...older.rows], hasMore: older.hasMore }));
-      return;
-    }
-    // The list was loaded again in the meantime, and ends elsewhere now.
-    before = last;
-  }
-});
+export const loadOlderRows = (name: RowListName) =>
+  loadOlder(rowListQuery(name.entity, name.columns), rowPage(name));
 
 export const reloadRowList = ({ entity, columns }: RowListName) =>
   Effect.all([reloadEntities, reload(rowListQuery(entity, columns))], { concurrency: "unbounded" });
