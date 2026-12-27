@@ -6,7 +6,7 @@ import { client } from "#/lib/client.ts";
 import { useSession } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
 
-function Screens() {
+export default function Layout() {
   const session = useSession();
   const colors = useColors();
   const base = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
@@ -22,23 +22,17 @@ function Screens() {
     },
   };
   return (
-    <ThemeProvider value={theme}>
-      <Stack>
-        <Stack.Protected guard={session !== null}>
-          <Stack.Screen name="(connected)" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Protected guard={session === null}>
-          <Stack.Screen name="connect" options={{ title: "Connect to Clanki" }} />
-        </Stack.Protected>
-      </Stack>
-    </ThemeProvider>
-  );
-}
-
-export default function Layout() {
-  return (
     <ClientContext value={client}>
-      <Screens />
+      <ThemeProvider value={theme}>
+        <Stack>
+          <Stack.Protected guard={session !== null}>
+            <Stack.Screen name="(connected)" options={{ headerShown: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={session === null}>
+            <Stack.Screen name="connect" options={{ title: "Connect to Clanki" }} />
+          </Stack.Protected>
+        </Stack>
+      </ThemeProvider>
     </ClientContext>
   );
 }
