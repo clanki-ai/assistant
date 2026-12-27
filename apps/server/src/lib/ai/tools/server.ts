@@ -108,7 +108,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     defineTool({
       name: "list_rows",
       description:
-        "Read rows from an existing entity table. Supports optional equality filters, sorting by a column, and a result limit (default 100, max 1000).",
+        "Read rows from an existing entity table. filters are exact matches only: no search in texts, and no ranges. A long result is cut off, so name only the columns you need, above all in a table with long texts. For the next page, give the same sort and an offset: how many rows to skip.",
       inputSchema: toToolInput(listRowsSchema),
       run: ({ entity, ...options }) => listRows(entity, options),
     }),

@@ -232,7 +232,11 @@ const listRowRecords = (entityName: string, options: NormalizedListRowsOptions) 
     statement = sql`${statement} WHERE ${sql.join(whereClauses, sql` AND `)}`;
   }
 
-  statement = sql`${statement} ORDER BY ${sql.raw(quoteIdentifier(options.sortColumn))} ${sql.raw(options.order)} LIMIT ${options.limit}`;
+  // By id too, because rows with the same value could otherwise be on two pages, or on none.
+  const order = [options.sortColumn, "id"].map(
+    (name) => `${quoteIdentifier(name)} ${options.order}`,
+  );
+  statement = sql`${statement} ORDER BY ${sql.raw(order.join(", "))} LIMIT ${options.limit} OFFSET ${options.offset}`;
   return Effect.map(
     query((db) => db.all(statement)),
     (rows) => trustRows<SavedRow>(rows),
