@@ -25,7 +25,6 @@ const app = createApp([
   defineRoute(defineApi("/api/films/$id", { GET }), {
     GET: ({ params }) => answer(params.id),
   }),
-  defineRoute(defineApi("/api/films/newest", { GET }), { GET: () => answer("the newest") }),
   defineRoute(defineApi("/api/films/$id/actors/$actor", { GET }), {
     GET: ({ params }) => answer(params),
   }),
@@ -57,7 +56,6 @@ describe("an API path", () => {
     ["/%61pi/f%69lms/Alien", "Alien"],
     ["/api/films/Alien/", "Alien"],
     ["/api/films/a%2Fb%2520c", "a/b%20c"],
-    ["/api/films/newest", "the newest"],
     ["/api/films/1/actors/2", { id: "1", actor: "2" }],
   ])("%s leads to its route", async (path, data) => {
     expect(await (await ask(path))?.json()).toStrictEqual({ data });

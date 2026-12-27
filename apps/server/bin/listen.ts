@@ -8,14 +8,9 @@ import type { Site } from "../src/lib/site.ts";
 import { STOP_LIMITS } from "../src/lib/stop-limits.ts";
 import type * as AppModule from "../src/server.ts";
 
-type App = Pick<
-  typeof AppModule,
-  "answer" | "printWayIn" | "startRuntime" | "stopRuntime" | "stopTailscaleRetries"
->;
-
 type Options = {
   /** Called for every request, so that development can answer with the newest code. */
-  loadApp: () => Promise<App>;
+  loadApp: () => Promise<typeof AppModule>;
   createSite: (server: Server) => Site | Promise<Site>;
 };
 

@@ -114,10 +114,7 @@ function matchSegments(path: string, segments: string[]): Record<string, string>
   return params;
 }
 
-/**
- * Finds the route of a path as it is in the address, whatever its case. A route without parameters
- * wins, so `/api/films/newest` is not taken for the id of a film.
- */
+/** Finds the route of a path as it is in the address, whatever its case. */
 export function findRoute(
   routes: ApiRoute[],
   pathname: string,
@@ -130,5 +127,5 @@ export function findRoute(
     const params = matchSegments(route.path, segments);
     return params ? [{ route, params }] : [];
   });
-  return matches.find(({ params }) => Object.keys(params).length === 0) ?? matches.at(0) ?? null;
+  return matches.at(0) ?? null;
 }
