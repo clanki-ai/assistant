@@ -38,5 +38,5 @@ it("shows what the offered server is now", () => {
 });
 
 it("never puts a name that the server chose in the words of the user", () => {
-  expect(getContinueMessage(server).text).toBe("I connected the server. Please go on.");
+  expect(getContinueMessage(server).text).toBe("I connected the service. Please go on.");
 });

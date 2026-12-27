@@ -72,7 +72,7 @@ function getLabel({ parts }: Message, { isRunning, toolCalls }: AssistantActivit
   if (toolCalls.some(({ state }) => state === "waiting")) {
     return "Waiting for your approval";
   }
-  return isRunning && parts.at(-1)?.type !== "text" ? "Thinking…" : "Reasoning";
+  return isRunning && parts.at(-1)?.type !== "text" ? "Thinking…" : "Thinking";
 }
 
 type PartProps = {

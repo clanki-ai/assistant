@@ -15,6 +15,8 @@ import {
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
 import type { QuestionPart, QuestionReply } from "@clanki/contracts/chats/questions";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
@@ -58,8 +60,9 @@ export function getAssistantActivity({ status, parts }: ChatMessage): AssistantA
 
 export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
   waiting: "waiting for your approval",
-  ready: "running",
-  running: "running",
+  // The label says so itself.
+  ready: null,
+  running: null,
   finished: null,
   failed: "failed",
   denied: "declined",
@@ -68,18 +71,24 @@ export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
 
 const parseSearch = Schema.decodeUnknownOption(Schema.Struct({ query: Schema.String }));
 
+const splitCapitals = (name: string) => name.replaceAll(/([a-z0-9])([A-Z])/g, "$1_$2");
+
 export function formatToolLabel({
   name,
   origin,
   input,
-}: Pick<ToolCallPart, "name" | "origin" | "input">): string {
+  state,
+}: Pick<ToolCallPart, "name" | "origin" | "input" | "state">): string {
+  const end = state === "ready" || state === "running" ? "…" : "";
   if (origin) {
-    return `${origin.server}: ${origin.tool}`;
+    return `${origin.server}: ${toReadableName(splitCapitals(origin.tool))}${end}`;
   }
+  const { doing, done } = getOwnToolLabel(name);
+  const label = state === "finished" ? done : doing;
   const search = name === "web_search" ? parseSearch(input) : Option.none();
   return Option.match(search, {
-    onNone: () => name.replaceAll("_", " "),
-    onSome: ({ query }) => `searched the web for “${query}”`,
+    onNone: () => `${label}${end}`,
+    onSome: ({ query }) => `${label} for “${query}”${end}`,
   });
 }
 

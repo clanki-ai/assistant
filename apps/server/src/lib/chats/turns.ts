@@ -2,6 +2,8 @@ import {
   type AgentSession,
   type AgentTool,
   type AiError,
+  ContainmentBroken,
+  OutcomeNotSaved,
   QuestionNotOpen,
   type SessionEvent,
   type UserMessage,
@@ -155,8 +157,8 @@ class TaskNotFound extends AppError {
 class ApprovalRefused extends AppError {
   readonly _tag = "ApprovalRefused";
 
-  constructor({ message, cause }: { message: string; cause?: unknown }) {
-    super(message, "approval_refused", 409, { cause });
+  constructor(options?: ErrorOptions) {
+    super("This is not waiting for your approval any more.", "approval_refused", 409, options);
   }
 }
 
@@ -702,13 +704,23 @@ const endOfAnswer = Effect.fnUntraced(function* (last: Option.Option<SessionEven
   return end;
 });
 
+/** Two of these name tools and calls. The report has their own message. */
+function describeError(error: AiError): string {
+  if (error instanceof ContainmentBroken) {
+    return "The assistant tried something that Clanki does not allow, so Clanki stopped the answer.";
+  }
+  return error instanceof OutcomeNotSaved
+    ? "Clanki could not save what the assistant did. Check whether it was done before you ask again."
+    : error.message;
+}
+
 const endByError = (error: AiError) =>
   Effect.sync(() => {
     if (error.code === "containment" || error.code === "failed") {
       captureError(error, { source: "chat" });
     }
     const resetsAt = "resetsAt" in error ? error.resetsAt : undefined;
-    return failure(error.code, error.message, resetsAt);
+    return failure(error.code, describeError(error), resetsAt);
   });
 
 function toTurnEvent(event: Exclude<SessionEvent, { type: "done" | "forgot" }>): TurnEvent {
@@ -802,16 +814,12 @@ export const decideToolCall = Effect.fnUntraced(function* (
 ) {
   const { running } = yield* Turns;
   yield* findChatRow(chatId, userId);
-  const { session } =
-    running.get(chatId) ??
-    (yield* Effect.fail(
-      new ApprovalRefused({ message: "This call is not waiting for approval." }),
-    ));
+  const { session } = running.get(chatId) ?? (yield* Effect.fail(new ApprovalRefused()));
   yield* session
     .decide(callId, approved)
     .pipe(
       Effect.catchTag("CallNotWaiting", (error) =>
-        Effect.fail(new ApprovalRefused({ message: error.message, cause: error })),
+        Effect.fail(new ApprovalRefused({ cause: error })),
       ),
     );
 });

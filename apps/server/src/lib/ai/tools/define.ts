@@ -1,3 +1,4 @@
+import type { OwnToolName } from "@clanki/contracts/chats/tool-labels";
 import type { AppError } from "@clanki/contracts/errors";
 import type { toToolInput } from "@clanki/contracts/tool-input";
 import { type AgentTool, ToolFailed } from "@clanki/providers";
@@ -10,15 +11,24 @@ type ToolInput<Input> = {
     Pick<AgentTool["inputSchema"]["~standard"], "jsonSchema">;
 };
 
-export function defineTool<Input, R>(definition: {
-  name: string;
-  description: string;
-  inputSchema: ToolInput<Input>;
-  needsApproval?: boolean;
-  origin?: AgentTool["origin"];
-  /** Goes on after the turn has ended, unless it looks at `turnEnd`. */
-  run: (input: Input, turnEnd: AbortSignal, callId: string) => Effect.Effect<unknown, AppError, R>;
-}) {
+/** The steps in a chat show a label for each tool of Clanki itself, so it must have one. */
+type ToolName =
+  | { name: OwnToolName; origin?: never }
+  | { name: string; origin: NonNullable<AgentTool["origin"]> };
+
+export function defineTool<Input, R>(
+  definition: ToolName & {
+    description: string;
+    inputSchema: ToolInput<Input>;
+    needsApproval?: boolean;
+    /** Goes on after the turn has ended, unless it looks at `turnEnd`. */
+    run: (
+      input: Input,
+      turnEnd: AbortSignal,
+      callId: string,
+    ) => Effect.Effect<unknown, AppError, R>;
+  },
+) {
   const { run, needsApproval = false, ...tool } = definition;
   return {
     ...tool,

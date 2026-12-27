@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
-import type { Chat, ChatMessage } from "@clanki/contracts/chats/types";
+import type { Chat, ChatMessage, ToolCallPart } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
 
 import { Session } from "../session.ts";
@@ -17,7 +17,14 @@ import {
   services,
   settle,
 } from "../testing/server.ts";
-import { chatQuery, chatsQuery, deleteChat, getAssistantActivity, sendMessage } from "./chats.ts";
+import {
+  chatQuery,
+  chatsQuery,
+  deleteChat,
+  formatToolLabel,
+  getAssistantActivity,
+  sendMessage,
+} from "./chats.ts";
 
 const EVENTS = "GET /api/chats/1/events";
 const makeChat = (status: "running" | "done", text = ""): Chat => ({
@@ -288,4 +295,30 @@ it("tells what the assistant does besides writing, without empty reasoning", () 
     thinking: "First.\n\nThen.",
     toolCalls: [call],
   });
+});
+
+const labelOwn = (name: string, state: ToolCallPart["state"], input: unknown = {}) =>
+  formatToolLabel({ name, state, input });
+
+it("says in plain words what a tool does, and never shows the name of one", () => {
+  expect(labelOwn("query_rows", "running")).toBe("Looking something up…");
+  expect(labelOwn("query_rows", "finished")).toBe("Looked something up");
+  expect(labelOwn("create_entity", "denied")).toBe("Creating a table");
+  expect(labelOwn("web_search", "finished", { query: "rain" })).toBe("Searched the web for “rain”");
+  expect(labelOwn("tool_of_a_later_version", "finished")).toBe("Worked on your question");
+  expect(labelOwn("constructor", "failed")).toBe("Working on your question");
+});
+
+const labelConnected = (tool: string, state: ToolCallPart["state"]) =>
+  formatToolLabel({
+    name: "notes__tool",
+    origin: { server: "Notes", host: "a.example", tool },
+    input: {},
+    state,
+  });
+
+it("keeps the name of a connected server, with its tool in words", () => {
+  expect(labelConnected("list_entities", "finished")).toBe("Notes: List entities");
+  expect(labelConnected("search-pages", "running")).toBe("Notes: Search pages…");
+  expect(labelConnected("getIssue", "finished")).toBe("Notes: Get Issue");
 });

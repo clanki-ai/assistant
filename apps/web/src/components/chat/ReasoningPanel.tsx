@@ -16,7 +16,7 @@ function getLabel({ isRunning, thinking, toolCalls }: AssistantActivity): string
   if (isRunning && toolCalls.some((call) => isActive(call))) {
     return "Planning next step…";
   }
-  return isRunning && thinking ? "Thinking…" : "Reasoning";
+  return isRunning && thinking ? "Thinking…" : "Thinking";
 }
 
 type ReasoningPanelProps = {
@@ -33,14 +33,14 @@ export function ReasoningPanel({ activity, expanded, onExpandedChange }: Reasoni
   return (
     <section
       className="w-full max-w-[90%] text-xs leading-relaxed text-muted-foreground"
-      aria-label="Assistant reasoning"
+      aria-label="Thinking of the assistant"
     >
       <div className="flex items-start gap-1">
         <button
           type="button"
           className="touch-target mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground/70 transition-colors hover:text-muted-foreground"
           aria-expanded={expanded}
-          aria-label={expanded ? "Collapse reasoning" : "Expand reasoning"}
+          aria-label={expanded ? "Hide thinking" : "Show thinking"}
           onClick={() => onExpandedChange(!expanded)}
         >
           <ChevronDown

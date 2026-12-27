@@ -94,7 +94,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     defineTool({
       name: "create_entity",
       description:
-        "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean. Give the table and each column a description, which the user sees before they approve: what it holds, the unit, how a date is written, and what the values mean.",
+        "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean. Give the table and each column a description in plain words, which the user sees before they approve: what it holds and what the values mean, with an example of a date or an amount and what it stands for.",
       inputSchema: toToolInput(createEntitySchema),
       needsApproval: true,
       run: (input) => createEntity(input),
