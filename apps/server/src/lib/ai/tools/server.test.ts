@@ -1,7 +1,9 @@
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
 
 import { createOwnTools } from "./server.ts";
@@ -110,13 +112,15 @@ const withoutUnknown = (value: unknown): unknown =>
     JSON.stringify(value, (key, field: unknown) => (key === "Unknown field" ? undefined : field)),
   );
 
+const services = Layer.merge(
+  Layer.succeed(Db, { query: () => Effect.die(new Error("Not part of this test")) }),
+  EntityQueries.layer,
+);
 const createTools = () =>
   createOwnTools("owner", { provider: "claude", model: null }, { notes: null }).map((tool) => ({
     ...tool,
     execute: (input: unknown) =>
-      Effect.provideService(tool.execute(input, new AbortController().signal), Db, {
-        query: () => Effect.die(new Error("Not part of this test")),
-      }),
+      Effect.provide(tool.execute(input, new AbortController().signal), services),
   }));
 
 it("tells the model exactly what the check of each tool accepts, and its defaults", async () => {

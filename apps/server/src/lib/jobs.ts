@@ -1,3 +1,4 @@
+import type { EntityQueries } from "@clanki/db/entity-queries";
 import type { Db } from "@clanki/db/service";
 import { automationRunJob } from "@clanki/engine/automations/job";
 import { executeAutomationRun, recordAutomationRunFailure } from "@clanki/engine/automations/run";
@@ -24,7 +25,7 @@ import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
 export const jobRunnerLayer = JobRunner.layer<
-  Db | MailSettings | MailSync | McpServers | McpSettings
+  Db | EntityQueries | MailSettings | MailSync | McpServers | McpSettings
 >({
   handlers: [
     handleJob(automationRunJob, {

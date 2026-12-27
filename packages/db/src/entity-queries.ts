@@ -22,6 +22,7 @@ const TIME_LIMIT = Duration.seconds(5);
 /** Longer than `TIME_LIMIT`, after which there is a place again. */
 const WAIT_LIMIT = "8 seconds";
 const EXIT_LIMIT = "2 seconds";
+const MAX_CHARACTERS = 2_000_000;
 
 /** In the installed desktop app this is a bundle, and its build puts the program next to that. */
 const program = join(import.meta.dirname, `entity-query-process${extname(import.meta.filename)}`);
@@ -31,6 +32,18 @@ class QueryFailed extends AppError {
 
   constructor(message: string) {
     super(message, "query_failed", 400);
+  }
+}
+
+class QueryTooSlow extends AppError {
+  readonly _tag = "QueryTooSlow";
+
+  constructor() {
+    super(
+      `The query took longer than ${Duration.toSeconds(TIME_LIMIT)} seconds, so it was stopped. Check how it joins its tables, or let it read less.`,
+      "query_failed",
+      400,
+    );
   }
 }
 
@@ -94,7 +107,9 @@ const ask = (child: ChildProcess, message: EntityQuery) =>
       resume(answer);
     };
     const fail = (cause?: Error) =>
-      settle(Effect.die(new Error("The process for the queries of apps is gone.", { cause })));
+      settle(
+        Effect.die(new Error("The process that reads the rows of entities is gone.", { cause })),
+      );
     const onMessage = (answer: unknown) => settle(Effect.succeed(answer));
     const onExit = () => fail();
     child.once("message", onMessage);
@@ -107,7 +122,10 @@ const ask = (child: ChildProcess, message: EntityQuery) =>
   });
 
 /** Runs one statement that may read `tables` and nothing else. */
-export const queryEntityTables = Effect.fnUntraced(function* (input: Omit<EntityQuery, "file">) {
+export const queryEntityTables = Effect.fnUntraced(function* ({
+  maxCharacters = MAX_CHARACTERS,
+  ...input
+}: Omit<EntityQuery, "file" | "maxCharacters"> & { maxCharacters?: number }) {
   const { processes } = yield* EntityQueries;
   const file = yield* query((db) => getDatabaseFile(db.$client));
   const child = yield* Pool.get(processes).pipe(
@@ -116,15 +134,10 @@ export const queryEntityTables = Effect.fnUntraced(function* (input: Omit<Entity
       orElse: () => Effect.fail(new TooManyQueries()),
     }),
   );
-  const answer = yield* ask(child, { ...input, file }).pipe(
+  const answer = yield* ask(child, { ...input, maxCharacters, file }).pipe(
     Effect.timeoutOrElse({
       duration: TIME_LIMIT,
-      orElse: () =>
-        Effect.fail(
-          new QueryFailed(
-            `The query took longer than ${Duration.toSeconds(TIME_LIMIT)} seconds, so it was stopped. Check how it joins its tables, or let it read less.`,
-          ),
-        ),
+      orElse: () => Effect.fail(new QueryTooSlow()),
     }),
     // It can still be busy with the query, and this ends it.
     Effect.onError(() => Pool.invalidate(processes, child)),

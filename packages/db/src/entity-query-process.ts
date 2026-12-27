@@ -1,7 +1,7 @@
 /**
- * Runs the SQL of apps, which nobody has checked, for `entity-queries.ts`. It is a process, because
- * nothing else stops a statement that has started. That also keeps the SQLite of Node away from
- * libSQL: two copies of SQLite in one process break each other's locks on the database.
+ * Reads the rows of entities for `entity-queries.ts`, also with SQL that nobody has checked. It is a
+ * process, because nothing else stops a statement that has started. That also keeps the SQLite of
+ * Node away from libSQL: two copies of SQLite in one process break each other's locks on the database.
  */
 import { constants, DatabaseSync, type StatementSync } from "node:sqlite";
 import { Worker } from "node:worker_threads";
@@ -15,7 +15,6 @@ import {
 } from "./entity-query-messages.ts";
 
 const MAX_ROWS = 5_000;
-const MAX_CHARACTERS = 2_000_000;
 const MAX_MEMORY_BYTES = 100_000_000;
 const BUSY_TIMEOUT_MS = 1_000;
 /** SQLite marks functions with it that do more than calculate, such as `load_extension()`. */
@@ -137,7 +136,7 @@ function checkStatement(statement: StatementSync, sql: string): void {
   }
 }
 
-function readRows(statement: StatementSync, values: Values) {
+function readRows(statement: StatementSync, values: Values, maxCharacters: number) {
   const rows = [];
   let characters = 0;
   for (const row of statement.iterate(...values)) {
@@ -152,16 +151,16 @@ function readRows(statement: StatementSync, values: Values) {
         `The answer has more than ${MAX_ROWS} rows. Use LIMIT, or let the query summarize them.`,
       );
     }
-    if (characters > MAX_CHARACTERS) {
+    if (characters > maxCharacters) {
       throw new Refusal(
-        `The answer has more than ${MAX_CHARACTERS} characters. Read fewer columns or rows.`,
+        `The answer has more than ${maxCharacters} characters. Read fewer columns or rows.`,
       );
     }
   }
   return rows;
 }
 
-function runQuery({ file, sql, params, ...input }: EntityQuery): unknown {
+function runQuery({ file, sql, params, maxCharacters, ...input }: EntityQuery): unknown {
   const tables = new Set(input.tables);
   // SQLite gets a number of JavaScript as 1.0, and `7 || ' days'` would be "7.0 days".
   const values = params.map((value) =>
@@ -182,7 +181,7 @@ function runQuery({ file, sql, params, ...input }: EntityQuery): unknown {
       const statement = db.prepare(sql);
       checkStatement(statement, sql);
       const found = findTables(db, { sql, values, tables });
-      return { rows: readRows(statement, values), tables: found };
+      return { rows: readRows(statement, values, maxCharacters), tables: found };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return { refusal: outcome.refusal || message } satisfies EntityQueryAnswer;

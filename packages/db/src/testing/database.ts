@@ -4,16 +4,24 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import * as Effect from "effect/Effect";
-import { afterEach, beforeEach } from "vite-plus/test";
+import type * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+import { afterAll, afterEach, beforeEach } from "vite-plus/test";
 
+import { EntityQueries } from "../entity-queries.ts";
 import { user } from "../schema.ts";
 import { closeDatabase, initDatabase, type Database } from "../index.ts";
 import { migrationsFolder } from "../migrations.ts";
 import { Db } from "../service.ts";
 
-export const runWithDb = <A, E>(effect: Effect.Effect<A, E, Db>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(Db.layer)));
+export const testServices = Layer.merge(Db.layer, EntityQueries.layer);
+
+/** One for a whole file, because each start of the process that reads takes long. */
+const runtime = ManagedRuntime.make(testServices);
+
+export const runWithDb = <A, E>(effect: Effect.Effect<A, E, Db | EntityQueries>) =>
+  runtime.runPromise(effect);
 
 export async function openTestDatabase() {
   const directory = mkdtempSync(join(tmpdir(), "clanki-test-"));
@@ -41,6 +49,7 @@ export function setUpTestDatabase() {
     database = await openTestDatabase();
   });
   afterEach(() => database.dispose());
+  afterAll(() => runtime.dispose());
   return {
     get db() {
       return database.db;

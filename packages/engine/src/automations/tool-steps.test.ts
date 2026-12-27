@@ -5,8 +5,7 @@ import { assert, beforeEach, vi } from "vite-plus/test";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 import { AppError, type ReportError } from "@clanki/contracts/errors";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
-import { Db } from "@clanki/db/service";
-import { createTestUser, runWithDb, setUpTestDatabase } from "@clanki/db/testing";
+import { createTestUser, runWithDb, setUpTestDatabase, testServices } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
@@ -121,7 +120,7 @@ it.effect.each<[string, Record<string, unknown>, RegExp]>([
 
     expect(error).toMatchObject({ code: "validation_error" });
     expect(error.message).toMatch(message);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );
 
 it.effect("refuses a tool that is not offered, or is of another user", () =>
@@ -131,7 +130,7 @@ it.effect("refuses a tool that is not offered, or is of another user", () =>
 
     expect(missing.message).toMatch(/no connected server/);
     expect(others.message).toMatch(/no connected server/);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );
 
 it.effect("sends values with their own type, and uses the answer in the next call", () =>
@@ -162,7 +161,7 @@ it.effect("sends values with their own type, and uses the answer in the next cal
       status: "success",
       stepResults: { last: { output: { note: { id: "n2" } }, text: "Done" } },
     });
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );
 
 it.effect("leaves out an empty value, which counts as missing for a required field", () =>
@@ -178,7 +177,7 @@ it.effect("leaves out an empty value, which counts as missing for a required fie
     ]);
     callTool.mockReturnValueOnce(answer({ id: null }));
     expect((yield* Effect.flip(required.execute)).message).toMatch(/input\.title is missing/);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );
 
 it.effect(
@@ -200,7 +199,7 @@ it.effect(
       const outputError = yield* Effect.flip(wrongOutput.execute);
       expect(outputError).toBeInstanceOf(NonRetryableJobError);
       expect(outputError.message).toMatch(/output\.note\.id must be string/);
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
 );
 
 it.effect("tries again only when the server did not get the call", () =>
@@ -220,5 +219,5 @@ it.effect("tries again only when the server did not get the call", () =>
     expect(cutOff).toBeInstanceOf(NonRetryableJobError);
     expect(cutOff.message).toMatch(/may have taken effect/);
     expect(callTool).toHaveBeenCalledTimes(2);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );

@@ -11,12 +11,11 @@ import { assert, afterEach, beforeEach, describe, vi } from "vite-plus/test";
 import { AiPermanentError, isAppError, type ReportError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
-import { Db } from "@clanki/db/service";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
-import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase, runWithDb, testServices } from "@clanki/db/testing";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
@@ -115,7 +114,7 @@ describe("executeAutomationRun", () => {
 
       expect(hits).toStrictEqual(["/first", "/second", "/second"]);
       expect(yield* loadRun).toMatchObject({ status: "success", error: null });
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("tells open apps when a run is saved, starts and ends, and not of its steps", () =>
@@ -133,7 +132,7 @@ describe("executeAutomationRun", () => {
       failSecond = false;
       yield* execute;
       expect(countChanges()).toBe(3);
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("records why a run failed", () =>
@@ -143,7 +142,7 @@ describe("executeAutomationRun", () => {
       yield* recordFailure(new Error("gave up"));
 
       expect(yield* loadRun).toMatchObject({ status: "failed", error: "gave up" });
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("gives up on a webhook that does not answer", () =>
@@ -156,7 +155,7 @@ describe("executeAutomationRun", () => {
       yield* TestClock.adjust("10 minutes");
 
       expect((yield* Fiber.join(running)).message).toMatch(/did not answer/);
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("does not wait for the body of an error", () =>
@@ -164,7 +163,7 @@ describe("executeAutomationRun", () => {
       const { execute } = yield* triggerRun([webhookStep("endless")]);
 
       expect((yield* Effect.flip(execute)).message).toMatch(/status 500/);
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("saves the result of a row that it was writing when it is interrupted", () =>
@@ -193,7 +192,7 @@ describe("executeAutomationRun", () => {
       Effect.ensuring(
         Effect.sync(() => subscribeToRowEvents("writing", () => Effect.succeed(NOTHING))),
       ),
-      Effect.provide(Db.layer),
+      Effect.provide(testServices),
     ),
   );
 
@@ -215,7 +214,7 @@ describe("executeAutomationRun", () => {
         message: "Number 1 came in",
       });
       expect(yield* loadRun).toMatchObject({ stepResults: { tell: { phones: 2 } } });
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("fails when a notification turns out to have no text", () =>
@@ -225,7 +224,7 @@ describe("executeAutomationRun", () => {
       ]);
 
       expect((yield* Effect.flip(execute)).message).toMatch(/no text/);
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   const askStep: AutomationStep = {
@@ -270,7 +269,7 @@ describe("executeAutomationRun", () => {
         required: ["label", "senders"],
         additionalProperties: false,
       });
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("asks the AI for output fields that are named as a JSON Schema keyword", () =>
@@ -287,7 +286,7 @@ describe("executeAutomationRun", () => {
         required: ["type", "required"],
       });
       expect(yield* loadRun).toMatchObject({ stepResults: { ask } });
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("waits until the AI has stopped when it is interrupted", () =>
@@ -310,7 +309,7 @@ describe("executeAutomationRun", () => {
       yield* Fiber.interrupt(running);
 
       expect(hasStopped).toHaveBeenCalledOnce();
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("does not retry an AI step when the user has to do something first", () =>
@@ -322,6 +321,6 @@ describe("executeAutomationRun", () => {
 
       expect(error).toBeInstanceOf(NonRetryableJobError);
       expect(error.message).toContain("Not signed in");
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 });
