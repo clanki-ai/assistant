@@ -7,11 +7,9 @@ import {
   deletePairingLink,
   devicesQuery,
   newDevicesQuery,
-  phoneAccessQuery,
-  savePhoneAddress,
   tailscaleQuery,
 } from "@clanki/client/data/account";
-import { useMutation, useQuery } from "@clanki/client/react";
+import { useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConnectSwitch } from "#/components/settings/ConnectSwitch.tsx";
 import { QrCode } from "#/components/settings/QrCode.tsx";
@@ -26,7 +24,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 
 export function PhoneAccess({
   devices,
@@ -35,10 +32,11 @@ export function PhoneAccess({
   devices: readonly Device[];
   isDesktop: boolean;
 }) {
-  const { data: access, error } = useQuery(phoneAccessQuery());
   const { data: tailscale, error: tailscaleError } = useQuery(isDesktop ? tailscaleQuery() : null);
   const { data: connect } = useQuery(isDesktop ? connectQuery() : null);
-  const address = tailscale?.address ?? access?.address ?? null;
+  const address = tailscale?.address ?? null;
+  // Without an account, the relay refuses this computer, so its code would not work.
+  const usesConnect = connect?.isOn === true && connect.account !== "missing";
   const [known, setKnown] = useState<Set<string> | null>(null);
   const setIsConnecting = (isOpen: boolean) =>
     setKnown(isOpen ? new Set(devices.map(({ id }) => id)) : null);
@@ -48,25 +46,15 @@ export function PhoneAccess({
       <h3 id="phone-access" className="font-heading font-medium">
         Phone and other computers
       </h3>
-      <ErrorAlert
-        title={
-          access
-            ? "Could not refresh the address for phones"
-            : "Could not load the address for phones"
-        }
-        error={error}
-      />
-      {access && isDesktop ? (
+      {isDesktop ? (
         <>
           {tailscale ? (
             <TailscaleSwitch />
           ) : (
             <ErrorAlert title="Could not check Tailscale" error={tailscaleError} />
           )}
-          {tailscale?.isOn ? (
-            address && <p className="text-sm text-muted-foreground">Phones open {address}.</p>
-          ) : (
-            <AddressForm key={access.address} address={access.address} />
+          {address === null ? null : (
+            <p className="text-sm text-muted-foreground">Phones open {address}.</p>
           )}
           <ConnectSwitch />
           <Button size="sm" onClick={() => setIsConnecting(true)}>
@@ -75,103 +63,43 @@ export function PhoneAccess({
           </Button>
           <Dialog open={known !== null} onOpenChange={setIsConnecting}>
             <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-              {address === null && !connect?.isOn ? (
-                <Preparation port={access.port} hasSwitch={Boolean(tailscale)} />
+              {address === null && !usesConnect ? (
+                <Preparation hasTailscale={Boolean(tailscale)} />
               ) : (
-                <Pairing address={connect?.isOn ? null : address} known={known} />
+                <Pairing address={usesConnect ? null : address} known={known} />
               )}
             </DialogContent>
           </Dialog>
         </>
-      ) : null}
-      {access && !isDesktop ? (
+      ) : (
         <p className="text-sm text-muted-foreground">
-          {access.address === null
-            ? "To connect a phone or another computer, open Settings in Clanki on the computer that runs it."
-            : `Phones open Clanki at ${access.address}. Change this in Settings on the computer that runs Clanki.`}
+          To connect a phone or another computer, open Settings in Clanki on the computer that runs
+          it.
         </p>
-      ) : null}
+      )}
     </section>
   );
 }
 
-function AddressForm({ address }: { address: string | null }) {
-  const [text, setText] = useState(address ?? "");
-  const save = useMutation(savePhoneAddress);
-
-  return (
-    <form
-      className="space-y-1.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.run(text.trim() || null);
-      }}
-    >
-      <label className="block space-y-1.5 text-sm">
-        <span>Address for phones</span>
-        <span className="flex gap-2">
-          <Input
-            value={text}
-            onChange={({ target }) => setText(target.value)}
-            placeholder="https://mac.example.ts.net"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={save.isPending || text.trim() === (address ?? "")}
-          >
-            Save
-          </Button>
-        </span>
-      </label>
-      <ErrorAlert title="Could not save the address" error={save.error} />
-    </form>
-  );
-}
-
-function Preparation({ port, hasSwitch }: { port: number; hasSwitch: boolean }) {
+function Preparation({ hasTailscale }: { hasTailscale: boolean }) {
   return (
     <>
       <DialogHeader>
         <DialogTitle>Connect a phone or another computer</DialogTitle>
         <DialogDescription>
-          Turn on Connect in Settings, or use Tailscale, a private network between your own devices.
-          You set it up once.
+          Your other device needs a way to reach this computer. You set it up once.
         </DialogDescription>
       </DialogHeader>
-      {hasSwitch ? (
+      <ConnectSwitch />
+      {hasTailscale ? (
         <>
-          <p>Install Tailscale on this computer and on your phone, with the same account.</p>
+          <p>
+            Or install Tailscale on this computer and on the other device, with the same account,
+            and turn this on:
+          </p>
           <TailscaleSwitch />
         </>
-      ) : (
-        <ManualSteps port={port} />
-      )}
-    </>
-  );
-}
-
-function ManualSteps({ port }: { port: number }) {
-  return (
-    <>
-      <ol className="list-decimal space-y-3 pl-5">
-        <li>Install Tailscale on this computer and on your phone, with the same account.</li>
-        <li>
-          Run this in a terminal on this computer:
-          <pre className="mt-1.5 overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
-            tailscale serve --bg {port}
-          </pre>
-          <span className="mt-1.5 block text-muted-foreground">
-            Tailscale may ask you to turn on HTTPS. The name of this computer then appears in a
-            public list of certificates. Your data does not.
-          </span>
-        </li>
-        <li>Enter the address that starts with https:// from its answer.</li>
-      </ol>
-      <AddressForm address={null} />
+      ) : null}
     </>
   );
 }

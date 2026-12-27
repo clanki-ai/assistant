@@ -8,7 +8,6 @@ import { JobRunner } from "@clanki/engine/jobs";
 import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { saveServerAddress } from "#/lib/auth/address.ts";
-import { loadPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { runTailscale } from "#/lib/auth/tailscale.ts";
 import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
@@ -45,7 +44,6 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   await startServices();
   // Refuses to start with a damaged file, instead of failing later in the background.
   await runEffect(loadSettings);
-  await runEffect(loadPhoneAddress);
   if (holder.clankiHasStarted) {
     // A reload that did not replace the services. The jobs of replaced ones have stopped with them.
     await runEffect(JobRunner.use((runner) => runner.stop(0)));

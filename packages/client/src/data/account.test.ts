@@ -9,9 +9,7 @@ import {
   devicesQuery,
   disconnectFromAccount,
   newDevicesQuery,
-  phoneAccessQuery,
   removeDevice,
-  savePhoneAddress,
   signInToConnect,
   switchConnect,
   switchTailscale,
@@ -79,32 +77,16 @@ it.effect("puts a phone on the list that connects while a screen waits for it", 
   }).pipe(Effect.provide(services)),
 );
 
-it.effect("shows the address as the server saved it", () =>
-  Effect.gen(function* () {
-    const server = fakeServer();
-    const saved = { address: "https://mac.example.ts.net", port: 3000 };
-    server.answer("GET /api/phone-address", data({ address: null, port: 3000 }));
-    server.answer("PUT /api/phone-address", data(saved));
-    const access = yield* open(phoneAccessQuery());
-    yield* savePhoneAddress("mac.example.ts.net/");
-    expect(access.read().data).toStrictEqual(saved);
-  }).pipe(Effect.provide(services)),
-);
-
-it.effect("shows what turning the Tailscale switch did, also to the address for phones", () =>
+it.effect("shows what turning the Tailscale switch did", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     const address = "https://mac.example.ts.net";
-    server.answer("GET /api/phone-address", data({ address: null, port: 3000 }));
     server.answer("GET /api/tailscale", data({ isOn: false, address: null, problem: null }));
     server.answer("PUT /api/tailscale", data({ isOn: true, address, problem: null }));
-    const access = yield* open(phoneAccessQuery());
     const tailscale = yield* open(tailscaleQuery());
-    server.answer("GET /api/phone-address", data({ address, port: 3000 }));
     yield* switchTailscale(true);
     yield* settle;
     expect(tailscale.read().data).toMatchObject({ isOn: true, address });
-    expect(access.read().data).toMatchObject({ address });
   }).pipe(Effect.provide(services)),
 );
 

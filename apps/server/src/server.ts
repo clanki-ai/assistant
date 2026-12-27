@@ -34,7 +34,7 @@ async function respond(request: Request, site: Site, started: Promise<void>): Pr
   }
 }
 
-/** The addresses for phones are in the database, so they are only trusted once that is open. */
+/** Asks the services for the address of Tailscale, so only once they run. */
 function loadTrustedOrigins(started: Promise<void>): Promise<string[]> {
   return started.then(
     () => runEffect(getTrustedOrigins),

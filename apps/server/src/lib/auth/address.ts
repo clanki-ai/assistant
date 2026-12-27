@@ -5,8 +5,6 @@ import * as Effect from "effect/Effect";
 import { renderUnicodeCompact } from "uqr";
 
 import { getConfig, type AppConfig } from "#/config/index.ts";
-import { phoneAddressSchema } from "@clanki/contracts/api/devices";
-import { parseOrNull } from "@clanki/contracts/parse";
 
 import {
   createOneTimeLink,
@@ -15,6 +13,8 @@ import {
 } from "./links.ts";
 
 const FILE = "server-address";
+/** Other devices cannot open these over HTTPS. */
+const LOCAL_NAME = /^(?:[\d.]+|\[.*\]|[^.]+\.?|.+\.localhost\.?)$/;
 
 export function saveServerAddress({ dataDir, auth }: AppConfig): void {
   writeFileSync(join(dataDir, FILE), `${auth.baseUrl}\n`, { mode: 0o600 });
@@ -37,8 +37,8 @@ export function describeLink(link: string): string {
   if (link.startsWith("clanki:")) {
     return `\nOpen this link with the Clanki app on another device. It works once, for ${PAIRING_LINK_LIFETIME_MINUTES} minutes:\n\n  ${link}\n\n${renderUnicodeCompact(link)}\n\n`;
   }
-  const code = parseOrNull(phoneAddressSchema, new URL(link).origin)
-    ? `\n${renderUnicodeCompact(link)}\n`
-    : "";
+  const { protocol, hostname } = new URL(link);
+  const code =
+    protocol === "https:" && !LOCAL_NAME.test(hostname) ? `\n${renderUnicodeCompact(link)}\n` : "";
   return `\nOpen Clanki in your browser. This link works once, for ${LINK_LIFETIME_MINUTES} minutes:\n\n  ${link}\n${code}\n`;
 }

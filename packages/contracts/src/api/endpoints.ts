@@ -30,9 +30,7 @@ import {
   deviceSchema,
   notificationsSchema,
   pairingLinkSchema,
-  phoneAccessSchema,
   pushTokenSchema,
-  savePhoneAddressSchema,
 } from "./devices.ts";
 import {
   chooseModelSchema,
@@ -122,10 +120,6 @@ export const pairingLinksApi = defineApi("/api/pairing-links", {
 });
 export const pairingLinkApi = defineApi("/api/pairing-links/$id", {
   DELETE: endpoint({ data: Schema.Null }),
-});
-export const phoneAddressApi = defineApi("/api/phone-address", {
-  GET: endpoint({ data: phoneAccessSchema }),
-  PUT: endpoint({ body: savePhoneAddressSchema, data: phoneAccessSchema }),
 });
 export const tailscaleApi = defineApi("/api/tailscale", {
   GET: endpoint({ data: Schema.NullOr(tailscaleStateSchema) }),

@@ -11,11 +11,11 @@ import { createConnectLink } from "#/lib/connect/link.ts";
 import { getPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { AppError } from "@clanki/contracts/errors";
 
-class NoPhoneAddress extends AppError {
-  readonly _tag = "NoPhoneAddress";
+class NotReachable extends AppError {
+  readonly _tag = "NotReachable";
 
   constructor() {
-    super("Enter the address for phones first", "no_phone_address", 409);
+    super("Turn on Tailscale or Connect first", "not_reachable", 409);
   }
 }
 
@@ -27,7 +27,7 @@ export const pairingLinksRoute = defineRoute(pairingLinksApi, {
         if (yield* isConnectOn) {
           return apiSuccess(yield* createConnectLink);
         }
-        const address = (yield* getPhoneAddress) ?? (yield* Effect.fail(new NoPhoneAddress()));
+        const address = (yield* getPhoneAddress) ?? (yield* Effect.fail(new NotReachable()));
         return apiSuccess(yield* createOneTimeLink(address, PAIRING_LINK_LIFETIME_MINUTES));
       }),
     ),

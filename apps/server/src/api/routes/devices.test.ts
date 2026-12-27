@@ -2,14 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import * as Schema from "effect/Schema";
 
 import { exchangeForSession } from "#/lib/auth/exchange.ts";
-import {
-  getPhoneAddress,
-  getTrustedOrigins,
-  loadPhoneAddress,
-  savePhoneAddress,
-} from "#/lib/auth/phone-address.ts";
+import { getTrustedOrigins, PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { createSession, findSession } from "#/lib/auth/sessions.ts";
-import { rejectUntrustedRequest } from "#/lib/request-guard.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { deviceSchema, pairingLinkSchema } from "@clanki/contracts/api/devices";
@@ -20,7 +14,6 @@ import { devicesRoute } from "./devices.ts";
 import { deviceRoute } from "./devices/$id.ts";
 import { pairingLinksRoute as linksRoute } from "./pairing-links.ts";
 import { pairingLinkRoute as linkRoute } from "./pairing-links/$id.ts";
-import { phoneAddressRoute as addressRoute } from "./phone-address.ts";
 
 const PHONE = "https://mac.example.ts.net";
 const SECRET = "the-local-secret";
@@ -62,12 +55,17 @@ const getToken = (href: string) => new URL(href).hash.slice(1);
 const pair = async () => open({ link: getToken((await createLink()).href) });
 const listDevices = async () =>
   readData(await callApi(devicesRoute, "GET"), Schema.Array(deviceSchema));
-const saveAddress = (address: unknown) => callApi(addressRoute, "PUT", { body: { address } });
+const setPhoneAddress = (address: string | null) =>
+  runEffect(
+    PhoneAddress.useSync((phoneAddress) => {
+      phoneAddress.current = address;
+    }),
+  );
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   await createTestUser(database.db);
-  await runEffect(savePhoneAddress(PHONE));
+  await setPhoneAddress(PHONE);
   token = await open({ secret: SECRET });
 });
 afterEach(async () => {
@@ -75,7 +73,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it("only the desktop app connects phones and changes their address", async () => {
+it("only the desktop app connects phones", async () => {
   const link = await createLink();
   const phone = await open({ link: getToken((await createLink()).href) });
 
@@ -83,12 +81,8 @@ it("only the desktop app connects phones and changes their address", async () =>
   const refused = [
     await callApi(linksRoute, "POST"),
     await callApi(linkRoute, "DELETE", { params: { id: link.id } }),
-    await saveAddress("https://other.example.ts.net"),
-    await saveAddress(null),
   ];
-  expect(refused.map(({ status }) => status)).toStrictEqual([403, 403, 403, 403]);
-  expect(await runEffect(getPhoneAddress)).toBe(PHONE);
-  expect((await callApi(addressRoute, "GET")).status).toBe(200);
+  expect(refused.map(({ status }) => status)).toStrictEqual([403, 403]);
 
   token = "";
   expect((await callApi(linksRoute, "POST")).status).toBe(401);
@@ -96,10 +90,10 @@ it("only the desktop app connects phones and changes their address", async () =>
 });
 
 describe("a pairing link", () => {
-  it("has the address for phones, never that of the request", async () => {
+  it("has the address of Tailscale, never that of the request", async () => {
     expect(new URL((await createLink()).href).origin).toBe(PHONE);
 
-    await runEffect(savePhoneAddress(null));
+    await setPhoneAddress(null);
     expect((await callApi(linksRoute, "POST")).status).toBe(409);
   });
 
@@ -141,45 +135,4 @@ it("lists the devices, and removes phones but not the desktop app", async () => 
   expect(await runEffect(findSession(phone, "cookie"))).toBeNull();
   expect(await runEffect(findSession(app, "bearer"))).toBeNull();
   expect(await listDevices()).toHaveLength(1);
-});
-
-describe("the address for phones", () => {
-  it.each([
-    [" https://Mac.example.ts.net/chats?a=1 ", PHONE],
-    ["mac.example.ts.net", PHONE],
-    ["https://mac.example.ts.net:8443", `${PHONE}:8443`],
-  ])("%j is saved as %s", async (text, address) => {
-    expect((await saveAddress(text)).status).toBe(200);
-    expect(await runEffect(getPhoneAddress)).toBe(address);
-  });
-
-  it.each([
-    "http://mac.example.ts.net",
-    "127.0.0.1",
-    "https://127.1:3000",
-    "https://[::1]",
-    "https://localhost",
-    "https://a.localhost",
-    "https://mac",
-    "javascript://mac.example.ts.net",
-    "",
-  ])("cannot be %j", async (text) => {
-    expect((await saveAddress(text)).status).toBe(400);
-    expect(await runEffect(getPhoneAddress)).toBe(PHONE);
-  });
-
-  it("is trusted at once, until it is removed, and after a restart", async () => {
-    const isRefused = async () => {
-      const headers = { origin: PHONE };
-      const request = new Request(`${PHONE}/api/session`, { method: "POST", headers });
-      return rejectUntrustedRequest(request, await runEffect(getTrustedOrigins)) !== null;
-    };
-    expect(await isRefused()).toBe(false);
-    await saveAddress(null);
-    expect(await isRefused()).toBe(true);
-
-    await saveAddress(PHONE);
-    await runEffect(loadPhoneAddress);
-    expect(await isRefused()).toBe(false);
-  });
 });

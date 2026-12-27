@@ -6,12 +6,7 @@ import { setUpTestDatabase } from "@clanki/db/testing";
 
 import { runEffect, stopServices } from "#/lib/services.ts";
 
-import {
-  getPhoneAddress,
-  getTrustedOrigins,
-  loadPhoneAddress,
-  savePhoneAddress,
-} from "./phone-address.ts";
+import { getPhoneAddress, getTrustedOrigins } from "./phone-address.ts";
 import { runTailscale } from "./tailscale.ts";
 
 const ADDRESS = "https://mac.example.ts.net";
@@ -44,8 +39,10 @@ const run = (action: Action, state: TailscaleState) =>
 it("keeps the address for phones the same as that of the switch", async () => {
   await run("on", ON);
   expect(await runEffect(getPhoneAddress)).toBe(ADDRESS);
+  expect(await runEffect(getTrustedOrigins)).toContain(ADDRESS);
   await run("check", { ...ON, address: "https://new.example.ts.net" });
   expect(await runEffect(getPhoneAddress)).toBe("https://new.example.ts.net");
+  expect(await runEffect(getTrustedOrigins)).not.toContain(ADDRESS);
   await run("check", { ...OFF, problem: "public" });
   expect(await runEffect(getPhoneAddress)).toBeNull();
 });
@@ -130,22 +127,6 @@ it("checks again, less and less often, until it works or is turned off", async (
   await runWith("check", ask);
   await run("off", OFF);
   expect(await countChecks(3_000)).toBe(0);
-});
-
-it("never changes the address that the owner entered", async () => {
-  const typed = "https://hand.example.com";
-  await runEffect(savePhoneAddress(typed));
-  await run("on", ON);
-  expect(await runEffect(getPhoneAddress)).toBe(ADDRESS);
-  expect(await runEffect(getTrustedOrigins)).toStrictEqual(
-    expect.arrayContaining([ADDRESS, typed]),
-  );
-
-  await run("check", { ...ON, address: null, problem: "stopped" });
-  await run("off", OFF);
-  await runEffect(loadPhoneAddress);
-  expect(await runEffect(getPhoneAddress)).toBe(typed);
-  expect(await runEffect(getTrustedOrigins)).not.toContain(ADDRESS);
 });
 
 it("asks nothing once the desktop app is gone", async () => {
