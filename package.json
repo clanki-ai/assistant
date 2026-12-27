@@ -11,7 +11,6 @@
     "clanki": "node apps/server/scripts/clanki.ts",
     "check": "vp run check:code && vp run check:boundaries && vp run check:deps && vp run check:tests",
     "fix": "vp check --fix",
-    "knip": "vp run check:deps",
     "test": "vp run check:tests",
     "smoke": "node scripts/smoke.ts",
     "generate-routes": "pnpm --filter @clanki/web generate-routes",
