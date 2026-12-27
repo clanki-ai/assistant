@@ -4,7 +4,6 @@ export function NeutralScreen() {
       className="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground"
       aria-live="polite"
       aria-busy="true"
-      data-testid="neutral-screen"
     >
       Loading…
     </div>
