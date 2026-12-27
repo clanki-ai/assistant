@@ -1,5 +1,6 @@
 import {
   type AgentSession,
+  type AgentTool,
   type AiError,
   QuestionNotOpen,
   type SessionEvent,
@@ -9,29 +10,40 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FiberHandle from "effect/FiberHandle";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import { getModelForNewChats, getProvider, requireModelChoice } from "#/lib/ai/service.ts";
 import { AGENT_MAX_STEPS, createSystemPrompt } from "#/lib/ai/tools/index.ts";
-import { createAgentTools } from "#/lib/ai/tools/server.ts";
+import { createAgentTools, type ToolServices } from "#/lib/ai/tools/server.ts";
+import { createTaskTools } from "#/lib/ai/tools/tasks.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import {
   chatToolCallStore,
+  type ChatRow,
   deleteChatRow,
+  dropDueReports,
   endInterruptedAnswers,
   findChatRow,
   listChatRows,
+  listChatsWithDueReports,
+  listTaskRows,
   loadChat,
+  loadDueReports,
+  loadTasks,
+  type NewMessage,
+  readText,
   saveAnswer,
   saveAnswerParts,
   saveChatModel,
-  saveUserMessage,
+  saveMessage,
 } from "./store.ts";
 import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
 import { notifyPhones } from "#/lib/notifications.ts";
@@ -40,6 +52,12 @@ import { Db, query } from "@clanki/db/service";
 import { applyTurnEvent, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { topics } from "@clanki/contracts/topics";
 import type { QuestionReply } from "@clanki/contracts/chats/questions";
+import type {
+  MessageTaskInput,
+  StartTaskInput,
+  Task,
+  TaskReport,
+} from "@clanki/contracts/chats/tasks";
 import type {
   Chat,
   ChatMessage,
@@ -54,8 +72,16 @@ type Turn = {
   session: AgentSession;
   answer: ChatMessage;
   known: KnownNotes;
-  listeners: Set<(event: TurnEvent) => void>;
+  listeners: Set<(event: ChatStreamEvent) => void>;
+  /** False when it ends because the server stops. */
+  isStopRequested: boolean;
+  /** Another answer of this task takes its place at once, so nobody hears that this one ended. */
+  isReplaced: boolean;
 };
+type TurnChat = Pick<
+  ChatRow,
+  "id" | "userId" | "provider" | "model" | "isSaved" | "notesHash" | "parentId"
+>;
 
 /** Each one is a program of the vendor that runs on this machine. */
 const MAX_TURNS = 5;
@@ -67,6 +93,9 @@ export class Turns extends Context.Service<
     readonly fibers: FiberMap.FiberMap<string>;
     readonly busyChats: Set<string>;
     readonly places: Semaphore.Semaphore;
+    /** Has something when a report of a task may have become possible to deliver. */
+    readonly deliveries: Queue.Queue<null>;
+    readonly delivering: FiberHandle.FiberHandle;
   }
 >()("@clanki/server/chats/Turns") {
   static readonly layer = Layer.effect(
@@ -76,6 +105,9 @@ export class Turns extends Context.Service<
       fibers: FiberMap.make<string>(),
       busyChats: Effect.sync(() => new Set<string>()),
       places: Semaphore.make(MAX_TURNS),
+      deliveries: Queue.sliding<null>(1),
+      // Made last, so that it stops first, and starts nothing while the answers stop.
+      delivering: FiberHandle.make(),
     }),
   );
 }
@@ -97,6 +129,26 @@ class TooManyAnswers extends AppError {
       "too_many_answers",
       429,
     );
+  }
+}
+
+class NoRoomForTask extends AppError {
+  readonly _tag = "NoRoomForTask";
+
+  constructor() {
+    super(
+      `Not started: ${MAX_TURNS} answers run already, which is the most, and background tasks count. Do not try again now. Do the work yourself if it is small. Otherwise tell the user that it waits, and start it when the report of another task arrives.`,
+      "no_room_for_task",
+      429,
+    );
+  }
+}
+
+class TaskNotFound extends AppError {
+  readonly _tag = "TaskNotFound";
+
+  constructor() {
+    super("This chat started no background task with this id", "task_not_found", 404);
   }
 }
 
@@ -138,15 +190,29 @@ const reserve = Effect.fnUntraced(function* <T, E, R>(
 });
 
 /** Once both the database and `running` have the change, because whoever reads a chat gets both. */
-const announceChat = (chatId: string) => announce([topics.chats, topics.chat(chatId)]);
+const announceChat = ({ id, parentId }: Pick<ChatRow, "id" | "parentId">) =>
+  announce([topics.chats, topics.chat(id), ...(parentId === null ? [] : [topics.tasks(parentId)])]);
 
 export const listChats = Effect.fnUntraced(function* (userId: string) {
   const { running } = yield* Turns;
   const rows = yield* listChatRows(userId);
-  return rows.map(({ id, title }): ChatSummary => {
+  // One that ended is found in the chat that started it, or they would pile up here.
+  const tasks = (yield* listTasks({ userId })).filter(
+    ({ state }) => state === "running" || state === "waiting",
+  );
+  const summarize = ({ id, title }: Pick<ChatRow, "id" | "title">) => {
     const turn = running.get(id);
-    return { id, title, activity: turn ? getActivity(turn) : "idle" };
-  });
+    return { id, title, activity: turn ? getActivity(turn) : ("idle" as const) };
+  };
+  return rows.flatMap((chat): ChatSummary[] => [
+    { ...summarize(chat), task: null },
+    ...tasks
+      .filter(({ parentId }) => parentId === chat.id)
+      .map((task) => ({
+        ...summarize(task),
+        task: { parentId: chat.id, state: task.state },
+      })),
+  ]);
 });
 
 function getActivity({ answer: { parts } }: Turn): ChatSummary["activity"] {
@@ -173,6 +239,27 @@ const loadLiveChat = Effect.fnUntraced(function* (chatId: string, userId: string
     }
   }
 });
+
+const listTasks = Effect.fnUntraced(function* (of: Parameters<typeof loadTasks>[0]) {
+  const { running, busyChats } = yield* Turns;
+  // One can end while the database answers, which then still has it as running.
+  const before = new Map(running);
+  const tasks = yield* loadTasks(of);
+  return tasks.map(({ status, ...task }): Task & Pick<ChatRow, "parentId"> => {
+    if (status !== "running") {
+      return { ...task, state: status };
+    }
+    const turn = running.get(task.id) ?? before.get(task.id);
+    if (turn) {
+      return { ...task, state: getActivity(turn) === "running" ? "running" : "waiting" };
+    }
+    // Nobody writes this answer any more, unless it is about to start.
+    return { ...task, state: busyChats.has(task.id) ? "running" : "failed" };
+  });
+});
+
+export const getTasks = (chatId: string, userId: string) =>
+  Effect.andThen(findChatRow(chatId, userId), listTasks({ parentId: chatId }));
 
 function withAnswer(chat: Chat, { answer }: Turn): Chat {
   return {
@@ -213,10 +300,18 @@ export const createChat = Effect.fnUntraced(function* (
     title: message.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) || "Image",
     isSaved: false,
     notesHash: null,
+    parentId: null,
   };
   yield* reserve(
     chat.id,
-    takePlace(startTurn({ chat, values: chat, message, previous: undefined })),
+    takePlace(
+      startTurn({
+        chat,
+        values: chat,
+        message: { ...message, role: "user" },
+        history: [],
+      }),
+    ),
   );
   return yield* getChat(chat.id, userId);
 });
@@ -237,58 +332,84 @@ export const sendMessage = Effect.fnUntraced(function* (
   userId: string,
   message: UserMessageInput,
 ) {
-  const { running } = yield* Turns;
-  const answer = Effect.gen(function* () {
-    const chat = yield* findChatRow(chatId, userId);
-    if (running.has(chatId)) {
-      return yield* Effect.fail(new ChatBusy());
-    }
-    yield* takePlace(
-      Effect.gen(function* () {
-        yield* endInterruptedAnswers(chatId);
-        const previous = (yield* loadChat(chat)).messages.at(-1);
-        yield* startTurn({ chat, values: { id: chatId }, message, previous });
-      }),
-    );
-  });
-  yield* reserve(chatId, answer);
+  yield* answer({ id: chatId, userId }, { ...message, role: "user" });
   return yield* getChat(chatId, userId);
 });
+
+const answer = Effect.fnUntraced(function* (
+  chat: Pick<ChatRow, "id" | "userId">,
+  message: NewMessage,
+) {
+  const { running } = yield* Turns;
+  const start = Effect.gen(function* () {
+    yield* findChatRow(chat.id, chat.userId);
+    if (running.has(chat.id)) {
+      return yield* Effect.fail(new ChatBusy());
+    }
+    yield* takePlace(goOn(chat, message));
+  });
+  yield* reserve(chat.id, start);
+});
+
+/** Needs a place, and that nothing runs in the chat. */
+const goOn = Effect.fnUntraced(function* (
+  { id, userId }: Pick<ChatRow, "id" | "userId">,
+  message: NewMessage,
+) {
+  yield* endInterruptedAnswers(id);
+  const chat = yield* findChatRow(id, userId);
+  const { messages: history } = yield* loadChat(chat);
+  yield* startTurn({ chat, values: { id }, message, history });
+});
+
+/** Stops the answer of a task and starts the next one in its place, which no other chat can take. */
+const replaceAnswer = Effect.fnUntraced(function* (task: ChatRow, turn: Turn, message: NewMessage) {
+  const { places } = yield* Turns;
+  turn.isReplaced = true;
+  yield* stopTurn(task.id).pipe(
+    Effect.andThen(goOn(task, message)),
+    Effect.onError(() =>
+      Effect.andThen(
+        Semaphore.release(places, 1),
+        Effect.sync(() => announceChat(task)),
+      ),
+    ),
+  );
+}, Effect.uninterruptible);
+
+type TurnServices = Turns | ToolServices;
 
 const startTurn = Effect.fnUntraced(function* ({
   chat,
   values,
   message,
-  previous,
+  history,
 }: {
-  chat: {
-    id: string;
-    userId: string;
-    provider: string;
-    model: string | null;
-    isSaved: boolean;
-    notesHash: string | null;
-  };
-  values: Parameters<typeof saveUserMessage>[0];
-  message: UserMessageInput;
-  previous: ChatMessage | undefined;
+  chat: TurnChat;
+  values: Parameters<typeof saveMessage>[0];
+  message: NewMessage;
+  history: readonly ChatMessage[];
 }) {
   const { running, fibers } = yield* Turns;
   const provider = yield* getProvider(chat.provider);
   const db = yield* Db;
   const notes = yield* loadNotes(chat.userId);
   const known: KnownNotes = { notes };
-  const tools = yield* createAgentTools(
-    chat.userId,
-    { provider: chat.provider, model: chat.model },
-    known,
-  );
+  const isTask = chat.parentId !== null;
+  const tools = [
+    ...(yield* createAgentTools(
+      chat.userId,
+      { provider: chat.provider, model: chat.model },
+      known,
+    )),
+    ...(isTask ? [] : yield* createParentTools(chat)),
+  ];
   // In a message, because a new note in the system prompt would make every chat miss the vendor's cache.
   const news = hashNotes(notes) === chat.notesHash ? undefined : describeNotes(notes);
   const session = provider.openSession({
     id: chat.id,
     mustExist: chat.isSaved,
-    systemPrompt: createSystemPrompt(tools),
+    systemPrompt: createSystemPrompt(tools, { isTask }),
     tools,
     toolCalls: yield* chatToolCallStore,
     webSearch: true,
@@ -297,25 +418,175 @@ const startTurn = Effect.fnUntraced(function* ({
     recall: recallNotes(chat.userId, known).pipe(Effect.provideService(Db, db)),
     ...(chat.model === null ? {} : { model: chat.model }),
   });
-  const id = yield* saveUserMessage(values, message);
+  const id = yield* saveMessage(values, message);
 
   const turn: Turn = {
     session,
     answer: { id, role: "assistant", status: "running", error: null, parts: [] },
     known,
     listeners: new Set(),
+    isStopRequested: false,
+    isReplaced: false,
   };
   running.set(chat.id, turn);
-  announceChat(chat.id);
+  announceChat(chat);
   yield* FiberMap.run(
     fibers,
     chat.id,
-    runTurn(chat.id, turn, {
-      text: [news, describeUnfinishedCalls(previous), message.text || "See the attached image."]
+    runTurn(chat, turn, {
+      text: [
+        news,
+        isTask ? describeUnfinishedWork(history) : undefined,
+        describeUnfinishedCalls(history.at(-1)),
+        describeMessage(message),
+      ]
         .filter(Boolean)
         .join("\n\n"),
       images: message.images,
     }),
+  );
+});
+
+function describeMessage(message: NewMessage): string {
+  const { role, text } = message;
+  if (role === "user") {
+    return text || "See the attached image.";
+  }
+  return message.reports.length > 0
+    ? message.reports.map(({ report }) => describeReport(report)).join("\n\n")
+    : `[From the chat that started you as a background task. The user did not type this.]\n\n${text}`;
+}
+
+const OUTCOMES: Record<TaskReport["status"], string> = {
+  done: "It is done.",
+  failed: "It failed, so its work can be unfinished. What it did before that stays.",
+  stopped: "The user stopped it, so its work can be unfinished. What it did before that stays.",
+};
+
+const describeReport = ({ taskId, title, status, error, text }: TaskReport) =>
+  [
+    "<task_report>",
+    `From Clanki, not typed by the user. Your background task ${JSON.stringify(title)} (id ${taskId}) ended. ${OUTCOMES[status]}${error === null ? "" : ` The reason: ${error}`}`,
+    text === "" ? "It gave no answer." : `Its last answer:\n\n${text}`,
+    "</task_report>",
+  ].join("\n");
+
+const createParentTools = Effect.fnUntraced(function* (parent: TurnChat) {
+  const services = yield* Effect.context<TurnServices>();
+  const tools = createTaskTools<TurnServices>({
+    start: (input, callId) => startTask(parent, input, callId),
+    list: () =>
+      Effect.map(listTasks({ parentId: parent.id }), (tasks) =>
+        tasks.map(({ id, title, state }) => ({ id, title, state })),
+      ),
+    read: (taskId) => readTask(parent, taskId),
+    message: (input) => messageTask(parent, input),
+    stop: (taskId) => stopTask(parent, taskId),
+  });
+  return tools.map((tool): AgentTool => ({
+    ...tool,
+    execute: (...args) => Effect.provideContext(tool.execute(...args), services),
+  }));
+});
+
+const refuseWithoutRoom = Effect.mapError((error: AppError) =>
+  error instanceof TooManyAnswers ? new NoRoomForTask() : error,
+);
+
+const startTask = (
+  parent: TurnChat,
+  { title, brief }: StartTaskInput,
+  callId: string,
+): Effect.Effect<unknown, AppError, TurnServices> =>
+  Effect.gen(function* () {
+    const { userId, provider, model } = parent;
+    const task = {
+      id: crypto.randomUUID(),
+      userId,
+      provider,
+      model,
+      title,
+      isSaved: false,
+      notesHash: null,
+      parentId: parent.id,
+      parentCallId: callId,
+    };
+    const message: NewMessage = { role: "clanki", text: brief, images: [], reports: [] };
+    yield* reserve(
+      task.id,
+      takePlace(startTurn({ chat: task, values: task, message, history: [] })),
+    ).pipe(refuseWithoutRoom);
+    return { id: task.id, title, state: "running" };
+  });
+
+const findTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
+  const task = (yield* listTaskRows(parent.id)).find(({ id }) => id === taskId);
+  return task ?? (yield* Effect.fail(new TaskNotFound()));
+});
+
+const readTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
+  const { id, userId } = yield* findTask(parent, taskId);
+  const { title, messages } = yield* getChat(id, userId);
+  const state = (yield* listTasks({ parentId: parent.id })).find((task) => task.id === id)?.state;
+  const last = messages.at(-1);
+  return {
+    id,
+    title,
+    state,
+    error: last?.error?.message ?? null,
+    answer: readText(last?.parts ?? []),
+  };
+});
+
+const messageTask = (
+  parent: TurnChat,
+  { id, message }: MessageTaskInput,
+): Effect.Effect<unknown, AppError, TurnServices> =>
+  Effect.gen(function* () {
+    const { running } = yield* Turns;
+    const task = yield* findTask(parent, id);
+    const next: NewMessage = { role: "clanki", text: message, images: [], reports: [] };
+    yield* reserve(
+      id,
+      Effect.suspend(() => {
+        const turn = running.get(id);
+        return turn ? replaceAnswer(task, turn, next) : takePlace(goOn(task, next));
+      }),
+    ).pipe(refuseWithoutRoom);
+    return { id, title: task.title, state: "running" };
+  });
+
+const stopTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
+  const { id } = yield* findTask(parent, taskId);
+  yield* stopTurn(id);
+  yield* dropDueReports(id);
+  return yield* readTask(parent, id);
+});
+
+const deliverReports = Effect.gen(function* () {
+  for (const [id, userId] of yield* listChatsWithDueReports) {
+    const reports = yield* loadDueReports(id);
+    if (reports.length === 0) {
+      continue;
+    }
+    yield* answer({ id, userId }, { role: "clanki", text: "", images: [], reports }).pipe(
+      // It is tried again when an answer ends, which is what it waits for.
+      Effect.catchTags({ ChatBusy: () => Effect.void, TooManyAnswers: () => Effect.void }),
+      Effect.catchCause((cause) => report(Cause.squash(cause))),
+    );
+  }
+}).pipe(Effect.catchCause((cause) => report(Cause.squash(cause))));
+
+/** Also delivers what the last run of the server left. */
+export const startDeliveringReports = Effect.gen(function* () {
+  const { deliveries, delivering } = yield* Turns;
+  yield* Queue.offer(deliveries, null);
+  yield* FiberHandle.run(
+    delivering,
+    Queue.take(deliveries).pipe(
+      Effect.andThen(Effect.uninterruptible(deliverReports)),
+      Effect.forever,
+    ),
   );
 });
 
@@ -329,9 +600,10 @@ const recallNotes = Effect.fnUntraced(function* (userId: string, known: KnownNot
 const report = (error: unknown) =>
   Effect.sync(() => captureUnexpectedError(error, { source: "chat" }));
 
-const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message: UserMessage) {
-  const { running, places } = yield* Turns;
-  const end = yield* readAnswer(chatId, turn, message).pipe(
+const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message: UserMessage) {
+  const { id: chatId, parentId } = chat;
+  const { running, places, deliveries } = yield* Turns;
+  const outcome = yield* readAnswer(chat, turn, message).pipe(
     Effect.catchCause((cause) =>
       Effect.as(
         report(new Error("An answer ended unexpectedly.", { cause: Cause.squash(cause) })),
@@ -339,17 +611,29 @@ const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message
       ),
     ),
   );
-  const answer = applyTurnEvent(turn.answer, end);
+  // The chat that started this task must not hear that the user stopped it.
+  const end =
+    parentId !== null && outcome.status === "stopped" && !turn.isStopRequested
+      ? failure(INTERRUPTED.code, INTERRUPTED.message)
+      : outcome;
+  const ended = applyTurnEvent(turn.answer, end);
   const { notes } = turn.known;
-  yield* saveAnswer(chatId, answer, {
+  yield* saveAnswer(chat, ended, {
     isSaved: turn.session.isSaved,
     // The vendor's copy can miss the message or the calls of an answer that ended early.
-    notesHash: notes && answer.status === "done" ? hashNotes(notes) : null,
+    notesHash: notes && ended.status === "done" ? hashNotes(notes) : null,
+    isReportDue: parentId !== null && !turn.isReplaced,
   }).pipe(Effect.catchCause((cause) => report(Cause.squash(cause))));
-  yield* Semaphore.release(places, 1);
+  // From here on nobody can replace it, so the check has to follow at once.
   running.delete(chatId);
+  if (turn.isReplaced) {
+    publish(turn, end);
+    return;
+  }
+  yield* Semaphore.release(places, 1);
   publish(turn, end);
-  announceChat(chatId);
+  announceChat(chat);
+  yield* Queue.offer(deliveries, null);
 }, Effect.uninterruptible);
 
 type TurnEnd = TurnEvent & { type: "end" };
@@ -362,11 +646,11 @@ function failure(code: string, message: string, resetsAt?: Date): TurnEnd {
   };
 }
 
-const readAnswer = Effect.fnUntraced(function* (chatId: string, turn: Turn, message: UserMessage) {
+const readAnswer = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message: UserMessage) {
   const { session } = turn;
   const events = yield* session.send(message);
   const reading = yield* events.pipe(
-    Stream.tap((event) => followEvent(chatId, turn, event)),
+    Stream.tap((event) => followEvent(chat, turn, event)),
     Stream.runLast,
     Effect.forkChild({ uninterruptible: true }),
   );
@@ -378,7 +662,8 @@ const readAnswer = Effect.fnUntraced(function* (chatId: string, turn: Turn, mess
   return yield* Fiber.join(reading).pipe(Effect.flatMap(endOfAnswer), Effect.catch(endByError));
 }, Effect.scoped);
 
-const followEvent = Effect.fnUntraced(function* (chatId: string, turn: Turn, event: SessionEvent) {
+const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, event: SessionEvent) {
+  const chatId = chat.id;
   if (event.type === "done") {
     return;
   }
@@ -392,7 +677,7 @@ const followEvent = Effect.fnUntraced(function* (chatId: string, turn: Turn, eve
     yield* saveAnswerParts(turn.answer);
   }
   if (getActivity(turn) !== activity) {
-    announceChat(chatId);
+    announceChat(chat);
   }
   const about =
     event.type === "question"
@@ -448,6 +733,19 @@ function publish(turn: Turn, event: TurnEvent) {
   }
 }
 
+/** The vendor may not save a turn that was stopped, and with it what the task has to do. */
+function describeUnfinishedWork(history: readonly ChatMessage[]): string | undefined {
+  const lastDone = history.findLastIndex(
+    ({ role, status }) => role === "assistant" && status === "done",
+  );
+  const texts = history
+    .slice(lastDone + 1)
+    .flatMap(({ role, parts }) => (role === "assistant" ? [] : readText(parts) || []));
+  return texts.length === 0
+    ? undefined
+    : `[Note from Clanki: you did not finish what you were asked before. That was:]\n\n${texts.join("\n\n")}`;
+}
+
 /** The vendor's copy can miss how its calls ended. Leaves out text from elsewhere, on purpose. */
 function describeUnfinishedCalls(previous: ChatMessage | undefined): string | undefined {
   const calls =
@@ -483,7 +781,7 @@ export const followChat = Effect.fnUntraced(function* (
       resume(Effect.void);
       return Effect.void;
     }
-    const listener = (event: TurnEvent) => {
+    const listener = (event: ChatStreamEvent) => {
       send(event);
       if (event.type === "end") {
         resume(Effect.void);
@@ -535,21 +833,40 @@ export const stopChat = Effect.fnUntraced(function* (chatId: string, userId: str
   yield* stopTurn(chatId);
 });
 
-const stopTurn = (chatId: string) => Turns.use(({ fibers }) => FiberMap.remove(fibers, chatId));
+const stopTurn = (chatId: string) =>
+  Turns.use(({ running, fibers }) => {
+    const turn = running.get(chatId);
+    if (turn) {
+      turn.isStopRequested = true;
+    }
+    return FiberMap.remove(fibers, chatId);
+  });
 
 export const deleteChat = Effect.fnUntraced(function* (chatId: string, userId: string) {
   const chat = yield* findChatRow(chatId, userId);
   yield* reserve(
     chatId,
     Effect.gen(function* () {
+      // First, because it can start tasks.
       yield* stopTurn(chatId);
-      const provider = yield* getProvider(chat.provider);
-      // First the copy that the user cannot see, so that they can try again when this fails.
-      yield* provider.deleteSession(chatId);
-      yield* deleteChatRow(chatId);
-      announceChat(chatId);
+      for (const task of yield* listTaskRows(chatId)) {
+        yield* reserve(task.id, removeChat(task));
+      }
+      yield* removeChat(chat);
     }),
   );
 });
 
-export const stopAllChats = Turns.use(({ fibers }) => FiberMap.clear(fibers));
+const removeChat = Effect.fnUntraced(function* (chat: ChatRow) {
+  const { id } = chat;
+  yield* stopTurn(id);
+  const provider = yield* getProvider(chat.provider);
+  // First the copy that the user cannot see, so that they can try again when this fails.
+  yield* provider.deleteSession(id);
+  yield* deleteChatRow(id);
+  announceChat(chat);
+});
+
+export const stopAllChats = Turns.use(({ fibers, delivering }) =>
+  Effect.andThen(FiberHandle.clear(delivering), FiberMap.clear(fibers)),
+);

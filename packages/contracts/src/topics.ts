@@ -10,6 +10,8 @@ export const topics = {
   chats: "chats",
   /** Not each piece of an answer that is being written: the events of the chat have those. */
   chat: (chatId: string) => `chat:${chatId}` as const,
+  /** Which background tasks a chat has, and the state of each. */
+  tasks: (chatId: string) => `tasks:${chatId}` as const,
   /** Which automations there are, what is in them, and when each runs next. */
   automations: "automations",
   /** Which runs an automation has, and the state of each. Not its steps, which no screen shows. */

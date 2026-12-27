@@ -1,5 +1,5 @@
 import type { ToolCallStore } from "@clanki/providers";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -20,6 +20,7 @@ import {
   questionsSchema,
 } from "@clanki/contracts/chats/questions";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
+import type { TaskReport } from "@clanki/contracts/chats/tasks";
 import {
   type Chat,
   type ChatMessage,
@@ -71,7 +72,10 @@ export const chatToolCallStore = Effect.gen(function* () {
   return store;
 });
 
-type ChatRow = typeof chats.$inferSelect;
+export type ChatRow = typeof chats.$inferSelect;
+
+/** Written like the condition of its index, or SQLite would read all messages. */
+const isDue = sql`${messages.isReportDue}`;
 
 const parseInserted = Schema.decodeUnknownSync(Schema.Tuple([Schema.Struct({ id: Schema.Int })]));
 const parseOrigin = Schema.decodeUnknownSync(Schema.fromJsonString(toolOriginSchema));
@@ -112,9 +116,97 @@ export const listChatRows = (userId: string) =>
     db
       .select()
       .from(chats)
-      .where(eq(chats.userId, userId))
+      .where(and(eq(chats.userId, userId), isNull(chats.parentId)))
       .orderBy(desc(chats.updatedAt), desc(chats.createdAt)),
   );
+
+export const listTaskRows = (parentId: string) =>
+  query((db) =>
+    db.select().from(chats).where(eq(chats.parentId, parentId)).orderBy(asc(chats.createdAt)),
+  );
+
+/** With how their last answer ended, or `running`. */
+export const loadTasks = (of: { parentId: string } | { userId: string }) =>
+  query((db) =>
+    db
+      .select({
+        id: chats.id,
+        parentId: chats.parentId,
+        callId: chats.parentCallId,
+        title: chats.title,
+        status: messages.status,
+      })
+      .from(chats)
+      .innerJoin(
+        messages,
+        eq(
+          messages.id,
+          db
+            .select({ id: max(messages.id) })
+            .from(messages)
+            .where(and(eq(messages.chatId, chats.id), eq(messages.role, "assistant"))),
+        ),
+      )
+      .where(
+        "parentId" in of
+          ? eq(chats.parentId, of.parentId)
+          : and(eq(chats.userId, of.userId), isNotNull(chats.parentId)),
+      )
+      .orderBy(asc(chats.createdAt)),
+  );
+
+export type DueReport = { messageId: number; report: TaskReport };
+
+/** The chats that still have to hear how an answer of a task ended, longest waiting first. */
+export const listChatsWithDueReports = query((db) =>
+  db
+    .select({ id: chats.parentId, userId: chats.userId })
+    .from(messages)
+    .innerJoin(chats, eq(chats.id, messages.chatId))
+    .where(and(isDue, isNotNull(chats.parentId)))
+    .orderBy(asc(messages.id)),
+).pipe(
+  Effect.map(
+    (rows) => new Map(rows.flatMap(({ id, userId }) => (id === null ? [] : [[id, userId]]))),
+  ),
+);
+
+export const loadDueReports = Effect.fnUntraced(function* (parentId: string) {
+  const rows = yield* query((db) =>
+    db
+      .select({ task: chats, message: messages })
+      .from(messages)
+      .innerJoin(chats, eq(chats.id, messages.chatId))
+      .where(and(isDue, eq(chats.parentId, parentId)))
+      .orderBy(asc(messages.id)),
+  );
+  return rows.flatMap(({ task, message }): DueReport[] =>
+    message.status === "running"
+      ? []
+      : [
+          {
+            messageId: message.id,
+            report: {
+              type: "report",
+              taskId: task.id,
+              title: task.title,
+              status: message.status,
+              error: message.error,
+              text: readText(parseStoredParts(JSON.parse(message.parts))),
+            },
+          },
+        ],
+  );
+});
+
+export const readText = (parts: ReadonlyArray<typeof storedPartSchema.Type | ChatPart>) =>
+  parts
+    .flatMap((part) => (part.type === "text" && part.text.trim() !== "" ? [part.text.trim()] : []))
+    .join("\n\n");
+
+/** For a chat that knows already how its task ended. */
+export const dropDueReports = (taskId: string) =>
+  query((db) => db.update(messages).set({ isReportDue: false }).where(eq(messages.chatId, taskId)));
 
 /** Questions are in the same table as the calls, because the AI asks them with a tool as well. */
 function toQuestionPart({
@@ -137,7 +229,14 @@ export const loadChat = Effect.fnUntraced(function* ({
   title,
   provider,
   model,
-}: Pick<ChatRow, "id" | "title" | "provider" | "model">) {
+  parentId,
+}: Pick<ChatRow, "id" | "title" | "provider" | "model" | "parentId">) {
+  const parents =
+    parentId === null
+      ? []
+      : yield* query((db) =>
+          db.select({ id: chats.id, title: chats.title }).from(chats).where(eq(chats.id, parentId)),
+        );
   const [messageRows, callRows] = yield* query((db) =>
     db.batch([
       db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
@@ -151,6 +250,7 @@ export const loadChat = Effect.fnUntraced(function* ({
     title,
     provider,
     model,
+    parent: parents[0] ?? null,
     messages: messageRows.map((row): ChatMessage => {
       const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
         if (part.type !== "tool-call" && part.type !== "question") {
@@ -198,10 +298,16 @@ function toStoredParts(parts: readonly ChatPart[]): string {
   return JSON.stringify(parseStoredParts(parts));
 }
 
-export const saveUserMessage = Effect.fnUntraced(function* (
+export type NewMessage = UserMessageInput &
+  ({ role: "user" } | { role: "clanki"; reports: readonly DueReport[] });
+
+/** Reports are marked as told together with the message that has them, so none is told twice. */
+export const saveMessage = Effect.fnUntraced(function* (
   chat: { id: string } | typeof chats.$inferInsert,
-  { text, images }: UserMessageInput,
+  message: NewMessage,
 ) {
+  const { role, text, images } = message;
+  const reports = message.role === "clanki" ? message.reports : [];
   const chatId = chat.id;
   const storedImages = images.map(({ mimeType, data }) => ({
     id: crypto.randomUUID(),
@@ -211,6 +317,7 @@ export const saveUserMessage = Effect.fnUntraced(function* (
   }));
   const parts: ChatPart[] = [
     ...storedImages.map(({ id }) => ({ type: "image" as const, id })),
+    ...reports.map(({ report }) => report),
     ...(text ? [{ type: "text" as const, text }] : []),
   ];
 
@@ -223,9 +330,16 @@ export const saveUserMessage = Effect.fnUntraced(function* (
             .set({ notesHash: null, updatedAt: new Date() })
             .where(eq(chats.id, chatId)),
       ...storedImages.map((image) => db.insert(chatImages).values(image)),
+      db.insert(messages).values({ chatId, role, status: "done", parts: toStoredParts(parts) }),
       db
-        .insert(messages)
-        .values({ chatId, role: "user", status: "done", parts: toStoredParts(parts) }),
+        .update(messages)
+        .set({ isReportDue: false })
+        .where(
+          inArray(
+            messages.id,
+            reports.map(({ messageId }) => messageId),
+          ),
+        ),
       db
         .insert(messages)
         .values({ chatId, role: "assistant", status: "running", parts: "[]" })
@@ -257,10 +371,17 @@ function closeToolCalls(db: Database, chatId?: string) {
   ] as const;
 }
 
+/** What ends an answer of a task owes a report to the chat that started it. */
+const owesReport = (db: Database) =>
+  inArray(
+    messages.chatId,
+    db.select({ id: chats.id }).from(chats).where(isNotNull(chats.parentId)),
+  );
+
 export const saveAnswer = (
-  chatId: string,
+  { id: chatId, parentId }: Pick<ChatRow, "id" | "parentId">,
   answer: ChatMessage,
-  saved: Pick<ChatRow, "isSaved" | "notesHash">,
+  { isReportDue, ...saved }: Pick<ChatRow, "isSaved" | "notesHash"> & { isReportDue: boolean },
 ) =>
   query((db) =>
     db.batch([
@@ -272,6 +393,7 @@ export const saveAnswer = (
           errorCode: answer.error?.code ?? null,
           error: answer.error?.message ?? null,
           errorResetsAt: answer.error?.resetsAt ?? null,
+          isReportDue,
         })
         .where(eq(messages.id, answer.id)),
       db
@@ -279,7 +401,10 @@ export const saveAnswer = (
         .set({ ...saved, updatedAt: new Date() })
         .where(eq(chats.id, chatId)),
       ...closeToolCalls(db, chatId),
-      ...(answer.status === "done" ? [notifyPhones(db, { chatId, about: "answer" })] : []),
+      // The answer to the report of a task notifies instead.
+      ...(answer.status === "done" && parentId === null
+        ? [notifyPhones(db, { chatId, about: "answer" })]
+        : []),
     ]),
   );
 
@@ -292,6 +417,7 @@ export const endInterruptedAnswers = (chatId?: string) =>
           status: "failed",
           errorCode: INTERRUPTED.code,
           error: INTERRUPTED.message,
+          isReportDue: owesReport(db),
         })
         .where(
           and(

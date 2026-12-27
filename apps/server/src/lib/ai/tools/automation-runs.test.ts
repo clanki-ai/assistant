@@ -64,7 +64,7 @@ async function listRuns(input: unknown) {
   if (!tool) {
     throw new Error("There is no list_automation_runs");
   }
-  return runEffect(tool.execute(input, new AbortController().signal));
+  return runEffect(tool.execute(input, new AbortController().signal, "call-1"));
 }
 
 it("gives the newest runs first, of one automation or with one status", async () => {

@@ -8,6 +8,7 @@ import {
   MAX_CHAT_IMAGES_PER_MESSAGE,
 } from "./images.ts";
 import { questionPartSchema, questionReplySchema, questionsSchema } from "./questions.ts";
+import { taskReportSchema, taskStateSchema } from "./tasks.ts";
 
 const toolCallStateSchema = Schema.Literals([
   "waiting",
@@ -52,6 +53,7 @@ const chatPartSchema = Schema.Union([
   imagePartSchema,
   toolCallPartSchema,
   questionPartSchema,
+  taskReportSchema,
 ]);
 
 export const storedPartSchema = Schema.Union([
@@ -59,6 +61,7 @@ export const storedPartSchema = Schema.Union([
   imagePartSchema,
   storedToolCallPartSchema,
   storedQuestionPartSchema,
+  taskReportSchema,
 ]);
 
 const messageErrorSchema = Schema.Struct({
@@ -70,7 +73,8 @@ const messageErrorSchema = Schema.Struct({
 
 const chatMessageSchema = Schema.Struct({
   id: Schema.Finite,
-  role: Schema.Literals(["user", "assistant"]),
+  /** `clanki` for what the user did not type: the brief of a task, and how tasks ended. */
+  role: Schema.Literals(["user", "assistant", "clanki"]),
   status: Schema.Literals(["running", "done", "stopped", "failed"]),
   error: Schema.NullOr(messageErrorSchema),
   parts: Schema.Array(chatPartSchema),
@@ -83,12 +87,16 @@ export const chatSchema = Schema.Struct({
   /** Null for the default of the provider. */
   model: Schema.NullOr(Schema.String),
   messages: Schema.Array(chatMessageSchema),
+  /** The chat that started this one as a task. */
+  parent: Schema.NullOr(Schema.Struct({ id: Schema.String, title: Schema.String })),
 });
 
 export const chatSummarySchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   activity: Schema.Literals(["idle", "running", "waiting", "asking"]),
+  /** Null when the user started it. A task is listed while it works, after the chat that started it. */
+  task: Schema.NullOr(Schema.Struct({ parentId: Schema.String, state: taskStateSchema })),
 });
 
 const turnEventSchema = Schema.Union([

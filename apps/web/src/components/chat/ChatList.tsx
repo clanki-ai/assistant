@@ -1,9 +1,10 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { CornerDownRight, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { chatsQuery, deleteChat } from "@clanki/client/data/chats";
 import { useMutation, useQuery } from "@clanki/client/react";
+import { TASK_STATE_LABELS } from "@clanki/client/tasks";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import type { ChatSummary } from "@clanki/contracts/chats/types";
 import {
@@ -56,8 +57,15 @@ export function ChatList({ onOpen }: { onOpen: () => void }) {
             <SidebarMenuButton
               isActive={pathname === `/chats/${chat.id}`}
               render={<Link to="/chats/$chatId" params={{ chatId: chat.id }} onClick={onOpen} />}
-              className="pr-8 pointer-coarse:pr-11"
+              className={chat.task ? "pl-6" : "pr-8 pointer-coarse:pr-11"}
             >
+              {chat.task ? (
+                <CornerDownRight
+                  role="img"
+                  aria-label="Background task"
+                  className="text-muted-foreground"
+                />
+              ) : null}
               {chat.activity === "idle" ? null : (
                 <span
                   role="img"
@@ -69,15 +77,23 @@ export function ChatList({ onOpen }: { onOpen: () => void }) {
                   )}
                 />
               )}
-              <span>{chat.title}</span>
+              <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+              {chat.task ? (
+                <span className="text-xs text-muted-foreground">
+                  {TASK_STATE_LABELS[chat.task.state]}
+                </span>
+              ) : null}
             </SidebarMenuButton>
-            <SidebarMenuAction
-              aria-label={`Delete ${chat.title}`}
-              title="Delete chat"
-              onClick={() => setDeleting(chat)}
-            >
-              <Trash2 aria-hidden />
-            </SidebarMenuAction>
+            {/* A task is deleted together with the chat that started it. */}
+            {chat.task ? null : (
+              <SidebarMenuAction
+                aria-label={`Delete ${chat.title}`}
+                title="Delete chat"
+                onClick={() => setDeleting(chat)}
+              >
+                <Trash2 aria-hidden />
+              </SidebarMenuAction>
+            )}
           </SidebarMenuItem>
         ))}
       </SidebarMenu>

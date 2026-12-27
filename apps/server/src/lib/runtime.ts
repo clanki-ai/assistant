@@ -15,7 +15,7 @@ import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
 import { startConnect, stopConnect } from "#/lib/connect/service.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
-import { stopAllChats } from "#/lib/chats/turns.ts";
+import { startDeliveringReports, stopAllChats } from "#/lib/chats/turns.ts";
 import { stopMailboxes } from "@clanki/integrations/mail/mail-sync";
 import { updateIntegrationTables } from "@clanki/integrations/schema";
 import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
@@ -69,6 +69,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   // Last, because the cleanup above would mark the work of a job as interrupted.
   await runEffect(JobRunner.use((runner) => runner.start));
   await runEffect(Scheduler.use((scheduler) => scheduler.start));
+  await runEffect(startDeliveringReports);
   holder.clankiHasStarted = true;
 }
 

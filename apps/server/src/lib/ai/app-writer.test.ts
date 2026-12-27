@@ -57,7 +57,9 @@ async function save(input: Record<string, unknown>, turnEnd = new AbortControlle
     createAgentTools("owner", { provider: "claude", model: "big" }, { notes: null }),
   );
   const tool = tools.find(({ name }) => name === "save_app");
-  return Effect.runPromise(tool?.execute(input, turnEnd) ?? Effect.die("There is no save_app"));
+  return Effect.runPromise(
+    tool?.execute(input, turnEnd, "call-1") ?? Effect.die("There is no save_app"),
+  );
 }
 const create = { action: "create", name: "my-parcels", brief: "Show the shop of each parcel" };
 

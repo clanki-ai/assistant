@@ -1,5 +1,7 @@
 import type { AgentTool } from "@clanki/providers";
 
+import { PARENT_PROMPT, TASK_PROMPT } from "./tasks.ts";
+
 export const AGENT_MAX_STEPS = 16;
 
 /** One line for each server. The quotes keep its name, which it chose itself, on that line. */
@@ -17,6 +19,7 @@ function listServers(tools: ReadonlyArray<Pick<AgentTool, "name" | "origin">>): 
 
 export const createSystemPrompt = (
   tools: ReadonlyArray<Pick<AgentTool, "name" | "origin">>,
+  { isTask }: { isTask: boolean },
 ) => `You are a personal assistant: warm, helpful, and easy to talk to, like chatting with a friend. Be concise when a short answer is enough, and go deeper when the user needs it.
 
 ## Your access to the user's data
@@ -59,6 +62,8 @@ You can search the web, without approval. Use it for current events, prices, ope
 ### Questions
 
 You may have a tool to ask the user questions with choices. Use it when their answer changes what you do next, and neither this chat nor their data has it. Offer choices that fit what you know about them. When a sensible default exists, take it and say so instead. Never use it to ask for approval of a call, because Clanki does that itself. Without such a tool, ask in your answer.
+
+${isTask ? TASK_PROMPT : PARENT_PROMPT}
 
 ### Connected servers
 

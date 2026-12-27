@@ -162,7 +162,7 @@ describe("ToolGate", () => {
       needsApproval: true,
     });
     expect([...store.calls.values()].map((record) => record.input)).toStrictEqual([input]);
-    expect(deleteRow).toHaveBeenCalledExactlyOnceWith(input, expect.any(AbortSignal));
+    expect(deleteRow).toHaveBeenCalledExactlyOnceWith(input, expect.any(AbortSignal), "call-1");
   });
 
   it("does not take a foreign tool for the approved call whose id it has", async () => {
@@ -277,7 +277,11 @@ describe("ToolGate", () => {
     await gate.decide("call-1", true);
     await running;
 
-    expect(deleteRow).toHaveBeenCalledExactlyOnceWith({ id: "row-1" }, expect.any(AbortSignal));
+    expect(deleteRow).toHaveBeenCalledExactlyOnceWith(
+      { id: "row-1" },
+      expect.any(AbortSignal),
+      "call-1",
+    );
     expect([...store.calls.values()]).toMatchObject([{ input: { id: "row-1" } }]);
   });
 
@@ -295,7 +299,11 @@ describe("ToolGate", () => {
 
     await runApproved("call-1");
 
-    expect(deleteRow).toHaveBeenCalledExactlyOnceWith({ id: "row-1" }, expect.any(AbortSignal));
+    expect(deleteRow).toHaveBeenCalledExactlyOnceWith(
+      { id: "row-1" },
+      expect.any(AbortSignal),
+      "call-1",
+    );
   });
 
   it("does not lose the result of a tool when saving it fails", async () => {
