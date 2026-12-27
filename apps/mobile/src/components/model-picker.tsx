@@ -3,30 +3,48 @@ import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Image, Pressable, Text, View } from "react-native";
 
-import { getChosenModel, modelsQuery, reloadModels } from "@clanki/client/data/ai-provider";
+import {
+  findModelId,
+  getOfferedProviders,
+  modelsQuery,
+  reloadModels,
+} from "@clanki/client/data/ai-provider";
 import { useMutation } from "@clanki/client/react";
 import { PROVIDER_ICONS } from "#/lib/provider-icons.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 const HEIGHT = 44;
 const SETTINGS = ":settings";
-const RETRY = ":retry";
+const RETRY = ":retry:";
 
+type Choice = { provider: string; model: string };
 type ModelPickerProps = {
-  provider: ProviderInfo | undefined;
+  providers: readonly ProviderInfo[];
+  value: ModelChoice | null;
+  isProviderFixed: boolean;
   /** Shows the logo of the provider in place of the model. */
   isCompact: boolean;
-  onChoose: (choice: { provider: string; model: string }) => void;
+  onChoose: (choice: Choice) => void;
 };
 
-export function ModelPicker({ provider, isCompact, onChoose }: ModelPickerProps) {
+export function ModelPicker({
+  providers,
+  value,
+  isProviderFixed,
+  isCompact,
+  onChoose,
+}: ModelPickerProps) {
   const router = useRouter();
   const openSettings = () => router.push("/settings");
-  return provider ? (
+  const offered = getOfferedProviders(providers, value, { isProviderFixed });
+  return offered.length > 0 ? (
     <ModelMenu
-      provider={provider}
+      providers={offered}
+      sections={[]}
+      value={value}
       isCompact={isCompact}
       onChoose={onChoose}
       onOpenSettings={openSettings}
@@ -37,66 +55,114 @@ export function ModelPicker({ provider, isCompact, onChoose }: ModelPickerProps)
       onPress={openSettings}
       style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.5 : 1 })}
     >
-      <Chip label="Choose a provider" />
+      <Chip label="Choose a model" />
     </Pressable>
   );
 }
 
+type Section = { action: MenuAction; choices: Map<string, Choice>; chosenName: string | undefined };
 type ModelMenuProps = {
-  provider: ProviderInfo;
+  providers: readonly ProviderInfo[];
+  sections: readonly Section[];
+  value: ModelChoice | null;
   isCompact: boolean;
-  onChoose: ModelPickerProps["onChoose"];
+  onChoose: (choice: Choice) => void;
   onOpenSettings: () => void;
 };
 
-function ModelMenu({ provider, isCompact, onChoose, onOpenSettings }: ModelMenuProps) {
+/** Loads the models of one provider after the other, because a native menu needs them all at once. */
+function ModelMenu({ providers, sections, ...props }: ModelMenuProps) {
+  const [provider, ...others] = providers;
+  if (provider) {
+    return (
+      <ProviderSection
+        key={provider.name}
+        provider={provider}
+        others={others}
+        sections={sections}
+        {...props}
+      />
+    );
+  }
+  return <Menu sections={sections} {...props} />;
+}
+
+type ProviderSectionProps = Omit<ModelMenuProps, "providers"> & {
+  provider: ProviderInfo;
+  others: readonly ProviderInfo[];
+};
+
+function ProviderSection({ provider, others, sections, ...props }: ProviderSectionProps) {
   const { name, displayName, status } = provider;
   const isReady = status.state === "ready";
   const { data: available, error } = useScreenQuery(isReady ? modelsQuery(name) : null);
-  const reload = useMutation(reloadModels);
-  const chosen = getChosenModel(provider, "chat", available);
-  const chosenModel = available?.find(({ id }) => id === chosen);
-  const label = chosenModel?.name ?? chosen ?? displayName;
+  const chosen = props.value?.provider === name ? findModelId(props.value, available) : undefined;
+  const isListed = available?.some(({ id }) => id === chosen) ?? false;
+  const models = [
+    ...(chosen !== undefined && !isListed ? [{ id: chosen, name: chosen }] : []),
+    ...(available ?? []),
+  ];
+  const getId = (model: string) => `${name}:${model}`;
 
-  const models: MenuAction[] = (available ?? []).map((model) => ({
-    id: model.id,
+  const subactions: MenuAction[] = models.map((model) => ({
+    id: getId(model.id),
     title: model.name,
     state: model.id === chosen ? "on" : "off",
   }));
-  if (chosen !== undefined && !chosenModel) {
-    models.unshift({ id: chosen, title: chosen, state: "on" });
-  }
   if (!available) {
-    models.push({
+    subactions.push({
       title: isReady ? (error?.message ?? "Loading models…") : status.message,
       attributes: { disabled: true },
     });
     if (error) {
-      models.push({ id: RETRY, title: "Try again", image: "arrow.clockwise" });
+      subactions.push({ id: RETRY + name, title: "Try again", image: "arrow.clockwise" });
     }
   }
+  const section: Section = {
+    action: { id: `:models:${name}`, title: displayName, displayInline: true, subactions },
+    choices: new Map(models.map(({ id }) => [getId(id), { provider: name, model: id }])),
+    chosenName:
+      props.value?.provider === name
+        ? (models.find(({ id }) => id === chosen)?.name ?? displayName)
+        : undefined,
+  };
+  return <ModelMenu providers={others} sections={[...sections, section]} {...props} />;
+}
 
+function Menu({
+  sections,
+  value,
+  isCompact,
+  onChoose,
+  onOpenSettings,
+}: Omit<ModelMenuProps, "providers">) {
+  const reload = useMutation(reloadModels);
+  const label =
+    sections.find(({ chosenName }) => chosenName !== undefined)?.chosenName ?? "Choose a model";
   return (
     <MenuView
       style={{ flexShrink: 1, height: HEIGHT }}
       actions={[
-        { id: ":models", title: displayName, displayInline: true, subactions: models },
-        { id: SETTINGS, title: "Provider settings", image: "gearshape" },
+        ...sections.map(({ action }) => action),
+        { id: SETTINGS, title: "Model settings", image: "gearshape" },
       ]}
       onPressAction={({ nativeEvent: { event } }) => {
         if (event === SETTINGS) {
           onOpenSettings();
-        } else if (event === RETRY) {
-          reload.run(name);
-        } else if (event !== chosen) {
-          onChoose({ provider: name, model: event });
+        } else if (event.startsWith(RETRY)) {
+          reload.run(event.slice(RETRY.length));
+        } else {
+          const choice = sections.flatMap(({ choices }) => choices.get(event) ?? []).at(0);
+          if (choice) {
+            onChoose(choice);
+          }
         }
       }}
     >
       <Chip
         label={label}
         accessibilityLabel={`Model: ${label}`}
-        provider={name}
+        provider={value?.provider}
         isCompact={isCompact}
       />
     </MenuView>
@@ -106,7 +172,7 @@ function ModelMenu({ provider, isCompact, onChoose, onOpenSettings }: ModelMenuP
 type ChipProps = {
   label: string;
   accessibilityLabel?: string;
-  provider?: string;
+  provider?: string | undefined;
   isCompact?: boolean;
 };
 

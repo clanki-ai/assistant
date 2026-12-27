@@ -6,22 +6,17 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
-import { nonEmptyStringSchema, recordOf, withDefault } from "@clanki/contracts/schema";
+import { nonEmptyStringSchema, withDefault } from "@clanki/contracts/schema";
 import { isProviderName } from "@clanki/providers";
 
 import { getConfig } from "./index.ts";
 import { describeIssues } from "./issues.ts";
 
-const modelSchema = withDefault(Schema.NullOr(nonEmptyStringSchema), null);
-const providerSchema = Schema.Struct({
-  models: withDefault(Schema.Struct({ chat: modelSchema, automation: modelSchema }), {}),
+const modelChoiceSchema = Schema.Struct({
+  provider: Schema.String.pipe(Schema.refine(isProviderName, { message: "Unknown provider" })),
+  /** Without one, the provider uses its own default. */
+  model: withDefault(Schema.NullOr(nonEmptyStringSchema), null),
 });
-const providersSchema = recordOf(providerSchema).check(
-  Schema.makeFilter((providers) => {
-    const unknown = Object.keys(providers).find((name) => !isProviderName(name));
-    return unknown === undefined || `Unknown provider "${unknown}"`;
-  }),
-);
 
 /**
  * What the owner prefers and the server uses. How devices reach this machine is in the database, and
@@ -32,14 +27,9 @@ const providersSchema = recordOf(providerSchema).check(
 const settingsSchema = Schema.Struct({
   ai: withDefault(
     Schema.Struct({
-      /** For new chats and automations. A chat stays with the provider that it started with. */
-      defaultProvider: withDefault(
-        Schema.NullOr(
-          Schema.String.pipe(Schema.refine(isProviderName, { message: "Unknown provider" })),
-        ),
-        null,
-      ),
-      providers: withDefault(providersSchema, {}),
+      /** For new chats. Each chat keeps its own in the database. */
+      chat: withDefault(Schema.NullOr(modelChoiceSchema), null),
+      automation: withDefault(Schema.NullOr(modelChoiceSchema), null),
     }),
     {},
   ),

@@ -4,8 +4,7 @@ import { defineRoute } from "#/api/route.ts";
 import { modelsApi } from "@clanki/contracts/api/endpoints";
 
 import { untilStopped } from "#/lib/ai/requests.ts";
-import { getProvider, requireProviderName } from "#/lib/ai/service.ts";
-import { chooseAiModel } from "#/lib/ai/settings.ts";
+import { getProvider } from "#/lib/ai/service.ts";
 import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { AppError } from "@clanki/contracts/errors";
@@ -35,14 +34,6 @@ export const modelsRoute = defineRoute(modelsApi, {
           ),
         );
         return apiSuccess(models);
-      }),
-    ),
-  PATCH: async ({ request, params, readBody }) =>
-    runAuthenticatedApiEffect(request, () =>
-      Effect.gen(function* () {
-        const choice = yield* readBody();
-        yield* chooseAiModel(yield* requireProviderName(params.provider), choice);
-        return apiSuccess(choice);
       }),
     ),
 });

@@ -15,8 +15,8 @@ export const chatsRoute = defineRoute(chatsApi, {
   POST: async ({ request, readBody }) =>
     runAuthenticatedApiEffect(request, (userId) =>
       Effect.gen(function* () {
-        const message = yield* readBody();
-        return apiSuccess(yield* createChat(userId, message), 201);
+        const input = yield* readBody();
+        return apiSuccess(yield* createChat(userId, input), 201);
       }),
     ),
 });

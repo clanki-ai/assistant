@@ -10,6 +10,8 @@ import {
   chatSchema,
   chatSummarySchema,
   toolCallDecisionSchema,
+  createChatSchema,
+  updateChatSchema,
   userMessageSchema,
 } from "../chats/types.ts";
 import { connectMailboxSchema } from "../integrations/mail/types.ts";
@@ -33,8 +35,8 @@ import {
   pushTokenSchema,
 } from "./devices.ts";
 import {
+  aiSettingsSchema,
   chooseModelSchema,
-  chooseProviderSchema,
   credentialSchema,
   modelsSchema,
   providerInfoSchema,
@@ -49,11 +51,13 @@ const isTrue = Schema.Literal(true);
 
 export const aiProvidersApi = defineApi("/api/ai-provider", {
   GET: endpoint({ data: Schema.Array(providerInfoSchema) }),
-  PATCH: endpoint({ body: chooseProviderSchema, data: chooseProviderSchema }),
+});
+export const aiSettingsApi = defineApi("/api/ai-settings", {
+  GET: endpoint({ data: aiSettingsSchema }),
+  PATCH: endpoint({ body: chooseModelSchema, data: chooseModelSchema }),
 });
 export const modelsApi = defineApi("/api/ai-provider/$provider/models", {
   GET: endpoint({ data: modelsSchema }),
-  PATCH: endpoint({ body: chooseModelSchema, data: chooseModelSchema }),
 });
 export const signInApi = defineApi("/api/ai-provider/$provider/sign-in", {
   GET: endpoint({ data: Schema.Struct({ signedIn: isTrue }) }),
@@ -81,10 +85,11 @@ export const automationRunsApi = defineApi("/api/automations/$id/runs", {
 
 export const chatsApi = defineApi("/api/chats", {
   GET: endpoint({ data: Schema.Array(chatSummarySchema) }),
-  POST: endpoint({ body: userMessageSchema, data: chatSchema }),
+  POST: endpoint({ body: createChatSchema, data: chatSchema }),
 });
 export const chatApi = defineApi("/api/chats/$chatId", {
   GET: endpoint({ data: chatSchema }),
+  PATCH: endpoint({ body: updateChatSchema, data: updateChatSchema }),
   DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
 export const chatEventsApi = defineApi("/api/chats/$chatId/events", {

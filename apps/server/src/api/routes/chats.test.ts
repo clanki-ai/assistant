@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import * as Schema from "effect/Schema";
 
 import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
-import { chooseAiProvider } from "#/lib/ai/settings.ts";
+import { chooseModel } from "#/lib/ai/settings.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
@@ -42,10 +42,16 @@ const parseStreamEvent = Schema.decodeUnknownSync(chatStreamEventSchema);
 
 const runTurn = vi.fn<(turn: Turn, signal: AbortSignal) => Promise<void>>();
 const deletedAtVendor = vi.fn<(id: string) => void>();
+const usedModel = vi.fn<(model: string | undefined) => void>();
 const signedInUser = vi.fn<() => string | undefined>();
 
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ runTurn: (...args) => runTurn(...args) });
+  const { openSession } = provider;
+  provider.openSession = (options) => {
+    usedModel(options.model);
+    return openSession(options);
+  };
   provider.deleteSession = (id) => Effect.sync(() => deletedAtVendor(id));
   return { ...(await importOriginal()), createProvider: () => provider };
 });
@@ -64,7 +70,7 @@ beforeEach(async () => {
   await database.db.insert(sessions).values({ ...testSession, secretHash: "" });
   runTurn.mockReset();
   deletedAtVendor.mockReset();
-  await runEffect(chooseAiProvider("claude"));
+  await runEffect(chooseModel("chat", { provider: "claude", model: "big" }));
   await runEffect(
     createEntity({
       name: "groceries",
@@ -316,6 +322,27 @@ describe("a tool call that needs approval", () => {
 });
 
 describe("chats", () => {
+  it("each keep their own model, which starts as the one in the settings", async () => {
+    const first = await startChat();
+    const second = parseChat(
+      await readData(
+        await callApi(chatsRoute, "POST", {
+          body: { text: "Hi", modelChoice: { provider: "claude", model: "small" } },
+        }),
+      ),
+    );
+    await Promise.all([waitForAnswer(first.id), waitForAnswer(second.id)]);
+    expect([first.model, second.model]).toStrictEqual(["big", "small"]);
+
+    await callApi(chatRoute, "PATCH", { params: { chatId: first.id }, body: { model: "other" } });
+    usedModel.mockClear();
+    await send(first.id);
+    await send(second.id);
+    await startChat();
+
+    expect(usedModel.mock.calls).toStrictEqual([["other"], ["small"], ["big"]]);
+  });
+
   it("notify the phone when they need an approval, and when an answer is ready", async () => {
     const { id } = await askForBooks();
     const approval = ["notification", { chatId: id, about: "approval" }];
@@ -555,6 +582,7 @@ describe("chats", () => {
     const attempts = () =>
       Promise.all([
         callApi(chatRoute, "GET", { params: { chatId: id } }),
+        callApi(chatRoute, "PATCH", { params: { chatId: id }, body: { model: "x" } }),
         callApi(chatRoute, "DELETE", { params: { chatId: id } }),
         callApi(eventsRoute, "GET", { params: { chatId: id } }),
         callApi(stopRoute, "POST", { params: { chatId: id } }),
@@ -564,11 +592,11 @@ describe("chats", () => {
 
     signedInUser.mockReturnValue(undefined);
     expect((await attempts()).map(({ status }) => status)).toStrictEqual(
-      Array.from({ length: 6 }).fill(401),
+      Array.from({ length: 7 }).fill(401),
     );
     signedInUser.mockReturnValue("user-2");
     expect((await attempts()).map(({ status }) => status)).toStrictEqual(
-      Array.from({ length: 6 }).fill(404),
+      Array.from({ length: 7 }).fill(404),
     );
     expect(await entityNames()).toStrictEqual(["groceries"]);
   });

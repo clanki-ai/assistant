@@ -259,6 +259,8 @@ export const chats = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** The AI provider has the conversation, so it cannot move to another one. */
     provider: text().notNull(),
+    /** Null for the default of the provider. */
+    model: text(),
     title: text().notNull(),
     /** Whether the provider saved the conversation. If so, losing it is an error. */
     isSaved: integer("is_saved", { mode: "boolean" }).notNull().default(false),

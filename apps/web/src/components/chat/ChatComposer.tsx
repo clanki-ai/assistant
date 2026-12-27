@@ -1,5 +1,5 @@
 import { ArrowUp, Paperclip, Square, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import {
@@ -11,12 +11,10 @@ import {
 import type { UserMessageInput } from "@clanki/contracts/chats/types";
 import { Button } from "@/components/ui/button";
 
-import { ModelPicker } from "./ModelPicker.tsx";
-
 type PendingImage = { id: string; image: UserMessageInput["images"][number] };
 
 type ChatComposerProps = {
-  providerName?: string | null | undefined;
+  modelPicker: ReactNode;
   isRunning: boolean;
   isSending: boolean;
   isStopping: boolean;
@@ -25,7 +23,7 @@ type ChatComposerProps = {
 };
 
 export function ChatComposer({
-  providerName,
+  modelPicker,
   isRunning,
   isSending,
   isStopping,
@@ -35,7 +33,6 @@ export function ChatComposer({
   const [input, setInput] = useState("");
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
-  const [modelError, setModelError] = useState<Error | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isBusy = isRunning || isSending;
@@ -81,7 +78,6 @@ export function ChatComposer({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
       <ErrorAlert title="Could not attach the image" error={imageError} />
-      <ErrorAlert title="Could not change the model" error={modelError} />
 
       <div className="rounded-4xl border border-border bg-card shadow-lg shadow-black/5 transition-colors focus-within:border-ring">
         {pendingImages.length > 0 ? (
@@ -149,11 +145,7 @@ export function ChatComposer({
           >
             <Paperclip aria-hidden />
           </Button>
-          <div className="flex min-w-0 flex-1 justify-end">
-            {providerName === null ? null : (
-              <ModelPicker providerName={providerName} onErrorChange={setModelError} />
-            )}
-          </div>
+          <div className="flex min-w-0 flex-1 justify-end">{modelPicker}</div>
           {isRunning ? (
             <Button
               size="icon"

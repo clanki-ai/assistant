@@ -102,7 +102,8 @@ export const loadChat = Effect.fnUntraced(function* ({
   id,
   title,
   provider,
-}: Pick<ChatRow, "id" | "title" | "provider">) {
+  model,
+}: Pick<ChatRow, "id" | "title" | "provider" | "model">) {
   const [messageRows, callRows] = yield* query((db) =>
     db.batch([
       db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
@@ -115,6 +116,7 @@ export const loadChat = Effect.fnUntraced(function* ({
     id,
     title,
     provider,
+    model,
     messages: messageRows.map((row): ChatMessage => {
       const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
         if (part.type !== "tool-call") {
@@ -239,6 +241,9 @@ export const endInterruptedAnswers = (chatId?: string) =>
       ...closeToolCalls(db, chatId),
     ]),
   );
+
+export const saveChatModel = (chatId: string, model: string) =>
+  query((db) => db.update(chats).set({ model }).where(eq(chats.id, chatId)));
 
 export const deleteChatRow = (chatId: string) =>
   query((db) => db.delete(chats).where(eq(chats.id, chatId)));

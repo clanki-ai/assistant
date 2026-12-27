@@ -5,8 +5,13 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApprovals } from "@clanki/client/approvals";
-import { chooseModel, providersQuery, reloadProviders } from "@clanki/client/data/ai-provider";
-import { isRunning as isChatRunning } from "@clanki/client/data/chats";
+import {
+  aiSettingsQuery,
+  providersQuery,
+  reloadAiSettings,
+  reloadProviders,
+} from "@clanki/client/data/ai-provider";
+import { changeChatModel, isRunning as isChatRunning } from "@clanki/client/data/chats";
 import { type ClientError, Refused, Unreachable, Unreadable } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
@@ -24,6 +29,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 const END_THRESHOLD = 40;
 /** Of a message field with one line, until it is measured. */
@@ -43,7 +49,10 @@ export default function ChatScreen() {
   const [attachError, setAttachError] = useState<string | null>(null);
   const providers = useScreenQuery(providersQuery());
   const retryProviders = useMutation(reloadProviders);
-  const changeModel = useMutation(chooseModel);
+  const settings = useScreenQuery(chatId === null ? aiSettingsQuery() : null);
+  const retrySettings = useMutation(reloadAiSettings);
+  const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
+  const changeModel = useMutation(changeChatModel);
   const { chat, error, load, isLoading, send, isSending, sendError, stop } = useChat(
     chatId,
     (message, id) => {
@@ -69,9 +78,8 @@ export default function ChatScreen() {
     setIsAttaching(false);
   };
 
-  const provider = providers.data?.find(({ name, isChosen }) =>
-    chat ? name === chat.provider : isChosen,
-  );
+  // Undefined until it is known.
+  const modelChoice = chat ?? newChatChoice ?? settings.data?.chat;
   const bottomSpace = Math.max(insets.bottom, 12);
   const [footerHeight, setFooterHeight] = useState(COMPOSER_HEIGHT + bottomSpace);
 
@@ -156,6 +164,12 @@ export default function ChatScreen() {
             isRetrying={retryProviders.isPending}
             onRetry={retryProviders.run}
           />
+          <LoadError
+            title="Could not load the model for new chats"
+            error={settings.data || sendError || providers.error ? null : settings.error}
+            isRetrying={retrySettings.isPending}
+            onRetry={retrySettings.run}
+          />
           <ErrorAlert title="Could not change the model" error={changeModel.error} />
           <ErrorAlert title="Could not add the photos" error={attachError} />
           <Composer
@@ -166,12 +180,17 @@ export default function ChatScreen() {
             text={draft}
             images={images}
             renderModelPicker={(isCompact) =>
-              // Until it is known which provider answers in this chat.
-              providers.data && (chat || chatId === null) ? (
+              providers.data && modelChoice !== undefined ? (
                 <ModelPicker
-                  provider={provider}
+                  providers={providers.data}
+                  value={modelChoice}
+                  isProviderFixed={chat !== undefined}
                   isCompact={isCompact}
-                  onChoose={(choice) => changeModel.run({ ...choice, purpose: "chat" })}
+                  onChoose={(choice) =>
+                    chat
+                      ? changeModel.run({ chatId: chat.id, model: choice.model })
+                      : setNewChatChoice(choice)
+                  }
                 />
               ) : null
             }
@@ -182,7 +201,10 @@ export default function ChatScreen() {
             onChangeText={setDraft}
             onSend={() => {
               stop.reset();
-              send({ text: draft.trim(), images: images.map(({ image }) => image) });
+              send(
+                { text: draft.trim(), images: images.map(({ image }) => image) },
+                newChatChoice ?? undefined,
+              );
             }}
             onStop={() => {
               if (chatId !== null) {

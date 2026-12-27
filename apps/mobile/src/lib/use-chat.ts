@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { chatQuery, reloadChat, sendMessage, stopChat } from "@clanki/client/data/chats";
 import { useMutation } from "@clanki/client/react";
 import type { Chat, UserMessageInput } from "@clanki/contracts/chats/types";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 type SentMessage = {
@@ -58,10 +59,10 @@ export function useChat(
     error,
     load,
     isLoading: reload.isPending,
-    send: (message: UserMessageInput) => {
+    send: (message: UserMessageInput, modelChoice?: ModelChoice) => {
       setSent({ message, after: chat?.messages.at(-1)?.id ?? Infinity });
       send.run(
-        { chatId: chatId ?? undefined, message },
+        { chatId: chatId ?? undefined, message, modelChoice },
         { onSuccess: (next) => onSent(message, next.id), onError: load },
       );
     },

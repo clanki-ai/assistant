@@ -23,6 +23,7 @@ const makeChat = (status: "running" | "done", text = ""): Chat => ({
   id: "1",
   title: "Films",
   provider: "claude",
+  model: null,
   messages: [{ id: 1, role: "assistant", status, error: null, parts: [{ type: "text", text }] }],
 });
 const summary = { id: "1", title: "Films", activity: "idle" };
