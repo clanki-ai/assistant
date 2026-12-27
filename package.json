@@ -1,6 +1,7 @@
 {
   "name": "clanki",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "portless run node apps/server/bin/dev.ts",
