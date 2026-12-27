@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isServerOf } from "./worktree-server.ts";
 
 /** Not `.data`: a settled thread can be continued, and nothing recreates its rows or its AI sign-in. */
-const REBUILDABLE = new Set(["node_modules", "dist", ".tanstack", ".vitest"]);
+const REBUILDABLE = new Set(["node_modules", "dist", ".tanstack", ".vitest", "build", "ios"]);
 const STOP_TIMEOUT_MS = 8_000;
 
 const worktree = realpathSync(dirname(import.meta.dirname));
