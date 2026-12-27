@@ -413,12 +413,7 @@ export default defineConfig({
       },
       {
         // The rows module, and tests that set up their data directly.
-        files: [
-          "packages/ontology/src/rows.ts",
-          "**/*.test.ts",
-          "**/testing/**",
-          "apps/server/src/test/**",
-        ],
+        files: ["packages/ontology/src/rows.ts", "**/*.test.ts"],
         rules: { "clanki/rows-only-writes": "off" },
       },
       {
