@@ -30,10 +30,9 @@ describe("parseConfig", () => {
     );
   });
 
-  it("keeps data in the Clanki home, unless DATA_DIR is set", () => {
+  it("keeps data in the Clanki home", () => {
     expect(parseConfig({}).dataDir).toBe(join(homedir(), ".clanki/data"));
-    expect(parseConfig({ CLANKI_HOME: "/copy", DATA_DIR: "" }).dataDir).toBe("/copy/data");
-    expect(parseConfig({ CLANKI_HOME: "/copy", DATA_DIR: "/data" }).dataDir).toBe("/data");
+    expect(parseConfig({ CLANKI_HOME: "/copy" }).dataDir).toBe("/copy/data");
   });
 
   it("trusts a custom public origin besides the local ones", () => {
@@ -119,7 +118,7 @@ describe("parseConfig", () => {
 
 describe("getLocalSecret", () => {
   const directory = mkdtempSync(join(tmpdir(), "clanki-secret-"));
-  const config = parseConfig({ DATA_DIR: join(directory, "data") });
+  const config = parseConfig({ CLANKI_HOME: directory });
   const file = join(config.dataDir, "local-secret");
   afterEach(() => rmSync(directory, { recursive: true, force: true }));
 

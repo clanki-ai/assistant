@@ -44,7 +44,6 @@ function startServer(serverPort: number) {
       PATH: process.env.PATH,
       PORT: String(serverPort),
       CLANKI_HOME: join(directory, "home"),
-      DATA_DIR: join(directory, "data"),
       CLANKI_VITE_CACHE: join(directory, "node_modules/.vite"),
       // Set but blank, so that a developer's `.env` cannot change the outcome.
       HOST: "",
@@ -134,7 +133,6 @@ async function getLink(): Promise<string> {
     env: {
       PATH: process.env.PATH,
       CLANKI_HOME: join(directory, "home"),
-      DATA_DIR: join(directory, "data"),
     },
   });
   const { stdout } = await track("clanki link", command);
@@ -147,7 +145,7 @@ const openSession = (link: string, headers: OutgoingHttpHeaders, app?: string) =
     body: JSON.stringify({ link: new URL(link).hash.slice(1), app }),
   });
 
-const readSecret = () => readFileSync(join(directory, "data/local-secret"), "utf8");
+const readSecret = () => readFileSync(join(directory, "home/data/local-secret"), "utf8");
 
 const toCookie = (cookies: string[]) => cookies.map((value) => value.split(";")[0]).join("; ");
 
@@ -282,7 +280,7 @@ describe("server", () => {
   });
 
   describe("in development", () => {
-    const data = join(directory, "data");
+    const data = join(directory, "home/data");
 
     it("compiles the browser code", async () => {
       expect(await send("GET", "/src/routes/__root.tsx")).toMatchObject({ status: 200 });
@@ -337,7 +335,7 @@ describe("server", () => {
   it("answers a failed look at the session like any error, and logs it without the session", async () => {
     const id = /[=]([\w-]{22})\./.exec(cookie)?.[1] ?? "";
     expect(id).not.toBe("");
-    const database = createClient({ url: `file:${join(directory, "data/clanki.db")}` });
+    const database = createClient({ url: `file:${join(directory, "home/data/clanki.db")}` });
     await database.execute("ALTER TABLE sessions RENAME TO gone");
     const { status, body } = await send("GET", "/api/entities", { headers: { cookie } });
     await database.execute("ALTER TABLE gone RENAME TO sessions");

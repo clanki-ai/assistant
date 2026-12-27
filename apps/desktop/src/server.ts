@@ -1,6 +1,6 @@
 import { fork, type ChildProcess, type Serializable } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 const START_TIMEOUT_MS = 60_000;
@@ -18,7 +18,6 @@ export type Server = {
 export function serverEnvironment(home: string, port: number) {
   return {
     CLANKI_HOME: home,
-    DATA_DIR: join(home, "data"),
     // Only the window's address. Blank counts as set, so `.env` cannot widen it.
     HOST: "127.0.0.1",
     PORT: String(port),

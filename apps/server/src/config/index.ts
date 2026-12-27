@@ -106,7 +106,6 @@ const envSchema = Schema.Struct({
     ),
     "3000",
   ),
-  DATA_DIR: optionalText,
   LOG_FILE: optionalText,
   TRUSTED_ORIGINS: withDefault(urlList, ""),
   TRUST_PROXY: withDefault(proxies, ""),
@@ -163,7 +162,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
 
   const values = parsed.success;
   const clankiHome = getClankiHome(env);
-  const dataDir = values.DATA_DIR ? resolve(values.DATA_DIR) : join(clankiHome, "data");
+  const dataDir = join(clankiHome, "data");
   const localOrigin = getLocalOrigin(values.HOST, values.PORT);
   const baseUrl = values.PUBLIC_URL ?? values.PORTLESS_URL ?? localOrigin;
 

@@ -32,7 +32,7 @@ export function ensurePrivateDirectory(directory: string): void {
   }
   if ((mode & 0o022) !== 0) {
     throw new Error(
-      `Other users of this computer can change the data folder ${directory}. Run \`chmod go-w "${directory}"\`, or set DATA_DIR to another folder if that does not help, and start again.`,
+      `Other users of this computer can change the data folder ${directory}. Run \`chmod go-w "${directory}"\`, or set CLANKI_HOME to another folder if that does not help, and start again.`,
     );
   }
 }

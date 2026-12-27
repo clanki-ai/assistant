@@ -21,8 +21,7 @@ let stop: (() => Promise<void>) | undefined;
 
 async function start() {
   vi.resetModules();
-  vi.stubEnv("CLANKI_HOME", join(directory, "home"));
-  vi.stubEnv("DATA_DIR", join(directory, "data"));
+  vi.stubEnv("CLANKI_HOME", directory);
   const { startRuntime, stopRuntime } = await import("#/lib/runtime.ts");
   const { getDb } = await import("@clanki/db");
   stop = stopRuntime;
@@ -73,8 +72,7 @@ it("creates no database while another process uses the folder", async () => {
 });
 
 it("does not start with settings that it cannot read", async () => {
-  mkdirSync(join(directory, "home"));
-  writeFileSync(join(directory, "home/settings.json"), "{");
+  writeFileSync(join(directory, "settings.json"), "{");
 
   await expect(start()).rejects.toThrow("settings.json");
 });
@@ -114,7 +112,7 @@ it.each([0o770, 0o702])(
     mkdirSync(join(directory, "data"));
     chmodSync(join(directory, "data"), mode);
 
-    await expect(start()).rejects.toThrow(/chmod go-w.*DATA_DIR/);
+    await expect(start()).rejects.toThrow(/chmod go-w.*CLANKI_HOME/);
     expect(existsSync(join(directory, "data/clanki.db"))).toBe(false);
   },
 );
