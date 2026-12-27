@@ -22,10 +22,7 @@ type Addresses = {
 export class PhoneAddresses extends Context.Service<PhoneAddresses, Addresses>()(
   "@clanki/server/auth/PhoneAddresses",
 ) {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.sync((): Addresses => ({ entered: null, tailscale: null })),
-  );
+  static readonly layer = Layer.sync(this, () => ({ entered: null, tailscale: null }));
 }
 
 /** Where phones find this server: through the switch while that works, or else as the owner entered. */

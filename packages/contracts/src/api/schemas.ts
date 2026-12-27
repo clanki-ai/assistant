@@ -33,8 +33,6 @@ export const sessionOpenedSchema = Schema.Union([
   noContent,
 ]);
 
-export type SessionOpened = typeof sessionOpenedSchema.Type;
-
 export type Credential = typeof credentialSchema.Type;
 
 export const signInStepSchema = Schema.Struct({ url: Schema.String, needsCode: Schema.Boolean });
