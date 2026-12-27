@@ -143,8 +143,10 @@ Updates need no setup: the channels, the address and the runtime version are in 
 
 ## What GitHub does by itself
 
-- **A pull request that changes the app** gets a comment with a QR code, which opens its JavaScript in
-  Clanki dev. When it changes the native app, a second comment links to a development build of it.
+- **A pull request that changes the app and has the label `ios-preview`** gets a comment with a QR code,
+  which opens its JavaScript in Clanki dev. When it changes the native app, a second comment links to a
+  development build of it. Each push updates both. Keep the label until you close the pull request,
+  which also cleans up at Expo.
 - **A merge into `main`** sends its JavaScript to Clanki dev. When the native app differs from that of
   the last update, it also makes a development build.
 - **A release that you publish on GitHub** changes the app from TestFlight, and nothing else does. With
