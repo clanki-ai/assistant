@@ -35,7 +35,6 @@ beforeEach(async () => {
 });
 afterEach(() => database.dispose());
 
-/** Triggers an automation with this step once for each mail. Returns what executes the runs. */
 const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: RowValues[]) {
   const { id } = yield* createAutomation(userId, {
     name: "On mail",

@@ -46,7 +46,6 @@ function resolveTemplateString(context: RunContext, template: string): string {
   });
 }
 
-/** A template that is the whole value keeps its type. Inside a longer text it becomes text. */
 function resolveTemplateValue(context: RunContext, raw: string): unknown {
   const path = ONLY_TEMPLATE_PATTERN.exec(raw.trim())?.[1];
   return path === undefined
@@ -54,7 +53,6 @@ function resolveTemplateValue(context: RunContext, raw: string): unknown {
     : getRunContextValue(context, path.trim());
 }
 
-/** Null when the template does not lead to a row id. */
 export function resolveRowId(context: RunContext, rowId: number | string): number | null {
   const id =
     typeof rowId === "number" ? rowId : Number.parseInt(resolveTemplateString(context, rowId), 10);
@@ -91,7 +89,6 @@ export function resolveRowValues(context: RunContext, values: RowValues): RowVal
 
 const isEmpty = (value: unknown) => value === undefined || value === null || value === "";
 
-/** Whether a value, or a template inside it, leads to nothing. */
 export function isMissingValue(context: RunContext, value: RowValues[string]): boolean {
   return (
     isEmpty(value) ||

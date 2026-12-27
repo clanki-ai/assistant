@@ -24,9 +24,7 @@ import { NonRetryableJobError, type JobHandler } from "./types.ts";
 const CONCURRENCY = 8;
 const MAX_ATTEMPTS = 6;
 const POLL_INTERVAL = "1 second";
-/** A job whose process died is picked up again after this long. */
 const LEASE_MS = 15_000;
-/** Doubles with each further attempt. */
 const FIRST_RETRY_DELAY_MS = 10_000;
 const MAX_RETRY_DELAY_MS = 60 * 60 * 1000;
 const FAILED_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -36,26 +34,15 @@ type JobRow = typeof jobs.$inferSelect;
 type JobRunnerOptions<R> = {
   handlers: Array<JobHandler<R>>;
   onError: ReportError;
-  /** How long an interrupted job gets to end. Then `stop()` goes on without it. */
   endLimit: Duration.Input;
 };
 
-/**
- * Runs jobs stored in the `jobs` table inside this process.
- *
- * A running job holds a lease that is renewed while the process lives. When the
- * process dies the lease expires and the job runs again, so handlers must cope
- * with being repeated: delivery is at least once.
- */
+/** Runs a job at least once: again when the process dies, so handlers must cope with repeats. */
 export class JobRunner extends Context.Service<
   JobRunner,
   {
-    /** Begins to take jobs. The layer does not, because the server first cleans up at startup. */
+    /** Not part of the layer, because the server first cleans up at startup. */
     readonly start: Effect.Effect<void>;
-    /**
-     * Takes no more jobs, waits this long for the running ones, then interrupts them and hands them
-     * back. When the services stop, they do not wait. Goes on without a job that does not end.
-     */
     readonly stop: (grace: Duration.Input) => Effect.Effect<void>;
   }
 >()("@clanki/engine/jobs/JobRunner") {
@@ -63,7 +50,7 @@ export class JobRunner extends Context.Service<
     Layer.effect(this, makeJobRunner(options));
 }
 
-/** Its message is stored and logged, so it has no values of a failed statement. */
+// The message is stored and logged, so it must not hold the values of a failed statement.
 function toError(cause: Cause.Cause<unknown>): Error {
   const thrown = Cause.squash(cause);
   const error = thrown instanceof Error ? thrown : new Error(String(thrown));
@@ -77,7 +64,7 @@ const retryDelay = (attempts: number) =>
 const inFuture = (ms: number) =>
   Clock.currentTimeMillis.pipe(Effect.map((now) => new Date(now + ms)));
 
-/** Whether this fiber has to stop. The cause of an exit can be about a fiber that the work waited for. */
+// Not read from the cause of an exit, which can be about a fiber that the work waited for.
 const isInterrupted = Effect.interruptible(Effect.void).pipe(
   Effect.exit,
   Effect.map((exit) => Exit.isFailure(exit)),
@@ -100,7 +87,6 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
   const report = (error: unknown, context: Record<string, unknown>) =>
     Effect.sync(() => onError(error, context));
 
-  /** Does nothing when the job is no longer ours. */
   const update = (job: JobRow, changes: Partial<JobRow>) =>
     query((db) =>
       db
@@ -110,7 +96,6 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
         .returning({ id: jobs.id }),
     );
 
-  /** Ends this attempt: the job waits until `runAt` with nobody holding it. */
   const release = (job: JobRow, changes: Partial<JobRow>) =>
     update(job, { lockedBy: null, lockedUntil: null, ...changes });
 
@@ -135,7 +120,7 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
     if (!next) {
       return;
     }
-    // Repeating the conditions makes this a no-op if another process got there first.
+    // Repeats the conditions, because another process can have been first.
     const claimed = yield* query((db) =>
       db
         .update(jobs)
@@ -146,7 +131,6 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
     return claimed.at(0);
   });
 
-  /** Renews the lease until the job was taken over or removed. */
   const keepLease = (job: JobRow) =>
     inFuture(LEASE_MS).pipe(
       Effect.flatMap((lockedUntil) => update(job, { lockedUntil })),
@@ -158,7 +142,7 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
       Effect.repeat({ while: (isOurs) => isOurs }),
     );
 
-  /** Says whether the job is still ours. Holds the lease until `work` has ended, also if interrupted. */
+  // The scope holds the lease until `work` has ended, also when it is interrupted.
   const whileOurs = <E>(job: JobRow, work: Effect.Effect<void, E, Db | R>) =>
     Effect.gen(function* () {
       const lease = yield* Effect.forkScoped(keepLease(job));
@@ -180,8 +164,7 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
       yield* release(job, { status: "failed", attempts, lastError });
       return;
     }
-    // Keep the job so the failure is recorded on a later try. Its attempts stay
-    // used up, which means the handler itself will not run again.
+    // A later try records the failure. With all attempts used up, it does not run the job again.
     yield* report(toError(recorded.cause), { source: "job_failure_hook", ...context });
     const runAt = yield* inFuture(retryDelay(MAX_ATTEMPTS));
     yield* release(job, { attempts: MAX_ATTEMPTS, lastError, runAt });
@@ -240,7 +223,7 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
     Effect.uninterruptible,
   );
 
-  /** Says whether there was one. Uninterruptible, so that a job that was claimed is also handed back. */
+  // Uninterruptible, so that a job that was claimed is also handed back.
   const startNext = Effect.gen(function* () {
     const job = yield* claimNext;
     const handler = job && handlerByName.get(job.type);
@@ -249,7 +232,7 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
       return false;
     }
     const fiber = yield* Effect.forkDetach(runJob(job, handler), { startImmediately: true });
-    // Whoever stops it goes on when it does not end. It keeps its lease, so nothing else starts it.
+    // A job that does not end in time keeps its lease, so that nothing else starts it.
     const end = Effect.timeoutOption(Fiber.interrupt(fiber), endLimit);
     yield* FiberMap.run(
       running,

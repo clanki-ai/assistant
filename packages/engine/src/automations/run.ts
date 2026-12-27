@@ -27,10 +27,6 @@ function toStepError(step: AutomationStep, cause: unknown): NonRetryableJobError
     : new StepFailed(message, { cause });
 }
 
-/**
- * Executes the steps of a run in order. Each result is saved before the next step
- * starts, so a run that is retried or resumed after a restart skips finished steps.
- */
 export const executeAutomationRun = Effect.fnUntraced(function* (
   job: AutomationRunJob,
   { checkpoint }: JobContext,
@@ -39,7 +35,6 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
   const run = yield* findAutomationRun(job);
   const automation = yield* getAutomationByIdForExecution(job.automationId);
   if (!run || !automation) {
-    // Deleting an automation deletes its runs, so there is nothing left to do.
     log.info("Skipping run of a deleted automation", job);
     return;
   }

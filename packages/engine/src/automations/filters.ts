@@ -3,7 +3,7 @@ import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 import type { FilterClause, FilterDSL } from "@clanki/contracts/automations/types";
 
 function evaluateClause(row: Record<string, unknown>, clause: FilterClause): boolean {
-  // A row has all columns of its entity, so this one does not exist.
+  // An unknown column, which `neq` and `is_null` would match.
   if (!Object.hasOwn(row, clause.field)) {
     return false;
   }

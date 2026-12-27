@@ -20,7 +20,6 @@ import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.
 import { parseWebhookResponseBody } from "./response-body.ts";
 import { isMissingValue, resolveRowId, resolveRowValues } from "./templates.ts";
 
-/** Has a model answer in the shape of a JSON Schema. The answer is not checked yet. */
 export type GenerateStructured = (options: {
   systemPrompt: string;
   prompt: string;
@@ -102,7 +101,7 @@ const runUpsertRow = Effect.fnUntraced(function* (
   context: RunContext,
 ) {
   const matches = Object.entries(step.matchOn);
-  // Without it, the step would change a row that has nothing to do with the trigger.
+  // Without it, the step would overwrite an unrelated row.
   const missing = matches.find(([, value]) => isMissingValue(context, value));
   if (missing || matches.length === 0) {
     const what = missing ? `value for "${missing[0]}"` : "column";
@@ -147,7 +146,7 @@ const runWebhook = Effect.fnUntraced(function* (
   return { status, body: parseWebhookResponseBody(text) };
 });
 
-/** Only waiting for others can be interrupted, not a write. */
+// Only waiting for others can be interrupted, not a write.
 export const executeAutomationStep = Effect.fn("executeAutomationStep")(function* (
   step: AutomationStep,
   context: RunContext,

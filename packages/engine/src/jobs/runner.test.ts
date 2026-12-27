@@ -35,7 +35,7 @@ class NotYet extends Error {
   readonly _tag = "NotYet";
 }
 
-/** Later than the real time at which `enqueueJob()` makes a job due. */
+// Later than the real time at which `enqueueJob()` makes a job due.
 const NOW = Date.parse("2100-01-01T00:00:00Z");
 const MAX_ATTEMPTS = 6;
 
@@ -68,10 +68,7 @@ const enqueue = Effect.gen(function* () {
 
 const storedJobs = query((db) => db.select().from(jobs));
 
-/**
- * Lets time pass until the jobs are like this. The database runs one statement at a time, so
- * looking at it also waits for the statements of the runner.
- */
+// The database runs one statement at a time, so reading the jobs also waits for the runner.
 const passTimeUntil = Effect.fnUntraced(function* (
   isReached: (rows: Array<typeof jobs.$inferSelect>) => boolean,
   beforeEachStep: Effect.Effect<unknown, never, Db> = Effect.void,
@@ -84,7 +81,7 @@ const passTimeUntil = Effect.fnUntraced(function* (
   }
   return rows;
 });
-/** All attempts together wait more than 5 minutes, and the clock is slow on a busy machine. */
+// All attempts together wait more than 5 minutes, and the clock is slow on a busy machine.
 const skipDelay = query((db) => db.update(jobs).set({ runAt: new Date(NOW) }));
 const untilDone = passTimeUntil((rows) => rows.length === 0);
 const untilFailed = passTimeUntil((rows) => rows[0]?.status === "failed", skipDelay);
@@ -158,7 +155,6 @@ it.effect("stores and logs a failed statement without its values", () =>
       run: () =>
         query((db) => db.run(sql`INSERT INTO missing VALUES (${"in-the-row"})`)).pipe(
           Effect.asVoid,
-          // As a step of an automation does.
           Effect.catchDefect((cause) =>
             Effect.fail(new NotYet(`The step failed: ${String(cause)}`, { cause })),
           ),
@@ -249,7 +245,6 @@ it.effect("does not start a job twice while it outlasts its lease", () =>
   }).pipe(Effect.provide(Db.layer)),
 );
 
-/** A job that runs until it is interrupted. */
 const makeEndless = Effect.gen(function* () {
   const started = yield* Latch.make();
   const holdersAtEnd: Array<string | null> = [];
@@ -300,7 +295,6 @@ it.effect(
       const run = () =>
         Latch.open(started).pipe(
           Effect.andThen(Effect.never),
-          // As an AI program that has to be killed.
           Effect.onInterrupt(() => Effect.sleep("4 seconds")),
         );
       yield* enqueue;
@@ -329,7 +323,7 @@ it.effect("stops without a job that does not end, which keeps its lease until it
     yield* passTimeUntil(() => stopping.pollUnsafe() !== undefined);
     expect((yield* Clock.currentTimeMillis) - stoppingSince).toBeLessThan(10_000);
 
-    // Also after the time that a lease lasts, because the job still runs.
+    // Longer than a lease lasts.
     let seconds = 0;
     yield* passTimeUntil(() => {
       seconds += 1;

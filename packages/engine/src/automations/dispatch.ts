@@ -9,10 +9,8 @@ import { matchesFilter } from "./filters.ts";
 import { listEnabledAutomationsForTrigger } from "./registry.ts";
 import { automationRunStatements } from "./runs.ts";
 
-/** Looks up what the event triggers. The statements save a run, and the job that executes it, for each. */
 const startMatchingAutomations = Effect.fnUntraced(function* (event: OntologyEvent) {
   const { source, entity, type } = event;
-  // Rows written by an automation never trigger further automations.
   if (source.type === "system" || source.type === "automation") {
     return () => [];
   }
@@ -25,10 +23,6 @@ const startMatchingAutomations = Effect.fnUntraced(function* (event: OntologyEve
     matching.flatMap((automation) => automationRunStatements(db, automation, event));
 });
 
-/**
- * Lets row changes start automations. When looking them up fails, for example because
- * a stored definition is invalid, that is reported and the row is still saved.
- */
 export function subscribeAutomationsToRowEvents(onError: ReportError): void {
   subscribeToRowEvents("automations", (event) =>
     startMatchingAutomations(event).pipe(

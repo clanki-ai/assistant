@@ -69,12 +69,7 @@ export const findAutomationRun = Effect.fnUntraced(function* ({
   return row ? toAutomationRunRecord(row) : null;
 });
 
-/**
- * Builds the statements for a pending run and the job that executes it. Run them in one
- * batch, so neither can exist without the other. An event triggers each automation at
- * most once. When the automation was deleted in the meantime, no run is stored, and the
- * job finds nothing to do.
- */
+// Run these in one batch, so that a run and its job never exist without each other.
 export function automationRunStatements(
   db: Database,
   automation: AutomationRecord,
@@ -85,6 +80,7 @@ export function automationRunStatements(
   return [
     db
       .insert(automationRuns)
+      // Not `values()`, which fails when the automation was just deleted, and the row with it.
       .select(
         db
           .select({
