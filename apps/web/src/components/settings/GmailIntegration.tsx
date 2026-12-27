@@ -1,8 +1,9 @@
 import { Mail, RefreshCw, Unplug } from "lucide-react";
 import { useState } from "react";
 
+import { entitiesQuery } from "@clanki/client/data/entities";
 import { disconnectIntegration, syncIntegration } from "@clanki/client/data/integrations";
-import { useMutation } from "@clanki/client/react";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
@@ -85,6 +86,8 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
   const [isConfirming, setIsConfirming] = useState(false);
   const sync = useMutation(syncIntegration);
   const disconnect = useMutation(disconnectIntegration);
+  const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
+  const table = entities?.find(({ managedBy }) => managedBy === integration.type);
 
   if (isReplacingKey) {
     return <GmailConnectForm knownAddress={address} onDone={() => setIsReplacingKey(false)} />;
@@ -99,6 +102,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
       </dl>
 
       <ErrorAlert title="Could not disconnect Gmail" error={disconnect.error} />
+      <ErrorAlert title="Could not find the table with your mail" error={entitiesError} />
       {lastSyncError && status !== "error" ? (
         <Alert>
           <AlertDescription>{lastSyncError}</AlertDescription>
@@ -130,7 +134,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
           <RefreshCw className={sync.isPending ? "animate-spin" : ""} aria-hidden />
           {status === "error" ? "Try again" : "Sync now"}
         </Button>
-        <EntityButton name="email" size="sm" />
+        {table ? <EntityButton name={table.name} size="sm" /> : null}
         <Button
           size="sm"
           variant="outline"

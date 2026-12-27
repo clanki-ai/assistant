@@ -22,7 +22,7 @@ import { Db } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { createLink } from "@clanki/ontology/links";
-import { deleteRow, insertRows } from "@clanki/ontology/rows";
+import { deleteRow, insertRows, listRows } from "@clanki/ontology/rows";
 
 import { connectMail, MailServer, type ConnectMailOptions } from "./connection.ts";
 import { createMailError, type MailError } from "./errors.ts";
@@ -354,6 +354,19 @@ it.effect("keeps a deleted message for as long as another row links to it", () =
     yield* deleteRow("parcel", 1);
     yield* settle(syncMailboxNow(integrationId));
     expect(yield* listSubjects()).toStrictEqual({ subjects: "third" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("leaves a table of the user with the same name alone", () =>
+  Effect.gen(function* () {
+    yield* createEntity({ name: "email", columns: [] });
+    yield* insertRows("email", [{}]);
+
+    const integrationId = yield* connect;
+    yield* settle(syncMailboxNow(integrationId));
+
+    expect(yield* listRows("email")).toStrictEqual([{ id: 1 }]);
+    expect(yield* listRows("email_2")).toHaveLength(3);
   }).pipe(Effect.provide(services)),
 );
 

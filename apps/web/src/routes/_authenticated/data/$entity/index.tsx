@@ -78,6 +78,9 @@ function EntityDetailPage() {
           <h1 className="font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
             {entity.name}
           </h1>
+          {entity.description ? (
+            <p className="m-0 max-w-prose text-sm wrap-anywhere">{entity.description}</p>
+          ) : null}
           <p className="m-0 text-sm text-muted-foreground">
             Created {formatEntityDate(entity.createdAt)}
           </p>
@@ -86,18 +89,23 @@ function EntityDetailPage() {
 
         <section className="space-y-3">
           <h2 className="text-base font-medium">Schema</h2>
-          <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-2 p-0">
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
             <li className="flex items-center gap-1.5 text-sm">
               <ColumnTypeIcon type="integer" />
               <span>id</span>
             </li>
             {userColumns.map((column) => (
-              <li key={column.name} className="flex items-center gap-1.5 text-sm">
-                <ColumnTypeIcon type={column.type} />
-                <span>
+              <li key={column.name} className="flex items-start gap-1.5 text-sm">
+                <span className="flex h-lh items-center">
+                  <ColumnTypeIcon type={column.type} />
+                </span>
+                <span className="min-w-0 wrap-anywhere">
                   {column.name}
                   {column.required ? (
                     <span className="text-muted-foreground"> (required)</span>
+                  ) : null}
+                  {column.description ? (
+                    <span className="block text-muted-foreground">{column.description}</span>
                   ) : null}
                 </span>
               </li>

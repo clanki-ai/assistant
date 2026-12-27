@@ -8,6 +8,8 @@ import { query, type Db } from "@clanki/db/service";
 import { deleteRowByExternalKey, upsertRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
+import { gmailContract } from "../contracts/gmail.ts";
+import { ensureIntegrationTable } from "../schema.ts";
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
 import { createMailError, isMailError, NotConnected } from "./errors.ts";
 import {
@@ -177,6 +179,7 @@ const createSession = Effect.fnUntraced(function* (
   const { provider, onError } = yield* MailSettings;
   const { userId, lastSyncAt } = integration;
   const { stats } = run;
+  const table = yield* ensureIntegrationTable(gmailContract);
   let numbering = "";
   let isRetrying = false;
 
@@ -271,7 +274,7 @@ const createSession = Effect.fnUntraced(function* (
     yield* Effect.sleep(PAUSE_BETWEEN_MESSAGES);
     const externalKey = { integrationId, externalKind: "message", externalId };
     const write = Effect.gen(function* () {
-      const { created } = yield* writeRows(upsertRow("email", row, externalKey));
+      const { created } = yield* writeRows(upsertRow(table, row, externalKey));
       stats[created ? "inserted" : "updated"] += 1;
       yield* track([{ externalId, uid, failedAt: null, refusedBy: null }]);
     });
@@ -511,7 +514,7 @@ const createSession = Effect.fnUntraced(function* (
       }
       const externalKey = { integrationId, externalKind: "message", externalId };
       const remove = Effect.gen(function* () {
-        const isDeleted = yield* writeRows(deleteRowByExternalKey("email", externalKey));
+        const isDeleted = yield* writeRows(deleteRowByExternalKey(table, externalKey));
         stats[isDeleted ? "deleted" : "skipped"] += 1;
         yield* forgetMessages(integrationId, [externalId]);
       }).pipe(

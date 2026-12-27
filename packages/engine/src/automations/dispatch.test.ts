@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "@clanki/db/schema";
+import type { AutomationStep } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
@@ -150,4 +151,30 @@ it("saves the row when a matching automation is deleted just before", async () =
 
   expect(await runWithDb(listRows("order"))).toHaveLength(1);
   expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
+});
+
+it.each<[string, AutomationStep]>([
+  ["add rows to", { key: "a", type: "insert_row", entity: "mail", values: { subject: "A" } }],
+  [
+    "change managed columns of",
+    { key: "a", type: "update_row", entity: "mail", rowId: 1, values: { subject: "A" } },
+  ],
+])("refuses an automation that would %s the table of an integration", async (_, step) => {
+  const columns = [{ name: "subject", type: "text" as const, required: true }];
+  await runWithDb(createEntity({ name: "mail", columns }, { managedBy: "gmail" }));
+
+  await expect(
+    runWithDb(
+      createAutomation(userId, {
+        name: "On order",
+        modelChoice: { provider: "claude", model: null },
+        enabled: true,
+        definition: {
+          version: 1,
+          trigger: { type: "row.created", entity: "order" },
+          steps: [step],
+        },
+      }),
+    ),
+  ).rejects.toMatchObject({ code: "integration_managed" });
 });

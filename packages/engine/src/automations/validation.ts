@@ -1,7 +1,5 @@
 import * as Effect from "effect/Effect";
 
-import { isCoreTypeName } from "@clanki/contracts/ontology/types";
-
 import type { StepTools } from "./connected-tools.ts";
 import { InvalidAutomation } from "./errors.ts";
 import { validateAutomationReferences } from "./reference-validation.ts";
@@ -24,14 +22,6 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
       return yield* Effect.fail(
         new InvalidAutomation(
           `Step "${step.key}" cannot use tools yet. Give it an outputSchema instead`,
-        ),
-      );
-    }
-
-    if ("entity" in step && isCoreTypeName(step.entity)) {
-      return yield* Effect.fail(
-        new InvalidAutomation(
-          `Table "${step.entity}" is reserved for integrations and cannot be targeted by automation actions`,
         ),
       );
     }

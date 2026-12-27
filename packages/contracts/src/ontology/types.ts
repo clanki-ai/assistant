@@ -7,6 +7,7 @@ import {
   recordOf,
   recordWith,
   strictStruct,
+  trimmed,
   withDefault,
 } from "../schema.ts";
 
@@ -17,26 +18,34 @@ export const identifierSchema = Schema.String.check(
   }),
 );
 
-/** Users and automations cannot create these or change their rows. */
-const coreTypeNameSchema = Schema.Literals(["email", "person"]);
-
-export type CoreTypeName = typeof coreTypeNameSchema.Type;
-
-export const isCoreTypeName: (name: string) => boolean = Schema.is(coreTypeNameSchema);
-
 const columnTypeSchema = Schema.Literals(["text", "integer", "real", "boolean"]);
+
+const descriptionSchema = trimmed({ minLength: 1, maxLength: 500 });
 
 const entityColumnSchema = Schema.Struct({
   name: identifierSchema,
   type: columnTypeSchema,
   required: withDefault(Schema.Boolean, false),
+  description: Schema.optionalKey(descriptionSchema),
+});
+
+const columnRecordSchema = Schema.Struct({
+  name: Schema.String,
+  type: columnTypeSchema,
+  required: Schema.Boolean,
+  description: Schema.NullOr(Schema.String),
+  /** Only the integration of the table can change it. */
+  isManaged: Schema.Boolean,
 });
 
 export const entityRecordSchema = Schema.Struct({
   id: Schema.Finite,
   name: Schema.String,
+  description: Schema.NullOr(Schema.String),
+  /** The integration that fills the table. */
+  managedBy: Schema.NullOr(Schema.String),
   createdAt: Schema.DateFromString,
-  columns: Schema.Array(entityColumnSchema),
+  columns: Schema.Array(columnRecordSchema),
 });
 
 export const linkRecordSchema = Schema.Struct({
@@ -48,18 +57,26 @@ export const linkRecordSchema = Schema.Struct({
 });
 
 export const createEntitySchema = Schema.Struct({
-  name: identifierSchema.check(
-    Schema.makeFilter((name) => !isCoreTypeName(name) || "Table name is reserved for integrations"),
-  ),
+  name: identifierSchema,
+  description: Schema.optionalKey(descriptionSchema),
   columns: withDefault(Schema.Array(entityColumnSchema), []),
 });
 
 export const updateEntitySchema = strictStruct({
   name: identifierSchema,
-  addColumns: Schema.Array(entityColumnSchema).check(
-    Schema.isMinLength(1, { message: "At least one column is required" }),
+  description: Schema.optionalKey(descriptionSchema),
+  addColumns: withDefault(Schema.Array(entityColumnSchema), []),
+  /** By the name of a column that exists. */
+  columnDescriptions: withDefault(recordOf(descriptionSchema), {}),
+}).check(
+  Schema.makeFilter(
+    ({ description, addColumns, columnDescriptions }) =>
+      description !== undefined ||
+      addColumns.length > 0 ||
+      Object.keys(columnDescriptions).length > 0 ||
+      "At least one change is required",
   ),
-});
+);
 
 export const createLinkSchema = Schema.Struct({
   source: identifierSchema,
@@ -86,12 +103,6 @@ const nonEmptyRowValuesSchema = rowValuesSchema.check(
   Schema.makeFilter((values) => Object.keys(values).length > 0 || "At least one value is required"),
 );
 
-const mutableEntitySchema = identifierSchema.check(
-  Schema.makeFilter(
-    (name) => !isCoreTypeName(name) || "Cannot modify rows in integration-managed tables",
-  ),
-);
-
 export const insertRowsBodySchema = Schema.Struct({
   rows: Schema.Array(rowValuesSchema).check(
     Schema.isMinLength(1),
@@ -99,23 +110,7 @@ export const insertRowsBodySchema = Schema.Struct({
   ),
 });
 
-export const insertRowsSchema = Schema.Struct({
-  entity: mutableEntitySchema,
-  ...insertRowsBodySchema.fields,
-});
-
 export const updateRowBodySchema = Schema.Struct({ values: nonEmptyRowValuesSchema });
-
-export const updateRowSchema = Schema.Struct({
-  entity: mutableEntitySchema,
-  rowId: positiveIntSchema,
-  ...updateRowBodySchema.fields,
-});
-
-export const deleteRowSchema = Schema.Struct({
-  entity: mutableEntitySchema,
-  rowId: positiveIntSchema,
-});
 
 const listRowsOrderSchema = Schema.Literals(["asc", "desc"]);
 const isListRowsLimit = Schema.isBetween({ minimum: 1, maximum: 1000 });
@@ -140,6 +135,8 @@ export const listRowsQuerySchema = Schema.Struct({
 
 export type ColumnType = typeof columnTypeSchema.Type;
 export type EntityColumn = typeof entityColumnSchema.Type;
+export type ColumnShape = Pick<EntityColumn, "name" | "type" | "required">;
+export type ColumnRecord = typeof columnRecordSchema.Type;
 export type CreateEntityInput = typeof createEntitySchema.Type;
 export type UpdateEntityInput = typeof updateEntitySchema.Type;
 export type CreateLinkInput = typeof createLinkSchema.Type;

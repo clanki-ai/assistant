@@ -75,12 +75,29 @@ export const jobs = sqliteTable(
 export const ontologyEntities = sqliteTable("ontology_entities", {
   id: int().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
+  description: text(),
+  /** The integration that fills the table. */
   managedBy: text("managed_by"),
   contractVersion: int("contract_version"),
   createdAt: int("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+/** What SQLite does not know of a column. Those from before migration 0032 have no row. */
+export const ontologyColumns = sqliteTable(
+  "ontology_columns",
+  {
+    entityId: int("entity_id")
+      .notNull()
+      .references(() => ontologyEntities.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    description: text(),
+    /** Only the integration of the table writes it. */
+    isManaged: int("is_managed", { mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [primaryKey({ columns: [table.entityId, table.name] })],
+);
 
 export const ontologyLinks = sqliteTable(
   "ontology_links",

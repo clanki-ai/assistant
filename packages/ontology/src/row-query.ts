@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import type { EntityColumn, ListRowsOptions } from "@clanki/contracts/ontology/types";
+import type { ColumnShape, ListRowsOptions } from "@clanki/contracts/ontology/types";
 
 import {
   InvalidRowInput,
@@ -19,7 +19,7 @@ export type NormalizedListRowsOptions = {
 };
 
 export const validateListRowsOptions = Effect.fnUntraced(function* (
-  columns: EntityColumn[],
+  columns: ColumnShape[],
   options: ListRowsOptions,
 ) {
   const columnByName = new Map(columns.map((column) => [column.name, column]));

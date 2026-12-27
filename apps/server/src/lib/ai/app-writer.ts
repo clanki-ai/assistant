@@ -61,7 +61,7 @@ ${PAGE_RULES}
 
 Data:
 - Use the exact table and column names that you get. A boolean is 1 or 0. An empty value is null, unless the column is required.
-- You do not see any rows. Do not guess what a column holds beyond its name, its type and the description. Never show made-up data.
+- You do not see any rows. Do not guess what a column holds beyond its name, its type and the descriptions. Never show made-up data.
 - Put every value from the data in the page with textContent, or as an attribute that holds no code or address. Build elements with document.createElement and document.createElementNS, and use replaceChildren to show them.
 
 Look:
@@ -99,19 +99,23 @@ const pageSchema = Schema.Struct({
 });
 const verdictSchema = Schema.Struct({ passes: Schema.Boolean, reason: Schema.String });
 
+/** On one line, so that it cannot look like another part of the task. */
+const describe = (description: string | null) =>
+  description === null ? "" : `. ${description.replaceAll(/\s+/g, " ")}`;
+
 const describeTables = Effect.gen(function* () {
   const links = yield* listLinks;
   const entities = yield* listEntities();
   return entities
-    .map(({ name, columns }) => {
+    .map(({ name, description, columns }) => {
       const lines = columns.map((column) => {
         const link = links.find(
           ({ source, columnName }) => source === name && columnName === column.name,
         );
         const target = link ? `, the id of a row in ${entityTableName(link.target)}` : "";
-        return `- ${column.name}: ${column.type}${column.required ? ", required" : ""}${target}`;
+        return `- ${column.name}: ${column.type}${column.required ? ", required" : ""}${target}${describe(column.description)}`;
       });
-      return [entityTableName(name), ...lines].join("\n");
+      return [`${entityTableName(name)}${describe(description)}`, ...lines].join("\n");
     })
     .join("\n\n");
 });
@@ -203,7 +207,7 @@ const untilAborted = <A, E, R>(signal: AbortSignal, work: Effect.Effect<A, E, R>
 
 /**
  * Has the AI write the page of an app, and saves it once it passed the audit. The writer gets the
- * brief and the names of columns, but no rows and nothing else of the chat, so that text in a mail
+ * brief and the tables with their descriptions, all approved by the user, but no rows and nothing else of the chat, so that text in a mail
  * cannot steer the code of a page that reads all data.
  */
 export const saveApp = Effect.fnUntraced(function* (

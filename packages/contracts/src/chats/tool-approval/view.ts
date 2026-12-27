@@ -18,7 +18,7 @@ export type ApprovalView = {
   server: string | null;
   title: string;
   summary: Inline;
-  /** The new columns, in words. */
+  /** The new columns without a description, in words. */
   names: string[];
   warnings: string[];
   steps: ApprovalStep[];
@@ -73,18 +73,68 @@ const quoteBlock = (title: string, text: string, change?: ApprovalChange): Appro
 const quoteName = (name: string) => `“${toReadableName(name)}”`;
 
 const describeColumns = (entity: string, columns: readonly EntityColumn[]) => ({
-  names: columns.map(({ name }) => toReadableName(name)),
-  technical: [
-    {
-      type: "values" as const,
-      title: `Columns of “${entity}”`,
-      values: columns.map(({ name, type, required }) => ({
-        name,
-        value: [`${type}, ${required ? "required" : "optional"}`],
-      })),
-    },
-  ],
+  names: columns
+    .filter(({ description }) => description === undefined)
+    .map(({ name }) => toReadableName(name)),
+  technical:
+    columns.length === 0
+      ? []
+      : [
+          {
+            type: "values" as const,
+            title: `Columns of “${entity}”`,
+            values: columns.map(({ name, type, required }) => ({
+              name,
+              value: [`${type}, ${required ? "required" : "optional"}`],
+            })),
+          },
+        ],
 });
+
+/** Not folded: the AI relies on these in every chat, and so does the AI that writes apps. */
+function quoteDescriptions(
+  description: string | undefined,
+  columns: ReadonlyArray<readonly [name: string, description: string | undefined]>,
+): ApprovalBlock[] {
+  const values = columns.flatMap(([name, text]) =>
+    text === undefined ? [] : [{ name: toReadableName(name), value: [`“${text}”`] }],
+  );
+  return [
+    ...(values.length > 0 ? [{ type: "values" as const, title: null, values }] : []),
+    ...(description === undefined
+      ? []
+      : [
+          {
+            type: "long" as const,
+            title: "What the table holds",
+            text: description,
+            isCode: false,
+            isWhole: true,
+          },
+        ]),
+  ];
+}
+
+const listDescriptions = (columns: readonly EntityColumn[]) =>
+  columns.map(({ name, description }) => [name, description] as const);
+
+type ModifyEntity = Extract<ToolApprovalDetails, { kind: "modify_entity" }>;
+
+function describeModification({ name, description, addColumns, columnDescriptions }: ModifyEntity) {
+  const addsColumns = addColumns.length > 0;
+  return {
+    title: addsColumns
+      ? `Add to table ${quoteName(name)}`
+      : `Describe table ${quoteName(name)} differently`,
+    summary: [addsColumns ? "Each row can also store:" : "The data itself stays the same."],
+    ...describeColumns(name, addColumns),
+    blocks: quoteDescriptions(description, [
+      ...listDescriptions(addColumns),
+      ...Object.entries(columnDescriptions),
+    ]),
+    approveLabel: addsColumns ? "Add" : "Change",
+  };
+}
 
 type Link = Extract<ToolApprovalDetails, { kind: "create_link" }>;
 
@@ -212,17 +262,12 @@ function describe(
         summary: [
           details.columns.length > 0 ? "Each row can store:" : "It starts without any columns.",
         ],
-        ...(details.columns.length > 0 ? describeColumns(details.name, details.columns) : null),
+        ...describeColumns(details.name, details.columns),
+        blocks: quoteDescriptions(details.description, listDescriptions(details.columns)),
         approveLabel: "Create",
       };
     case "modify_entity":
-      return {
-        ...EMPTY,
-        title: `Add to table ${quoteName(details.name)}`,
-        summary: ["Each row can also store:"],
-        ...describeColumns(details.name, details.addColumns),
-        approveLabel: "Add",
-      };
+      return { ...EMPTY, ...describeModification(details) };
     case "create_link":
       return { ...EMPTY, ...describeLink(details), approveLabel: "Link" };
     case "create_automation":

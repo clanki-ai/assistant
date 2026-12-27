@@ -1,9 +1,9 @@
 import { findTitleColumn, isLongColumn } from "@clanki/client/data/entities";
-import type { EntityColumn } from "@clanki/contracts/ontology/types";
+import type { ColumnShape } from "@clanki/contracts/ontology/types";
 
 const DETAIL_COUNT = 2;
 
-export function getListColumns(columns: readonly EntityColumn[]) {
+export function getListColumns(columns: readonly ColumnShape[]) {
   const title = findTitleColumn(columns);
   const details = columns
     .map(({ name }) => name)
