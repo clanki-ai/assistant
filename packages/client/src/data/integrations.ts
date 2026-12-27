@@ -24,17 +24,13 @@ const showIntegration = (integration: IntegrationRecord) =>
     integration,
   ]);
 
-/**
- * Tests the key first, and fails with an explanation for the user when Google refuses it. The server
- * goes on when this is interrupted, and can still connect.
- */
+/** The server goes on when this is interrupted, and can still connect. */
 export const connectGmail = ({ address, key }: { address: string; key: string }) =>
   request(integrationsApi, "POST", { body: { type: "gmail", address, key } }).pipe(
     Effect.tap(showIntegration),
     Effect.ensuring(refreshIntegrations),
   );
 
-/** Also when it fails, the integration tells why. */
 export const syncIntegration = (id: number) =>
   request(integrationSyncApi, "POST", { params: { id: String(id) } }).pipe(
     Effect.ensuring(refreshIntegrations),

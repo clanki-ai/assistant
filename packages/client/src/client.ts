@@ -11,22 +11,18 @@ import { makeServices } from "./services.ts";
 import { Session } from "./session.ts";
 
 export type Client = {
-  /** For code outside of components, such as a route. Rejects with a `ClientError`. */
   readonly run: <A>(effect: Effect.Effect<A, ClientError, ClientServices>) => Promise<A>;
-  /** Calls `onExit` when it is done. Returns what interrupts it. */
   readonly start: <A>(
     effect: Effect.Effect<A, ClientError, ClientServices>,
     onExit: (exit: Exit.Exit<A, ClientError>) => void,
   ) => () => void;
-  /** For when nobody can see the app any more: it then asks for nothing by itself. */
   readonly pause: () => void;
-  /** For when the user or the network is back: checks the session, and loads what is old. */
   readonly resume: () => void;
   readonly cache: Cache["Service"];
   readonly session: Session["Service"];
 };
 
-/** An app makes one, and keeps it. The layer of its platform has to be ready at once. */
+/** The layer has to be ready at once. */
 export function makeClient(platform: Layer.Layer<Platform>): Client {
   const runtime = ManagedRuntime.make(makeServices(platform));
   const { cache, session } = runtime.runSync(Effect.all({ cache: Cache, session: Session }));

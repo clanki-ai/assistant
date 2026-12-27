@@ -12,7 +12,6 @@ import type { ModelChoice, ProviderInfo } from "@clanki/contracts/api/schemas";
 import { defineQuery, invalidate, optimistic, reload, update } from "../cache.ts";
 import { allowTime, request } from "../request.ts";
 
-/** The programs of the providers can be slow to start. */
 const START_TIME = "1 minute";
 
 /** Asking starts the program of every provider, so not each time that a chat opens. */
@@ -27,7 +26,6 @@ export const modelsQuery = defineQuery((provider: string) => ({
   staleAfter: "10 minutes",
 }));
 
-/** The model of the user, or else the default one. Without `available`, only what the user chose. */
 export const getChosenModel = (
   { models }: ProviderInfo,
   purpose: ModelChoice["purpose"],
@@ -63,7 +61,6 @@ export const startSignIn = (provider: string) =>
     ),
   );
 
-/** Answers when the sign-in is over, which can take minutes. */
 export const waitForSignIn = (provider: string) =>
   request(signInApi, "GET", { params: { provider } }).pipe(
     Effect.tapError(() => checkProviders),

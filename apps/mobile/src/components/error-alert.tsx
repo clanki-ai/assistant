@@ -7,11 +7,9 @@ import { useColors } from "#/lib/theme.ts";
 type ErrorAlertProps = {
   title: string;
   error: Error | string | null | undefined;
-  /** Helps to solve it. */
   action?: ReactNode;
 };
 
-/** Says next to an action or a section that it failed. The title names what failed, `error` why. */
 export function ErrorAlert({ title, error, action }: ErrorAlertProps) {
   const colors = useColors();
   if (error === null || error === undefined) {

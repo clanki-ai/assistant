@@ -43,7 +43,7 @@ function connect(connection: Connection, path: string, options: Options): [strin
   ];
 }
 
-/** Interruption aborts the signal. Whatever else goes wrong means that the server did not answer. */
+/** Whatever goes wrong here means that the server did not answer. */
 const reach = <A>(ask: (signal: AbortSignal) => PromiseLike<A>) =>
   Effect.flatMap(Platform, ({ unreachable }) =>
     Effect.tryPromise({
@@ -52,7 +52,6 @@ const reach = <A>(ask: (signal: AbortSignal) => PromiseLike<A>) =>
     }),
   );
 
-/** For what takes the server longer than other answers. Only counts in an app that has a limit. */
 const LongerTimeout = Context.Reference<Duration.Input | null>("@clanki/client/LongerTimeout", {
   defaultValue: () => null,
 });
@@ -60,7 +59,6 @@ const LongerTimeout = Context.Reference<Duration.Input | null>("@clanki/client/L
 export const allowTime = (duration: Duration.Input) =>
   Effect.provideService(LongerTimeout, duration);
 
-/** Takes a server that is silent for this long for gone. */
 const waitFor = (duration: Duration.Input) =>
   Effect.timeoutOrElse({
     duration,
@@ -75,7 +73,6 @@ function toRefusal(text: string): Refused | Unreadable {
   return failure ? new Refused(failure.error) : new Unreadable();
 }
 
-/** Stops everything that needs the session, and forgets what it loaded. */
 export const endSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   const { forget } = yield* Platform;
   const { clear } = yield* SavedAnswers;
@@ -93,7 +90,7 @@ const noticeEnd = (error: Refused): Effect.Effect<never, Refused | SessionEnded,
     ? Effect.andThen(endSession("refused"), Effect.fail(new SessionEnded()))
     : Effect.fail(error);
 
-/** For opening a session: there, `unauthorized` is about the link. Use `request()` for the rest. */
+/** For opening a session: there, `unauthorized` is about the link. */
 export const requestAt = <
   Path extends string,
   Types extends Record<keyof Types, EndpointTypes>,
@@ -118,7 +115,6 @@ export const requestAt = <
       return yield* Effect.fail(toRefusal(text));
     }
     const { [method]: endpoint } = contract.endpoints;
-    // Such as 204, when there is nothing to tell.
     const body = text === "" ? { data: undefined } : parseJsonRecord(text);
     const { data } = yield* Schema.decodeUnknownEffect(apiSuccessSchema(endpoint.data))(body).pipe(
       Effect.mapError(() => new Unreadable()),
@@ -126,7 +122,6 @@ export const requestAt = <
     return data;
   });
 
-/** Calls an endpoint through its contract, and checks the answer against it. */
 export const request = <
   Path extends string,
   Types extends Record<keyof Types, EndpointTypes>,
@@ -144,10 +139,7 @@ export const request = <
 /** The server sends something every 20 seconds, so a longer silence means that it is gone. */
 const SILENCE = "45 seconds";
 
-/**
- * Gives every event of a stream to `onEvent`, until the server ends it. Reads the answer itself, since
- * a phone has no `EventSource`, which also does not tell why the server refused.
- */
+/** A phone has no `EventSource`, which also does not tell why the server refused. */
 export const requestEvents = <Path extends string, Event>(
   contract: { readonly path: Path },
   params: PathParams<Path>,

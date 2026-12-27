@@ -5,14 +5,12 @@ import { Button } from "#/components/button.tsx";
 import { useConnection } from "#/lib/connection.ts";
 
 type LoadErrorProps = {
-  /** Names what did not load. */
   title: string;
   error: Error | null;
   isRetrying: boolean;
   onRetry: () => void;
 };
 
-/** Says that something did not load, and when that is because the server does not answer. */
 export function LoadError({ title, error, isRetrying, onRetry }: LoadErrorProps) {
   const { host } = new URL(useConnection().origin);
   const isUnreachable = error instanceof Unreachable;

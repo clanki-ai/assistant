@@ -3,11 +3,7 @@ import { useEffect, useState } from "react";
 /** Browser bars that come and go take less than this, every on-screen keyboard takes more. */
 const MIN_KEYBOARD_HEIGHT = 120;
 
-/**
- * The part of the screen that an on-screen keyboard leaves visible, or null without a keyboard. Safari
- * lays the keyboard over the page, and moves the page up to show the field, so its top scrolls away.
- * Other browsers make the page smaller themselves, so for them this stays null.
- */
+/** Safari lays the keyboard over the page. Other browsers make the page smaller, which gives null. */
 export function useVisibleArea(): { top: number; height: number } | null {
   const [area, setArea] = useState<{ top: number; height: number } | null>(null);
 

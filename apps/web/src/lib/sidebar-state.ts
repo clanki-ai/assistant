@@ -1,4 +1,4 @@
-/** Whether the sidebar was left open, from the cookie that `SidebarProvider` writes. */
+/** `SidebarProvider` writes this cookie. */
 export function isSidebarOpen() {
   return !/(?:^|; )sidebar_state=false/.test(document.cookie);
 }

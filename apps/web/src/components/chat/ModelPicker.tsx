@@ -23,12 +23,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 type ModelPickerProps = {
-  /** The provider that a saved chat stays with. The one in use when left out. */
   providerName?: string | undefined;
   onErrorChange: (error: Error | null) => void;
 };
 
-/** Chooses the model for the next messages, in every chat with this provider. */
 export function ModelPicker({ providerName, onErrorChange }: ModelPickerProps) {
   const { data: providers, error } = useQuery(providersQuery());
   if (!providers) {
@@ -89,7 +87,6 @@ function ModelMenu({
           }}
         >
           <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
-          {/* Keeps a choice visible that the provider no longer offers, or did not tell yet. */}
           {chosen !== undefined && !chosenModel ? (
             <DropdownMenuRadioItem value={chosen} closeOnClick>
               {chosen}

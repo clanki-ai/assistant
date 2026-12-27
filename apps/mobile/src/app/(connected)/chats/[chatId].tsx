@@ -20,7 +20,6 @@ import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
 
 const END_THRESHOLD = 40;
 
-/** One chat. `new` is the start of one, which gets its ID with the first message. */
 export default function ChatScreen() {
   const params = useLocalSearchParams<{ chatId: string }>();
   const chatId = params.chatId === "new" ? null : params.chatId;
@@ -33,7 +32,7 @@ export default function ChatScreen() {
   const { chat, error, load, isLoading, send, isSending, sendError, stop } = useChat(
     chatId,
     (text, id) => {
-      // It can come a while after a failure, when the user went on writing.
+      // The user can have gone on writing after a failure.
       setDraft((current) => (current.trim() === text ? "" : current));
       list.current?.scrollToOffset({ offset: 0 });
       router.setParams({ chatId: id });
@@ -47,7 +46,7 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       behavior="padding"
-      // This starts below the header. Above the keyboard, there is no home indicator to stay clear of.
+      // There is no home indicator above the keyboard.
       keyboardVerticalOffset={headerHeight - bottomSpace + 12}
       style={{ flex: 1 }}
     >
@@ -61,14 +60,13 @@ export default function ChatScreen() {
           renderItem={({ item }) => (
             <ChatMessage chatId={chat.id} message={item} approvals={approvals} />
           )}
-          // Keeps the place of a user who reads back. Measures from the message before the answer,
-          // because the answer grows. At the end of the chat, the list stays there by itself.
+          // Keeps the place of a user who reads back. From 1, because the answer itself grows.
           maintainVisibleContentPosition={isAtEnd ? undefined : { minIndexForVisible: 1 }}
           onScroll={({ nativeEvent }) => setIsAtEnd(nativeEvent.contentOffset.y < END_THRESHOLD)}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="never"
-          // The list is upside down, so the end of the content is the start of the chat.
+          // The list is upside down.
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: "flex-end",
@@ -87,7 +85,6 @@ export default function ChatScreen() {
       <View style={{ gap: 8, paddingHorizontal: 12, paddingBottom: bottomSpace }}>
         <LoadError
           title="Could not load the chat"
-          // Most often for the same reason as a message that was not sent, and there is little space.
           error={sendError ? null : error}
           isRetrying={isLoading}
           onRetry={load}
@@ -122,7 +119,7 @@ export default function ChatScreen() {
 type SendErrorProps = { error: ClientError | null; isNewChat: boolean; onOpenChats: () => void };
 
 function SendError({ error, isNewChat, onOpenChats }: SendErrorProps) {
-  // Another chat looks for the message by itself. Without an ID, only the user can.
+  // Without an ID, only the user can see whether the message arrived.
   if (isNewChat && (error instanceof Unreachable || error instanceof Unreadable)) {
     return (
       <ErrorAlert

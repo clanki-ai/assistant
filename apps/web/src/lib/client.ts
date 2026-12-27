@@ -7,7 +7,7 @@ import { Refused } from "@clanki/client/errors";
 import { type Connection, Platform } from "@clanki/client/platform";
 import { log } from "@clanki/contracts/log";
 
-/** The browser keeps the session, in a cookie that no script can read. So there is nothing to do here. */
+/** The session is in a cookie that no script can read, so there is nothing to do here. */
 const platform = Layer.succeed(Platform, {
   connection: Effect.succeed<Connection>({ type: "cookie" }),
   keep: () => Effect.void,
@@ -20,10 +20,8 @@ const platform = Layer.succeed(Platform, {
   },
 });
 
-/** For this page, until it loads again. */
 export const client = makeClient(platform);
 
-/** For `catch`, where the page itself shows that something does not exist. */
 export const ignoreApiError = (code: string) => (error: unknown) => {
   if (!(error instanceof Refused && error.code === code)) {
     throw error;

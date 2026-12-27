@@ -7,10 +7,7 @@ function subscribe(onChange: () => void) {
   return () => subscription.remove();
 }
 
-/**
- * Whether the user can see this screen. iOS ends the connections of an app that is in the
- * background without telling it, so nothing may count on them there.
- */
+/** iOS ends the connections of an app in the background without telling it. */
 export function useIsOnScreen(): boolean {
   const isInBackground = useSyncExternalStore(
     subscribe,

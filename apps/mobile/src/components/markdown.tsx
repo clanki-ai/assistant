@@ -8,7 +8,6 @@ import { useColors } from "#/lib/theme.ts";
 const CODE_FONT = "Menlo";
 const HEADING_SIZES = [24, 22, 20, 18, 17, 17];
 
-/** The color of text, which differs on the background of a message of the user. */
 const TextColor = createContext<string | null>(null);
 
 const Definitions = createContext<ReadonlyMap<string, string>>(new Map());
@@ -98,8 +97,7 @@ function InlineNode({ node }: { node: PhrasingContent }) {
         </LinkText>
       );
     case "image":
-      // Loading it would tell its server the address, and a mail that the assistant read could have
-      // it write one with the user's data in it. So it is only a link.
+      // Loading it could send the user's data to a stranger, whose mail the assistant read.
       return <ImageLink address={node.url} alt={node.alt} />;
     case "linkReference":
       return (

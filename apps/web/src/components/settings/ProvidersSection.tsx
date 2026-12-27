@@ -45,7 +45,6 @@ export function ProvidersSection() {
   const check = useMutation(checkProviders);
   const checkNow = useEffectEvent(() => check.run());
 
-  // Each time the section opens, and never by itself after that.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the server for the state of now
   useEffect(() => {
     checkNow();
@@ -190,7 +189,6 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
   );
 }
 
-/** The browser of the user can be on another machine than the server, so both steps work from here. */
 function SignInSteps({
   provider: { name, displayName },
   step,
@@ -207,7 +205,6 @@ function SignInSteps({
   const wait = useEffectEvent(() => outcome.run(name, { onSuccess: onEnd }));
   const stopWaiting = useEffectEvent(() => outcome.cancel());
 
-  // One long request, which answers when the user is done.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- holds the request while the sign-in is shown
   useEffect(() => {
     wait();
@@ -300,7 +297,6 @@ function ModelChoice({ provider }: { provider: ProviderInfo }) {
             value: id,
             label: modelName,
           }));
-          // Keeps a choice visible that the provider no longer offers, or did not tell yet.
           const options =
             chosen && !items?.some(({ value }) => value === chosen)
               ? [{ value: chosen, label: chosen }, ...(items ?? [])]

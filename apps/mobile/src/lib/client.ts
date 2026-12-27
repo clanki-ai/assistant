@@ -27,5 +27,4 @@ const platform = Layer.succeed(Platform, {
   reportError: (error) => log.error(error),
 });
 
-/** For as long as the app runs. */
 export const client = makeClient(Layer.merge(platform, Layer.succeed(SavedAnswers, savedAnswers)));

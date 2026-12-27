@@ -10,21 +10,18 @@ const KEY = "session";
 /** Never leaves this phone, also not in a backup. */
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
-/** Together, so that a token cannot go to another server than the one it is of. */
+/** Together, so that a token cannot go to another server. */
 const sessionSchema = Schema.Struct({ origin: Schema.String, token: Schema.String });
 export type Session = typeof sessionSchema.Type;
 
 type Notice = { title: string; error: Error | string };
 
-/** Null when this phone is not connected. */
 let session: Session | null = null;
-/** Why it is not, when the user did not ask for that. */
 let notice: Notice | null = null;
 
 export const getSession = () => session;
 export const getNotice = () => notice;
 
-/** Once, when the app starts. */
 export function readSession(): void {
   try {
     // iOS keeps the keychain of an app that was deleted, but not its files.
@@ -50,7 +47,7 @@ export const keepSession = (opened: Session) =>
 
 export const forgetSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   yield* Effect.promise(() => SecureStore.deleteItemAsync(KEY));
-  // Several requests can find out.
+  // Several requests can find out, and only the first knows the server.
   if (session) {
     const { host } = new URL(session.origin);
     session = null;

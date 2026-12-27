@@ -5,7 +5,6 @@ import { Linking, View } from "react-native";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 
-/** A button that opens the camera and gives the text of the first code it sees. */
 export function CodeScanner({ onScan }: { onScan: (text: string) => void }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [isScanning, setIsScanning] = useState(false);

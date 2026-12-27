@@ -17,7 +17,6 @@ export const router = createRouter({
   defaultOnCatch: (error, info) => {
     captureReactException(error, info);
   },
-  // A slow navigation keeps the current page, with its chat, on the screen.
   defaultPendingComponent: NeutralScreen,
   defaultPendingMs: Infinity,
   defaultPendingMinMs: 0,

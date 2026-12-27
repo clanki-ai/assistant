@@ -18,7 +18,6 @@ import { Page } from "#/components/page.tsx";
 import { getListColumns } from "#/lib/row-display.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-/** The rows of one entity, with the newest first. */
 export default function RowsScreen() {
   const { entity: name } = useLocalSearchParams<{ entity: string }>();
   const router = useRouter();
@@ -33,7 +32,6 @@ export default function RowsScreen() {
   };
   const rows = useScreenQuery(list ? rowListQuery(list.entity, list.columns) : null);
   const reloadAll = useMutation(reloadRowList);
-  // The rows load by themselves as soon as their columns are known.
   const reloadColumns = useMutation(reloadEntities);
   const older = useMutation(loadOlderRows);
 
@@ -57,7 +55,7 @@ export default function RowsScreen() {
   }
 
   const loadMore = () => {
-    // Also while the rows are loaded again, because the list tells only once that its end is reached.
+    // Also while the rows load again, because the list tells only once that its end is reached.
     if (list && rows.data?.hasMore && !older.isPending) {
       older.run(list);
     }
@@ -85,7 +83,6 @@ export default function RowsScreen() {
         error={entities.error ?? rows.error}
         isRefreshing={reloadAll.isPending || reloadColumns.isPending}
         onRefresh={refresh}
-        // After an error, only the button tries again.
         onEndReached={older.error ? undefined : loadMore}
         footer={
           older.isPending || older.error ? (

@@ -8,7 +8,6 @@ import { makeServices } from "../services.ts";
 
 type Answer = (init: RequestInit) => Response | Promise<Response>;
 
-/** Takes the place of the server: `answers` has one for each method and path. */
 export function fakeServer() {
   const answers = new Map<string, Answer>();
   const requests: string[] = [];
@@ -35,13 +34,11 @@ export const data = (value: unknown) => () => Response.json({ data: value });
 export const refusal = (code: string, status: number) => () =>
   Response.json({ error: { code, message: "The server says why" } }, { status });
 
-/** An answer that comes when the test gives it. */
 export function lateAnswer() {
   const { promise, resolve } = Promise.withResolvers<Response>();
   return { answer: () => promise, resolve };
 }
 
-/** An answer with server-sent events, which stays open until the test or the client ends it. */
 export function eventStream() {
   const encoder = new TextEncoder();
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -81,10 +78,8 @@ export const servicesFor = (connection: Connection) =>
     }),
   );
 
-/** With the services of a browser. */
 export const services = servicesFor({ type: "cookie" });
 
-/** Lets the promises of requests finish. The clock of a test only moves by hand. */
 export const settle = Effect.promise(async () => {
   for (let turn = 0; turn < 20; turn += 1) {
     await new Promise((resolve) => {
@@ -93,7 +88,6 @@ export const settle = Effect.promise(async () => {
   }
 });
 
-/** Shows a query, as a screen does. */
 export const open = <A>(query: Query<A>) =>
   Effect.gen(function* () {
     const entry = query.find(yield* Cache);

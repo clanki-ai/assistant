@@ -3,7 +3,6 @@ import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 const DETAIL_COUNT = 2;
 
-/** What a list shows of a row: a title, if there is a column for it, and some more values. */
 export function getListColumns(columns: readonly EntityColumn[]) {
   const title = findTitleColumn(columns);
   const details = columns
@@ -18,7 +17,6 @@ const PIECE_LINES = 40;
 const LINE_PARTS = /.{1,1000}/gsu;
 const PIECE_LENGTH = 1000;
 
-/** Cuts a text into pieces to show below each other, each short enough for iOS to draw. */
 export function toPieces(text: string): string[] {
   const pieces: string[] = [];
   let piece: string[] = [];

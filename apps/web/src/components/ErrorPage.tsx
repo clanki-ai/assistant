@@ -31,7 +31,6 @@ function RouteErrorMessage({ error }: Pick<ErrorComponentProps, "error">) {
   );
 }
 
-/** Takes the place of a page that failed, next to the sidebar. */
 export function ErrorPage({ error }: ErrorComponentProps) {
   return (
     <>
@@ -45,7 +44,6 @@ export function ErrorPage({ error }: ErrorComponentProps) {
 
 const SCREEN_CLASS = "flex min-h-dvh items-center justify-center bg-background p-6 text-foreground";
 
-/** For routes outside the layout with the sidebar, and for that layout itself. */
 export function ErrorScreen({ error }: ErrorComponentProps) {
   return (
     <main className={SCREEN_CLASS}>
@@ -54,7 +52,6 @@ export function ErrorScreen({ error }: ErrorComponentProps) {
   );
 }
 
-/** For when the router itself does not work. */
 export function CrashScreen() {
   return (
     <main className={SCREEN_CLASS}>

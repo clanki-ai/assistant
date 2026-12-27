@@ -6,7 +6,6 @@ type ButtonProps = {
   label: string;
   onPress: () => void;
   isDisabled?: boolean;
-  /** The one that most people need. */
   isPrimary?: boolean;
 };
 

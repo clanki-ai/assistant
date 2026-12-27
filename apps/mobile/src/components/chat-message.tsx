@@ -51,7 +51,6 @@ function getLabel({ parts }: Message, { isRunning, toolCalls }: AssistantActivit
   if (toolCalls.some(({ state }) => state === "waiting")) {
     return "Waiting for your approval";
   }
-  // The answer itself shows that the assistant is writing.
   return isRunning && parts.at(-1)?.type !== "text" ? "Thinking…" : "Reasoning";
 }
 
@@ -107,7 +106,6 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
   );
 }
 
-/** What the assistant did or does besides writing. Opens to show all of it. */
 function Activity({
   label,
   activity: { thinking, toolCalls },

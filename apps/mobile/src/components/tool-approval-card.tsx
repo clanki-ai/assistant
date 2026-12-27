@@ -16,7 +16,6 @@ import type { EntityColumn } from "@clanki/contracts/ontology/types";
 /** With the rest of the card, this fits above the message field of a small iPhone. */
 const INPUT_HEIGHT = 240;
 
-/** Asks whether a call may run, and shows all of what will run. Goes away once the call moves on. */
 export function ToolApprovalCard({
   call,
   approvals,
@@ -102,7 +101,6 @@ function ColumnList({ columns }: { columns: readonly EntityColumn[] }) {
   );
 }
 
-/** Scrolls by itself, so that the title and the first lines stay on screen with the buttons. */
 function InputLines({ lines }: { lines: NonNullable<ReturnType<typeof toInputLines>> }) {
   const colors = useColors();
   const font = { fontFamily: "Menlo", fontSize: 13, lineHeight: 19 };

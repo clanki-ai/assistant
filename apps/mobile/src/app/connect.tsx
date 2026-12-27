@@ -33,7 +33,7 @@ export default function ConnectScreen() {
   const pairing = useMutation(openLink);
 
   const connect = async (scannedOrPasted: string) => {
-    // Else it can cover what went wrong.
+    // The keyboard can cover the error.
     Keyboard.dismiss();
     setNotice(null);
     pairing.reset();

@@ -148,7 +148,6 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
   );
 }
 
-/** A run on a screen that is too narrow for the table. */
 function RunCard({ run }: { run: AutomationRunRecord }) {
   return (
     <Card size="sm">

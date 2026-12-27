@@ -7,7 +7,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 type SentMessage = {
   text: string;
-  /** The last message that the chat had before. Infinite when that is not known. */
+  /** Infinite when the chat was not loaded, or an older message would count as this one. */
   after: number;
 };
 
@@ -21,10 +21,6 @@ function hasArrived(chat: Chat, { text, after }: SentMessage): boolean {
   );
 }
 
-/**
- * One chat, which follows the answer while one is being written. Null for a new chat. Calls
- * `onSent` once the server has a message.
- */
 export function useChat(chatId: string | null, onSent: (text: string, chatId: string) => void) {
   const { data: chat, error } = useScreenQuery(chatId === null ? null : chatQuery(chatId));
   const reload = useMutation(reloadChat);
@@ -62,7 +58,6 @@ export function useChat(chatId: string | null, onSent: (text: string, chatId: st
       setSent({ text, after: chat?.messages.at(-1)?.id ?? Infinity });
       send.run(
         { chatId: chatId ?? undefined, message: { text, images: [] } },
-        // After an error, to see whether the message arrived.
         { onSuccess: (next) => onSent(text, next.id), onError: load },
       );
     },

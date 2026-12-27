@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 
-/** The content of a screen, below its title. */
 export function Page({ children }: { children: ReactNode }) {
   return (
     <ScrollView

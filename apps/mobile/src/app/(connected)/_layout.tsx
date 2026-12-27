@@ -17,7 +17,7 @@ export default function ConnectedLayout() {
           name="chats/[chatId]"
           options={{
             title: "",
-            // iOS blurs what is under a bar, but at the wrong end of a list that is upside down.
+            // iOS blurs the wrong end of a list that is upside down.
             scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
             headerStyle: { backgroundColor: colors.background },
           }}

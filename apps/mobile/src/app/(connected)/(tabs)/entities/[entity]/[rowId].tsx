@@ -9,7 +9,6 @@ import { toPieces } from "#/lib/row-display.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-/** All values of one row, as plain text: also a mail that is a web page. */
 export default function RowScreen() {
   const { entity: name, rowId } = useLocalSearchParams<{ entity: string; rowId: string }>();
   const row = useScreenQuery(rowQuery(name, rowId));
@@ -64,10 +63,8 @@ export default function RowScreen() {
 }
 
 type PieceProps = {
-  /** Null for what goes on from the piece above. */
   column: string | null;
   text: string;
-  /** The entity of the row that this value is the ID of. */
   target: string | null | undefined;
 };
 

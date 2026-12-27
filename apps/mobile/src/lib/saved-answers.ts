@@ -16,7 +16,7 @@ const fileOf = (key: string) =>
 
 class FileFailed extends Data.TaggedError("FileFailed")<{ readonly cause: unknown }> {}
 
-/** The app also works without these files, so it goes on when one cannot be read or written. */
+/** The app also works without these files. */
 const attempt = <A>(use: () => A) =>
   Effect.try({
     try: use,

@@ -11,20 +11,15 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 
-// Settings and data belong to the checkout, not to this package.
 const repository = join(import.meta.dirname, "../..");
 const envFile = join(repository, ".env");
-// The upload to Sentry is set up there. Vite itself only passes it on to the code of the browser.
 if (existsSync(envFile)) {
   process.loadEnvFile(envFile);
 }
 
 const uploadSourcemaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
-/**
- * Files the development server must never send. It answers for everything in the
- * project before the app checks a session. `bin/dev.ts` of `apps/server` adds the home of Clanki.
- */
+/** The development server answers for the whole project before the app checks a session. */
 const privateFiles = [
   // Setting `server.fs.deny` replaces Vite's own list, so this repeats it.
   ".env",
@@ -33,11 +28,10 @@ const privateFiles = [
   ".npmrc",
   ".yarnrc.yml",
   "**/.git/**",
-  // Also what the desktop app and other data directories keep there.
   "**/.data/**",
 ];
 
-/** Vite on its own would serve the project without the checks of our server, and without its API. */
+/** Vite on its own would serve the project without the checks of our server. */
 function requireOwnServer(): Plugin {
   return {
     name: "clanki:require-own-server",
@@ -50,7 +44,7 @@ function requireOwnServer(): Plugin {
   };
 }
 
-/** Vite puts the styles behind all scripts, which take every connection, and nothing shows until then. */
+/** Vite puts them behind the scripts, which take every connection, and nothing shows until then. */
 function loadStylesFirst(): Plugin {
   return {
     name: "clanki:load-styles-first",
@@ -73,26 +67,24 @@ const config = defineConfig({
     include: ["src/**/*.test.ts"],
   },
   envDir: repository,
-  // Tests set this for the servers they start. Servers that share a cache replace each other's files
-  // while pages still load them ("Outdated Optimize Dep"). Has to be in a `node_modules` folder, or the
+  // Servers that share a cache break each other's pages. Has to be in a `node_modules` folder, or the
   // React Compiler goes through every dependency.
   ...(process.env.CLANKI_VITE_CACHE ? { cacheDir: process.env.CLANKI_VITE_CACHE } : {}),
-  // `packages/client` has its own copy of React for its types, and two of them do not work together.
+  // `packages/client` has its own React for its types, and two of them do not work together.
   resolve: { tsconfigPaths: true, dedupe: ["react", "react-dom"] },
   server: { fs: { deny: privateFiles } },
   build: {
-    // Generate maps for Sentry upload without exposing sourceMappingURL in bundles.
+    // Hidden, so that no script tells where its map is.
     sourcemap: uploadSourcemaps ? "hidden" : false,
   },
   plugins: lazyPlugins(() => [
-    // Its copy of the log between server and browser goes to `localhost`, where another program can
-    // listen, and to anyone who asks the server for it.
+    // Its log goes to anyone who asks the server for it.
     devtools({ consolePiping: { enabled: false } }),
     tailwindcss(),
     tanstackRouter({ autoCodeSplitting: true }),
     viteReact(),
     babel({
-      // Babel looks for the compiler here instead of in the folder the server was started from.
+      // Or Babel looks for the compiler in the folder the server was started from.
       cwd: import.meta.dirname,
       presets: [reactCompilerPreset()],
     }),

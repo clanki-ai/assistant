@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  // Follows the theme of the device, also while no theme menu is on screen.
+  // Also while no theme menu is on screen.
   useThemeMode();
 
   return (

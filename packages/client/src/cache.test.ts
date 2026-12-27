@@ -53,7 +53,6 @@ it.effect("loads once for all screens, and again for a screen that opens much la
     yield* TestClock.adjust("4 minutes");
     server.answer(FILMS, lateAnswer().answer);
     const later = yield* open(filmsQuery());
-    // The old data, while the new one is on its way.
     expect(later.read()).toMatchObject({ data: ["Heat"], isLoading: true });
 
     later.close();
@@ -281,7 +280,6 @@ it.effect("tells at once why loading failed that the user asked for", () =>
   }).pipe(Effect.provide(services)),
 );
 
-/** Another start of the app has a new cache, and the same files. */
 const startApp = (files: Map<string, unknown>) =>
   Layer.fresh(services).pipe(
     Layer.provideMerge(

@@ -24,7 +24,6 @@ import { allowTime, request, requestEvents } from "../request.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
-/** The codes of what the user can fix in the settings of Clanki. */
 export const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
 export type AssistantActivity = {
@@ -33,7 +32,6 @@ export type AssistantActivity = {
   toolCalls: ToolCallPart[];
 };
 
-/** What the assistant did or does besides writing. Null when there is nothing to show. */
 export function getAssistantActivity({ status, parts }: ChatMessage): AssistantActivity | null {
   const thinking = parts
     .flatMap((part) => (part.type === "reasoning" ? part.text.trim() || [] : []))
@@ -76,7 +74,6 @@ function applyStreamEvent(chat: Chat, event: ChatStreamEvent): Chat {
   };
 }
 
-/** Follows the answer while one is being written. Every stream starts with the whole chat. */
 export const chatQuery = defineQuery((chatId: string) => ({
   load: request(chatApi, "GET", { params: { chatId } }),
   staleAfter: 0,
@@ -92,7 +89,6 @@ export const chatQuery = defineQuery((chatId: string) => ({
 
 export const reloadChat = (chatId: string) => reload(chatQuery(chatId));
 
-/** Starts a chat when there is none yet. */
 export const sendMessage = Effect.fnUntraced(function* ({
   chatId,
   message,
@@ -115,9 +111,6 @@ export const deleteChat = Effect.fnUntraced(function* (chatId: string) {
   yield* invalidate(chatsQuery());
 });
 
-// The events of the chat show what these two do.
-
-/** Waits for the program of the AI provider to end. */
 export const stopChat = (chatId: string) =>
   request(chatStopApi, "POST", { params: { chatId } }).pipe(allowTime("30 seconds"));
 

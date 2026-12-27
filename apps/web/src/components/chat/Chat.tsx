@@ -165,7 +165,6 @@ function ChatMessageRow({
 
 const NO_MESSAGES: readonly ChatMessage[] = [];
 
-/** One chat, or the start of a new one without `chatId`. */
 export function Chat({ chatId }: { chatId?: string }) {
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({});
   const parentRef = useRef<HTMLDivElement>(null);
@@ -214,7 +213,6 @@ export function Chat({ chatId }: { chatId?: string }) {
     }
   }, [hasMessages, virtualizer]);
 
-  // An on-screen keyboard takes space from the end, where the newest message is.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- keeps the end in view when the list shrinks
   useEffect(() => {
     const list = parentRef.current;
@@ -354,7 +352,6 @@ export function Chat({ chatId }: { chatId?: string }) {
         </>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {/* The space at the end is as high as the bar at the top, for the middle of the screen. */}
           <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-6 px-4 pb-12">
             <h2 className="m-0 text-center text-2xl font-medium">What can I do for you?</h2>
             {composer}

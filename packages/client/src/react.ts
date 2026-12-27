@@ -8,7 +8,6 @@ import { type ClientServices, NOTHING, type Query, type QueryState } from "./cac
 import type { Client } from "./client.ts";
 import type { ClientError } from "./errors.ts";
 
-/** An app puts its client around everything: `<ClientContext value={client}>`. */
 export const ClientContext = createContext<Client | null>(null);
 
 function useClient(): Client {
@@ -19,7 +18,6 @@ function useClient(): Client {
   return client;
 }
 
-/** Whether to show the way to sign in, instead of the app. */
 export function useSessionEnded(): boolean {
   const { session } = useClient();
   return useSyncExternalStore(session.subscribe, session.hasEnded);
@@ -28,10 +26,6 @@ export function useSessionEnded(): boolean {
 const doNothing = () => () => undefined;
 const noQuery = { getState: () => NOTHING, subscribe: doNothing, hold: doNothing };
 
-/**
- * The data of a query, kept up to date while the component is there. Null loads nothing. While
- * `isPaused`, it keeps the data as it is, for a screen that is there but that nobody can see.
- */
 export function useQuery<A>(
   query: Query<A> | null,
   { isPaused = false }: { isPaused?: boolean } = {},
@@ -58,9 +52,8 @@ type Callbacks<A> = {
 
 export type Mutation<Input, A> = MutationState & {
   readonly run: (input: Input, callbacks?: Callbacks<A>) => void;
-  /** Forgets how the last run ended. */
   readonly reset: () => void;
-  /** Also ends it when it still runs. Not for a write, which the server may have done already. */
+  /** Not for a write, which the server may have done already. */
   readonly cancel: () => void;
 };
 
@@ -70,13 +63,12 @@ type Write<Input, A> =
   | Effect.Effect<A, ClientError, ClientServices>
   | ((input: Input) => Effect.Effect<A, ClientError, ClientServices>);
 
-/** Runs a write when the user asks for it. It goes on when the component is gone. */
+/** The write goes on when the component is gone. */
 export function useMutation<A, Input = void>(write: Write<Input, A>): Mutation<Input, A> {
   const client = useClient();
   const [state, setState] = useState(IDLE);
-  /** Only the last run tells how it goes, and none once the component is gone. */
   const current = useRef<{ stop: () => void } | null>(null);
-  /** Stays when the component goes away, because its own cleanup can still cancel the run. */
+  /** The cleanup of the component itself can still cancel the run. */
   const last = useRef<{ stop: () => void } | null>(null);
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- a write can outlive the component
