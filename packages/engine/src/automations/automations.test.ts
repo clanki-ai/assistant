@@ -366,6 +366,17 @@ describe("buildAgentContextPrompt", () => {
       expect(prompt).toContain('"tracking_code": "1Z999"');
     }).pipe(Effect.provide(Db.layer)),
   );
+
+  it.effect("leaves body_html out unless it is named", () =>
+    Effect.gen(function* () {
+      const row = { source: "path" as const, path: "trigger.row" };
+
+      expect(yield* buildAgentContextPrompt(context, [row])).not.toContain("body_html");
+      expect(
+        yield* buildAgentContextPrompt(context, [{ ...row, fields: ["body_html"] }]),
+      ).toContain('"body_html": "<p>ignored</p>"');
+    }).pipe(Effect.provide(Db.layer)),
+  );
 });
 
 describe("parseWebhookResponseBody", () => {
