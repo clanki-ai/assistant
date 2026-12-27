@@ -18,6 +18,7 @@ import { integrationExternalIds } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 import { trustRows } from "@clanki/db/trust-rows";
 
+import { announceRowChanges } from "./changes.ts";
 import { entityTableSql } from "./ddl.ts";
 import { requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
@@ -169,9 +170,12 @@ const writeWithEvents = Effect.fnUntraced(function* (
       occurredAt: new Date().toISOString(),
     })),
   );
-  const [rows] = yield* query((db) =>
-    db.batch([db.all(write), ...getStatements(db), ...publish(db)]),
-  );
+  const rows = yield* query(async (db) => {
+    const [written] = await db.batch([db.all(write), ...getStatements(db), ...publish(db)]);
+    // In here, because an interruption waits for a query and no longer.
+    announceRowChanges(changes.map(({ entity }) => entity));
+    return written;
+  });
   return trustRows<SavedRow>(rows);
 });
 

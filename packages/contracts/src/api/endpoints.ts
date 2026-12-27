@@ -182,6 +182,10 @@ export const rowApi = defineApi("/api/entities/$entity/rows/$rowId", {
   PATCH: endpoint({ body: updateRowBodySchema, data: rowRecordSchema }),
   DELETE: endpoint({ data: rowRecordSchema }),
 });
+/** Says which entities have other rows than before. */
+export const rowChangesApi = defineApi("/api/row-changes", {
+  GET: endpoint({ data: notJson }),
+});
 export const linksApi = defineApi("/api/links", {
   GET: endpoint({ data: Schema.Array(linkRecordSchema) }),
 });
