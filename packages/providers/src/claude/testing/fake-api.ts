@@ -5,10 +5,12 @@ import { text as readText } from "node:stream/consumers";
 
 import { z } from "zod";
 
-export type ApiAnswer =
+/** `contextTokens` is how long the conversation is by then, from which Claude Code decides to compact. */
+export type ApiAnswer = { contextTokens?: number } & (
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-  | { type: "hang" };
+  | { type: "hang" }
+);
 
 const requestSchema = z.looseObject({
   model: z.string(),
@@ -46,7 +48,10 @@ export async function startFakeApi() {
     const send = (event: { type: string } & Record<string, unknown>) => {
       response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
     };
-    const next = answers.shift() ?? { type: "text", text: "Nothing scripted." };
+    const { contextTokens = 1, ...next } = answers.shift() ?? {
+      type: "text",
+      text: "Nothing scripted.",
+    };
 
     response.setHeader("content-type", "text/event-stream");
     send({
@@ -59,7 +64,7 @@ export async function startFakeApi() {
         content: [],
         stop_reason: null,
         stop_sequence: null,
-        usage: { input_tokens: 1, output_tokens: 1 },
+        usage: { input_tokens: contextTokens, output_tokens: 1 },
       },
     });
     if (next.type === "tool_use") {

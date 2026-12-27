@@ -19,6 +19,8 @@ export type ModelStep =
   | { type: "call"; id: string; name: string; args: Record<string, unknown> }
   | { type: "web-search"; id: string; query: string }
   | { type: "foreign-call" }
+  /** The vendor replaces the conversation so far with this summary. Not as the first step. */
+  | { type: "compaction"; summary: string }
   | { type: "hang" };
 
 export type FakeVendor = {
@@ -310,6 +312,28 @@ export function describeSessions(vendor: FakeVendor): void {
         { type: "tool-finished", id: "call-1", outcome: "finished" },
         { type: "done", stopped: true },
       ]);
+    });
+
+    it("goes on after the vendor compacted the conversation, in the same turn and the next", async () => {
+      vendor.script(
+        call("call-1", "create_row", { name: "Eggs" }),
+        { type: "compaction", summary: "SUMMARY" },
+        text("Done."),
+      );
+      expect((await runTurn(answerWith(true))).slice(2)).toStrictEqual([
+        { type: "tool-finished", id: "call-1", outcome: "finished" },
+        { type: "text", delta: "Done." },
+        { type: "done", stopped: false },
+      ]);
+
+      createRow.mockClear();
+      session = open(session.id);
+      vendor.script(call("call-2", "create_row", { name: "Bacon" }), text("Done."));
+      expect((await runTurn(answerWith(true))).at(-1)).toStrictEqual({
+        type: "done",
+        stopped: false,
+      });
+      expect(createRow).toHaveBeenCalledExactlyOnceWith({ name: "Bacon" }, expect.any(AbortSignal));
     });
 
     // Claude's SDK has no summary for some of these, and then says that the session does not exist.
