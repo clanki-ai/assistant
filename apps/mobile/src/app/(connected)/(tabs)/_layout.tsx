@@ -9,15 +9,15 @@ export default function TabsLayout() {
     <NativeTabs tintColor={useColors().text}>
       <NativeTabs.Trigger name="(chats)" accessibilityLabel="Chats">
         <NativeTabs.Trigger.Label hidden />
-        <NativeTabs.Trigger.Icon sf="bubble.left.and.bubble.right" />
+        <NativeTabs.Trigger.Icon sf={{ default: "bubble.left", selected: "bubble.left.fill" }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="entities" accessibilityLabel="Data">
         <NativeTabs.Trigger.Label hidden />
-        <NativeTabs.Trigger.Icon sf="tablecells" />
+        <NativeTabs.Trigger.Icon sf={{ default: "tablecells", selected: "tablecells.fill" }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="automations" accessibilityLabel="Automations">
         <NativeTabs.Trigger.Label hidden />
-        <NativeTabs.Trigger.Icon sf="bolt" />
+        <NativeTabs.Trigger.Icon sf={{ default: "bolt", selected: "bolt.fill" }} />
       </NativeTabs.Trigger>
       {/* A button: iOS sets only the search tab apart, and a disabled tab still reports its presses. */}
       <NativeTabs.Trigger
