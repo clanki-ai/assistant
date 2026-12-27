@@ -65,9 +65,7 @@ export function IntegrationsSection() {
                 Gmail
                 {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
               </CardTitle>
-              <CardDescription>
-                Imports your newest mail, and new mail within seconds. No attachments.
-              </CardDescription>
+              <CardDescription>Imports your newest mail, without attachments.</CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -115,8 +113,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
         <p className="m-0 text-sm text-muted-foreground">
           {failedMessages === 1
             ? "1 message could not be read."
-            : `${failedMessages} messages could not be read.`}{" "}
-          Clanki tries again once a day and when you sync now, unless a message has too many parts.
+            : `${failedMessages} messages could not be read.`}
         </p>
       ) : null}
 
@@ -154,8 +151,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
         action="Disconnect"
         onConfirm={() => disconnect.run(id)}
       >
-        Clanki deletes its app password and stops reading new mail. The mail that it imported stays.
-        The app password itself works until you{" "}
+        Imported mail stays. The app password keeps working until you{" "}
         <a href={gmail.keyUrl} target="_blank" rel="noopener noreferrer">
           delete it at Google
         </a>

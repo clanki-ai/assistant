@@ -1,12 +1,11 @@
 import { ThemeToggle } from "#/components/ThemeToggle.tsx";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemTitle } from "@/components/ui/item";
 
 export function AppearanceSection() {
   return (
     <Item>
       <ItemContent>
         <ItemTitle>Theme</ItemTitle>
-        <ItemDescription>System follows the setting of your device.</ItemDescription>
       </ItemContent>
       <ItemActions>
         <ThemeToggle />

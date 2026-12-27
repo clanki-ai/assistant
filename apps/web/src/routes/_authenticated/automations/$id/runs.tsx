@@ -83,9 +83,7 @@ function AutomationRunsPage() {
             <RunList runs={runs} />
           ) : runsError ? null : (
             <Card>
-              <CardContent className="py-6 text-sm text-muted-foreground">
-                No runs yet. Runs appear when a matching row event triggers this automation.
-              </CardContent>
+              <CardContent className="py-6 text-sm text-muted-foreground">No runs yet.</CardContent>
             </Card>
           )
         ) : runsError ? null : (

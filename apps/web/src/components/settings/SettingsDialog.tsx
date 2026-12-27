@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 
 import { SETTINGS_SECTIONS } from "#/components/settings/sections.ts";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
 const route = getRouteApi("/_authenticated");
@@ -38,9 +38,6 @@ export function SettingsDialog() {
           <DialogTitle className="flex h-10 items-center px-3 max-md:pl-[max(0.75rem,calc(var(--window-buttons-width)-0.5rem))]">
             Settings
           </DialogTitle>
-          <DialogDescription className="sr-only">
-            Your account and how Clanki works.
-          </DialogDescription>
           <SidebarMenu className="-m-1 w-auto p-1 max-md:grid max-md:auto-cols-fr max-md:grid-flow-col">
             {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
               <SidebarMenuItem key={id}>

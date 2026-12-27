@@ -20,15 +20,8 @@ export const Route = createFileRoute("/_authenticated/entities/")({
   component: EntitiesIndexPage,
 });
 
-function EntitiesIndexHeader() {
-  return (
-    <div className="space-y-2">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Entities</h1>
-      <p className="m-0 text-sm text-muted-foreground">
-        Browse registered tables, their columns, and stored rows.
-      </p>
-    </div>
-  );
+function EntitiesIndexHeading() {
+  return <h1 className="font-heading text-2xl font-semibold tracking-tight">Entities</h1>;
 }
 
 function EntitiesIndexPage() {
@@ -40,7 +33,7 @@ function EntitiesIndexPage() {
     return (
       <Page>
         <div className="space-y-5">
-          <EntitiesIndexHeader />
+          <EntitiesIndexHeading />
           {error ? (
             <ErrorAlert title="Could not load the entities" error={error} />
           ) : (
@@ -60,7 +53,7 @@ function EntitiesIndexPage() {
   return (
     <Page>
       <div className="space-y-5">
-        <EntitiesIndexHeader />
+        <EntitiesIndexHeading />
         <ErrorAlert title="Could not refresh the entities" error={error} />
 
         {entities.length === 0 ? (
@@ -69,7 +62,7 @@ function EntitiesIndexPage() {
               <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
                 <Database className="size-8 text-muted-foreground" aria-hidden />
                 <p className="m-0 text-sm text-muted-foreground">
-                  No entities yet. Use chat to create your first entity.
+                  No entities yet. Ask for one in chat.
                 </p>
                 <Link to="/" className={buttonVariants()}>
                   Open chat

@@ -70,12 +70,9 @@ function EntityRowPage() {
       }}
     >
       <div className="space-y-5">
-        <div className="space-y-1">
-          <p className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">Row</p>
-          <h1 className="font-heading text-[clamp(1.35rem,4.5vw,2rem)] font-semibold tracking-tight">
-            {entity.name} #{row.id}
-          </h1>
-        </div>
+        <h1 className="font-heading text-[clamp(1.35rem,4.5vw,2rem)] font-semibold tracking-tight">
+          {entity.name} #{row.id}
+        </h1>
         <ErrorAlert title="Could not refresh the row" error={error} />
 
         <Card>

@@ -61,8 +61,8 @@ function ChooseServerPage() {
       >
         <h1 className="font-heading text-lg font-semibold">Connect to a server</h1>
         <p>
-          Use the Clanki that runs on another computer. There, open Settings, choose “Connect a
-          phone or another computer” under Account, and copy the link.
+          On the other computer, open Settings, choose “Connect a phone or another computer” under
+          Account, and copy the link.
         </p>
         <label className="block space-y-1.5">
           <span>Link</span>
@@ -81,7 +81,6 @@ function ChooseServerPage() {
       </form>
       {isElsewhere ? (
         <div className="space-y-2 border-t pt-6">
-          <p>Or go back to the Clanki and the data on this computer.</p>
           <Button variant="outline" disabled={isBusy} onClick={() => goBack.run()}>
             {goBack.isPending ? "Starting Clanki…" : "Use this computer"}
           </Button>

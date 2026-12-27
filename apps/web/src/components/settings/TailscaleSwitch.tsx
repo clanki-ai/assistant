@@ -26,10 +26,10 @@ const ADVICE: Record<TailscaleProblem, Advice> = {
     link: { label: "Open the DNS page", href: "https://login.tailscale.com/admin/dns" },
   },
   "port-taken": {
-    text: "Something else on this computer already uses its Tailscale address. Clanki left that alone. Free the address in Tailscale, or use Connect instead.",
+    text: "Something else on this computer already uses its Tailscale address. Free the address in Tailscale, or use Connect instead.",
   },
   public: {
-    text: "Tailscale Funnel makes the address of this computer public, so everyone on the internet could reach Clanki. Clanki does not use the address while that is on. Turn off Funnel in Tailscale.",
+    text: "Tailscale Funnel makes the address of this computer public, so Clanki does not use it. Turn off Funnel in Tailscale.",
   },
   "not-permitted": {
     text: "Tailscale does not let Clanki change this. On Linux, this command allows it for your user.",
@@ -56,10 +56,7 @@ export function TailscaleSwitch() {
         <span className="space-y-1">
           <span className="block">Reach Clanki from your phone over Tailscale</span>
           <span className="block text-muted-foreground">
-            Tailscale is a private network between your own devices. The name of this computer
-            appears in a public list of certificates. Your data does not. After you turn this off
-            and on again, connected phones still have access. Remove them in the list of devices to
-            end it.
+            This puts the name of this computer in a public list of certificates.
           </span>
         </span>
         <Switch

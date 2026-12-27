@@ -16,12 +16,5 @@ export function CreateEntityApprovalDetailsView({ details }: CreateEntityApprova
     );
   }
 
-  return (
-    <div className="space-y-2">
-      <ColumnList title="Columns" columns={details.columns} />
-      <p className="m-0 text-xs text-muted-foreground">
-        Plus the default <span className="font-medium text-foreground">id</span> integer column.
-      </p>
-    </div>
-  );
+  return <ColumnList title="Columns" columns={details.columns} />;
 }

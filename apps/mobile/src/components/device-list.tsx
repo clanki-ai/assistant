@@ -77,7 +77,7 @@ function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRo
   const canRemove = device.kind !== "desktop" && !device.isCurrent;
 
   const ask = () =>
-    Alert.alert(`Remove ${name}?`, "It loses access to Clanki at once.", [
+    Alert.alert(`Remove ${name}?`, "It loses access at once.", [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: onRemove },
     ]);

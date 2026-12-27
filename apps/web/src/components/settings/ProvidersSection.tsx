@@ -43,15 +43,16 @@ export function ProvidersSection() {
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4">
-        <p className="m-0 text-sm text-muted-foreground">
-          The AI behind chat and automations. It runs on the server, with your own account.
-        </p>
-        <Button size="sm" variant="outline" disabled={isLoading} onClick={() => check.run()}>
-          <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden />
-          Check again
-        </Button>
-      </div>
+      <Button
+        className="self-end"
+        size="sm"
+        variant="outline"
+        disabled={isLoading}
+        onClick={() => check.run()}
+      >
+        <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden />
+        Check again
+      </Button>
       <ErrorAlert title="Could not check the providers" error={error} />
       {data?.some(({ status }) => status.state === "ready") ? <ModelSettings /> : null}
       {data ? (
@@ -151,8 +152,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         action="Sign out"
         onConfirm={() => leave.run(name)}
       >
-        Clanki shares this sign-in with {displayName}’s own program. That is signed out too, for
-        everything else that uses it on the server.
+        This also signs out {displayName}’s own program on the server.
       </ConfirmDialog>
     </Card>
   );
@@ -192,9 +192,7 @@ function SignInSteps({
   }
   return (
     <div className="flex flex-col items-start gap-3 rounded-2xl bg-muted/50 p-4">
-      <p className="m-0">
-        1. Open the sign-in page of {displayName} and approve Clanki. Any browser will do.
-      </p>
+      <p className="m-0">1. Open the sign-in page of {displayName} and approve Clanki.</p>
       <a
         href={step.url}
         target="_blank"
@@ -231,7 +229,7 @@ function SignInSteps({
           </div>
         </form>
       ) : (
-        <p className="m-0">2. Come back here. This page notices when you are done.</p>
+        <p className="m-0">2. Come back here.</p>
       )}
       <ErrorAlert title="Could not send the code" error={submit.error} />
       <ErrorAlert title="Could not cancel the sign-in" error={cancel.error} />
