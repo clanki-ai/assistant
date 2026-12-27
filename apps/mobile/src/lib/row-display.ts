@@ -1,29 +1,16 @@
-import type { EntityColumn, rowRecordSchema, RowValues } from "@clanki/contracts/ontology/types";
+import { findTitleColumn, isLongColumn } from "@clanki/client/data/entities";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
-type RowRecord = typeof rowRecordSchema.Type;
-type Value = RowValues[string] | undefined;
-
-/** The whole text of a mail is only for the screen of one row. */
-const LONG_COLUMNS = new Set(["body_text", "body_html"]);
 const DETAIL_COUNT = 2;
 
 /** What a list shows of a row: a title, if there is a column for it, and some more values. */
 export function getListColumns(columns: readonly EntityColumn[]) {
-  const title = columns.find(({ name, type }) => type === "text" && !LONG_COLUMNS.has(name))?.name;
+  const title = findTitleColumn(columns);
   const details = columns
     .map(({ name }) => name)
-    .filter((name) => name !== "id" && name !== title && !LONG_COLUMNS.has(name))
+    .filter((name) => name !== "id" && name !== title && !isLongColumn(name))
     .slice(0, DETAIL_COUNT);
   return { title, details };
-}
-
-export function formatValue(value: Value): string {
-  return value === null || value === undefined || value === "" ? "—" : String(value);
-}
-
-export function getRowTitle(row: RowRecord, column: string | undefined): string {
-  const title = column === undefined ? "" : String(row[column] ?? "").trim();
-  return title === "" ? `#${row.id}` : title;
 }
 
 /** iOS draws nothing at all for a text that is too high. */

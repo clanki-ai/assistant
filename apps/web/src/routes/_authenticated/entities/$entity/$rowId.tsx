@@ -1,14 +1,20 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { preload } from "@clanki/client/cache";
-import { entitiesQuery, linksQuery, preloadEntity, rowQuery } from "@clanki/client/data/entities";
+import {
+  entitiesQuery,
+  formatValue,
+  isLongColumn,
+  linksQuery,
+  preloadEntity,
+  rowQuery,
+} from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
-import { formatCellValue } from "#/lib/entities/display.ts";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
@@ -94,18 +100,18 @@ function EntityRowPage() {
                           params={{ entity: link.target, rowId: String(value) }}
                           className="touch-target font-medium md:break-all"
                         >
-                          {formatCellValue(value, column.type)}
+                          {formatValue(value, column.type)}
                           <span className="font-normal text-muted-foreground">
                             {" "}
                             → {link.target}
                           </span>
                         </Link>
-                      ) : column.name === "body_text" || column.name === "body_html" ? (
+                      ) : isLongColumn(column.name) ? (
                         <pre className="m-0 max-h-96 overflow-auto whitespace-pre-wrap break-words text-left font-sans">
-                          {formatCellValue(value, column.type)}
+                          {formatValue(value, column.type)}
                         </pre>
                       ) : (
-                        <span className="md:break-all">{formatCellValue(value, column.type)}</span>
+                        <span className="md:break-all">{formatValue(value, column.type)}</span>
                       )}
                     </div>
                   </div>

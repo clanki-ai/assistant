@@ -1,11 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 
-import { linksQuery, reloadRow, rowQuery } from "@clanki/client/data/entities";
+import { formatValue, linksQuery, reloadRow, rowQuery } from "@clanki/client/data/entities";
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
-import { formatValue, toPieces } from "#/lib/row-display.ts";
+import { toPieces } from "#/lib/row-display.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 

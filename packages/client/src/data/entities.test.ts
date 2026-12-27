@@ -6,6 +6,8 @@ import { afterEach, vi } from "vite-plus/test";
 import { data, fakeServer, lateAnswer, open, services, settle } from "../testing/server.ts";
 import {
   entitiesQuery,
+  findTitleColumn,
+  getRowTitle,
   loadOlderRows,
   preloadEntity,
   reloadRowList,
@@ -87,3 +89,16 @@ it.effect("loads the entities again for one that is not in the list yet", () =>
     expect(entities.read().data).toMatchObject([made]);
   }).pipe(Effect.provide(services)),
 );
+
+it("names a row by its ID when it has no text, and never by the text of a mail", () => {
+  const columns = [
+    { name: "body_text", type: "text" as const, required: false },
+    { name: "subject", type: "text" as const, required: false },
+  ];
+  const title = findTitleColumn(columns);
+  expect(getRowTitle({ id: 7, body_text: "Hello", subject: "Lunch" }, title)).toBe("Lunch");
+  expect(getRowTitle({ id: 7, body_text: "Hello", subject: " " }, title)).toBe("#7");
+  expect(getRowTitle({ id: 7, body_text: "Hello" }, findTitleColumn(columns.slice(0, 1)))).toBe(
+    "#7",
+  );
+});
