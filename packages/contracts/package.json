@@ -26,6 +26,7 @@
     "./chats/tool-approval/text": "./src/chats/tool-approval/text.ts",
     "./chats/tool-approval/types": "./src/chats/tool-approval/types.ts",
     "./chats/tool-approval/view": "./src/chats/tool-approval/view.ts",
+    "./chats/tool-labels": "./src/chats/tool-labels.ts",
     "./chats/turn-events": "./src/chats/turn-events.ts",
     "./chats/types": "./src/chats/types.ts",
     "./connect/account": "./src/connect/account.ts",

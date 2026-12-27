@@ -47,5 +47,5 @@ export function getServerOffer(offered: string, servers: readonly McpServerRecor
 /** Sent as the words of the user, so without a name that the server chose itself. */
 export function getContinueMessage({ catalogId }: McpServerRecord) {
   const entry = mcpCatalog.find(({ id }) => id === catalogId);
-  return { text: `I connected ${entry?.name ?? "the server"}. Please go on.`, images: [] };
+  return { text: `I connected ${entry?.name ?? "the service"}. Please go on.`, images: [] };
 }

@@ -64,14 +64,18 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
         <BodyText isMuted>Loading…</BodyText>
       )}
       <ErrorAlert
-        title={servers ? "Could not refresh the servers" : "Could not load the servers"}
+        title={
+          servers
+            ? "Could not refresh the connected services"
+            : "Could not load the connected services"
+        }
         error={error}
       />
       {offer?.type === "available" ? (
         <SignIn name={offer.entry.name} label="Connect" write={connectMcpServer(offer.entry.id)} />
       ) : offer?.type === "added" && !connected ? (
         <>
-          <ErrorAlert title="Clanki cannot use this server now" error={offer.server.lastError} />
+          <ErrorAlert title="Clanki cannot use this service now" error={offer.server.lastError} />
           <SignIn
             name={offer.server.name}
             label="Sign in again"
@@ -139,7 +143,7 @@ function getTitle(offer: ServerOffer): string {
     case "available":
       return offer.entry.name;
     default:
-      return "Custom server";
+      return "Custom MCP server";
   }
 }
 
@@ -152,8 +156,8 @@ function getText(offer: ServerOffer): string {
     case "available":
       return offer.entry.description;
     case "custom":
-      return `To connect a server of your own, ${ON_COMPUTER}`;
+      return `To connect an MCP server of your own, ${ON_COMPUTER}`;
     default:
-      return "This server is not connected any more.";
+      return "This service is not connected any more.";
   }
 }

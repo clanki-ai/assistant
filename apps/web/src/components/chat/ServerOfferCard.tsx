@@ -47,7 +47,11 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
           <Note>Loading…</Note>
         )}
         <ErrorAlert
-          title={servers ? "Could not refresh the servers" : "Could not load the servers"}
+          title={
+            servers
+              ? "Could not refresh the connected services"
+              : "Could not load the connected services"
+          }
           error={error}
         />
       </CardContent>
@@ -93,17 +97,17 @@ function Offer({
       );
     case "custom":
       if (!isLatest) {
-        return <Note>You can add a server of your own in Settings → Integrations.</Note>;
+        return <Note>You can add an MCP server of your own in Settings → Connected services.</Note>;
       }
       return isDesktop ? (
         <McpConnectForm onConnected={onAdded} />
       ) : (
         <Note>
-          To connect a server of your own, open the Clanki app on the computer that it runs on.
+          To connect an MCP server of your own, open the Clanki app on the computer that it runs on.
         </Note>
       );
     default:
-      return <Note>This server is not connected any more.</Note>;
+      return <Note>This service is not connected any more.</Note>;
   }
 }
 
@@ -170,12 +174,12 @@ function AddedServer({
       <ErrorAlert title="Could not send the message" error={send.error} />
       {isConnected ? null : signIn.url === null ? (
         <>
-          <ErrorAlert title="Clanki cannot use this server now" error={lastError} />
+          <ErrorAlert title="Clanki cannot use this service now" error={lastError} />
           <ErrorAlert title="Could not sign in" error={signIn.error} />
           {canSignIn ? (
             <Button size="sm" disabled={signIn.isStarting} onClick={signIn.start}>
               <KeyRound aria-hidden />
-              {signIn.isStarting ? "Asking the server…" : "Sign in again"}
+              {signIn.isStarting ? "Opening the sign-in…" : "Sign in again"}
             </Button>
           ) : (
             <Note>To sign in again, open the Clanki app on the computer that it runs on.</Note>

@@ -7,7 +7,13 @@ import { createGrokProvider } from "./grok/index.ts";
 import { checkStatus } from "./status.ts";
 import type { AiProvider } from "./types.ts";
 
-export { type AiError, QuestionNotOpen, ToolFailed } from "./errors.ts";
+export {
+  type AiError,
+  ContainmentBroken,
+  OutcomeNotSaved,
+  QuestionNotOpen,
+  ToolFailed,
+} from "./errors.ts";
 export type { ToolCallStore } from "./tool-calls.ts";
 export type {
   AgentSession,
