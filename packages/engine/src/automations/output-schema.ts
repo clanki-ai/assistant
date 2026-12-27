@@ -38,7 +38,10 @@ export function resolvePropertyEntries(schema: Record<string, unknown>): {
   const reservedKeys = new Set(["type", "required", "properties", "additionalProperties"]);
   const properties = isRecord(schema.properties)
     ? schema.properties
-    : Object.fromEntries(Object.entries(schema).filter(([key]) => !reservedKeys.has(key)));
+    : Object.fromEntries(
+        // With the schema of a value, it is a field that happens to have that name.
+        Object.entries(schema).filter(([key, value]) => !reservedKeys.has(key) || isRecord(value)),
+      );
   const required = Array.isArray(schema.required)
     ? schema.required.filter((field): field is string => typeof field === "string")
     : Object.keys(properties);
