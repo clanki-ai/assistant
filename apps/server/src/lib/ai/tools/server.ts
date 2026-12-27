@@ -60,7 +60,7 @@ class QueryStopped extends AppError {
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
 
-type ToolServices = Db | EntityQueries | McpServers | McpSettings;
+export type ToolServices = Db | EntityQueries | McpServers | McpSettings;
 
 export const createAgentTools = Effect.fnUntraced(function* (
   userId: string,
@@ -74,8 +74,8 @@ export const createAgentTools = Effect.fnUntraced(function* (
   ];
   return tools.map((tool): AgentTool => ({
     ...tool,
-    execute: (input, turnEnd) => {
-      const work: Effect.Effect<unknown, ToolFailed, ToolServices> = tool.execute(input, turnEnd);
+    execute: (...args) => {
+      const work: Effect.Effect<unknown, ToolFailed, ToolServices> = tool.execute(...args);
       return Effect.provideContext(work, services);
     },
   }));

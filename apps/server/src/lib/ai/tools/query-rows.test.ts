@@ -74,7 +74,7 @@ it("ends a query when the answer is stopped", async () => {
     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n";
   const tool = tools.find(({ name }) => name === "query_rows");
   assert(tool);
-  const asking = Effect.runPromise(tool.execute({ sql }, turn.signal));
+  const asking = Effect.runPromise(tool.execute({ sql }, turn.signal, "call-1"));
   await vi.waitFor(async () => expect(await countUsed()).toBe(1));
 
   turn.abort();

@@ -11,6 +11,7 @@ import {
   chatQuestionApi,
   chatsApi,
   chatStopApi,
+  chatTasksApi,
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
 import type { QuestionPart, QuestionReply } from "@clanki/contracts/chats/questions";
@@ -116,6 +117,11 @@ export const chatQuery = defineQuery((chatId: string) => ({
 
 export const reloadChat = (chatId: string) => reload(chatQuery(chatId));
 
+/** Not in the chat itself, which does not load again while it follows its own answer. */
+export const chatTasksQuery = defineQuery((chatId: string) => ({
+  load: request(chatTasksApi, "GET", { params: { chatId } }),
+}));
+
 /** Only for the phone app. A browser loads images itself. */
 export const chatImageQuery = defineQuery((chatId: string, imageId: string) => ({
   load: requestDataUrl(chatImageApi, { chatId, imageId }).pipe(allowTime("1 minute")),
@@ -153,7 +159,9 @@ export const changeChatModel = ({ chatId, model }: { chatId: string; model: stri
 export const deleteChat = Effect.fnUntraced(function* (chatId: string) {
   yield* request(chatApi, "DELETE", { params: { chatId } });
   yield* forget(chatQuery(chatId));
-  yield* update(chatsQuery(), (chats) => chats.filter(({ id }) => id !== chatId));
+  yield* update(chatsQuery(), (chats) =>
+    chats.filter(({ id, task }) => id !== chatId && task?.parentId !== chatId),
+  );
   yield* invalidate(chatsQuery());
 });
 

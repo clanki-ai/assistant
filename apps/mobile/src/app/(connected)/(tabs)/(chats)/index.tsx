@@ -2,6 +2,7 @@ import { Stack, useRouter } from "expo-router";
 
 import { chatsQuery, reloadChats } from "@clanki/client/data/chats";
 import { useMutation } from "@clanki/client/react";
+import { TASK_STATE_LABELS } from "@clanki/client/tasks";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -31,8 +32,16 @@ export default function ChatsScreen() {
       <ItemList
         items={chats}
         getKey={({ id }) => id}
-        renderItem={({ id, title, activity }) => (
-          <ListRow title={title} details={ACTIVITY_LABELS[activity]} onPress={() => open(id)} />
+        renderItem={({ id, title, activity, task }) => (
+          <ListRow
+            title={title}
+            details={
+              task
+                ? [`Background task: ${TASK_STATE_LABELS[task.state]}`]
+                : ACTIVITY_LABELS[activity]
+            }
+            onPress={() => open(id)}
+          />
         )}
         emptyText="No chats yet"
         errorTitle="Could not load the chats"

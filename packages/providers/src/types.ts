@@ -41,7 +41,11 @@ export type AgentTool = {
    * Nothing interrupts it, not even the end of the turn. One that takes long should end by itself when
    * `turnEnd` aborts. A text goes to the model as it is, and anything else as JSON.
    */
-  execute: (input: unknown, turnEnd: AbortSignal) => Effect.Effect<unknown, ToolFailed>;
+  execute: (
+    input: unknown,
+    turnEnd: AbortSignal,
+    callId: string,
+  ) => Effect.Effect<unknown, ToolFailed>;
 };
 
 export type SessionOptions = {

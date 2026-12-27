@@ -17,13 +17,13 @@ export function defineTool<Input, R>(definition: {
   needsApproval?: boolean;
   origin?: AgentTool["origin"];
   /** Goes on after the turn has ended, unless it looks at `turnEnd`. */
-  run: (input: Input, turnEnd: AbortSignal) => Effect.Effect<unknown, AppError, R>;
+  run: (input: Input, turnEnd: AbortSignal, callId: string) => Effect.Effect<unknown, AppError, R>;
 }) {
   const { run, needsApproval = false, ...tool } = definition;
   return {
     ...tool,
     needsApproval,
-    execute: Effect.fnUntraced(function* (input: unknown, turnEnd: AbortSignal) {
+    execute: Effect.fnUntraced(function* (input: unknown, turnEnd: AbortSignal, callId: string) {
       // The check can pause. A promise that is not awaited has no `issues`, so it would allow all.
       const result = tool.inputSchema["~standard"].validate(input);
       const parsed = result instanceof Promise ? yield* Effect.promise(() => result) : result;
@@ -32,7 +32,7 @@ export function defineTool<Input, R>(definition: {
           new ToolFailed(`${tool.name} got input that does not match its schema`),
         );
       }
-      return yield* runAgentTool(run(parsed.value, turnEnd));
+      return yield* runAgentTool(run(parsed.value, turnEnd, callId));
     }),
   };
 }

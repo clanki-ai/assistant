@@ -326,8 +326,8 @@ export function createToolGate(options: {
   return { authorize, run, decide, close };
 }
 
-const execute = ({ tool, input }: OpenCall, turnEnd: AbortSignal): Effect.Effect<ToolResult> =>
-  Effect.suspend(() => tool.execute(input, turnEnd)).pipe(
+const execute = ({ id, tool, input }: OpenCall, turnEnd: AbortSignal): Effect.Effect<ToolResult> =>
+  Effect.suspend(() => tool.execute(input, turnEnd, id)).pipe(
     Effect.map((result) => ({
       text: limit(typeof result === "string" ? result : JSON.stringify(result ?? null)),
       isError: false,

@@ -9,6 +9,7 @@ import {
   updateAutomationSchema,
 } from "../automations/types.ts";
 import { questionReplySchema } from "../chats/questions.ts";
+import { taskSchema } from "../chats/tasks.ts";
 import {
   chatSchema,
   chatSummarySchema,
@@ -137,6 +138,13 @@ export const chatImageApi = defineApi("/api/chats/$chatId/images/$imageId", {
 });
 export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
   POST: endpoint({ body: userMessageSchema, data: chatSchema }),
+});
+/** The background tasks that this chat started. */
+export const chatTasksApi = defineApi("/api/chats/$chatId/tasks", {
+  GET: readEndpoint({
+    data: Schema.Array(taskSchema),
+    topics: (getParam) => [topics.tasks(getParam("chatId"))],
+  }),
 });
 export const chatStopApi = defineApi("/api/chats/$chatId/stop", {
   POST: endpoint({ data: Schema.Struct({ stopped: isTrue }) }),

@@ -148,7 +148,11 @@ export function describeSessions(vendor: FakeVendor): void {
         { type: "text", delta: "You need milk." },
         { type: "done", stopped: false },
       ]);
-      expect(listRows).toHaveBeenCalledExactlyOnceWith({ limit: 10 }, expect.any(AbortSignal));
+      expect(listRows).toHaveBeenCalledExactlyOnceWith(
+        { limit: 10 },
+        expect.any(AbortSignal),
+        "call-1",
+      );
       expect(vendor.received()).toContain("Milk");
     });
 
@@ -164,7 +168,11 @@ export function describeSessions(vendor: FakeVendor): void {
         "text",
         "done",
       ]);
-      expect(createRow).toHaveBeenCalledExactlyOnceWith({ name: "Eggs" }, expect.any(AbortSignal));
+      expect(createRow).toHaveBeenCalledExactlyOnceWith(
+        { name: "Eggs" },
+        expect.any(AbortSignal),
+        "call-1",
+      );
     });
 
     it("does not run a tool that the user declined, and goes on", async () => {
@@ -334,7 +342,11 @@ export function describeSessions(vendor: FakeVendor): void {
         type: "done",
         stopped: false,
       });
-      expect(createRow).toHaveBeenCalledExactlyOnceWith({ name: "Bacon" }, expect.any(AbortSignal));
+      expect(createRow).toHaveBeenCalledExactlyOnceWith(
+        { name: "Bacon" },
+        expect.any(AbortSignal),
+        "call-2",
+      );
     });
 
     // Claude's SDK has no summary for some of these, and then says that the session does not exist.

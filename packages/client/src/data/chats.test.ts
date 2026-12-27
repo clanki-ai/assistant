@@ -26,8 +26,9 @@ const makeChat = (status: "running" | "done", text = ""): Chat => ({
   provider: "claude",
   model: null,
   messages: [{ id: 1, role: "assistant", status, error: null, parts: [{ type: "text", text }] }],
+  parent: null,
 });
-const summary = { id: "1", title: "Films", activity: "idle" };
+const summary = { id: "1", title: "Films", activity: "idle", task: null };
 const after = (duration: "1 second" | "3 seconds" | "45 seconds") =>
   Effect.andThen(TestClock.adjust(duration), settle);
 

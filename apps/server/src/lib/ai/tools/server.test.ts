@@ -112,7 +112,7 @@ const createTools = () =>
   createOwnTools("owner", { provider: "claude", model: null }, { notes: null }).map((tool) => ({
     ...tool,
     execute: (input: unknown) =>
-      Effect.provide(tool.execute(input, new AbortController().signal), services),
+      Effect.provide(tool.execute(input, new AbortController().signal, "call-1"), services),
   }));
 
 it("tells the model exactly what the check of each tool accepts, and its defaults", async () => {

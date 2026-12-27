@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ChevronLeft } from "lucide-react";
 // oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -22,22 +22,24 @@ import { type Approvals, isApprovalVisible, useApprovals } from "@clanki/client/
 import { getOfferedServer } from "@clanki/client/server-offer";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatEntityDate } from "#/lib/entities/display.ts";
+import { getStartedTask } from "@clanki/client/tasks";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
-import type { ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
+import type { Chat as ChatData, ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 import { ChatComposer } from "./ChatComposer.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
 import { ReasoningPanel } from "./ReasoningPanel.tsx";
 import { ServerOfferCard } from "./ServerOfferCard.tsx";
+import { TaskBrief, TaskCard, TaskReportNote } from "./TaskCard.tsx";
 
 const SCROLL_END_THRESHOLD = 80;
 
@@ -47,9 +49,12 @@ function isVisiblePart(part: ChatPart) {
       return part.text.trim().length > 0;
     case "image":
     case "question":
+    case "report":
       return true;
     case "tool-call":
-      return isApprovalVisible(part) || getOfferedServer(part) !== null;
+      return (
+        isApprovalVisible(part) || getOfferedServer(part) !== null || getStartedTask(part) !== null
+      );
     default:
       return false;
   }
@@ -100,7 +105,7 @@ function AnswerError({
 }
 
 type ChatMessageRowProps = {
-  chatId: string;
+  chat: ChatData;
   message: ChatMessage;
   isLatest: boolean;
   reasoningExpanded: boolean;
@@ -109,13 +114,14 @@ type ChatMessageRowProps = {
 };
 
 function ChatMessageRow({
-  chatId,
+  chat,
   message,
   isLatest,
   reasoningExpanded,
   onReasoningExpandedChange,
   approvals,
 }: ChatMessageRowProps) {
+  const { id: chatId, parent } = chat;
   const activity = getAssistantActivity(message);
   const isUser = message.role === "user";
 
@@ -132,7 +138,10 @@ function ChatMessageRow({
       {message.parts.filter(isVisiblePart).map((part, index) => {
         switch (part.type) {
           case "text":
-            return (
+            return message.role === "clanki" ? (
+              // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
+              <TaskBrief key={index} text={part.text} />
+            ) : (
               <div
                 // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
                 key={index}
@@ -157,7 +166,13 @@ function ChatMessageRow({
             );
           case "question":
             return <QuestionCard key={part.id} chatId={chatId} part={part} />;
+          case "report":
+            return <TaskReportNote key={part.taskId} report={part} />;
           case "tool-call": {
+            const started = getStartedTask(part);
+            if (started !== null) {
+              return <TaskCard key={part.id} chatId={chatId} callId={part.id} title={started} />;
+            }
             const offered = getOfferedServer(part);
             return offered === null ? (
               <ToolApprovalCard key={part.id} call={part} approvals={approvals} />
@@ -176,7 +191,9 @@ function ChatMessageRow({
       })}
 
       {message.status === "stopped" ? (
-        <p className="m-0 px-4 text-xs text-muted-foreground">You stopped this answer.</p>
+        <p className="m-0 px-4 text-xs text-muted-foreground">
+          {parent ? "This answer was stopped." : "You stopped this answer."}
+        </p>
       ) : null}
       <AnswerError title="Could not finish the answer" error={message.error} />
     </article>
@@ -332,9 +349,23 @@ export function Chat({ chatId }: { chatId?: string }) {
       }
     >
       <PageBar>
+        {chat?.parent ? (
+          <Link
+            to="/chats/$chatId"
+            params={{ chatId: chat.parent.id }}
+            aria-label={`Back to ${chat.parent.title}`}
+            title={`Back to ${chat.parent.title}`}
+            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+          >
+            <ChevronLeft aria-hidden />
+          </Link>
+        ) : null}
         <h1 className="m-0 truncate text-sm font-medium">
           {chatId ? (chat?.title ?? "") : "New chat"}
         </h1>
+        {chat?.parent ? (
+          <span className="shrink-0 text-xs text-muted-foreground">Background task</span>
+        ) : null}
       </PageBar>
 
       {chatId ? (
@@ -361,7 +392,7 @@ export function Chat({ chatId }: { chatId?: string }) {
                         >
                           {isVisible ? (
                             <ChatMessageRow
-                              chatId={chatId}
+                              chat={chat}
                               message={message}
                               isLatest={virtualItem.index === messages.length - 1}
                               reasoningExpanded={expandedReasoning[message.id] ?? false}

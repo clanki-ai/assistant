@@ -11,6 +11,7 @@ import {
   TOOL_STATE_LABELS,
 } from "@clanki/client/data/chats";
 import { getOfferedServer } from "@clanki/client/server-offer";
+import { REPORT_LABELS } from "@clanki/client/tasks";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { BodyText } from "#/components/body-text.tsx";
@@ -52,7 +53,7 @@ export function ChatMessage({ chatId, message, isLatest, approvals }: ChatMessag
           key={index}
           chatId={chatId}
           part={part}
-          isUser={isUser}
+          role={message.role}
           isLatest={isLatest && message.status !== "running"}
           approvals={approvals}
         />
@@ -77,12 +78,12 @@ function getLabel({ parts }: Message, { isRunning, toolCalls }: AssistantActivit
 type PartProps = {
   chatId: string;
   part: ChatPart;
-  isUser: boolean;
+  role: Message["role"];
   isLatest: boolean;
   approvals: Approvals;
 };
 
-function Part({ chatId, part, isUser, isLatest, approvals }: PartProps) {
+function Part({ chatId, part, role, isLatest, approvals }: PartProps) {
   const colors = useColors();
   if (part.type === "image") {
     return <Attachment chatId={chatId} imageId={part.id} />;
@@ -97,10 +98,27 @@ function Part({ chatId, part, isUser, isLatest, approvals }: PartProps) {
   if (offered !== null) {
     return <ServerOfferCard chatId={chatId} offered={offered} isLatest={isLatest} />;
   }
+  if (part.type === "report") {
+    const { title, status, error, text } = part;
+    return (
+      <Fold title={`${REPORT_LABELS[status]}: ${title}`}>
+        {error === null ? null : <BodyText isMuted>{error}</BodyText>}
+        <Markdown text={text} />
+      </Fold>
+    );
+  }
   if (part.type !== "text" || part.text.trim() === "") {
     return null;
   }
-  return isUser ? (
+  if (role === "clanki") {
+    return (
+      <>
+        <BodyText isMuted>Written by Clanki</BodyText>
+        <Markdown text={part.text} />
+      </>
+    );
+  }
+  return role === "user" ? (
     <View
       style={{
         maxWidth: "88%",
