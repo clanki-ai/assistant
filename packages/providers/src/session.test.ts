@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
 import { createSession } from "./session.ts";
-import { MemoryToolCallStore } from "./tool-calls.ts";
+import { MemoryToolCallStore } from "./testing/memory-tool-call-store.ts";
 
 it.effect("takes the next message after an adapter that threw", () =>
   Effect.gen(function* () {

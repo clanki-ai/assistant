@@ -16,7 +16,7 @@ import {
   inFastTime,
   type ModelStep,
 } from "../testing/session-contract.ts";
-import { MemoryToolCallStore } from "../tool-calls.ts";
+import { MemoryToolCallStore } from "../testing/memory-tool-call-store.ts";
 import type { SessionOptions } from "../types.ts";
 import { createGrokProvider, selectModel } from "./index.ts";
 import { type BackendRun, startFakeBackend } from "./testing/fake-backend.ts";

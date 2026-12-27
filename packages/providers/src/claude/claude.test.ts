@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import { collect, describeSessions, type ModelStep } from "../testing/session-contract.ts";
 import type { AiError } from "../errors.ts";
-import { MemoryToolCallStore } from "../tool-calls.ts";
+import { MemoryToolCallStore } from "../testing/memory-tool-call-store.ts";
 import type { AgentSession, SessionOptions } from "../types.ts";
 import { createClaudeProvider } from "./index.ts";
 import { ClaudeGuard, toClaudeToolName } from "./lockdown.ts";
