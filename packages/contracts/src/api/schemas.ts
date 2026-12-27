@@ -20,8 +20,8 @@ export const sessionInfoSchema = Schema.Struct({
 export const credentialSchema = Schema.Union([
   strictStruct({
     link: Schema.String,
-    /** A fixed list, because the devices list shows what the phone app sends. */
-    app: Schema.optionalKey(Schema.Literals(["iPhone", "iPad"])),
+    /** A fixed value, because the devices list shows what the phone app sends. */
+    app: Schema.optionalKey(Schema.Literal("iPhone")),
   }),
   strictStruct({ secret: Schema.String }),
 ]);
