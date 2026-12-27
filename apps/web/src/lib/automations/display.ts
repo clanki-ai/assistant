@@ -46,43 +46,9 @@ export const STEP_VISUAL_STYLES: Record<AutomationStep["type"], StepVisualStyle>
   },
 };
 
-type StepFieldMapping = {
-  field: string;
-  value: string;
-};
-
-export type StepFieldMappingGroup = {
-  title: string;
-  mappings: StepFieldMapping[];
-};
-
-function toFieldMappings(
-  values: Record<string, string | boolean | number | null>,
-): StepFieldMapping[] {
-  return Object.entries(values).map(([field, value]) => ({
-    field,
-    value: typeof value === "string" ? value : JSON.stringify(value),
-  }));
-}
-
 export function formatWhenCondition(when: StepCondition): string {
   const valuePart = when.value === undefined ? "" : ` ${JSON.stringify(when.value)}`;
   return `${when.path} ${when.op}${valuePart}`;
-}
-
-export function getStepFieldMappingGroups(step: AutomationStep): StepFieldMappingGroup[] {
-  switch (step.type) {
-    case "insert_row":
-    case "update_row":
-      return [{ title: "Set values", mappings: toFieldMappings(step.values) }];
-    case "upsert_row":
-      return [
-        { title: "Match on", mappings: toFieldMappings(step.matchOn) },
-        { title: "Set values", mappings: toFieldMappings(step.values) },
-      ];
-    default:
-      return [];
-  }
 }
 
 export function formatAgentContextSummary(
