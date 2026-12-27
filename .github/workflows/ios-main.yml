@@ -1,4 +1,4 @@
-name: iPhone development update
+name: iPhone update
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
     paths:
       - apps/mobile/**
       - packages/client/**
+      - packages/connect/**
       - packages/contracts/**
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -61,6 +62,11 @@ jobs:
           COMMIT: ${{ steps.published.outputs.commit }}
         run: pnpm --filter @clanki/mobile check:runtime-version "$COMMIT"
       - run: pnpm --filter @clanki/mobile publish:update development
+      # Assumes that the server is as new as the app (issue #384).
+      - run: pnpm --filter @clanki/mobile publish:update production
+      - if: steps.native.outputs.native == 'true'
+        run: |
+          echo "The native app changed. The app from TestFlight gets no updates until you run \`pnpm --filter @clanki/mobile release:ios\` on your Mac." >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: update
