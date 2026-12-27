@@ -88,7 +88,7 @@ function EntityRowPage() {
                     </div>
 
                     <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">
-                      {link?.target && value !== undefined && value !== null ? (
+                      {link && value !== undefined && value !== null ? (
                         <Link
                           to="/entities/$entity/$rowId"
                           params={{ entity: link.target, rowId: String(value) }}
