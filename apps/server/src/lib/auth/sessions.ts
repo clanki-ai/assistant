@@ -2,7 +2,7 @@ import { and, desc, eq, gt, lte, ne } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import { oneTimeLinks, sessions, user } from "@clanki/db/auth-schema";
+import { oneTimeLinks, sessions, user } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 

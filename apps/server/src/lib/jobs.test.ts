@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 
-import { jobs } from "@clanki/db/jobs-schema";
+import { jobs } from "@clanki/db/schema";
 import { openTestDatabase } from "@clanki/db/testing";
 import { enqueueJob, JobRunner } from "@clanki/engine/jobs";
 import { mailSyncJob } from "@clanki/integrations/mail/job";

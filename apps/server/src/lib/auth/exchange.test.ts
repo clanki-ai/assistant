@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { oneTimeLinks, sessions } from "@clanki/db/auth-schema";
+import { oneTimeLinks, sessions } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { runEffect, stopServices } from "#/lib/services.ts";

@@ -6,8 +6,7 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { sessions } from "@clanki/db/auth-schema";
-import { chatToolCalls } from "@clanki/db/schema";
+import { chatToolCalls, sessions } from "@clanki/db/schema";
 import { chooseAiProvider } from "#/lib/ai/settings.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createOneTimeLink } from "#/lib/auth/links.ts";
 import { findSession } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
-import { oneTimeLinks } from "@clanki/db/auth-schema";
+import { oneTimeLinks } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { sessionRoute } from "./session.ts";
