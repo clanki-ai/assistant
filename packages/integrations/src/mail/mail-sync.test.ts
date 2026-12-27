@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-import { afterEach, beforeEach, vi } from "vite-plus/test";
+import { beforeEach, vi } from "vite-plus/test";
 
 import type { ReportError } from "@clanki/contracts/errors";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
@@ -20,7 +20,7 @@ import { createCredentialStore } from "@clanki/db/credentials";
 import { jobs } from "@clanki/db/jobs-schema";
 import { integrations, integrationSyncRuns, storedCredentials } from "@clanki/db/schema";
 import { Db } from "@clanki/db/service";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { connectMail, MailServer, type ConnectMailOptions } from "./connection.ts";
 import { createMailError, type MailError } from "./errors.ts";
@@ -40,7 +40,7 @@ const INPUT = { type: "gmail", address: "ada@gmail.com", key: KEY } as const;
 const unreachable = createMailError({ code: "mail_unreachable", message: "Unreachable" });
 const onError = vi.fn<ReportError>();
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 let db: Database;
 let mail: ReturnType<typeof createMail>;
 /** Runs after each query. */
@@ -49,12 +49,10 @@ let afterQuery: Effect.Effect<void>;
 beforeEach(async () => {
   afterQuery = Effect.void;
   onError.mockClear();
-  database = await openTestDatabase();
   db = database.db;
   await createTestUser(db);
   mail = createMail();
 });
-afterEach(() => database.dispose());
 
 const toRef = (uid: number) => ({ uid, id: `a${uid}`, receivedAt: new Date(uid) });
 

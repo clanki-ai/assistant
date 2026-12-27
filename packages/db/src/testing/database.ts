@@ -5,14 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import * as Effect from "effect/Effect";
+import { afterEach, beforeEach } from "vite-plus/test";
 
 import { user } from "../auth-schema.ts";
 import { closeDatabase, initDatabase, type Database } from "../index.ts";
 import { migrationsFolder } from "../migrations.ts";
-import { Db, type RunWithDb } from "../service.ts";
+import { Db } from "../service.ts";
 
 /** For tests of code that uses promises. Test an effect with `it.effect`. */
-export const runWithDb: RunWithDb = (effect) =>
+export const runWithDb = <A, E>(effect: Effect.Effect<A, E, Db>) =>
   Effect.runPromise(effect.pipe(Effect.provide(Db.layer)));
 
 /** Opens a migrated database in a temporary directory, the way the server does at startup. */
@@ -32,6 +33,24 @@ export async function openTestDatabase() {
       closeDatabase();
       rmSync(directory, { recursive: true, force: true });
     },
+  };
+}
+
+/** Opens a new database for each test, and removes it after the other hooks of the file. */
+export function setUpTestDatabase() {
+  let database: Awaited<ReturnType<typeof openTestDatabase>>;
+  beforeEach(async () => {
+    database = await openTestDatabase();
+  });
+  afterEach(() => database.dispose());
+  return {
+    get db() {
+      return database.db;
+    },
+    get directory() {
+      return database.directory;
+    },
+    reopen: () => database.reopen(),
   };
 }
 

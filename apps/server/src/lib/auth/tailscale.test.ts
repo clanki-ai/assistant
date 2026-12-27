@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { TailscaleState } from "@clanki/contracts/api/tailscale";
-import { openTestDatabase } from "@clanki/db/testing";
+import { setUpTestDatabase } from "@clanki/db/testing";
 
 import { runEffect, stopServices } from "#/lib/services.ts";
 
@@ -25,16 +25,14 @@ vi.mock(import("#/config/index.ts"), async (importOriginal) => {
   return { ...original, getConfig: () => ({ ...config, isDesktopApp: isDesktopApp() }) };
 });
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
-beforeEach(async () => {
+setUpTestDatabase();
+beforeEach(() => {
   isDesktopApp.mockReturnValue(true);
-  database = await openTestDatabase();
 });
 afterEach(async () => {
   await stopServices();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  database.dispose();
 });
 
 type Action = "check" | "on" | "off";

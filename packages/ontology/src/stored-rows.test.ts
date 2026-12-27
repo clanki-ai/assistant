@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { assert, afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@clanki/db";
 import { integrationExternalIds, integrations } from "@clanki/db/schema";
-import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
 import { trustRows } from "@clanki/db/trust-rows";
 
 import { createEntity, updateEntity } from "./entities.ts";
@@ -21,18 +21,16 @@ import {
 } from "./rows.ts";
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 let events: OntologyEvent[];
 
-beforeEach(async () => {
-  database = await openTestDatabase();
+beforeEach(() => {
   events = [];
   subscribeToRowEvents("test", (event) => {
     events.push(event);
     return Effect.succeed(() => []);
   });
 });
-afterEach(() => database.dispose());
 
 const failToStore = () =>
   Effect.succeed((db: Database) => [db.run(sql`INSERT INTO missing_table VALUES (1)`)]);

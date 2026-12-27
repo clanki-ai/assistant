@@ -26,7 +26,7 @@ import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
 import { listRows } from "@clanki/ontology/rows";
 import { callApi } from "#/test/api.ts";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
 import { chatsRoute } from "./chats.ts";
@@ -59,10 +59,9 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 
 beforeEach(async () => {
-  database = await openTestDatabase();
   signedInUser.mockReturnValue(await createTestUser(database.db));
   await database.db.insert(sessions).values({ ...testSession, secretHash: "" });
   runTurn.mockReset();
@@ -75,10 +74,7 @@ beforeEach(async () => {
     }),
   );
 });
-afterEach(async () => {
-  await stopServices();
-  database.dispose();
-});
+afterEach(() => stopServices());
 
 const PIXEL =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createAutomation } from "@clanki/engine/automations/registry";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 import { createEntity } from "@clanki/ontology/entities";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { testSession } from "#/test/session.ts";
@@ -27,19 +27,15 @@ const definition: AutomationDefinition = {
   steps: [notify],
 };
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 let id: string;
 
 beforeEach(async () => {
-  database = await openTestDatabase();
   const userId = await createTestUser(database.db);
   const input = { name: "On order", enabled: true, definition };
   id = String((await runEffect(createAutomation(userId, input))).id);
 });
-afterEach(async () => {
-  await stopServices();
-  database.dispose();
-});
+afterEach(() => stopServices());
 
 const call = async (method: "PATCH" | "DELETE", automationId: string, body?: unknown) => {
   const response = await callApi(automationRoute, method, { params: { id: automationId }, body });

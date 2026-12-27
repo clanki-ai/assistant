@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { runEffect, stopServices } from "./services.ts";
 import { getSessionFromRequest } from "./auth-session.ts";
@@ -10,15 +10,11 @@ import { createSession, type Session } from "./auth/sessions.ts";
 const URL_OF_SERVER = "http://127.0.0.1:3000/api/entities";
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 beforeEach(async () => {
-  database = await openTestDatabase();
   await createTestUser(database.db);
 });
-afterEach(async () => {
-  await stopServices();
-  database.dispose();
-});
+afterEach(() => stopServices());
 
 const open = (kind: Session["kind"]) => runEffect(createSession(kind));
 const toCookie = (token: string) =>

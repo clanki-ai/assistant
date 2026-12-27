@@ -2,15 +2,15 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 
 import { eq } from "drizzle-orm";
-import { assert, afterEach, beforeEach, expect, it } from "vite-plus/test";
+import { assert, expect, it } from "vite-plus/test";
 
-import { lockDatabase, openTestDatabase, runWithDb } from "./testing/database.ts";
+import { lockDatabase, setUpTestDatabase, runWithDb } from "./testing/database.ts";
 
 import { createCredentialStore } from "./credentials.ts";
 import { storedCredentials } from "./schema.ts";
 
 const createSecret = (text: string) => ({ find: () => text, findOrCreate: () => text });
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 const store = createCredentialStore(createSecret("first"));
 
 async function save(kind: string, value: string): Promise<string> {
@@ -18,11 +18,6 @@ async function save(kind: string, value: string): Promise<string> {
   await insert(database.db);
   return id;
 }
-
-beforeEach(async () => {
-  database = await openTestDatabase();
-});
-afterEach(() => database.dispose());
 
 it("returns what was stored, and stores it unreadable", async () => {
   const id = await save("mail", "hunter2 ü");

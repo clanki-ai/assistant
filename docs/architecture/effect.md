@@ -88,7 +88,7 @@ it.effect("refuses an automation that is gone", () =>
 );
 ```
 
-- `Db.layer` uses the database of `openTestDatabase()`. Replace a service with `Effect.provideService()`.
+- `Db.layer` uses the database of `setUpTestDatabase()`. Replace a service with `Effect.provideService()`.
 - Time stands still. For timeouts and retries, start the work with `Effect.forkChild()` and move the clock with `TestClock.adjust()`.
 - The clock does not wait for the database, which answers in real time. So move it in small steps with a query in between, as `passTimeUntil()` in `runner.test.ts` of `packages/engine` does. For something real, such as a process, use `inFastTime()` of `packages/providers`.
 - Test routes with `callApi()` and the normal `it`, and end with `await stopServices()` before the database closes.

@@ -1,7 +1,7 @@
 import { createScriptedProvider } from "@clanki/providers/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { openTestDatabase } from "@clanki/db/testing";
+import { setUpTestDatabase } from "@clanki/db/testing";
 import { captureError } from "#/lib/sentry/capture.ts";
 
 import { runEffect, stopServices } from "#/lib/services.ts";
@@ -23,16 +23,12 @@ vi.mock(import("#/lib/sentry/capture.ts"), async (importOriginal) => ({
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+setUpTestDatabase();
 
 beforeEach(async () => {
-  database = await openTestDatabase();
   await runEffect(chooseAiProvider("claude"));
 });
-afterEach(async () => {
-  await stopServices();
-  database.dispose();
-});
+afterEach(() => stopServices());
 
 it("reports a question that fails, but not one that is stopped", async () => {
   const stopping = new AbortController();

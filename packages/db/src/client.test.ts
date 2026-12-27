@@ -3,16 +3,11 @@ import { join } from "node:path";
 
 import { createClient } from "@libsql/client";
 import { sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { lockDatabase, openTestDatabase } from "./testing/database.ts";
+import { lockDatabase, setUpTestDatabase } from "./testing/database.ts";
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
-
-beforeEach(async () => {
-  database = await openTestDatabase();
-});
-afterEach(() => database.dispose());
+const database = setUpTestDatabase();
 
 describe("local database", () => {
   it("returns values of a column named length", async () => {

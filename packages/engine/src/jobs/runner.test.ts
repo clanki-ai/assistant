@@ -15,7 +15,7 @@ import { afterEach, beforeEach, vi } from "vite-plus/test";
 import type { ReportError } from "@clanki/contracts/errors";
 import { jobs } from "@clanki/db/jobs-schema";
 import { Db, query } from "@clanki/db/service";
-import { openTestDatabase } from "@clanki/db/testing";
+import { setUpTestDatabase } from "@clanki/db/testing";
 
 import {
   enqueueJob,
@@ -39,16 +39,14 @@ class NotYet extends Error {
 const NOW = Date.parse("2100-01-01T00:00:00Z");
 const MAX_ATTEMPTS = 6;
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+setUpTestDatabase();
 const onError = vi.fn<ReportError>();
 
-beforeEach(async () => {
+beforeEach(() => {
   onError.mockClear();
-  database = await openTestDatabase();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => {
-  database.dispose();
   vi.restoreAllMocks();
 });
 

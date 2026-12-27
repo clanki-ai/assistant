@@ -4,20 +4,18 @@ import { createOneTimeLink } from "#/lib/auth/links.ts";
 import { findSession } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { oneTimeLinks } from "@clanki/db/auth-schema";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { sessionRoute } from "./session.ts";
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 beforeEach(async () => {
-  database = await openTestDatabase();
   await createTestUser(database.db);
 });
 afterEach(async () => {
   await stopServices();
   vi.restoreAllMocks();
-  database.dispose();
 });
 
 function signIn(body: string | ReadableStream<Uint8Array>): Promise<Response> {

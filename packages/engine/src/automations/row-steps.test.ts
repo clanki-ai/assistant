@@ -1,12 +1,12 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { assert, afterEach, beforeEach, vi } from "vite-plus/test";
+import { assert, beforeEach, vi } from "vite-plus/test";
 
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import type { RowValues } from "@clanki/contracts/ontology/types";
 import { Db } from "@clanki/db/service";
-import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
+import { createTestUser, runWithDb, setUpTestDatabase } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
@@ -22,18 +22,16 @@ const textColumn = (name: string) => ({ name, type: "text" as const, required: f
 
 const generate: GenerateStructured = () => Effect.die(new Error("Not part of this test"));
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 let userId: string;
 
 beforeEach(async () => {
-  database = await openTestDatabase();
   userId = await createTestUser(database.db);
   subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   const columns = [textColumn("code"), textColumn("sender")];
   await runWithDb(createEntity({ name: "mail", columns }));
   await runWithDb(createEntity({ name: "parcel", columns: [...columns, textColumn("title")] }));
 });
-afterEach(() => database.dispose());
 
 const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: RowValues[]) {
   const { id } = yield* createAutomation(userId, {

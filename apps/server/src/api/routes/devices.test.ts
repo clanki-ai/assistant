@@ -14,7 +14,7 @@ import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { deviceSchema, pairingLinkSchema } from "@clanki/contracts/api/devices";
 import { apiSuccessSchema } from "@clanki/contracts/api/schemas";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { devicesRoute } from "./devices.ts";
 import { deviceRoute } from "./devices/$id.ts";
@@ -25,7 +25,7 @@ import { phoneAddressRoute as addressRoute } from "./phone-address.ts";
 const PHONE = "https://mac.example.ts.net";
 const SECRET = "the-local-secret";
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 /** Of whoever makes the next call. */
 let token = "";
 vi.mock(import("#/lib/auth-session.ts"), () => ({
@@ -68,7 +68,6 @@ const saveAddress = (address: unknown) => callApi(addressRoute, "PUT", { body: {
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  database = await openTestDatabase();
   await createTestUser(database.db);
   await runEffect(savePhoneAddress(PHONE));
   token = await open({ secret: SECRET });
@@ -76,7 +75,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await stopServices();
   vi.useRealTimers();
-  database.dispose();
 });
 
 it("only the desktop app connects phones and changes their address", async () => {

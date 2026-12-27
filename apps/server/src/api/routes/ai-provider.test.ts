@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
-import { openTestDatabase } from "@clanki/db/testing";
+import { setUpTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
 import { aiProvidersRoute as providersRoute } from "./ai-provider.ts";
@@ -23,15 +23,11 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
-beforeEach(async () => {
-  database = await openTestDatabase();
+setUpTestDatabase();
+beforeEach(() => {
   providers.mockReturnValue(createScriptedProvider({}));
 });
-afterEach(async () => {
-  await stopServices();
-  database.dispose();
-});
+afterEach(() => stopServices());
 
 const params = { provider: "claude" };
 

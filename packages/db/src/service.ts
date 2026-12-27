@@ -22,6 +22,3 @@ export class Db extends Context.Service<
 export function query<T>(run: (db: Database) => PromiseLike<T>): Effect.Effect<T, never, Db> {
   return Db.use((db) => db.query(run));
 }
-
-/** Runs an effect that needs only the database. */
-export type RunWithDb = <A, E>(effect: Effect.Effect<A, E, Db>) => Promise<A>;
