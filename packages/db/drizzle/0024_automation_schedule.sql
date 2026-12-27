@@ -1,0 +1,1 @@
+ALTER TABLE `automations` ADD `next_run_at` integer;

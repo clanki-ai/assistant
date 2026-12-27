@@ -15,7 +15,9 @@ import type {
   UpdateAutomationInput,
 } from "@clanki/contracts/automations/types";
 import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
+import type { OntologyEventType } from "@clanki/contracts/ontology/types";
 import { InvalidAutomation } from "./errors.ts";
+import { nextRunTime, validateSchedule } from "./schedule.ts";
 import { validateAutomationDefinition } from "./validation.ts";
 
 class AutomationNotFound extends AppError {
@@ -26,7 +28,7 @@ class AutomationNotFound extends AppError {
   }
 }
 
-function toAutomationRecord(row: typeof automations.$inferSelect): AutomationRecord {
+export function toAutomationRecord(row: typeof automations.$inferSelect): AutomationRecord {
   const definition = parseUnknown(
     Schema.fromJsonString(automationDefinitionSchema),
     row.definition,
@@ -70,7 +72,13 @@ export const getAutomationByIdForExecution = Effect.fnUntraced(function* (id: nu
 const checkDefinition = Effect.fnUntraced(function* (definition: AutomationDefinition) {
   yield* validateAutomationDefinition(definition);
 
-  const { entity, filter } = definition.trigger;
+  const { trigger } = definition;
+  if (trigger.type === "schedule") {
+    yield* validateSchedule(trigger);
+    return;
+  }
+
+  const { entity, filter } = trigger;
   const columns = yield* getEntityColumns(entity);
   // The entity may still have to be made, such as that of mail before a mailbox is connected.
   const unknown = filter?.all?.find(({ field }) => !columns.some(({ name }) => name === field));
@@ -97,6 +105,7 @@ export const createAutomation = Effect.fnUntraced(function* (
         description: input.description ?? null,
         enabled: input.enabled,
         definition: JSON.stringify(input.definition),
+        nextRunAt: input.enabled ? nextRunTime(input.definition, now) : null,
         createdAt: now,
         updatedAt: now,
       })
@@ -113,12 +122,18 @@ export const updateAutomation = Effect.fnUntraced(function* (
   userId: string,
   input: UpdateAutomationInput,
 ) {
-  yield* requireAutomation(id, userId);
+  const current = yield* requireAutomation(id, userId);
 
   const { definition } = input;
   if (definition) {
     yield* checkDefinition(definition);
   }
+
+  const now = new Date();
+  // Counted from now, so that enabling an automation does not catch up on the time before.
+  const changesSchedule = definition !== undefined || input.enabled !== undefined;
+  const isEnabled = input.enabled ?? current.enabled;
+  const nextRunAt = isEnabled ? nextRunTime(definition ?? current.definition, now) : null;
 
   const rows = yield* query((db) =>
     db
@@ -128,7 +143,8 @@ export const updateAutomation = Effect.fnUntraced(function* (
         ...(input.description === undefined ? {} : { description: input.description }),
         ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
         ...(definition === undefined ? {} : { definition: JSON.stringify(definition) }),
-        updatedAt: new Date(),
+        ...(changesSchedule ? { nextRunAt } : {}),
+        updatedAt: now,
       })
       .where(and(eq(automations.id, id), eq(automations.userId, userId)))
       .returning(),
@@ -153,7 +169,7 @@ export const deleteAutomation = Effect.fnUntraced(function* (id: number, userId:
 export const listEnabledAutomationsForTrigger = Effect.fnUntraced(function* (
   userId: string,
   entity: string,
-  triggerType: AutomationRecord["definition"]["trigger"]["type"],
+  triggerType: OntologyEventType,
 ) {
   const rows = yield* query((db) =>
     db
@@ -165,8 +181,6 @@ export const listEnabledAutomationsForTrigger = Effect.fnUntraced(function* (
   return rows
     .map((row) => toAutomationRecord(row))
     .filter(
-      (automation) =>
-        automation.definition.trigger.entity === entity &&
-        automation.definition.trigger.type === triggerType,
+      ({ definition: { trigger } }) => trigger.type === triggerType && trigger.entity === entity,
     );
 });

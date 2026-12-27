@@ -76,6 +76,7 @@ function record(steps: unknown[]): AutomationRecord {
     description: null,
     createdAt: now,
     updatedAt: now,
+    nextRunAt: null,
     ...details.input,
   };
 }
@@ -99,6 +100,30 @@ it("tells what a new automation does, and where data goes", () => {
     "POST [https://hooks.example.com/in]",
     "! This address gets the whole email, and the results of all earlier steps.",
   ]);
+});
+
+it("tells when a scheduled automation runs, and what it sends", () => {
+  const trigger = { type: "schedule", cron: "0 8 * * 1-5", timeZone: "Europe/Amsterdam" };
+  const add = { ...insert, values: { since: "{{trigger.previousAt}}" } };
+  const input = { name: "Digest", definition: { ...definition, trigger, steps: [webhook, add] } };
+
+  expect(print(view("create_automation", input))).toStrictEqual([
+    "* On a schedule: At 08:00, Monday through Friday, in [Europe/Amsterdam]",
+    "1 Send data to [hooks.example.com]",
+    "POST [https://hooks.example.com/in]",
+    "! This address gets the times of the schedule.",
+    "2 Add a row to [parcel]",
+    "since: the time of the previous run",
+  ]);
+});
+
+it("shows a cron expression that is broken as it is", () => {
+  const trigger = { type: "schedule", cron: "0 25 * * *", timeZone: "Europe/Amsterdam" };
+  const input = { name: "Digest", definition: { ...definition, trigger, steps: [webhook] } };
+
+  expect(print(view("create_automation", input))[0]).toBe(
+    "* On a schedule: [0 25 * * *], in [Europe/Amsterdam]",
+  );
 });
 
 it("names no host for an address that could mislead", () => {

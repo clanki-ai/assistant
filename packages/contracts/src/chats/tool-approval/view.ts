@@ -139,9 +139,7 @@ function describe(
         ...EMPTY,
         title: `Delete automation ${current ? `“${current.name}”` : `#${details.input.id}`}`,
         summary: [
-          ...(current
-            ? ["It runs when ", ...describeTrigger(current.definition.trigger), ". "]
-            : []),
+          ...(current ? ["It runs ", ...describeTrigger(current.definition.trigger), ". "] : []),
           "This cannot be undone.",
         ],
         isDestructive: true,

@@ -168,6 +168,22 @@ describe("validateAutomationDefinition", () => {
     ).toThrow(message);
   });
 
+  it("knows which trigger fields a scheduled run has", () => {
+    const trigger = {
+      type: "schedule" as const,
+      cron: "0 8 * * *",
+      timeZone: "Europe/Amsterdam",
+    };
+    const add = { key: "add", type: "insert_row" as const, entity: "digest" };
+    const known = [{ ...add, values: { at: "{{trigger.scheduledAt}}" } }];
+    const unknown = [{ ...add, values: { at: "{{trigger.row.id}}" } }];
+
+    expect(() => validate({ version: 1, trigger, steps: known })).not.toThrow();
+    expect(() => validate({ version: 1, trigger, steps: unknown })).toThrow(
+      /Unknown trigger field "row"/,
+    );
+  });
+
   it("rejects forward references to later steps", () => {
     expect(() =>
       validate({

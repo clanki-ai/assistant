@@ -681,6 +681,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      cronstrue:
+        specifier: ^3.71.0
+        version: 3.71.0
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -5381,6 +5384,10 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
+
+  cronstrue@3.71.0:
+    resolution: {integrity: sha512-tcpiy342wbrjgXy0l6V5tq/B/H19yoDaCiiWKZfhmkeD2Zp9DrSCP2EEr67le310V8Skwo2PQI7Yat6y5jqMIw==}
+    hasBin: true
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
@@ -12629,6 +12636,8 @@ snapshots:
       parse-json: 5.2.0
     optionalDependencies:
       typescript: 7.1.2
+
+  cronstrue@3.71.0: {}
 
   cross-spawn@7.0.6:
     dependencies:

@@ -7,7 +7,9 @@ import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/aut
 
 type Reference = { path: string; location: string };
 
-const TRIGGER_FIELDS = {
+type FieldKind = "leaf" | "record";
+
+const ROW_TRIGGER_FIELDS: Record<string, FieldKind> = {
   rowId: "leaf",
   entity: "leaf",
   type: "leaf",
@@ -16,7 +18,14 @@ const TRIGGER_FIELDS = {
   row: "record",
   external: "record",
   source: "record",
-} as const;
+};
+
+const SCHEDULE_TRIGGER_FIELDS: Record<string, FieldKind> = {
+  id: "leaf",
+  type: "leaf",
+  scheduledAt: "leaf",
+  previousAt: "leaf",
+};
 
 const OUTPUT_FIELDS = {
   insert_row: ["row", "created", "skipped"],
@@ -27,22 +36,22 @@ const OUTPUT_FIELDS = {
 
 const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));
 
-function isTriggerField(field: string): field is keyof typeof TRIGGER_FIELDS {
-  return field in TRIGGER_FIELDS;
-}
-
-const validateTriggerPath = Effect.fnUntraced(function* (segments: string[], location: string) {
+const validateTriggerPath = Effect.fnUntraced(function* (
+  { type }: AutomationDefinition["trigger"],
+  segments: string[],
+  location: string,
+) {
   const [first, ...rest] = segments;
 
   if (first === undefined) {
     return yield* refuse(`Trigger reference must include a field in ${location}`);
   }
 
-  if (!isTriggerField(first)) {
+  const fields = type === "schedule" ? SCHEDULE_TRIGGER_FIELDS : ROW_TRIGGER_FIELDS;
+  const fieldKind = Object.hasOwn(fields, first) ? fields[first] : undefined;
+  if (fieldKind === undefined) {
     return yield* refuse(`Unknown trigger field "${first}" in ${location}`);
   }
-
-  const fieldKind = TRIGGER_FIELDS[first];
 
   if (fieldKind === "leaf" && rest.length > 0) {
     return yield* refuse(`Trigger field "${first}" is not an object in ${location}`);
@@ -77,7 +86,7 @@ const validateStepOutputPath = Effect.fnUntraced(function* (
 const validateReferencePath = Effect.fnUntraced(function* (
   path: string,
   currentStepIndex: number,
-  steps: readonly AutomationStep[],
+  { steps, trigger }: AutomationDefinition,
   location: string,
 ) {
   const segments = path.split(".").filter(Boolean);
@@ -89,7 +98,7 @@ const validateReferencePath = Effect.fnUntraced(function* (
   const [root, ...rest] = segments;
 
   if (root === "trigger") {
-    yield* validateTriggerPath(rest, location);
+    yield* validateTriggerPath(trigger, rest, location);
     return;
   }
 
@@ -187,7 +196,7 @@ export const validateAutomationReferences = Effect.fnUntraced(function* (
     collectStepReferences(step, references);
 
     for (const reference of references) {
-      yield* validateReferencePath(reference.path, stepIndex, definition.steps, reference.location);
+      yield* validateReferencePath(reference.path, stepIndex, definition, reference.location);
     }
   }
 });
