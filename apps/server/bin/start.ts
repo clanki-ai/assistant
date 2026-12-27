@@ -8,7 +8,6 @@ import { createBuiltSite } from "../src/lib/site.ts";
 import * as app from "../src/server.ts";
 import { listen } from "./listen.ts";
 
-/** Serves the built app: `pnpm build && pnpm start`. */
 const build = join(import.meta.dirname, "../../web/dist");
 
 if (existsSync(".env")) {

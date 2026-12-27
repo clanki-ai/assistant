@@ -1,9 +1,8 @@
 import { hash } from "node:crypto";
 
 /**
- * Lets only the scripts of this page run, not one that untrusted text brings into it. An image from
- * elsewhere could send out data in its address. No other page may show this one in a frame, where it
- * could steer what the user clicks. When `inlineScripts` is null, only that last rule applies.
+ * Untrusted text could bring in a script, or an image that sends out data in its address. A page
+ * that shows this one in a frame could steer what the user clicks.
  */
 export function withPagePolicy(response: Response, inlineScripts: string[] | null): Response {
   if (!response.headers.get("content-type")?.startsWith("text/html")) {

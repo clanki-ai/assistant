@@ -30,7 +30,6 @@ import { sessionsRoute } from "./routes/sessions.ts";
 import { tailscaleRoute } from "./routes/tailscale.ts";
 import type { ApiRoute } from "./route.ts";
 
-/** Everything the API answers. `routes.test.ts` checks that each route needs a session. */
 export const routes: ApiRoute[] = [
   aiProvidersRoute,
   modelsRoute,

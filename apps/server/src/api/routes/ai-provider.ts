@@ -13,7 +13,6 @@ import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 
 export const aiProvidersRoute = defineRoute(aiProvidersApi, {
-  /** How every provider is doing on the server. */
   GET: async ({ request }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {

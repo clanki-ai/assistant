@@ -10,7 +10,6 @@ export function captureUnexpectedError(error: unknown, context?: Record<string, 
   }
 }
 
-/** Also reports an expected error, for those that mean that something is broken. */
 export function captureError(error: unknown, context?: Record<string, unknown>): void {
   removeStatementValues([error, context]);
   if (context) {

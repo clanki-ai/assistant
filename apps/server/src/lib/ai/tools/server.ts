@@ -33,7 +33,7 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { runAgentTool } from "./run.ts";
 
-/** An object, because vendors take nothing else. What is in it does not matter. */
+/** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
 
 function defineTool<Input>(definition: {
@@ -61,7 +61,6 @@ function defineTool<Input>(definition: {
   };
 }
 
-/** Everything the assistant can do, on behalf of this user. */
 export const createAgentTools = Effect.fnUntraced(function* (userId: string) {
   const db = yield* Db;
   return defineTools(userId).map((tool): AgentTool => ({

@@ -2,7 +2,6 @@ import type { Session } from "#/lib/auth/sessions.ts";
 
 const now = new Date();
 
-/** A session of the user that `createTestUser()` makes. */
 export const testSession: Session = {
   id: "session-1",
   userId: "user-1",

@@ -6,9 +6,8 @@ import { isEveryAddress } from "#/config/index.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
 /**
- * Lets a server on every address of this machine also listen on 127.0.0.1 itself, to which links
- * lead. Except on Linux, another program could otherwise do that and receive what is meant for this
- * server. Fails when one already does.
+ * Links lead to 127.0.0.1. Except on Linux, another program could listen there next to a server on
+ * every address, and receive what is meant for this one.
  */
 export async function claimLoopback(
   server: HttpServer,
@@ -25,10 +24,7 @@ export async function claimLoopback(
   return loopback;
 }
 
-/**
- * Lets a server refuse new requests while it finishes the ones it has. It keeps listening, because
- * another program could take a port that is free before the process has ended.
- */
+/** Keeps listening, because another program could take a free port before the process has ended. */
 export function createDrain(server: HttpServer) {
   const responses = new Set<object>();
   let isDraining = false;
@@ -47,12 +43,10 @@ export function createDrain(server: HttpServer) {
   });
 
   return {
-    /** The answer to a request that came too late, or null. */
     refuse: () =>
       isDraining
         ? new Response("Clanki is stopping.", { status: 503, headers: { connection: "close" } })
         : null,
-    /** Resolves when the requests are finished, or take too long. */
     drain: async () => {
       isDraining = true;
       if (responses.size > 0) {

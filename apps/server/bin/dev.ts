@@ -20,10 +20,6 @@ import type { Site } from "../src/lib/site.ts";
 import type * as AppModule from "../src/server.ts";
 import { listen } from "./listen.ts";
 
-/**
- * Serves the source with hot reload, of the server too: `pnpm dev`. Vite answers only what gets past
- * the checks of our own server, at the same address.
- */
 const repository = join(import.meta.dirname, "../../..");
 const web = join(repository, "apps/web");
 const entry = join(import.meta.dirname, "../src/server.ts");

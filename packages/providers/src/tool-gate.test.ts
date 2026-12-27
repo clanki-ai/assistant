@@ -18,7 +18,6 @@ const call = (id: string | undefined, rowId: unknown = "row-1", name = "delete_r
   args: { id: rowId },
 });
 
-/** Answers later, like a database. */
 class SlowStore extends MemoryToolCallStore {
   override add(...args: Parameters<MemoryToolCallStore["add"]>) {
     return Effect.tap(
@@ -35,7 +34,6 @@ class SlowStore extends MemoryToolCallStore {
   }
 }
 
-/** The gate as a vendor's adapter and the user reach it. */
 function toPromises(gate: ToolGate) {
   return {
     authorize: (vendorCall: VendorCall) => Effect.runPromise(gate.authorize(vendorCall)),
@@ -45,8 +43,6 @@ function toPromises(gate: ToolGate) {
   };
 }
 
-// The vendors' tests cover the normal course. These are the calls that a vendor's program should
-// never make, but could after an update or a trick by the model.
 describe("ToolGate", () => {
   let store: MemoryToolCallStore;
   let events: SessionEvent[];
@@ -86,7 +82,6 @@ describe("ToolGate", () => {
     return running;
   };
 
-  /** For an approval of a call that does not start before the end of the turn. */
   const approveInVain = async (id: string) => {
     await expect(gate.decide(id, true)).rejects.toMatchObject({ code: "approval-refused" });
   };

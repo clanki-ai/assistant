@@ -17,16 +17,13 @@ import { runUntil } from "./run-until.ts";
 import { createToolGate, type ToolGate, type ToolResult, type VendorCall } from "./tool-gate.ts";
 import type { AgentSession, SessionEvent, SessionOptions, UserMessage } from "./types.ts";
 
-/** Ends the work with this error, whatever the vendor's program does next. */
 export type Block = (error: ContainmentBroken | ProviderUnavailable) => void;
 
-/** The gate for the SDKs, which call it from promises. */
 type TurnGate = {
   authorize: (call: VendorCall) => Promise<{ allowed: true } | { refused: string }>;
   run: (call: VendorCall) => Promise<ToolResult>;
 };
 
-/** What a vendor's adapter gets to run one turn. */
 export type Turn = {
   message: UserMessage;
   /** Fail with `SessionLost` when the vendor does not have the conversation. */
@@ -39,7 +36,6 @@ export type Turn = {
 
 type RunningTurn = { gate: ToolGate; stop: Effect.Effect<undefined> };
 
-/** Everything about a session that does not depend on the vendor. */
 export function createSession({
   id,
   vendor,
@@ -50,7 +46,6 @@ export function createSession({
   id: string;
   vendor: string;
   options: Pick<SessionOptions, "tools" | "toolCalls" | "mustExist">;
-  /** Whether the vendor has the conversation. */
   exists: Effect.Effect<boolean, AiError>;
   /** Interruption ends the vendor's run and process, and waits for that, but not forever. */
   runTurn: (turn: Turn) => Effect.Effect<void, AiError>;
@@ -61,12 +56,10 @@ export function createSession({
   const start = Effect.fnUntraced(function* (message: UserMessage) {
     const events = yield* Queue.unbounded<SessionEvent, AiError | Cause.Done>();
     const over = yield* Deferred.make<undefined>();
-    /** Why the turn ended before the vendor was done: with an error, or because of `stop`. */
     const ended = yield* Deferred.make<{ stopped: boolean }, AiError>();
     const controller = new AbortController();
     const { signal } = controller;
 
-    /** Only the first reason counts. */
     const end = (reason: Exit.Exit<{ stopped: boolean }, AiError>) => {
       Deferred.doneUnsafe(ended, reason);
       controller.abort();
@@ -91,7 +84,7 @@ export function createSession({
     });
 
     const work = Effect.gen(function* () {
-      // At the same time as the vendor's program ends, which may wait for an answer of the gate.
+      // While the vendor's program ends, which may wait for an answer of the gate.
       const closing = yield* Deferred.await(ended).pipe(
         Effect.exit,
         // `end` resumes this before it aborts `signal`, which has to come first.
@@ -112,10 +105,10 @@ export function createSession({
           onReasoning: (delta) => emit({ type: "reasoning", delta }),
         }),
       ).pipe(Effect.as({ stopped: false }), (run) => runUntil(ended, run), Effect.exit);
-      // Also after a normal end: from here on, the gate runs nothing for this turn.
+      // Also after a normal end, so that the gate runs nothing more for this turn.
       end(outcome);
       const closed = yield* Fiber.await(closing);
-      // Also after a turn that was stopped, which can be saved as well.
+      // A turn that was stopped can be saved as well.
       if (!isSaved) {
         const found = yield* Effect.exit(exists);
         isSaved = Exit.isSuccess(found) && found.value;
@@ -145,7 +138,6 @@ export function createSession({
       return yield* Effect.fail(new SessionBusy());
     }
     running = { gate, stop };
-    // Ends by itself, and `stop` waits for that.
     yield* Effect.forkDetach(work, { uninterruptible: true });
     return { events: Stream.fromQueue(events), stop };
   });

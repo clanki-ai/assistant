@@ -8,13 +8,10 @@ import { query } from "@clanki/db/service";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 export const LINK_LIFETIME_MINUTES = 10;
-/** Of a link that is on screen, where others can see it. */
+/** Short, because others can see a link that is on screen. */
 export const PAIRING_LINK_LIFETIME_MINUTES = 2;
 
-/**
- * Creates a link that opens one session. The token is behind the `#`, which browsers send to no
- * server, so it is in no request log or `Referer`. Whoever can write to the database may do this.
- */
+/** Browsers send what is behind the `#` to no server, so the token is in no log or `Referer`. */
 export const createOneTimeLink = Effect.fnUntraced(function* (
   baseUrl: string,
   lifetimeMinutes = LINK_LIFETIME_MINUTES,
@@ -41,13 +38,9 @@ export const createOneTimeLink = Effect.fnUntraced(function* (
 export const deleteLink = (id: string) =>
   query((db) => db.delete(oneTimeLinks).where(eq(oneTimeLinks.id, id)));
 
-/**
- * Makes all links worthless. While the server was down, another program could take its address and
- * receive one. The server calls this at its start, before it answers anything.
- */
+/** While the server was down, another program could take its address and receive a link. */
 export const deleteUnusedLinks = query((db) => db.delete(oneTimeLinks));
 
-/** Whether the token is of a link that still works. It no longer does after this. */
 export const redeemLink = Effect.fnUntraced(function* (text: string) {
   const token = parseToken(text);
   if (!token) {

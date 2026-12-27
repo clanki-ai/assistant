@@ -3,7 +3,7 @@ import { posix } from "node:path";
 /** Opens, shows and ends sessions, so it checks them itself. */
 const SESSION_API_PATH = "/api/session";
 
-/** Only ASCII, which is all that the paths of the API have. The rest of the path can be anything. */
+/** Only ASCII, which is all that the paths of the API have. */
 function decodeFully(path: string): string {
   let current = path;
   let previous;
@@ -17,11 +17,7 @@ function decodeFully(path: string): string {
   return current;
 }
 
-/**
- * Whether any reading of the path leads to the API: in any case, encoded any number of times, and with
- * surplus slashes, dots, spaces or control characters. More than `findRoute` accepts, because what is
- * no route must get the answer of the API, after its check of the session.
- */
+/** More than `findRoute` accepts, because what is no route also needs a check of the session. */
 export function isApiPath(pathname: string): boolean {
   const path = decodeFully(pathname)
     .replaceAll(/[\p{Cc}\s]/gu, "")
@@ -35,7 +31,6 @@ function toPlainPath(pathname: string): string | null {
   return /[%\\]|\/\//.test(pathname) ? null : pathname.toLowerCase().replace(/\/$/, "");
 }
 
-/** Every API path needs a session except the one above. */
 export function isProtectedApiPath(pathname: string): boolean {
   return isApiPath(pathname) && toPlainPath(pathname) !== SESSION_API_PATH;
 }

@@ -33,7 +33,6 @@ describe("the claude program", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  /** A provider with a shell script in the place of Claude Code. */
   async function createProvider(
     script: string,
     {
@@ -50,7 +49,6 @@ describe("the claude program", () => {
     return createClaudeProvider({ dataDirectory: directory, program, env });
   }
 
-  /** Waits until the script has written its process id. */
   const readPid = () =>
     vi.waitFor(async () => {
       const written = await readFile(join(directory, "pid"), "utf8");

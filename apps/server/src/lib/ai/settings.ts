@@ -12,9 +12,7 @@ import { query } from "@clanki/db/service";
 const SETTING = "ai";
 
 const providerNameSchema = Schema.String.pipe(Schema.refine(isProviderName));
-/** Null for the provider's own default. */
 const modelSchema = withDefault(Schema.NullOr(nonEmptyStringSchema), null);
-/** By the name of the provider. */
 const modelsSchema = recordOf(Schema.Struct({ chat: modelSchema, automation: modelSchema }));
 
 export type AiPurpose = ModelChoice["purpose"];

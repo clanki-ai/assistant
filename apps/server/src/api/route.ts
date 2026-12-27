@@ -13,7 +13,6 @@ import {
   type ApiErrorResponse,
 } from "#/lib/api/response.ts";
 
-/** `ApiResponse` holds its data, which is compared with the schema. Of `notJson` nothing is known. */
 type Answer<Data> = [Data] extends [never] ? Response : ApiResponse<Data> | ApiErrorResponse;
 
 type Context<Path extends string, T extends EndpointTypes> = {
@@ -58,7 +57,6 @@ function hasMethod<Endpoints extends object>(
   return Object.hasOwn(endpoints, method);
 }
 
-/** What answers each method of a contract. Clients call it through the same contract. */
 export function defineRoute<Path extends string, Types extends Record<keyof Types, EndpointTypes>>(
   { path, endpoints }: ApiContract<Path, Types>,
   handlers: Handlers<Path, Types>,
@@ -84,7 +82,7 @@ export function defineRoute<Path extends string, Types extends Record<keyof Type
 
 function decodeSegments(pathname: string): string[] | null {
   try {
-    // One slash at the end makes no difference. A part can have a slash of its own once decoded.
+    // A part can have a slash of its own once decoded.
     return pathname
       .replace(/\/$/, "")
       .split("/")
@@ -114,7 +112,6 @@ function matchSegments(path: string, segments: string[]): Record<string, string>
   return params;
 }
 
-/** Finds the route of a path as it is in the address, whatever its case. */
 export function findRoute(
   routes: ApiRoute[],
   pathname: string,

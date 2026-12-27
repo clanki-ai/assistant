@@ -2,7 +2,6 @@ import * as Schema from "effect/Schema";
 
 import { strictStruct } from "../schema.ts";
 
-/** Why the phone cannot reach this computer through Tailscale. The page has the words. */
 const tailscaleProblemSchema = Schema.Literals([
   "not-installed",
   "signed-out",
@@ -18,7 +17,6 @@ export type TailscaleProblem = typeof tailscaleProblemSchema.Type;
 
 export const tailscaleStateSchema = Schema.Struct({
   isOn: Schema.Boolean,
-  /** Where phones find this computer, once that works. */
   address: Schema.NullOr(Schema.String),
   problem: Schema.NullOr(tailscaleProblemSchema),
 });
@@ -26,10 +24,7 @@ export type TailscaleState = typeof tailscaleStateSchema.Type;
 
 export const switchTailscaleSchema = strictStruct({ isOn: Schema.Boolean });
 
-/**
- * What the server asks the desktop app, over the channel between their processes. It has no address,
- * port or program: the desktop app decides those itself.
- */
+/** Has no address, port or program, because the desktop app decides those itself. */
 export const tailscaleRequestSchema = strictStruct({
   type: Schema.Literal("tailscale"),
   id: Schema.Int,

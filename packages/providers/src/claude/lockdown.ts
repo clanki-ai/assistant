@@ -30,19 +30,13 @@ export function toClaudeToolName(appName: string): string {
   return `${TOOL_PREFIX}${appName}`;
 }
 
-/** Environment that belongs to the lockdown. */
 export const LOCKDOWN_ENVIRONMENT = {
   CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
   ENABLE_CLAUDEAI_MCP_SERVERS: "false",
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
 };
 
-/**
- * Leaves Claude Code with no tools of its own and nothing from the user's configuration.
- *
- * Policy that an administrator installed on the machine still applies: Claude Code has no option
- * against that. `ClaudeGuard` ends the turn if such policy adds a tool or a server.
- */
+/** Policy of an administrator still applies. `ClaudeGuard` ends the turn if that adds a tool. */
 export const LOCKDOWN_OPTIONS = {
   tools: [],
   disallowedTools: [...BUILTIN_TOOL_NAMES],
@@ -58,7 +52,6 @@ export const LOCKDOWN_OPTIONS = {
   verbatimPrompts: true,
 } satisfies Options;
 
-/** Ends the turn with an error as soon as Claude Code has or uses anything that is not ours. */
 export class ClaudeGuard {
   private readonly allowed: ReadonlySet<string>;
   private readonly endTurn: Block;
@@ -107,7 +100,6 @@ export class ClaudeGuard {
     return false;
   }
 
-  /** False once anything was wrong, also before this message. */
   checkMessage(message: SDKMessage): boolean {
     if (message.type === "system" && message.subtype === "init") {
       const version = parseSupportedVersion(message.claude_code_version);

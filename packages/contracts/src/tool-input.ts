@@ -1,7 +1,7 @@
 import * as JsonSchema from "effect/JsonSchema";
 import * as Schema from "effect/Schema";
 
-/** What Effect does not tell by itself. `strictStruct` sets it. */
+/** Effect does not tell these by itself. */
 const TOLD_ANNOTATIONS = new Set(["additionalProperties"]);
 
 function describe(schema: Schema.Constraint) {
@@ -15,10 +15,6 @@ function describe(schema: Schema.Constraint) {
   };
 }
 
-/**
- * A schema in the form that a tool of the AI takes: what checks the input, and what describes it to
- * the model.
- */
 export function toToolInput<Input>(schema: Schema.Codec<Input, unknown>) {
   const { validate, vendor, version } = Schema.toStandardSchemaV1(schema)["~standard"];
   const jsonSchema = {

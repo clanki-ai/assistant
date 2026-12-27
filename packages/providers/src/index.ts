@@ -19,11 +19,8 @@ export type {
 } from "./types.ts";
 
 type ProviderOptions = {
-  /** Holds conversations. Belongs to one installation or checkout. */
   dataDirectory: string;
-  /** Holds sign-ins, for every installation of this user. See `getClankiHome()` in `@clanki/home`. */
   clankiHome: string;
-  /** Receives errors that `status` does not pass on. */
   onError?: (error: unknown) => void;
 };
 

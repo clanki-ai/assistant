@@ -1,34 +1,27 @@
 export type MailProblem = {
-  /** When the service refused the key, only the user can fix it. */
   code:
     | "mail_key_refused"
-    /** The key may be right, but the account does not let us in. */
     | "mail_not_allowed"
     | "mail_setup_incomplete"
-    /** The service wants us to stop for a while. */
     | "mail_limit_reached"
     | "mail_not_secure"
     | "mail_unreachable"
-    /** One message that cannot be read. The connection may have ended because of it. */
+    /** The connection may have ended because of it. */
     | "mail_message_unreadable";
   message: string;
 };
 
-/** What differs per mail service. Knows no secrets, so the browser may use it too. */
+/** Knows no secrets, because the browser uses it too. */
 export type MailProvider = {
   name: string;
-  /** Always over TLS from the first byte, with the certificate checked. */
   host: string;
   port: number;
-  /** Where the user makes a key for Clanki, and removes it again. */
   keyUrl: string;
-  /** Clanki stops for the day here, well before the service does. Other mail programs count too. */
+  /** Well below the limit of the service, because other mail programs count too. */
   maxBytesPerDay: number;
-  /** Returns the key as the service expects it, or null when the text cannot be one. */
   parseKey: (text: string) => string | null;
-  /** The same for every way to write the address of one mailbox. Only for comparing. */
+  /** Only for comparing. */
   getMailboxName: (address: string) => string;
-  /** Turns what the server says into words for the user, when it is about the account. */
   explainAnswer: (answer: string, refusedKey: boolean) => MailProblem | null;
 };
 

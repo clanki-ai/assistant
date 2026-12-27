@@ -26,14 +26,12 @@ const PHONE = "https://mac.example.ts.net";
 const SECRET = "the-local-secret";
 
 const database = setUpTestDatabase();
-/** Of whoever makes the next call. */
 let token = "";
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => findSession(token, "cookie"),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
-/** Opens a session, the way the desktop app and a phone do, and returns its token. */
 async function open(credential: { secret: string } | { link: string }): Promise<string> {
   const isPhone = "link" in credential;
   const request = new Request(`${isPhone ? PHONE : "http://127.0.0.1:3000"}/api/session`, {

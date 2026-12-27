@@ -38,7 +38,6 @@ function send(body: unknown, { origin = LOCAL, headers = {} }: Options = {}) {
   return runEffect(exchangeForSession(request, { auth, getLocalSecret: () => SECRET }));
 }
 
-/** The cookie of a new session. */
 async function exchange(body: unknown, options?: Options): Promise<string> {
   return (await send(body, options)).headers.get("set-cookie") ?? "";
 }
@@ -49,7 +48,6 @@ async function createLink(): Promise<string> {
 
 const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
 
-/** The session that a later request with this cookie has. */
 function openSession(setCookie: string, origin = LOCAL) {
   const request = new Request(origin, { headers: { cookie: toCookieHeader(setCookie) } });
   return runEffect(findSession(readSessionCookie(request, auth.trustedOrigins), "cookie"));

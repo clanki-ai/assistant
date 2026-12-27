@@ -17,13 +17,10 @@ import { ProviderFailed, ProviderUnavailable, SignInRequired } from "../errors.t
 import type { SignInOptions } from "../types.ts";
 import { DOES_NOT_START, processEnd, startProcess } from "./process.ts";
 
-/**
- * The oldest Claude Code that has every option that `lockdown.ts` relies on. Older ones ignore some
- * of them without an error. The SDK itself is made for the version with its own patch number.
- */
+/** Older ones ignore some options of `lockdown.ts` without an error. */
 const OLDEST_VERSION = [2, 1, 327] as const;
 
-/** All that Claude Code gets from our environment, which also holds the secrets of the app. */
+/** Nothing else of our environment, which also holds the secrets of the app. */
 const PASSED_VARIABLES = [
   "PATH",
   "HOME",
@@ -43,7 +40,6 @@ const PASSED_VARIABLES = [
   "no_proxy",
   "NODE_EXTRA_CA_CERTS",
   "SSL_CERT_FILE",
-  // Windows
   "USERPROFILE",
   "APPDATA",
   "LOCALAPPDATA",
@@ -91,7 +87,6 @@ export const findProgram = Effect.gen(function* () {
   );
 });
 
-/** Takes the output of `claude --version`. */
 export function parseSupportedVersion(output: string): Result.Result<string, ProviderUnavailable> {
   const version = output.trim().split(/\s/)[0] ?? "";
   const [major = 0, minor = 0, patch = 0] = version.split(/[.-]/).map(Number);
@@ -110,7 +105,6 @@ export function parseSupportedVersion(output: string): Result.Result<string, Pro
   );
 }
 
-/** Runs `claude` until it ends. */
 const runProgram = Effect.fnUntraced(function* (
   { path, env }: Pick<ClaudeProgram, "path" | "env">,
   args: string[],
@@ -129,7 +123,6 @@ const orUnavailable = (limit: Duration.Input, message: string) =>
     orElse: () => Effect.fail(new ProviderUnavailable(message)),
   });
 
-/** Finds the user's own Claude Code and checks its version. */
 export const openClaude = Effect.fnUntraced(function* (options: {
   path?: string | undefined;
   env: Record<string, string>;
@@ -149,14 +142,13 @@ export const openClaude = Effect.fnUntraced(function* (options: {
 
 const authStatusSchema = z.object({
   loggedIn: z.boolean(),
-  /** Such as "claude.ai". Which ones exist is up to Claude Code. */
   authMethod: z.string().nullish(),
   email: z.string().nullish(),
   // Coercion turns null into 1970.
   loginExpiresAt: z.preprocess((value) => value ?? undefined, z.coerce.date().optional()),
 });
 
-/** Asks Claude Code itself. We never look at its credentials. */
+/** Asks Claude Code, because we never look at its credentials. */
 export const readClaudeStatus = Effect.fnUntraced(function* (claude: ClaudeProgram) {
   const program = { name: "Claude Code", version: claude.version };
   const message = "Claude Code did not report whether it is signed in.";
@@ -206,7 +198,6 @@ const signInUrl = (stdout: Readable) =>
     });
   });
 
-/** Runs Claude Code's own sign-in, and only passes on the page and the code the user got there. */
 export const signInToClaude = Effect.fn("signInToClaude")(function* (
   { path, env }: ClaudeProgram,
   { onUrl, readCode }: SignInOptions,

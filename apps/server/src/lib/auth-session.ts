@@ -4,7 +4,7 @@ import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { readSessionCookie } from "#/lib/auth/cookie.ts";
 import { findSession } from "#/lib/auth/sessions.ts";
 
-/** The token of the phone app. With this header, the cookie does not count, whatever the header says. */
+/** With this header, the cookie does not count, whatever the header says. */
 function readBearerToken(authorization: string): string {
   return /^Bearer (\S+)$/i.exec(authorization)?.[1] ?? "";
 }

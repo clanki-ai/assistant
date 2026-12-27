@@ -4,11 +4,7 @@ import * as Effect from "effect/Effect";
 
 import type { LocalAgentStore } from "./sdk.ts";
 
-/**
- * A store for one turn, that can be closed. The SDK goes on writing for a moment after it said that
- * it was done, mostly when a turn is stopped. That would bring back deleted files, or mix with the
- * writes of the next turn.
- */
+/** The SDK goes on writing after it said that it was done, which would bring back deleted files. */
 export class TurnStore {
   private readonly pending = new Set<Promise<unknown>>();
   private closed = false;
@@ -45,10 +41,7 @@ export class TurnStore {
     };
   }
 
-  /**
-   * Waits for the work that is going on, including what follows from it, and refuses the rest. Does
-   * not wait forever, for an SDK that goes on with a turn that was stopped.
-   */
+  /** Does not wait forever, for an SDK that goes on with a turn that was stopped. */
   readonly close = Effect.promise(async (signal) => {
     while (this.pending.size > 0 && !signal.aborted) {
       await Promise.allSettled(this.pending);

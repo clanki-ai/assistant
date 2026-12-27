@@ -36,7 +36,6 @@ afterEach(async () => {
 });
 
 type Action = "check" | "on" | "off";
-/** Asks with `answer` in the place of the desktop app. */
 const runWith = (action: Action, answer: (action: Action) => Promise<TailscaleState>) =>
   runEffect(runTailscale(action, (asked) => Effect.promise(() => answer(asked))));
 const run = (action: Action, state: TailscaleState) =>
@@ -110,7 +109,6 @@ it("checks again, less and less often, until it works or is turned off", async (
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const STOPPED: TailscaleState = { isOn: true, address: null, problem: "stopped" };
   const ask = vi.fn<(action: string) => Promise<TailscaleState>>(() => Promise.resolve(STOPPED));
-  /** How often it asks in this time. */
   const countChecks = async (seconds: number) => {
     ask.mockClear();
     await vi.advanceTimersByTimeAsync(seconds * 1000);

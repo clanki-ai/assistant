@@ -10,12 +10,10 @@ import { announceEnd, waitForEnd } from "./session-end.ts";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Without use. */
 const SESSION_LIFETIME_MS = 30 * DAY_MS;
 
 export type Session = Omit<typeof sessions.$inferSelect, "secretHash">;
 
-/** Opens a session for the owner of this server and returns its token, which is stored nowhere. */
 export const createSession = Effect.fnUntraced(function* (
   kind: Session["kind"],
   device: Session["device"] = null,
@@ -45,10 +43,7 @@ export const createSession = Effect.fnUntraced(function* (
   return formatToken(token);
 });
 
-/**
- * Finds the session of a token and, at most once a day, moves its end forward. The phone app sends
- * its token as a bearer token and everything else as a cookie. Sent in the other way, it is worthless.
- */
+/** A token of the phone app is worthless in a cookie, and any other one as a bearer token. */
 export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "bearer" | "cookie") {
   const token = parseToken(text);
   if (!token) {
@@ -75,7 +70,6 @@ export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "b
   return { ...session, expiresAt };
 });
 
-/** Who has access, with the newest first. `lastUsedAt` can be a day too early. */
 export const listSessions = Effect.gen(function* () {
   const now = new Date(yield* Clock.currentTimeMillis);
   const rows = yield* query((db) =>
@@ -87,7 +81,6 @@ export const listSessions = Effect.gen(function* () {
   }));
 });
 
-/** Ends a session and what it still has open. */
 export const deleteSession = Effect.fnUntraced(function* (id: string) {
   yield* query((db) => db.delete(sessions).where(eq(sessions.id, id)));
   yield* announceEnd(id);
@@ -101,7 +94,6 @@ class DeviceNotFound extends AppError {
   }
 }
 
-/** The same for all but the desktop app, which would come back. */
 export const deleteDeviceSession = Effect.fnUntraced(function* (id: string) {
   const isDevice = and(eq(sessions.id, id), ne(sessions.kind, "desktop"));
   const deleted = yield* query((db) =>
@@ -113,16 +105,11 @@ export const deleteDeviceSession = Effect.fnUntraced(function* (id: string) {
   yield* announceEnd(id);
 });
 
-/** Also makes links that were not used yet worthless. */
 export const deleteAllSessions = Effect.gen(function* () {
   yield* query((db) => db.batch([db.delete(oneTimeLinks), db.delete(sessions)]));
   yield* announceEnd("all");
 });
 
-/**
- * Does `work`, which takes longer than the check at the start of its request, for as long as the
- * session is there. Nothing at all when it has ended already.
- */
 export const whileSessionLasts = Effect.fnUntraced(function* <E, R>(
   id: string,
   work: Effect.Effect<void, E, R>,

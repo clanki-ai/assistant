@@ -1,6 +1,5 @@
 import { AppError } from "@clanki/contracts/errors";
 
-/** The user has to sign in to the vendor, again or for the first time. */
 export class SignInRequired extends AppError {
   readonly _tag = "SignInRequired";
 
@@ -9,7 +8,6 @@ export class SignInRequired extends AppError {
   }
 }
 
-/** The vendor's program is missing or too old on this machine. */
 export class ProviderUnavailable extends AppError {
   readonly _tag = "ProviderUnavailable";
 
@@ -18,7 +16,6 @@ export class ProviderUnavailable extends AppError {
   }
 }
 
-/** The agent stepped outside what the app allows it. */
 export class ContainmentBroken extends AppError {
   readonly _tag = "ContainmentBroken";
 
@@ -27,7 +24,6 @@ export class ContainmentBroken extends AppError {
   }
 }
 
-/** The vendor no longer has the session, so its conversation cannot continue. */
 export class SessionLost extends AppError {
   readonly _tag = "SessionLost";
 
@@ -36,7 +32,6 @@ export class SessionLost extends AppError {
   }
 }
 
-/** The session is still working on the previous message. */
 export class SessionBusy extends AppError {
   readonly _tag = "SessionBusy";
 
@@ -45,7 +40,6 @@ export class SessionBusy extends AppError {
   }
 }
 
-/** An approval for a call that is not waiting for one. */
 export class CallNotWaiting extends AppError {
   readonly _tag = "CallNotWaiting";
 
@@ -54,10 +48,7 @@ export class CallNotWaiting extends AppError {
   }
 }
 
-/**
- * Another failure that we can explain, such as a usage limit. The message is for the user, and the
- * vendor's own text is only in `cause`, for the log. What we cannot explain is a defect.
- */
+/** The message is for the user. The vendor's own text goes only in `cause`, for the log. */
 export class ProviderFailed extends AppError {
   readonly _tag = "ProviderFailed";
 
@@ -66,7 +57,6 @@ export class ProviderFailed extends AppError {
   }
 }
 
-/** A tool ran, but the store did not answer in time. */
 export class OutcomeNotSaved extends AppError {
   readonly _tag = "OutcomeNotSaved";
 
@@ -75,7 +65,6 @@ export class OutcomeNotSaved extends AppError {
   }
 }
 
-/** What can go wrong with an AI vendor. Tell them apart by `_tag`. */
 export type AiError =
   | SignInRequired
   | ProviderUnavailable
@@ -86,7 +75,6 @@ export type AiError =
   | ProviderFailed
   | OutcomeNotSaved;
 
-/** The turn is over, so nothing of it may go on. */
 export class TurnEnded extends AppError {
   readonly _tag = "TurnEnded";
 
@@ -95,7 +83,7 @@ export class TurnEnded extends AppError {
   }
 }
 
-/** A call that must not run. The message tells the model why. */
+/** The message goes to the model. */
 export class CallRefused extends AppError {
   readonly _tag = "CallRefused";
 
@@ -104,7 +92,7 @@ export class CallRefused extends AppError {
   }
 }
 
-/** A tool that could not do its work. The message tells the model why. */
+/** The message goes to the model. */
 export class ToolFailed extends AppError {
   readonly _tag = "ToolFailed";
 

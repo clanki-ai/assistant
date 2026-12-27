@@ -5,10 +5,9 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { trimmed } from "../schema.ts";
 
-/** An IP address or a name without a dot, which other devices cannot open over HTTPS. */
+/** Other devices cannot open these over HTTPS. */
 const LOCAL_NAME = /^(?:[\d.]+|\[.*\]|[^.]+\.?|.+\.localhost\.?)$/;
 
-/** Where phones find this Clanki, as an origin. People may leave out the `https://`. */
 export const phoneAddressSchema = trimmed({ maxLength: 300 }).pipe(
   Schema.decode(
     SchemaTransformation.transformEffect({
@@ -32,7 +31,6 @@ export const phoneAddressSchema = trimmed({ maxLength: 300 }).pipe(
   ),
 );
 
-/** `port` is what `tailscale serve` has to lead to. */
 export const phoneAccessSchema = Schema.Struct({
   address: Schema.NullOr(Schema.String),
   port: Schema.Finite,

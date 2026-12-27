@@ -12,16 +12,11 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 
-/** What to do about a file that is refused. */
 const ADVICE = "Delete it to generate a new secret.";
 
-/** 32 random bytes in base64url. */
 const SECRET = /^[\w-]{43}$/;
 
-/**
- * Returns the secret stored in `file`, creating it on first use. Its permissions are what protects
- * it, so a file that others could have read or replaced is refused instead of repaired.
- */
+/** Refuses a file that others could have read or replaced, instead of repairing it. */
 export function loadOrCreateSecret(file: string, advice = ADVICE): string {
   const existing = loadSecret(file, advice);
   if (existing !== null) {
@@ -39,7 +34,6 @@ export function loadOrCreateSecret(file: string, advice = ADVICE): string {
   return secret;
 }
 
-/** Returns the secret stored in `file`, or null when there is none. */
 export function loadSecret(file: string, advice = ADVICE): string | null {
   if (!lstatSync(file, { throwIfNoEntry: false })) {
     return null;

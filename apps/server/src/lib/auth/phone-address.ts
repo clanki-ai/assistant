@@ -12,25 +12,21 @@ import { query } from "@clanki/db/service";
 const isSetting = eq(appSettings.name, "phone-address");
 
 type Addresses = {
-  /** What the owner entered. */
   entered: string | null;
-  /** That of the Tailscale switch. Not stored, so it is only trusted after a check that it works. */
+  /** Not stored, so that it is only trusted after a check that it works. */
   tailscale: string | null;
 };
 
-/** The addresses for phones, in memory because every request needs them. */
 export class PhoneAddresses extends Context.Service<PhoneAddresses, Addresses>()(
   "@clanki/server/auth/PhoneAddresses",
 ) {
   static readonly layer = Layer.sync(this, () => ({ entered: null, tailscale: null }));
 }
 
-/** Where phones find this server: through the switch while that works, or else as the owner entered. */
 export const getPhoneAddress = PhoneAddresses.useSync(
   ({ entered, tailscale }) => tailscale ?? entered,
 );
 
-/** Those of the settings of the server, and both addresses for phones. */
 export const getTrustedOrigins = PhoneAddresses.useSync(({ entered, tailscale }) => [
   ...[tailscale, entered].filter((address) => address !== null),
   ...getConfig().auth.trustedOrigins,
@@ -43,7 +39,6 @@ export const loadPhoneAddress = Effect.gen(function* () {
   addresses.entered = parseOrNull(phoneAddressSchema, row?.value);
 });
 
-/** Works at once: requests to the previous address are refused from now on. */
 export const savePhoneAddress = Effect.fnUntraced(function* (address: string | null) {
   const addresses = yield* PhoneAddresses;
   yield* query(async (db) =>

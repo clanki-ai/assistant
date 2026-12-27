@@ -6,7 +6,6 @@ import { Db } from "@clanki/db/service";
 
 import { createAgentTools } from "./server.ts";
 
-/** Input with every field, for each tool. */
 const definition = {
   version: 1,
   trigger: {
@@ -52,7 +51,6 @@ const inputs = {
   delete_automation: { id: 1 },
 };
 
-/** Every input that differs from this one in a single place. */
 function variants(value: unknown): unknown[] {
   if (Array.isArray(value)) {
     const items: unknown[] = value;
@@ -80,7 +78,6 @@ function variants(value: unknown): unknown[] {
   return [null, true, 0, -1, 1.5, 21, 1001, ...texts, [], {}];
 }
 
-/** Without the unknown fields, which the checks leave out and the description lets through. */
 const withoutUnknown = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value, (key, field: unknown) => (key === "Unknown field" ? undefined : field)),

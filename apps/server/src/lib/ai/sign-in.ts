@@ -37,9 +37,7 @@ const parsePage = Schema.decodeUnknownSync(
 );
 
 type SignIn = {
-  /** What the user has to do. Null before the vendor gives its page, and when it is over. */
   step: SignInStepInfo | null;
-  /** Gives the vendor the code that its page shows. Null unless the vendor waits for it. */
   sendCode: ((code: string) => void) | null;
   readonly ended: Deferred.Deferred<void, SignInFailed>;
 };
@@ -47,9 +45,8 @@ type SignIn = {
 export class SignIns extends Context.Service<
   SignIns,
   {
-    /** The last one of each provider. It can be over before the page asks how it went. */
+    /** The last one can be over before the page asks how it went. */
     readonly last: Map<ProviderName, SignIn>;
-    /** Interrupting one cancels the sign-in. */
     readonly fibers: FiberMap.FiberMap<ProviderName>;
   }
 >()("@clanki/server/ai/SignIns") {
@@ -72,7 +69,6 @@ function describeFailure(cause: Cause.Cause<AppError>): SignInFailed {
   return new SignInFailed("The sign-in failed. Try again.");
 }
 
-/** Starts over when a sign-in was already going on. Returns the page that the user has to open. */
 export const startSignIn = Effect.fnUntraced(function* (name: ProviderName) {
   const { last, fibers } = yield* SignIns;
   const provider = yield* getProvider(name);
@@ -114,7 +110,6 @@ export const startSignIn = Effect.fnUntraced(function* (name: ProviderName) {
   return yield* Deferred.await(page);
 });
 
-/** The sign-in that waits for the user, for a page that was opened again meanwhile. */
 export const getSignInStep = (name: ProviderName) =>
   SignIns.useSync(({ last }) => last.get(name)?.step ?? null);
 
@@ -126,7 +121,6 @@ export const submitSignInCode = Effect.fnUntraced(function* (name: ProviderName,
   sendCode(code);
 });
 
-/** Succeeds when the user is done, or fails with the reason that it went wrong. */
 export const waitForSignIn = Effect.fnUntraced(function* (name: ProviderName) {
   const { last } = yield* SignIns;
   const { ended } =
@@ -137,5 +131,4 @@ export const waitForSignIn = Effect.fnUntraced(function* (name: ProviderName) {
 export const cancelSignIn = (name: ProviderName) =>
   SignIns.use(({ fibers }) => FiberMap.remove(fibers, name));
 
-/** For the end of the server. */
 export const cancelAllSignIns = SignIns.use(({ fibers }) => FiberMap.clear(fibers));

@@ -19,7 +19,6 @@ import { Turns } from "#/lib/chats/turns.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mailSettings } from "#/lib/mail.ts";
 
-/** Everything that code in Effect can ask for. See `docs/architecture/effect.md`. */
 const layer = jobRunnerLayer.pipe(
   // What the jobs use, so it stops after them.
   Layer.provideMerge(
@@ -42,7 +41,6 @@ const layer = jobRunnerLayer.pipe(
 
 export type Services = Layer.Success<typeof layer>;
 
-/** Starts the services when something first needs them, or in `startServices()`. */
 let runtime = ManagedRuntime.make(layer);
 let isReplaced = false;
 
@@ -57,7 +55,6 @@ async function replace(): Promise<void> {
   await runtime.dispose();
 }
 
-/** Interruption is not a mistake, so nobody reports this. */
 class Interrupted extends AppError {
   readonly _tag = "Interrupted";
 
@@ -66,11 +63,7 @@ class Interrupted extends AppError {
   }
 }
 
-/**
- * The way from code with promises, such as the start of the server, into code in Effect. Rejects with
- * the typed error, or with what went wrong unexpectedly. `signal` interrupts the work. When the services stop, work that
- * is `uninterruptible` still finishes and gives its result.
- */
+/** When the services stop, only work that is `uninterruptible` still finishes. */
 export async function runEffect<A, E>(
   effect: Effect.Effect<A, E, Services>,
   options?: { signal?: AbortSignal; uninterruptible?: boolean },
@@ -85,7 +78,6 @@ export async function runEffect<A, E>(
   throw Cause.hasInterruptsOnly(exit.cause) ? new Interrupted() : Cause.squash(exit.cause);
 }
 
-/** Starts all services now, in the place of those of the previous version. */
 export async function startServices(): Promise<void> {
   const previous = holder.clankiReplaceServices;
   holder.clankiReplaceServices = replace;
@@ -95,7 +87,6 @@ export async function startServices(): Promise<void> {
   await runtime.context();
 }
 
-/** Interrupts everything that runs, and waits for its cleanup. */
 export async function stopServices(): Promise<void> {
   const running = holder.clankiReplaceServices;
   holder.clankiReplaceServices = undefined;

@@ -3,13 +3,10 @@ import { isApiPath } from "#/lib/auth-policy.ts";
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Carries the socket address to the rate limiter of `/api/session`. Always set or removed by the server. */
+/** Always set or removed by the server, because the rate limiter of `/api/session` trusts it. */
 export const CLIENT_IP_HEADER = "x-clanki-client-ip";
 
-/**
- * Leads `localhost` to the address of this server, without a session or a cookie. A browser that uses
- * that name can reach another program on `[::1]` the next time, and would send it the cookie.
- */
+/** On `localhost`, a browser could later send the cookie to another program on `[::1]`. */
 export function redirectFromLocalhost(
   request: Request,
   { auth, port }: Pick<AppConfig, "auth" | "port">,
@@ -29,10 +26,8 @@ export function redirectFromLocalhost(
 }
 
 /**
- * Refuses requests that another website could have caused:
- * - An unknown host means a foreign domain was pointed at this server (DNS rebinding).
- * - A write must come from a trusted origin. Without `Origin`, `Sec-Fetch-Site` still
- *   tells when a browser sent it for another site. Other clients send neither.
+ * An unknown host means that a foreign domain was pointed at this server (DNS rebinding). Without
+ * `Origin`, `Sec-Fetch-Site` still tells when a browser sent a write for another site.
  */
 export function rejectUntrustedRequest(
   request: Request,
@@ -67,7 +62,6 @@ function isFromTrustedSource(headers: Headers, trustedOrigins: string[]): boolea
   return site === null || site === "same-origin" || site === "none";
 }
 
-/** `ip` is the socket address, or the forwarded one when it comes from a proxy in `TRUST_PROXY`. */
 export function setClientIp(request: Request & { ip?: string }): void {
   request.headers.delete(CLIENT_IP_HEADER);
   if (request.ip) {

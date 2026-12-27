@@ -11,15 +11,13 @@ import * as SchemaIssue from "effect/SchemaIssue";
 
 import { loadOrCreateSecret, loadSecret, replaceSecret } from "./secret.ts";
 
-/** Whether a host name, as `URL` writes it, is `localhost` or ends with it. */
 function isLocalhost(hostname: string): boolean {
   return /^(.+\.)?localhost\.?$/.test(hostname);
 }
 
 /**
  * Not `http://localhost`: browsers try `[::1]` first for that name, where another program can listen
- * and would then get the links and cookies meant for this server. With HTTPS, such as that of
- * portless, the other program has no certificate for the name.
+ * and get the links and cookies meant for this server. With HTTPS, it has no certificate.
  */
 const httpUrl = Schema.String.check(
   Schema.makeFilter((url) => {
@@ -98,44 +96,36 @@ const envSchema = Schema.Struct({
   TRUSTED_ORIGINS: withDefault(urlList, ""),
   TRUST_PROXY: withDefault(proxies, ""),
   PUBLIC_URL: Schema.optionalKey(httpUrl),
-  // Set by portless, which serves the development server under this address.
   PORTLESS_URL: Schema.optionalKey(httpUrl),
-  /** `1` from the desktop app, which then answers messages of this process. */
   DESKTOP_APP: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
-  // Set by `bin/start.ts` and `bin/dev.ts`.
   NODE_ENV: optionalText,
 });
 
 export type AppConfig = {
   host: string;
   port: number;
-  /** Proxies whose `X-Forwarded-*` headers are believed: those on this machine, or by address. */
   trustProxy: "loopback" | string[];
   dataDir: string;
   databaseFile: string;
-  /** Where the output of this server goes, if whoever started it said so. Error pages name it. */
   logFile: string | undefined;
   auth: {
     baseUrl: string;
-    /** Origins under which this server may be reached. Requests for or from others are refused. */
     trustedOrigins: string[];
   };
-  /** Where the sign-ins with AI providers are. */
   clankiHome: string;
   sentry: {
     dsn: string | undefined;
     release: string | undefined;
     environment: "production" | "development";
   };
-  /** Whether the desktop app started this server. */
   isDesktopApp: boolean;
 };
 
 /** @internal Exported for its tests. */
 export function parseConfig(env: Record<string, string | undefined>): AppConfig {
-  // Unset and blank variables mean the same thing, so `FOO=` in `.env` is harmless.
+  // `FOO=` in `.env` means the same as leaving it out.
   const given = Object.entries(env).flatMap(([name, value]) => {
     const text = value?.trim();
     return text ? [[name, text]] : [];
@@ -188,18 +178,16 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
 
 let cached: AppConfig | undefined;
 
-/** Reads `process.env` once. Entry points load `.env` before anything calls this. */
+/** Entry points load `.env` before anything calls this. */
 export function getConfig(): AppConfig {
   cached ??= parseConfig(process.env);
   return cached;
 }
 
-/** Opens a session for whoever can read the data folder. The desktop app uses it. */
 export function getLocalSecret(config: AppConfig = getConfig()): string {
   return loadOrCreateSecret(resolve(config.dataDir, LOCAL_SECRET_FILE));
 }
 
-/** Makes the secret worthless to whoever has it. The desktop app reads the new one when it needs it. */
 export function replaceLocalSecret(config: AppConfig = getConfig()): void {
   replaceSecret(resolve(config.dataDir, LOCAL_SECRET_FILE));
 }
@@ -208,12 +196,10 @@ const CREDENTIAL_KEY_FILE = "credential-key";
 const CREDENTIAL_KEY_ADVICE =
   "Restore it from a backup, or delete it. Then you only have to enter the app password of Gmail again; your mail and other data stay.";
 
-/** Encrypts the credentials in the database. */
 export function getCredentialSecret(config: AppConfig): string {
   return loadOrCreateSecret(resolve(config.dataDir, CREDENTIAL_KEY_FILE), CREDENTIAL_KEY_ADVICE);
 }
 
-/** The same, but null when it does not exist. The credentials that need it are then lost. */
 export function findCredentialSecret(config: AppConfig): string | null {
   return loadSecret(resolve(config.dataDir, CREDENTIAL_KEY_FILE), CREDENTIAL_KEY_ADVICE);
 }

@@ -20,7 +20,7 @@ export const mailSettings = Layer.succeed(MailSettings, {
   onError: captureUnexpectedError,
 });
 
-/** Connects to the mailboxes. Refuses when others could have read the key, or when it is damaged. */
+/** Looks for the key first, which refuses one that others could have read. */
 export const startMail = Effect.andThen(
   Effect.sync(() => secret.find()),
   startMailboxes,

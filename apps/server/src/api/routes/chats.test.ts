@@ -40,12 +40,10 @@ import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
 const parseChat = Schema.decodeUnknownSync(chatSchema);
 const parseStreamEvent = Schema.decodeUnknownSync(chatStreamEventSchema);
 
-/** What the model does in the next turns. */
 const runTurn = vi.fn<(turn: Turn, signal: AbortSignal) => Promise<void>>();
 const deletedAtVendor = vi.fn<(id: string) => void>();
 const signedInUser = vi.fn<() => string | undefined>();
 
-// The real session and tool gate, with a script in the place of the vendor.
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ runTurn: (...args) => runTurn(...args) });
   provider.deleteSession = (id) => Effect.sync(() => deletedAtVendor(id));
@@ -154,7 +152,6 @@ const readSetup = async () => [
 ];
 const countGroceries = async () => (await runEffect(listRows("groceries", {}))).length;
 
-/** Has the model ask for a new entity, up to the moment that the user must answer. */
 async function askForBooks() {
   runTurn.mockImplementationOnce(async ({ gate, onText }) => {
     const { isError } = await gate.run(createBooks);
@@ -293,7 +290,6 @@ describe("a tool call that needs approval", () => {
 
   it("is not open any more after the server stopped", async () => {
     const { id } = await askForBooks();
-    // What a crash leaves behind.
     const waiting = await database.db.select().from(chatToolCalls);
     await stopServices();
     await database.db.delete(chatToolCalls);
@@ -527,7 +523,6 @@ describe("chats", () => {
 
     expect((await reader?.read())?.done).toBe(true);
     expect(await entityNames()).toStrictEqual(["groceries"]);
-    // Also one that was removed while this request was checked.
     expect(await follow(id)).toStrictEqual([]);
   });
 

@@ -9,7 +9,6 @@ import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 
 export const signInRoute = defineRoute(signInApi, {
-  /** Starts a sign-in, and answers with the page that the user has to open. */
   POST: async ({ request, params }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {
@@ -17,7 +16,6 @@ export const signInRoute = defineRoute(signInApi, {
         return apiSuccess(yield* startSignIn(name));
       }),
     ),
-  /** Answers when the sign-in is over. */
   GET: async ({ request, params }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {

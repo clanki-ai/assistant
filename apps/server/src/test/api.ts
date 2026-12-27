@@ -1,6 +1,5 @@
 import type { ApiRoute } from "#/api/route.ts";
 
-/** Calls a handler of an API route, the way `createApp()` does. */
 export async function callApi(
   route: ApiRoute,
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",

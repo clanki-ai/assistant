@@ -66,16 +66,10 @@ class TooManyAttempts extends AppError {
 
 type ExchangeOptions = {
   auth: AppConfig["auth"];
-  /** Reads what the desktop app also reads from the data folder. */
   getLocalSecret: () => string;
 };
 
-/**
- * Trades a one-time link, or the local secret, for a session. The answer sets the cookie that holds
- * it, or gives the phone app its token. This is the only way in. It replaces the session of a browser.
- *
- * Run it as `uninterruptible`: cut off after the link is used, nobody would get in with that.
- */
+/** Run it as `uninterruptible`: cut off after the link is used, nobody would get in with that. */
 export const exchangeForSession = Effect.fnUntraced(function* (
   request: Request,
   { auth, getLocalSecret }: ExchangeOptions,
@@ -136,16 +130,10 @@ function isFromBrowser({ headers }: Request): boolean {
   return headers.has("origin") || headers.has("sec-fetch-site");
 }
 
-/**
- * What proxies add. `tailscale serve` passes the host of the request on as it is, so a request from
- * another computer can name this one.
- */
+/** `tailscale serve` keeps the host, so a request from another computer can name this one. */
 const FORWARDING_HEADER = /^(?:forwarded|via|x-forwarded-.+|x-real-ip|tailscale-.+)$/;
 
-/**
- * Only from this computer. Not from a web page, which browsers mark, nor through a proxy or an
- * address that was only added as trusted.
- */
+/** Not from a web page, nor through a proxy or an address that was only added as trusted. */
 function maySendSecret(request: Request, baseUrl: string): boolean {
   const { host, hostname } = new URL(request.url);
   return (

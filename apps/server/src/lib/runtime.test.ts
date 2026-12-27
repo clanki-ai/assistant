@@ -19,7 +19,6 @@ await import("#/lib/runtime.ts");
 let directory: string;
 let stop: (() => Promise<void>) | undefined;
 
-/** Starts the server's runtime as a new process would, and returns what tells the data apart. */
 async function start() {
   vi.resetModules();
   vi.stubEnv("CLANKI_HOME", join(directory, "home"));

@@ -9,7 +9,6 @@ export const INTERRUPTED = {
   message: "Clanki was interrupted during this answer.",
 };
 
-/** Works out the state of an answer. The server and the browser both use this. */
 export function applyTurnEvent(message: ChatMessage, event: TurnEvent): ChatMessage {
   const { parts } = message;
   switch (event.type) {

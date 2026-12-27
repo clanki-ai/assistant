@@ -3,13 +3,8 @@ import * as Schema from "effect/Schema";
 export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type Method = (typeof METHODS)[number];
 
-/** An address holds only text, such as `"5"` for a schema that makes a number of it. */
 type QueryValues = Record<string, string | undefined>;
 
-/**
- * What an endpoint takes and answers. An `Input` is what a client sends, before it is parsed. An
- * `Output` is what the server sends, before the client parses it.
- */
 export type EndpointTypes = {
   data: unknown;
   dataOutput: unknown;
@@ -25,13 +20,11 @@ export type Endpoint<T extends EndpointTypes> = {
   query: Schema.Codec<T["query"], T["queryInput"]>;
 };
 
-/** An address of the API, such as `/api/chats/$chatId`, and the endpoint of each method there. */
 export type ApiContract<Path extends string, Types extends Record<keyof Types, EndpointTypes>> = {
   path: Path;
   endpoints: { [M in keyof Types]: Endpoint<Types[M]> };
 };
 
-/** The names behind a `$` in a path: `"id"` for `/api/chats/$id/stop`. */
 type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest}`
   ? ParamNames<Start> | ParamNames<Rest>
   : Path extends `$${infer Name}`
@@ -39,12 +32,9 @@ type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest
     : never;
 export type PathParams<Path extends string> = Record<ParamNames<Path>, string>;
 
-/** An empty answer, with status 204. */
 export const noContent = Schema.Undefined;
-/** An answer that is not JSON, such as an image. The browser opens its address itself. */
 export const notJson = Schema.Never;
 
-/** `data` is what a success answers. Without a body or query, the endpoint takes none. */
 export function endpoint<
   Data,
   DataOutput,
@@ -74,7 +64,6 @@ export function defineApi<
   return { path, endpoints };
 }
 
-/** The address with its parameters filled in. */
 export function buildPath<Path extends string>(path: Path, params: PathParams<Path>): string {
   const values = new Map<string, string>(Object.entries(params));
   return path
@@ -100,12 +89,11 @@ type AnyInput = {
   keepalive?: boolean;
 };
 
-/** What is `undefined` does not go into the address, unlike in a body. */
+/** Unlike in a body, `undefined` is left out of an address. */
 type QueryArgument<T> = {
   [K in keyof T]: Partial<Pick<T, K>> extends Pick<T, K> ? T[K] | undefined : T[K];
 };
 
-/** Asks for what the endpoint takes, and refuses the rest. */
 type Input<Path extends string, T extends EndpointTypes> = Pick<AnyInput, "signal" | "keepalive"> &
   ([keyof PathParams<Path>] extends [never]
     ? { params?: undefined }
@@ -117,11 +105,9 @@ type Input<Path extends string, T extends EndpointTypes> = Pick<AnyInput, "signa
       ? { query?: QueryArgument<T["queryInput"]> }
       : { query: QueryArgument<T["queryInput"]> });
 
-/** Only an endpoint that needs something has an argument that must be given. */
 export type InputArgument<Path extends string, T extends EndpointTypes> =
   Partial<Input<Path, T>> extends Input<Path, T> ? [input?: Input<Path, T>] : [Input<Path, T>];
 
-/** The path and the options for `fetch`, for every client of the API. */
 export function buildRequest<
   Path extends string,
   Types extends Record<keyof Types, EndpointTypes>,

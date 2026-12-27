@@ -11,7 +11,6 @@ import { generateStructured } from "#/lib/ai/generate.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
-/** Everything that runs in the background. `startRuntime()` lets it begin. */
 export const jobRunnerLayer = JobRunner.layer<Db | MailSettings | MailSync>({
   handlers: [
     handleJob(automationRunJob, {

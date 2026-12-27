@@ -1,6 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-/** Names a stored row and proves the right to use it. Only a hash of the secret half is stored. */
 export type Token = { id: string; secret: string };
 
 const TOKEN_PATTERN = /^([\w-]{22})\.([\w-]{43})$/;
