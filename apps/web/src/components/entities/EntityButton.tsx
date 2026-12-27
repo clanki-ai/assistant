@@ -31,12 +31,12 @@ export function EntityButton({ name, size = "xs", nested = false }: EntityButton
     return (
       <button
         type="button"
-        aria-label={`View ${name} entity`}
+        aria-label={`View ${name} table`}
         className={buttonClassName(size)}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          void router.navigate({ to: "/entities/$entity", params: { entity: name } });
+          void router.navigate({ to: "/data/$entity", params: { entity: name } });
         }}
       >
         {content}
@@ -46,9 +46,9 @@ export function EntityButton({ name, size = "xs", nested = false }: EntityButton
 
   return (
     <Link
-      to="/entities/$entity"
+      to="/data/$entity"
       params={{ entity: name }}
-      aria-label={`View ${name} entity`}
+      aria-label={`View ${name} table`}
       className={buttonClassName(size)}
     >
       {content}

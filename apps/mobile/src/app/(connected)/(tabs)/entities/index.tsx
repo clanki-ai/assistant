@@ -20,8 +20,8 @@ export default function EntitiesScreen() {
           onPress={() => router.push({ pathname: "/entities/[entity]", params: { entity: name } })}
         />
       )}
-      emptyText="No entities yet"
-      errorTitle="Could not load the entities"
+      emptyText="No data yet"
+      errorTitle="Could not load your data"
       error={error}
       isRefreshing={refresh.isPending}
       onRefresh={refresh.run}

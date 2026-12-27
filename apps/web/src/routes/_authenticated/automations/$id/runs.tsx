@@ -175,7 +175,7 @@ function RunTrigger({ event }: { event: TriggerEvent }) {
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <EntityButton name={event.entity} />
       <Link
-        to="/entities/$entity/$rowId"
+        to="/data/$entity/$rowId"
         params={{
           entity: event.entity,
           rowId: String(event.rowId),

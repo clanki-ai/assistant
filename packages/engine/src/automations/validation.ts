@@ -29,7 +29,7 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
     if ("entity" in step && isCoreTypeName(step.entity)) {
       return yield* Effect.fail(
         new InvalidAutomation(
-          `Entity "${step.entity}" is reserved for integrations and cannot be targeted by automation actions`,
+          `Table "${step.entity}" is reserved for integrations and cannot be targeted by automation actions`,
         ),
       );
     }

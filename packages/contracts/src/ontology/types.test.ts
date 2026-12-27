@@ -8,6 +8,6 @@ it("rejects integration-reserved entity names", () => {
   const result = Schema.decodeUnknownResult(createEntitySchema)({ name: "email", columns: [] });
 
   expect(Result.isFailure(result) && result.failure.message).toContain(
-    "Entity name is reserved for integrations",
+    "Table name is reserved for integrations",
   );
 });

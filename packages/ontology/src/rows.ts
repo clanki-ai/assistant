@@ -54,7 +54,7 @@ class EntityManaged extends AppError {
 
   constructor(entityName: string, managedBy: string) {
     super(
-      `Entity "${entityName}" is managed by integration "${managedBy}" and its rows cannot be modified directly`,
+      `Table "${entityName}" is managed by integration "${managedBy}" and its rows cannot be modified directly`,
       "integration_managed",
       403,
     );

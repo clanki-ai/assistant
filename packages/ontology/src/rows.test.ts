@@ -136,7 +136,7 @@ describe("row schemas", () => {
     ["delete", deleteRowSchema, { rowId: 1 }],
   ])("rejects integration-managed entity names for %s", (_, schema, rest) => {
     for (const entity of ["email", "person"]) {
-      expect(() => parse(schema, { entity, ...rest })).toThrow(/integration-managed entities/);
+      expect(() => parse(schema, { entity, ...rest })).toThrow(/integration-managed tables/);
     }
   });
 });

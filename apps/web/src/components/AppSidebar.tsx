@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 
 const PAGES = [
-  { to: "/entities", label: "Entities", icon: Database },
+  { to: "/data", label: "Data", icon: Database },
   { to: "/automations", label: "Automations", icon: Workflow },
 ] as const;
 

@@ -11,7 +11,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label hidden />
         <NativeTabs.Trigger.Icon sf="bubble.left.and.bubble.right" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="entities" accessibilityLabel="Entities">
+      <NativeTabs.Trigger name="entities" accessibilityLabel="Data">
         <NativeTabs.Trigger.Label hidden />
         <NativeTabs.Trigger.Icon sf="tablecells" />
       </NativeTabs.Trigger>

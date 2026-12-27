@@ -20,7 +20,7 @@ class SelfLink extends AppError {
   readonly _tag = "SelfLink";
 
   constructor() {
-    super("Source and target entities must be different", "self_link", 400);
+    super("Source and target tables must be different", "self_link", 400);
   }
 }
 
@@ -58,10 +58,10 @@ export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
 
   const sourceEntity =
     (yield* getEntityByName(input.source)) ??
-    (yield* Effect.fail(new EntityNotFound(`Source entity "${input.source}" not found`)));
+    (yield* Effect.fail(new EntityNotFound(`Source table "${input.source}" not found`)));
   const targetEntity =
     (yield* getEntityByName(input.target)) ??
-    (yield* Effect.fail(new EntityNotFound(`Target entity "${input.target}" not found`)));
+    (yield* Effect.fail(new EntityNotFound(`Target table "${input.target}" not found`)));
 
   const existingLinks = yield* query((db) =>
     db.select().from(ontologyLinks).where(eq(ontologyLinks.sourceEntityId, sourceEntity.id)),

@@ -13,12 +13,12 @@ import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ChooseServerRouteImport } from './routes/choose-server'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedEntitiesIndexRouteImport } from './routes/_authenticated/entities/index'
+import { Route as AuthenticatedDataIndexRouteImport } from './routes/_authenticated/data/index'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
 import { Route as AuthenticatedChatsChatIdRouteImport } from './routes/_authenticated/chats/$chatId'
-import { Route as AuthenticatedEntitiesEntityIndexRouteImport } from './routes/_authenticated/entities/$entity/index'
+import { Route as AuthenticatedDataEntityIndexRouteImport } from './routes/_authenticated/data/$entity/index'
 import { Route as AuthenticatedAutomationsIdIndexRouteImport } from './routes/_authenticated/automations/$id/index'
-import { Route as AuthenticatedEntitiesEntityRowIdRouteImport } from './routes/_authenticated/entities/$entity/$rowId'
+import { Route as AuthenticatedDataEntityRowIdRouteImport } from './routes/_authenticated/data/$entity/$rowId'
 import { Route as AuthenticatedAutomationsIdRunsRouteImport } from './routes/_authenticated/automations/$id/runs'
 
 const ConnectRoute = ConnectRouteImport.update({
@@ -40,12 +40,11 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedEntitiesIndexRoute =
-  AuthenticatedEntitiesIndexRouteImport.update({
-    id: '/entities/',
-    path: '/entities/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
+const AuthenticatedDataIndexRoute = AuthenticatedDataIndexRouteImport.update({
+  id: '/data/',
+  path: '/data/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedAutomationsIndexRoute =
   AuthenticatedAutomationsIndexRouteImport.update({
     id: '/automations/',
@@ -58,10 +57,10 @@ const AuthenticatedChatsChatIdRoute =
     path: '/chats/$chatId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedEntitiesEntityIndexRoute =
-  AuthenticatedEntitiesEntityIndexRouteImport.update({
-    id: '/entities/$entity/',
-    path: '/entities/$entity/',
+const AuthenticatedDataEntityIndexRoute =
+  AuthenticatedDataEntityIndexRouteImport.update({
+    id: '/data/$entity/',
+    path: '/data/$entity/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAutomationsIdIndexRoute =
@@ -70,10 +69,10 @@ const AuthenticatedAutomationsIdIndexRoute =
     path: '/automations/$id/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedEntitiesEntityRowIdRoute =
-  AuthenticatedEntitiesEntityRowIdRouteImport.update({
-    id: '/entities/$entity/$rowId',
-    path: '/entities/$entity/$rowId',
+const AuthenticatedDataEntityRowIdRoute =
+  AuthenticatedDataEntityRowIdRouteImport.update({
+    id: '/data/$entity/$rowId',
+    path: '/data/$entity/$rowId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAutomationsIdRunsRoute =
@@ -89,11 +88,11 @@ export interface FileRoutesByFullPath {
   '/connect': typeof ConnectRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
-  '/entities/': typeof AuthenticatedEntitiesIndexRoute
+  '/data/': typeof AuthenticatedDataIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
-  '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
+  '/data/$entity/$rowId': typeof AuthenticatedDataEntityRowIdRoute
   '/automations/$id/': typeof AuthenticatedAutomationsIdIndexRoute
-  '/entities/$entity/': typeof AuthenticatedEntitiesEntityIndexRoute
+  '/data/$entity/': typeof AuthenticatedDataEntityIndexRoute
 }
 export interface FileRoutesByTo {
   '/choose-server': typeof ChooseServerRoute
@@ -101,11 +100,11 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/automations': typeof AuthenticatedAutomationsIndexRoute
-  '/entities': typeof AuthenticatedEntitiesIndexRoute
+  '/data': typeof AuthenticatedDataIndexRoute
   '/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
-  '/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
+  '/data/$entity/$rowId': typeof AuthenticatedDataEntityRowIdRoute
   '/automations/$id': typeof AuthenticatedAutomationsIdIndexRoute
-  '/entities/$entity': typeof AuthenticatedEntitiesEntityIndexRoute
+  '/data/$entity': typeof AuthenticatedDataEntityIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -115,11 +114,11 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/chats/$chatId': typeof AuthenticatedChatsChatIdRoute
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
-  '/_authenticated/entities/': typeof AuthenticatedEntitiesIndexRoute
+  '/_authenticated/data/': typeof AuthenticatedDataIndexRoute
   '/_authenticated/automations/$id/runs': typeof AuthenticatedAutomationsIdRunsRoute
-  '/_authenticated/entities/$entity/$rowId': typeof AuthenticatedEntitiesEntityRowIdRoute
+  '/_authenticated/data/$entity/$rowId': typeof AuthenticatedDataEntityRowIdRoute
   '/_authenticated/automations/$id/': typeof AuthenticatedAutomationsIdIndexRoute
-  '/_authenticated/entities/$entity/': typeof AuthenticatedEntitiesEntityIndexRoute
+  '/_authenticated/data/$entity/': typeof AuthenticatedDataEntityIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -129,11 +128,11 @@ export interface FileRouteTypes {
     | '/connect'
     | '/chats/$chatId'
     | '/automations/'
-    | '/entities/'
+    | '/data/'
     | '/automations/$id/runs'
-    | '/entities/$entity/$rowId'
+    | '/data/$entity/$rowId'
     | '/automations/$id/'
-    | '/entities/$entity/'
+    | '/data/$entity/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/choose-server'
@@ -141,11 +140,11 @@ export interface FileRouteTypes {
     | '/'
     | '/chats/$chatId'
     | '/automations'
-    | '/entities'
+    | '/data'
     | '/automations/$id/runs'
-    | '/entities/$entity/$rowId'
+    | '/data/$entity/$rowId'
     | '/automations/$id'
-    | '/entities/$entity'
+    | '/data/$entity'
   id:
     | '__root__'
     | '/_authenticated'
@@ -154,11 +153,11 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/chats/$chatId'
     | '/_authenticated/automations/'
-    | '/_authenticated/entities/'
+    | '/_authenticated/data/'
     | '/_authenticated/automations/$id/runs'
-    | '/_authenticated/entities/$entity/$rowId'
+    | '/_authenticated/data/$entity/$rowId'
     | '/_authenticated/automations/$id/'
-    | '/_authenticated/entities/$entity/'
+    | '/_authenticated/data/$entity/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,11 +196,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/entities/': {
-      id: '/_authenticated/entities/'
-      path: '/entities'
-      fullPath: '/entities/'
-      preLoaderRoute: typeof AuthenticatedEntitiesIndexRouteImport
+    '/_authenticated/data/': {
+      id: '/_authenticated/data/'
+      path: '/data'
+      fullPath: '/data/'
+      preLoaderRoute: typeof AuthenticatedDataIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/automations/': {
@@ -218,11 +217,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChatsChatIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/entities/$entity/': {
-      id: '/_authenticated/entities/$entity/'
-      path: '/entities/$entity'
-      fullPath: '/entities/$entity/'
-      preLoaderRoute: typeof AuthenticatedEntitiesEntityIndexRouteImport
+    '/_authenticated/data/$entity/': {
+      id: '/_authenticated/data/$entity/'
+      path: '/data/$entity'
+      fullPath: '/data/$entity/'
+      preLoaderRoute: typeof AuthenticatedDataEntityIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/automations/$id/': {
@@ -232,11 +231,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAutomationsIdIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/entities/$entity/$rowId': {
-      id: '/_authenticated/entities/$entity/$rowId'
-      path: '/entities/$entity/$rowId'
-      fullPath: '/entities/$entity/$rowId'
-      preLoaderRoute: typeof AuthenticatedEntitiesEntityRowIdRouteImport
+    '/_authenticated/data/$entity/$rowId': {
+      id: '/_authenticated/data/$entity/$rowId'
+      path: '/data/$entity/$rowId'
+      fullPath: '/data/$entity/$rowId'
+      preLoaderRoute: typeof AuthenticatedDataEntityRowIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/automations/$id/runs': {
@@ -253,22 +252,22 @@ interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedChatsChatIdRoute: typeof AuthenticatedChatsChatIdRoute
   AuthenticatedAutomationsIndexRoute: typeof AuthenticatedAutomationsIndexRoute
-  AuthenticatedEntitiesIndexRoute: typeof AuthenticatedEntitiesIndexRoute
+  AuthenticatedDataIndexRoute: typeof AuthenticatedDataIndexRoute
   AuthenticatedAutomationsIdRunsRoute: typeof AuthenticatedAutomationsIdRunsRoute
-  AuthenticatedEntitiesEntityRowIdRoute: typeof AuthenticatedEntitiesEntityRowIdRoute
+  AuthenticatedDataEntityRowIdRoute: typeof AuthenticatedDataEntityRowIdRoute
   AuthenticatedAutomationsIdIndexRoute: typeof AuthenticatedAutomationsIdIndexRoute
-  AuthenticatedEntitiesEntityIndexRoute: typeof AuthenticatedEntitiesEntityIndexRoute
+  AuthenticatedDataEntityIndexRoute: typeof AuthenticatedDataEntityIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedChatsChatIdRoute: AuthenticatedChatsChatIdRoute,
   AuthenticatedAutomationsIndexRoute: AuthenticatedAutomationsIndexRoute,
-  AuthenticatedEntitiesIndexRoute: AuthenticatedEntitiesIndexRoute,
+  AuthenticatedDataIndexRoute: AuthenticatedDataIndexRoute,
   AuthenticatedAutomationsIdRunsRoute: AuthenticatedAutomationsIdRunsRoute,
-  AuthenticatedEntitiesEntityRowIdRoute: AuthenticatedEntitiesEntityRowIdRoute,
+  AuthenticatedDataEntityRowIdRoute: AuthenticatedDataEntityRowIdRoute,
   AuthenticatedAutomationsIdIndexRoute: AuthenticatedAutomationsIdIndexRoute,
-  AuthenticatedEntitiesEntityIndexRoute: AuthenticatedEntitiesEntityIndexRoute,
+  AuthenticatedDataEntityIndexRoute: AuthenticatedDataEntityIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

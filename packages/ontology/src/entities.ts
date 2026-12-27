@@ -25,7 +25,7 @@ class EntityExists extends AppError {
   readonly _tag = "EntityExists";
 
   constructor(name: string) {
-    super(`Entity "${name}" already exists`, "entity_exists", 409);
+    super(`Table "${name}" already exists`, "entity_exists", 409);
   }
 }
 
@@ -94,7 +94,7 @@ export const getEntityByName = (name: string) =>
 export const requireEntityByName = Effect.fnUntraced(function* (name: string) {
   return (
     (yield* getEntityByName(name)) ??
-    (yield* Effect.fail(new EntityNotFound(`Entity "${name}" not found`)))
+    (yield* Effect.fail(new EntityNotFound(`Table "${name}" not found`)))
   );
 });
 

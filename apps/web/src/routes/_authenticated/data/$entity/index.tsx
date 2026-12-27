@@ -28,9 +28,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const entityListBackTo = { to: "/entities" as const, label: "Back to entities" };
+const entityListBackTo = { to: "/data" as const, label: "Back to data" };
 
-export const Route = createFileRoute("/_authenticated/entities/$entity/")({
+export const Route = createFileRoute("/_authenticated/data/$entity/")({
   loader: async ({ params }) => {
     await Promise.all([
       client.run(preloadEntity(params.entity)),
@@ -52,9 +52,9 @@ function EntityDetailPage() {
     return (
       <Page backTo={entityListBackTo}>
         {entitiesError ? (
-          <ErrorAlert title="Could not load the entity" error={entitiesError} />
+          <ErrorAlert title="Could not load the table" error={entitiesError} />
         ) : (
-          <CollectionStatusCard message={entities ? "Entity not found." : "Loading entity…"} />
+          <CollectionStatusCard message={entities ? "Table not found." : "Loading table…"} />
         )}
       </Page>
     );
@@ -82,7 +82,7 @@ function EntityDetailPage() {
             Created {formatEntityDate(entity.createdAt)}
           </p>
         </div>
-        <ErrorAlert title="Could not refresh the entity" error={entitiesError} />
+        <ErrorAlert title="Could not refresh the table" error={entitiesError} />
 
         <section className="space-y-3">
           <h2 className="text-base font-medium">Schema</h2>
@@ -122,7 +122,7 @@ function EntityDetailPage() {
                           <span className="font-medium">{link.linkName}</span>
                           <span className="text-muted-foreground"> → </span>
                           <Link
-                            to="/entities/$entity"
+                            to="/data/$entity"
                             params={{ entity: link.target }}
                             className="touch-target font-medium"
                           >
@@ -134,7 +134,7 @@ function EntityDetailPage() {
                         <>
                           Referenced by{" "}
                           <Link
-                            to="/entities/$entity"
+                            to="/data/$entity"
                             params={{ entity: link.source }}
                             className="touch-target font-medium"
                           >
@@ -181,7 +181,7 @@ function EntityDetailPage() {
                 {rows.map((row) => (
                   <li key={row.id}>
                     <Link
-                      to="/entities/$entity/$rowId"
+                      to="/data/$entity/$rowId"
                       params={{ entity: entity.name, rowId: String(row.id) }}
                       className="block no-underline"
                     >
@@ -232,7 +232,7 @@ function EntityDetailPage() {
                             <TableCell key={column.name}>
                               {column.name === "id" ? (
                                 <Link
-                                  to="/entities/$entity/$rowId"
+                                  to="/data/$entity/$rowId"
                                   params={{ entity: entity.name, rowId: String(row.id) }}
                                   className="touch-target font-medium"
                                 >
