@@ -346,7 +346,6 @@ export default defineConfig({
       "vitest/prefer-to-contain": "error",
       "vitest/prefer-to-have-length": "error",
       "vitest/prefer-todo": "error",
-      "clanki/no-db-transaction": "error",
       "clanki/no-dropped-effect-error": "error",
       "clanki/no-em-dash-copy": "error",
       "clanki/no-hookless-use-function": "error",
@@ -477,7 +476,18 @@ export default defineConfig({
       },
       {
         files: ["apps/server/**", "packages/**"],
-        rules: { "eslint/no-restricted-properties": ["error", ...restrictRunning(runAtTheEdges)] },
+        rules: {
+          "eslint/no-restricted-properties": [
+            "error",
+            ...restrictRunning(runAtTheEdges),
+            {
+              object: "db",
+              property: "transaction",
+              message:
+                "It throws, because it can lose writes after the database was busy. Write the statements in one `db.batch()`.",
+            },
+          ],
+        },
       },
       {
         files: ["apps/web/src/**", "apps/mobile/src/**", "packages/client/src/**"],

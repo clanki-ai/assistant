@@ -58,7 +58,6 @@ describe("local database", () => {
   });
 
   it("refuses transactions, which could lose a write after the database was busy", async () => {
-    // oxlint-disable-next-line clanki/no-db-transaction -- checks that it throws
     await expect(database.db.transaction(() => Promise.resolve())).rejects.toThrow("db.batch()");
   });
 });
