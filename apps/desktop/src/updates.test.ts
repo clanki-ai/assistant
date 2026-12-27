@@ -57,30 +57,37 @@ it("reads the releases on GitHub unless it gets another feed", () => {
 
 it("installs only an update that is downloaded", async () => {
   const { updater, updates, onDownloaded, download } = start();
-  const ask = (action: string) => answerUpdateRequest({ type: "update", id: 7, action }, updates);
+  const ask = (action: string) =>
+    answerUpdateRequest({ type: "update", id: 7, action }, "1.0.0", updates);
 
-  expect(ask("install")).toStrictEqual({ type: "update", id: 7, state: { version: null } });
+  expect(ask("install")).toStrictEqual({
+    type: "update",
+    id: 7,
+    state: { current: "1.0.0", version: null },
+  });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
 
   download("1.2.3");
   expect(onDownloaded).toHaveBeenCalledOnce();
-  expect(ask("check")).toStrictEqual({ type: "update", id: 7, state: { version: "1.2.3" } });
+  expect(ask("check")?.state).toStrictEqual({ current: "1.0.0", version: "1.2.3" });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
 
   // Quits the app, so only after the reply.
-  expect(ask("install")?.state).toStrictEqual({ version: "1.2.3" });
+  expect(ask("install")?.state).toStrictEqual({ current: "1.0.0", version: "1.2.3" });
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).toHaveBeenCalledOnce();
 });
 
 it("leaves other messages of the server alone, and has no update from source", () => {
-  expect(answerUpdateRequest({ type: "tailscale", id: 1, action: "check" }, null)).toBeNull();
-  expect(answerUpdateRequest({ type: "update", id: 1, action: "check" }, null)).toStrictEqual({
-    type: "update",
-    id: 1,
-    state: { version: null },
-  });
+  expect(answerUpdateRequest({ type: "tailscale", id: 1, action: "check" }, null, null)).toBeNull();
+  expect(answerUpdateRequest({ type: "update", id: 1, action: "check" }, null, null)).toStrictEqual(
+    {
+      type: "update",
+      id: 1,
+      state: { current: null, version: null },
+    },
+  );
 });

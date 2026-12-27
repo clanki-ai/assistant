@@ -66,6 +66,7 @@ export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options
 /** Without updates, which is from source, the answer is that there is none. */
 export function answerUpdateRequest(
   message: unknown,
+  current: string | null,
   updates: Updates | null,
 ): DesktopUpdateReply | null {
   const request = parseOrNull(desktopUpdateRequestSchema, message);
@@ -76,5 +77,9 @@ export function answerUpdateRequest(
     // After the reply, because this quits the app.
     setImmediate(updates.install);
   }
-  return { type: "update", id: request.id, state: { version: updates?.getVersion() ?? null } };
+  return {
+    type: "update",
+    id: request.id,
+    state: { current, version: updates?.getVersion() ?? null },
+  };
 }

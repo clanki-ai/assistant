@@ -31,7 +31,8 @@ developer.apple.com under Certificates, and replace `CSC_LINK`.
 
 An installed app looks for a newer release shortly after it starts, every four hours and when the
 Mac wakes. It downloads one without asking, and installs it when the app quits. The button at the
-bottom of the sidebar and "Restart to Update" in the menu do that right away.
+bottom of the sidebar and "Restart to Update" in the menu do that right away. Until then a check
+mark is there, with the version of the app as its tooltip.
 
 To try an update out, build two versions with `CLANKI_VERSION`, both signed, serve the folder of
 the newer one over HTTP and start the older one with `CLANKI_UPDATE_FEED` set to that address.
