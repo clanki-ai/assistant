@@ -1,7 +1,6 @@
 import type { OntologyEventType } from "@clanki/contracts/ontology/types";
 
 import type {
-  AutomationRunStatus,
   AutomationStep,
   FilterClause,
   StepCondition,
@@ -96,8 +95,4 @@ export function formatAgentContextSummary(
       return `${item.label ?? name}${fields}`;
     })
     .join("; ");
-}
-
-export function formatRunStatusLabel(status: AutomationRunStatus): string {
-  return status.charAt(0).toUpperCase() + status.slice(1);
 }
