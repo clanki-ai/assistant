@@ -62,7 +62,7 @@ const forbidden: IForbiddenRuleType[] = [
   }),
   {
     name: "boundaries-unknown",
-    comment: "Add the new package or app to `mayImport` and to the monorepo plan.",
+    comment: "Add the new package or app to `mayImport`.",
     severity: "error",
     from: { path: "^(apps|packages)/", pathNot: inside(Object.keys(mayImport)) },
     to: {},
