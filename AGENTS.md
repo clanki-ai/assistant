@@ -1,7 +1,7 @@
 # Clanki
 
 A self-hosted personal assistant that works on its owner's data. It is being rebuilt
-([#163](https://github.com/ruudandriessen/ontology/issues/163)), so breaking changes are fine.
+([#163](https://github.com/clanki-ai/ontology/issues/163)), so breaking changes are fine.
 
 ## Commands
 
@@ -107,7 +107,7 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
 - `dependency-cruiser.config.ts` enforces which package may import which. Read the
-  [monorepo plan](docs/architecture/monorepo.md) before moving code or adding a package.
+  [monorepo rules](docs/architecture/monorepo.md) before moving code or adding a package.
 
 ## Tests
 
