@@ -1,0 +1,57 @@
+name: Desktop release
+
+on:
+  release:
+    types: [published]
+  # To build again for a release of which the build failed, or for a draft, to try this out.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of an existing release, such as v0.4.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  installer:
+    # Apple Silicon. The secrets never reach a pull request: nothing here runs for one.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      # pnpm downloads the Node version of `devEngines`.
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build, sign and notarize
+        env:
+          CLANKI_VERSION: ${{ env.TAG }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          # Apple's tool takes the key as a file.
+          export APPLE_API_KEY="$RUNNER_TEMP/notarization-key.p8"
+          printf '%s\n' "$APPLE_API_KEY_CONTENT" > "$APPLE_API_KEY"
+          pnpm desktop:installer --signed
+
+      # The app looks for `latest-mac.yml`, so it goes last: until then the release has no update.
+      - name: Add the files to the release
+        working-directory: dist/desktop/installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" --clobber *.dmg *.zip *.blockmap
+          gh release upload "$TAG" --clobber latest-mac.yml

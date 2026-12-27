@@ -1,0 +1,28 @@
+# Clanki for the Mac
+
+The desktop app runs Clanki's server on your Mac and shows it in a window. [AGENTS.md](../../AGENTS.md)
+says how to run it from source.
+
+## Build the installer
+
+```bash
+pnpm desktop:installer
+```
+
+This writes a `.dmg`, and a `.zip` for updates, to `dist/desktop/installer`, for Apple Silicon. That
+app only opens on the Mac that built it. With `--signed` it is signed with the Developer ID Application
+certificate in your keychain and notarized by Apple, for which it needs `APPLE_API_KEY` (the path of
+the `.p8` file), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` of an App Store Connect key.
+
+## Release
+
+Publishing a release on GitHub with a tag like `v0.4.0` starts "Desktop release", which builds the
+signed installer with that version on a Mac of GitHub and adds its files to the release. The update
+file `latest-mac.yml` goes last, so until then the release offers no update.
+
+When that build fails, run "Desktop release" from the Actions tab with the tag to build again.
+
+It uses these secrets of the repository: `CSC_LINK` (the certificate with its key as a `.p12` file, in
+base64), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (the contents of the `.p8` file), `APPLE_API_KEY_ID` and
+`APPLE_API_ISSUER`. The certificate ends on 26 January 2028. Make a new one before that, at
+developer.apple.com under Certificates, and replace `CSC_LINK`.

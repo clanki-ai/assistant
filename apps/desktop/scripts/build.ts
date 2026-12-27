@@ -1,7 +1,8 @@
 /**
  * Builds the installer of the desktop app in `dist/desktop`: a `.dmg`, and a `.zip` for updates.
  * With `--signed` it signs with the Developer ID in the keychain or in `CSC_LINK`, and has Apple
- * notarize it with `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Nothing here publishes.
+ * notarize it with `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Nothing here publishes:
+ * `.github/workflows/desktop-release.yml` adds the files to a release.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -145,7 +146,7 @@ await buildInstaller({
       notarize: signed,
       ...(signed ? {} : { identity: null }),
     },
-    // Without this it guesses a place to publish from the repository.
-    publish: null,
+    // Where the app looks for updates. This also writes `latest-mac.yml`, which a release needs.
+    publish: { provider: "github", owner: "clanki-ai", repo: "assistant" },
   },
 });
