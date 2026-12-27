@@ -5,16 +5,15 @@ import { createClient, LibsqlError } from "@libsql/client";
 
 import { ensurePrivateDatabaseFile } from "./private-file.ts";
 
-/** How long a server waits for whoever only checks the claim, such as `pnpm clanki link`. */
+/** Long enough for whoever only checks the claim, such as `pnpm clanki link`. */
 const CLAIM_TIMEOUT_MS = 1_000;
-/** Shorter, but enough to not take another check for a server. */
+/** Long enough to not take another check for a server. */
 const CHECK_TIMEOUT_MS = 100;
 
 class DataDirectoryInUseError extends Error {
   override readonly name = "DataDirectoryInUseError";
 }
 
-/** Whether a server is using the data directory. Claims it for a moment when none is. */
 export async function isDataDirectoryInUse(directory: string): Promise<boolean> {
   try {
     (await lockDataDirectory(directory, CHECK_TIMEOUT_MS))();
@@ -28,12 +27,8 @@ export async function isDataDirectoryInUse(directory: string): Promise<boolean> 
 }
 
 /**
- * Claims a data directory for this process and returns a function that gives it
- * back. The claim is an open write transaction on a separate SQLite file: the
- * operating system drops it when the process dies, however that happens.
- *
- * The claim belongs to the file, not its name. Deleting `server.lock` while a server
- * runs lets a second one start on the same data, so nothing may clean it up.
+ * An open write transaction, because the operating system drops it however the process dies. Nothing
+ * may delete `server.lock`: a second server could then start on the same data.
  */
 export async function lockDataDirectory(
   directory: string,

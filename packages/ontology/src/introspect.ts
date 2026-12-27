@@ -7,7 +7,6 @@ import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
 
-/** The types that `ddl.ts` gives the columns. */
 const COLUMN_TYPES = {
   TEXT: "text",
   INTEGER: "integer",

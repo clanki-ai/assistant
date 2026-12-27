@@ -45,7 +45,6 @@ const onError = vi.fn<ReportError>();
 const database = setUpTestDatabase();
 let db: Database;
 let mail: ReturnType<typeof createMail>;
-/** Runs after each query. */
 let afterQuery: Effect.Effect<void>;
 
 beforeEach(async () => {
@@ -58,20 +57,16 @@ beforeEach(async () => {
 
 const toRef = (uid: number) => ({ uid, id: `a${uid}`, receivedAt: new Date(uid) });
 
-/** A mailbox in memory, in the place of the network. Its messages have the UIDs 1, 2 and so on. */
 function createMail() {
   const state = {
     messages: ["first", "second", "third"],
-    /** The UIDs of messages that were deleted for good. */
     deleted: new Set<number>(),
     logins: 0,
     open: 0,
     signIn: Effect.void as Effect.Effect<void, MailError>,
-    /** Runs before a message is read, with a function that drops the connection. */
     onRead: (_uid: number, _drop: Effect.Effect<void>): Effect.Effect<void, MailError> =>
       Effect.void,
     drop: Effect.void,
-    /** Tells that mail arrived or went. */
     change: () => {},
   };
   const connect = Effect.fnUntraced(function* ({ onChange }: ConnectMailOptions) {
@@ -161,7 +156,7 @@ const services = Layer.mergeAll(
   ),
 );
 
-/** Lets time pass for as long as this takes, because the database answers in real time. */
+/** The database answers in real time, so this lets the test clock run for as long as that takes. */
 const settle = Effect.fnUntraced(function* <A, E, R>(work: Effect.Effect<A, E, R>) {
   const fiber = yield* Effect.forkChild(work);
   while (!fiber.pollUnsafe()) {
@@ -187,7 +182,6 @@ const listRunStatuses = () =>
     (await db.select().from(integrationSyncRuns)).map(({ status }) => status),
   );
 
-/** Connects, and waits until the connection that stays has made a job of its first sync. */
 const connect = Effect.gen(function* () {
   const integrationId = yield* settle(connectMailbox("user-1", INPUT));
   yield* Effect.promise(() => vi.waitUntil(async () => (await listJobs()).length === 1));

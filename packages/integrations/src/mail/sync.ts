@@ -39,11 +39,10 @@ import { mailOptionsSchema } from "@clanki/contracts/integrations/mail/types";
 
 /** Leaves room for the user's own mail program, which shares the limits of the service. */
 const PAUSE_BETWEEN_MESSAGES = "20 millis";
-/** A message during which the connection ends this often is left out, or nothing after it would arrive. */
+/** After this many ended connections a message is left out, or nothing after it would arrive. */
 const MAX_ATTEMPTS = 3;
 /** After a message that ended the connection, all are read in the way that no sender can break. */
 const CAREFUL_MS = 60 * 60_000;
-/** The network may have been at fault, or a new version can read it. */
 const RETRY_FAILED_MS = 24 * 60 * 60_000;
 /** After a retry that ended the connection, so that retries cost few logins. */
 const RETRY_PAUSE_MS = 60 * 60_000;
@@ -64,19 +63,15 @@ export type SyncMailboxOptions = {
   isThorough: boolean;
   /** Records the sync even when there is nothing new. */
   isRequested: boolean;
-  /** Tries all messages again that could not be read, instead of once a day. */
   retriesAll: boolean;
 };
 
-/** What one connection learns about reading this mailbox for the next. */
 export type ReadingState = {
-  /** How often each message was tried. */
   attempts: Map<string, number>;
   carefulUntil: number;
   noRetriesUntil: number;
   /** How often the sync found a way past a message that held it up. */
   passed: number;
-  /** Bytes that are not in the database yet. */
   unsaved: { received: number; retried: number };
 };
 
@@ -100,7 +95,7 @@ function countBytes(mailbox: MailboxState, { unsaved }: ReadingState, now: numbe
   };
 }
 
-/** Counts what a connection received after the last progress. No sync may run at the same time. */
+/** No sync may run at the same time. */
 export const saveReceivedBytes = Effect.fnUntraced(function* (
   integrationId: number,
   reading: ReadingState,
@@ -115,7 +110,6 @@ export const saveReceivedBytes = Effect.fnUntraced(function* (
   }
 });
 
-/** A message that was received, but that nothing could be made of. Never leaves the sync. */
 class UndecodableMessage extends Error {
   readonly _tag = "UndecodableMessage";
 }
@@ -127,15 +121,9 @@ const decode = <T>(run: () => T | Promise<T>) =>
     catch: (cause) => new UndecodableMessage("The message is not valid", { cause }),
   });
 
-/** Saves which messages were handled, together with how far the sync got. */
 type Track = (messages: TrackedMessage[]) => Effect.Effect<void, never, Db>;
 
-/**
- * Brings the rows up to date with the mailbox. It saves its progress after every message, so it can
- * stop anywhere, also by a crash or an interruption, and the next one goes on. Doing it again changes
- * nothing. Only one may run per mailbox. It is only recorded when there was something to do or when
- * somebody asked for it.
- */
+/** May stop anywhere, also by a crash, and the next one goes on. Only one may run per mailbox. */
 export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMailboxOptions) {
   const { integrationId, isRequested } = options;
   const { onError } = yield* MailSettings;
@@ -194,11 +182,10 @@ const createSession = Effect.fnUntraced(function* (
   const { provider, onError } = yield* MailSettings;
   const { userId, lastSyncAt } = integration;
   const { stats } = run;
-  /** Which UIDs the server uses now. */
   let numbering = "";
   let isRetrying = false;
 
-  /** Changes the state in memory and in the database, which an interruption must not separate. */
+  /** An interruption must not separate the state in memory from the database. */
   const save = Effect.fnUntraced(function* (changes: MailboxChanges, messages?: TrackedMessage[]) {
     const bytes = connection.takeReceivedBytes();
     reading.unsaved.received += bytes;
@@ -232,10 +219,7 @@ const createSession = Effect.fnUntraced(function* (
     return yield* Effect.provideService(write, RowSource, source);
   });
 
-  /**
-   * Goes on without a message that cannot be read, and keeps track of it to try it again. Nothing is
-   * left out for another reason, such as a database that is busy: then the sync stops here.
-   */
+  /** Only for a message that cannot be read. After any other error, the sync has to stop. */
   const leaveOut = Effect.fnUntraced(function* (uid: number, error: UndecodableMessage) {
     const message = yield* connection.findMessage(uid);
     if (!message) {
@@ -253,13 +237,12 @@ const createSession = Effect.fnUntraced(function* (
     return [{ externalId: message.id, uid, ...failure }];
   });
 
-  /** Reads a message in the way that no sender can break. */
+  /** No sender can break this way. */
   const readCarefully = Effect.fnUntraced(function* (uid: number) {
     const message = yield* connection.readSource(uid);
     return message && { id: message.id, row: yield* decode(() => sourceToEmailRow(message)) };
   });
 
-  /** Downloads and decodes a message. Null when it is gone. */
   const read = Effect.fnUntraced(function* (uid: number, isCareful: boolean) {
     if (isCareful) {
       return yield* readCarefully(uid);
@@ -283,10 +266,7 @@ const createSession = Effect.fnUntraced(function* (
     return { id: message.id, row: yield* decode(() => toEmailRow(message, parts)) };
   });
 
-  /**
-   * Writes the row of a message, and saves with `track` that it is there. An interruption must not
-   * separate the two: the next sync would write the row again, which starts automations again.
-   */
+  /** An interruption between the two would write the row again, which starts automations again. */
   const saveRow = Effect.fnUntraced(function* (
     uid: number,
     { id: externalId, row }: { id: string; row: EmailRow },
@@ -303,7 +283,6 @@ const createSession = Effect.fnUntraced(function* (
     yield* Effect.uninterruptible(write);
   });
 
-  /** Imports a message, or leaves it out. `track` saves what to keep track of. */
   const importMessage = Effect.fnUntraced(function* (uid: number, track: Track) {
     yield* checkLimit;
     const key = `${numbering}:${uid}`;
@@ -338,10 +317,6 @@ const createSession = Effect.fnUntraced(function* (
     );
   });
 
-  /**
-   * Tries the messages again that could not be read: all when the user asks, or once a day. Not those
-   * that this version can never read.
-   */
   const retryFailed = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     if (!retriesAll && now < reading.noRetriesUntil) {
@@ -403,7 +378,7 @@ const createSession = Effect.fnUntraced(function* (
     );
   });
 
-  /** The newest messages. New mail that arrives meanwhile is for `catchUp`. */
+  /** New mail that arrives meanwhile is for `catchUp`. */
   const importFirst = Effect.fnUntraced(function* (snapshot: MailboxSnapshot) {
     if (!mailbox.isImporting) {
       const { uidValidity, uidNext, messageCount } = snapshot;
@@ -428,10 +403,7 @@ const createSession = Effect.fnUntraced(function* (
     yield* save({ isImporting: false });
   });
 
-  /**
-   * Finds the imported messages again when their UIDs are unknown or no longer valid, and imports
-   * what arrived since the last sync. Returns false when this mailbox has none of them.
-   */
+  /** For when the UIDs are unknown or no longer valid. False when this mailbox has no imported mail. */
   const relink = Effect.fnUntraced(function* (snapshot: MailboxSnapshot, since: Date) {
     const importedIds = yield* listImportedIds(integrationId);
     const before = [
@@ -500,7 +472,6 @@ const createSession = Effect.fnUntraced(function* (
     return hasRemovals;
   });
 
-  /** Notes which imported messages are no longer among all mail. */
   const markRemoved = Effect.fnUntraced(function* (messageCount: number) {
     const tracked = yield* listTrackedMessages(integrationId);
     if (tracked.length === 0) {
@@ -513,8 +484,7 @@ const createSession = Effect.fnUntraced(function* (
     const present = new Set(yield* connection.listUidsFrom(lowest));
     let missing = tracked.filter(({ uid }) => !present.has(uid));
 
-    // Gmail can be set to show only the newest messages. Older ones then disappear without being
-    // deleted, so nothing can be said about them any more.
+    // Gmail can be set to show only the newest messages. Older ones then disappear, but still exist.
     if (missing.length > 0 && messageCount >= SMALLEST_FOLDER_LIMIT) {
       const oldest = (yield* connection.findOldestUid) ?? 0;
       const hidden = missing.filter(({ uid }) => uid < oldest);
@@ -530,7 +500,7 @@ const createSession = Effect.fnUntraced(function* (
     );
   });
 
-  /** Deletes the rows of messages that are gone for good. Those in the bin and in spam stay. */
+  /** Mail in the bin and in spam keeps its row. */
   const deleteRemoved = Effect.gen(function* () {
     const candidates = yield* listDiscardedMessages(integrationId);
     const discarded = candidates.length > 0 ? yield* connection.listDiscardedIds : null;
@@ -568,7 +538,6 @@ const createSession = Effect.fnUntraced(function* (
   });
 
   return {
-    /** Counts what was received, also when the sync failed. */
     saveBytes: save({}),
 
     sync: Effect.gen(function* () {

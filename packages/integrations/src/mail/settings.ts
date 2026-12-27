@@ -4,7 +4,6 @@ import type { ReportError } from "@clanki/contracts/errors";
 import type { MailProvider } from "@clanki/contracts/integrations/mail/provider";
 import type { CredentialStore } from "@clanki/db/credentials";
 
-/** What the server decides about mail. */
 export class MailSettings extends Context.Service<
   MailSettings,
   {

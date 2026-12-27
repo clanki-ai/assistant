@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { integrationSyncRuns } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-/** Syncs run inside this process, so any still marked as running at startup died with the last one. */
+/** Syncs run in this process, so any still marked as running at startup died with the last one. */
 export const failInterruptedSyncRuns = query((db) =>
   db
     .update(integrationSyncRuns)

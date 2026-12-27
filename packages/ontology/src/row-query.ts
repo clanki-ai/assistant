@@ -14,7 +14,6 @@ export type NormalizedListRowsOptions = {
   order: "ASC" | "DESC";
   limit: number;
   filters: RowRecord;
-  /** All of them by default. */
   columns?: string[];
   beforeId?: number;
 };

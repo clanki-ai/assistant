@@ -41,7 +41,6 @@ class RowNotFound extends AppError {
   }
 }
 
-/** Another row links to it, so it cannot be deleted. */
 class RowReferenced extends AppError {
   readonly _tag = "RowReferenced";
 
@@ -134,7 +133,7 @@ const findRow = (entityName: string, columnName: string, value: string | number)
     (rows) => trustRows<SavedRow>(rows).at(0),
   );
 
-/** The id the next row gets. Like SQLite itself, it never reuses the id of a deleted row. */
+/** Like SQLite itself, it never reuses the id of a deleted row. */
 const getNextRowId = (entityName: string) =>
   Effect.map(
     query((db) =>
@@ -144,9 +143,8 @@ const getNextRowId = (entityName: string) =>
   );
 
 /**
- * Row writes run one after another. A write reads the current state to know what the row will look
- * like, so nothing may change in between. Only one process uses the database, so waiting here is
- * enough. Not part of a service, because all writes of the process must share it.
+ * A write reads the current state to know what the row will look like, so nothing may change in
+ * between. All writes of the process must share this one.
  */
 const oneAtATime = Semaphore.withPermit(Semaphore.makeUnsafe(1));
 
@@ -155,10 +153,6 @@ type RowChange = Pick<OntologyEvent, "type" | "entity"> & {
   external: ExternalKey | undefined;
 };
 
-/**
- * Runs the statement that writes rows in one batch with everything that belongs to it,
- * including what the subscribers of the events store. Returns the rows as saved.
- */
 const writeWithEvents = Effect.fnUntraced(function* (
   write: SQL,
   changes: RowChange[],
@@ -244,7 +238,6 @@ const findExternalRowId = (externalKey: ExternalKey) =>
     (records) => records.at(0)?.rowId,
   );
 
-/** `externalKey` is the item of an integration that the rows are made from. */
 const writeNewRows = Effect.fnUntraced(function* (
   entityName: string,
   rows: readonly RowValues[],
@@ -334,7 +327,6 @@ export const insertRows = (entityName: string, rows: readonly RowValues[]) =>
 export const updateRow = (entityName: string, rowId: number, values: RowValues) =>
   oneAtATime(writeRowChanges(entityName, rowId, values));
 
-/** Changes the first row with these values, or adds one when there is none. */
 export const upsertMatchingRow = Effect.fnUntraced(function* (
   entityName: string,
   matchOn: RowValues,
@@ -349,7 +341,6 @@ export const upsertMatchingRow = Effect.fnUntraced(function* (
   return { row, created: true };
 }, oneAtATime);
 
-/** Writes the row for an item of an integration: a new one, or the one it made before. */
 export const upsertRow = Effect.fnUntraced(function* (
   entityName: string,
   values: RowValues,
@@ -377,7 +368,6 @@ export const deleteRow = Effect.fnUntraced(function* (entityName: string, rowId:
   return row;
 }, oneAtATime);
 
-/** Returns whether there was a row for it. */
 export const deleteRowByExternalKey = Effect.fnUntraced(function* (
   entityName: string,
   externalKey: ExternalKey,

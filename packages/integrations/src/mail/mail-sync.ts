@@ -23,22 +23,16 @@ import { LoginLimit, type LoginKind } from "./login-limit.ts";
 import { MailSettings } from "./settings.ts";
 import { findMailbox, listMailboxIds } from "./store.ts";
 
-/** Until the next try to erase what another program kept in use. */
 const ERASE_RETRY = "30 seconds";
 
-/**
- * The connected mailboxes. It has none until `startMailboxes()`, and when the services stop, they are
- * closed.
- */
 export class MailSync extends Context.Service<
   MailSync,
   {
     readonly live: Map<number, LiveMailbox>;
-    /** What keeps each connection. Interrupting it closes the mailbox. */
+    /** Interrupting one closes its mailbox. */
     readonly keepers: FiberMap.FiberMap<number>;
     /** Connecting and disconnecting take several steps, which must not mix. */
     readonly changes: Semaphore.Semaphore;
-    /** `cancelled` ends the logins for all changes that were asked for until now. */
     readonly connecting: { cancelled: Deferred.Deferred<never, ConnectCancelled> };
     readonly eraser: FiberHandle.FiberHandle;
   }
@@ -93,7 +87,6 @@ class CredentialKeyUnusable extends AppError {
   readonly _tag = "CredentialKeyUnusable";
 
   constructor(cause: unknown) {
-    // It says which file is the problem, and what to do about it.
     const reason = cause instanceof Error ? cause.message : "The password could not be stored.";
     super(reason, "credential_key_unusable", 500, { cause });
   }
@@ -136,14 +129,12 @@ const open = Effect.fnUntraced(function* (
   yield* FiberMap.run(keepers, integrationId, mailbox.keep);
 });
 
-/** Returns when nothing uses the mailbox or its state any more. */
 const close = Effect.fnUntraced(function* (integrationId: number) {
   const { live, keepers } = yield* MailSync;
   yield* FiberMap.remove(keepers, integrationId);
   live.delete(integrationId);
 });
 
-/** So that nobody has to wait for a server that does not answer. */
 const cancelConnecting = MailSync.use(({ connecting }) =>
   Effect.sync(() => {
     Deferred.doneUnsafe(connecting.cancelled, Effect.fail(new ConnectCancelled()));
@@ -169,10 +160,7 @@ const testKey = Effect.fnUntraced(function* (address: string, key: string) {
   );
 });
 
-/**
- * The change is saved when this fails, so the user need not try again. It fails while another
- * program reads the database, so it goes on trying.
- */
+/** Fails while another program reads the database. The change itself is saved by then. */
 const eraseRemoved = Effect.gen(function* () {
   const { credentials, onError } = yield* MailSettings;
   const { changes, eraser } = yield* MailSync;
@@ -285,7 +273,7 @@ const disconnect = Effect.fnUntraced(function* (integrationId: number) {
   yield* eraseRemoved;
 }, Effect.uninterruptible);
 
-/** Connects to the mailboxes. Not part of the layer, because it is for after the cleanup at startup. */
+/** Not part of the layer, because it is for after the cleanup at startup. */
 export const startMailboxes = Effect.gen(function* () {
   const logins = yield* LoginLimit;
   yield* logins.load;
@@ -294,7 +282,6 @@ export const startMailboxes = Effect.gen(function* () {
   }
 });
 
-/** Closes all mailboxes, and waits for that. */
 export const stopMailboxes = Effect.gen(function* () {
   const { live, keepers, changes, eraser } = yield* MailSync;
   yield* cancelConnecting;
@@ -303,10 +290,6 @@ export const stopMailboxes = Effect.gen(function* () {
   live.clear();
 });
 
-/**
- * Tests the key, stores it and starts the import. Returns the ID of the integration. For a mailbox
- * that is connected, or was before, it goes on where it stopped.
- */
 export const connectMailbox = Effect.fn("connectMailbox")(function* (
   userId: string,
   input: ConnectMailboxInput,
@@ -315,14 +298,12 @@ export const connectMailbox = Effect.fn("connectMailbox")(function* (
   return yield* Semaphore.withPermit(changes, connect(userId, input, connecting.cancelled));
 });
 
-/** Deletes the key and the state of the sync. The imported mail stays. */
 export const disconnectMailbox = Effect.fn("disconnectMailbox")(function* (integrationId: number) {
   const { changes } = yield* MailSync;
   yield* cancelConnecting;
   yield* Semaphore.withPermit(changes, disconnect(integrationId));
 });
 
-/** For the user. Recorded even when there is nothing new. */
 export const syncMailboxNow = Effect.fnUntraced(function* (integrationId: number) {
   const { live } = yield* MailSync;
   const mailbox = live.get(integrationId) ?? (yield* Effect.fail(new NotConnected()));
@@ -330,10 +311,7 @@ export const syncMailboxNow = Effect.fnUntraced(function* (integrationId: number
   yield* mailbox.sync(true);
 });
 
-/**
- * Handles a `mailSyncJob`. Only fails when the job should run again: after trouble with the
- * connection, the next one starts with a sync of its own.
- */
+/** Does not fail after trouble with the connection, because the next one starts with a sync. */
 export const runMailSyncJob = Effect.fnUntraced(function* ({
   integrationId,
 }: {

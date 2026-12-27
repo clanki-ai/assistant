@@ -11,7 +11,7 @@ import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 const HOUR_MS = 60 * 60_000;
 
-/** Per hour, by Clanki itself and because of what the user does. Many look like an attack. */
+/** Per hour. Many look like an attack. The user has a share that Clanki cannot use up by itself. */
 const LOGINS_PER_HOUR = { automatic: 40, user: 20 };
 
 export type LoginKind = keyof typeof LOGINS_PER_HOUR;
@@ -27,7 +27,6 @@ const createLoginLimit = Effect.gen(function* () {
   const { query } = yield* Db;
   let logins: typeof loginsSchema.Type = { automatic: [], user: [] };
 
-  /** How long until `count` more may start. 0 when they may now. */
   function getWait(by: LoginKind, now: number, count = 1): number {
     // Those in the future are from before the clock was set back.
     const recent = logins[by].filter((time) => time > now - HOUR_MS && time <= now);
@@ -39,7 +38,7 @@ const createLoginLimit = Effect.gen(function* () {
   return {
     getWait,
 
-    /** Goes on with the count of the previous run. */
+    /** The count is kept, so that a server that keeps restarting has the same maximum. */
     load: Effect.gen(function* () {
       const rows = yield* query((db) =>
         db.select().from(appSettings).where(eq(appSettings.name, SETTING)),
@@ -47,7 +46,6 @@ const createLoginLimit = Effect.gen(function* () {
       logins = parseOrNull(loginsSchema, parseJsonRecord(rows.at(0)?.value ?? "")) ?? logins;
     }),
 
-    /** Counts a login, unless there were too many. Returns whether it may go on. */
     take: Effect.fnUntraced(function* (by: LoginKind) {
       const now = yield* Clock.currentTimeMillis;
       if (getWait(by, now) > 0) {
@@ -66,11 +64,6 @@ const createLoginLimit = Effect.gen(function* () {
   };
 });
 
-/**
- * Counts the logins to a mail service. The user, who may have a new key, has a share that Clanki does
- * not use by itself, and cannot use up the rest.
- * The count is in the database too, so that a server that keeps restarting has the same maximum.
- */
 export class LoginLimit extends Context.Service<
   LoginLimit,
   Effect.Success<typeof createLoginLimit>
