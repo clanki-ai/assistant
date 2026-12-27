@@ -73,6 +73,17 @@ export class ProviderFailed extends AppError {
   }
 }
 
+/** The apps show the time, because only they know the time zone of the user. */
+export class LimitReached extends AppError {
+  readonly _tag = "LimitReached";
+  readonly resetsAt: Date | undefined;
+
+  constructor(vendor: string, resetsAt?: Date) {
+    super(`Your ${vendor} plan reached its usage limit.`, "limit-reached", 429);
+    this.resetsAt = resetsAt;
+  }
+}
+
 export class OutcomeNotSaved extends AppError {
   readonly _tag = "OutcomeNotSaved";
 
@@ -89,6 +100,7 @@ export type AiError =
   | SessionBusy
   | CallNotWaiting
   | ProviderFailed
+  | LimitReached
   | OutcomeNotSaved;
 
 export class TurnEnded extends AppError {

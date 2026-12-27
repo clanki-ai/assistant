@@ -178,7 +178,14 @@ export const loadChat = Effect.fnUntraced(function* ({
         id: row.id,
         role: row.role,
         status: row.status,
-        error: row.error === null ? null : { code: row.errorCode ?? "failed", message: row.error },
+        error:
+          row.error === null
+            ? null
+            : {
+                code: row.errorCode ?? "failed",
+                message: row.error,
+                ...(row.errorResetsAt && { resetsAt: row.errorResetsAt }),
+              },
         parts,
       };
     }),
@@ -264,6 +271,7 @@ export const saveAnswer = (
           status: answer.status,
           errorCode: answer.error?.code ?? null,
           error: answer.error?.message ?? null,
+          errorResetsAt: answer.error?.resetsAt ?? null,
         })
         .where(eq(messages.id, answer.id)),
       db

@@ -2,16 +2,18 @@ import { randomUUID } from "node:crypto";
 
 import * as Effect from "effect/Effect";
 
-import { SessionLost } from "../errors.ts";
+import { LimitReached, SessionLost } from "../errors.ts";
 import { createSession, type Turn } from "../session.ts";
 import type { AiProvider, GenerateOptions, SignInOptions } from "../types.ts";
 
+export { LimitReached } from "../errors.ts";
 export type { Turn } from "../session.ts";
 
 export function createScriptedProvider(script: {
   runTurn?: (turn: Turn, signal: AbortSignal) => Promise<void>;
   generate?: (options: GenerateOptions) => Promise<unknown>;
   signIn?: (options: SignInOptions) => Promise<void>;
+  limits?: AiProvider["limits"];
 }): AiProvider {
   const saved = new Set<string>();
 
@@ -23,6 +25,7 @@ export function createScriptedProvider(script: {
     signIn: (options) => Effect.promise(async () => script.signIn?.(options)),
     signOut: Effect.void,
     models: Effect.succeed([]),
+    limits: script.limits ?? Effect.succeed([]),
     openSession(options) {
       const id = options.id ?? randomUUID();
       return createSession({
@@ -35,7 +38,11 @@ export function createScriptedProvider(script: {
             return yield* Effect.fail(new SessionLost("This conversation is gone."));
           }
           saved.add(id);
-          yield* Effect.promise(async (signal) => script.runTurn?.(turn, signal));
+          yield* Effect.promise(async (signal) => script.runTurn?.(turn, signal)).pipe(
+            Effect.catchDefect((error) =>
+              error instanceof LimitReached ? Effect.fail(error) : Effect.die(error),
+            ),
+          );
         }),
       });
     },

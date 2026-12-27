@@ -61,7 +61,12 @@ export const storedPartSchema = Schema.Union([
   storedQuestionPartSchema,
 ]);
 
-const messageErrorSchema = Schema.Struct({ code: Schema.String, message: Schema.String });
+const messageErrorSchema = Schema.Struct({
+  code: Schema.String,
+  message: Schema.String,
+  /** Of a usage limit, when the vendor says it. */
+  resetsAt: Schema.optionalKey(Schema.DateFromString),
+});
 
 const chatMessageSchema = Schema.Struct({
   id: Schema.Finite,

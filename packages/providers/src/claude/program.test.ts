@@ -127,7 +127,7 @@ describe("the claude program", () => {
         type: "system",
         subtype: "api_retry",
         attempt: 1,
-        usage_limit: { resets_at: 0 },
+        usage_limit: { resets_at: 60 },
       });
       const provider = yield* Effect.promise(() =>
         createProvider(`trap '' TERM; echo $$ > pid; echo '${limit}'; while :; do sleep 0.1; done`),
@@ -138,7 +138,10 @@ describe("the claude program", () => {
       yield* Effect.promise(readPid);
       const start = yield* Clock.currentTimeMillis;
 
-      expect((yield* inFastTime(Fiber.join(answer))).message).toContain("usage limit");
+      expect(yield* inFastTime(Fiber.join(answer))).toMatchObject({
+        code: "limit-reached",
+        resetsAt: new Date(60_000),
+      });
 
       // Ours are 4 seconds of this clock. The SDK waits 2 real seconds, which are hundreds here.
       expect((yield* Clock.currentTimeMillis) - start).toBeLessThan(100_000);

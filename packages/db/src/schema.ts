@@ -352,6 +352,7 @@ export const chatMessages = sqliteTable(
     status: text({ enum: ["running", "done", "stopped", "failed"] }).notNull(),
     errorCode: text("error_code"),
     error: text(),
+    errorResetsAt: int("error_resets_at", { mode: "timestamp_ms" }),
     createdAt: int("created_at", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),

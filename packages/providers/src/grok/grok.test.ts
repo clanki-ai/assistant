@@ -30,7 +30,9 @@ beforeAll(async () => {
   backend = await startFakeBackend(async (run) => {
     await run.waitFor((message) => message.runRequest);
     await script(run);
-    run.update({ turnEnded: { inputTokens: "3", outputTokens: "4" } });
+    if (!run.failure) {
+      run.update({ turnEnded: { inputTokens: "3", outputTokens: "4" } });
+    }
   });
   const { FileCredentialStore } = await import("./sdk.ts");
   await new FileCredentialStore(join(directory, "sign-in", "auth.json")).save({
@@ -484,4 +486,45 @@ it("asks for a sign-in when Grok is signed out", async () => {
   expect(await collect(session, { text: "Hi" })).toMatchObject([
     { type: "error", error: { code: "sign-in-required" } },
   ]);
+});
+
+describe("Grok limits", () => {
+  it("come from the vendor's dashboard, with the token for our key", async () => {
+    backend.setUsage({
+      billingCycleStart: "1767225600000",
+      billingCycleEnd: "1769904000000",
+      planUsage: { autoPercentUsed: 1.5, apiPercentUsed: 0, totalPercentUsed: 1 },
+    });
+
+    const period = { startedAt: new Date(1767225600000), resetsAt: new Date(1769904000000) };
+    expect(await Effect.runPromise(createProvider().limits)).toStrictEqual([
+      { id: "cursor-models", name: "Cursor Models", usedPercent: 1.5, ...period },
+      { id: "other-models", name: "Other Models", usedPercent: 0, ...period },
+    ]);
+    expect(backend.usageRequests.at(-1)?.authorization).toBe("Bearer a.b.c");
+  });
+
+  it("are empty for an account without a plan", async () => {
+    backend.setUsage({ billingCycleEnd: "1769904000000" });
+
+    expect(await Effect.runPromise(createProvider().limits)).toStrictEqual([]);
+  });
+
+  it("need a new sign-in when the vendor refuses the key", async () => {
+    backend.refuseSignIn(true);
+
+    await expect(Effect.runPromise(createProvider().limits)).rejects.toMatchObject({
+      code: "sign-in-required",
+    });
+    backend.refuseSignIn(false);
+  });
+
+  it("are named when one ends an answer", async () => {
+    script = (run) => {
+      run.fail("ERROR_PRO_USER_USAGE_LIMIT");
+      return Promise.resolve();
+    };
+
+    expect(await runGrok()).toMatchObject({ type: "error", error: { code: "limit-reached" } });
+  });
 });

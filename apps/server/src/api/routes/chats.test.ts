@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
+import { type Turn, createScriptedProvider, LimitReached } from "@clanki/providers/testing";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
@@ -695,6 +695,17 @@ describe("chats", () => {
 
     expect((await send(id)).status).toBe(201);
     expect(await waitForAnswer(id)).toMatchObject({ status: "done" });
+  });
+
+  it("keeps when a usage limit resets, for the apps to show in the user's time zone", async () => {
+    const resetsAt = new Date("2026-01-08T15:00:00Z");
+    runTurn.mockRejectedValue(new LimitReached("Claude", resetsAt));
+    const { id } = await startChat();
+
+    expect(await waitForAnswer(id)).toMatchObject({
+      status: "failed",
+      error: { code: "limit-reached", resetsAt },
+    });
   });
 
   it("does not show the text of an unexpected error", async () => {

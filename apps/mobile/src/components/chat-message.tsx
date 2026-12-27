@@ -14,6 +14,8 @@ import { getOfferedServer } from "@clanki/client/server-offer";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { BodyText } from "#/components/body-text.tsx";
+import { describeAnswerError } from "@clanki/client/limits";
+import { formatTime } from "#/lib/format-time.ts";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { QuestionCard } from "#/components/question-card.tsx";
@@ -58,7 +60,7 @@ export function ChatMessage({ chatId, message, isLatest, approvals }: ChatMessag
       {message.status === "stopped" ? <BodyText isMuted>You stopped this answer.</BodyText> : null}
       <ErrorAlert
         title="Could not finish the answer"
-        error={message.error?.message}
+        error={message.error && describeAnswerError(message.error, formatTime)}
         action={message.error && SETUP_ERRORS.has(message.error.code) ? <SetupHint /> : null}
       />
     </View>

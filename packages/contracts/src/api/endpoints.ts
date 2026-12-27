@@ -58,6 +58,7 @@ import {
   sessionOpenedSchema,
   signInCodeSchema,
   signInStepSchema,
+  usageLimitsSchema,
 } from "./schemas.ts";
 import { switchTailscaleSchema, tailscaleStateSchema } from "./tailscale.ts";
 
@@ -76,6 +77,10 @@ export const aiSettingsApi = defineApi("/api/ai-settings", {
 /** Of the vendor. */
 export const modelsApi = defineApi("/api/ai-provider/$provider/models", {
   GET: readEndpoint({ data: modelsSchema, topics: "none" }),
+});
+/** Of the vendor, and used by its other programs too. */
+export const usageLimitsApi = defineApi("/api/ai-provider/$provider/limits", {
+  GET: readEndpoint({ data: usageLimitsSchema, topics: "none" }),
 });
 /** `GET` waits until the sign-in is over. */
 export const signInApi = defineApi("/api/ai-provider/$provider/sign-in", {

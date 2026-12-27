@@ -1,0 +1,1 @@
+ALTER TABLE `assistant_messages` ADD `error_resets_at` integer;

@@ -1,5 +1,6 @@
 import type { ToolOrigin } from "@clanki/contracts/chats/types";
 import type { Question, QuestionReply } from "@clanki/contracts/chats/questions";
+import type { UsageLimit } from "@clanki/contracts/providers/limits";
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
@@ -126,6 +127,8 @@ export type AiProvider = {
   signIn: (options: SignInOptions) => Effect.Effect<void, AiError>;
   readonly signOut: Effect.Effect<void, ProviderUnavailable>;
   readonly models: Effect.Effect<ProviderModel[], ProviderUnavailable | SignInRequired>;
+  /** Empty when the plan has none, so never when they could not be read. */
+  readonly limits: Effect.Effect<UsageLimit[], ProviderUnavailable | SignInRequired>;
   openSession: (options: SessionOptions) => AgentSession;
   /** Its session must not be running. */
   deleteSession: (id: string) => Effect.Effect<void>;
