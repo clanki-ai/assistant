@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 
-import { SETTINGS_SECTIONS } from "#/components/settings/sections.ts";
+import { getSettingsSections } from "#/components/settings/sections.ts";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
@@ -9,6 +9,8 @@ const route = getRouteApi("/_authenticated");
 
 export function SettingsDialog() {
   const { settings } = route.useSearch();
+  const { session } = route.useRouteContext();
+  const sections = getSettingsSections(session.kind === "desktop");
   const navigate = useNavigate();
   // Keeps the section on screen while the dialog fades out.
   const [shown, setShown] = useState(settings);
@@ -16,7 +18,7 @@ export function SettingsDialog() {
     setShown(settings);
   }
   const currentLink = useRef<HTMLAnchorElement>(null);
-  const section = SETTINGS_SECTIONS.find(({ id }) => id === shown);
+  const section = sections.find(({ id }) => id === shown);
 
   return (
     <Dialog
@@ -39,7 +41,7 @@ export function SettingsDialog() {
             Settings
           </DialogTitle>
           <SidebarMenu className="-m-1 w-auto p-1 max-md:grid max-md:auto-cols-fr max-md:grid-flow-col">
-            {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
+            {sections.map(({ id, label, icon: Icon }) => (
               <SidebarMenuItem key={id}>
                 <SidebarMenuButton
                   isActive={id === shown}
