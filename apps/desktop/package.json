@@ -6,7 +6,8 @@
   "scripts": {
     "start": "pnpm --filter @clanki/web build && node scripts/start.ts",
     "dev": "node scripts/start.ts --dev-server",
-    "installer": "node scripts/build.ts"
+    "installer": "node scripts/build.ts",
+    "notes": "node scripts/notes.ts"
   },
   "dependencies": {
     "@clanki/client": "workspace:*",

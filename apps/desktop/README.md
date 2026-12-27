@@ -20,12 +20,19 @@ Publishing a release on GitHub with a tag like `v0.4.0` starts "Desktop release"
 signed installer with that version on a Mac of GitHub and adds its files to the release. The update
 file `latest-mac.yml` goes last, so until then the release offers no update.
 
+Leave the notes empty, and Claude writes them from the commits since the release before it. Notes that
+are already there stay. The app shows them with the update. `pnpm desktop:notes` shows what they would
+say now.
+
 When that build fails, run "Desktop release" from the Actions tab with the tag to build again.
 
 It uses these secrets of the repository: `CSC_LINK` (the certificate with its key as a `.p12` file, in
 base64), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (the contents of the `.p8` file), `APPLE_API_KEY_ID` and
 `APPLE_API_ISSUER`. The certificate ends on 26 January 2028. Make a new one before that, at
 developer.apple.com under Certificates, and replace `CSC_LINK`.
+
+The notes use `CLAUDE_CODE_OAUTH_TOKEN`, a token of a Claude subscription. `claude setup-token` makes
+one, which ends after a year.
 
 ## Updates
 
