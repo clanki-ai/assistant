@@ -17,7 +17,7 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
     }
     stepKeys.add(step.key);
 
-    // The contract still takes them, because it also reads the automations that are saved.
+    // The contract keeps `tools`: one saved automation that does not parse would stop them all.
     if (step.type === "run_agent" && (step.tools ?? []).length > 0) {
       return yield* Effect.fail(
         new InvalidAutomation(

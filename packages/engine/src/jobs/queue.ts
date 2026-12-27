@@ -14,10 +14,6 @@ import {
   type JobType,
 } from "./types.ts";
 
-/**
- * Builds the insert for a job. Await it, or pass it to `db.batch()` to store the
- * job together with other rows. Enqueueing an id that is already waiting does nothing.
- */
 export function enqueueJob<Payload>(
   db: Database,
   type: JobType<Payload>,
@@ -35,7 +31,6 @@ export function enqueueJob<Payload>(
     .onConflictDoNothing();
 }
 
-/** Pairs a job type with the code that runs it, validating stored payloads on the way in. */
 export function handleJob<Payload, R, FailedR = never>(
   type: JobType<Payload>,
   handler: {

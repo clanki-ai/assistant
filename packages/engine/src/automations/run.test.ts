@@ -71,7 +71,6 @@ afterEach(async () => {
   database.dispose();
 });
 
-/** Creates an automation, triggers it with a new row, and returns the job of its run. */
 const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   const automation = yield* createAutomation(userId, {
     name: "On order",
@@ -102,7 +101,6 @@ describe("executeAutomationRun", () => {
       failSecond = true;
       const error = yield* Effect.flip(execute);
       expect(error.message).toMatch(/"second".*status 500/);
-      // Those are not reported.
       expect(isAppError(error)).toBe(false);
       expect(yield* loadRun).toMatchObject({ status: "running", stepResults: { first: {} } });
 
@@ -226,7 +224,6 @@ describe("executeAutomationRun", () => {
       const { execute } = yield* triggerRun([askStep]);
       const asked = yield* Deferred.make<true>();
       const hasStopped = vi.fn<() => void>();
-      // As a program that needs a moment to end.
       const stop = Effect.promise(() => runWithDb(listRows("order"))).pipe(
         Effect.tap(() => Effect.sync(hasStopped)),
       );

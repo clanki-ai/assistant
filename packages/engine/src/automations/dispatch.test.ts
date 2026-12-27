@@ -78,7 +78,6 @@ it("does not start automations for rows that an automation wrote", async () => {
 it.each(["neq", "is_null"] as const)(
   "does not start an automation that filters on an unknown column with %s",
   async (op) => {
-    // Can be saved, because the entity does not exist yet.
     const trigger = {
       type: "row.created" as const,
       entity: "mail",
