@@ -36,6 +36,7 @@
       "includeEntryExports": true
     },
     "packages/db": {
+      "entry": ["src/entity-query-process.ts!"],
       "includeEntryExports": true,
       "project": ["**/*.ts!", "!src/testing/**!"],
       "ignoreIssues": {

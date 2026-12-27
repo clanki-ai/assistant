@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { appQueryAnswerSchema, appQuerySchema } from "../apps/query.ts";
 import { appSchema, appSummarySchema } from "../apps/types.ts";
 import {
   automationRecordSchema,
@@ -179,6 +180,11 @@ export const rowApi = defineApi("/api/entities/$entity/rows/$rowId", {
 });
 export const linksApi = defineApi("/api/links", {
   GET: endpoint({ data: Schema.Array(linkRecordSchema) }),
+});
+
+/** For the page of an app, which may read the rows of every entity and nothing else. */
+export const appQueryApi = defineApi("/api/app-query", {
+  POST: endpoint({ body: appQuerySchema, data: appQueryAnswerSchema }),
 });
 
 export const integrationsApi = defineApi("/api/integrations", {
