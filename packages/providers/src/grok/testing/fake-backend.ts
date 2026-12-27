@@ -101,16 +101,26 @@ export class BackendRun {
     this.save(JSON.stringify({ id: "1", role: "assistant", content }));
   }
 
-  save(blob: string) {
+  save(blob: string): string {
+    const blobId = createHash("sha256").update(blob).digest("base64");
     this.send({
       kvServerMessage: {
         id: 1,
-        setBlobArgs: {
-          blobId: createHash("sha256").update(blob).digest("base64"),
-          blobData: Buffer.from(blob).toString("base64"),
-        },
+        setBlobArgs: { blobId, blobData: Buffer.from(blob).toString("base64") },
       },
     });
+    return blobId;
+  }
+
+  /** What Grok's servers do by themselves when a conversation nears the limit of the model. */
+  compact(summary: string) {
+    this.update({ summaryStarted: {} });
+    this.update({ summary: { summary } });
+    const message = this.save(JSON.stringify({ role: "user", content: summary }));
+    this.send({
+      conversationCheckpointUpdate: { rootPromptMessagesJson: [message], selfSummaryCount: 1 },
+    });
+    this.update({ summaryCompleted: {} });
   }
 
   update(update: Json) {

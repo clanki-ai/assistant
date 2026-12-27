@@ -80,6 +80,8 @@ async function play(run: BackendRun, steps: ModelStep[]) {
       run.saveModelMessage([{ ...searchCall({ search_term: step.query }), toolCallId: step.id }]);
       run.update({ toolRequestsListed: { callCount: 1 } });
       await run.waitFor(({ kvClientMessage }) => kvClientMessage);
+    } else if (step.type === "compaction") {
+      run.compact(step.summary);
     } else if (step.type === "foreign-call") {
       run.update(foreignCall);
     } else {

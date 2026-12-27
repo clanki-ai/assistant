@@ -50,7 +50,13 @@ export const LOCKDOWN_OPTIONS = {
   tools: [],
   disallowedTools: [...BUILTIN_TOOL_NAMES],
   settingSources: [],
-  settings: { autoMemoryEnabled: false, disableClaudeAiConnectors: true },
+  settings: {
+    autoMemoryEnabled: false,
+    disableClaudeAiConnectors: true,
+    // Also when the user turned it off for themselves, which is not in `settingSources`. A chat that
+    // no longer fits would then fail on every message.
+    autoCompactEnabled: true,
+  },
   settingsDelivery: "initialize",
   strictMcpConfig: true,
   skills: [],

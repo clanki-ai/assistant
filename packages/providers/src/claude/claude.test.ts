@@ -27,16 +27,23 @@ it.runIf(process.env.CI)("has Claude Code installed in CI, for the tests below",
   expect(claude).toBeDefined();
 });
 
-const toAnswers = (step: ModelStep): ApiAnswer[] =>
+/** Just below what fits, which is 1 million tokens. */
+const ALMOST_FULL = 990_000;
+
+const toAnswers = (step: ModelStep, next?: ModelStep): ApiAnswer[] =>
   step.type === "web-search"
     ? [
         { type: "tool_use", id: step.id, name: "WebSearch", input: { query: step.query } },
         // Claude Code sends a request of its own to search.
         { type: "text", text: "Results." },
       ]
-    : [toAnswer(step)];
+    : [{ ...toAnswer(step), ...(next?.type === "compaction" && { contextTokens: ALMOST_FULL }) }];
 
 const toAnswer = (step: Exclude<ModelStep, { type: "web-search" }>): ApiAnswer => {
+  if (step.type === "compaction") {
+    // Claude Code sends a request of its own for this as well.
+    return { type: "text", text: `<summary>${step.summary}</summary>` };
+  }
   if (step.type === "call") {
     return {
       type: "tool_use",
@@ -63,6 +70,12 @@ describe.skipIf(!claude)("Claude", () => {
     api = await startFakeApi();
     // The user's own configuration and sign-in stay out of reach.
     vi.stubEnv("CLAUDE_CONFIG_DIR", join(directory, "config"));
+    await mkdir(join(directory, "config"));
+    // They can turn this off for themselves, but a long chat of ours cannot do without.
+    await writeFile(
+      join(directory, "config", ".claude.json"),
+      JSON.stringify({ autoCompactEnabled: false }),
+    );
     program = join(directory, "noting-claude");
     await writeFile(
       program,
@@ -86,7 +99,8 @@ describe.skipIf(!claude)("Claude", () => {
 
   describeSessions({
     createProvider,
-    script: (...steps) => api.script(...steps.flatMap((step) => toAnswers(step))),
+    script: (...steps) =>
+      api.script(...steps.flatMap((step, index) => toAnswers(step, steps[index + 1]))),
     scriptAnswer: (input) =>
       api.script(
         { type: "tool_use", id: "answer", name: "StructuredOutput", input },
