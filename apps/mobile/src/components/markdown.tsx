@@ -2,7 +2,7 @@ import type { ListItem, Nodes, PhrasingContent, Table } from "mdast";
 import { createContext, type ReactNode, use } from "react";
 import { Alert, Linking, ScrollView, Text, type TextStyle, View } from "react-native";
 
-import { parseMarkdown, toPlainText, toSafeLink } from "#/lib/markdown.ts";
+import { findDefinitions, parseMarkdown, toPlainText, toSafeLink } from "#/lib/markdown.ts";
 import { useColors } from "#/lib/theme.ts";
 
 const CODE_FONT = "Menlo";
@@ -10,6 +10,8 @@ const HEADING_SIZES = [24, 22, 20, 18, 17, 17];
 
 /** The color of text, which differs on the background of a message of the user. */
 const TextColor = createContext<string | null>(null);
+
+const Definitions = createContext<ReadonlyMap<string, string>>(new Map());
 
 function useTextColor(): string {
   const colors = useColors();
@@ -57,7 +59,12 @@ function Inline({ nodes }: { nodes: PhrasingContent[] }) {
   return nodes.map((node, index) => <InlineNode key={index} node={node} />);
 }
 
+function ImageLink({ address, alt }: { address: string; alt: string | null | undefined }) {
+  return <LinkText address={address}>{alt ? `${alt} (${address})` : address}</LinkText>;
+}
+
 function InlineNode({ node }: { node: PhrasingContent }) {
+  const definitions = use(Definitions);
   switch (node.type) {
     case "text":
     case "html":
@@ -93,9 +100,17 @@ function InlineNode({ node }: { node: PhrasingContent }) {
     case "image":
       // Loading it would tell its server the address, and a mail that the assistant read could have
       // it write one with the user's data in it. So it is only a link.
+      return <ImageLink address={node.url} alt={node.alt} />;
+    case "linkReference":
       return (
-        <LinkText address={node.url}>{node.alt ? `${node.alt} (${node.url})` : node.url}</LinkText>
+        <LinkText address={definitions.get(node.identifier) ?? ""}>
+          <Inline nodes={node.children} />
+        </LinkText>
       );
+    case "imageReference":
+      return <ImageLink address={definitions.get(node.identifier) ?? ""} alt={node.alt} />;
+    case "footnoteReference":
+      return `[${node.identifier}]`;
     default:
       return toPlainText(node);
   }
@@ -165,6 +180,15 @@ function Block({ node }: { node: Nodes }) {
       );
     case "table":
       return <TableBlock table={node} />;
+    case "definition":
+      return null;
+    case "footnoteDefinition":
+      return (
+        <Item
+          item={{ type: "listItem", children: node.children }}
+          marker={`[${node.identifier}]`}
+        />
+      );
     case "thematicBreak":
       return <View style={{ height: 1, backgroundColor: colors.border }} />;
     default:
@@ -224,9 +248,12 @@ function TableBlock({ table }: { table: Table }) {
 }
 
 export function Markdown({ text, color }: { text: string; color?: string }) {
+  const root = parseMarkdown(text);
   return (
     <TextColor value={color ?? null}>
-      <Blocks nodes={parseMarkdown(text).children} />
+      <Definitions value={findDefinitions(root)}>
+        <Blocks nodes={root.children} />
+      </Definitions>
     </TextColor>
   );
 }
