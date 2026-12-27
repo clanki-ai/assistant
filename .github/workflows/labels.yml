@@ -1,0 +1,22 @@
+name: Labels
+
+# Unlike `pull_request`, this may also label the pull request of a fork. It runs the workflow and
+# reads the areas of `main`, so never check out or run the code of the pull request here.
+on: pull_request_target
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    steps:
+      - uses: actions/labeler@v7
+        with:
+          # Also take a label off when the pull request no longer touches its area.
+          sync-labels: true
