@@ -10,6 +10,13 @@ export const automationsQuery = defineQuery(() => ({
   load: request(automationsApi, "GET"),
 }));
 
+/** For what the AI wants to change, so it has to see what the AI changed just before. */
+export const automationsForApprovalQuery = defineQuery((_callId: string) => ({
+  load: request(automationsApi, "GET"),
+  staleAfter: 0,
+  refreshEvery: () => "3 seconds",
+}));
+
 export const automationRunsQuery = defineQuery((id: number) => ({
   load: request(automationRunsApi, "GET", { params: { id: String(id) } }),
   staleAfter: "15 seconds",

@@ -1,0 +1,106 @@
+import { useEffect, useState } from "react";
+
+import type { AutomationRecord } from "@clanki/contracts/automations/types";
+import { parseToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/parse";
+import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
+import {
+  type ApprovalView,
+  getApprovalView,
+  getDecision,
+  needsAutomation,
+} from "@clanki/contracts/chats/tool-approval/view";
+import type { Chat, ToolCallPart } from "@clanki/contracts/chats/types";
+
+import { automationsForApprovalQuery, automationsQuery } from "./data/automations.ts";
+import { decideToolCall } from "./data/chats.ts";
+import type { ClientError } from "./errors.ts";
+import { useMutation, useQuery } from "./react.ts";
+
+/** Longer than a double tap. */
+const SETTLE_MS = 1_000;
+
+function useIsSettled(value: string): boolean {
+  const [settled, setSettled] = useState<string | null>(null);
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- waits for the time to pass
+  useEffect(() => {
+    const timeout = setTimeout(() => setSettled(value), SETTLE_MS);
+    return () => clearTimeout(timeout);
+  }, [value]);
+  return settled === value;
+}
+
+export type Approvals = {
+  decide: (callId: string, approved: boolean) => void;
+  canDecide: boolean;
+  failure: { callId: string; error: ClientError } | null;
+};
+
+/** The next card moves to the place of one that goes away, so a second tap must not decide on it. */
+export function useApprovals(chat: Chat | undefined, reload: () => void): Approvals {
+  const waiting = (chat?.messages ?? [])
+    .flatMap(({ parts }) => parts)
+    .flatMap((part) => (part.type === "tool-call" && part.state === "waiting" ? part.id : []));
+  const isSettled = useIsSettled(waiting.join(","));
+  const decision = useMutation(decideToolCall);
+  const [decided, setDecided] = useState<string | null>(null);
+  const { error } = decision;
+  // Until the chat hears that the call moved on.
+  const isDeciding =
+    decision.isPending || (decision.isSuccess && decided !== null && waiting.includes(decided));
+
+  return {
+    decide: (callId, approved) => {
+      if (chat) {
+        setDecided(callId);
+        // The call can have moved on already.
+        decision.run({ chatId: chat.id, callId, approved }, { onError: reload });
+      }
+    },
+    canDecide: isSettled && !isDeciding,
+    failure: decided !== null && error ? { callId: decided, error } : null,
+  };
+}
+
+/** Whether the chat shows the call by itself, apart from the other things that the AI did. */
+export const isApprovalVisible = (call: ToolCallPart) =>
+  call.state === "waiting" ||
+  getDecision(call, parseToolApprovalDetails(call.name, call.input)) !== null;
+
+type ApprovalState = {
+  details: ToolApprovalDetails;
+  /** Null until it can say what the call changes. */
+  view: ApprovalView | null;
+  /** Null while the call waits. */
+  decision: string | null;
+  error: ClientError | null;
+};
+
+export function useApprovalView(
+  call: ToolCallPart,
+  { isPaused = false }: { isPaused?: boolean } = {},
+): ApprovalState {
+  const details = parseToolApprovalDetails(call.name, call.input);
+  const decision = getDecision(call, details);
+  const isWaiting = call.state === "waiting";
+  const query = isWaiting ? automationsForApprovalQuery(call.id) : automationsQuery();
+  const { data, error } = useQuery(needsAutomation(details) ? query : null, { isPaused });
+  const current = findAutomation(data, details);
+  const isKnown = !needsAutomation(details) || !isWaiting || data !== undefined;
+  return {
+    details,
+    view: isKnown ? getApprovalView(call, details, current) : null,
+    decision,
+    // The number of the automation is enough for a call that is over.
+    error: isWaiting ? error : null,
+  };
+}
+
+function findAutomation(
+  automations: readonly AutomationRecord[] | undefined,
+  details: ToolApprovalDetails,
+): AutomationRecord | null {
+  if (details.kind !== "update_automation" && details.kind !== "delete_automation") {
+    return null;
+  }
+  return automations?.find(({ id }) => id === details.input.id) ?? null;
+}

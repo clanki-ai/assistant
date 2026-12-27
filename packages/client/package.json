@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./approvals": "./src/approvals.ts",
     "./cache": "./src/cache.ts",
     "./client": "./src/client.ts",
     "./data/*": "./src/data/*.ts",

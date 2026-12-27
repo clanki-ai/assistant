@@ -10,6 +10,9 @@ const light = {
   primary: "#bb4d00",
   primaryText: "#fffbeb",
   error: "#e7000b",
+  link: "#bb4d00",
+  added: "#d9f4ea",
+  removed: "#fce4e5",
 };
 const dark: typeof light = {
   background: "#090b0c",
@@ -20,6 +23,9 @@ const dark: typeof light = {
   primary: "#973c00",
   primaryText: "#fffbeb",
   error: "#ff6467",
+  link: "#fe9a00",
+  added: "#0b2c22",
+  removed: "#3a191b",
 };
 
 export function useColors(): typeof light {
