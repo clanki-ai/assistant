@@ -39,8 +39,7 @@ This needs the desktop app and [Tailscale](https://tailscale.com/download), a pr
 your own devices, on both the computer and the phone.
 
 1. Sign in to Tailscale on both, with the same account.
-2. In the desktop app, open Settings and turn on "Reach Clanki from your phone over Tailscale". It
-   says what to do when Tailscale is not ready.
+2. In the desktop app, open Settings and turn on "Reach Clanki from your phone over Tailscale".
 3. Choose "Connect a phone" and scan the code with the camera of the phone. It works once, for 2
    minutes.
 
@@ -55,13 +54,12 @@ every device that has access, and removes them.
 
 ## Data
 
-Everything lives in `~/.clanki`, whichever checkout you start (set `CLANKI_HOME` to change that). The
-database and `local-secret` are in its `data` folder (or in `DATA_DIR`).
-Programs that can read `local-secret` can use Clanki, so only your own user may read the file.
-`credential-key` encrypts the keys of connected accounts in the database. Without it, you connect them
-again. Someone who has both files can read those keys, so keep backups private.
-Pending migrations are applied at startup. To back up, stop the server and copy the directory. To
-start over, stop the server and delete it.
+Everything lives in `~/.clanki`, whichever checkout you start (set `CLANKI_HOME` to change that).
+The database and `local-secret` are in its `data` folder (or in `DATA_DIR`). Programs that can read
+`local-secret` can use Clanki, so only your own user may read the file. `credential-key` encrypts
+the keys of connected accounts in the database. Without it, you connect them again. Someone who has
+both files can read those keys, so keep backups private. To back up, stop the server and copy the
+directory. To start over, stop the server and delete it.
 
 Only one server can use a data directory at a time, so quit the desktop app before `pnpm start`. Do
 not delete `server.lock` while it runs: a second server could then start on the same data.
@@ -74,8 +72,7 @@ Everything has a default. [`.env.example`](.env.example) lists the settings, inc
 
 Connect it in the app, under Settings > Integrations. You need an
 [app password](https://myaccount.google.com/apppasswords), for which 2-Step Verification must be on.
-The app explains each step. Clanki first imports your newest 50 messages, and then new mail within
-seconds.
+Clanki first imports your newest 50 messages, and then new mail within seconds.
 
 An app password can read, send and delete all your mail. Clanki only reads: it opens the mailbox
 read-only and downloads no attachments. Mail that you delete for good at Google is deleted here too.
@@ -86,8 +83,7 @@ everywhere, delete it at Google.
 
 Chat and `run_agent` automation steps need an AI provider. The rest of the app works without one.
 
-Choose one in the app, under Settings > Providers. It shows whether each provider works on the
-server, and signs you in from any browser:
+Choose one in the app, under Settings > Providers, and sign in there:
 
 - **Claude** runs through [Claude Code](https://claude.com/claude-code), which must be installed on
   the server and signed in. Clanki uses whatever account Claude Code is signed in to. Signing out in
@@ -124,5 +120,4 @@ cookies of that address to every port, so another web server that you open on th
 the one that opens Clanki. Do not open servers there that you do not trust. The name
 `localhost` only leads to that address: it can also reach another program.
 
-See [AGENTS.md](AGENTS.md) for the checks and rules, and the
-[monorepo plan](docs/architecture/monorepo.md) for the architecture.
+See [AGENTS.md](AGENTS.md) for the checks and rules.
