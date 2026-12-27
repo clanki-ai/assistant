@@ -9,7 +9,7 @@ import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { saveServerAddress } from "#/lib/auth/address.ts";
 import { loadPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
-import { runTailscale, stopTailscaleRetries } from "#/lib/auth/tailscale.ts";
+import { runTailscale } from "#/lib/auth/tailscale.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
@@ -72,7 +72,6 @@ export function startRuntime(): Promise<void> {
 
 /** Lets running jobs finish or hands them back for the next start, and stops the assistant. */
 export async function stopRuntime(): Promise<void> {
-  await runEffect(stopTailscaleRetries);
   // First, because its jobs would otherwise wait for mail until they are interrupted.
   await runEffect(stopMailboxes);
   await Promise.all([
