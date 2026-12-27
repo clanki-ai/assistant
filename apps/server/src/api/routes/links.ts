@@ -9,5 +9,5 @@ import { listLinks } from "@clanki/ontology/links";
 
 export const linksRoute = defineRoute(linksApi, {
   GET: async ({ request }) =>
-    runAuthenticatedApiEffect(request, () => Effect.map(listLinks(), (links) => apiSuccess(links))),
+    runAuthenticatedApiEffect(request, () => Effect.map(listLinks, (links) => apiSuccess(links))),
 });

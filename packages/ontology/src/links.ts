@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
@@ -31,37 +32,24 @@ class LinkExists extends AppError {
   }
 }
 
-export type OutboundForeignKey = {
-  columnName: string;
-  targetEntity: string;
-};
+const sources = alias(ontologyEntities, "sources");
+const targets = alias(ontologyEntities, "targets");
 
-export function outboundForeignKeys(
-  entityName: string,
-  links: Effect.Success<ReturnType<typeof listLinks>>,
-): OutboundForeignKey[] {
-  return links.flatMap((link) =>
-    link.source === entityName && link.target
-      ? [{ columnName: link.columnName, targetEntity: link.target }]
-      : [],
-  );
-}
-
-export const listLinks = Effect.fnUntraced(function* () {
-  const [links, entities] = yield* query((db) =>
-    db.batch([db.select().from(ontologyLinks), db.select().from(ontologyEntities)]),
-  );
-  const entityById = new Map(entities.map((entity) => [entity.id, entity.name]));
-
-  return links.map((link) => ({
-    id: link.id,
-    source: entityById.get(link.sourceEntityId) ?? null,
-    target: entityById.get(link.targetEntityId) ?? null,
-    linkName: link.linkName,
-    columnName: link.columnName,
-    createdAt: link.createdAt,
-  }));
-});
+export const listLinks = query((db) =>
+  db
+    .select({
+      id: ontologyLinks.id,
+      source: sources.name,
+      target: targets.name,
+      linkName: ontologyLinks.linkName,
+      columnName: ontologyLinks.columnName,
+      createdAt: ontologyLinks.createdAt,
+    })
+    .from(ontologyLinks)
+    .innerJoin(sources, eq(sources.id, ontologyLinks.sourceEntityId))
+    .innerJoin(targets, eq(targets.id, ontologyLinks.targetEntityId))
+    .orderBy(ontologyLinks.id),
+);
 
 export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
   if (input.source === input.target) {

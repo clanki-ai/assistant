@@ -43,8 +43,8 @@ export const entityRecordSchema = Schema.Struct({
 
 export const linkRecordSchema = Schema.Struct({
   id: Schema.Finite,
-  source: Schema.NullOr(Schema.String),
-  target: Schema.NullOr(Schema.String),
+  source: Schema.String,
+  target: Schema.String,
   linkName: Schema.String,
   columnName: Schema.String,
   createdAt: Schema.DateFromString,

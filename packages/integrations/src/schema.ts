@@ -28,7 +28,7 @@ const ensureContractEntity = Effect.fnUntraced(function* (
 const ensureContractLink = Effect.fnUntraced(function* (
   link: IntegrationContract["links"][number],
 ) {
-  const links = yield* listLinks();
+  const links = yield* listLinks;
   const exists = links.some(
     (entry) =>
       entry.source === link.source &&
