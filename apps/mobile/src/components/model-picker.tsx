@@ -1,10 +1,11 @@
 import { type MenuAction, MenuView } from "@expo/ui/community/menu";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
 import { getChosenModel, modelsQuery, reloadModels } from "@clanki/client/data/ai-provider";
 import { useMutation } from "@clanki/client/react";
+import { PROVIDER_ICONS } from "#/lib/provider-icons.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
@@ -15,14 +16,21 @@ const RETRY = ":retry";
 
 type ModelPickerProps = {
   provider: ProviderInfo | undefined;
+  /** Shows the logo of the provider in place of the model. */
+  isCompact: boolean;
   onChoose: (choice: { provider: string; model: string }) => void;
 };
 
-export function ModelPicker({ provider, onChoose }: ModelPickerProps) {
+export function ModelPicker({ provider, isCompact, onChoose }: ModelPickerProps) {
   const router = useRouter();
   const openSettings = () => router.push("/settings");
   return provider ? (
-    <ModelMenu provider={provider} onChoose={onChoose} onOpenSettings={openSettings} />
+    <ModelMenu
+      provider={provider}
+      isCompact={isCompact}
+      onChoose={onChoose}
+      onOpenSettings={openSettings}
+    />
   ) : (
     <Pressable
       accessibilityRole="button"
@@ -36,11 +44,12 @@ export function ModelPicker({ provider, onChoose }: ModelPickerProps) {
 
 type ModelMenuProps = {
   provider: ProviderInfo;
+  isCompact: boolean;
   onChoose: ModelPickerProps["onChoose"];
   onOpenSettings: () => void;
 };
 
-function ModelMenu({ provider, onChoose, onOpenSettings }: ModelMenuProps) {
+function ModelMenu({ provider, isCompact, onChoose, onOpenSettings }: ModelMenuProps) {
   const { name, displayName, status } = provider;
   const isReady = status.state === "ready";
   const { data: available, error } = useScreenQuery(isReady ? modelsQuery(name) : null);
@@ -84,13 +93,26 @@ function ModelMenu({ provider, onChoose, onOpenSettings }: ModelMenuProps) {
         }
       }}
     >
-      <Chip label={label} accessibilityLabel={`Model: ${label}`} />
+      <Chip
+        label={label}
+        accessibilityLabel={`Model: ${label}`}
+        provider={name}
+        isCompact={isCompact}
+      />
     </MenuView>
   );
 }
 
-function Chip({ label, accessibilityLabel }: { label: string; accessibilityLabel?: string }) {
+type ChipProps = {
+  label: string;
+  accessibilityLabel?: string;
+  provider?: string;
+  isCompact?: boolean;
+};
+
+function Chip({ label, accessibilityLabel, provider, isCompact = false }: ChipProps) {
   const colors = useColors();
+  const icon = provider === undefined ? undefined : PROVIDER_ICONS[provider];
   return (
     <View
       accessible
@@ -103,9 +125,17 @@ function Chip({ label, accessibilityLabel }: { label: string; accessibilityLabel
         paddingHorizontal: 6,
       }}
     >
-      <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.text, fontSize: 15 }}>
-        {label}
-      </Text>
+      {icon ? (
+        <Image
+          source={icon.source}
+          style={{ width: 18, height: 18, tintColor: icon.hasOwnColor ? undefined : colors.text }}
+        />
+      ) : null}
+      {isCompact && icon ? null : (
+        <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.text, fontSize: 15 }}>
+          {label}
+        </Text>
+      )}
       <SymbolView name="chevron.down" size={10} weight="semibold" tintColor={colors.mutedText} />
     </View>
   );

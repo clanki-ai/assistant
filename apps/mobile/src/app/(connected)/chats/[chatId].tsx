@@ -165,11 +165,12 @@ export default function ChatScreen() {
             isAttaching={isAttaching}
             text={draft}
             images={images}
-            modelPicker={
+            renderModelPicker={(isCompact) =>
               // Until it is known which provider answers in this chat.
               providers.data && (chat || chatId === null) ? (
                 <ModelPicker
                   provider={provider}
+                  isCompact={isCompact}
                   onChoose={(choice) => changeModel.run({ ...choice, purpose: "chat" })}
                 />
               ) : null
