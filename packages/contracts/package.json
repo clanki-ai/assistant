@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./api/connect": "./src/api/connect.ts",
     "./api/contract": "./src/api/contract.ts",
     "./api/devices": "./src/api/devices.ts",
     "./api/endpoints": "./src/api/endpoints.ts",

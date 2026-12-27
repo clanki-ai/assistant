@@ -1,14 +1,17 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import { data, fakeServer, open, refusal, services, settle } from "../testing/server.ts";
 import {
+  connectQuery,
   devicesQuery,
   newDevicesQuery,
   phoneAccessQuery,
   removeDevice,
   savePhoneAddress,
+  switchConnect,
   switchTailscale,
   tailscaleQuery,
 } from "./account.ts";
@@ -92,5 +95,20 @@ it.effect("shows what turning the Tailscale switch did, also to the address for 
     yield* settle;
     expect(tailscale.read().data).toMatchObject({ isOn: true, address });
     expect(access.read().data).toMatchObject({ address });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("follows whether the server reaches the relay once Connect is on", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer("GET /api/connect", data({ isOn: false, isConnected: false }));
+    server.answer("PUT /api/connect", data({ isOn: true, isConnected: false }));
+    const connect = yield* open(connectQuery());
+    server.answer("GET /api/connect", data({ isOn: true, isConnected: true }));
+    yield* switchConnect(true);
+    expect(connect.read().data).toStrictEqual({ isOn: true, isConnected: false });
+    yield* TestClock.adjust("2 seconds");
+    yield* settle;
+    expect(connect.read().data).toStrictEqual({ isOn: true, isConnected: true });
   }).pipe(Effect.provide(services)),
 );

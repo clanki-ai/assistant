@@ -28,7 +28,8 @@ export function serveTunnel({ keys, origin, handle, onError, ...transport }: Ser
 
   const toRequest = (exchange: Exchange, payload: Uint8Array): Request => {
     const { method, path, headers, hasBody } = decodeHead(requestHeadSchema, payload);
-    const init: RequestInit = {
+    // The types of the DOM leave out `duplex`.
+    const init: RequestInit & { duplex?: "half" } = {
       method,
       headers: headers.map(([name, value]): [string, string] => [name, value]),
       signal: exchange.gone.signal,

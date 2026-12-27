@@ -141,6 +141,13 @@
       "when": 1798361645074,
       "tag": "0019_drop_unread_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798362745564,
+      "tag": "0020_relay_device",
+      "breakpoints": true
     }
   ]
 }

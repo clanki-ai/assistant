@@ -3,7 +3,10 @@ import { isApiPath } from "#/lib/auth-policy.ts";
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Always set or removed by the server, because the rate limiter of `/api/session` trusts it. */
+/**
+ * Always set or removed by the server, because the rate limiter of `/api/session` trusts it. For a
+ * request through Connect, it has the device that the relay let through.
+ */
 export const CLIENT_IP_HEADER = "x-clanki-client-ip";
 
 /** On `localhost`, a browser could later send the cookie to another program on `[::1]`. */
@@ -62,9 +65,9 @@ function isFromTrustedSource(headers: Headers, trustedOrigins: string[]): boolea
   return site === null || site === "same-origin" || site === "none";
 }
 
-export function setClientIp(request: Request & { ip?: string }): void {
-  request.headers.delete(CLIENT_IP_HEADER);
-  if (request.ip) {
-    request.headers.set(CLIENT_IP_HEADER, request.ip);
+export function setClientIp({ headers }: Request, ip: string | undefined): void {
+  headers.delete(CLIENT_IP_HEADER);
+  if (ip) {
+    headers.set(CLIENT_IP_HEADER, ip);
   }
 }

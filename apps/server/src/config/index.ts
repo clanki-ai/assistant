@@ -81,6 +81,18 @@ const proxies = Schema.String.pipe(
   ),
 );
 
+/** Without encryption only on this computer, where a relay can run for a test. */
+const relayUrl = Schema.String.check(
+  Schema.makeFilter((text) => {
+    const url = URL.parse(text);
+    return (
+      ((url?.protocol === "wss:" || (url?.protocol === "ws:" && url.hostname === "127.0.0.1")) &&
+        url.href === `${url.origin}/`) ||
+      "Enter an address such as wss://connect.clanki.ai"
+    );
+  }),
+);
+
 const optionalText = Schema.optionalKey(Schema.String);
 const envSchema = Schema.Struct({
   HOST: withDefault(listenHost, "127.0.0.1"),
@@ -97,6 +109,7 @@ const envSchema = Schema.Struct({
   TRUST_PROXY: withDefault(proxies, ""),
   PUBLIC_URL: Schema.optionalKey(httpUrl),
   PORTLESS_URL: Schema.optionalKey(httpUrl),
+  CONNECT_RELAY: withDefault(relayUrl, "wss://connect.clanki.ai"),
   DESKTOP_APP: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
@@ -114,6 +127,8 @@ export type AppConfig = {
     baseUrl: string;
     trustedOrigins: string[];
   };
+  /** The origin of the relay of Connect, such as `wss://connect.clanki.ai`. */
+  connectRelay: string;
   clankiHome: string;
   sentry: {
     dsn: string | undefined;
@@ -166,6 +181,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
         ]),
       ],
     },
+    connectRelay: new URL(values.CONNECT_RELAY).origin,
     clankiHome,
     sentry: {
       dsn: values.SENTRY_DSN,
@@ -190,6 +206,16 @@ export function getLocalSecret(config: AppConfig = getConfig()): string {
 
 export function replaceLocalSecret(config: AppConfig = getConfig()): void {
   replaceSecret(resolve(config.dataDir, LOCAL_SECRET_FILE));
+}
+
+const CONNECT_KEY_ADVICE = "Delete it and restart Clanki. Then connect your devices again.";
+
+/** Two secret keys of 32 bytes in base64url: for the encrypted channels, and for the relay. */
+export function getConnectSecrets({ dataDir }: AppConfig = getConfig()) {
+  return {
+    channel: loadOrCreateSecret(resolve(dataDir, "connect-channel-key"), CONNECT_KEY_ADVICE),
+    relay: loadOrCreateSecret(resolve(dataDir, "connect-relay-key"), CONNECT_KEY_ADVICE),
+  };
 }
 
 const CREDENTIAL_KEY_FILE = "credential-key";

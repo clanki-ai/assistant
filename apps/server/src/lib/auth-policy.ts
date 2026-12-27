@@ -3,6 +3,17 @@ import { posix } from "node:path";
 /** Opens, shows and ends sessions, so it checks them itself. */
 const SESSION_API_PATH = "/api/session";
 
+/**
+ * Where requests through Connect go to. The server gives it to them itself, so a device cannot claim
+ * another host, and no name leads to it, so a request over the network cannot claim this one.
+ */
+export const TUNNEL_ORIGIN = "https://connect.invalid";
+
+/** Only after the check of the host, which refuses this one to requests over the network. */
+export function isTunnelled(request: Request): boolean {
+  return new URL(request.url).origin === TUNNEL_ORIGIN;
+}
+
 /** Only ASCII, which is all that the paths of the API have. */
 function decodeFully(path: string): string {
   let current = path;

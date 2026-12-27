@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import {
+  connectApi,
   deviceApi,
   devicesApi,
   pairingLinkApi,
@@ -63,6 +64,17 @@ export const switchTailscale = Effect.fnUntraced(function* (isOn: boolean) {
   yield* show(tailscaleQuery(), state);
   yield* invalidate(phoneAccessQuery());
 });
+
+/** The server connects to the relay after its answer, and again after a break. */
+export const connectQuery = defineQuery(() => ({
+  load: request(connectApi, "GET"),
+  refreshEvery: ({ isOn }) => (isOn ? "2 seconds" : null),
+}));
+
+export const switchConnect = (isOn: boolean) =>
+  request(connectApi, "PUT", { body: { isOn } }).pipe(
+    Effect.tap((state) => show(connectQuery(), state)),
+  );
 
 export const createPairingLink = request(pairingLinksApi, "POST");
 

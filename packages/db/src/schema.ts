@@ -33,12 +33,16 @@ export const sessions = sqliteTable("sessions", {
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
   /** Where Expo sends the notifications of a phone. Null when they are off. */
   pushToken: text("push_token").unique(),
+  /** The hash of the token with which the relay of Connect lets this device through. */
+  relayDevice: text("relay_device"),
 });
 
 export const oneTimeLinks = sqliteTable("one_time_links", {
   id: text().primaryKey(),
   secretHash: text("secret_hash").notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  /** Goes to the session that the link opens. */
+  relayDevice: text("relay_device"),
 });
 
 export const jobs = sqliteTable(

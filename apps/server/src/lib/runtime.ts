@@ -10,6 +10,8 @@ import { saveServerAddress } from "#/lib/auth/address.ts";
 import { loadPhoneAddress } from "#/lib/auth/phone-address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { runTailscale } from "#/lib/auth/tailscale.ts";
+import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
+import { startConnect, stopConnect } from "#/lib/connect/service.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
@@ -28,7 +30,7 @@ const holder = globalThis as typeof globalThis & {
 };
 let started: Promise<void> | undefined;
 
-async function start(): Promise<void> {
+async function start(answerDevice: AnswerDevice): Promise<void> {
   const config = getConfig();
   initServerSentry(config.sentry);
 
@@ -56,13 +58,15 @@ async function start(): Promise<void> {
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
   runEffect(runTailscale("check")).catch(captureUnexpectedError);
 
+  await runEffect(startConnect(answerDevice));
+
   // Last, because the cleanup above would mark the work of a job as interrupted.
   await runEffect(JobRunner.use((runner) => runner.start));
   holder.clankiHasStarted = true;
 }
 
-export function startRuntime(): Promise<void> {
-  started ??= start().catch((error: unknown) => {
+export function startRuntime(answerDevice: AnswerDevice): Promise<void> {
+  started ??= start(answerDevice).catch((error: unknown) => {
     started = undefined;
     throw error;
   });
@@ -70,7 +74,9 @@ export function startRuntime(): Promise<void> {
 }
 
 export async function stopRuntime(): Promise<void> {
-  // First, because its jobs would otherwise wait for mail until they are interrupted.
+  // The port already refuses requests by now, and the devices could otherwise begin new work.
+  await runEffect(stopConnect);
+  // Before the jobs, which would otherwise wait for mail until they are interrupted.
   await runEffect(stopMailboxes);
   await Promise.all([
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),

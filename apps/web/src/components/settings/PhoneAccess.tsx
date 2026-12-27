@@ -2,6 +2,7 @@ import { Copy, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
+  connectQuery,
   createPairingLink,
   deletePairingLink,
   devicesQuery,
@@ -12,6 +13,7 @@ import {
 } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { ConnectSwitch } from "#/components/settings/ConnectSwitch.tsx";
 import { QrCode } from "#/components/settings/QrCode.tsx";
 import { TailscaleSwitch } from "#/components/settings/TailscaleSwitch.tsx";
 import { client } from "#/lib/client.ts";
@@ -35,6 +37,7 @@ export function PhoneAccess({
 }) {
   const { data: access, error } = useQuery(phoneAccessQuery());
   const { data: tailscale, error: tailscaleError } = useQuery(isDesktop ? tailscaleQuery() : null);
+  const { data: connect } = useQuery(isDesktop ? connectQuery() : null);
   const address = tailscale?.address ?? access?.address ?? null;
   const [known, setKnown] = useState<Set<string> | null>(null);
   const setIsConnecting = (isOpen: boolean) =>
@@ -65,16 +68,17 @@ export function PhoneAccess({
           ) : (
             <AddressForm key={access.address} address={access.address} />
           )}
+          <ConnectSwitch />
           <Button size="sm" onClick={() => setIsConnecting(true)}>
             <Smartphone aria-hidden />
             Connect a phone
           </Button>
           <Dialog open={known !== null} onOpenChange={setIsConnecting}>
             <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-              {address === null ? (
+              {address === null && !connect?.isOn ? (
                 <Preparation port={access.port} hasSwitch={Boolean(tailscale)} />
               ) : (
-                <Pairing address={address} known={known} />
+                <Pairing address={connect?.isOn ? null : address} known={known} />
               )}
             </DialogContent>
           </Dialog>
@@ -172,7 +176,8 @@ function ManualSteps({ port }: { port: number }) {
   );
 }
 
-function Pairing({ address, known }: { address: string; known: Set<string> | null }) {
+/** Without an address, the code is for Connect. */
+function Pairing({ address, known }: { address: string | null; known: Set<string> | null }) {
   const [attempt, setAttempt] = useState(1);
   // Keeps the shared list up to date. Its own data can be from when this was open before.
   const { error } = useQuery(newDevicesQuery());
@@ -194,8 +199,9 @@ function Pairing({ address, known }: { address: string; known: Set<string> | nul
       <DialogHeader>
         <DialogTitle>Connect a phone</DialogTitle>
         <DialogDescription>
-          Scan this code with the Clanki app or the camera of your phone, with Tailscale connected.
-          It opens {address}, works once, and gives access to all your data.
+          {address === null
+            ? "Scan this code with the Clanki app or the camera of your phone. It opens the app, works once, and gives access to all your data."
+            : `Scan this code with the Clanki app or the camera of your phone, with Tailscale connected. It opens ${address}, works once, and gives access to all your data.`}
         </DialogDescription>
       </DialogHeader>
       <ErrorAlert title="Could not check whether the phone is connected" error={error} />

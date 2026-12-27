@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as contracts from "@clanki/contracts/api/endpoints";
 import { AppError } from "@clanki/contracts/errors";
-import { isProtectedApiPath } from "#/lib/auth-policy.ts";
+import { isProtectedApiPath, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { answer } from "#/server.ts";
 import { testSession } from "#/test/session.ts";
@@ -109,6 +109,11 @@ it.each([
   }
 });
 
+it("lets nobody on the network claim the host of requests through Connect", async () => {
+  const { host } = new URL(TUNNEL_ORIGIN);
+  expect((await send("GET", "/api/session", {}, host)).status).toBe(421);
+});
+
 it("refuses other hosts before it sends the page or a file", async () => {
   expect(await (await send("GET", "/connect")).text()).toBe(PAGE);
   expect((await send("GET", "/connect", {}, "192.0.2.1:3000")).status).toBe(421);
@@ -198,8 +203,10 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
   const refused = answers.filter(({ status }) => status !== WORK_BEGINS);
   expect(refused.toSorted((a, b) => a.name.localeCompare(b.name))).toStrictEqual([
     { name: "DELETE /api/pairing-links/$id", status: 403 },
+    { name: "GET /api/connect", status: 403 },
     { name: "GET /api/tailscale", status: 403 },
     { name: "POST /api/pairing-links", status: 403 },
+    { name: "PUT /api/connect", status: 403 },
     { name: "PUT /api/phone-address", status: 403 },
     { name: "PUT /api/tailscale", status: 403 },
   ]);
