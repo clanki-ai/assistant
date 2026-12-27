@@ -6,6 +6,32 @@ everything in one SQLite file.
 
 ## Run it
 
+You need [Node](https://nodejs.org) 24 or newer.
+
+```bash
+npx clanki
+```
+
+It starts the server and opens Clanki in your browser. There is no account and no password: a link
+that works once, for a few minutes, connects the browser, which stays connected until you do not use
+it for 30 days. The terminal shows a link too, for when no browser opens, as over SSH. With
+`npx clanki --no-open`, none does.
+
+For another browser, or when the server runs in the background, make a new link while it runs:
+
+```bash
+npx clanki link
+```
+
+Keep the link to yourself: whoever opens it first sees all your data.
+
+Clanki runs until you press Ctrl+C. Your data is in `~/.clanki`, not in the package. Settings are
+variables, such as `PORT=3001 npx clanki` when another program uses port 3000, or lines in
+`~/.clanki/.env`. To update, stop it and run `npx clanki@latest`: without `@latest`, npm can start
+the version that it downloaded before.
+
+### From source
+
 You need [pnpm](https://pnpm.io/installation) 11 or newer. It downloads the right Node version itself.
 
 ```bash
@@ -14,15 +40,7 @@ pnpm build
 pnpm start
 ```
 
-It prints a link that opens Clanki in your browser. There is no account and no password: the link
-works once, for a few minutes, and the browser stays connected until you do not use it for 30 days.
-For another browser, or when the server runs in the background, make a new link:
-
-```bash
-pnpm clanki link
-```
-
-Keep the link to yourself: whoever opens it first sees all your data.
+It prints a link too. `pnpm clanki link` makes a new one.
 
 ### As a desktop app
 
@@ -31,7 +49,7 @@ pnpm desktop
 ```
 
 This opens Clanki in its own window, without a link, and runs the server for as long as the app is open. It uses the
-same data as `pnpm start`, and reads settings from `~/.clanki/.env`. There is no installer yet.
+same data as `npx clanki` and `pnpm start`, and reads settings from `~/.clanki/.env`. There is no installer yet.
 
 ### On your phone
 
@@ -48,20 +66,20 @@ Only devices in your Tailscale network can open the address: Clanki never uses T
 changes no other address that you serve with Tailscale, and removes its own while the app is closed.
 
 To use another route, turn the switch off and enter an `https://` address that leads to the port of
-Clanki. With `pnpm start`, set up the address yourself (`tailscale serve --bg <port>`), set
-`PUBLIC_URL` to it and use `pnpm clanki link`, which then prints a code too. Settings also shows
+Clanki. Without the desktop app, set up the address yourself (`tailscale serve --bg <port>`), set
+`PUBLIC_URL` to it and make a new link, which then prints a code too. Settings also shows
 every device that has access, and removes them.
 
 ## Data
 
-Everything lives in `~/.clanki`, whichever checkout you start (set `CLANKI_HOME` to change that).
+Everything lives in `~/.clanki`, however you start Clanki (set `CLANKI_HOME` to change that).
 The database and `local-secret` are in its `data` folder (or in `DATA_DIR`). Programs that can read
 `local-secret` can use Clanki, so only your own user may read the file. `credential-key` encrypts
 the keys of connected accounts in the database. Without it, you connect them again. Someone who has
 both files can read those keys, so keep backups private. To back up, stop the server and copy the
 directory. To start over, stop the server and delete it.
 
-Only one server can use a data directory at a time, so quit the desktop app before `pnpm start`. Do
+Only one server can use a data directory at a time, so quit the desktop app before you start another. Do
 not delete `server.lock` while it runs: a second server could then start on the same data.
 
 ## Settings

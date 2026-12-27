@@ -26,10 +26,10 @@ export function readServerAddress(dataDir: string): string | null {
 }
 
 /** Not with `console`, of which Sentry keeps the last messages. No link when it goes to a file. */
-export const showWayIn = Effect.gen(function* () {
+export const showWayIn = Effect.fnUntraced(function* (linkCommand: string) {
   const text = process.stdout.isTTY
     ? describeLink((yield* createOneTimeLink(getConfig().auth.baseUrl)).href)
-    : "To open it in a browser, get a link with `pnpm clanki link`.\n";
+    : `To open it in a browser, get a link with \`${linkCommand}\`.\n`;
   process.stdout.write(text);
 });
 

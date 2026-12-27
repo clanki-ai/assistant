@@ -468,7 +468,7 @@ export default defineConfig({
         // The edges themselves. Scripts are processes of their own.
         files: [
           "apps/server/src/lib/services.ts",
-          "apps/server/scripts/clanki.ts",
+          "apps/server/bin/print-link.ts",
           "packages/client/src/client.ts",
           "{apps/server,packages}/**/*.test.ts",
           "packages/**/testing/**",

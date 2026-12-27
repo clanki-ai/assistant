@@ -52,6 +52,8 @@ export const Route = createFileRoute("/connect")({
   errorComponent: ErrorScreen,
 });
 
+const packageLinkCommand = import.meta.env.VITE_LINK_COMMAND;
+
 function ConnectPage() {
   const { problem, hasAccess } = Route.useRouteContext();
   useThemeMode();
@@ -87,9 +89,13 @@ function ConnectPage() {
                 In the Clanki app on your computer, open Settings and choose “Connect a phone”. Scan
                 the code with the camera of this device.
               </p>
-              <p>Without the app, run this in the folder of Clanki:</p>
+              <p>
+                {packageLinkCommand
+                  ? "Without the app, run this on the computer that runs Clanki:"
+                  : "Without the app, run this in the folder of Clanki:"}
+              </p>
               <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
-                pnpm clanki link
+                {packageLinkCommand ?? "pnpm clanki link"}
               </pre>
               <p>Then open the link it prints in this browser. It works once, for 10 minutes.</p>
             </>

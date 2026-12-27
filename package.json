@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "portless run node apps/server/bin/dev.ts",
     "build": "pnpm -r build",
+    "build:package": "node scripts/build-package.ts",
     "start": "node apps/server/bin/start.ts",
     "desktop": "pnpm --filter @clanki/desktop start",
     "desktop:dev": "pnpm --filter @clanki/desktop dev",

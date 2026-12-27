@@ -16,7 +16,7 @@
       "ignoreDependencies": ["cloudflare"]
     },
     "apps/server": {
-      "entry": ["bin/{start,dev}.ts!", "scripts/clanki.ts!"],
+      "entry": ["bin/{start,dev,clanki}.ts!", "scripts/clanki.ts!"],
       "project": ["**/*.ts!", "!src/test/**!"]
     },
     "apps/web": {

@@ -12,6 +12,8 @@ type Options = {
   /** Called for every request, so that development can answer with the newest code. */
   loadApp: () => Promise<typeof AppModule>;
   createSite: (server: Server) => Site | Promise<Site>;
+  /** What makes a new link, for whoever cannot see the first one. */
+  linkCommand?: string;
 };
 
 function exitWithError(error: unknown): never {
@@ -19,7 +21,11 @@ function exitWithError(error: unknown): never {
   process.exit(1);
 }
 
-export async function listen({ loadApp, createSite }: Options): Promise<void> {
+export async function listen({
+  loadApp,
+  createSite,
+  linkCommand = "pnpm clanki link",
+}: Options): Promise<void> {
   const { host, port, trustProxy, auth, dataDir } = getConfig();
   const server = serve({
     // oxlint-disable-next-line eslint/no-use-before-define -- both need the server, which gets requests later
@@ -49,7 +55,7 @@ export async function listen({ loadApp, createSite }: Options): Promise<void> {
     exitWithError(error);
   }
   console.info(`Clanki is running at ${auth.baseUrl} (data in ${dataDir})`);
-  await app.printWayIn();
+  await app.printWayIn(linkCommand);
 
   let stopping = false;
   async function shutdown() {

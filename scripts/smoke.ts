@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseEnv } from "node:util";
 
 import { chromium, type Page, type Request, type Response } from "playwright-core";
 
-const MODES = ["dev", "start"] as const;
-type Mode = (typeof MODES)[number];
+import { OLDEST_NODE } from "../apps/server/bin/oldest-node.ts";
+
+const PARTS = ["dev", "start", "package"] as const;
+type Mode = Exclude<(typeof PARTS)[number], "package">;
 
 const STARTUP_TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 20_000;
@@ -60,12 +62,16 @@ function signal(child: ChildProcess, name: NodeJS.Signals) {
   }
 }
 
-function run(args: string[], env: Record<string, string>) {
+function run(
+  args: string[],
+  env: Record<string, string>,
+  { command = "pnpm", cwd = repository } = {},
+) {
   // Blank settings win over the ones in `.env`.
   const example = parseEnv(readFileSync(join(repository, ".env.example"), "utf8"));
   const blank = Object.fromEntries(Object.keys(example).map((name) => [name, ""]));
-  const child = spawn("pnpm", args, {
-    cwd: repository,
+  const child = spawn(command, args, {
+    cwd,
     // Out of reach of Ctrl+C, which would end only a part of the tree that `signal` needs.
     detached: true,
     env: {
@@ -97,6 +103,11 @@ function run(args: string[], env: Record<string, string>) {
     running.delete(child);
   });
   return result;
+}
+
+async function finish(command: ReturnType<typeof run>) {
+  await once(command.child, "close");
+  assert.equal(command.child.exitCode, 0, command.output);
 }
 
 async function stop(child: ChildProcess) {
@@ -173,13 +184,29 @@ async function step(name: string, action: () => Promise<unknown>) {
   }
 }
 
-async function createLink(mode: Mode): Promise<string> {
-  const command = run(["clanki", "link"], { DATA_DIR: join(home, mode) });
+async function waitUntilItAnswers(child: ChildProcess, origin: string) {
+  const deadline = Date.now() + STARTUP_TIMEOUT_MS;
+  while (
+    !(await fetch(`${origin}/connect`).then(
+      (r) => r.ok,
+      () => false,
+    ))
+  ) {
+    assert.ok(running.has(child), "the server stopped");
+    assert.ok(Date.now() < deadline, "the server does not answer");
+    await sleep(100);
+  }
+}
+
+async function readLink(command: ReturnType<typeof run>): Promise<string> {
   await once(command.child, "close");
   const link = /http\S+\/connect#\S+/.exec(command.output)?.[0];
   assert.ok(link, command.output);
   return link;
 }
+
+const createLink = (mode: Mode) =>
+  readLink(run(["clanki", "link"], { DATA_DIR: join(home, mode) }));
 
 async function tryApp(
   page: Page,
@@ -448,11 +475,7 @@ async function checkReports(page: Page, reports: string[]) {
 async function smoke(mode: Mode) {
   console.info(mode === "dev" ? "pnpm dev" : "pnpm build && pnpm start");
   if (mode === "start") {
-    await step("the app builds", async () => {
-      const build = run(["build"], {});
-      await once(build.child, "close");
-      assert.equal(build.child.exitCode, 0, build.output);
-    });
+    await step("the app builds", () => finish(run(["build"], {})));
   }
 
   const listener = await startReportListener();
@@ -471,19 +494,9 @@ async function smoke(mode: Mode) {
   page.setDefaultTimeout(STEP_TIMEOUT_MS);
   const listUnfinished = watchRequests(page);
   try {
-    await step("the server starts with an empty data folder", async () => {
-      const deadline = Date.now() + STARTUP_TIMEOUT_MS;
-      while (
-        !(await fetch(`${origin}/connect`).then(
-          (r) => r.ok,
-          () => false,
-        ))
-      ) {
-        assert.ok(running.has(server.child), "the server stopped");
-        assert.ok(Date.now() < deadline, "the server does not answer");
-        await sleep(100);
-      }
-    });
+    await step("the server starts with an empty data folder", () =>
+      waitUntilItAnswers(server.child, origin),
+    );
     // Later the last one can be a program that the server started, such as `claude`.
     const serverPid = getProcessTree(server.child).at(-1);
     assert.ok(serverPid !== undefined);
@@ -509,15 +522,83 @@ async function smoke(mode: Mode) {
   }
 }
 
+/** In folders outside of the repository, where the package cannot find anything of it. */
+async function smokePackage() {
+  console.info("npx clanki");
+  const app = join(home, "app");
+  // Apart, so that the package does not get what pnpm installs.
+  const runtime = join(home, "runtime");
+  mkdirSync(app);
+  mkdirSync(runtime);
+
+  await step("the package builds", () => finish(run(["build:package"], {})));
+  await step("the packed file installs in an empty folder", async () => {
+    const npm = (...args: string[]) => finish(run(args, {}, { command: "npm", cwd: app }));
+    await Promise.all([
+      npm("pack", join(repository, "dist/npm")).then(() => {
+        const file = readdirSync(app).find((name) => name.endsWith(".tgz"));
+        assert.ok(file, "npm made no file");
+        return npm("install", "--no-audit", "--no-fund", "--prefix", app, join(app, file));
+      }),
+      finish(run(["add", `node@runtime:${OLDEST_NODE}.0.0`], {}, { cwd: runtime })),
+    ]);
+  });
+
+  const port = await findFreePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const clanki = (...args: string[]) =>
+    run(
+      args,
+      {
+        CLANKI_HOME: join(home, "package"),
+        PORT: String(port),
+        PATH: [join(runtime, "node_modules/.bin"), process.env.PATH].join(delimiter),
+      },
+      { command: join(app, "node_modules/.bin/clanki"), cwd: app },
+    );
+  const server = clanki("--no-open");
+  try {
+    await step(`it starts on Node ${OLDEST_NODE} with an empty data folder`, () =>
+      waitUntilItAnswers(server.child, origin),
+    );
+    await step("it serves the page and its script", async () => {
+      const page = await (await fetch(origin)).text();
+      const script = /<script type="module"[^>]* src="([^"]+)"/.exec(page)?.[1];
+      assert.ok(script, page);
+      const { status, headers } = await fetch(new URL(script, origin));
+      assert.equal(status, 200);
+      assert.match(headers.get("content-type") ?? "", /javascript/);
+    });
+    await step("its link gives a session, which opens the API", async () => {
+      const link = new URL(await readLink(clanki("link"))).hash.slice(1);
+      const session = await fetch(`${origin}/api/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: JSON.stringify({ link }),
+      });
+      assert.ok(session.ok, await session.text());
+      const cookie = session.headers.getSetCookie().map((text) => text.split(";")[0]);
+      const getEntities = async (headers: Record<string, string>) =>
+        (await fetch(`${origin}/api/entities`, { headers })).status;
+      assert.equal(await getEntities({ cookie: cookie.join("; ") }), 200);
+      assert.equal(await getEntities({}), 401);
+    });
+    await step("it stops when asked", () => stop(server.child));
+  } catch (error) {
+    console.error(`\nServer output:\n${server.output}`);
+    throw error;
+  }
+}
+
 const requested = process.argv.slice(2);
-const modes = MODES.filter((mode) => requested.length === 0 || requested.includes(mode));
-if (requested.length > modes.length) {
-  console.error("Usage: pnpm smoke [dev] [start]");
+const parts = PARTS.filter((part) => requested.length === 0 || requested.includes(part));
+if (requested.length > parts.length) {
+  console.error("Usage: pnpm smoke [dev] [start] [package]");
   process.exit(1);
 }
 try {
-  for (const mode of modes) {
-    await smoke(mode);
+  for (const part of parts) {
+    await (part === "package" ? smokePackage() : smoke(part));
   }
   console.info("Everything works.");
 } catch (error) {

@@ -58,3 +58,4 @@ jobs:
 
       - run: pnpm smoke dev
       - run: pnpm smoke start
+      - run: pnpm smoke package

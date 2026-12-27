@@ -15,7 +15,8 @@ pnpm desktop           # `pnpm desktop:dev` for hot reload
 pnpm db:generate       # after changing the database schema
 pnpm generate-routes   # after changing routes while no dev server runs
 pnpm check             # `pnpm fix` corrects what it can
-pnpm smoke             # `pnpm smoke dev` and `pnpm smoke start` run one half each
+pnpm build:package     # the npm package for `npx clanki`, in `dist/npm`
+pnpm smoke             # `pnpm smoke dev`, `start` or `package` runs one part
 ```
 
 Run `pnpm check` and `pnpm smoke` before every commit and push, and fix what fails.
