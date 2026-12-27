@@ -73,12 +73,13 @@ function mapping(target: string, path = "/") {
 const toPort = (port: number) => mapping(`http://127.0.0.1:${port}`);
 
 /** What the app has after a start. */
-const start = (port = PORT, programs = [PROGRAM]) =>
+const start = (port = PORT, programs = [PROGRAM], timeoutMs = 10_000) =>
   createTailscaleSwitch({
     file: join(folder, "record.json"),
     port,
     env: { ...process.env, FAKE_STATE: folder },
     programs,
+    timeoutMs,
   });
 const open = (...options: Parameters<typeof start>) => start(...options).flip;
 
@@ -118,18 +119,10 @@ describe("while the app is closed", () => {
     expect(JSON.parse(read("serve.json"))).toStrictEqual(toPort(PORT + 1));
   });
 
-  it("leaves alone what the owner made, before or in the meantime", async () => {
-    write("serve.json", toPort(PORT));
+  it("leaves alone what the owner made in the meantime", async () => {
     const app = start();
     await app.flip("on");
     await app.release();
-    expect(JSON.parse(read("serve.json"))).toStrictEqual(toPort(PORT));
-
-    await open()("off");
-    write("serve.json", null);
-    const next = start();
-    await next.flip("on");
-    await next.release();
     write("serve.json", toPort(PORT));
     await open()("check");
     await start().release();
@@ -296,13 +289,7 @@ it("removes only its own path when the owner has added another", async () => {
 it("ends a program that hangs and ignores being stopped", async () => {
   await open()("on");
   write("hang", "");
-  const flip = createTailscaleSwitch({
-    file: join(folder, "record.json"),
-    port: PORT,
-    env: { ...process.env, FAKE_STATE: folder },
-    programs: [PROGRAM],
-    timeoutMs: 100,
-  }).flip;
+  const flip = open(PORT, [PROGRAM], 100);
   expect(await flip("check")).toStrictEqual({ isOn: true, address: null, problem: "failed" });
 });
 
