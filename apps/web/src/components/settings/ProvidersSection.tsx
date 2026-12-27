@@ -18,19 +18,13 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ModelPicker } from "#/components/ModelPicker.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { ProviderLimits } from "#/components/settings/ProviderLimits.tsx";
+import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
 export function ProvidersSection() {
   const { data, error, isLoading } = useQuery(providersQuery());
@@ -45,32 +39,33 @@ export function ProvidersSection() {
 
   return (
     <>
-      <Button
-        className="self-end"
-        size="sm"
-        variant="outline"
-        disabled={isLoading}
-        onClick={() => {
-          check.run();
-          for (const { name } of data ?? []) {
-            checkLimitsAgain.run(name);
-          }
-        }}
-      >
-        <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden />
-        Check again
-      </Button>
-      <ErrorAlert title="Could not check the providers" error={error} />
       {data?.some(({ status }) => status.state === "ready") ? <ModelSettings /> : null}
-      {data ? (
-        <ItemGroup>
-          {data.map((provider) => (
-            <ProviderItem key={provider.name} provider={provider} />
-          ))}
-        </ItemGroup>
-      ) : error ? null : (
-        <p className="m-0 text-muted-foreground">Checking the providers on the server…</p>
-      )}
+      <SettingsGroup
+        title="AI providers"
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isLoading}
+            onClick={() => {
+              check.run();
+              for (const { name } of data ?? []) {
+                checkLimitsAgain.run(name);
+              }
+            }}
+          >
+            <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden />
+            Check again
+          </Button>
+        }
+        problem={<ErrorAlert title="Could not check the providers" error={error} />}
+      >
+        {data ? (
+          data.map((provider) => <ProviderItem key={provider.name} provider={provider} />)
+        ) : error ? null : (
+          <Item className="text-muted-foreground">Checking the providers on the server…</Item>
+        )}
+      </SettingsGroup>
     </>
   );
 }
@@ -349,28 +344,31 @@ function ModelSettings() {
   const { data: settings, error } = useQuery(aiSettingsQuery());
   const choose = useMutation(chooseModelForNewChats);
 
+  if (!settings && !error) {
+    return null;
+  }
   return (
-    <>
-      <ErrorAlert title="Could not load the chosen model" error={error} />
+    <SettingsGroup
+      title="New chats"
+      problem={<ErrorAlert title="Could not load the chosen model" error={error} />}
+    >
       {settings ? (
-        <ItemGroup>
-          <Item>
-            <ItemContent>
-              <ItemTitle>New chats</ItemTitle>
-              <ItemDescription>You can pick another model in each chat.</ItemDescription>
-            </ItemContent>
-            <ItemActions className="min-w-0">
-              <ModelPicker
-                label="Model for new chats"
-                value={settings.chat}
-                variant="outline"
-                onChoose={(choice) => choose.run(choice)}
-              />
-            </ItemActions>
-          </Item>
-        </ItemGroup>
+        <Item>
+          <ItemContent>
+            <ItemTitle>Model</ItemTitle>
+            <ItemDescription>You can pick another model in each chat.</ItemDescription>
+            <ErrorAlert title="Could not change the model" error={choose.error} />
+          </ItemContent>
+          <ItemActions className="min-w-0">
+            <ModelPicker
+              label="Model for new chats"
+              value={settings.chat}
+              variant="outline"
+              onChoose={(choice) => choose.run(choice)}
+            />
+          </ItemActions>
+        </Item>
       ) : null}
-      <ErrorAlert title="Could not change the model" error={choose.error} />
-    </>
+    </SettingsGroup>
   );
 }
