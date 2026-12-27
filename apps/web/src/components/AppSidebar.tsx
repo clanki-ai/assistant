@@ -54,42 +54,52 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <SidebarMenu>
+        <nav aria-label="Pages" className="flex items-center gap-1">
+          <FooterLink
+            label="Settings"
+            render={<Link to="." search={{ settings: "account" }} onClick={closeSheet} />}
+          >
+            <Settings aria-hidden />
+          </FooterLink>
           {PAGES.map(({ to, label, icon: Icon }) => (
-            <SidebarMenuItem key={to}>
-              <SidebarMenuButton
-                isActive={pathname === to || pathname.startsWith(`${to}/`)}
-                render={<Link to={to} onClick={closeSheet} />}
-              >
-                <Icon aria-hidden />
-                <span>{label}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <FooterLink
+              key={to}
+              label={label}
+              isActive={pathname === to || pathname.startsWith(`${to}/`)}
+              render={<Link to={to} onClick={closeSheet} />}
+            >
+              <Icon aria-hidden />
+            </FooterLink>
           ))}
           {import.meta.env.VITE_SENTRY_DSN ? (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                onClick={() => {
-                  closeSheet();
-                  void openReportIssueDialog();
-                }}
-              >
-                <Bug aria-hidden />
-                <span>Report issue</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ) : null}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<Link to="." search={{ settings: "account" }} onClick={closeSheet} />}
+            <FooterLink
+              label="Report issue"
+              onClick={() => {
+                closeSheet();
+                void openReportIssueDialog();
+              }}
             >
-              <Settings aria-hidden />
-              <span>Settings</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+              <Bug aria-hidden />
+            </FooterLink>
+          ) : null}
+        </nav>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
+  );
+}
+
+/** Only an icon, so the label is its name and its tooltip. */
+function FooterLink({
+  label,
+  ...props
+}: React.ComponentProps<typeof SidebarMenuButton> & { label: string }) {
+  return (
+    <SidebarMenuButton
+      aria-label={label}
+      title={label}
+      className="w-8 justify-center p-0 [&_svg]:size-[1.125rem] text-sidebar-foreground/70 pointer-coarse:w-11 has-[>svg:first-child]:pl-0 has-[>svg:last-child]:pr-0"
+      {...props}
+    />
   );
 }
