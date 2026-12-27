@@ -227,6 +227,12 @@ export const updateAutomationToolSchema = Schema.Struct({
 
 const automationRunStatusSchema = Schema.Literals(["pending", "running", "success", "failed"]);
 
+export const searchAutomationRunsSchema = Schema.Struct({
+  automationId: Schema.optionalKey(positiveIntSchema),
+  status: Schema.optionalKey(automationRunStatusSchema),
+  limit: withDefault(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })), 10),
+});
+
 export type FilterClause = typeof filterClauseSchema.Type;
 export type FilterDSL = typeof filterSchema.Type;
 export type StepCondition = typeof stepConditionSchema.Type;
@@ -237,6 +243,7 @@ export type AutomationDefinition = typeof automationDefinitionSchema.Type;
 export type CreateAutomationInput = typeof createAutomationSchema.Type;
 export type CreateAutomationToolInput = typeof createAutomationToolSchema.Type;
 export type UpdateAutomationInput = typeof updateAutomationSchema.Type;
+export type SearchAutomationRunsInput = typeof searchAutomationRunsSchema.Type;
 export type AutomationRunStatus = typeof automationRunStatusSchema.Type;
 
 const scheduleEventSchema = Schema.Struct({
