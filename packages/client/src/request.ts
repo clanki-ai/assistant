@@ -94,10 +94,22 @@ const waitFor = (connection: Connection, duration: Duration.Input) =>
       ),
   });
 
-function toRefusal(text: string): Refused | Unreadable {
+const toRefusal = Effect.fnUntraced(function* (
+  connection: Connection,
+  status: number,
+  text: string,
+) {
   const failure = parseOrNull(apiFailureSchema, parseJsonRecord(text));
-  return failure ? new Refused(failure.error) : new Unreadable();
-}
+  if (failure) {
+    return new Refused(failure.error);
+  }
+  // A proxy says it in its own words when it cannot reach Clanki. For portless that can be a 404.
+  if (status === 404 || status >= 500) {
+    const { unreachable } = yield* Platform;
+    return new Unreachable({ message: unreachable(connection) });
+  }
+  return new Unreadable();
+});
 
 export const endSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   const { forget } = yield* Platform;
@@ -130,11 +142,13 @@ const ask = Effect.fnUntraced(function* <A>(
       const answer = await send(signal);
       return answer.ok
         ? { ok: true as const, result: await read(answer) }
-        : { ok: false as const, text: await answer.text() };
+        : { ok: false as const, status: answer.status, text: await answer.text() };
     }),
   );
   const outcome = yield* timeout === null ? asking : waitFor(connection, longer ?? timeout)(asking);
-  return outcome.ok ? outcome.result : yield* Effect.fail(toRefusal(outcome.text));
+  return outcome.ok
+    ? outcome.result
+    : yield* Effect.fail(yield* toRefusal(connection, outcome.status, outcome.text));
 });
 
 /** For opening a session: there, `unauthorized` is about the link. */
@@ -231,7 +245,8 @@ export const requestEvents = <Path extends string, Event>(
       waitFor(connection, platform.timeout ?? SILENCE),
     );
     if (!response.ok || !response.body) {
-      return yield* Effect.fail(toRefusal(yield* reach(connection, () => response.text())));
+      const text = yield* reach(connection, () => response.text());
+      return yield* Effect.fail(yield* toRefusal(connection, response.status, text));
     }
 
     const reader = response.body.getReader();
