@@ -38,16 +38,20 @@ It pairs with a Clanki at an `https` address.
 ## Send new JavaScript without a new build
 
 ```bash
-pnpm --filter @clanki/mobile publish:update production
+pnpm --filter @clanki/mobile publish:update development
 ```
 
-Installed apps get this from expo.dev: they download it when they start, and use it from the start
-after that. Every build listens to one channel: `development` (Clanki dev) or `production` (TestFlight).
+Every build listens to one channel on expo.dev. Clanki dev has `development`, and lists its updates when
+it starts. The app from TestFlight has `production`: it downloads an update when it starts, and uses it
+from the start after that. A release on GitHub publishes there, so you do not have to.
+
+So an app can be newer than your server, Clanki dev most of all. A screen that needs something your
+server does not have yet then shows "The server gave an answer that Clanki cannot read." or an error that
+the server gives. Update your server, or load an older update in Clanki dev.
 
 An app only takes updates with its own `runtimeVersion`, which is in `app.config.ts`. Raise its major version
 when the native app changes: a package with native code, `app.json`, or anything in `app.config.ts` but
-comments and `version`. After
-that, installed apps need a new build before they get updates again. CI fails when you forget it. To
+comments and `version`. After that, installed apps need a new build before they get updates again. CI fails when you forget it. To
 check it yourself, after a commit:
 
 ```bash
@@ -130,3 +134,75 @@ Updates need no setup: the channels, the address and the runtime version are in 
 - **You would rather not build on your Mac:** `pnpm --filter @clanki/mobile eas build --platform ios
   --profile production --auto-submit` builds at Expo. This uploads the whole repository, except what
   Git ignores.
+
+## What GitHub does by itself
+
+- **A pull request that changes the app** gets a comment with a QR code, which opens its JavaScript in
+  Clanki dev. When it changes the native app, a second comment links to a development build of it.
+- **A merge into `main`** sends its JavaScript to Clanki dev. When the native app differs from that of
+  the last update, it also makes a development build.
+- **A release that you publish on GitHub** changes the app from TestFlight, and nothing else does. With
+  the same `runtimeVersion` as the release that you published before it, its JavaScript goes to the
+  installed apps as an update. Otherwise, and for the first release, a new build goes to TestFlight. The
+  summary of the run says which, and why. A release of an older commit works the same, so it takes the
+  app back to that code.
+- When the build of a release fails, run it again before you publish the next one. That one would
+  otherwise be an update for a build that nobody has.
+- **"iPhone development build"** under Actions makes a development build of any branch, and shows the
+  link in the summary of the run.
+
+The builds run on your own Mac. The rest runs at Blacksmith, a service that runs GitHub jobs: it gets the
+code, and the jobs that publish and clean up updates there use your token of Expo.
+
+### Once, to turn on updates, previews and releases
+
+This needs no Mac. Put Clanki dev on your iPhone first, as above: that also makes the channel.
+
+1. Make an access token on expo.dev, under Account settings, Access tokens. Save it as a secret of the
+   repository, and paste the token when `gh` asks for it:
+
+   ```bash
+   gh secret set EXPO_TOKEN --repo clanki-ai/ontology
+   ```
+
+   Everyone who can push to this repository can then use the token, and so send code to your installed
+   apps.
+
+2. Turn it on:
+
+   ```bash
+   gh variable set IOS_UPDATES --body on --repo clanki-ai/ontology
+   ```
+
+Until builds are on too, a release that needs a build only says so, and you run `release:ios` yourself.
+
+### Once, to turn on builds
+
+Do the lists above first, also the one for TestFlight: on GitHub, nobody can answer the questions that
+EAS asks the first time.
+
+1. Look up the Apple ID of the app, a number, in App Store Connect under Clanki, App Information. Commit
+   it to `eas.json`, or a release cannot find the app:
+
+   ```json
+   "submit": { "production": { "ios": { "ascAppId": "1234567890" } } }
+   ```
+
+2. Add the Mac as a runner: on GitHub under Settings, Actions, Runners, New self-hosted runner, choose
+   macOS and ARM64, and run the commands that it shows on that Mac, in a new folder. Keep the standard
+   labels. Then let it start with the Mac:
+
+   ```bash
+   ./svc.sh install && ./svc.sh start
+   ```
+
+   A Mac that runs jobs for another repository can do both, with a second runner in its own folder. It
+   needs Xcode, fastlane and CocoaPods, like your own.
+
+3. Turn it on:
+
+   ```bash
+   gh variable set IOS_BUILDS --body on --repo clanki-ai/ontology
+   ```
+
+To test it, run "iPhone development build" from the Actions tab.

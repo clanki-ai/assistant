@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { compareNative } from "./native-changes.ts";
+import { compareNative, planRelease } from "./native-changes.ts";
 
 const lockfile = (camera: string, markdown = "2.0.3", json = "58.0.1") => `lockfileVersion: '9.0'
 
@@ -75,4 +75,25 @@ it.each([
   },
 ])("compares the native app after a change to $name", ({ after, changes, isRaised }) => {
   expect(compareNative(before, { ...before, ...after })).toStrictEqual({ changes, isRaised });
+});
+
+it.each([
+  { name: "the first release", previous: undefined, isBuild: true },
+  {
+    name: "a release after one without updates",
+    previous: { tag: "v1", config: undefined },
+    isBuild: true,
+  },
+  {
+    name: "a new runtime version",
+    previous: { tag: "v1", config: config({ runtimeVersion: "1" }) },
+    isBuild: true,
+  },
+  {
+    name: "the same runtime version",
+    previous: { tag: "v1", config: config({ runtimeVersion: "2", version: "0.0.9" }) },
+    isBuild: false,
+  },
+])("builds only when the installed apps cannot take the update: $name", ({ previous, isBuild }) => {
+  expect(planRelease(config({ runtimeVersion: "2" }), previous).isBuild).toBe(isBuild);
 });

@@ -1,0 +1,63 @@
+name: iPhone release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    # The README of the app says when to turn this on.
+    if: vars.IOS_UPDATES == 'on'
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      # All tags, to compare with the release before this one.
+      - uses: useblacksmith/checkout@v1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED: ${{ github.event.release.published_at }}
+        run: |
+          previous=$(gh release list --exclude-drafts --limit 100 --json tagName,publishedAt \
+            --jq 'map(select(.publishedAt < env.PUBLISHED)) | max_by(.publishedAt).tagName // empty')
+          pnpm --filter @clanki/mobile plan:release ${previous:+"$previous"}
+      - if: steps.plan.outputs.build == 'false'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: pnpm --filter @clanki/mobile publish:update production --message "$TAG"
+      - env:
+          SUMMARY: ${{ steps.plan.outputs.summary }}
+          BY_HAND: ${{ steps.plan.outputs.build == 'true' && vars.IOS_BUILDS != 'on' }}
+        run: |
+          echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$BY_HAND" = true ]; then
+            echo "Builds are off, so check out $TAG on your Mac and run \`pnpm --filter @clanki/mobile release:ios\`." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  testflight:
+    needs: plan
+    if: vars.IOS_BUILDS == 'on' && needs.plan.outputs.build == 'true'
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 90
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v7
+      # The runner does not get the PATH of a terminal.
+      - run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @clanki/mobile release:ios

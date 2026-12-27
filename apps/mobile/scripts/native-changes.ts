@@ -45,3 +45,23 @@ export function compareNative(before: NativeSources, after: NativeSources) {
   const runtimeVersion = readRuntimeVersion(after.config);
   return { changes, isRaised: runtimeVersion !== readRuntimeVersion(before.config) };
 }
+
+type Release = { tag: string; config: string | undefined };
+
+/** Says whether a release needs a new build, or reaches the apps that are installed as an update. */
+export function planRelease(config: string, previous: Release | undefined) {
+  if (!previous) {
+    return { isBuild: true, reason: "There is no earlier release." };
+  }
+  const before = readRuntimeVersion(previous.config ?? "");
+  const after = readRuntimeVersion(config);
+  if (!before) {
+    return { isBuild: true, reason: `The app of ${previous.tag} does not take updates.` };
+  }
+  return before === after
+    ? { isBuild: false, reason: `The runtime version is ${after}, as in ${previous.tag}.` }
+    : {
+        isBuild: true,
+        reason: `The runtime version was ${before} in ${previous.tag}, now ${after}.`,
+      };
+}

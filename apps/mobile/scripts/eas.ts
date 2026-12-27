@@ -2,6 +2,12 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import * as Schema from "effect/Schema";
+
+const readUpload = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ url: Schema.String })),
+);
+
 type Profile = "development" | "production";
 
 const folder = join(import.meta.dirname, "..");
@@ -63,5 +69,12 @@ export function easFor(variant: "development" | "release") {
     return app;
   }
 
-  return { build, requireAccount, run };
+  /** Uploads a finished app to expo.dev, and gives the link to install it from. */
+  function upload(app: string) {
+    const options = ["--platform", "ios", "--build-path", app, "--json"];
+    return readUpload(read("pnpm", ["--silent", "eas", "upload", ...options], "The upload failed."))
+      .url;
+  }
+
+  return { build, requireAccount, run, upload };
 }
