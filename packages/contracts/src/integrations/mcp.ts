@@ -19,6 +19,8 @@ export const mcpServerRecordSchema = Schema.Struct({
       name: Schema.String,
       description: Schema.NullOr(Schema.String),
       approval: approvalSchema,
+      /** So it asks again, until the user chooses again. */
+      changedSinceAllowed: Schema.Boolean,
     }),
   ),
 });

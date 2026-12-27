@@ -4,7 +4,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import { jsonRecordSchema, parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
-const TOOLS = [
+type Tool = { name: string; description?: string; inputSchema: object };
+
+const TOOLS: Tool[] = [
   { name: "search_notes", description: "Finds notes by their text.", inputSchema: {} },
   { name: "create_note", description: "Writes a new note in a notebook.", inputSchema: {} },
   { name: "list_notebooks", inputSchema: {} },
@@ -32,7 +34,7 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
   const refreshTokens = new Set<string>();
   /** Everything that must never leave the credential store. */
   const secrets: string[] = [];
-  let tools: Array<{ name: string; description?: string; inputSchema: object }> = TOOLS;
+  let tools = TOOLS;
   const calls: ToolCall[] = [];
   /** What the server sends back for a call, as `result` or `error`. */
   let answerCall = (call: ToolCall): Record<string, unknown> => ({
@@ -71,7 +73,12 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
       ],
       [
         "tools/list",
-        { tools: tools.map((tool) => ({ ...tool, inputSchema: { type: "object" } })) },
+        {
+          tools: tools.map((tool) => ({
+            ...tool,
+            inputSchema: { type: "object", ...tool.inputSchema },
+          })),
+        },
       ],
     ]);
     if (id === undefined) {
@@ -174,7 +181,12 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
     secrets,
     calls,
     setTools: (names: string[]) => {
-      tools = names.map((name) => ({ name, inputSchema: {} }));
+      tools = names.map(
+        (name) => TOOLS.find((tool) => tool.name === name) ?? { name, inputSchema: {} },
+      );
+    },
+    changeTool: (name: string, change: Partial<Tool>) => {
+      tools = tools.map((tool) => (tool.name === name ? { ...tool, ...change } : tool));
     },
     onCall: (next: typeof answerCall) => {
       answerCall = next;

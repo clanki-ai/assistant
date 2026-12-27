@@ -243,6 +243,10 @@ export const mcpTools = sqliteTable(
     approval: text({ enum: ["ask", "allow"] })
       .notNull()
       .default("ask"),
+    /** The server changed it while it was on "allow", and the user has not chosen again since. */
+    changedSinceAllowed: integer("changed_since_allowed", { mode: "boolean" })
+      .notNull()
+      .default(false),
   },
   (table) => [primaryKey({ columns: [table.serverId, table.name] })],
 );

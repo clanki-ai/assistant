@@ -1,0 +1,1 @@
+ALTER TABLE `mcp_tools` ADD `changed_since_allowed` integer DEFAULT false NOT NULL;
