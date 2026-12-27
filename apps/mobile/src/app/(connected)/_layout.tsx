@@ -16,7 +16,7 @@ export default function ConnectedLayout() {
   return (
     <ConnectionContext value={session}>
       <Notifications />
-      <Stack>
+      <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Screen name="(tabs)" options={{ title: "Chats", headerShown: false }} />
         <Stack.Screen
           name="chats/[chatId]"
