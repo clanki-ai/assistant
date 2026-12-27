@@ -199,6 +199,23 @@ describe("executeAutomationRun", () => {
     }).pipe(Effect.provide(Db.layer)),
   );
 
+  it.effect("asks the AI for output fields that are named as a JSON Schema keyword", () =>
+    Effect.gen(function* () {
+      const outputSchema = { type: { type: "string" }, required: { type: "boolean" } };
+      const { execute, loadRun } = yield* triggerRun([{ ...askStep, outputSchema }]);
+      const ask = { type: "bill", required: true };
+      generate.mockReturnValueOnce(Effect.succeed(ask));
+
+      yield* execute;
+
+      expect(generate.mock.lastCall?.[0].schema).toMatchObject({
+        properties: outputSchema,
+        required: ["type", "required"],
+      });
+      expect(yield* loadRun).toMatchObject({ stepResults: { ask } });
+    }).pipe(Effect.provide(Db.layer)),
+  );
+
   it.effect("waits until the AI has stopped when it is interrupted", () =>
     Effect.gen(function* () {
       const { execute } = yield* triggerRun([askStep]);
