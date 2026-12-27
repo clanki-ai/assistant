@@ -16,13 +16,42 @@ permissions:
 concurrency:
   group: desktop-release-${{ github.event.release.tag_name || inputs.tag }}
 
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
 jobs:
+  # Apart from the installer, so that neither has the secrets of the other. Done minutes before it, so
+  # the notes are there when the app finds the update.
+  notes:
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          # Every commit and tag, to find the release before it.
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Write the notes, unless the release has them
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "$(gh release view "$TAG" --json body --jq .body)" ]; then
+            exit 0
+          fi
+          # Outside the repository, which refuses npm.
+          (cd "$RUNNER_TEMP" && npm install --global @anthropic-ai/claude-code@2.1.358)
+          node apps/desktop/scripts/notes.ts "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
   installer:
     # Apple Silicon. The secrets never reach a pull request: nothing here runs for one.
     runs-on: macos-latest
     timeout-minutes: 60
-    env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:

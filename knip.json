@@ -11,7 +11,7 @@
       "ignoreDependencies": ["cloudflare"]
     },
     "apps/desktop": {
-      "entry": ["scripts/{start,build}.ts!", "src/server-host.ts!"]
+      "entry": ["scripts/{start,build,notes}.ts!", "src/server-host.ts!"]
     },
     "apps/mobile": {
       "entry": ["scripts/*.ts!"]
