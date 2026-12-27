@@ -52,7 +52,7 @@ async function startDevServer(): Promise<string> {
   server.once("exit", stopChildren);
 
   const deadline = Date.now() + DEV_SERVER_TIMEOUT_MS;
-  while (Date.now() < deadline && server.exitCode === null) {
+  while (Date.now() < deadline && server.exitCode === null && server.signalCode === null) {
     if (
       await fetch(`${origin}/connect`).then(
         (response) => response.ok,
