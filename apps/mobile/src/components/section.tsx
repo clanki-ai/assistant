@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
 
@@ -33,58 +33,11 @@ export function RowGroup({ children }: { children: ReactNode }) {
   );
 }
 
-export function OptionRow({
-  label,
-  detail,
-  isChosen,
-  isDisabled,
-  onPress,
-}: {
-  label: string;
-  detail?: string | undefined;
-  isChosen: boolean;
-  isDisabled: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      accessibilityState={{ checked: isChosen, disabled: isDisabled }}
-      disabled={isDisabled || isChosen}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 50,
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        backgroundColor: pressed ? colors.border : colors.card,
-      })}
-    >
-      <RowText title={label} detail={detail} isMuted={isDisabled && !isChosen} />
-      {isChosen ? (
-        <Text style={{ color: colors.text, fontSize: 17, fontWeight: "600" }}>✓</Text>
-      ) : null}
-    </Pressable>
-  );
-}
-
-export function RowText({
-  title,
-  detail,
-  isMuted = false,
-}: {
-  title: string;
-  detail?: string | undefined;
-  isMuted?: boolean;
-}) {
+export function RowText({ title, detail }: { title: string; detail?: string | undefined }) {
   const colors = useColors();
   return (
     <View style={{ flex: 1, gap: 2 }}>
-      <Text style={{ color: isMuted ? colors.mutedText : colors.text, fontSize: 17 }}>{title}</Text>
+      <Text style={{ color: colors.text, fontSize: 17 }}>{title}</Text>
       {detail ? <Text style={{ color: colors.mutedText, fontSize: 15 }}>{detail}</Text> : null}
     </View>
   );

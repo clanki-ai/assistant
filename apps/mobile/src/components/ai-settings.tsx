@@ -1,28 +1,23 @@
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { useEffect, useEffectEvent } from "react";
+import { ActivityIndicator, View } from "react-native";
 
 import {
   aiSettingsQuery,
   checkProviders,
   chooseModel,
-  findModelId,
-  modelsQuery,
   providersQuery,
   reloadAiSettings,
-  reloadModels,
   reloadProviders,
 } from "@clanki/client/data/ai-provider";
 import { useMutation } from "@clanki/client/react";
-import { BodyText } from "#/components/body-text.tsx";
-import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
-import { OptionRow, RowGroup, RowText, Section } from "#/components/section.tsx";
+import { ModelPicker } from "#/components/model-picker.tsx";
+import { RowGroup, RowText, Section } from "#/components/section.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
-import type { AiPurpose, ProviderInfo } from "@clanki/contracts/api/schemas";
-import type { ModelChoice } from "@clanki/contracts/providers/model";
+import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 
 export function AiSettings() {
   const isOnScreen = useIsOnScreen();
@@ -99,24 +94,11 @@ const PURPOSES = [
   { purpose: "automation", label: "Model for automations" },
 ] as const;
 
-const isSame = (a: ModelChoice | null, b: ModelChoice) =>
-  a?.provider === b.provider && a.model === b.model;
-
 function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
+  const colors = useColors();
   const { data: settings, error } = useScreenQuery(aiSettingsQuery());
   const reload = useMutation(reloadAiSettings);
   const change = useMutation(chooseModel);
-  const [open, setOpen] = useState<AiPurpose | null>(null);
-  const [wanted, setWanted] = useState<{ purpose: AiPurpose; choice: ModelChoice } | null>(null);
-
-  const choose = (purpose: AiPurpose, choice: ModelChoice) => {
-    setWanted({ purpose, choice });
-    // The server can have made the change when only its answer got lost.
-    change.run(
-      { purpose, choice },
-      { onSuccess: () => setOpen(null), onError: () => reload.run() },
-    );
-  };
 
   if (!settings) {
     return error ? (
@@ -130,138 +112,36 @@ function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
       <ActivityIndicator accessibilityLabel="Loading the chosen models" />
     );
   }
-  return PURPOSES.map(({ purpose, label }) => (
-    <View key={purpose} style={{ gap: 10 }}>
-      <ModelSetting
-        label={label}
-        chosen={settings[purpose]}
-        providers={providers}
-        isOpen={open === purpose}
-        isChanging={change.isPending}
-        onToggle={() => setOpen(open === purpose ? null : purpose)}
-        onChoose={(choice) => choose(purpose, choice)}
-      >
-        {wanted?.purpose === purpose && !isSame(settings[purpose], wanted.choice) ? (
-          <ErrorAlert
-            title="Could not change the model"
-            error={change.error}
-            action={<Button label="Try again" onPress={() => choose(purpose, wanted.choice)} />}
-          />
-        ) : null}
-      </ModelSetting>
-    </View>
-  ));
-}
-
-type ModelSettingProps = {
-  label: string;
-  chosen: ModelChoice | null;
-  providers: readonly ProviderInfo[];
-  isOpen: boolean;
-  isChanging: boolean;
-  /** Above the models, which can be a long list. */
-  children: ReactNode;
-  onToggle: () => void;
-  onChoose: (choice: ModelChoice) => void;
-};
-
-function ModelSetting({
-  label,
-  chosen,
-  providers,
-  isOpen,
-  isChanging,
-  children,
-  onToggle,
-  onChoose,
-}: ModelSettingProps) {
-  const colors = useColors();
-  const ready = providers.filter(({ status }) => status.state === "ready");
-  const provider = providers.find(({ name }) => name === chosen?.provider);
-  const { data: available } = useScreenQuery(
-    provider?.status.state === "ready" ? modelsQuery(provider.name) : null,
-  );
-  const id = chosen ? findModelId(chosen, available) : undefined;
-  const modelName =
-    available?.find((model) => model.id === id)?.name ?? id ?? provider?.displayName ?? "None";
-
   return (
     <>
       <RowGroup>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${label}, ${modelName}`}
-          accessibilityState={{ expanded: isOpen }}
-          disabled={isChanging}
-          onPress={onToggle}
-          style={({ pressed }) => ({
-            paddingVertical: 12,
-            paddingHorizontal: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            backgroundColor: pressed ? colors.border : colors.card,
-          })}
-        >
-          <RowText title={label} detail={modelName} />
-          <BodyText isMuted>{isOpen ? "▾" : "▸"}</BodyText>
-        </Pressable>
-      </RowGroup>
-      {children}
-      {isOpen
-        ? ready.map(({ name, displayName }) => (
-            <ProviderModels
-              key={name}
-              name={name}
-              displayName={displayName}
-              chosen={chosen?.provider === name ? chosen : null}
-              isChanging={isChanging}
-              onChoose={(model) => onChoose({ provider: name, model })}
+        {PURPOSES.map(({ purpose, label }) => (
+          <View
+            key={purpose}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              paddingVertical: 4,
+              paddingLeft: 16,
+              paddingRight: 10,
+              backgroundColor: colors.card,
+            }}
+          >
+            <RowText title={label} />
+            <ModelPicker
+              label={label}
+              providers={providers}
+              value={settings[purpose]}
+              onChoose={(choice) =>
+                // The server can have made the change when only its answer got lost.
+                change.run({ purpose, choice }, { onError: () => reload.run() })
+              }
             />
-          ))
-        : null}
-    </>
-  );
-}
-
-type ProviderModelsProps = {
-  name: string;
-  displayName: string;
-  chosen: ModelChoice | null;
-  isChanging: boolean;
-  onChoose: (model: string) => void;
-};
-
-function ProviderModels({ name, displayName, chosen, isChanging, onChoose }: ProviderModelsProps) {
-  const available = useScreenQuery(modelsQuery(name));
-  const reload = useMutation(reloadModels);
-
-  if (!available.data) {
-    return available.error ? (
-      <LoadError
-        title={`Could not load the models of ${displayName}`}
-        error={available.error}
-        isRetrying={reload.isPending}
-        onRetry={() => reload.run(name)}
-      />
-    ) : (
-      <ActivityIndicator accessibilityLabel={`Loading the models of ${displayName}`} />
-    );
-  }
-  const chosenId = chosen ? findModelId(chosen, available.data) : undefined;
-  return (
-    <>
-      <BodyText isMuted>{displayName}</BodyText>
-      <RowGroup>
-        {available.data.map((model) => (
-          <OptionRow
-            key={model.id}
-            label={model.name}
-            isChosen={model.id === chosenId}
-            isDisabled={isChanging}
-            onPress={() => onChoose(model.id)}
-          />
+          </View>
         ))}
       </RowGroup>
+      <ErrorAlert title="Could not change the model" error={change.error} />
     </>
   );
 }
