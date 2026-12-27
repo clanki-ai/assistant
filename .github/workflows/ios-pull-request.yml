@@ -2,7 +2,7 @@ name: iPhone preview
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, labeled, closed]
     # What ends up in the app.
     paths:
       - apps/mobile/**
@@ -26,7 +26,7 @@ jobs:
   # The README of the app says when to turn `IOS_UPDATES` and `IOS_BUILDS` on.
   # These jobs run the code of the pull request with the token of Expo, so never that of a fork.
   update:
-    if: vars.IOS_UPDATES == 'on' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: vars.IOS_UPDATES == 'on' && github.event.action != 'closed' && contains(github.event.pull_request.labels.*.name, 'ios-preview') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: blacksmith-2vcpu-ubuntu-2604
     permissions:
       contents: read
@@ -95,7 +95,7 @@ jobs:
           Open [this link]($LINK) on your iPhone and tap Install. Then scan the QR code of the preview."
 
   clean-up:
-    if: vars.IOS_UPDATES == 'on' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: vars.IOS_UPDATES == 'on' && github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'ios-preview') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - uses: useblacksmith/checkout@v1
