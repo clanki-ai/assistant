@@ -41,13 +41,13 @@ const parseChat = Schema.decodeUnknownSync(chatSchema);
 const parseStreamEvent = Schema.decodeUnknownSync(chatStreamEventSchema);
 
 /** What the model does in the next turns. */
-const runTurn = vi.fn<(turn: Turn) => Promise<void>>();
+const runTurn = vi.fn<(turn: Turn, signal: AbortSignal) => Promise<void>>();
 const deletedAtVendor = vi.fn<(id: string) => void>();
 const signedInUser = vi.fn<() => string | undefined>();
 
 // The real session and tool gate, with a script in the place of the vendor.
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
-  const provider = createScriptedProvider({ runTurn: (turn) => runTurn(turn) });
+  const provider = createScriptedProvider({ runTurn: (...args) => runTurn(...args) });
   provider.deleteSession = (id) => Effect.sync(() => deletedAtVendor(id));
   return { ...(await importOriginal()), createProvider: () => provider };
 });
@@ -384,7 +384,7 @@ describe("chats", () => {
   });
 
   it("limits how many answers run at the same time", async () => {
-    runTurn.mockImplementation(async ({ signal }) => {
+    runTurn.mockImplementation(async (_turn, signal) => {
       await once(signal, "abort");
     });
     const attempts = await Promise.all(
@@ -402,16 +402,14 @@ describe("chats", () => {
     ["the user stops it", (chatId: string) => callApi(stopRoute, "POST", { params: { chatId } })],
     ["the services stop", () => stopServices()],
   ])("ends the vendor's work and frees the chat when %s", async (_name, stop) => {
-    let signal: AbortSignal | undefined;
-    runTurn.mockImplementationOnce(async (turn) => {
-      ({ signal } = turn);
-      await once(turn.signal, "abort");
+    runTurn.mockImplementationOnce(async (_turn, signal) => {
+      await once(signal, "abort");
     });
     const { id } = await startChat();
 
     await stop(id);
 
-    expect(signal?.aborted).toBe(true);
+    expect(runTurn.mock.lastCall?.[1].aborted).toBe(true);
     expect(lastAnswer(await loadChat(id))).toMatchObject({ status: "stopped", error: null });
     expect(await readData(await callApi(chatsRoute, "GET"))).toMatchObject([{ activity: "idle" }]);
     expect((await send(id)).status).toBe(201);

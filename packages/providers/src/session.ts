@@ -32,8 +32,6 @@ export type Turn = {
   /** Fail with `SessionLost` when the vendor does not have the conversation. */
   mustExist: boolean;
   gate: TurnGate;
-  /** Aborts when the turn ends for any reason, just before the adapter is interrupted. */
-  signal: AbortSignal;
   onText: (delta: string) => void;
   onReasoning: (delta: string) => void;
   block: Block;
@@ -109,7 +107,6 @@ export function createSession({
             authorize: (call) => runPromise(gate.authorize(call)),
             run: (call) => runPromise(gate.run(call)),
           },
-          signal,
           block,
           onText: (delta) => emit({ type: "text", delta }),
           onReasoning: (delta) => emit({ type: "reasoning", delta }),

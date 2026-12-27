@@ -13,7 +13,8 @@ export type { Turn } from "../session.ts";
  * tool gate. Tool calls of the script go through `turn.gate.run()`, as those of a vendor do.
  */
 export function createScriptedProvider(script: {
-  runTurn?: (turn: Turn) => Promise<void>;
+  /** Interruption of the turn aborts `signal`. */
+  runTurn?: (turn: Turn, signal: AbortSignal) => Promise<void>;
   generate?: (options: GenerateOptions) => Promise<unknown>;
   signIn?: (options: SignInOptions) => Promise<void>;
 }): AiProvider {
@@ -39,7 +40,7 @@ export function createScriptedProvider(script: {
             return yield* Effect.fail(new SessionLost("This conversation is gone."));
           }
           saved.add(id);
-          yield* Effect.promise(async () => script.runTurn?.(turn));
+          yield* Effect.promise(async (signal) => script.runTurn?.(turn, signal));
         }),
       });
     },
