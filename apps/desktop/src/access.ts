@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { sessionApi } from "@clanki/contracts/api/endpoints";
+import { sessionApi } from "@clanki/contracts/api/endpoints";
 import type { Credential } from "@clanki/contracts/api/schemas";
 import { LOCAL_SECRET_FILE } from "@clanki/home";
 import type { Cookies, OnCompletedListenerDetails, WebRequestFilter } from "electron";
 
-/** Only types come from the contract, so that the app does not load Zod before its window opens. */
-const SESSION_PATH: typeof sessionApi.path = "/api/session";
 type SessionMethod = keyof typeof sessionApi.endpoints;
 
 type AccessOptions = {
@@ -77,7 +75,7 @@ async function hasSession(options: AccessOptions): Promise<boolean> {
   const { session, origin } = options;
   const stored = await session.cookies.get({ url: origin });
   checkServer(options);
-  const response = await fetch(`${origin}${SESSION_PATH}`, {
+  const response = await fetch(`${origin}${sessionApi.path}`, {
     method: "GET" satisfies SessionMethod,
     headers: { cookie: stored.map(({ name, value }) => `${name}=${value}`).join("; ") },
     redirect: "error",
@@ -98,7 +96,7 @@ async function openSession(options: AccessOptions): Promise<void> {
   const secret = readFileSync(join(home, "data", LOCAL_SECRET_FILE), "utf8").trim();
   checkServer(options);
   const credential: Credential = { secret };
-  const response = await fetch(`${origin}${SESSION_PATH}`, {
+  const response = await fetch(`${origin}${sessionApi.path}`, {
     method: "POST" satisfies SessionMethod,
     headers: { "content-type": "application/json" },
     body: JSON.stringify(credential),
