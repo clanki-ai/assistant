@@ -19,6 +19,7 @@ import {
 import type { ClientError } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { type Approvals, isApprovalVisible, useApprovals } from "@clanki/client/approvals";
+import { getOfferedServer } from "@clanki/client/server-offer";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
@@ -34,6 +35,7 @@ import { ChatComposer } from "./ChatComposer.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
 import { ReasoningPanel } from "./ReasoningPanel.tsx";
+import { ServerOfferCard } from "./ServerOfferCard.tsx";
 
 const SCROLL_END_THRESHOLD = 80;
 
@@ -45,7 +47,7 @@ function isVisiblePart(part: ChatPart) {
     case "question":
       return true;
     case "tool-call":
-      return isApprovalVisible(part);
+      return isApprovalVisible(part) || getOfferedServer(part) !== null;
     default:
       return false;
   }
@@ -96,6 +98,7 @@ function AnswerError({
 type ChatMessageRowProps = {
   chatId: string;
   message: ChatMessage;
+  isLatest: boolean;
   reasoningExpanded: boolean;
   onReasoningExpandedChange: (expanded: boolean) => void;
   approvals: Approvals;
@@ -104,6 +107,7 @@ type ChatMessageRowProps = {
 function ChatMessageRow({
   chatId,
   message,
+  isLatest,
   reasoningExpanded,
   onReasoningExpandedChange,
   approvals,
@@ -149,8 +153,19 @@ function ChatMessageRow({
             );
           case "question":
             return <QuestionCard key={part.id} chatId={chatId} part={part} />;
-          case "tool-call":
-            return <ToolApprovalCard key={part.id} call={part} approvals={approvals} />;
+          case "tool-call": {
+            const offered = getOfferedServer(part);
+            return offered === null ? (
+              <ToolApprovalCard key={part.id} call={part} approvals={approvals} />
+            ) : (
+              <ServerOfferCard
+                key={part.id}
+                chatId={chatId}
+                offered={offered}
+                isLatest={isLatest && message.status !== "running"}
+              />
+            );
+          }
           default:
             return null;
         }
@@ -344,6 +359,7 @@ export function Chat({ chatId }: { chatId?: string }) {
                             <ChatMessageRow
                               chatId={chatId}
                               message={message}
+                              isLatest={virtualItem.index === messages.length - 1}
                               reasoningExpanded={expandedReasoning[message.id] ?? false}
                               onReasoningExpandedChange={(expanded) => {
                                 setExpandedReasoning((current) => ({

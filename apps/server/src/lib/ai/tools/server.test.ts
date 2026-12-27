@@ -55,6 +55,8 @@ const inputs = {
   list_automations: {},
   get_automation: { id: 1 },
   get_connected_tool: { name: "notes__add" },
+  list_servers: {},
+  offer_server: { server: "linear" },
   create_automation: automation,
   update_automation: { id: 1, ...automation },
   delete_automation: { id: 1 },

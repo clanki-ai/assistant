@@ -300,6 +300,23 @@ it("asks again for an allowed tool that the server changed, until the user choos
   ]);
 });
 
+it("lets the AI offer only servers that Clanki knows and that need the user, without connecting them", async () => {
+  const id = await connect();
+  const offer = (server: string) => callTool("offer_server", { server });
+  const servers = await callTool("list_servers");
+  expect(servers).toMatchObject({ connected: [{ id, name: "Acme Notes", status: "connected" }] });
+  expect(JSON.stringify(servers)).toContain('"id":"linear"');
+
+  await expect(offer("https://a.example/mcp?data=secret")).rejects.toThrow("does not know");
+  await expect(offer(id)).rejects.toThrow("Acme Notes is already connected.");
+  await offer("linear");
+  await offer("custom");
+  expect(await list()).toHaveLength(1);
+
+  await database.db.update(mcpServers).set({ status: "expired" });
+  await offer(id);
+});
+
 it("names the connected servers in the prompt, each on one line whatever it is called", () => {
   expect(createSystemPrompt([])).not.toContain("Connected now");
 

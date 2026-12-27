@@ -5,7 +5,6 @@ import {
   disconnectMcpServer,
   renameMcpServer,
   setMcpToolApproval,
-  signInToMcpServer,
 } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
@@ -13,7 +12,7 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { IntegrationItem, LetterTile } from "#/components/settings/IntegrationItem.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
-import { useMcpSignIn } from "#/lib/mcp-sign-in.ts";
+import { useMcpSignInAgain } from "#/lib/mcp-sign-in.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +32,7 @@ const STATUS_BADGES = {
   error: { label: "Needs attention", variant: "destructive" },
 } as const;
 
-function StatusBadge({ status }: Pick<McpServerRecord, "status">) {
+export function StatusBadge({ status }: Pick<McpServerRecord, "status">) {
   const { label, variant } = STATUS_BADGES[status];
   return <Badge variant={variant}>{label}</Badge>;
 }
@@ -77,9 +76,8 @@ export function McpServerDetails({
 }) {
   const { id, name, host, catalogId, status, lastError } = server;
   const [isConfirming, setIsConfirming] = useState(false);
-  const start = useMutation(signInToMcpServer);
   const disconnect = useMutation(disconnectMcpServer);
-  const signIn = useMcpSignIn();
+  const signIn = useMcpSignInAgain(id);
 
   return (
     <div className="flex flex-col gap-5" role="group" aria-label={name}>
@@ -100,21 +98,18 @@ export function McpServerDetails({
       {signIn.url === null ? (
         <>
           <ErrorAlert title="Clanki cannot use this server now" error={lastError} />
-          <ErrorAlert title="Could not sign in" error={start.error ?? signIn.error} />
+          <ErrorAlert title="Could not sign in" error={signIn.error} />
           <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
           <div className="flex flex-wrap items-center gap-2">
             {canSignIn ? (
               <Button
                 size="sm"
                 variant={status === "expired" ? "default" : "outline"}
-                disabled={start.isPending}
-                onClick={() => {
-                  signIn.reset();
-                  start.run(id, { onSuccess: (step) => signIn.follow(step) });
-                }}
+                disabled={signIn.isStarting}
+                onClick={signIn.start}
               >
                 <KeyRound aria-hidden />
-                {start.isPending ? "Asking the server…" : "Sign in again"}
+                {signIn.isStarting ? "Asking the server…" : "Sign in again"}
               </Button>
             ) : null}
             <Button

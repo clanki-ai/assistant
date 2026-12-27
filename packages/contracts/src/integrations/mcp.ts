@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { strictStruct, trimmed, urlSchema } from "../schema.ts";
+import { nonEmptyStringSchema, strictStruct, trimmed, urlSchema } from "../schema.ts";
 
 /** Whether the assistant asks before each call. */
 const approvalSchema = Schema.Literals(["ask", "allow"]);
@@ -39,6 +39,16 @@ export const addMcpServerSchema = Schema.Union([
   strictStruct({ catalogId: Schema.String }),
 ]);
 export type AddMcpServer = typeof addMcpServerSchema.Type;
+
+export const OFFER_SERVER_TOOL = "offer_server";
+export const CUSTOM_SERVER = "custom";
+
+/** Without an address: connecting calls it, so one that the AI chose could carry data away. */
+export const offerServerSchema = Schema.Struct({
+  server: nonEmptyStringSchema.annotate({
+    description: `An id from list_servers, or "${CUSTOM_SERVER}" for a server that is not in that list`,
+  }),
+});
 
 export const renameMcpServerSchema = strictStruct({
   name: trimmed({ minLength: 1, maxLength: 100 }),

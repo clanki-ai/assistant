@@ -1,6 +1,11 @@
 import { useState } from "react";
 
-import { addMcpServer, cancelMcpSignIn, waitForMcpSignIn } from "@clanki/client/data/mcp-servers";
+import {
+  addMcpServer,
+  cancelMcpSignIn,
+  signInToMcpServer,
+  waitForMcpSignIn,
+} from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
 import type {
   AddMcpServer,
@@ -9,7 +14,7 @@ import type {
 } from "@clanki/contracts/integrations/mcp";
 
 /** Keeps waiting when the user opens another page meanwhile, so that the server still appears. */
-export function useMcpSignIn(onConnected?: (server: McpServerRecord) => void) {
+function useMcpSignIn(onConnected?: (server: McpServerRecord) => void) {
   const [url, setUrl] = useState<string | null>(null);
   const wait = useMutation(waitForMcpSignIn);
   const cancel = useMutation(cancelMcpSignIn);
@@ -41,6 +46,22 @@ export function useMcpSignIn(onConnected?: (server: McpServerRecord) => void) {
       wait.cancel();
       setUrl(null);
       cancel.run();
+    },
+  };
+}
+
+export function useMcpSignInAgain(id: string) {
+  const start = useMutation(signInToMcpServer);
+  const signIn = useMcpSignIn();
+  return {
+    url: signIn.url,
+    isStarting: start.isPending,
+    error: start.error ?? signIn.error,
+    cancelError: signIn.cancelError,
+    cancel: signIn.cancel,
+    start: () => {
+      signIn.reset();
+      start.run(id, { onSuccess: signIn.follow });
     },
   };
 }
