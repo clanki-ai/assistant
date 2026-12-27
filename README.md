@@ -52,18 +52,30 @@ its name in `apps/parcels/app.json` as `{ "name": "Parcels" }` if you like, and 
 ```html
 <ul id="list"></ul>
 <script>
-  // Also takes `order`, `limit` (100, or up to 1000), `columns` and `beforeId`.
-  clanki.query("parcel", { filters: { arrived: false }, sort: "expected" }).then((rows) => {
-    document
-      .getElementById("list")
-      .append(
-        ...rows.map((row) =>
-          Object.assign(document.createElement("li"), { textContent: row.shop }),
-        ),
-      );
-  });
+  clanki.live(
+    "SELECT shop, expected FROM entity_parcel WHERE arrived = ? ORDER BY expected",
+    [false],
+    (rows) => {
+      document
+        .getElementById("list")
+        .replaceChildren(
+          ...rows.map(({ shop, expected }) =>
+            Object.assign(document.createElement("li"), { textContent: `${shop}: ${expected}` }),
+          ),
+        );
+    },
+  );
 </script>
 ```
+
+An app asks for its data with SQL for SQLite. The table of `parcel` is `entity_parcel`, and a yes or no
+in it is `1` or `0`. The values for each `?` come in a list.
+
+- `clanki.live(query, values, show)` calls `show` with the rows now, and again when they change, at most
+  about once a second. When the query fails, Clanki shows why at the bottom of the page. Give a function
+  as the fourth argument to do that yourself. The function that `clanki.live` gives back ends it, such as
+  before you start another one because the user picked a filter.
+- `await clanki.sql(query, values)` gives the rows once, and throws an error that says why it failed.
 
 An app can read everything under Data, and change nothing. It cannot load a script, font or image from
 elsewhere. In a browser, a malicious app can still
