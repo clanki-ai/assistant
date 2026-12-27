@@ -1,25 +1,16 @@
-import type { Server } from "#/lib/server-name.ts";
+import type { Connection } from "./platform.ts";
 
 export type PairingLink = {
-  server: Server;
+  server: Exclude<Connection, { type: "cookie" }>;
   /** Opens one session. */
   token: string;
 };
 
+export type PairingLinkProblem = "not-a-link" | "not-secure";
+
 const TOKEN = /^#([\w-]{22}\.[\w-]{43})$/;
 const CONNECT_TOKENS = /^#([\w-]{43})\.([\w-]{22}\.[\w-]{43})$/;
 const BYTES_32 = /^[\w-]{43}$/;
-
-function isEncrypted(url: URL): boolean {
-  if (url.protocol === "https:") {
-    return true;
-  }
-  // Metro leaves this out of a release build, because `__DEV__` is false there.
-  if (__DEV__) {
-    return url.protocol === "http:" && url.hostname === "127.0.0.1";
-  }
-  return false;
-}
 
 /** `clanki://connect?relay=<host>&server=<ID>&key=<public key>#<device token>.<one-time token>` */
 function parseConnectLink({ searchParams, hash }: URL): PairingLink | null {
@@ -40,7 +31,11 @@ function parseConnectLink({ searchParams, hash }: URL): PairingLink | null {
   return { server: { type: "relay", relay, serverId, serverKey, deviceToken, token: null }, token };
 }
 
-export function parsePairingLink(text: string): PairingLink | Error {
+/** `allowLocal` also takes `http://127.0.0.1`, for development. */
+export function parsePairingLink(
+  text: string,
+  allowLocal: boolean,
+): PairingLink | PairingLinkProblem {
   const url = URL.parse(text.trim());
   const connectLink =
     url?.protocol === "clanki:" && url.host === "connect" ? parseConnectLink(url) : null;
@@ -49,12 +44,11 @@ export function parsePairingLink(text: string): PairingLink | Error {
   }
   const token = TOKEN.exec(url?.hash ?? "")?.[1];
   if (!url || !token || url.pathname !== "/connect" || url.username || url.password) {
-    return new Error(
-      "This is not a link that connects a phone. Get one in the desktop app, under Settings, Account.",
-    );
+    return "not-a-link";
   }
-  if (!isEncrypted(url)) {
-    return new Error("This link is not secure. Clanki only connects to an address with https://.");
+  const isLocal = url.protocol === "http:" && url.hostname === "127.0.0.1";
+  if (url.protocol !== "https:" && !(allowLocal && isLocal)) {
+    return "not-secure";
   }
   return { server: { type: "token", origin: url.origin, token: null }, token };
 }

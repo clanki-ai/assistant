@@ -2,6 +2,11 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, Keyboard, TextInput, View } from "react-native";
 
 import { openSession } from "@clanki/client/data/session";
+import {
+  type PairingLink,
+  type PairingLinkProblem,
+  parsePairingLink,
+} from "@clanki/client/pairing-link";
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
@@ -9,9 +14,14 @@ import { CodeScanner } from "#/components/code-scanner.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Page } from "#/components/page.tsx";
 import { listenForLinks } from "#/lib/opened-link.ts";
-import { type PairingLink, parsePairingLink } from "#/lib/pairing-link.ts";
 import { getNotice } from "#/lib/session.ts";
 import { useColors } from "#/lib/theme.ts";
+
+const LINK_ERRORS: Record<PairingLinkProblem, string> = {
+  "not-a-link":
+    "This is not a link that connects a phone. Get one in the desktop app, under Settings, Account.",
+  "not-secure": "This link is not secure. Clanki only connects to an address with https://.",
+};
 
 /** Whoever makes a code chooses the server, and that server then sees everything the user does. */
 function confirmServer({ server }: PairingLink): Promise<boolean> {
@@ -34,7 +44,7 @@ export default function ConnectScreen() {
   const colors = useColors();
   const [notice, setNotice] = useState(getNotice);
   const [text, setText] = useState("");
-  const [linkError, setLinkError] = useState<Error | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const pairing = useMutation(openLink);
 
   const connect = async (scannedOrPasted: string) => {
@@ -42,9 +52,9 @@ export default function ConnectScreen() {
     Keyboard.dismiss();
     setNotice(null);
     pairing.reset();
-    const link = parsePairingLink(scannedOrPasted);
-    if (link instanceof Error) {
-      setLinkError(link);
+    const link = parsePairingLink(scannedOrPasted, __DEV__);
+    if (typeof link === "string") {
+      setLinkError(LINK_ERRORS[link]);
       return;
     }
     setLinkError(null);

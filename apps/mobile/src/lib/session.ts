@@ -1,31 +1,15 @@
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import { File, Paths } from "expo-file-system";
 import { unregisterForNotificationsAsync } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 
-import type { ServerSession, SessionEnd } from "@clanki/client/platform";
+import { type ServerSession, serverSessionSchema, type SessionEnd } from "@clanki/client/platform";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
-import { withDefault } from "@clanki/contracts/schema";
 import { getServerName } from "#/lib/server-name.ts";
 
 const KEY = "session";
 /** Never leaves this phone, also not in a backup. */
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
-
-const { String: text } = Schema;
-const sessionSchema = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("relay"),
-    relay: text,
-    serverId: text,
-    serverKey: text,
-    deviceToken: text,
-    token: text,
-  }),
-  // Without a type when an older version of the app saved it.
-  Schema.Struct({ type: withDefault(Schema.Literal("token"), "token"), origin: text, token: text }),
-]);
 
 type Notice = { title: string; error: Error | string };
 
@@ -43,7 +27,9 @@ export function readSession(): void {
       SecureStore.setItem(KEY, "", OPTIONS);
       marker.create();
     }
-    session = parseOrNull(sessionSchema, parseJsonRecord(SecureStore.getItem(KEY) ?? ""));
+    const saved = parseJsonRecord(SecureStore.getItem(KEY) ?? "");
+    // Without a type when an older version of the app saved it.
+    session = parseOrNull(serverSessionSchema, { type: "token", ...saved });
   } catch (error) {
     notice = {
       title: "Could not read the saved connection",
