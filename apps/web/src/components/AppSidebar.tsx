@@ -1,8 +1,20 @@
-import { Link, useLocation } from "@tanstack/react-router";
-import { AppWindow, Bug, Database, Settings, SquarePen, Workflow } from "lucide-react";
+import { getRouteApi, Link, useLocation } from "@tanstack/react-router";
+import {
+  AppWindow,
+  ArrowDownToLine,
+  Bug,
+  Database,
+  Settings,
+  SquarePen,
+  Workflow,
+} from "lucide-react";
 
+import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/account";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { ChatList } from "#/components/chat/ChatList.tsx";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -23,8 +35,15 @@ const PAGES = [
   { to: "/automations", label: "Automations", icon: Workflow },
 ] as const;
 
+const route = getRouteApi("/_authenticated");
+
 export function AppSidebar() {
+  const { session } = route.useRouteContext();
   const { setOpenMobile } = useSidebar();
+  // Only the desktop app updates itself, and only its own window may ask it.
+  const update = useQuery(session.kind === "desktop" ? desktopUpdateQuery() : null);
+  const install = useMutation(installDesktopUpdate);
+  const newVersion = update.data?.version ?? null;
   const pathname = useLocation({ select: (location) => location.pathname });
   const closeSheet = () => setOpenMobile(false);
 
@@ -55,35 +74,51 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <nav aria-label="Pages" className="flex items-center gap-1">
-          <FooterLink
-            label="Settings"
-            render={<Link to="." search={{ settings: "account" }} onClick={closeSheet} />}
-          >
-            <Settings aria-hidden />
-          </FooterLink>
-          {PAGES.map(({ to, label, icon: Icon }) => (
+        <ErrorAlert title="Could not look for an update" error={update.error} />
+        <ErrorAlert title="Could not start the update" error={install.error} />
+        <div className="flex items-center justify-between gap-1">
+          <nav aria-label="Pages" className="flex items-center gap-1">
             <FooterLink
-              key={to}
-              label={label}
-              isActive={pathname === to || pathname.startsWith(`${to}/`)}
-              render={<Link to={to} onClick={closeSheet} />}
+              label="Settings"
+              render={<Link to="." search={{ settings: "account" }} onClick={closeSheet} />}
             >
-              <Icon aria-hidden />
+              <Settings aria-hidden />
             </FooterLink>
-          ))}
-          {import.meta.env.VITE_SENTRY_DSN ? (
-            <FooterLink
-              label="Report issue"
-              onClick={() => {
-                closeSheet();
-                void openReportIssueDialog();
-              }}
+            {PAGES.map(({ to, label, icon: Icon }) => (
+              <FooterLink
+                key={to}
+                label={label}
+                isActive={pathname === to || pathname.startsWith(`${to}/`)}
+                render={<Link to={to} onClick={closeSheet} />}
+              >
+                <Icon aria-hidden />
+              </FooterLink>
+            ))}
+            {import.meta.env.VITE_SENTRY_DSN ? (
+              <FooterLink
+                label="Report issue"
+                onClick={() => {
+                  closeSheet();
+                  void openReportIssueDialog();
+                }}
+              >
+                <Bug aria-hidden />
+              </FooterLink>
+            ) : null}
+          </nav>
+          {newVersion === null ? null : (
+            <Button
+              size="icon-sm"
+              className="rounded-full"
+              aria-label={`Restart to update to ${newVersion}`}
+              title={`Restart to update to ${newVersion}`}
+              disabled={install.isPending}
+              onClick={() => install.run()}
             >
-              <Bug aria-hidden />
-            </FooterLink>
-          ) : null}
-        </nav>
+              <ArrowDownToLine aria-hidden />
+            </Button>
+          )}
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

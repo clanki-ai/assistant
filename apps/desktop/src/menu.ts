@@ -7,6 +7,9 @@ type MenuOptions = {
   isElsewhere: boolean;
   onConnect: () => void;
   onReturn: () => void;
+  /** The update that is downloaded. */
+  updateVersion: string | null;
+  onUpdate: () => void;
 };
 
 export function getMenuTemplate({
@@ -15,9 +18,30 @@ export function getMenuTemplate({
   isElsewhere,
   onConnect,
   onReturn,
+  updateVersion,
+  onUpdate,
 }: MenuOptions): MenuItemConstructorOptions[] {
   return [
-    { role: process.platform === "darwin" ? "appMenu" : "fileMenu" },
+    {
+      role: process.platform === "darwin" ? "appMenu" : "fileMenu",
+      // Electron's own, with the update.
+      ...(process.platform === "darwin" && updateVersion !== null
+        ? {
+            submenu: [
+              { role: "about" },
+              { label: `Restart to Update to ${updateVersion}`, click: onUpdate },
+              { type: "separator" },
+              { role: "services" },
+              { type: "separator" },
+              { role: "hide" },
+              { role: "hideOthers" },
+              { role: "unhide" },
+              { type: "separator" },
+              { role: "quit" },
+            ],
+          }
+        : {}),
+    },
     { role: "editMenu" },
     {
       label: "View",

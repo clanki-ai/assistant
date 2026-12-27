@@ -12,8 +12,7 @@ import {
   type TailscaleRequest,
   type TailscaleState,
 } from "@clanki/contracts/api/tailscale";
-import { AppError } from "@clanki/contracts/errors";
-import { parseOrNull } from "@clanki/contracts/parse";
+import { askDesktopApp, type DesktopAppError } from "#/lib/desktop-app.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { PhoneAddress } from "./phone-address.ts";
@@ -30,7 +29,7 @@ export class Tailscale extends Context.Service<
     readonly turn: Semaphore.Semaphore;
     readonly pause: FiberHandle.FiberHandle;
     readonly checks: FiberSet.FiberSet;
-    readonly state: { lastId: number; turnedOff: number; pauseMs: number };
+    readonly state: { turnedOff: number; pauseMs: number };
   }
 >()("@clanki/server/auth/Tailscale") {
   static readonly layer = Layer.effect(
@@ -39,59 +38,20 @@ export class Tailscale extends Context.Service<
       turn: Semaphore.make(1),
       pause: FiberHandle.make(),
       checks: FiberSet.make(),
-      state: Effect.sync(() => ({ lastId: 0, turnedOff: 0, pauseMs: FIRST_PAUSE_MS })),
+      state: Effect.sync(() => ({ turnedOff: 0, pauseMs: FIRST_PAUSE_MS })),
     }),
   );
 }
 
-class DesktopAppGone extends AppError {
-  readonly _tag = "DesktopAppGone";
-
-  constructor() {
-    super("The desktop app is gone", "unavailable", 503);
-  }
-}
-
-class DesktopAppSilent extends AppError {
-  readonly _tag = "DesktopAppSilent";
-
-  constructor() {
-    super("The desktop app did not answer", "timeout", 504);
-  }
-}
-
 type Action = TailscaleRequest["action"];
-type Ask = (
-  action: Action,
-) => Effect.Effect<TailscaleState, DesktopAppGone | DesktopAppSilent, Tailscale>;
+type Ask = (action: Action) => Effect.Effect<TailscaleState, DesktopAppError, Tailscale>;
 
-const askDesktopApp: Ask = Effect.fn("askDesktopApp")(
-  function* (action) {
-    if (!process.connected) {
-      // Sending would end this process.
-      return yield* Effect.fail(new DesktopAppGone());
-    }
-    const { state } = yield* Tailscale;
-    state.lastId += 1;
-    const id = state.lastId;
-    return yield* Effect.callback<TailscaleState>((resume) => {
-      const receive = (message: unknown) => {
-        const reply = parseOrNull(tailscaleReplySchema, message);
-        if (reply?.id === id) {
-          process.off("message", receive);
-          resume(Effect.succeed(reply.state));
-        }
-      };
-      process.on("message", receive);
-      process.send?.({ type: "tailscale", id, action } satisfies TailscaleRequest);
-      return Effect.sync(() => process.off("message", receive));
-    });
-  },
-  Effect.timeoutOrElse({
-    duration: TIMEOUT,
-    orElse: () => Effect.fail(new DesktopAppSilent()),
-  }),
-);
+const askForTailscale: Ask = (action) =>
+  askDesktopApp(
+    tailscaleReplySchema,
+    (id) => ({ type: "tailscale", id, action }) satisfies TailscaleRequest,
+    TIMEOUT,
+  );
 
 export const stopTailscaleRetries = Effect.gen(function* () {
   const { pause, state } = yield* Tailscale;
@@ -119,40 +79,37 @@ const retryLater = Effect.fnUntraced(function* (ask: Ask) {
 export const runTailscale: (
   action: Action,
   ask?: Ask,
-) => Effect.Effect<
-  TailscaleState | null,
-  DesktopAppGone | DesktopAppSilent,
-  Tailscale | PhoneAddress
-> = Effect.fnUntraced(function* (action, ask = askDesktopApp) {
-  if (!getConfig().isDesktopApp) {
-    return null;
-  }
-  const { turn, state } = yield* Tailscale;
-  const phoneAddress = yield* PhoneAddress;
-  if (action === "off") {
-    // First, so that phones are refused whatever Tailscale does.
-    state.turnedOff += 1;
-    phoneAddress.current = null;
-  }
-  const { turnedOff } = state;
-  if (action === "off") {
-    yield* stopTailscaleRetries;
-  }
+) => Effect.Effect<TailscaleState | null, DesktopAppError, Tailscale | PhoneAddress> =
+  Effect.fnUntraced(function* (action, ask = askForTailscale) {
+    if (!getConfig().isDesktopApp) {
+      return null;
+    }
+    const { turn, state } = yield* Tailscale;
+    const phoneAddress = yield* PhoneAddress;
+    if (action === "off") {
+      // First, so that phones are refused whatever Tailscale does.
+      state.turnedOff += 1;
+      phoneAddress.current = null;
+    }
+    const { turnedOff } = state;
+    if (action === "off") {
+      yield* stopTailscaleRetries;
+    }
 
-  const settle = (address: string | null, shouldRetry: boolean) =>
-    Effect.suspend(() => {
-      // It was turned off in the meantime. In one go with the change, or that could still happen.
-      if (turnedOff !== state.turnedOff) {
-        return Effect.void;
-      }
-      phoneAddress.current = address;
-      return shouldRetry ? retryLater(ask) : stopTailscaleRetries;
-    });
-  return yield* Effect.suspend(() => ask(action)).pipe(
-    Effect.tap(({ isOn, address, problem }) =>
-      settle(isOn && problem === null ? address : null, problem !== null && isOn),
-    ),
-    Effect.onError((cause) => settle(null, action !== "off" && !Cause.hasInterruptsOnly(cause))),
-    Semaphore.withPermit(turn),
-  );
-});
+    const settle = (address: string | null, shouldRetry: boolean) =>
+      Effect.suspend(() => {
+        // It was turned off in the meantime. In one go with the change, or that could still happen.
+        if (turnedOff !== state.turnedOff) {
+          return Effect.void;
+        }
+        phoneAddress.current = address;
+        return shouldRetry ? retryLater(ask) : stopTailscaleRetries;
+      });
+    return yield* Effect.suspend(() => ask(action)).pipe(
+      Effect.tap(({ isOn, address, problem }) =>
+        settle(isOn && problem === null ? address : null, problem !== null && isOn),
+      ),
+      Effect.onError((cause) => settle(null, action !== "off" && !Cause.hasInterruptsOnly(cause))),
+      Semaphore.withPermit(turn),
+    );
+  });
