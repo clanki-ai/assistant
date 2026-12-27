@@ -13,7 +13,10 @@ const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
 /** How Claude Code has the model answer in the shape of a schema. It does nothing else. */
 const STRUCTURED_OUTPUT_TOOL = "StructuredOutput";
 
+/** Claude Code searches at Anthropic, and only the results come back to this machine. */
 const WEB_SEARCH_TOOL = "WebSearch";
+/** Claude Code shows nothing itself: it takes the answers from what `canUseTool` returns. */
+export const QUESTION_TOOL = "AskUserQuestion";
 const webSearchInputSchema = z.object({ query: z.string() });
 
 /** Parts of an answer that do nothing on this machine or at the vendor. */
@@ -40,6 +43,8 @@ export const LOCKDOWN_ENVIRONMENT = {
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
 };
 
+type BuiltIns = { webSearch?: boolean; questions?: boolean };
+
 /** Policy of an administrator still applies. `ClaudeGuard` ends the turn if that adds a tool. */
 export const LOCKDOWN_OPTIONS = {
   tools: [],
@@ -56,11 +61,18 @@ export const LOCKDOWN_OPTIONS = {
   verbatimPrompts: true,
 } satisfies Options;
 
-/** Claude Code searches at Anthropic, and only the results come back to this machine. */
-export const WEB_SEARCH_OPTIONS = {
-  tools: [WEB_SEARCH_TOOL],
-  disallowedTools: BUILTIN_TOOL_NAMES.filter((name) => name !== WEB_SEARCH_TOOL),
-} satisfies Options;
+const listBuiltIns = ({ webSearch, questions }: BuiltIns): string[] => [
+  ...(webSearch ? [WEB_SEARCH_TOOL] : []),
+  ...(questions ? [QUESTION_TOOL] : []),
+];
+
+export function allowBuiltIns(builtIns: BuiltIns) {
+  const tools = listBuiltIns(builtIns);
+  return {
+    tools,
+    disallowedTools: BUILTIN_TOOL_NAMES.filter((name) => !tools.includes(name)),
+  } satisfies Options;
+}
 
 export function findWebSearches(message: SDKMessage): WebSearch[] {
   if (message.type !== "assistant") {
@@ -81,15 +93,16 @@ export class ClaudeGuard {
   private readonly endTurn: Block;
   private hasBlocked = false;
 
-  constructor(options: {
-    appTools: readonly string[];
-    webSearch?: boolean;
-    structuredOutput?: boolean;
-    block: Block;
-  }) {
+  constructor(
+    options: {
+      appTools: readonly string[];
+      structuredOutput?: boolean;
+      block: Block;
+    } & BuiltIns,
+  ) {
     this.allowed = new Set([
       ...options.appTools.map(toClaudeToolName),
-      ...(options.webSearch ? [WEB_SEARCH_TOOL] : []),
+      ...listBuiltIns(options),
       ...(options.structuredOutput ? [STRUCTURED_OUTPUT_TOOL] : []),
     ]);
     this.endTurn = options.block;

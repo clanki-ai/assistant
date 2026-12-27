@@ -5,8 +5,10 @@ import { ArrowDown } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  answerQuestion,
   changeChatModel,
   chatQuery,
+  findOpenQuestion,
   reloadChat,
   getAssistantActivity,
   isRunning as isChatRunning,
@@ -29,6 +31,7 @@ import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button } from "@/components/ui/button";
 
 import { ChatComposer } from "./ChatComposer.tsx";
+import { QuestionCard } from "./QuestionCard.tsx";
 import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
 import { ReasoningPanel } from "./ReasoningPanel.tsx";
 
@@ -39,6 +42,7 @@ function isVisiblePart(part: ChatPart) {
     case "text":
       return part.text.trim().length > 0;
     case "image":
+    case "question":
       return true;
     case "tool-call":
       return isApprovalVisible(part);
@@ -143,6 +147,8 @@ function ChatMessageRow({
                 />
               </div>
             );
+          case "question":
+            return <QuestionCard key={part.id} chatId={chatId} part={part} />;
           case "tool-call":
             return <ToolApprovalCard key={part.id} call={part} approvals={approvals} />;
           default:
@@ -179,6 +185,8 @@ export function Chat({ chatId }: { chatId?: string }) {
       reload.run(chatId);
     }
   });
+  const openQuestion = chat && findOpenQuestion(chat);
+  const answer = useMutation(answerQuestion);
   const stop = useMutation(stopChat);
   const changeModel = useMutation(changeChatModel);
 
@@ -242,6 +250,7 @@ export function Chat({ chatId }: { chatId?: string }) {
         error={loadError}
       />
       <AnswerError title="Could not send the message" error={send.error} />
+      <ErrorAlert title="Could not send your answer" error={answer.error} />
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
       <ChatComposer
@@ -256,10 +265,23 @@ export function Chat({ chatId }: { chatId?: string }) {
           )
         }
         isRunning={isRunning}
-        isSending={send.isPending}
+        isAsking={openQuestion !== undefined}
+        isSending={send.isPending || answer.isPending}
         isStopping={stop.isPending}
         onSend={(message, onSent) => {
           stop.reset();
+          answer.reset();
+          if (chatId && openQuestion) {
+            answer.run(
+              {
+                chatId,
+                questionId: openQuestion.id,
+                reply: { type: "message", text: message.text },
+              },
+              { onSuccess: onSent, onError: () => reload.run(chatId) },
+            );
+            return;
+          }
           send.run(
             { chatId, message, modelChoice: newChatChoice ?? undefined },
             {

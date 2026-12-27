@@ -11,7 +11,12 @@ import {
   reloadAiSettings,
   reloadProviders,
 } from "@clanki/client/data/ai-provider";
-import { changeChatModel, isRunning as isChatRunning } from "@clanki/client/data/chats";
+import {
+  answerQuestion,
+  changeChatModel,
+  findOpenQuestion,
+  isRunning as isChatRunning,
+} from "@clanki/client/data/chats";
 import { type ClientError, Refused, Unreachable, Unreadable } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
@@ -65,6 +70,8 @@ export default function ChatScreen() {
   );
 
   const approvals = useApprovals(chat, load);
+  const openQuestion = chat && findOpenQuestion(chat);
+  const answer = useMutation(answerQuestion);
 
   const attach = async () => {
     setIsAttaching(true);
@@ -156,6 +163,7 @@ export default function ChatScreen() {
             isNewChat={chatId === null}
             onOpenChats={() => router.back()}
           />
+          <ErrorAlert title="Could not send your answer" error={answer.error} />
           <ErrorAlert title="Could not stop the answer" error={stop.error} />
           <LoadError
             title="Could not load the AI providers"
@@ -174,7 +182,8 @@ export default function ChatScreen() {
           <ErrorAlert title="Could not add the photos" error={attachError} />
           <Composer
             isRunning={isRunning}
-            isSending={isSending}
+            isAsking={openQuestion !== undefined}
+            isSending={isSending || answer.isPending}
             isStopping={stop.isPending}
             isAttaching={isAttaching}
             text={draft}
@@ -202,10 +211,20 @@ export default function ChatScreen() {
             onChangeText={setDraft}
             onSend={() => {
               stop.reset();
-              send(
-                { text: draft.trim(), images: images.map(({ image }) => image) },
-                newChatChoice ?? undefined,
-              );
+              answer.reset();
+              const text = draft.trim();
+              if (chat && openQuestion) {
+                answer.run(
+                  {
+                    chatId: chat.id,
+                    questionId: openQuestion.id,
+                    reply: { type: "message", text },
+                  },
+                  { onSuccess: () => setDraft(""), onError: load },
+                );
+                return;
+              }
+              send({ text, images: images.map(({ image }) => image) }, newChatChoice ?? undefined);
             }}
             onStop={() => {
               if (chatId !== null) {

@@ -1,4 +1,5 @@
 import type * as Cause from "effect/Cause";
+import type { Question, QuestionReply } from "@clanki/contracts/chats/questions";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -11,8 +12,10 @@ import {
   CallNotWaiting,
   type ContainmentBroken,
   type ProviderUnavailable,
+  QuestionNotOpen,
   SessionBusy,
 } from "./errors.ts";
+import { createQuestionGate, type QuestionGate } from "./question-gate.ts";
 import { runUntil } from "./run-until.ts";
 import { createToolGate, type ToolGate, type ToolResult, type VendorCall } from "./tool-gate.ts";
 import type { AgentSession, SessionEvent, SessionOptions, UserMessage } from "./types.ts";
@@ -38,10 +41,12 @@ export type Turn = {
   onReasoning: (delta: string) => void;
   /** Records a search that the vendor runs itself, so nothing here can hold it back. */
   onWebSearch: (search: WebSearch) => Promise<void>;
+  /** Rejects when the turn ends before the user answers. */
+  ask: (id: string, questions: readonly Question[]) => Promise<QuestionReply>;
   block: Block;
 };
 
-type RunningTurn = { gate: ToolGate; stop: Effect.Effect<undefined> };
+type RunningTurn = { gate: ToolGate; questions: QuestionGate; stop: Effect.Effect<undefined> };
 
 export function createSession({
   id,
@@ -84,6 +89,12 @@ export function createSession({
       signal,
       block,
     });
+    const questions = createQuestionGate({
+      sessionId: id,
+      store: options.toolCalls,
+      emit,
+      signal,
+    });
     const recordSearch = Effect.fnUntraced(function* ({ id: callId, query }: WebSearch) {
       const call = { name: WEB_SEARCH, input: { query } };
       if (yield* options.toolCalls.add({ ...call, sessionId: id, callId, state: "finished" })) {
@@ -103,7 +114,7 @@ export function createSession({
         Effect.exit,
         // `end` resumes this before it aborts `signal`, which has to come first.
         Effect.andThen(Effect.yieldNow),
-        Effect.andThen(gate.close),
+        Effect.andThen(Effect.andThen(questions.close, gate.close)),
         Effect.forkChild({ uninterruptible: true }),
       );
       const outcome = yield* Effect.suspend(() =>
@@ -117,6 +128,7 @@ export function createSession({
           block,
           onText: (delta) => emit({ type: "text", delta }),
           onReasoning: (delta) => emit({ type: "reasoning", delta }),
+          ask: (questionId, asked) => runPromise(questions.ask(questionId, asked)),
           onWebSearch: (search) => runPromise(recordSearch(search)),
         }),
       ).pipe(Effect.as({ stopped: false }), (run) => runUntil(ended, run), Effect.exit);
@@ -152,7 +164,7 @@ export function createSession({
     if (running) {
       return yield* Effect.fail(new SessionBusy());
     }
-    running = { gate, stop };
+    running = { gate, questions, stop };
     yield* Effect.forkDetach(work, { uninterruptible: true });
     return { events: Stream.fromQueue(events), stop };
   });
@@ -169,6 +181,10 @@ export function createSession({
     decide: Effect.fnUntraced(function* (callId, approved) {
       const { gate } = running ?? (yield* Effect.fail(new CallNotWaiting()));
       yield* gate.decide(callId, approved);
+    }),
+    answer: Effect.fnUntraced(function* (questionId, reply) {
+      const { questions } = running ?? (yield* Effect.fail(new QuestionNotOpen()));
+      yield* questions.answer(questionId, reply);
     }),
     stop: Effect.suspend(() => Effect.asVoid(running?.stop ?? Effect.void)),
   };

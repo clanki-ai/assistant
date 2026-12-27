@@ -23,13 +23,14 @@ const EXPO_URL = "https://exp.host/--/api/v2/push";
 const TEXTS = {
   answer: "You have a new message.",
   approval: "Clanki needs your approval.",
+  question: "Clanki has a question for you.",
 };
 /** Apple has answered Expo by then. Expo forgets receipts after a day. */
 const RECEIPT_DELAY_MS = 15 * 60_000;
 
 const notificationFields = {
   chatId: Schema.String,
-  about: Schema.Literals(["answer", "approval"]),
+  about: Schema.Literals(["answer", "approval", "question"]),
 };
 const notificationSchema = Schema.Struct(notificationFields);
 type Notification = typeof notificationSchema.Type;

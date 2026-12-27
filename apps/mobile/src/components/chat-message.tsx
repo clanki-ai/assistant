@@ -15,6 +15,7 @@ import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
+import { QuestionCard } from "#/components/question-card.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
@@ -63,6 +64,9 @@ function Part({ chatId, part, isUser, approvals }: PartProps) {
   const colors = useColors();
   if (part.type === "image") {
     return <Attachment chatId={chatId} imageId={part.id} />;
+  }
+  if (part.type === "question") {
+    return <QuestionCard chatId={chatId} part={part} />;
   }
   if (part.type === "tool-call" && isApprovalVisible(part)) {
     return <ToolApprovalCard call={part} approvals={approvals} />;

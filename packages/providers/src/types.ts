@@ -1,4 +1,5 @@
 import type { ToolOrigin } from "@clanki/contracts/chats/types";
+import type { Question, QuestionReply } from "@clanki/contracts/chats/questions";
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
@@ -7,8 +8,10 @@ import type { z } from "zod";
 
 import type {
   AiError,
+  AnswerRefused,
   CallNotWaiting,
   ProviderUnavailable,
+  QuestionNotOpen,
   SessionBusy,
   SignInRequired,
   ToolFailed,
@@ -46,6 +49,8 @@ export type SessionOptions = {
   toolCalls: ToolCallStore;
   /** Lets the model search the web at the vendor. It gets results, but cannot open pages. */
   webSearch?: boolean;
+  /** Lets the model ask the user questions with choices, if the vendor has a tool for that. */
+  questions?: boolean;
   model?: string;
   /** A UUID. */
   id?: string;
@@ -75,6 +80,8 @@ export type SessionEvent =
     }
   | { type: "tool-running"; id: string }
   | { type: "tool-finished"; id: string; outcome: ToolOutcome }
+  | { type: "question"; id: string; questions: readonly Question[] }
+  | { type: "question-answered"; id: string; reply: QuestionReply }
   | { type: "done"; stopped: boolean };
 
 export type ToolOutcome = "finished" | "failed" | "denied" | "cancelled";
@@ -88,6 +95,10 @@ export type AgentSession = {
   ) => Effect.Effect<Stream.Stream<SessionEvent, AiError>, SessionBusy, Scope.Scope>;
   /** An approval succeeds once the tool starts, and fails when the turn ends before that. */
   decide: (callId: string, approved: boolean) => Effect.Effect<void, CallNotWaiting>;
+  answer: (
+    questionId: string,
+    reply: QuestionReply,
+  ) => Effect.Effect<void, AnswerRefused | QuestionNotOpen>;
   /** Waits for a running tool up to 10 s, and as long again for a store that does not respond. */
   readonly stop: Effect.Effect<void>;
 };

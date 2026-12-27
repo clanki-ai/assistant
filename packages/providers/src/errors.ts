@@ -48,6 +48,22 @@ export class CallNotWaiting extends AppError {
   }
 }
 
+export class QuestionNotOpen extends AppError {
+  readonly _tag = "QuestionNotOpen";
+
+  constructor() {
+    super("This question is not waiting for an answer.", "question_not_open", 409);
+  }
+}
+
+export class AnswerRefused extends AppError {
+  readonly _tag = "AnswerRefused";
+
+  constructor() {
+    super("The answer does not fit the question.", "answer_refused", 400);
+  }
+}
+
 /** The message is for the user. The vendor's own text goes only in `cause`, for the log. */
 export class ProviderFailed extends AppError {
   readonly _tag = "ProviderFailed";

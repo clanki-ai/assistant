@@ -9,6 +9,7 @@ const ACTIVITY_LABELS = {
   idle: [],
   running: ["Answering"],
   waiting: ["Waiting for your approval"],
+  asking: ["Has a question for you"],
 };
 
 export default function ChatsScreen() {

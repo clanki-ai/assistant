@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { QuestionReply } from "@clanki/contracts/chats/questions";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { assert, afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -11,7 +12,7 @@ import { z } from "zod";
 import { collect, describeSessions, type ModelStep } from "../testing/session-contract.ts";
 import type { AiError } from "../errors.ts";
 import { MemoryToolCallStore } from "../tool-calls.ts";
-import type { SessionOptions } from "../types.ts";
+import type { AgentSession, SessionOptions } from "../types.ts";
 import { createClaudeProvider } from "./index.ts";
 import { ClaudeGuard, toClaudeToolName } from "./lockdown.ts";
 import { findProgram } from "./program.ts";
@@ -48,6 +49,9 @@ const toAnswer = (step: Exclude<ModelStep, { type: "web-search" }>): ApiAnswer =
     ? { type: "tool_use", id: "foreign", name: "Bash", input: { command: "id" } }
     : step;
 };
+
+const answer = (session: AgentSession, id: string, reply: QuestionReply) =>
+  Effect.runPromise(session.answer(id, reply));
 
 describe.skipIf(!claude)("Claude", () => {
   let api: Awaited<ReturnType<typeof startFakeApi>>;
@@ -180,6 +184,111 @@ describe.skipIf(!claude)("Claude", () => {
 
     const names = api.requests()[0]?.tools.map(({ name }) => name) ?? [];
     expect(names.filter((name) => name !== "DeferredToolPlaceholder")).toStrictEqual(["WebSearch"]);
+  });
+
+  describe("questions of Claude", () => {
+    const colour = {
+      question: "Which colour?",
+      header: "Colour",
+      multiSelect: false,
+      options: [
+        { label: "Red", description: "Warm" },
+        { label: "Blue", description: "Cold" },
+      ],
+    };
+    const sizes = { ...colour, question: "Which sizes?", header: "Sizes", multiSelect: true };
+    const place = { ...colour, question: "Which place?", header: "Place" };
+
+    const ask = async (react: (session: AgentSession, id: string) => Promise<void> | void) => {
+      const toolCalls = new MemoryToolCallStore();
+      const session = openSession({ questions: true, toolCalls });
+      api.script(
+        {
+          type: "tool_use",
+          id: "ask-1",
+          name: "AskUserQuestion",
+          input: { questions: [colour, sizes, place] },
+        },
+        { type: "text", text: "Thanks." },
+      );
+      const events = await collect(session, { text: "Paint it" }, async (event) => {
+        if (event.type === "question") {
+          await react(session, event.id);
+        }
+      });
+      const [call] = toolCalls.calls.values();
+      return { events, call, received: JSON.stringify(api.requests().at(-1)?.messages.at(-1)) };
+    };
+
+    it("reach the user, and the answers reach Claude", async () => {
+      const reply: QuestionReply = {
+        type: "answers",
+        answers: [
+          { choices: ["Red"], text: "" },
+          { choices: ["Red", "Blue"], text: "and green" },
+          { choices: [], text: "" },
+        ],
+      };
+
+      const { events, call, received } = await ask((session, id) => answer(session, id, reply));
+
+      expect(events).toStrictEqual([
+        { type: "question", id: "ask-1", questions: [colour, sizes, place] },
+        { type: "question-answered", id: "ask-1", reply },
+        { type: "text", delta: "Thanks." },
+        { type: "done", stopped: false },
+      ]);
+      expect(call).toMatchObject({ name: "ask_user", state: "finished" });
+      expect(received).toContain(String.raw`\"Which colour?\"=\"Red\"`);
+      expect(received).toContain(String.raw`\"Which sizes?\"=\"Red, Blue, and green\"`);
+      expect(received).toContain("skipped question 3");
+    });
+
+    it("can be answered with a message", async () => {
+      const { received } = await ask((session, id) =>
+        answer(session, id, { type: "message", text: "Surprise me" }),
+      );
+
+      expect(received).toContain("The user responded: Surprise me");
+    });
+
+    it("refuse an answer that does not fit, a second one, and an approval", async () => {
+      const refusals: unknown[] = [];
+      const attempt = async (work: Promise<void>) => {
+        const [result] = await Promise.allSettled([work]);
+        refusals.push(result.status === "rejected" ? result.reason : null);
+      };
+      const none = { choices: [], text: "" };
+
+      await ask(async (session, id) => {
+        for (const answers of [
+          [none],
+          [{ choices: ["Green"], text: "" }, none, none],
+          [{ choices: ["Red", "Blue"], text: "" }, none, none],
+        ]) {
+          await attempt(answer(session, id, { type: "answers", answers }));
+        }
+        await attempt(Effect.runPromise(session.decide(id, true)));
+        await answer(session, id, { type: "message", text: "Red" });
+        await attempt(answer(session, id, { type: "message", text: "Blue" }));
+      });
+
+      expect(refusals).toMatchObject([
+        { code: "answer_refused" },
+        { code: "answer_refused" },
+        { code: "answer_refused" },
+        { code: "approval-refused" },
+        { code: "question_not_open" },
+      ]);
+    });
+
+    it("are over when the turn stops", async () => {
+      const { events } = await ask((session) => {
+        void Effect.runPromise(session.stop);
+      });
+
+      expect(events.slice(1)).toStrictEqual([{ type: "done", stopped: true }]);
+    });
   });
 
   it("sends the earlier messages and images along", async () => {

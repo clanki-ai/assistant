@@ -35,6 +35,7 @@ import { chatEventsRoute as eventsRoute } from "./chats/$chatId/events.ts";
 import { chatImageRoute as imageRoute } from "./chats/$chatId/images/$imageId.ts";
 import { chatMessagesRoute as messagesRoute } from "./chats/$chatId/messages.ts";
 import { chatStopRoute as stopRoute } from "./chats/$chatId/stop.ts";
+import { chatQuestionRoute } from "./chats/$chatId/questions/$questionId.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
 
 const parseChat = Schema.decodeUnknownSync(chatSchema);
@@ -127,6 +128,9 @@ const send = (chatId: string, text = "Go on") =>
   callApi(messagesRoute, "POST", { params: { chatId }, body: { text } });
 const decide = (chatId: string, callId: string, approved: boolean) =>
   callApi(toolCallRoute, "POST", { params: { chatId, callId }, body: { approved } });
+const RED = { type: "message", text: "Red" };
+const answerColour = (chatId: string, body: unknown = RED) =>
+  callApi(chatQuestionRoute, "POST", { params: { chatId, questionId: "ask-1" }, body });
 const loadChat = async (chatId: string) =>
   parseChat(await readData(await callApi(chatRoute, "GET", { params: { chatId } })));
 
@@ -180,6 +184,65 @@ function countStatuses(responses: Response[]) {
   }
   return counts;
 }
+
+const COLOUR = {
+  question: "Which colour?",
+  header: "Colour",
+  multiSelect: false,
+  options: [{ label: "Red", description: "Warm" }],
+};
+
+async function askForColour() {
+  runTurn.mockImplementationOnce(async ({ ask, onText }) => {
+    onText(JSON.stringify(await ask("ask-1", [COLOUR])));
+  });
+  const chat = await startChat("Paint it");
+  await waitForApproval(chat.id, "ask-1");
+  return chat;
+}
+
+describe("a question of the assistant", () => {
+  const question = { type: "question", id: "ask-1", questions: [COLOUR] };
+
+  it("waits for the user, tells the phone, and keeps the answer", async () => {
+    const { id } = await askForColour();
+    expect(parseChats(await readData(await callApi(chatsRoute, "GET")))).toMatchObject([
+      { activity: "asking" },
+    ]);
+    await vi.waitFor(async () =>
+      expect(await notifications()).toStrictEqual([
+        ["notification", { chatId: id, about: "question" }],
+      ]),
+    );
+
+    const reply = { type: "answers", answers: [{ choices: ["Red"], text: "" }] };
+    expect((await answerColour(id, reply)).status).toBe(200);
+
+    expect(await waitForAnswer(id)).toMatchObject({
+      status: "done",
+      parts: [
+        { ...question, state: "answered", reply },
+        { type: "text", text: JSON.stringify(reply) },
+      ],
+    });
+  });
+
+  it("cannot be answered with an approval, or after the user stopped", async () => {
+    const { id } = await askForColour();
+
+    expect((await decide(id, "ask-1", true)).status).toBe(409);
+    await callApi(stopRoute, "POST", { params: { chatId: id } });
+
+    expect(await readError(await answerColour(id))).toStrictEqual({
+      status: 409,
+      code: "question_not_open",
+    });
+    expect(await waitForAnswer(id)).toMatchObject({
+      status: "stopped",
+      parts: [{ ...question, state: "cancelled", reply: null }],
+    });
+  });
+});
 
 describe("a tool call that needs approval", () => {
   it("is any call that changes tables or automations", async () => {
@@ -603,15 +666,16 @@ describe("chats", () => {
         callApi(stopRoute, "POST", { params: { chatId: id } }),
         send(id),
         decide(id, "call-1", true),
+        answerColour(id),
       ]);
 
     signedInUser.mockReturnValue(undefined);
     expect((await attempts()).map(({ status }) => status)).toStrictEqual(
-      Array.from({ length: 7 }).fill(401),
+      Array.from({ length: 8 }).fill(401),
     );
     signedInUser.mockReturnValue("user-2");
     expect((await attempts()).map(({ status }) => status)).toStrictEqual(
-      Array.from({ length: 7 }).fill(404),
+      Array.from({ length: 8 }).fill(404),
     );
     expect(await entityNames()).toStrictEqual(["groceries"]);
   });

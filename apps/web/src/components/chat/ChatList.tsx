@@ -24,7 +24,11 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-const ACTIVITY_LABELS = { running: "Answering", waiting: "Waiting for your approval" };
+const ACTIVITY_LABELS = {
+  running: "Answering",
+  waiting: "Waiting for your approval",
+  asking: "Has a question for you",
+};
 
 export function ChatList({ onOpen }: { onOpen: () => void }) {
   const pathname = useLocation({ select: (location) => location.pathname });
