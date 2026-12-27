@@ -4,11 +4,13 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@clanki/db";
+import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "../jobs/index.ts";
 import { jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 
+import { topics } from "@clanki/contracts/topics";
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
   AutomationRecord,
@@ -114,7 +116,8 @@ export const findLatestAutomationRun = Effect.fnUntraced(function* (automationId
   return row ? toAutomationRunRecord(row) : null;
 });
 
-// Run these in one batch, so that a run and its job never exist without each other.
+// Run these in one batch, so that a run and its job never exist without each other. Whoever does also
+// announces the runs of the automation.
 export function automationRunStatements(
   db: Database,
   automation: AutomationRecord,
@@ -156,13 +159,13 @@ export function automationRunStatements(
   ];
 }
 
-const updateRun = (
+const moveRun = (
   runId: number,
   changes: Partial<typeof automationRuns.$inferInsert>,
   onlyWhile?: AutomationRunStatus,
 ) =>
-  query((db) =>
-    db
+  query(async (db) => {
+    const moved = await db
       .update(automationRuns)
       .set(changes)
       .where(
@@ -170,22 +173,33 @@ const updateRun = (
           eq(automationRuns.id, runId),
           onlyWhile ? eq(automationRuns.status, onlyWhile) : undefined,
         ),
-      ),
-  );
+      )
+      .returning({ automationId: automationRuns.automationId });
+    // None when a run that failed before is tried again.
+    for (const { automationId } of moved) {
+      announce([topics.automationRuns(automationId)]);
+    }
+  });
 
 export const markAutomationRunRunning = (runId: number) =>
-  updateRun(runId, { status: "running", startedAt: new Date() }, "pending");
+  moveRun(runId, { status: "running", startedAt: new Date() }, "pending");
 
 export const persistAutomationRunStepResults = (
   runId: number,
   stepResults: Record<string, unknown>,
-) => updateRun(runId, { stepResults: JSON.stringify(stepResults) });
+) =>
+  query((db) =>
+    db
+      .update(automationRuns)
+      .set({ stepResults: JSON.stringify(stepResults) })
+      .where(eq(automationRuns.id, runId)),
+  );
 
 export const markAutomationRunSuccess = (runId: number) =>
-  updateRun(runId, { status: "success", finishedAt: new Date() });
+  moveRun(runId, { status: "success", finishedAt: new Date() });
 
 export const markAutomationRunFailed = (runId: number, message: string) =>
-  updateRun(runId, { status: "failed", error: message, finishedAt: new Date() });
+  moveRun(runId, { status: "failed", error: message, finishedAt: new Date() });
 
 export function isTerminalRunStatus(status: AutomationRunStatus): boolean {
   return status === "success" || status === "failed";

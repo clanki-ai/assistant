@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
-import { defineApi, endpoint } from "@clanki/contracts/api/contract";
+import { defineApi, readEndpoint } from "@clanki/contracts/api/contract";
 
 import { request, requestDataUrl, requestEvents } from "./request.ts";
 import { Session } from "./session.ts";
@@ -14,7 +14,7 @@ import { data, eventStream, fakeRelay, fakeServer, lateAnswer, settle } from "./
 const FILMS = "GET https://mac.example/api/films";
 const EVENTS = "GET https://mac.example/api/events";
 const filmsApi = defineApi("/api/films", {
-  GET: endpoint({ data: Schema.Array(Schema.String) }),
+  GET: readEndpoint({ data: Schema.Array(Schema.String), topics: "none" }),
 });
 const eventSchema = Schema.Struct({ title: Schema.String });
 const loadFilms = request(filmsApi, "GET");

@@ -10,7 +10,9 @@ import * as Semaphore from "effect/Semaphore";
 
 import { AppError, isAppError } from "@clanki/contracts/errors";
 import type { MailProvider } from "@clanki/contracts/integrations/mail/provider";
+import { topics } from "@clanki/contracts/topics";
 import { integrations } from "@clanki/db/schema";
+import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 import { enqueueJob } from "@clanki/engine/jobs";
 
@@ -115,7 +117,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
   const getNextLogin = (now: number) =>
     logins.getWait(nextLogin, now) > 0 ? "automatic" : nextLogin;
 
-  function announce(isConnected: boolean) {
+  function endAttempt(isConnected: boolean) {
     Deferred.doneUnsafe(attempt, Effect.succeed(isConnected));
     attempt = Deferred.makeUnsafe();
     Latch.closeUnsafe(isWanted);
@@ -206,7 +208,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     const connectedAt = yield* Clock.currentTimeMillis;
     const passedBefore = reading.passed;
     connection = used;
-    announce(true);
+    endAttempt(true);
     isThorough = true;
     Latch.openUnsafe(news);
     const reason = yield* Effect.raceAllFirst([used.ended, watch, queueSyncs]).pipe(
@@ -238,7 +240,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
       Effect.sync(() => {
         problem = error;
         // Not when a connection has ended: who waits by then, waits for the next.
-        announce(false);
+        endAttempt(false);
       }),
     ),
   );
@@ -252,12 +254,13 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
   }
 
   const saveProblem = (message: string, isBlocked: boolean) =>
-    query((db) =>
-      db
+    query(async (db) => {
+      await db
         .update(integrations)
         .set({ lastSyncError: message, ...(isBlocked ? { status: "error" } : {}) })
-        .where(eq(integrations.id, integrationId)),
-    ).pipe(Effect.catchDefect((error) => report(error, "mail_connection")));
+        .where(eq(integrations.id, integrationId));
+      announce([topics.integrations]);
+    }).pipe(Effect.catchDefect((error) => report(error, "mail_connection")));
 
   const keep = Effect.gen(function* () {
     for (;;) {
@@ -279,7 +282,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     Effect.ensuring(
       Effect.sync(() => {
         isStopping = true;
-        announce(false);
+        endAttempt(false);
       }),
     ),
   );

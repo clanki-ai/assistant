@@ -100,6 +100,9 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   load must never look empty, so never write `data ?? []`.
 - Write rows only through the rows module, so that the automation runs they start are saved with them,
   and open apps hear of the change.
+- Every `GET` endpoint names the topics of its answer (`packages/contracts/src/topics.ts`), or says
+  that no topic can tell that it changed. The module that owns a write announces its topics once it is
+  saved, never an API route, because the AI, jobs and other devices write without one.
 - Write several statements atomically, in one `db.batch()`. `db.transaction()` throws, because it can
   lose writes after the database was busy.
 - Server code uses Effect 4. Follow `lib/chats/turns.ts` in `apps/server`, and trust

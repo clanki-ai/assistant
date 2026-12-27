@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 import { getEntityColumns } from "@clanki/ontology/introspect";
 import { checkColumnsUnmanaged, checkRowsUnmanaged } from "@clanki/ontology/rows";
@@ -17,6 +18,7 @@ import type {
 } from "@clanki/contracts/automations/types";
 import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 import type { OntologyEventType } from "@clanki/contracts/ontology/types";
+import { topics } from "@clanki/contracts/topics";
 import { findStepTools } from "./connected-tools.ts";
 import { InvalidAutomation } from "./errors.ts";
 import { nextRunTime, validateSchedule } from "./schedule.ts";
@@ -123,8 +125,8 @@ export const createAutomation = Effect.fnUntraced(function* (
   yield* checkDefinition(userId, input.definition);
 
   const now = new Date();
-  const rows = yield* query((db) =>
-    db
+  const rows = yield* query(async (db) => {
+    const created = await db
       .insert(automations)
       .values({
         userId,
@@ -137,8 +139,10 @@ export const createAutomation = Effect.fnUntraced(function* (
         createdAt: now,
         updatedAt: now,
       })
-      .returning(),
-  );
+      .returning();
+    announce([topics.automations]);
+    return created;
+  });
 
   return toAutomationRecord(
     rows.at(0) ?? (yield* Effect.die(new Error("The database did not return the automation"))),
@@ -163,8 +167,8 @@ export const updateAutomation = Effect.fnUntraced(function* (
   const isEnabled = input.enabled ?? current.enabled;
   const nextRunAt = isEnabled ? nextRunTime(definition ?? current.definition, now) : null;
 
-  const rows = yield* query((db) =>
-    db
+  const rows = yield* query(async (db) => {
+    const updated = await db
       .update(automations)
       .set({
         ...(input.name === undefined ? {} : { name: input.name }),
@@ -176,19 +180,25 @@ export const updateAutomation = Effect.fnUntraced(function* (
         updatedAt: now,
       })
       .where(and(eq(automations.id, id), eq(automations.userId, userId)))
-      .returning(),
-  );
+      .returning();
+    announce([topics.automations]);
+    return updated;
+  });
 
   return toAutomationRecord(rows.at(0) ?? (yield* Effect.fail(new AutomationNotFound(id))));
 });
 
 export const deleteAutomation = Effect.fnUntraced(function* (id: number, userId: string) {
-  const rows = yield* query((db) =>
-    db
+  const rows = yield* query(async (db) => {
+    const deleted = await db
       .delete(automations)
       .where(and(eq(automations.id, id), eq(automations.userId, userId)))
-      .returning(),
-  );
+      .returning();
+    if (deleted.length > 0) {
+      announce([topics.automations, topics.automationRuns(id)]);
+    }
+    return deleted;
+  });
 
   if (!rows.at(0)) {
     return yield* Effect.fail(new AutomationNotFound(id));

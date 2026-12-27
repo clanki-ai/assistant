@@ -40,7 +40,7 @@ import { noteSchema } from "../notes/types.ts";
 import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { topics } from "../topics.ts";
-import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
+import { defineApi, endpoint, noContent, notJson, readEndpoint } from "./contract.ts";
 import { desktopUpdateSchema } from "./desktop-update.ts";
 import {
   deviceSchema,
@@ -63,18 +63,23 @@ import { switchTailscaleSchema, tailscaleStateSchema } from "./tailscale.ts";
 
 const isTrue = Schema.Literal(true);
 
+// `topics` is "none" for a stream or a file, and where a comment says why.
+
+/** Kept by the vendors. Asking starts their programs, so not each time that an app connects again. */
 export const aiProvidersApi = defineApi("/api/ai-provider", {
-  GET: endpoint({ data: Schema.Array(providerInfoSchema) }),
+  GET: readEndpoint({ data: Schema.Array(providerInfoSchema), topics: "none" }),
 });
 export const aiSettingsApi = defineApi("/api/ai-settings", {
-  GET: endpoint({ data: aiSettingsSchema }),
+  GET: readEndpoint({ data: aiSettingsSchema, topics: () => [topics.aiSettings] }),
   PATCH: endpoint({ body: chooseModelSchema, data: chooseModelSchema }),
 });
+/** Of the vendor. */
 export const modelsApi = defineApi("/api/ai-provider/$provider/models", {
-  GET: endpoint({ data: modelsSchema }),
+  GET: readEndpoint({ data: modelsSchema, topics: "none" }),
 });
+/** `GET` waits until the sign-in is over. */
 export const signInApi = defineApi("/api/ai-provider/$provider/sign-in", {
-  GET: endpoint({ data: Schema.Struct({ signedIn: isTrue }) }),
+  GET: readEndpoint({ data: Schema.Struct({ signedIn: isTrue }), topics: "none" }),
   POST: endpoint({ data: signInStepSchema }),
   DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
 });
@@ -86,14 +91,17 @@ export const signOutApi = defineApi("/api/ai-provider/$provider/sign-out", {
 });
 
 export const appsApi = defineApi("/api/apps", {
-  GET: endpoint({ data: Schema.Array(appSummarySchema) }),
+  GET: readEndpoint({ data: Schema.Array(appSummarySchema), topics: () => [topics.apps] }),
 });
 export const appApi = defineApi("/api/apps/$slug", {
-  GET: endpoint({ data: appSchema }),
+  GET: readEndpoint({ data: appSchema, topics: (getParam) => [topics.app(getParam("slug"))] }),
 });
 
 export const automationsApi = defineApi("/api/automations", {
-  GET: endpoint({ data: Schema.Array(automationRecordSchema) }),
+  GET: readEndpoint({
+    data: Schema.Array(automationRecordSchema),
+    topics: () => [topics.automations],
+  }),
   POST: endpoint({ body: createAutomationSchema, data: automationRecordSchema }),
 });
 export const automationApi = defineApi("/api/automations/$id", {
@@ -101,23 +109,26 @@ export const automationApi = defineApi("/api/automations/$id", {
   DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
 export const automationRunsApi = defineApi("/api/automations/$id/runs", {
-  GET: endpoint({ data: Schema.Array(automationRunRecordSchema) }),
+  GET: readEndpoint({
+    data: Schema.Array(automationRunRecordSchema),
+    topics: (getParam) => [topics.automationRuns(getParam("id"))],
+  }),
 });
 
 export const chatsApi = defineApi("/api/chats", {
-  GET: endpoint({ data: Schema.Array(chatSummarySchema), topics: () => [topics.chats] }),
+  GET: readEndpoint({ data: Schema.Array(chatSummarySchema), topics: () => [topics.chats] }),
   POST: endpoint({ body: createChatSchema, data: chatSchema }),
 });
 export const chatApi = defineApi("/api/chats/$chatId", {
-  GET: endpoint({ data: chatSchema, topics: (getParam) => [topics.chat(getParam("chatId"))] }),
+  GET: readEndpoint({ data: chatSchema, topics: (getParam) => [topics.chat(getParam("chatId"))] }),
   PATCH: endpoint({ body: updateChatSchema, data: updateChatSchema }),
   DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
 export const chatEventsApi = defineApi("/api/chats/$chatId/events", {
-  GET: endpoint({ data: notJson }),
+  GET: readEndpoint({ data: notJson, topics: "none" }),
 });
 export const chatImageApi = defineApi("/api/chats/$chatId/images/$imageId", {
-  GET: endpoint({ data: notJson }),
+  GET: readEndpoint({ data: notJson, topics: "none" }),
 });
 export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
   POST: endpoint({ body: userMessageSchema, data: chatSchema }),
@@ -133,14 +144,14 @@ export const toolCallApi = defineApi("/api/chats/$chatId/tool-calls/$callId", {
 });
 
 export const devicesApi = defineApi("/api/devices", {
-  GET: endpoint({ data: Schema.Array(deviceSchema) }),
+  GET: readEndpoint({ data: Schema.Array(deviceSchema), topics: () => [topics.devices] }),
 });
 export const deviceApi = defineApi("/api/devices/$id", {
   DELETE: endpoint({ data: Schema.Null }),
 });
-/** Of the phone that asks. */
+/** Of the phone that asks, and that changes it. */
 export const notificationsApi = defineApi("/api/notifications", {
-  GET: endpoint({ data: notificationsSchema }),
+  GET: readEndpoint({ data: notificationsSchema, topics: "none" }),
   PUT: endpoint({ body: pushTokenSchema, data: notificationsSchema }),
   DELETE: endpoint({ data: notificationsSchema }),
 });
@@ -150,28 +161,30 @@ export const pairingLinksApi = defineApi("/api/pairing-links", {
 export const pairingLinkApi = defineApi("/api/pairing-links/$id", {
   DELETE: endpoint({ data: Schema.Null }),
 });
+/** The state is that of Tailscale itself, which `GET` starts when the switch is on. */
 export const tailscaleApi = defineApi("/api/tailscale", {
-  GET: endpoint({ data: Schema.NullOr(tailscaleStateSchema) }),
+  GET: readEndpoint({ data: Schema.NullOr(tailscaleStateSchema), topics: "none" }),
   PUT: endpoint({ body: switchTailscaleSchema, data: Schema.NullOr(tailscaleStateSchema) }),
 });
-/** Of the desktop app that runs the server. */
+/** Of the desktop app that runs the server, which does not tell the server about an update. */
 export const desktopUpdateApi = defineApi("/api/desktop-update", {
-  GET: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
+  GET: readEndpoint({ data: Schema.NullOr(desktopUpdateSchema), topics: "none" }),
   /** Starts the app again with the update. */
   POST: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
 });
 export const connectApi = defineApi("/api/connect", {
-  GET: endpoint({ data: connectStateSchema }),
+  GET: readEndpoint({ data: connectStateSchema, topics: () => [topics.connect] }),
   PUT: endpoint({ body: switchConnectSchema, data: connectStateSchema }),
 });
-/** Of the relay, which may require one. */
+/** Of the relay, which may require one. The account service keeps the email address. */
 export const connectAccountApi = defineApi("/api/connect/account", {
-  GET: endpoint({ data: accountEmailSchema }),
+  GET: readEndpoint({ data: accountEmailSchema, topics: "none" }),
   POST: endpoint({ data: connectStateSchema }),
   DELETE: endpoint({ data: connectStateSchema }),
 });
+/** What a session is stays the same until it ends, which every request finds out. */
 export const sessionApi = defineApi("/api/session", {
-  GET: endpoint({ data: sessionInfoSchema }),
+  GET: readEndpoint({ data: sessionInfoSchema, topics: "none" }),
   POST: endpoint({ body: credentialSchema, data: sessionOpenedSchema }),
   DELETE: endpoint({ data: noContent }),
 });
@@ -180,11 +193,11 @@ export const sessionsApi = defineApi("/api/sessions", {
 });
 
 export const entitiesApi = defineApi("/api/entities", {
-  GET: endpoint({ data: Schema.Array(entityRecordSchema), topics: () => [topics.entities] }),
+  GET: readEndpoint({ data: Schema.Array(entityRecordSchema), topics: () => [topics.entities] }),
   POST: endpoint({ body: createEntitySchema, data: entityRecordSchema }),
 });
 export const rowsApi = defineApi("/api/entities/$entity/rows", {
-  GET: endpoint({
+  GET: readEndpoint({
     query: listRowsQuerySchema,
     data: Schema.Array(rowRecordSchema),
     topics: (getParam) => [topics.rows(getParam("entity"))],
@@ -196,17 +209,17 @@ export const rowApi = defineApi("/api/entities/$entity/rows/$rowId", {
   DELETE: endpoint({ data: rowRecordSchema }),
 });
 export const linksApi = defineApi("/api/links", {
-  GET: endpoint({ data: Schema.Array(linkRecordSchema), topics: () => [topics.entities] }),
+  GET: readEndpoint({ data: Schema.Array(linkRecordSchema), topics: () => [topics.entities] }),
 });
 
 /** Says which topics have changed, of all that there are. */
 export const changesApi = defineApi("/api/changes", {
-  GET: endpoint({ data: notJson }),
+  GET: readEndpoint({ data: notJson, topics: "none" }),
 });
 
 /** Only the AI writes notes. */
 export const notesApi = defineApi("/api/notes", {
-  GET: endpoint({ data: Schema.Array(noteSchema) }),
+  GET: readEndpoint({ data: Schema.Array(noteSchema), topics: () => [topics.notes] }),
 });
 
 /** For the page of an app, which may read the rows of every entity and nothing else. */
@@ -215,7 +228,10 @@ export const appQueryApi = defineApi("/api/app-query", {
 });
 
 export const integrationsApi = defineApi("/api/integrations", {
-  GET: endpoint({ data: Schema.Array(integrationRecordSchema) }),
+  GET: readEndpoint({
+    data: Schema.Array(integrationRecordSchema),
+    topics: () => [topics.integrations],
+  }),
   POST: endpoint({ body: connectMailboxSchema, data: integrationRecordSchema }),
 });
 export const integrationApi = defineApi("/api/integrations/$id", {
@@ -226,7 +242,10 @@ export const integrationSyncApi = defineApi("/api/integrations/$id/sync", {
 });
 
 export const mcpServersApi = defineApi("/api/mcp-servers", {
-  GET: endpoint({ data: Schema.Array(mcpServerRecordSchema) }),
+  GET: readEndpoint({
+    data: Schema.Array(mcpServerRecordSchema),
+    topics: () => [topics.mcpServers],
+  }),
   POST: endpoint({ body: addMcpServerSchema, data: mcpSignInStepSchema }),
 });
 export const mcpServerApi = defineApi("/api/mcp-servers/$id", {
@@ -246,10 +265,10 @@ export const mcpCheckApi = defineApi("/api/mcp-check", {
 });
 /** Of the one sign-in that can be open. `GET` waits until it is over. */
 export const mcpSignInApi = defineApi("/api/mcp-sign-in", {
-  GET: endpoint({ data: mcpServerRecordSchema }),
+  GET: readEndpoint({ data: mcpServerRecordSchema, topics: "none" }),
   DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
 });
 /** Where the page of the server sends the browser, which has no session. */
 export const mcpSignInCallbackApi = defineApi("/api/mcp-sign-in/callback", {
-  GET: endpoint({ query: mcpSignInAnswerSchema, data: notJson }),
+  GET: readEndpoint({ query: mcpSignInAnswerSchema, data: notJson, topics: "none" }),
 });

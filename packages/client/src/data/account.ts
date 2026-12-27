@@ -18,18 +18,9 @@ import { request } from "../request.ts";
 export const getDeviceName = ({ kind, device }: Device) =>
   kind === "desktop" ? "Desktop app" : (device ?? "Browser");
 
-export const devicesQuery = defineQuery(() => ({
-  load: request(devicesApi, "GET"),
-  staleAfter: 0,
-}));
+export const devicesQuery = defineQuery(() => ({ load: request(devicesApi, "GET") }));
 
 export const reloadDevices = reload(devicesQuery());
-
-export const newDevicesQuery = defineQuery(() => ({
-  load: request(devicesApi, "GET").pipe(Effect.tap((devices) => show(devicesQuery(), devices))),
-  staleAfter: 0,
-  refreshEvery: () => "2 seconds",
-}));
 
 /** The device can be gone already, so this loads the list again also when the server refuses. */
 export const removeDevice = (id: string) =>
@@ -55,11 +46,7 @@ export const switchTailscale = (isOn: boolean) =>
     Effect.tap((state) => show(tailscaleQuery(), state)),
   );
 
-/** The server connects to the relay after its answer, and again after a break. */
-export const connectQuery = defineQuery(() => ({
-  load: request(connectApi, "GET"),
-  refreshEvery: ({ isOn }) => (isOn ? "2 seconds" : null),
-}));
+export const connectQuery = defineQuery(() => ({ load: request(connectApi, "GET") }));
 
 export const switchConnect = (isOn: boolean) =>
   request(connectApi, "PUT", { body: { isOn } }).pipe(
@@ -90,7 +77,7 @@ export const deletePairingLink = (id: string) =>
 /** The desktop app looks for updates itself. This only asks whether one is ready. */
 export const desktopUpdateQuery = defineQuery(() => ({
   load: request(desktopUpdateApi, "GET"),
-  refreshEvery: () => "1 minute",
+  refreshEvery: "1 minute",
 }));
 
 /** The app closes after the answer, and opens again as the new version. */

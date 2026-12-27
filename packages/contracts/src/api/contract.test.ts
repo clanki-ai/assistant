@@ -1,14 +1,14 @@
 import { expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { buildPath, buildRequest, defineApi, endpoint } from "./contract.ts";
+import { buildPath, buildRequest, defineApi, endpoint, readEndpoint } from "./contract.ts";
 
 const query = Schema.Struct({
   sort: Schema.optionalKey(Schema.String),
   limit: Schema.optionalKey(Schema.FiniteFromString),
 });
 const actorsApi = defineApi("/api/films/$film/actors", {
-  GET: endpoint({ query, data: Schema.Unknown }),
+  GET: readEndpoint({ query, data: Schema.Unknown, topics: "none" }),
   POST: endpoint({ body: Schema.Struct({ name: Schema.String }), data: Schema.Unknown }),
 });
 

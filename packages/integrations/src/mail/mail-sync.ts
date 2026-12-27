@@ -11,7 +11,9 @@ import * as Semaphore from "effect/Semaphore";
 
 import { AppError } from "@clanki/contracts/errors";
 import type { ConnectMailboxInput } from "@clanki/contracts/integrations/mail/types";
+import { topics } from "@clanki/contracts/topics";
 import { imapMailboxes, integrations } from "@clanki/db/schema";
+import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 
 import { gmailContract } from "../contracts/gmail.ts";
@@ -212,8 +214,8 @@ const connect = Effect.fnUntraced(function* (
 
     const lastAddress = existing?.lastAddress ?? null;
     const isKnown = lastAddress !== null && provider.getMailboxName(lastAddress) === mailboxName;
-    yield* query((db) =>
-      db.batch([
+    yield* query(async (db) => {
+      await db.batch([
         credential.insert(db),
         ...(previous
           ? [
@@ -238,8 +240,9 @@ const connect = Effect.fnUntraced(function* (
             ...(isKnown ? {} : { lastSyncAt: null }),
           })
           .where(eq(integrations.id, id)),
-      ]),
-    ).pipe(
+      ]);
+      announce([topics.integrations]);
+    }).pipe(
       // Also when this fails, because then the previous key still works.
       Effect.ensuring(open(id, "user")),
     );
@@ -255,16 +258,17 @@ const disconnect = Effect.fnUntraced(function* (integrationId: number) {
   const { credentials } = yield* MailSettings;
   const found = yield* findMailbox(integrationId);
   yield* close(integrationId);
-  yield* query((db) =>
-    db.batch([
+  yield* query(async (db) => {
+    await db.batch([
       db
         .update(integrations)
         .set({ status: "disconnected", lastSyncError: null })
         .where(eq(integrations.id, integrationId)),
       db.delete(imapMailboxes).where(eq(imapMailboxes.integrationId, integrationId)),
       ...(found ? credentials.remove(db, found.mailbox.credentialId) : []),
-    ]),
-  ).pipe(Effect.onError(() => (found ? open(integrationId) : Effect.void)));
+    ]);
+    announce([topics.integrations]);
+  }).pipe(Effect.onError(() => (found ? open(integrationId) : Effect.void)));
   yield* eraseRemoved;
 }, Effect.uninterruptible);
 

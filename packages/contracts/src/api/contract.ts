@@ -16,17 +16,27 @@ export type EndpointTypes = {
   queryInput: QueryValues;
 };
 
-type Endpoint<T extends EndpointTypes, ParamName extends string> = {
+/** What an answer depends on, or `"none"` when no topic can tell that it changed. */
+type AnswerTopics<ParamName extends string> =
+  | ((getParam: (name: ParamName) => string) => readonly Topic[])
+  | "none";
+
+type Endpoint<T extends EndpointTypes, Topics> = {
   data: Schema.Codec<T["data"], T["dataOutput"]>;
   body: Schema.Codec<T["body"], T["bodyInput"]>;
   query: Schema.Codec<T["query"], T["queryInput"]>;
-  /** What its answer depends on. A query that asks for it loads again when one of these changes. */
-  topics?: (getParam: (name: ParamName) => string) => readonly Topic[];
+  /** A query that asks for it loads again when one of these changes. */
+  topics: Topics;
 };
 
 export type ApiContract<Path extends string, Types extends Record<keyof Types, EndpointTypes>> = {
   path: Path;
-  endpoints: { [M in keyof Types]: Endpoint<Types[M], ParamNames<Path>> };
+  endpoints: {
+    [M in keyof Types]: Endpoint<
+      Types[M],
+      M extends "GET" ? AnswerTopics<ParamNames<Path>> : undefined
+    >;
+  };
 };
 
 type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest}`
@@ -46,12 +56,10 @@ export function endpoint<
   BodyInput = never,
   Query = never,
   QueryInput extends QueryValues = never,
-  ParamName extends string = never,
 >(options: {
   data: Schema.Codec<Data, DataOutput>;
   body?: Schema.Codec<Body, BodyInput>;
   query?: Schema.Codec<Query, QueryInput>;
-  topics?: (getParam: (name: ParamName) => string) => readonly Topic[];
 }): Endpoint<
   {
     data: Data;
@@ -61,7 +69,32 @@ export function endpoint<
     query: Query;
     queryInput: QueryInput;
   },
-  ParamName
+  undefined
+> {
+  return { body: Schema.Never, query: Schema.Never, topics: undefined, ...options };
+}
+
+/** For `GET`, which has to say what its answer depends on. */
+export function readEndpoint<
+  Data,
+  DataOutput,
+  Query = never,
+  QueryInput extends QueryValues = never,
+  ParamName extends string = never,
+>(options: {
+  data: Schema.Codec<Data, DataOutput>;
+  query?: Schema.Codec<Query, QueryInput>;
+  topics: AnswerTopics<ParamName>;
+}): Endpoint<
+  {
+    data: Data;
+    dataOutput: DataOutput;
+    body: never;
+    bodyInput: never;
+    query: Query;
+    queryInput: QueryInput;
+  },
+  AnswerTopics<ParamName>
 > {
   return { body: Schema.Never, query: Schema.Never, ...options };
 }
@@ -133,6 +166,7 @@ export function buildRequest<
   const search = new URLSearchParams(
     Object.entries(query).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
   ).toString();
+  const { topics } = endpoints[method];
   return {
     path: `${buildPath<string>(path, params)}${search && `?${search}`}`,
     init: {
@@ -142,6 +176,6 @@ export function buildRequest<
         ? {}
         : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
     },
-    topics: endpoints[method].topics?.(readParams(path, params)) ?? [],
+    topics: typeof topics === "function" ? topics(readParams(path, params)) : [],
   };
 }

@@ -20,7 +20,7 @@ import { request } from "../request.ts";
 import { runAppQuery } from "./app-query.ts";
 import { changesQuery } from "./changes.ts";
 
-/** The assistant changes apps from a chat, so what was loaded can be old at once. */
+/** The owner can change the files of an app too, which nothing tells. */
 const staleAfter = 0;
 
 export const appsQuery = defineQuery(() => ({ load: request(appsApi, "GET"), staleAfter }));

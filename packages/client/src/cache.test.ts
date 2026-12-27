@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
-import { defineApi, endpoint } from "@clanki/contracts/api/contract";
+import { defineApi, endpoint, readEndpoint } from "@clanki/contracts/api/contract";
 import { topics } from "@clanki/contracts/topics";
 
 import { Cache, defineQuery, invalidate, optimistic, preload, reload, update } from "./cache.ts";
@@ -26,12 +26,13 @@ import {
 
 const FILMS = "GET /api/films";
 const filmsApi = defineApi("/api/films", {
-  GET: endpoint({ data: Schema.Array(Schema.String) }),
+  GET: readEndpoint({ data: Schema.Array(Schema.String), topics: "none" }),
   POST: endpoint({ data: Schema.String }),
 });
-const filmsQuery = defineQuery(() => ({
+const filmsQuery = defineQuery(() => ({ load: request(filmsApi, "GET") }));
+const pollingQuery = defineQuery(() => ({
   load: request(filmsApi, "GET"),
-  refreshEvery: (films) => (films.includes("Soon") ? "3 seconds" : null),
+  refreshEvery: "3 seconds",
 }));
 const addAlien = (films: readonly string[]) =>
   films.includes("Alien") ? films : [...films, "Alien"];
@@ -208,11 +209,11 @@ it.effect("does not lose a load that waits when a change is shown", () =>
   }).pipe(Effect.provide(services)),
 );
 
-it.effect("loads again and again only while that is needed and somebody can see it", () =>
+it.effect("loads again and again only while somebody can see it", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     server.answer(FILMS, data(["Soon"]));
-    const films = yield* open(filmsQuery());
+    const films = yield* open(pollingQuery());
     const wait = Effect.andThen(TestClock.adjust("3 seconds"), settle);
     yield* wait;
     expect(server.requests).toHaveLength(2);
@@ -235,7 +236,7 @@ it.effect("forgets everything and asks for nothing more when the session ends", 
   Effect.gen(function* () {
     const server = fakeServer();
     server.answer(FILMS, data(["Soon"]));
-    const films = yield* open(filmsQuery());
+    const films = yield* open(pollingQuery());
     server.answer(FILMS, refusal("unauthorized", 401));
     const wait = Effect.andThen(TestClock.adjust("3 seconds"), settle);
     yield* wait;
@@ -243,7 +244,7 @@ it.effect("forgets everything and asks for nothing more when the session ends", 
     expect(server.requests).toHaveLength(2);
     yield* Effect.andThen(wait, wait);
     expect(server.requests).toHaveLength(2);
-    expect(yield* Effect.flip(preload(filmsQuery()))).toMatchObject({ _tag: "SessionEnded" });
+    expect(yield* Effect.flip(preload(pollingQuery()))).toMatchObject({ _tag: "SessionEnded" });
   }).pipe(Effect.provide(services)),
 );
 
@@ -252,10 +253,10 @@ it.effect("loads nothing for a screen that nobody can see, and goes on when it i
     const server = fakeServer();
     server.answer(FILMS, data(["Soon"]));
     const wait = Effect.andThen(TestClock.adjust("10 minutes"), settle);
-    const films = yield* open(filmsQuery());
+    const films = yield* open(pollingQuery());
     // As React does it: the new subscription comes after the end of the old one.
     films.close();
-    const entry = filmsQuery().find(yield* Cache);
+    const entry = pollingQuery().find(yield* Cache);
     const release = entry.hold(() => undefined);
     yield* wait;
     expect(server.requests).toHaveLength(1);
@@ -263,7 +264,7 @@ it.effect("loads nothing for a screen that nobody can see, and goes on when it i
 
     release();
     server.answer(FILMS, data(["Heat"]));
-    expect((yield* open(filmsQuery())).read().data).toStrictEqual(["Heat"]);
+    expect((yield* open(pollingQuery())).read().data).toStrictEqual(["Heat"]);
     expect(server.requests).toHaveLength(2);
   }).pipe(Effect.provide(services)),
 );
@@ -349,7 +350,7 @@ describe("saved data", () => {
 describe("topics", () => {
   const HEAT = "GET /api/films/heat/actors";
   const actorsApi = defineApi("/api/films/$film/actors", {
-    GET: endpoint({
+    GET: readEndpoint({
       data: Schema.Array(Schema.String),
       topics: (getParam) => [topics.rows(getParam("film"))],
     }),
