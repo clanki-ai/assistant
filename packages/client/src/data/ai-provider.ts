@@ -9,7 +9,7 @@ import {
 } from "@clanki/contracts/api/endpoints";
 import type { ModelChoice, ProviderInfo } from "@clanki/contracts/api/schemas";
 
-import { defineQuery, invalidate, optimistic, reload } from "../cache.ts";
+import { defineQuery, invalidate, optimistic, reload, update } from "../cache.ts";
 import { allowTime, request } from "../request.ts";
 
 /** The programs of the providers can be slow to start. */
@@ -54,11 +54,21 @@ export const chooseModel = ({ provider, ...choice }: ModelChoice & { provider: s
   );
 
 export const startSignIn = (provider: string) =>
-  request(signInApi, "POST", { params: { provider } });
+  request(signInApi, "POST", { params: { provider } }).pipe(
+    // For a screen that opens again meanwhile.
+    Effect.tap((signIn) =>
+      update(providersQuery(), (providers) =>
+        providers.map((current) => (current.name === provider ? { ...current, signIn } : current)),
+      ),
+    ),
+  );
 
 /** Answers when the sign-in is over, which can take minutes. */
 export const waitForSignIn = (provider: string) =>
-  request(signInApi, "GET", { params: { provider } }).pipe(Effect.andThen(checkProviders));
+  request(signInApi, "GET", { params: { provider } }).pipe(
+    Effect.tapError(() => checkProviders),
+    Effect.andThen(checkProviders),
+  );
 
 export const cancelSignIn = (provider: string) =>
   request(signInApi, "DELETE", { params: { provider } }).pipe(Effect.andThen(checkProviders));
