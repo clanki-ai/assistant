@@ -1,9 +1,10 @@
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import type { Chat, ChatMessage } from "@clanki/contracts/chats/types";
+import { topics } from "@clanki/contracts/topics";
 
 import { Session } from "../session.ts";
 import {
@@ -70,9 +71,10 @@ it.effect("follows an answer, also when the connection breaks, until it is done"
       error: null,
       isLoading: false,
     });
-    const count = server.requests.length;
+    const countEvents = () => server.requests.filter((name) => name === EVENTS).length;
+    const count = countEvents();
     yield* after("45 seconds");
-    expect(server.requests).toHaveLength(count);
+    expect(countEvents()).toBe(count);
   }).pipe(Effect.provide(services)),
 );
 
@@ -158,6 +160,91 @@ it.effect("shows a sent message without loading the chat, and the list again", (
     expect(server.requests).not.toContain("GET /api/chats/1");
   }).pipe(Effect.provide(services)),
 );
+
+describe("a change elsewhere", () => {
+  const CHAT = "GET /api/chats/1";
+  const follow = () => {
+    const server = fakeServer();
+    const changes = eventStream();
+    const events = eventStream();
+    server.answer("GET /api/changes", changes.answer);
+    server.answer(EVENTS, events.answer);
+    const connect = Effect.gen(function* () {
+      changes.send({ type: "following" });
+      yield* settle;
+      yield* after("1 second");
+      yield* after("1 second");
+    });
+    const change = Effect.suspend(() => {
+      changes.send({ type: "changed", topics: [topics.chat("1")] });
+      return settle;
+    });
+    const end = Effect.suspend(() => {
+      events.send({ type: "end", status: "done", error: null });
+      events.end();
+      return settle;
+    });
+    const count = () => server.requests.filter((name) => name === CHAT).length;
+    return { server, events, connect, change, end, count };
+  };
+
+  it.effect("turns an idle chat into one that follows its answer, and back", () =>
+    Effect.gen(function* () {
+      const { server, events, connect, change, end } = follow();
+      server.answer(CHAT, data(makeChat("done", "Hello")));
+      const chat = yield* open(chatQuery("1"));
+      yield* connect;
+      expect(server.requests).not.toContain(EVENTS);
+
+      server.answer(CHAT, data(makeChat("running")));
+      yield* change;
+      events.send({ type: "text", delta: "Amélie" });
+      yield* settle;
+      expect(chat.read().data).toStrictEqual(makeChat("running", "Amélie"));
+
+      server.answer(CHAT, data(makeChat("done", "Amélie")));
+      yield* end;
+      yield* after("1 second");
+      server.answer(CHAT, data(makeChat("done", "Changed later")));
+      yield* change;
+      expect(chat.read().data).toStrictEqual(makeChat("done", "Changed later"));
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("leaves a chat alone that follows its answer, until that has ended", () =>
+    Effect.gen(function* () {
+      const { server, events, connect, change, end, count } = follow();
+      server.answer(CHAT, data(makeChat("running")));
+      const chat = yield* open(chatQuery("1"));
+      yield* connect;
+      yield* change;
+      yield* after("1 second");
+      expect(count()).toBe(1);
+      expect(events.state.isAborted).toBe(false);
+
+      const changed = { ...makeChat("done"), model: "small" };
+      server.answer(CHAT, data(changed));
+      yield* end;
+      expect(chat.read().data).toStrictEqual(changed);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("reaches a new chat too, which was never loaded", () =>
+    Effect.gen(function* () {
+      const { server, connect, change, end } = follow();
+      server.answer("POST /api/chats", data(makeChat("running")));
+      yield* sendMessage({ chatId: undefined, message: { text: "Hi", images: [] } });
+      const chat = yield* open(chatQuery("1"));
+      server.answer(CHAT, data(makeChat("done")));
+      yield* end;
+      yield* connect;
+
+      server.answer(CHAT, data(makeChat("done", "Changed later")));
+      yield* change;
+      expect(chat.read().data).toStrictEqual(makeChat("done", "Changed later"));
+    }).pipe(Effect.provide(services)),
+  );
+});
 
 it.effect("takes a deleted chat off the list at once, and does not ask for it again", () =>
   Effect.gen(function* () {

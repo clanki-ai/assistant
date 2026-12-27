@@ -186,7 +186,10 @@ function makeEntry<A>(
   /** Null when it has to be loaded, whatever its age. */
   let loadedAt: number | null = null;
   let startedAt = -Infinity;
-  /** A topic changed since the last load started, so its answer can be from before that. */
+  /**
+   * A topic changed since the last load started, so its answer can be from before that. Waits while
+   * the query is live.
+   */
   let isOutdated = false;
   const topics = new Set<Topic>();
   let isForgotten = false;
@@ -315,7 +318,7 @@ function makeEntry<A>(
     });
 
     for (;;) {
-      if (!mustLoad && isOutdated) {
+      if (!mustLoad && isOutdated && !isLive()) {
         yield* Effect.sleep(Math.max(0, startedAt + REST_MS - now()));
         yield* isActive.await;
         mustLoad = true;
@@ -478,6 +481,8 @@ function makeEntry<A>(
       base = data;
       loadedAt = now();
       error = null;
+      // Only a load tells the topics, which it needs once it is not live any more.
+      isOutdated ||= isLive();
       publish();
       restart(false);
     },
@@ -519,6 +524,10 @@ function makeEntry<A>(
     isWatched: () => watchers.size > 0,
     refresh: () => {
       isOutdated = true;
+      // It follows its own stream, unless that has failed.
+      if (isLive() && error === null) {
+        return;
+      }
       loadedAt = null;
       // A load that is under way ends first, or a slow one never would.
       if (watchers.size > 0 && loading === null && !isForgotten) {

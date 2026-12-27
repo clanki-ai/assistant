@@ -35,8 +35,10 @@ import {
 } from "./store.ts";
 import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
 import { notifyPhones } from "#/lib/notifications.ts";
+import { announce } from "@clanki/db/changes";
 import { Db, query } from "@clanki/db/service";
 import { applyTurnEvent, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
+import { topics } from "@clanki/contracts/topics";
 import type { QuestionReply } from "@clanki/contracts/chats/questions";
 import type {
   Chat,
@@ -135,6 +137,9 @@ const reserve = Effect.fnUntraced(function* <T, E, R>(
   );
 });
 
+/** Once both the database and `running` have the change, because whoever reads a chat gets both. */
+const announceChat = (chatId: string) => announce([topics.chats, topics.chat(chatId)]);
+
 export const listChats = Effect.fnUntraced(function* (userId: string) {
   const { running } = yield* Turns;
   const rows = yield* listChatRows(userId);
@@ -224,6 +229,7 @@ export const changeChatModel = Effect.fnUntraced(function* (
 ) {
   yield* findChatRow(chatId, userId);
   yield* saveChatModel(chatId, model);
+  announce([topics.chat(chatId)]);
 });
 
 export const sendMessage = Effect.fnUntraced(function* (
@@ -299,6 +305,7 @@ const startTurn = Effect.fnUntraced(function* ({
     listeners: new Set(),
   };
   running.set(chat.id, turn);
+  announceChat(chat.id);
   yield* FiberMap.run(
     fibers,
     chat.id,
@@ -341,6 +348,7 @@ const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message
   yield* Semaphore.release(places, 1);
   running.delete(chatId);
   publish(turn, end);
+  announceChat(chatId);
 }, Effect.uninterruptible);
 
 type TurnEnd = TurnEvent & { type: "end" };
@@ -373,9 +381,13 @@ const followEvent = Effect.fnUntraced(function* (chatId: string, turn: Turn, eve
     turn.known.notes = null;
     return;
   }
+  const activity = getActivity(turn);
   publish(turn, toTurnEvent(event));
   if (event.type !== "text" && event.type !== "reasoning") {
     yield* saveAnswerParts(turn.answer);
+  }
+  if (getActivity(turn) !== activity) {
+    announceChat(chatId);
   }
   const about =
     event.type === "question"
@@ -529,6 +541,7 @@ export const deleteChat = Effect.fnUntraced(function* (chatId: string, userId: s
       // First the copy that the user cannot see, so that they can try again when this fails.
       yield* provider.deleteSession(chatId);
       yield* deleteChatRow(chatId);
+      announceChat(chatId);
     }),
   );
 });

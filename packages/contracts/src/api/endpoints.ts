@@ -105,11 +105,11 @@ export const automationRunsApi = defineApi("/api/automations/$id/runs", {
 });
 
 export const chatsApi = defineApi("/api/chats", {
-  GET: endpoint({ data: Schema.Array(chatSummarySchema) }),
+  GET: endpoint({ data: Schema.Array(chatSummarySchema), topics: () => [topics.chats] }),
   POST: endpoint({ body: createChatSchema, data: chatSchema }),
 });
 export const chatApi = defineApi("/api/chats/$chatId", {
-  GET: endpoint({ data: chatSchema }),
+  GET: endpoint({ data: chatSchema, topics: (getParam) => [topics.chat(getParam("chatId"))] }),
   PATCH: endpoint({ body: updateChatSchema, data: updateChatSchema }),
   DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
