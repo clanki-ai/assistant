@@ -21,6 +21,21 @@ export async function runApiEffect<Answer extends Response, E extends TaggedAppE
   }
 }
 
+/** Ends the work when the sender leaves, for work that is of no use to anybody then. */
+export const whileSenderWaits = <A, E, R>(request: Request, work: Effect.Effect<A, E, R>) =>
+  Effect.raceFirst(
+    work,
+    Effect.callback<never>((resume) => {
+      const interrupt = () => resume(Effect.interrupt);
+      if (request.signal.aborted) {
+        interrupt();
+        return;
+      }
+      request.signal.addEventListener("abort", interrupt);
+      return Effect.sync(() => request.signal.removeEventListener("abort", interrupt));
+    }),
+  );
+
 type Handler<Answer, E> = (userId: string, session: Session) => Effect.Effect<Answer, E, Services>;
 
 /** Checks the session itself, so a gap in the request middleware does not expose data. */
