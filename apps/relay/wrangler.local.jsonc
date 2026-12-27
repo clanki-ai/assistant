@@ -15,7 +15,6 @@
   "services": [
     { "binding": "ACCOUNTS", "service": "clanki-account-local", "entrypoint": "Accounts" },
   ],
-  "vars": { "MAX_DEVICES": 6 },
   "ratelimits": [
     { "name": "ATTEMPTS", "namespace_id": "2390", "simple": { "limit": 60, "period": 60 } },
   ],

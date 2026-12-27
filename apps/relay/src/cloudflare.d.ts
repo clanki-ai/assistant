@@ -10,8 +10,6 @@ declare global {
       readonly ATTEMPTS: RateLimit;
       /** With it, a server must belong to an account. */
       readonly ACCOUNTS?: AccountCheck;
-      /** Per server. The most that any relay allows without it. */
-      readonly MAX_DEVICES?: number;
     }
     interface GlobalProps {
       mainModule: typeof main;

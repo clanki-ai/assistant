@@ -9,7 +9,6 @@ import {
   devicePath,
   joinFrame,
   MAX_DATA_BYTES,
-  MAX_DEVICES,
   PING,
   PONG,
   proofText,
@@ -108,10 +107,7 @@ const connectDevice = (id: string, token: string) =>
   vi.waitFor(async () => open(await requestDevice(id, token)), { interval: 2 });
 
 /** Of the relay for one server, until it hibernates. */
-const changeSettings = (
-  id: string,
-  settings: Partial<Pick<Cloudflare.Env, "ACCOUNTS" | "MAX_DEVICES">>,
-) =>
+const changeSettings = (id: string, settings: Partial<Pick<Cloudflare.Env, "ACCOUNTS">>) =>
   runInDurableObject(env.SERVERS.getByName(id), (relay) => {
     const { SERVERS, ATTEMPTS } = env;
     Object.assign(relay, { env: { SERVERS, ATTEMPTS, ...settings } });
@@ -250,10 +246,10 @@ it("closes the devices when the server goes, and refuses them until it is back",
   expect((await requestDevice(id, "a")).status).toBe(503);
 });
 
-it("allows 6 devices, as its settings say", async () => {
+it("allows 6 devices", async () => {
   const tokens = Array.from({ length: 6 }, (_, index) => `device-${index}`);
   const { id, server, allow } = await setUp(...tokens);
-  expect(server.terms).toStrictEqual({ needsAccount: true, maxDevices: 6 });
+  expect(server.terms).toStrictEqual({ needsAccount: true });
   await connectDevice(id, "device-5");
   await server.next();
   await allow(...tokens, "device-6");
@@ -302,17 +298,12 @@ it("closes a server that an older version of the relay accepted, so that it conn
   expect(await again.nextMessage()).toStrictEqual({ type: "accepted" });
 });
 
-it("requires no account and allows 20 devices without settings", async () => {
+it("requires no account without the account service", async () => {
   const identity = await createIdentity();
   await changeSettings(identity.id, {});
   const server = await connectServer(identity);
-  expect(server.terms).toStrictEqual({ needsAccount: false, maxDevices: MAX_DEVICES });
+  expect(server.terms).toStrictEqual({ needsAccount: false });
   expect(await server.nextMessage()).toStrictEqual({ type: "accepted" });
-  const tokens = Array.from({ length: MAX_DEVICES }, (_, index) => `device-${index}`);
-  const devices = await Promise.all(tokens.map((token) => hash(encodeText(token))));
-  server.say({ type: "devices", devices });
-  await connectDevice(identity.id, `device-${MAX_DEVICES - 1}`);
-  expect(await server.nextMessage()).toMatchObject({ type: "open" });
 });
 
 it("gives devices that connect at the same time numbers of their own", async () => {

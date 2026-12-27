@@ -8,7 +8,6 @@ import {
   closeCodes,
   joinFrame,
   MAX_DATA_BYTES,
-  MAX_DEVICES,
   PING,
   PONG,
   proofText,
@@ -97,10 +96,7 @@ export class ServerRelay extends DurableObject implements RelayedServer {
     const nonce = Base64Url.encode(crypto.getRandomValues(new Uint8Array(32)));
     this.ctx.acceptWebSocket(socket, ["server"]);
     attach(socket, { role: "unproven", path, nonce });
-    const terms = {
-      needsAccount: this.env.ACCOUNTS !== undefined,
-      maxDevices: this.env.MAX_DEVICES ?? MAX_DEVICES,
-    };
+    const terms = { needsAccount: this.env.ACCOUNTS !== undefined };
     send(socket, { type: "challenge", nonce, terms });
     this.proofTimers.set(
       socket,
@@ -266,10 +262,6 @@ export class ServerRelay extends DurableObject implements RelayedServer {
   ) {
     switch (message.type) {
       case "devices": {
-        if (message.devices.length > (this.env.MAX_DEVICES ?? MAX_DEVICES)) {
-          this.dropServer(server, 1008, "Too many devices");
-          break;
-        }
         attach(server, { ...from, devices: message.devices });
         for (const { socket, connection, device } of this.listDevices()) {
           if (!message.devices.includes(device)) {
