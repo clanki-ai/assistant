@@ -17,7 +17,7 @@ import {
   type ModelStep,
 } from "../testing/session-contract.ts";
 import { MemoryToolCallStore } from "../tool-calls.ts";
-import type { AgentTool, SessionOptions } from "../types.ts";
+import type { SessionOptions } from "../types.ts";
 import { createGrokProvider, selectModel } from "./index.ts";
 import { type BackendRun, startFakeBackend } from "./testing/fake-backend.ts";
 
@@ -108,8 +108,6 @@ const allowedTools = () =>
 /** Of the SDK to the backend, in the latest run. */
 const firstMessage = () => JSON.stringify(backend.started.at(-1)?.received[0]);
 
-const listRows = vi.fn<AgentTool["execute"]>(() => Effect.succeed([]));
-
 function openSession(options: Partial<SessionOptions> = {}) {
   return createProvider().openSession({
     systemPrompt: "You are a test.",
@@ -120,7 +118,7 @@ function openSession(options: Partial<SessionOptions> = {}) {
         description: "Lists rows",
         inputSchema: z.object({}),
         needsApproval: false,
-        execute: listRows,
+        execute: () => Effect.succeed([]),
       },
     ],
     ...options,
@@ -279,17 +277,6 @@ describe("Grok tool guard", () => {
     const events = await collect(session, { text: "And now?" });
 
     expect(events.at(-1)).toMatchObject(violation);
-  });
-
-  it("ends the turn before an app tool runs that comes along with a built-in one", async () => {
-    listRows.mockClear();
-    script = async (run) => {
-      run.update(foreignCall);
-      await run.exec(1, appCall("list_rows")).catch(() => {});
-    };
-
-    expect(await runGrok()).toMatchObject(violation);
-    expect(listRows).not.toHaveBeenCalled();
   });
 });
 

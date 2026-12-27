@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createRequire, Module } from "node:module";
+import { buffer } from "node:stream/consumers";
 
 import { z } from "zod";
 
@@ -72,15 +73,6 @@ function loadProtocol() {
     AppendRequest: find("aiserver/v1/bidi_pb", "BidiAppendRequest|"),
     RequestId: find("aiserver/v1/bidi_pb", "BidiRequestId|"),
   };
-}
-
-async function readBody(request: IncomingMessage): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  request.on("data", (chunk: Buffer) => {
-    chunks.push(chunk);
-  });
-  await once(request, "end");
-  return Buffer.concat(chunks);
 }
 
 function envelope(flags: number, data: Uint8Array): Buffer {
@@ -192,7 +184,7 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
   };
 
   const handle = async (request: IncomingMessage, response: ServerResponse) => {
-    const body = await readBody(request);
+    const body = await buffer(request);
     const url = request.url ?? "";
     const json = (value: unknown) => {
       response.setHeader("content-type", "application/json");
