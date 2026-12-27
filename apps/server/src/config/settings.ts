@@ -29,7 +29,6 @@ const settingsSchema = Schema.Struct({
     Schema.Struct({
       /** For new chats. Each chat keeps its own in the database. */
       chat: withDefault(Schema.NullOr(modelChoiceSchema), null),
-      automation: withDefault(Schema.NullOr(modelChoiceSchema), null),
     }),
     {},
   ),

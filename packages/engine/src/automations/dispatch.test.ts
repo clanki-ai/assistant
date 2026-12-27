@@ -30,6 +30,7 @@ beforeEach(async () => {
   const automation = await runWithDb(
     createAutomation(userId, {
       name: "On order",
+      modelChoice: { provider: "claude", model: null },
       enabled: true,
       definition: {
         version: 1,
@@ -90,6 +91,7 @@ it.each(["neq", "is_null"] as const)(
     const { id } = await runWithDb(
       createAutomation(userId, {
         name: "On mail",
+        modelChoice: { provider: "claude", model: null },
         enabled: true,
         definition: { version: 1, trigger, steps },
       }),

@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 import {
   aiSettingsQuery,
   checkProviders,
-  chooseModel,
+  chooseModelForNewChats,
   providersQuery,
   reloadAiSettings,
   reloadProviders,
@@ -89,57 +89,49 @@ function InfoRow({ title, detail }: { title: string; detail: string }) {
   );
 }
 
-const PURPOSES = [
-  { purpose: "chat", label: "Model for new chats" },
-  { purpose: "automation", label: "Model for automations" },
-] as const;
-
 function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
   const colors = useColors();
   const { data: settings, error } = useScreenQuery(aiSettingsQuery());
   const reload = useMutation(reloadAiSettings);
-  const change = useMutation(chooseModel);
+  const change = useMutation(chooseModelForNewChats);
 
   if (!settings) {
     return error ? (
       <LoadError
-        title="Could not load the chosen models"
+        title="Could not load the chosen model"
         error={error}
         isRetrying={reload.isPending}
         onRetry={reload.run}
       />
     ) : (
-      <ActivityIndicator accessibilityLabel="Loading the chosen models" />
+      <ActivityIndicator accessibilityLabel="Loading the chosen model" />
     );
   }
   return (
     <>
       <RowGroup>
-        {PURPOSES.map(({ purpose, label }) => (
-          <View
-            key={purpose}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              paddingVertical: 4,
-              paddingLeft: 16,
-              paddingRight: 10,
-              backgroundColor: colors.card,
-            }}
-          >
-            <RowText title={label} />
-            <ModelPicker
-              label={label}
-              providers={providers}
-              value={settings[purpose]}
-              onChoose={(choice) =>
-                // The server can have made the change when only its answer got lost.
-                change.run({ purpose, choice }, { onError: () => reload.run() })
-              }
-            />
-          </View>
-        ))}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            paddingVertical: 4,
+            paddingLeft: 16,
+            paddingRight: 10,
+            backgroundColor: colors.card,
+          }}
+        >
+          <RowText title="Model for new chats" />
+          <ModelPicker
+            label="Model for new chats"
+            providers={providers}
+            value={settings.chat}
+            onChoose={(choice) =>
+              // The server can have made the change when only its answer got lost.
+              change.run(choice, { onError: () => reload.run() })
+            }
+          />
+        </View>
       </RowGroup>
       <ErrorAlert title="Could not change the model" error={change.error} />
     </>

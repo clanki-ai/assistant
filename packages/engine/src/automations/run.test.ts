@@ -8,13 +8,7 @@ import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import { assert, afterEach, beforeEach, describe, vi } from "vite-plus/test";
 
-import {
-  AI_NOT_CONFIGURED,
-  AiPermanentError,
-  AppError,
-  isAppError,
-  type ReportError,
-} from "@clanki/contracts/errors";
+import { AiPermanentError, isAppError, type ReportError } from "@clanki/contracts/errors";
 import { Db } from "@clanki/db/service";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
@@ -72,6 +66,7 @@ afterEach(async () => {
 const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   const automation = yield* createAutomation(userId, {
     name: "On order",
+    modelChoice: { provider: "claude", model: null },
     enabled: true,
     definition: { version: 1, trigger: { type: "row.created", entity: "order" }, steps },
   });
@@ -191,6 +186,10 @@ describe("executeAutomationRun", () => {
       yield* execute;
 
       expect(yield* loadRun).toMatchObject({ stepResults: { ask: { label: "bill" } } });
+      expect(generate.mock.lastCall?.[0].modelChoice).toStrictEqual({
+        provider: "claude",
+        model: null,
+      });
       expect(generate.mock.lastCall?.[0].schema).toStrictEqual({
         type: "object",
         properties: { label: { type: "string" } },
@@ -243,18 +242,12 @@ describe("executeAutomationRun", () => {
   it.effect("does not retry an AI step when the user has to do something first", () =>
     Effect.gen(function* () {
       const { execute } = yield* triggerRun([askStep]);
-      const causes = [
-        new AppError("No provider", AI_NOT_CONFIGURED, 503),
-        new AiPermanentError("Not signed in"),
-      ];
-      for (const cause of causes) {
-        generate.mockReturnValueOnce(
-          cause instanceof AppError ? Effect.fail(cause) : Effect.die(cause),
-        );
-        const error = yield* Effect.flip(execute);
-        expect(error).toBeInstanceOf(NonRetryableJobError);
-        expect(error.message).toContain(cause.message);
-      }
+      generate.mockReturnValueOnce(Effect.die(new AiPermanentError("Not signed in")));
+
+      const error = yield* Effect.flip(execute);
+
+      expect(error).toBeInstanceOf(NonRetryableJobError);
+      expect(error.message).toContain("Not signed in");
     }).pipe(Effect.provide(Db.layer)),
   );
 });

@@ -36,6 +36,7 @@ beforeEach(async () => {
 const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: RowValues[]) {
   const { id } = yield* createAutomation(userId, {
     name: "On mail",
+    modelChoice: { provider: "claude", model: null },
     enabled: true,
     definition: { version: 1, trigger: { type: "row.created", entity: "mail" }, steps: [step] },
   });

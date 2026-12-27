@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import * as Schema from "effect/Schema";
 
 import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
-import { chooseModel } from "#/lib/ai/settings.ts";
+import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
@@ -70,7 +70,7 @@ beforeEach(async () => {
   await database.db.insert(sessions).values({ ...testSession, secretHash: "" });
   runTurn.mockReset();
   deletedAtVendor.mockReset();
-  await runEffect(chooseModel("chat", { provider: "claude", model: "big" }));
+  await runEffect(chooseModelForNewChats({ provider: "claude", model: "big" }));
   await runEffect(
     createEntity({
       name: "groceries",
@@ -97,6 +97,7 @@ const insertMilk = {
 const notifyOnGroceries: CreateAutomationInput = {
   name: "On groceries",
   enabled: true,
+  modelChoice: { provider: "claude", model: null },
   definition: {
     version: 1,
     trigger: { type: "row.created", entity: "groceries" },
@@ -550,6 +551,20 @@ describe("chats", () => {
 
     expect(await runEffect(listAutomationRuns(automation.id))).toMatchObject([
       { triggerSnapshot: { source: { type: "chat", userId: "user-1" }, row: { item: "milk" } } },
+    ]);
+  });
+
+  it("gives an automation that it makes its own model", async () => {
+    const { modelChoice: _, ...args } = notifyOnGroceries;
+    runTurn.mockImplementationOnce(async ({ gate }) => {
+      await gate.run({ id: "call-1", name: "create_automation", args });
+    });
+    const { id } = await startChat();
+    await vi.waitFor(async () => expect((await decide(id, "call-1", true)).status).toBe(200));
+    await waitForAnswer(id);
+
+    expect(await runEffect(listAutomations("user-1"))).toMatchObject([
+      { name: "On groceries", modelChoice: { provider: "claude", model: "big" } },
     ]);
   });
 

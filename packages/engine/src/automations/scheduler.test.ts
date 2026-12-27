@@ -31,7 +31,12 @@ const schedule = (cron = "0 8 * * *", timeZone = "Europe/Amsterdam"): Automation
 });
 
 const create = (definition = schedule()) =>
-  createAutomation(userId, { name: "Digest", enabled: true, definition });
+  createAutomation(userId, {
+    name: "Digest",
+    enabled: true,
+    definition,
+    modelChoice: { provider: "claude", model: null },
+  });
 
 /** Time passes in steps, because the scheduler can still be busy when the clock moves. */
 const runsAt = Effect.fnUntraced(function* (id: number, time: string) {

@@ -1,6 +1,6 @@
 import {
   automationIdSchema,
-  createAutomationSchema,
+  createAutomationToolSchema,
   updateAutomationToolSchema,
 } from "../../automations/types.ts";
 import {
@@ -30,7 +30,7 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
       );
     }
     case "create_automation": {
-      const parsed = parseOrNull(createAutomationSchema, input);
+      const parsed = parseOrNull(createAutomationToolSchema, input);
       return parsed && { kind: "create_automation", input: parsed };
     }
     case "update_automation": {

@@ -256,6 +256,9 @@ export const automations = sqliteTable("automations", {
   description: text(),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   definition: text().notNull(),
+  provider: text().notNull(),
+  /** Null for the default of the provider. */
+  model: text(),
   /** Null when the automation is disabled or has no schedule. */
   nextRunAt: int("next_run_at", { mode: "timestamp_ms" }),
   createdAt: int("created_at", { mode: "timestamp" })

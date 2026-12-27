@@ -51,7 +51,12 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
     stepResults[step.key] = yield* executeAutomationStep(
       step,
       { trigger: run.triggerSnapshot, steps: { ...stepResults } },
-      { userId: automation.userId, automationRunId: run.id, generate },
+      {
+        userId: automation.userId,
+        automationRunId: run.id,
+        modelChoice: automation.modelChoice,
+        generate,
+      },
     ).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)

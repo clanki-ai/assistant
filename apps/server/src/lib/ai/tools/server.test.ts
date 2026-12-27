@@ -84,7 +84,7 @@ const withoutUnknown = (value: unknown): unknown =>
   );
 
 const createTools = () =>
-  createOwnTools("owner").map((tool) => ({
+  createOwnTools("owner", { provider: "claude", model: null }).map((tool) => ({
     ...tool,
     execute: (input: unknown) =>
       Effect.provideService(tool.execute(input), Db, {

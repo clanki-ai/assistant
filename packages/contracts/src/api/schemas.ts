@@ -58,16 +58,13 @@ export const modelsSchema = Schema.Array(
 export const aiSettingsSchema = Schema.Struct({
   /** For new chats. A chat keeps the model that it started with, until the user picks another. */
   chat: Schema.NullOr(modelChoiceSchema),
-  automation: Schema.NullOr(modelChoiceSchema),
 });
 export const chooseModelSchema = Schema.Struct({
-  purpose: Schema.Literals(["chat", "automation"]),
-  choice: modelChoiceSchema,
+  chat: modelChoiceSchema,
 });
 export const signInCodeSchema = Schema.Struct({
   code: trimmed({ maxLength: 2_000 }).check(Schema.isPattern(/^\S+$/)),
 });
 
-export type AiPurpose = (typeof chooseModelSchema.Type)["purpose"];
 export type ProviderInfo = typeof providerInfoSchema.Type;
 export type SignInStepInfo = typeof signInStepSchema.Type;
