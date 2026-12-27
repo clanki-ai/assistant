@@ -61,6 +61,19 @@ export function parseMarkdown(text: string): Root {
   return isTooDeep(root) ? plainText(text) : root;
 }
 
+/** The addresses of links like `[text][name]`, by name. */
+export function findDefinitions(node: Nodes, found = new Map<string, string>()) {
+  if (node.type === "definition" && !found.has(node.identifier)) {
+    found.set(node.identifier, node.url);
+  }
+  if ("children" in node) {
+    for (const child of node.children) {
+      findDefinitions(child, found);
+    }
+  }
+  return found;
+}
+
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 
 /** The address when it is safe to open. The assistant can have it from a mail of a stranger. */

@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { parseMarkdown, toSafeLink } from "./markdown.ts";
+import { findDefinitions, parseMarkdown, toSafeLink } from "./markdown.ts";
 
 it.each([
   ["https://example.com/a?b=c", "https://example.com/a?b=c"],
@@ -23,6 +23,13 @@ it.each([
   expect(parseMarkdown(text).children).toStrictEqual([
     { type: "paragraph", children: [{ type: "text", value: text }] },
   ]);
+});
+
+it("finds the first address of every link that has it elsewhere", () => {
+  const text = "[docs][Docs]\n\n> [docs]: https://example.com/a\n\n[docs]: https://example.com/b";
+  expect(findDefinitions(parseMarkdown(text))).toStrictEqual(
+    new Map([["docs", "https://example.com/a"]]),
+  );
 });
 
 it("still reads an ordinary long answer", () => {
