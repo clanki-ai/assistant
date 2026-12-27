@@ -5,6 +5,5 @@ dist
 .env
 *.local
 .DS_Store
-# Written by the Sentry setup wizard
 .env.sentry-build-plugin
 .vitest/

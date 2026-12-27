@@ -3,10 +3,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
-/**
- * Gives a linked git worktree its own Clanki home, in its root `.env`, so that nothing an agent
- * runs there touches the owner's `~/.clanki`. Leaves the main checkout alone, which uses that.
- */
+/** Keeps what runs in a worktree away from the owner's `~/.clanki`, which the main checkout uses. */
 export function addWorktreeHome(checkout: string): void {
   const git = (option: string) =>
     execFileSync("git", ["rev-parse", option], { cwd: checkout, encoding: "utf8" });

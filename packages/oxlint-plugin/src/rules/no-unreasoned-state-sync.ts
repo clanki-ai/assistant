@@ -12,7 +12,6 @@ function hookName(callee: ESTree.Expression): string | undefined {
     : undefined;
 }
 
-// Agents read this message and act on it, so it walks through the alternatives first.
 const message =
   "Reconsider this effect. " +
   "Can it be computed from props or state? Compute it during render; the React Compiler memoizes it. " +

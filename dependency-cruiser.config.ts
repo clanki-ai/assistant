@@ -1,6 +1,5 @@
 import type { IConfiguration, ICruiseOptions, IForbiddenRuleType } from "dependency-cruiser";
 
-/** What each package and app may import of ours besides itself. See `docs/architecture/monorepo.md`. */
 const mayImport: Record<string, string[]> = {
   "packages/home": [],
   "packages/contracts": [],

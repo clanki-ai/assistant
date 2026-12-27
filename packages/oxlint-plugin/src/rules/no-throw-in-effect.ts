@@ -12,7 +12,6 @@ function enclosingFunction(node: ESTree.Node): ESTree.Node | null {
   return current;
 }
 
-/** For the body of `Effect.gen()`, `Effect.fn()` and `Effect.fnUntraced()`. */
 export const noThrowInEffect = defineRule({
   meta: {
     type: "problem",

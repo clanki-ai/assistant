@@ -11,11 +11,6 @@ import { parseEnv } from "node:util";
 
 import { chromium, type Page, type Request, type Response } from "playwright-core";
 
-/**
- * Proves that the app works for a new user: `pnpm smoke dev` for the development server,
- * `pnpm smoke start` for a new production build, `pnpm smoke` for both. Needs Google Chrome.
- * Everything it stores goes to a temporary folder, and it ignores the settings in `.env`.
- */
 const MODES = ["dev", "start"] as const;
 type Mode = (typeof MODES)[number];
 
@@ -38,7 +33,7 @@ for (const name of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   process.on(name, () => process.exit(1));
 }
 
-/** A command and everything it started, the last one last. portless puts the server in a group of its own. */
+/** The newest last. Not the process group, because portless puts the server in one of its own. */
 function getProcessTree(child: ChildProcess): number[] {
   const processes = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" })
     .trim()
@@ -76,7 +71,7 @@ function run(args: string[], env: Record<string, string>) {
     env: {
       ...process.env,
       ...blank,
-      // The sign-ins of the developer stay out of reach: Grok's is in `CLANKI_HOME`.
+      // Out of reach of the developer's sign-ins. Grok's is in `CLANKI_HOME`.
       CLANKI_HOME: home,
       CLANKI_VITE_CACHE: join(home, "node_modules/.vite"),
       CLAUDE_CONFIG_DIR: join(home, "claude"),
@@ -112,10 +107,7 @@ async function stop(child: ChildProcess) {
   assert.ok(!running.has(child), "the server did not stop when asked");
 }
 
-/**
- * Stops the server while it still has a request. Until its process has ended it must keep its port,
- * which another program could take to receive what is meant for the server.
- */
+/** Until its process has ended, the server must keep its port, which another program could take. */
 async function checkPortWhileStopping(child: ChildProcess, pid: number, origin: string) {
   const { hostname, port } = new URL(origin);
   const unfinished = connect(Number(port), hostname).on("error", () => undefined);
@@ -181,7 +173,6 @@ async function step(name: string, action: () => Promise<unknown>) {
   }
 }
 
-/** Runs the command that a user runs to get in, next to the server. */
 async function createLink(mode: Mode): Promise<string> {
   const command = run(["clanki", "link"], { DATA_DIR: join(home, mode) });
   await once(command.child, "close");
@@ -197,7 +188,6 @@ async function tryApp(
   problems: string[],
   makeLink: () => Promise<string>,
 ) {
-  /** While requests of the page have to fail. */
   let allows401 = false;
   page.on("pageerror", (error) => problems.push(String(error)));
   page.on("console", (message) => {
@@ -210,7 +200,6 @@ async function tryApp(
     }
   });
 
-  // These share the session of the page, but do not show up in its console.
   const api = page.request;
   const post = async (path: string, data: unknown) => {
     const response = await api.post(path, { data });
@@ -269,13 +258,11 @@ async function tryApp(
 
   await step("a session that ends elsewhere closes the page, and a new link opens it", async () => {
     allows401 = true;
-    // What the browser reports when its user comes back to the tab.
     const comeBack = () =>
       page.evaluate(
         "void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))",
       );
-    // The app checks its session once it is on screen, and again when its user comes back, but never
-    // twice at the same time. So after this answer no check is left that could notice the end early.
+    // The app never has two checks of its session at once, so after this answer none can notice the end early.
     await page.getByRole("link", { name: "Settings" }).waitFor();
     const isCheck = (response: Response) =>
       response.url() === `${origin}/api/session` && response.request().method() === "GET";
@@ -384,7 +371,6 @@ async function tryApp(
   if (mode === "start") {
     await step("only the page's own scripts and images load, also on an error page", async () => {
       const response = await page.goto("/entities");
-      // The app's icon, an uploaded image, and the same one before it is sent.
       await page.evaluate(`(async () => {
         const icon = await (await fetch("/apple-touch-icon.png")).blob();
         const data = await new Promise((resolve) => {
@@ -396,7 +382,6 @@ async function tryApp(
           await Object.assign(new Image(), { src }).decode();
         }
       })()`);
-      // The browser says that the page does not exist, because only it knows the pages.
       const missing = await page.goto("/nope");
       await page.getByText("Page not found").waitFor();
       for (const headers of [response?.headers(), missing?.headers()]) {
@@ -414,7 +399,6 @@ async function tryApp(
   });
 }
 
-/** Stands in for Sentry, and keeps what it gets as text. */
 async function startReportListener() {
   const reports: string[] = [];
   const server = createServer((request, response) => {
@@ -428,7 +412,6 @@ async function startReportListener() {
   return { reports, server, dsn: `http://public@127.0.0.1:${await listen(server)}/1` };
 }
 
-/** Keeps the requests of the page that have no answer yet, to explain a step that takes too long. */
 function watchRequests(page: Page) {
   const startedAt = new Map<Request, number>();
   page.on("request", (request) => startedAt.set(request, Date.now()));

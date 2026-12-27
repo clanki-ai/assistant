@@ -1,7 +1,5 @@
 {
-  // The rules for code in Effect, which `pnpm check` runs. See `docs/architecture/effect.md`.
-  // Not in `vite.config.ts`, because only the Oxlint of `@effect/tsgo` knows them, and editors and
-  // plain `vp check` would refuse that configuration.
+  // Not in `vite.config.ts`, because only the Oxlint of `@effect/tsgo` knows these rules.
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
   "extends": [
     "./node_modules/@effect/tsgo/oxlint-presets/correctness.json",
@@ -15,7 +13,6 @@
   },
   "overrides": [
     {
-      // A test gives a function its services itself. The server does that in one place.
       "files": ["**/*.test.ts", "packages/db/src/testing/**"],
       // `@effect/vitest` is unstable as a whole.
       "rules": {

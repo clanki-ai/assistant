@@ -2,7 +2,6 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 const functions = new Set(["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"]);
 
-/** The `catch` whose error a `throw` replaces, unless a function lies in between. */
 function enclosingCatch(node: ESTree.Node): ESTree.CatchClause | undefined {
   for (let current = node.parent; current; current = current.parent) {
     if (current.type === "CatchClause") {

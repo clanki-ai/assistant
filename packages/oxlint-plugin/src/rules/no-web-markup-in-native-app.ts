@@ -15,7 +15,6 @@ function canBeText(node: ESTree.Node): boolean {
   }
 }
 
-/** The element that shows the node as a child, or null when this file does not say which one does. */
 function parentElement(node: ESTree.Node): ESTree.JSXElement | null {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.type === "JSXElement") {
@@ -28,13 +27,9 @@ function parentElement(node: ESTree.Node): ESTree.JSXElement | null {
   return null;
 }
 
-/** Also the label of a native tab, which is not a view but tells iOS what to write. */
+/** The label of a native tab is not a view, but tells iOS what to write. */
 const TAKES_TEXT = /Text$|^NativeTabs\.Trigger\.Label$/;
 
-/**
- * React Native shows text only inside `Text`, and has no web elements. Components that put their
- * children in a `Text` have a name that ends in it, such as `BodyText`.
- */
 export const noWebMarkupInNativeApp = defineRule({
   meta: {
     type: "problem",

@@ -8,12 +8,10 @@
     "erasableSyntaxOnly": true,
     "checkJs": true,
 
-    /* Bundler mode */
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
 
-    /* Linting */
     "skipLibCheck": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

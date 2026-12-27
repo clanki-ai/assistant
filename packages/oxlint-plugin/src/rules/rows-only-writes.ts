@@ -16,7 +16,6 @@ function isSql(tag: ESTree.Expression) {
 const message =
   "Write rows only through the rows module, so that the automation runs they start are saved with them.";
 
-/** The lint config turns this off for the rows module itself. */
 export const rowsOnlyWrites = defineRule({
   meta: {
     type: "problem",
