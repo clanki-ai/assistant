@@ -317,10 +317,10 @@ it.effect("writes every row once and keeps a success, wherever a sync is interru
     expect(stats.reduce((sum, { updated }) => sum + Number(updated), 0)).toBe(0);
     // Two queries save a success. The last sync was not interrupted.
     expect(runs.slice(-4)).toMatchObject([
-      { status: "failed", cursorAfter: null },
-      { status: "success", cursorAfter: "1:4" },
-      { status: "success", cursorAfter: "1:4" },
-      { status: "success", cursorAfter: "1:4" },
+      { status: "failed" },
+      { status: "success" },
+      { status: "success" },
+      { status: "success" },
     ]);
   }).pipe(Effect.provide(services)),
 );

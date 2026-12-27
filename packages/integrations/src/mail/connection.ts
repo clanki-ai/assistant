@@ -255,11 +255,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
     findUid: (id: string): Effect.Effect<number | null, MailError> =>
       Effect.map(search({ emailId: BigInt(`0x${id}`).toString() }), (uids) => uids.at(-1) ?? null),
 
-    /** `query` is as in the search box of Gmail. */
-    listNewestUids: Effect.fnUntraced(function* (limit: number, query?: string) {
-      if (query !== undefined) {
-        return (yield* search({ gmraw: query })).slice(-limit).toReversed();
-      }
+    listNewestUids: Effect.fnUntraced(function* (limit: number) {
       const { messageCount } = yield* openAllMail;
       if (messageCount === 0) {
         return [];

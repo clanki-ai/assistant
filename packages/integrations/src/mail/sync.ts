@@ -7,7 +7,6 @@ import { integrations } from "@clanki/db/schema";
 import { query, type Db } from "@clanki/db/service";
 import { deleteRowByExternalKey, upsertRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
-import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
 import { createMailError, isMailError, NotConnected } from "./errors.ts";
@@ -35,8 +34,8 @@ import {
   type PresentMessage,
   type TrackedMessage,
 } from "./store.ts";
-import { mailOptionsSchema } from "@clanki/contracts/integrations/mail/types";
 
+const FIRST_IMPORT_MESSAGES = 50;
 /** Leaves room for the user's own mail program, which shares the limits of the service. */
 const PAUSE_BETWEEN_MESSAGES = "20 millis";
 /** After this many ended connections a message is left out, or nothing after it would arrive. */
@@ -133,11 +132,11 @@ export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMail
   }
 
   const { mailbox, integration } = found;
-  const run = yield* createSyncRun(integrationId, getCursor(mailbox));
+  const run = yield* createSyncRun(integrationId);
   const session = yield* createSession(options, mailbox, integration, run);
 
   const saveSuccess = Effect.gen(function* () {
-    yield* run.finish(run.stats.errors > 0 ? "partial" : "success", getCursor(mailbox));
+    yield* run.finish(run.stats.errors > 0 ? "partial" : "success");
     const lastSyncAt = new Date(yield* Clock.currentTimeMillis);
     yield* query((db) =>
       db
@@ -146,7 +145,7 @@ export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMail
         .where(eq(integrations.id, integrationId)),
     );
   });
-  const saveFailure = Effect.andThen(session.saveBytes, run.finish("failed", null)).pipe(
+  const saveFailure = Effect.andThen(session.saveBytes, run.finish("failed")).pipe(
     Effect.catchCause((cause) =>
       // Often for the same reason. The next run closes this one.
       Effect.sync(() => onError(Cause.squash(cause), { source: "mail_sync", integrationId })),
@@ -159,10 +158,6 @@ export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMail
     Effect.andThen(restore(work), saveSuccess).pipe(Effect.onError(() => saveFailure)),
   );
 });
-
-function getCursor({ uidValidity, nextUid }: MailboxState): string | null {
-  return uidValidity === null ? null : `${uidValidity}:${nextUid}`;
-}
 
 /**
  * The careful way refuses good messages with very many parts too. So after that the normal way gets
@@ -387,12 +382,7 @@ const createSession = Effect.fnUntraced(function* (
       yield* replaceProgress(integrationId, changes, []);
     }
 
-    const { maxMessages, query: filter } = parseUnknown(
-      mailOptionsSchema,
-      parseJsonRecord(integration.config),
-      "Unexpected settings of a mailbox",
-    );
-    const newest = yield* connection.listNewestUids(maxMessages, filter);
+    const newest = yield* connection.listNewestUids(FIRST_IMPORT_MESSAGES);
     const tracked = yield* listTrackedMessages(integrationId);
     const done = new Set(tracked.map(({ uid }) => uid));
     for (const uid of newest) {

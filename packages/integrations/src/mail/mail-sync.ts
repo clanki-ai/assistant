@@ -109,10 +109,7 @@ const createIntegration = Effect.fnUntraced(function* (userId: string) {
       .values({
         userId,
         type: gmailContract.type,
-        displayName: "Gmail",
         status: "disconnected",
-        config: "{}",
-        contractVersion: gmailContract.version,
       })
       .returning({ id: integrations.id }),
   );
@@ -191,7 +188,7 @@ const createCredential = Effect.fnUntraced(function* (key: string) {
 
 const connect = Effect.fnUntraced(function* (
   userId: string,
-  { address, key: text, options }: ConnectMailboxInput,
+  { address, key: text }: ConnectMailboxInput,
   cancelled: Deferred.Deferred<never, ConnectCancelled>,
 ) {
   const { provider, credentials } = yield* MailSettings;
@@ -239,8 +236,6 @@ const connect = Effect.fnUntraced(function* (
             lastAddress: address,
             // Another mailbox has nothing to go on with, so it starts with a first import.
             ...(isKnown ? {} : { lastSyncAt: null }),
-            contractVersion: gmailContract.version,
-            ...(options ? { config: JSON.stringify(options) } : {}),
           })
           .where(eq(integrations.id, id)),
       ]),
