@@ -188,13 +188,7 @@ function TriggerRow({ event }: { event: OntologyEvent }) {
 
 function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
   const variant =
-    status === "success"
-      ? "default"
-      : status === "failed"
-        ? "destructive"
-        : status === "running" || status === "pending"
-          ? "secondary"
-          : "outline";
+    status === "success" ? "default" : status === "failed" ? "destructive" : "secondary";
 
   return <Badge variant={variant}>{formatRunStatusLabel(status)}</Badge>;
 }

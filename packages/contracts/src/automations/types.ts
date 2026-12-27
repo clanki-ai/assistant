@@ -185,13 +185,7 @@ export const updateAutomationToolSchema = Schema.Struct({
   ),
 );
 
-const automationRunStatusSchema = Schema.Literals([
-  "pending",
-  "running",
-  "success",
-  "failed",
-  "skipped",
-]);
+const automationRunStatusSchema = Schema.Literals(["pending", "running", "success", "failed"]);
 
 export type FilterClause = typeof filterClauseSchema.Type;
 export type FilterDSL = typeof filterSchema.Type;
