@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Keyboard, Pressable, Text, View } from "react-native";
+import { useEffect } from "react";
+import { Keyboard, Text, View } from "react-native";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
 import {
@@ -11,6 +11,7 @@ import {
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { Fold } from "#/components/fold.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
@@ -54,8 +55,8 @@ function WaitingCall({ callId, details, view, error, approvals }: WaitingCallPro
   return (
     <View
       style={{
-        gap: 14,
-        padding: 16,
+        gap: 12,
+        padding: 14,
         borderRadius: 14,
         borderCurve: "continuous",
         borderWidth: 1,
@@ -65,22 +66,43 @@ function WaitingCall({ callId, details, view, error, approvals }: WaitingCallPro
       <View style={{ gap: 4 }}>
         <Text
           accessibilityRole="header"
-          style={{ color: colors.text, fontSize: 17, lineHeight: 24, fontWeight: "600" }}
+          style={{
+            color: colors.text,
+            fontSize: 16,
+            lineHeight: 22,
+            fontWeight: view && view.server !== null ? "400" : "600",
+          }}
         >
-          {view ? <VisibleText text={`${view.title}?`} /> : "Clanki wants to change an automation"}
+          <Title view={view} />
         </Text>
-        {view ? <InlineText text={view.summary} isMuted /> : null}
+        {view && view.summary.length > 0 ? <InlineText text={view.summary} isMuted /> : null}
       </View>
-      {view ? <ApprovalContent details={details} view={view} /> : null}
+      {view && view.server !== null ? (
+        <>
+          <Warnings warnings={view.warnings} />
+          <View style={{ gap: 8 }}>
+            <Fold title="Details">
+              <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
+            </Fold>
+          </View>
+        </>
+      ) : null}
+      {view && view.server === null ? <ApprovalContent details={details} view={view} /> : null}
       <ErrorAlert title="Could not load what this changes" error={error} />
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Button label="Deny" isDisabled={!canDecide} onPress={() => decide(callId, false)} />
+          <Button
+            label="Deny"
+            isSmall
+            isDisabled={!canDecide}
+            onPress={() => decide(callId, false)}
+          />
         </View>
         <View style={{ flex: 1 }}>
           <Button
             label={view?.isDestructive ? "Delete" : "Approve"}
             isPrimary
+            isSmall
             isDestructive={view?.isDestructive ?? false}
             isDisabled={!canDecide || !view || error !== null}
             onPress={() => decide(callId, true)}
@@ -95,14 +117,31 @@ function WaitingCall({ callId, details, view, error, approvals }: WaitingCallPro
   );
 }
 
+function Title({ view }: { view: ApprovalView | null }) {
+  if (!view) {
+    return "Clanki wants to change an automation";
+  }
+  return view.server === null ? (
+    <VisibleText text={`${view.title}?`} />
+  ) : (
+    <>
+      <Text style={{ fontWeight: "600" }}>
+        <VisibleText text={view.server} />:
+      </Text>{" "}
+      <VisibleText text={view.title} />
+    </>
+  );
+}
+
+const Warnings = ({ warnings }: Pick<ApprovalView, "warnings">) =>
+  warnings.map((warning) => <ApprovalWarning key={warning} text={warning} />);
+
 type ContentProps = { details: ToolApprovalDetails; view: ApprovalView };
 
 function ApprovalContent({ details, view }: ContentProps) {
   return (
     <>
-      {view.warnings.map((warning) => (
-        <ApprovalWarning key={warning} text={warning} />
-      ))}
+      <Warnings warnings={view.warnings} />
       {details.kind === "create_entity" && details.columns.length > 0 ? (
         <ColumnList columns={details.columns} />
       ) : null}
@@ -119,21 +158,17 @@ function ApprovalContent({ details, view }: ContentProps) {
 }
 
 function DecidedCall({ details, view, decision }: ContentProps & { decision: string }) {
-  const colors = useColors();
-  const [isOpen, setIsOpen] = useState(false);
   return (
     <View style={{ gap: 12 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: isOpen }}
-        hitSlop={12}
-        onPress={() => setIsOpen(!isOpen)}
+      <Fold
+        title={
+          <>
+            {decision}: <VisibleText text={view.title} />
+          </>
+        }
       >
-        <Text style={{ color: colors.mutedText, fontSize: 15, lineHeight: 21 }}>
-          {decision}: <VisibleText text={view.title} /> {isOpen ? "▾" : "▸"}
-        </Text>
-      </Pressable>
-      {isOpen ? <ApprovalContent details={details} view={view} /> : null}
+        <ApprovalContent details={details} view={view} />
+      </Fold>
     </View>
   );
 }

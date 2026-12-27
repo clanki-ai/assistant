@@ -31,6 +31,19 @@ const toPrefix = (serverName: string) =>
     .slice(0, MAX_PREFIX_LENGTH)
     .replaceAll(/^_|_$/g, "") || "server";
 
+const MAX_SHOWN_LENGTH = 200;
+
+/** The first paragraph, because the rest is mostly instructions for the model. */
+function shorten(description: string): string {
+  const [start = ""] = description.trim().split(/\n\s*\n/);
+  const text = start.replaceAll(/\s+/g, " ");
+  if (text.length <= MAX_SHOWN_LENGTH) {
+    return text;
+  }
+  const [cut = ""] = /^.{1,199}(?= )|^.{1,199}/u.exec(text) ?? [];
+  return `${cut}…`;
+}
+
 /** The tools of the servers that are connected, without asking those servers. */
 export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {
   const servers = yield* listStoredServers(userId);
@@ -61,7 +74,12 @@ export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {
           names,
         )}`,
         serverId: id,
-        origin: { server, host: new URL(url).host, tool: tool.name },
+        origin: {
+          server,
+          host: new URL(url).host,
+          tool: tool.name,
+          ...(tool.description?.trim() && { description: shorten(tool.description) }),
+        },
         description: tool.description,
         inputSchema: parseJsonRecord(tool.inputSchema),
         outputSchema: tool.outputSchema === null ? null : parseJsonRecord(tool.outputSchema),

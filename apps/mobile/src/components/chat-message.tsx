@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 
 import { type Approvals, isApprovalVisible } from "@clanki/client/approvals";
 import {
@@ -16,6 +16,7 @@ import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
+import { Fold } from "#/components/fold.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -33,7 +34,7 @@ export function ChatMessage({ chatId, message, approvals }: ChatMessageProps) {
       activity.toolCalls.length > 0 ||
       message.parts.at(-1)?.type !== "text");
   return (
-    <View style={{ gap: 8, alignItems: isUser ? "flex-end" : "stretch" }}>
+    <View style={{ gap: 10, alignItems: isUser ? "flex-end" : "stretch" }}>
       {hasActivity ? <Activity label={getLabel(message, activity)} activity={activity} /> : null}
       {message.parts.map((part, index) => (
         // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
@@ -132,32 +133,21 @@ function Activity({
   activity: AssistantActivity;
 }) {
   const colors = useColors();
-  const [isOpen, setIsOpen] = useState(false);
   const style = { color: colors.mutedText, fontSize: 15, lineHeight: 21 };
   return (
     <View style={{ gap: 6 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: isOpen }}
-        hitSlop={12}
-        onPress={() => setIsOpen(!isOpen)}
-      >
-        <Text style={style}>
-          {label} {isOpen ? "▾" : "▸"}
-        </Text>
-      </Pressable>
-      {isOpen && thinking ? (
-        <Text selectable style={style}>
-          {thinking}
-        </Text>
-      ) : null}
-      {isOpen
-        ? toolCalls.map((call) => (
-            <Text key={call.id} style={style}>
-              • {[formatToolLabel(call), TOOL_STATE_LABELS[call.state]].filter(Boolean).join(" · ")}
-            </Text>
-          ))
-        : null}
+      <Fold title={label}>
+        {thinking ? (
+          <Text selectable style={style}>
+            {thinking}
+          </Text>
+        ) : null}
+        {toolCalls.map((call) => (
+          <Text key={call.id} style={style}>
+            • {[formatToolLabel(call), TOOL_STATE_LABELS[call.state]].filter(Boolean).join(" · ")}
+          </Text>
+        ))}
+      </Fold>
     </View>
   );
 }

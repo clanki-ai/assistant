@@ -263,25 +263,34 @@ it("shows an input that it does not understand as it is", () => {
   });
 });
 
-it("names the server that gets the input of a tool that is not Clanki's own", () => {
-  const origin = { server: "Notes", host: "notes.example", tool: "create_entity" };
-  const call = {
-    type: "tool-call",
-    id: "1",
-    name: "notes__create_entity",
-    origin,
-    input: { name: "books" },
-    state: "waiting",
-  } as const;
-  const { title, summary } = getApprovalView(
-    call,
-    parseToolApprovalDetails(call.name, call.input),
-    null,
-    [],
-  );
+it("says which server a tool is of and what it does, and names the tool with its input", () => {
+  const input = { name: "books" };
+  const viewCall = (description?: string) =>
+    getApprovalView(
+      {
+        type: "tool-call",
+        id: "1",
+        name: "notes__create_entity",
+        origin: {
+          server: "Notes",
+          host: "notes.example",
+          tool: "create_entity",
+          ...(description && { description }),
+        },
+        input,
+        state: "waiting",
+      },
+      parseToolApprovalDetails("notes__create_entity", input),
+      null,
+      [],
+    );
 
-  expect(title).toBe("Use “create_entity” from “Notes”");
-  expect(write(summary)).toBe("Sends this to [notes.example].");
+  expect(viewCall("Adds a notebook.")).toMatchObject({
+    server: "Notes",
+    title: "Adds a notebook.",
+    blocks: [{ text: `create_entity\n${JSON.stringify(input, null, 2)}` }],
+  });
+  expect(viewCall()).toMatchObject({ server: "Notes", title: "Use “create_entity”" });
 });
 
 it("names the characters that could disguise a text", () => {

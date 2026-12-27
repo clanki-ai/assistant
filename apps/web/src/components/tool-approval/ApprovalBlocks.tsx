@@ -1,5 +1,5 @@
-import { TriangleAlert, Zap } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, TriangleAlert, Zap } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
 import {
   describeRest,
@@ -65,6 +65,28 @@ export function ApprovalWarning({ text }: { text: string }) {
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
       {text}
     </p>
+  );
+}
+
+export function Fold({ title, children }: { title: ReactNode; children: ReactNode }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="touch-target flex max-w-full items-center gap-1.5 self-start justify-self-start text-left text-muted-foreground transition-colors hover:text-foreground"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <span className="min-w-0 wrap-anywhere">{title}</span>
+        <ChevronDown
+          className={cn("size-3.5 shrink-0 transition-transform", isOpen && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+      {isOpen ? children : null}
+    </>
   );
 }
 

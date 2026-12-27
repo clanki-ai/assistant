@@ -13,6 +13,8 @@ import { countHidden } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
 
 export type ApprovalView = {
+  /** Whose tool it is, unless it is Clanki's own. Then the blocks are only for who wants to look. */
+  server: string | null;
   title: string;
   summary: Inline;
   warnings: string[];
@@ -22,7 +24,14 @@ export type ApprovalView = {
   isDestructive: boolean;
 };
 
-const EMPTY = { warnings: [], steps: [], blocks: [], isDestructive: false };
+const EMPTY = {
+  server: null,
+  summary: [],
+  warnings: [],
+  steps: [],
+  blocks: [],
+  isDestructive: false,
+};
 const RUNS_ALONE = "Runs by itself from now on, without asking again.";
 
 /** Whether the card compares with, or names, an automation that exists. */
@@ -163,17 +172,21 @@ function describe(
         ],
         isDestructive: true,
       };
-    case "fallback":
-      return {
-        ...EMPTY,
-        title: origin
-          ? `Use “${origin.tool}” from “${origin.server}”`
-          : `Run ${name.replaceAll("_", " ")}`,
-        summary: origin ? ["Sends this to ", { code: origin.host }, "."] : [],
-        blocks: [
-          { type: "long", title: null, text: JSON.stringify(input ?? null, null, 2), isCode: true },
-        ],
-      };
+    case "fallback": {
+      const text = JSON.stringify(input ?? null, null, 2);
+      return origin
+        ? {
+            ...EMPTY,
+            server: origin.server,
+            title: origin.description ?? `Use “${origin.tool}”`,
+            blocks: [{ type: "long", title: null, text: `${origin.tool}\n${text}`, isCode: true }],
+          }
+        : {
+            ...EMPTY,
+            title: `Run ${name.replaceAll("_", " ")}`,
+            blocks: [{ type: "long", title: null, text, isCode: true }],
+          };
+    }
   }
 }
 
