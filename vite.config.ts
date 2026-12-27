@@ -381,10 +381,6 @@ export default defineConfig({
               checkGlobalObject: true,
             },
           ],
-          "eslint/no-restricted-properties": [
-            "error",
-            { property: "sendBeacon", message: useSharedClient },
-          ],
         },
       },
       {
@@ -395,7 +391,6 @@ export default defineConfig({
         ],
         rules: {
           "eslint/no-restricted-globals": "off",
-          "eslint/no-restricted-properties": "off",
         },
       },
       {
