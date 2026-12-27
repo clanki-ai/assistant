@@ -42,7 +42,7 @@ function MarkdownImage({ src, alt }: { src?: unknown; alt?: string | undefined }
 
 function MarkdownPre({ children }: { children?: ReactNode }) {
   return (
-    <pre className="overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[0.85em] leading-relaxed">
+    <pre className="overflow-x-auto rounded-xl border border-border bg-muted px-3 py-2.5 text-[0.85em] leading-relaxed">
       {children}
     </pre>
   );
