@@ -18,7 +18,7 @@ export const sessionRoute = defineRoute(sessionApi, {
     runApiEffect(
       Effect.map(getSessionFromRequest(request), (session) =>
         session
-          ? apiSuccess({ kind: session.kind, createdAt: session.createdAt })
+          ? apiSuccess({ kind: session.kind })
           : apiError("unauthorized", "This browser has no access yet", 401),
       ),
     ),
