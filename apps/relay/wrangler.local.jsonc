@@ -1,0 +1,23 @@
+{
+  // The relay with accounts on your own computer, next to `pnpm --filter @clanki/account dev`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clanki-relay-local",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "SERVERS", "class_name": "ServerRelay" }],
+  },
+  "exports": {
+    "ServerRelay": { "type": "durable-object", "storage": "sqlite" },
+  },
+  "services": [
+    { "binding": "ACCOUNTS", "service": "clanki-account-local", "entrypoint": "Accounts" },
+  ],
+  "vars": { "MAX_DEVICES": 6 },
+  "ratelimits": [
+    { "name": "ATTEMPTS", "namespace_id": "2390", "simple": { "limit": 60, "period": 60 } },
+  ],
+  "send_metrics": false,
+}
