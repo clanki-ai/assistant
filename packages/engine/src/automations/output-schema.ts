@@ -1,35 +1,4 @@
-import * as Effect from "effect/Effect";
 import { isObject } from "effect/Predicate";
-import * as Schema from "effect/Schema";
-
-import { strictStruct } from "@clanki/contracts/schema";
-
-import { StepFailed } from "./errors.ts";
-
-function propertySchemaFromJsonSchema(property: unknown): Schema.Codec<unknown> {
-  if (!isObject(property)) {
-    return Schema.Unknown;
-  }
-
-  switch (property.type) {
-    case "string":
-      return Schema.String;
-    case "number":
-      return Schema.Finite;
-    case "integer":
-      return Schema.Int;
-    case "boolean":
-      return Schema.Boolean;
-    case "null":
-      return Schema.Null;
-    case "array":
-      return Schema.Array(propertySchemaFromJsonSchema(property.items));
-    case "object":
-      return toAnswerSchema(property);
-    default:
-      return Schema.Unknown;
-  }
-}
 
 export function resolvePropertyEntries(schema: Record<string, unknown>): {
   properties: Record<string, unknown>;
@@ -49,17 +18,21 @@ export function resolvePropertyEntries(schema: Record<string, unknown>): {
   return { properties, required };
 }
 
-function toAnswerSchema(schema: Record<string, unknown>) {
-  const { properties, required } = resolvePropertyEntries(schema);
-  const fields: Record<string, Schema.Codec<unknown> | Schema.optionalKey<Schema.Codec<unknown>>> =
-    {};
-
-  for (const [key, property] of Object.entries(properties)) {
-    const fieldSchema = propertySchemaFromJsonSchema(property);
-    fields[key] = required.includes(key) ? fieldSchema : Schema.optionalKey(fieldSchema);
+/** Objects inside get the same strict form, so that an answer cannot bring fields nobody asked for. */
+function closeObjects(property: unknown): unknown {
+  if (!isObject(property)) {
+    return property;
   }
-
-  return strictStruct(fields);
+  switch (property.type) {
+    case "array":
+      return property.items === undefined
+        ? property
+        : { ...property, items: closeObjects(property.items) };
+    case "object":
+      return { ...property, ...toStructuredOutputJsonSchema(property) };
+    default:
+      return property;
+  }
 }
 
 export function toStructuredOutputJsonSchema(
@@ -69,13 +42,10 @@ export function toStructuredOutputJsonSchema(
 
   return {
     type: "object",
-    properties,
+    properties: Object.fromEntries(
+      Object.entries(properties).map(([key, property]) => [key, closeObjects(property)]),
+    ),
     required,
     additionalProperties: false,
   };
 }
-
-export const parseAgentOutput = (output: unknown, schema: Record<string, unknown>) =>
-  Schema.decodeUnknownEffect(toAnswerSchema(schema))(output).pipe(
-    Effect.mapError(({ message }) => new StepFailed(message)),
-  );
