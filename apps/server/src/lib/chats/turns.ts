@@ -204,9 +204,7 @@ export const sendMessage = Effect.fnUntraced(function* (
   message: UserMessageInput,
 ) {
   const { running } = yield* Turns;
-  yield* findChatRow(chatId, userId);
   const answer = Effect.gen(function* () {
-    // Read again: another turn can have ended since.
     const chat = yield* findChatRow(chatId, userId);
     if (running.has(chatId)) {
       return yield* Effect.fail(new ChatBusy());

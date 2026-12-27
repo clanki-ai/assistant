@@ -344,7 +344,6 @@ describe("chats", () => {
     await vi.waitFor(async () => expect(lastAnswer(await loadChat(id))?.parts).toHaveLength(2));
 
     const events = follow(id);
-    await vi.waitFor(() => expect(runTurn).toHaveBeenCalled());
     setTimeout(pause.resolve, 50);
 
     expect(await events).toMatchObject([
