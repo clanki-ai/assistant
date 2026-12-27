@@ -83,6 +83,21 @@ it.effect("tells when the structure of a message cannot be read, so that its sou
   }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
 );
 
+it.effect("tells that a message is why the connection ended", () =>
+  Effect.gen(function* () {
+    fetchOne.mockImplementation(function endConnection(this: ImapFlow) {
+      this.emit("error", Object.assign(new Error("Too large"), { code: "LiteralTooLarge" }));
+      this.close();
+      return Promise.reject(Object.assign(new Error("Closed"), { code: "NoConnection" }));
+    });
+    const connection = yield* signIn;
+
+    expect(yield* Effect.flip(connection.readMessage(1))).toMatchObject({
+      code: "mail_message_unreadable",
+    });
+  }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
+);
+
 it.effect("does not leave all mail when the server hides spam", () =>
   Effect.gen(function* () {
     const connection = yield* signIn;

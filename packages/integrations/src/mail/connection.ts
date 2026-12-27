@@ -164,7 +164,11 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
       }
       const result = yield* Effect.promise(run).pipe(
         Effect.catchDefect((error) => {
-          if (isClosed() || isLibraryError(error)) {
+          if (isClosed()) {
+            // It tells why the connection ended. The library only says here that it did.
+            return Effect.fail(lastError ?? toMailError(error, provider));
+          }
+          if (isLibraryError(error)) {
             return Effect.fail(toMailError(error, provider));
           }
           onError(describeMistake(error), { source: "mail_connection" });
