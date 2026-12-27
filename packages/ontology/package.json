@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./app-query": "./src/app-query.ts",
     "./entities": "./src/entities.ts",
+    "./entity-query": "./src/entity-query.ts",
     "./events": "./src/events.ts",
     "./introspect": "./src/introspect.ts",
     "./links": "./src/links.ts",

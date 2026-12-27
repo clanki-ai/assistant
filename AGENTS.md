@@ -118,6 +118,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - The AI must not open web addresses, because an address can carry the owner's data away. For the same
   reason it never connects an MCP server, and never passes the address of one.
 - The AI only reads rows. Integrations write them, and the automations that the owner approved.
+- Read rows of entities with `listRows()` or `runEntityQuery()`, never on the connection of the server,
+  where a slow read stops everything. Only a write may look there for the current state.
 - The system prompt names no table, because tables and columns explain themselves in their descriptions.
 - The page of an app is not trusted, and may only read. Never give its writer rows or anything else of
   the chat, because text in a mail could then steer code that reads all data.

@@ -346,5 +346,5 @@ function limit(result: string): string {
   if (bytes.byteLength <= MAX_RESULT_BYTES) {
     return result;
   }
-  return `${bytes.subarray(0, MAX_RESULT_BYTES).toString()}\n[Result cut off here: it was too long. Ask for fewer rows or use filters.]`;
+  return `${bytes.subarray(0, MAX_RESULT_BYTES).toString()}\n[Result cut off here: it was too long. Ask for less: only the columns you need, and fewer rows.]`;
 }

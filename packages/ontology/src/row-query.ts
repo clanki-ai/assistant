@@ -13,7 +13,6 @@ type NormalizedListRowsOptions = {
   sortColumn: string;
   order: "ASC" | "DESC";
   limit: number;
-  offset: number;
   filters: RowRecord;
   columns?: string[];
   beforeId?: number;
@@ -40,7 +39,6 @@ export const validateListRowsOptions = Effect.fnUntraced(function* (
     sortColumn,
     order: options.order === "desc" ? "DESC" : "ASC",
     limit: options.limit ?? 100,
-    offset: options.offset ?? 0,
     filters,
   };
   if (options.beforeId !== undefined) {

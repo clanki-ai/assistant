@@ -16,15 +16,16 @@ import {
 } from "@clanki/contracts/automations/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { createEntity, listEntities, updateEntity } from "@clanki/ontology/entities";
+import { runEntityQuery } from "@clanki/ontology/entity-query";
 import { createLink, listLinks } from "@clanki/ontology/links";
-import { listRows } from "@clanki/ontology/rows";
 import {
   createEntitySchema,
   createLinkSchema,
-  listRowsSchema,
   updateEntitySchema,
 } from "@clanki/contracts/ontology/types";
+import { appQuerySchema } from "@clanki/contracts/apps/query";
 import { deleteAppSchema, saveAppSchema } from "@clanki/contracts/apps/types";
+import { AppError } from "@clanki/contracts/errors";
 import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrations/mcp";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { removeNoteSchema, saveNoteSchema } from "@clanki/contracts/notes/types";
@@ -45,7 +46,16 @@ import {
 } from "./connected.ts";
 import { saveApp } from "../app-writer.ts";
 import { describeAutomationRuns } from "./automation-runs.ts";
+import { untilAborted } from "../until-aborted.ts";
 import { defineTool } from "./define.ts";
+
+class QueryStopped extends AppError {
+  readonly _tag = "QueryStopped";
+
+  constructor() {
+    super("The query was stopped, because the answer was stopped.", "query_stopped", 409);
+  }
+}
 
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
@@ -113,11 +123,20 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
       run: (input) => createLink(input),
     }),
     defineTool({
-      name: "list_rows",
-      description:
-        "Read rows from an existing entity table. filters are exact matches only: no search in texts, and no ranges. A long result is cut off, so name only the columns you need, above all in a table with long texts. For the next page, give the same sort and an offset: how many rows to skip.",
-      inputSchema: toToolInput(listRowsSchema),
-      run: ({ entity, ...options }) => listRows(entity, options),
+      name: "query_rows",
+      description: `Read rows of the user's tables with SQL. This changes nothing.
+
+- sql: one SELECT for SQLite, which can join, group and search. params: an array with the value for each ? in it.
+- The table of an entity is named "entity_" and then the name of the entity, such as entity_parcel for parcel. Its columns have the names that list_entities gives, and there is always an id. No other tables exist for it.
+- A boolean is 1 or 0. An empty value is null, unless the column is required.
+- A query may take 5 seconds and give 5,000 rows, and a long answer is cut off after about 38,000 characters. So name the columns you need instead of *, leave out long texts such as the body of a mail unless you need them, and filter, group and limit in SQL.`,
+      inputSchema: toToolInput(appQuerySchema),
+      run: (input, turnEnd) =>
+        untilAborted(
+          turnEnd,
+          Effect.map(runEntityQuery(input), ({ rows }) => rows),
+          () => new QueryStopped(),
+        ),
     }),
     defineTool({
       name: "list_automations",

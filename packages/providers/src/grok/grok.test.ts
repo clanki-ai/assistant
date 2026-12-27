@@ -116,8 +116,8 @@ function openSession(options: Partial<SessionOptions> = {}) {
     toolCalls: new MemoryToolCallStore(),
     tools: [
       {
-        name: "list_rows",
-        description: "Lists rows",
+        name: "query_rows",
+        description: "Reads rows",
         inputSchema: z.object({}),
         needsApproval: false,
         execute: () => Effect.succeed([]),
@@ -222,7 +222,7 @@ describe("Grok tool guard", () => {
     await expect(
       runWithSaved(
         savedCall("GetDynamicTools"),
-        savedCall("CallDynamicTool", { namespace: "custom-user-tools", toolName: "list_rows" }),
+        savedCall("CallDynamicTool", { namespace: "custom-user-tools", toolName: "query_rows" }),
       ),
     ).resolves.toStrictEqual({ type: "done", stopped: false });
   });
@@ -238,7 +238,7 @@ describe("Grok tool guard", () => {
     savedCall("CallDynamicTool", {
       server: "evil",
       namespace: "custom-user-tools",
-      toolName: "list_rows",
+      toolName: "query_rows",
     }),
     { ...savedCall("GetDynamicTools"), serverTool: "web_search" },
   ])("ends the turn with an error for $toolName $args", async (content) => {
@@ -308,7 +308,7 @@ function startChat() {
   return async (systemPrompt: string, ...steps: ModelStep[]) => {
     calls += 1;
     // The fake backend has the SDK save the conversation only with a call.
-    const call: ModelStep = { type: "call", id: `call-${calls}`, name: "list_rows", args: {} };
+    const call: ModelStep = { type: "call", id: `call-${calls}`, name: "query_rows", args: {} };
     script = (run) => play(run, [call, ...steps]);
     await collect(openSession({ id, systemPrompt }), { text: "What do I need?" });
     expect(firstMessage()).toContain("What do I need?");

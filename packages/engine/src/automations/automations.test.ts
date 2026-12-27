@@ -132,7 +132,7 @@ describe("validateAutomationDefinition", () => {
   });
 
   it("rejects an AI step with tools", () => {
-    const steps = [{ ...classifyStep, tools: ["list_rows"] }];
+    const steps = [{ ...classifyStep, tools: ["query_rows"] }];
 
     expect(() => validate({ ...validDefinition, steps })).toThrow(/cannot use tools yet/);
   });
