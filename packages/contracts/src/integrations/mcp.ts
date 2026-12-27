@@ -26,14 +26,19 @@ export const mcpServerRecordSchema = Schema.Struct({
 });
 export type McpServerRecord = typeof mcpServerRecordSchema.Type;
 
-export const addMcpServerSchema = strictStruct({
-  url: urlSchema.check(
-    Schema.makeFilter(
-      (url) =>
-        /^https?:$/.test(new URL(url).protocol) || "Enter an address that starts with https://",
-    ),
+const mcpUrlSchema = urlSchema.check(
+  Schema.makeFilter(
+    (url) =>
+      /^https?:$/.test(new URL(url).protocol) || "Enter an address that starts with https://",
   ),
-});
+);
+
+/** Never both, so that nobody can give an entry of the catalog another address. */
+export const addMcpServerSchema = Schema.Union([
+  strictStruct({ url: mcpUrlSchema }),
+  strictStruct({ catalogId: Schema.String }),
+]);
+export type AddMcpServer = typeof addMcpServerSchema.Type;
 
 export const renameMcpServerSchema = strictStruct({
   name: trimmed({ minLength: 1, maxLength: 100 }),

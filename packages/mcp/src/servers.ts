@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
+import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { parseJsonRecord } from "@clanki/contracts/parse";
 import type { Database } from "@clanki/db";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
@@ -72,6 +73,19 @@ export const listStoredServers = (userId: string) =>
       .orderBy(asc(mcpServers.createdAt), asc(mcpServers.id)),
   );
 
+/** Without what makes no difference to where it leads, such as a slash at the end. */
+function toPlace(url: string): string {
+  const { host, pathname } = new URL(url);
+  return host + pathname.replace(/\/+$/, "");
+}
+
+export const findCatalogEntry = (url: string) =>
+  mcpCatalog.find((entry) => toPlace(entry.url) === toPlace(url));
+
+/** A server can be from before its address was in the catalog. */
+export const getCatalogId = ({ catalogId, url }: Pick<StoredServer, "catalogId" | "url">) =>
+  catalogId ?? findCatalogEntry(url)?.id ?? null;
+
 /** Without the address, whose query can hold a key. */
 export const listServers = Effect.fnUntraced(function* (userId: string) {
   const servers = yield* listStoredServers(userId);
@@ -93,7 +107,7 @@ export const listServers = Effect.fnUntraced(function* (userId: string) {
     id,
     name,
     host: new URL(url).host,
-    catalogId,
+    catalogId: getCatalogId({ catalogId, url }),
     status,
     lastError,
     tools: tools
@@ -187,9 +201,18 @@ const createCredential = Effect.fnUntraced(function* (grant: Grant) {
   return credentials.create("mcp", yield* Effect.orDie(Schema.encodeEffect(grantSchema)(grant)));
 });
 
+export type SignInTarget = {
+  /** Null for a server that is not connected yet. */
+  id: string | null;
+  userId: string;
+  url: string;
+  /** Null for a server whose address the user typed. */
+  entry: McpCatalogEntry | null;
+};
+
 /** Adds the server, or gives the one with `id` its new access. */
 export const saveSignedIn = Effect.fnUntraced(function* (
-  { id, userId, url }: { id: string | null; userId: string; url: string },
+  { id, userId, url, entry }: SignInTarget,
   { name, tools }: ServerContent,
   grant: Grant | null,
 ) {
@@ -211,7 +234,14 @@ export const saveSignedIn = Effect.fnUntraced(function* (
         ...(credential ? [credential.insert(db)] : []),
         previous
           ? db.update(mcpServers).set(state).where(eq(mcpServers.id, serverId))
-          : db.insert(mcpServers).values({ id: serverId, userId, url, name, ...state }),
+          : db.insert(mcpServers).values({
+              id: serverId,
+              userId,
+              url,
+              name: entry?.name ?? name,
+              catalogId: entry?.id,
+              ...state,
+            }),
         ...saveTools(db, rows),
         ...(previous?.credentialId ? credentials.remove(db, previous.credentialId) : []),
       ]),
