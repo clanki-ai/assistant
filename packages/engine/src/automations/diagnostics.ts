@@ -22,15 +22,9 @@ export function formatUpstreamError(error: unknown): string {
   if (typeof status === "number") {
     details.push(`status ${status}`);
   }
-  for (const [label, key] of [
-    ["code", "code"],
-    ["type", "type"],
-    ["requestId", "requestID"],
-  ] as const) {
-    const value = getErrorProperty(error, key);
-    if (value !== undefined && value !== null) {
-      details.push(`${label} ${typeof value === "string" ? value : JSON.stringify(value)}`);
-    }
+  const code = getErrorProperty(error, "code");
+  if (typeof code === "string" || typeof code === "number") {
+    details.push(`code ${code}`);
   }
 
   const suffix = details.length > 0 ? ` [${details.join(", ")}]` : "";
