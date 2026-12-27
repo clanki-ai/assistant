@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
-import { access } from "node:fs/promises";
-import { homedir } from "node:os";
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -10,11 +10,12 @@ import { stripVTControlCharacters } from "node:util";
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { z } from "zod";
 
 import { ProviderFailed, ProviderUnavailable, SignInRequired } from "../errors.ts";
-import type { SignInOptions } from "../types.ts";
+import type { SignInMethod, SignInOptions } from "../types.ts";
 import { DOES_NOT_START, processEnd, startProcess } from "./process.ts";
 
 /** Older ones ignore some options of `lockdown.ts` without an error. */
@@ -178,6 +179,13 @@ export const readClaudeStatus = Effect.fnUntraced(function* (claude: ClaudeProgr
       } satisfies ProviderStatus);
 });
 
+/** The ids are options of `claude auth login`. */
+export const CLAUDE_SIGN_IN_METHODS = [
+  { id: "claudeai", name: "Claude subscription" },
+  { id: "console", name: "Anthropic Console" },
+  { id: "sso", name: "Single sign-on" },
+] as const satisfies readonly SignInMethod[];
+
 const SIGN_IN_HOST = /(^|\.)(claude\.ai|claude\.com|anthropic\.com)$/;
 
 function findSignInUrl(output: string): string | undefined {
@@ -201,14 +209,63 @@ const signInUrl = (stdout: Readable) =>
     });
   });
 
+/** Whether the page returns to Claude Code itself, which waits for it on this computer. */
+function returnsToClaude(url: string): boolean {
+  const target = URL.parse(url)?.searchParams.get("redirect_uri");
+  const redirect = target ? URL.parse(target) : null;
+  return (
+    redirect?.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(redirect.hostname)
+  );
+}
+
+/**
+ * Stands in for the browser that Claude Code would open on the server. The page that it opens needs no
+ * code, but Claude Code prints only the other one.
+ */
+const catchBrowser = Effect.gen(function* () {
+  if (process.platform === "win32") {
+    // Makes Claude Code only print the page.
+    return { program: "true", openedUrl: Effect.succeedNone };
+  }
+  const directory = yield* Effect.acquireRelease(
+    Effect.promise(() => mkdtemp(join(tmpdir(), "clanki-sign-in-"))),
+    (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
+  );
+  const program = join(directory, "browser");
+  // The rename makes the file appear whole.
+  const script = `#!/bin/sh
+cd "$(dirname "$0")" && printf '%s\\n' "$1" > opening && mv opening opened
+`;
+  yield* Effect.promise(() => writeFile(program, script, { mode: 0o700 }));
+
+  const read = Effect.promise(() =>
+    readFile(join(directory, "opened"), "utf8").catch(() => undefined),
+  );
+  const openedUrl = Effect.gen(function* () {
+    let opened = yield* read;
+    while (opened === undefined) {
+      yield* Effect.sleep("50 millis");
+      opened = yield* read;
+    }
+    return opened;
+  }).pipe(
+    // It may open none, such as on a server without a screen.
+    Effect.timeoutOption("2 seconds"),
+    Effect.map(Option.flatMapNullishOr(findSignInUrl)),
+    Effect.map(Option.filter(returnsToClaude)),
+  );
+  return { program, openedUrl };
+});
+
 export const signInToClaude = Effect.fn("signInToClaude")(function* (
   { path, env }: ClaudeProgram,
-  { onUrl, readCode }: SignInOptions,
+  { method = CLAUDE_SIGN_IN_METHODS[0], onUrl, readCode }: SignInOptions,
 ) {
+  const browser = yield* catchBrowser;
   const child = yield* startProcess(() =>
-    spawn(path, ["auth", "login", "--claudeai"], {
-      // Makes it print the page instead of opening a browser on the server.
-      env: { ...env, BROWSER: "true" },
+    spawn(path, ["auth", "login", `--${method.id}`], {
+      env: { ...env, BROWSER: browser.program },
       stdio: ["pipe", "pipe", "ignore"],
     }),
   );
@@ -217,8 +274,9 @@ export const signInToClaude = Effect.fn("signInToClaude")(function* (
 
   const passOn = Effect.gen(function* () {
     const url = yield* signInUrl(child.stdout);
+    const localUrl = Option.getOrUndefined(yield* browser.openedUrl);
     yield* Effect.tryPromise({
-      try: async () => onUrl(url),
+      try: async () => onUrl(url, localUrl),
       catch: (cause) => new ProviderFailed("The sign-in page could not be shown.", { cause }),
     });
     const code = yield* Effect.promise(() => readCode());

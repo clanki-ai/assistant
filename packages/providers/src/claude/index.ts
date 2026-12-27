@@ -54,6 +54,7 @@ import {
 import { askThroughClaude } from "./questions.ts";
 import { endProcess, endsInTime } from "./process.ts";
 import {
+  CLAUDE_SIGN_IN_METHODS,
   createClaudeEnvironment,
   openClaude,
   readClaudeStatus,
@@ -356,6 +357,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
     displayName: "Claude",
     sharesSignIn: true,
     needsSignInCode: true,
+    signInMethods: CLAUDE_SIGN_IN_METHODS,
 
     status: open.pipe(
       Effect.flatMap(readClaudeStatus),

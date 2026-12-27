@@ -21,6 +21,14 @@ class SignInFailed extends AppError {
   }
 }
 
+class UnknownSignInMethod extends AppError {
+  readonly _tag = "UnknownSignInMethod";
+
+  constructor() {
+    super("This provider has no such way to sign in.", "unknown_sign_in_method", 400);
+  }
+}
+
 class NoSignIn extends AppError {
   readonly _tag = "NoSignIn";
 
@@ -69,9 +77,16 @@ function describeFailure(cause: Cause.Cause<AppError>): SignInFailed {
   return new SignInFailed("The sign-in failed. Try again.");
 }
 
-export const startSignIn = Effect.fnUntraced(function* (name: ProviderName) {
+export const startSignIn = Effect.fnUntraced(function* (
+  name: ProviderName,
+  methodId: string | null,
+) {
   const { last, fibers } = yield* SignIns;
   const provider = yield* getProvider(name);
+  const method = provider.signInMethods.find(({ id }) => id === methodId);
+  if (methodId !== null && !method) {
+    return yield* Effect.fail(new UnknownSignInMethod());
+  }
   yield* cancelSignIn(name);
 
   const page = yield* Deferred.make<SignInStepInfo, SignInFailed>();
@@ -79,8 +94,13 @@ export const startSignIn = Effect.fnUntraced(function* (name: ProviderName) {
   const signIn: SignIn = { step: null, sendCode: null, ended };
   last.set(name, signIn);
   const signingIn = provider.signIn({
-    onUrl: (url) => {
-      signIn.step = { url: parsePage(url), needsCode: provider.needsSignInCode };
+    method,
+    onUrl: (url, localUrl) => {
+      signIn.step = {
+        url: parsePage(url),
+        needsCode: provider.needsSignInCode,
+        localUrl: localUrl === undefined ? null : parsePage(localUrl),
+      };
       Deferred.doneUnsafe(page, Effect.succeed(signIn.step));
     },
     readCode: () => {

@@ -42,13 +42,27 @@ export const sessionOpenedSchema = Schema.Union([
 
 export type Credential = typeof credentialSchema.Type;
 
-export const signInStepSchema = Schema.Struct({ url: Schema.String, needsCode: Schema.Boolean });
+export const signInStepSchema = Schema.Struct({
+  url: Schema.String,
+  /** Whether the page at `url` ends with a code that the user has to paste. */
+  needsCode: Schema.Boolean,
+  /** Needs no code, but works only in a browser on the computer that runs Clanki. */
+  localUrl: Schema.NullOr(Schema.String),
+});
+
+const signInMethodSchema = Schema.Struct({ id: Schema.String, name: Schema.String });
+export const startSignInSchema = Schema.Struct({
+  /** Null for the first one, and for a provider without a choice. */
+  method: Schema.NullOr(Schema.String),
+});
 
 export const providerInfoSchema = Schema.Struct({
   name: Schema.String,
   displayName: Schema.String,
   status: providerStatusSchema,
   sharesSignIn: Schema.Boolean,
+  /** The first is the usual one. Empty when there is nothing to choose. */
+  signInMethods: Schema.Array(signInMethodSchema),
   signIn: Schema.NullOr(signInStepSchema),
 });
 

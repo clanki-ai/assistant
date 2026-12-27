@@ -73,8 +73,8 @@ export const chooseModelForNewChats = (chat: ModelChoice) =>
     request(aiSettingsApi, "PATCH", { body: { chat } }),
   );
 
-export const startSignIn = (provider: string) =>
-  request(signInApi, "POST", { params: { provider } }).pipe(
+export const startSignIn = ({ provider, method }: { provider: string; method: string | null }) =>
+  request(signInApi, "POST", { params: { provider }, body: { method } }).pipe(
     // For a screen that opens again meanwhile.
     Effect.tap((signIn) =>
       update(providersQuery(), (providers) =>

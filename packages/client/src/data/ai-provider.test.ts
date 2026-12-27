@@ -10,9 +10,10 @@ const provider = {
   displayName: "Acme",
   status: { state: "signed-out", message: "Not signed in" },
   sharesSignIn: false,
+  signInMethods: [],
   signIn: null,
 };
-const signIn = { url: "https://example.com/sign-in", needsCode: true };
+const signIn = { url: "https://example.com/sign-in", needsCode: true, localUrl: null };
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,7 +25,7 @@ it.effect("keeps a sign-in for a screen that opens again, until it is over", () 
     server.answer("GET /api/ai-provider", data([provider]));
     server.answer("POST /api/ai-provider/acme/sign-in", data(signIn));
     const first = yield* open(providersQuery());
-    yield* startSignIn("acme");
+    yield* startSignIn({ provider: "acme", method: null });
     first.close();
     const second = yield* open(providersQuery());
     expect(second.read().data).toMatchObject([{ signIn }]);

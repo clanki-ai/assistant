@@ -60,6 +60,7 @@ import {
   signInCodeSchema,
   signInStepSchema,
   usageLimitsSchema,
+  startSignInSchema,
 } from "./schemas.ts";
 import { switchTailscaleSchema, tailscaleStateSchema } from "./tailscale.ts";
 
@@ -86,7 +87,7 @@ export const usageLimitsApi = defineApi("/api/ai-provider/$provider/limits", {
 /** `GET` waits until the sign-in is over. */
 export const signInApi = defineApi("/api/ai-provider/$provider/sign-in", {
   GET: readEndpoint({ data: Schema.Struct({ signedIn: isTrue }), topics: "none" }),
-  POST: endpoint({ data: signInStepSchema }),
+  POST: endpoint({ body: startSignInSchema, data: signInStepSchema }),
   DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
 });
 export const signInCodeApi = defineApi("/api/ai-provider/$provider/sign-in-code", {

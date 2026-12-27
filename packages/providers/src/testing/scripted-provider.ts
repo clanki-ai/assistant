@@ -21,6 +21,10 @@ export function createScriptedProvider(script: {
     displayName: "Scripted",
     sharesSignIn: false,
     needsSignInCode: true,
+    signInMethods: [
+      { id: "plan", name: "Plan" },
+      { id: "api", name: "API" },
+    ],
     status: Effect.succeed({ state: "ready" }),
     signIn: (options) => Effect.promise(async () => script.signIn?.(options)),
     signOut: Effect.void,
