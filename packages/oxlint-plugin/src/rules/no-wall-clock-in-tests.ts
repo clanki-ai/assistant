@@ -1,6 +1,6 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import { propertyName, testFile } from "./test-files.ts";
+import { testFile } from "./test-files.ts";
 
 const clockCalls = new Set([
   "Date.now",
@@ -8,53 +8,9 @@ const clockCalls = new Set([
   "process.hrtime",
   "process.hrtime.bigint",
 ]);
-const viMocks = new Set(["fn", "mock", "setSystemTime", "spyOn"]);
-const mockMethods = new Set([
-  "mockImplementation",
-  "mockImplementationOnce",
-  "mockResolvedValue",
-  "mockResolvedValueOnce",
-  "mockReturnValue",
-  "mockReturnValueOnce",
-]);
 
 const message =
   "A test that reads the clock depends on when and how fast it runs. Use a fixed date, or `vi.useFakeTimers()` and `vi.setSystemTime()`.";
-
-function path(node: ESTree.Node): string | undefined {
-  if (node.type === "Identifier") {
-    return node.name;
-  }
-  if (node.type !== "MemberExpression") {
-    return undefined;
-  }
-  const object = path(node.object);
-  const property = propertyName(node);
-  return object === undefined || property === undefined ? undefined : `${object}.${property}`;
-}
-
-function isMock(callee: ESTree.Node) {
-  if (callee.type !== "MemberExpression") {
-    return false;
-  }
-  const property = propertyName(callee) ?? "";
-  return (
-    mockMethods.has(property) ||
-    (viMocks.has(property) && callee.object.type === "Identifier" && callee.object.name === "vi")
-  );
-}
-
-/** A reading that moves fake time or feeds a mock does not measure the run. */
-function feedsMock(node: ESTree.Node) {
-  let child: ESTree.Node = node;
-  for (let current = node.parent; current; current = current.parent) {
-    if (current.type === "CallExpression" && current.callee !== child && isMock(current.callee)) {
-      return true;
-    }
-    child = current;
-  }
-  return false;
-}
 
 export const noWallClockInTests = defineRule({
   meta: {
@@ -65,9 +21,22 @@ export const noWallClockInTests = defineRule({
     if (!testFile.test(context.filename)) {
       return {};
     }
+    /** A reading that moves fake time does not measure the run. */
+    function movesFakeTime(node: ESTree.Node) {
+      for (let current = node.parent; current; current = current.parent) {
+        if (
+          current.type === "CallExpression" &&
+          context.sourceCode.getText(current.callee) === "vi.setSystemTime"
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     return {
       CallExpression(node) {
-        if (clockCalls.has(path(node.callee) ?? "") && !feedsMock(node)) {
+        if (clockCalls.has(context.sourceCode.getText(node.callee)) && !movesFakeTime(node)) {
           context.report({ node, message });
         }
       },
@@ -76,7 +45,7 @@ export const noWallClockInTests = defineRule({
           node.arguments.length === 0 &&
           node.callee.type === "Identifier" &&
           node.callee.name === "Date" &&
-          !feedsMock(node)
+          !movesFakeTime(node)
         ) {
           context.report({ node, message });
         }
