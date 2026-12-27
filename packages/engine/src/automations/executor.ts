@@ -2,12 +2,8 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 
 import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
-import {
-  AI_NOT_CONFIGURED,
-  AiPermanentError,
-  type AppError,
-  isAppError,
-} from "@clanki/contracts/errors";
+import { AiPermanentError, type AppError, isAppError } from "@clanki/contracts/errors";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { insertRows, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
@@ -21,6 +17,7 @@ import { parseWebhookResponseBody } from "./response-body.ts";
 import { isMissingValue, resolveRowId, resolveRowValues } from "./templates.ts";
 
 export type GenerateStructured = (options: {
+  modelChoice: ModelChoice;
   systemPrompt: string;
   prompt: string;
   schema: Record<string, unknown>;
@@ -29,14 +26,12 @@ export type GenerateStructured = (options: {
 type StepOptions = {
   userId: string;
   automationRunId: number;
+  modelChoice: ModelChoice;
   generate: GenerateStructured;
 };
 
 function toAnswerError(cause: unknown): NonRetryableJobError | StepFailed {
-  if (
-    cause instanceof AiPermanentError ||
-    (isAppError(cause) && cause.code === AI_NOT_CONFIGURED)
-  ) {
+  if (cause instanceof AiPermanentError) {
     return new NonRetryableJobError(cause.message, { cause });
   }
   return new StepFailed(isAppError(cause) ? cause.message : formatUpstreamError(cause), { cause });
@@ -45,7 +40,7 @@ function toAnswerError(cause: unknown): NonRetryableJobError | StepFailed {
 const runAgent = Effect.fnUntraced(function* (
   step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
-  { generate }: StepOptions,
+  { generate, modelChoice }: StepOptions,
 ) {
   const { outputSchema } = step;
   if (outputSchema === undefined || (step.tools !== undefined && step.tools.length > 0)) {
@@ -58,6 +53,7 @@ const runAgent = Effect.fnUntraced(function* (
 
   const contextBlock = yield* buildAgentContextPrompt(context, step.context);
   const answer = yield* generate({
+    modelChoice,
     systemPrompt: "You extract structured data from trigger events.",
     prompt: contextBlock ? `${step.prompt}\n\n${contextBlock}` : step.prompt,
     schema: toStructuredOutputJsonSchema(outputSchema),

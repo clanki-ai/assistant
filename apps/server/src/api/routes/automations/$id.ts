@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { automationApi } from "@clanki/contracts/api/endpoints";
 
+import { requireModelChoice } from "#/lib/ai/service.ts";
 import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
@@ -14,6 +15,9 @@ export const automationRoute = defineRoute(automationApi, {
       Effect.gen(function* () {
         const id = yield* requirePositiveIntParam(params.id, "automation id");
         const body = yield* readBody();
+        if (body.modelChoice) {
+          yield* requireModelChoice(body.modelChoice);
+        }
         return apiSuccess(yield* updateAutomation(id, userId, body));
       }),
     ),

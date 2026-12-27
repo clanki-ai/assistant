@@ -10,7 +10,7 @@ import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { startNotesServer } from "@clanki/mcp/testing";
 import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
-import { chooseModel } from "#/lib/ai/settings.ts";
+import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
@@ -36,7 +36,7 @@ let notes: Awaited<ReturnType<typeof startNotesServer>>;
 beforeEach(async () => {
   notes = await startNotesServer();
   await createTestUser(database.db);
-  await runEffect(chooseModel("chat", { provider: "claude", model: "big" }));
+  await runEffect(chooseModelForNewChats({ provider: "claude", model: "big" }));
 });
 afterEach(async () => {
   await stopServices();
@@ -64,11 +64,12 @@ async function connect() {
 const setApproval = (id: string, name: string, approval: string) =>
   ask(Schema.Unknown, "PATCH", `/api/mcp-servers/${id}/tools`, { name, approval });
 
+const modelChoice = { provider: "claude", model: null };
 const listToolNames = async (userId = USER) =>
-  (await runEffect(createAgentTools(userId))).map(({ name }) => name);
+  (await runEffect(createAgentTools(userId, modelChoice))).map(({ name }) => name);
 
 const callTool = async (name: string, input: unknown = {}) => {
-  const tools = await runEffect(createAgentTools(USER));
+  const tools = await runEffect(createAgentTools(USER, modelChoice));
   const tool = tools.find((candidate) => candidate.name === name);
   return Effect.runPromise(tool?.execute(input) ?? Effect.die(new Error(`No tool ${name}`)));
 };

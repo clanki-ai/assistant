@@ -28,13 +28,17 @@ class AutomationNotFound extends AppError {
   }
 }
 
-export function toAutomationRecord(row: typeof automations.$inferSelect): AutomationRecord {
+export function toAutomationRecord({
+  provider,
+  model,
+  ...row
+}: typeof automations.$inferSelect): AutomationRecord {
   const definition = parseUnknown(
     Schema.fromJsonString(automationDefinitionSchema),
     row.definition,
     "Invalid automation definition",
   );
-  return { ...row, definition };
+  return { ...row, definition, modelChoice: { provider, model } };
 }
 
 export const listAutomations = Effect.fnUntraced(function* (userId: string) {
@@ -105,6 +109,7 @@ export const createAutomation = Effect.fnUntraced(function* (
         description: input.description ?? null,
         enabled: input.enabled,
         definition: JSON.stringify(input.definition),
+        ...input.modelChoice,
         nextRunAt: input.enabled ? nextRunTime(input.definition, now) : null,
         createdAt: now,
         updatedAt: now,
@@ -143,6 +148,7 @@ export const updateAutomation = Effect.fnUntraced(function* (
         ...(input.description === undefined ? {} : { description: input.description }),
         ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
         ...(definition === undefined ? {} : { definition: JSON.stringify(definition) }),
+        ...input.modelChoice,
         ...(changesSchedule ? { nextRunAt } : {}),
         updatedAt: now,
       })

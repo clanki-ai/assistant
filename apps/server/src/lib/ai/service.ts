@@ -1,7 +1,6 @@
 import { createProvider, isProviderName } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 
-import type { AiPurpose } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 import { getConfig } from "#/config/index.ts";
@@ -16,10 +15,9 @@ export const requireProviderName = (name: string) =>
 export const requireModelChoice = ({ provider, model }: ModelChoice) =>
   Effect.map(requireProviderName(provider), (name) => ({ provider: name, model }));
 
-export const getChosenModel = (purpose: AiPurpose) =>
-  Effect.flatMap(loadAiSettings, ({ [purpose]: choice }) =>
-    choice ? Effect.succeed(choice) : Effect.fail(new AiNotConfigured(purpose)),
-  );
+export const getModelForNewChats = Effect.flatMap(loadAiSettings, ({ chat }) =>
+  chat ? Effect.succeed(chat) : Effect.fail(new AiNotConfigured()),
+);
 
 export const getProvider = Effect.fnUntraced(function* (name: string) {
   const provider = yield* requireProviderName(name);

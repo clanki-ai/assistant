@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import { getChosenModel, getProvider, requireModelChoice } from "#/lib/ai/service.ts";
+import { getModelForNewChats, getProvider, requireModelChoice } from "#/lib/ai/service.ts";
 import { AGENT_MAX_STEPS, createSystemPrompt } from "#/lib/ai/tools/index.ts";
 import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { AppError } from "@clanki/contracts/errors";
@@ -184,7 +184,7 @@ export const createChat = Effect.fnUntraced(function* (
 ) {
   const { provider, model } = yield* modelChoice
     ? requireModelChoice(modelChoice)
-    : getChosenModel("chat");
+    : getModelForNewChats;
   const chat = {
     id: crypto.randomUUID(),
     userId,
@@ -246,7 +246,10 @@ const startTurn = Effect.fnUntraced(function* ({
 }) {
   const { running, fibers } = yield* Turns;
   const provider = yield* getProvider(chat.provider);
-  const tools = yield* createAgentTools(chat.userId);
+  const tools = yield* createAgentTools(chat.userId, {
+    provider: chat.provider,
+    model: chat.model,
+  });
   const session = provider.openSession({
     id: chat.id,
     mustExist: chat.isSaved,

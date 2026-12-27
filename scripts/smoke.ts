@@ -328,6 +328,7 @@ async function tryApp(
       await post("/api/automations", {
         name: "On order",
         enabled: true,
+        modelChoice: { provider: "claude", model: null },
         definition: {
           version: 1,
           trigger: { type: "row.created", entity: "order" },

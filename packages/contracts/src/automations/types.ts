@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { jsonRecordSchema } from "../parse.ts";
+import { modelChoiceSchema } from "../providers/model.ts";
 import {
   identifierSchema,
   ontologyEventSchema,
@@ -164,12 +165,20 @@ export const automationDefinitionSchema = strictStruct({
 const nameSchema = trimmed({ minLength: 1, maxLength: 120 });
 const descriptionSchema = trimmed({ maxLength: 2000 });
 
-export const createAutomationSchema = Schema.Struct({
+const createFields = {
   name: nameSchema,
   description: Schema.optionalKey(descriptionSchema),
   enabled: withDefault(Schema.Boolean, true),
   definition: automationDefinitionSchema,
+};
+
+export const createAutomationSchema = Schema.Struct({
+  ...createFields,
+  modelChoice: modelChoiceSchema,
 });
+
+/** Without the model, which is that of the chat. */
+export const createAutomationToolSchema = Schema.Struct(createFields);
 
 const updateFields = {
   name: Schema.optionalKey(nameSchema),
@@ -178,7 +187,10 @@ const updateFields = {
   definition: Schema.optionalKey(automationDefinitionSchema),
 };
 
-export const updateAutomationSchema = Schema.Struct(updateFields).check(
+export const updateAutomationSchema = Schema.Struct({
+  ...updateFields,
+  modelChoice: Schema.optionalKey(modelChoiceSchema),
+}).check(
   Schema.makeFilter((value) => Object.keys(value).length > 0 || "At least one field is required"),
 );
 
@@ -202,6 +214,7 @@ export type AgentContextItem = typeof agentContextItemSchema.Type;
 export type AutomationStep = typeof automationStepSchema.Type;
 export type AutomationDefinition = typeof automationDefinitionSchema.Type;
 export type CreateAutomationInput = typeof createAutomationSchema.Type;
+export type CreateAutomationToolInput = typeof createAutomationToolSchema.Type;
 export type UpdateAutomationInput = typeof updateAutomationSchema.Type;
 export type AutomationRunStatus = typeof automationRunStatusSchema.Type;
 
@@ -246,6 +259,8 @@ export const automationRecordSchema = Schema.Struct({
   description: Schema.NullOr(Schema.String),
   enabled: Schema.Boolean,
   definition: automationDefinitionSchema,
+  /** For the steps that ask the AI. */
+  modelChoice: modelChoiceSchema,
   /** Null when the automation is disabled or has no schedule. */
   nextRunAt: Schema.NullOr(Schema.DateFromString),
   createdAt: Schema.DateFromString,

@@ -8,7 +8,7 @@ import {
   signInCodeApi,
   signOutApi,
 } from "@clanki/contracts/api/endpoints";
-import type { AiPurpose, ProviderInfo } from "@clanki/contracts/api/schemas";
+import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 import { defineQuery, invalidate, optimistic, reload, update } from "../cache.ts";
@@ -52,11 +52,11 @@ export const reloadModels = (provider: string) => reload(modelsQuery(provider));
 
 export const reloadAiSettings = reload(aiSettingsQuery());
 
-export const chooseModel = (change: { purpose: AiPurpose; choice: ModelChoice }) =>
+export const chooseModelForNewChats = (chat: ModelChoice) =>
   optimistic(
     aiSettingsQuery(),
-    (settings) => ({ ...settings, [change.purpose]: change.choice }),
-    request(aiSettingsApi, "PATCH", { body: change }),
+    (settings) => ({ ...settings, chat }),
+    request(aiSettingsApi, "PATCH", { body: { chat } }),
   );
 
 export const startSignIn = (provider: string) =>

@@ -27,12 +27,14 @@ const definition: AutomationDefinition = {
   steps: [notify],
 };
 
+const modelChoice = { provider: "claude", model: "small" };
+
 const database = setUpTestDatabase();
 let id: string;
 
 beforeEach(async () => {
   const userId = await createTestUser(database.db);
-  const input = { name: "On order", enabled: true, definition };
+  const input = { name: "On order", enabled: true, definition, modelChoice };
   id = String((await runEffect(createAutomation(userId, input))).id);
 });
 afterEach(() => stopServices());
@@ -46,7 +48,7 @@ const call = async (method: "PATCH" | "DELETE", automationId: string, body?: unk
 it("changes only the fields it gets, and deletes", async () => {
   expect(await call("PATCH", id, { name: "Orders" })).toMatchObject({
     status: 200,
-    body: { data: { name: "Orders", enabled: true, definition } },
+    body: { data: { name: "Orders", enabled: true, definition, modelChoice } },
   });
   expect(await call("DELETE", id)).toStrictEqual({
     status: 200,
@@ -58,6 +60,16 @@ it("changes only the fields it gets, and deletes", async () => {
   });
   const invalid = { definition: { ...definition, steps: [notify, notify] } };
   expect((await call("PATCH", id, invalid)).status).toBe(404);
+});
+
+it("changes the model, to one of a provider that exists", async () => {
+  const other = { provider: "grok", model: null };
+  expect(await call("PATCH", id, { modelChoice: other })).toMatchObject({
+    status: 200,
+    body: { data: { name: "On order", modelChoice: other } },
+  });
+  const unknown = { provider: "x", model: null };
+  expect(await call("PATCH", id, { modelChoice: unknown })).toMatchObject({ status: 404 });
 });
 
 it("refuses a definition that contradicts itself, and says why", async () => {

@@ -5,7 +5,7 @@ import {
   aiSettingsQuery,
   cancelSignIn,
   checkProviders,
-  chooseModel,
+  chooseModelForNewChats,
   providersQuery,
   signOutOfProvider,
   startSignIn,
@@ -245,44 +245,29 @@ function SignInSteps({
   );
 }
 
-const PURPOSES = [
-  {
-    purpose: "chat",
-    title: "New chats",
-    description: "You can pick another model in each chat.",
-  },
-  {
-    purpose: "automation",
-    title: "Automations",
-    description: "For the steps that ask the AI.",
-  },
-] as const;
-
 function ModelSettings() {
   const { data: settings, error } = useQuery(aiSettingsQuery());
-  const choose = useMutation(chooseModel);
+  const choose = useMutation(chooseModelForNewChats);
 
   return (
     <>
-      <ErrorAlert title="Could not load the chosen models" error={error} />
+      <ErrorAlert title="Could not load the chosen model" error={error} />
       {settings ? (
         <ItemGroup>
-          {PURPOSES.map(({ purpose, title, description }) => (
-            <Item key={purpose}>
-              <ItemContent>
-                <ItemTitle>{title}</ItemTitle>
-                <ItemDescription>{description}</ItemDescription>
-              </ItemContent>
-              <ItemActions className="min-w-0">
-                <ModelPicker
-                  label={`Model for ${title.toLowerCase()}`}
-                  value={settings[purpose]}
-                  variant="outline"
-                  onChoose={(choice) => choose.run({ purpose, choice })}
-                />
-              </ItemActions>
-            </Item>
-          ))}
+          <Item>
+            <ItemContent>
+              <ItemTitle>New chats</ItemTitle>
+              <ItemDescription>You can pick another model in each chat.</ItemDescription>
+            </ItemContent>
+            <ItemActions className="min-w-0">
+              <ModelPicker
+                label="Model for new chats"
+                value={settings.chat}
+                variant="outline"
+                onChoose={(choice) => choose.run(choice)}
+              />
+            </ItemActions>
+          </Item>
         </ItemGroup>
       ) : null}
       <ErrorAlert title="Could not change the model" error={choose.error} />

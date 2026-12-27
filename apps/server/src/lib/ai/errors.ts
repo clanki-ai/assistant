@@ -1,12 +1,11 @@
-import type { AiPurpose } from "@clanki/contracts/api/schemas";
 import { AI_NOT_CONFIGURED, AppError } from "@clanki/contracts/errors";
 
 export class AiNotConfigured extends AppError {
   readonly _tag = "AiNotConfigured";
 
-  constructor(purpose: AiPurpose) {
+  constructor() {
     super(
-      `No AI model is chosen for ${purpose === "chat" ? "chats" : "automations"}. Choose one in the settings, under Providers.`,
+      "No AI model is chosen for chats. Choose one in the settings, under Providers.",
       AI_NOT_CONFIGURED,
       503,
     );

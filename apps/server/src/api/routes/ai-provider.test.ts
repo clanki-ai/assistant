@@ -32,16 +32,14 @@ afterEach(() => stopServices());
 
 const params = { provider: "claude" };
 
-it("saves a model for each purpose, from any provider", async () => {
+it("saves the model for new chats, from a provider that exists", async () => {
   const chat = { provider: "claude", model: "big" };
-  const automation = { provider: "grok", model: null };
-  await callApi(settingsRoute, "PATCH", { body: { purpose: "chat", choice: chat } });
-  await callApi(settingsRoute, "PATCH", { body: { purpose: "automation", choice: automation } });
+  await callApi(settingsRoute, "PATCH", { body: { chat } });
 
-  const unknown = { purpose: "chat", choice: { provider: "x", model: null } };
+  const unknown = { chat: { provider: "x", model: null } };
   expect((await callApi(settingsRoute, "PATCH", { body: unknown })).status).toBe(404);
   expect(await (await callApi(settingsRoute, "GET")).json()).toStrictEqual({
-    data: { chat, automation },
+    data: { chat },
   });
 });
 

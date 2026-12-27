@@ -10,9 +10,10 @@ import {
 } from "@clanki/engine/automations/registry";
 import {
   automationIdSchema,
-  createAutomationSchema,
+  createAutomationToolSchema,
   updateAutomationToolSchema,
 } from "@clanki/contracts/automations/types";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { createEntity, listEntities, updateEntity } from "@clanki/ontology/entities";
 import { createLink, listLinks } from "@clanki/ontology/links";
 import { deleteRow, insertRows, listRows, updateRow } from "@clanki/ontology/rows";
@@ -38,9 +39,12 @@ import { defineTool } from "./define.ts";
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
 
-export const createAgentTools = Effect.fnUntraced(function* (userId: string) {
+export const createAgentTools = Effect.fnUntraced(function* (
+  userId: string,
+  modelChoice: ModelChoice,
+) {
   const services = yield* Effect.context<Db | McpServers | McpSettings>();
-  const tools = [...createOwnTools(userId), ...(yield* createConnectedTools(userId))];
+  const tools = [...createOwnTools(userId, modelChoice), ...(yield* createConnectedTools(userId))];
   return tools.map((tool): AgentTool => ({
     ...tool,
     execute: (input) => Effect.provideContext(tool.execute(input), services),
@@ -48,7 +52,7 @@ export const createAgentTools = Effect.fnUntraced(function* (userId: string) {
 });
 
 /** @internal Exported for its tests. */
-export function createOwnTools(userId: string) {
+export function createOwnTools(userId: string, modelChoice: ModelChoice) {
   const writeRows = <A, E>(write: Effect.Effect<A, E, Db>) =>
     Effect.provideService(write, RowSource, { type: "chat", userId });
 
@@ -143,14 +147,14 @@ Trigger types: row.created, row.updated, row.deleted on a specific entity. Optio
 For a schedule, use trigger { "type": "schedule", "cron": "0 8 * * 1-5", "timeZone": "Europe/Amsterdam" }. The cron expression has 5 fields: minute, hour, day of the month, month, day of the week. The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}; use that unless the user says otherwise. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row. After the server was off or asleep, the automation runs once, not once for each time it missed.
 
 Step types (each needs a unique lowercase key):
-- run_agent: LLM step with prompt; requires outputSchema. Leave out tools, which do not work yet. Use context to inject the user's data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
+- run_agent: LLM step with prompt; requires outputSchema. It uses the model of this chat, and only the user can pick another, on the page of the automation. Leave out tools, which do not work yet. Use context to inject the user's data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
 - insert_row / update_row / upsert_row: write to user-managed entities only (not email or person). Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
 - webhook: POST/PUT/PATCH to a URL.
 
 Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "schedule", cron, timeZone }, steps: [...] }.`,
-      inputSchema: toToolInput(createAutomationSchema),
+      inputSchema: toToolInput(createAutomationToolSchema),
       needsApproval: true,
-      run: (input) => createAutomation(userId, input),
+      run: (input) => createAutomation(userId, { ...input, modelChoice }),
     }),
     defineTool({
       name: "update_automation",

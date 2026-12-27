@@ -1,4 +1,4 @@
-import type { AutomationRecord, CreateAutomationInput } from "../../automations/types.ts";
+import type { AutomationRecord, CreateAutomationToolInput } from "../../automations/types.ts";
 import type { ToolCallPart } from "../types.ts";
 
 import { type ApprovalStep, describeDefinition, describeTrigger } from "./automation.ts";
@@ -53,7 +53,7 @@ function compareValue(name: string, before: string | undefined, after: string | 
   ];
 }
 
-function describeCreation({ description, enabled, definition }: CreateAutomationInput) {
+function describeCreation({ description, enabled, definition }: CreateAutomationToolInput) {
   return {
     summary: [enabled ? RUNS_ALONE : "Stays off until you turn it on."],
     steps: describeDefinition(definition),

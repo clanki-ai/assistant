@@ -2,14 +2,15 @@ import type { GenerateOptions } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 
 import { AiPermanentError } from "@clanki/contracts/errors";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { captureError } from "#/lib/sentry/capture.ts";
 
-import { getChosenModel, getProvider } from "./service.ts";
+import { getProvider } from "./service.ts";
 
-export const generateStructured = Effect.fnUntraced(function* (
-  options: Omit<GenerateOptions, "model">,
-) {
-  const { provider: name, model } = yield* getChosenModel("automation");
+export const generateStructured = Effect.fnUntraced(function* ({
+  modelChoice: { provider: name, model },
+  ...options
+}: Omit<GenerateOptions, "model"> & { modelChoice: ModelChoice }) {
   const provider = yield* getProvider(name);
 
   /** Fails with a plain error, because the engine leaves the cause of an `AppError` out of the run. */

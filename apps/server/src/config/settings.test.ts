@@ -11,12 +11,12 @@ const { settingsFile } = setUpTestHome();
 const load = () => Effect.runPromise(loadSettings);
 const readFile = (): unknown => JSON.parse(readFileSync(settingsFile, "utf8"));
 
-const DEFAULTS = { ai: { chat: null, automation: null } };
+const DEFAULTS = { ai: { chat: null } };
 
 it("has defaults without a file, and writes only what differs from them", async () => {
   expect(await load()).toStrictEqual(DEFAULTS);
 
-  const changed = { ai: { chat: { provider: "claude" as const, model: null }, automation: null } };
+  const changed = { ai: { chat: { provider: "claude" as const, model: null } } };
   await Effect.runPromise(updateSettings(() => changed));
   expect(readFile()).toStrictEqual({ ai: { chat: { provider: "claude" } } });
   expect(await load()).toStrictEqual(changed);
@@ -27,17 +27,11 @@ it("has defaults without a file, and writes only what differs from them", async 
 
 it("keeps what the owner edited meanwhile", async () => {
   await load();
-  writeFileSync(settingsFile, '{ "ai": { "automation": { "provider": "grok", "model": "x" } } }');
-  await Effect.runPromise(
-    updateSettings(({ ai }) => ({ ai: { ...ai, chat: { provider: "claude", model: "opus" } } })),
-  );
+  const edited = { ai: { chat: { provider: "grok", model: "x" } } };
+  writeFileSync(settingsFile, JSON.stringify(edited));
+  await Effect.runPromise(updateSettings((settings) => settings));
 
-  expect(readFile()).toStrictEqual({
-    ai: {
-      chat: { provider: "claude", model: "opus" },
-      automation: { provider: "grok", model: "x" },
-    },
-  });
+  expect(readFile()).toStrictEqual(edited);
 });
 
 it.each([

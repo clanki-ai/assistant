@@ -72,6 +72,7 @@ function record(steps: unknown[]): AutomationRecord {
   const now = new Date(0);
   return {
     id: 12,
+    modelChoice: { provider: "claude", model: null },
     userId: "me",
     description: null,
     createdAt: now,

@@ -1,6 +1,6 @@
 import type {
   automationIdSchema,
-  CreateAutomationInput,
+  CreateAutomationToolInput,
   updateAutomationToolSchema,
 } from "../../automations/types.ts";
 import type {
@@ -13,7 +13,7 @@ export type ToolApprovalDetails =
   | ({ kind: "create_entity" } & CreateEntityInput)
   | ({ kind: "modify_entity" } & UpdateEntityInput)
   | ({ kind: "create_link"; columnName: string } & CreateLinkInput)
-  | { kind: "create_automation"; input: CreateAutomationInput }
+  | { kind: "create_automation"; input: CreateAutomationToolInput }
   | { kind: "update_automation"; input: typeof updateAutomationToolSchema.Type }
   | { kind: "delete_automation"; input: typeof automationIdSchema.Type }
   | { kind: "fallback" };

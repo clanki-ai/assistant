@@ -11,6 +11,7 @@ import {
 import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
+import { ModelPicker } from "#/components/ModelPicker.tsx";
 import { Page } from "#/components/Page.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
@@ -19,6 +20,14 @@ import { client } from "#/lib/client.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 import { cn } from "@/lib/utils";
 
 const automationBackTo = { to: "/automations" as const, label: "Back to automations" };
@@ -35,6 +44,7 @@ function AutomationDetailPage() {
   const { data: automations, error, isLoading } = useQuery(automationsQuery());
   const automation = automations?.find((candidate) => candidate.id === automationId);
   const save = useMutation(updateAutomation);
+  const changeModel = useMutation(updateAutomation);
   const remove = useMutation(deleteAutomation);
   const refresh = useMutation(refreshAutomations);
 
@@ -125,6 +135,28 @@ function AutomationDetailPage() {
             ) : null}
           </CardHeader>
         </Card>
+
+        {automation.definition.steps.some(({ type }) => type === "run_agent") ? (
+          <ItemGroup>
+            <Item>
+              <ItemContent>
+                <ItemTitle>Model</ItemTitle>
+                <ItemDescription>For the steps that ask the AI.</ItemDescription>
+              </ItemContent>
+              <ItemActions className="min-w-0">
+                <ModelPicker
+                  label="Model for this automation"
+                  value={automation.modelChoice}
+                  variant="outline"
+                  onChoose={(modelChoice) =>
+                    changeModel.run({ id: automation.id, input: { modelChoice } })
+                  }
+                />
+              </ItemActions>
+            </Item>
+          </ItemGroup>
+        ) : null}
+        <ErrorAlert title="Could not change the model" error={changeModel.error} />
 
         <section className="space-y-3">
           <h2 className="text-base font-medium">Steps</h2>
