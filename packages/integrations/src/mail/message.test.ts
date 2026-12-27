@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { chooseTextParts } from "./message.ts";
+import { chooseTextParts, sourceToEmailRow } from "./message.ts";
 
 it("does not take the text of an attached email for that of the message", () => {
   const text = { part: "1", type: "text/plain", size: 12 };
@@ -13,4 +13,14 @@ it("does not take the text of an attached email for that of the message", () => 
   expect(chooseTextParts({ type: "multipart/mixed", childNodes: [text, attached] })).toStrictEqual([
     { path: "1", type: "text/plain", part: text },
   ]);
+});
+
+const previewOf = async (html: string) => {
+  const source = Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`);
+  return (await sourceToEmailRow({ uid: 1, id: "1", receivedAt: new Date(0), source })).snippet;
+};
+
+it("shows names of characters as those characters in the preview", async () => {
+  const html = "<p>Your parcel&zwnj;&nbsp;&zwnj; is here &ndash; it&rsquo;s &euro;5</p>";
+  expect(await previewOf(html)).toBe("Your parcel is here \u2013 it\u2019s \u20AC5");
 });
