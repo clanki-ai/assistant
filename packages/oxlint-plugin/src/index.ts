@@ -1,7 +1,6 @@
 import { definePlugin } from "vite-plus/lint/plugins";
 
 import { apiRouteRequiresSession } from "./rules/api-route-requires-session.ts";
-import { noDbTransaction } from "./rules/no-db-transaction.ts";
 import { noDroppedEffectError } from "./rules/no-dropped-effect-error.ts";
 import { noEmDashCopy } from "./rules/no-em-dash-copy.ts";
 import { noHooklessUseFunction } from "./rules/no-hookless-use-function.ts";
@@ -23,7 +22,6 @@ export default definePlugin({
   meta: { name: "clanki" },
   rules: {
     "api-route-requires-session": apiRouteRequiresSession,
-    "no-db-transaction": noDbTransaction,
     "no-dropped-effect-error": noDroppedEffectError,
     "no-em-dash-copy": noEmDashCopy,
     "no-hookless-use-function": noHooklessUseFunction,
