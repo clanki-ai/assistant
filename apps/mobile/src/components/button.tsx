@@ -8,6 +8,7 @@ type ButtonProps = {
   isDisabled?: boolean;
   isPrimary?: boolean;
   isDestructive?: boolean;
+  isSmall?: boolean;
 };
 
 export function Button({
@@ -16,6 +17,7 @@ export function Button({
   isDisabled = false,
   isPrimary = false,
   isDestructive = false,
+  isSmall = false,
 }: ButtonProps) {
   const colors = useColors();
   const [backgroundColor, color] = isDestructive
@@ -30,11 +32,11 @@ export function Button({
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 50,
+        minHeight: isSmall ? 40 : 50,
         paddingHorizontal: 20,
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: 14,
+        borderRadius: isSmall ? 12 : 14,
         borderCurve: "continuous",
         backgroundColor,
         opacity: isDisabled ? 0.5 : pressed ? 0.7 : 1,
@@ -43,7 +45,7 @@ export function Button({
       <Text
         style={{
           color,
-          fontSize: 17,
+          fontSize: isSmall ? 15 : 17,
           fontWeight: "600",
         }}
       >

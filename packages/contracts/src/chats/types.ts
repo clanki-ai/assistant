@@ -30,6 +30,8 @@ export const toolOriginSchema = Schema.Struct({
   server: Schema.String,
   host: Schema.String,
   tool: Schema.String,
+  /** What the server says that the tool does, cut to fit in a card. */
+  description: Schema.optionalKey(Schema.String),
 });
 const toolCallPartSchema = Schema.Struct({
   ...storedToolCallPartSchema.fields,

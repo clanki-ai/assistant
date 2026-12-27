@@ -1,5 +1,4 @@
-import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
 import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
@@ -15,9 +14,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
-import { ApprovalBlocks, ApprovalWarning, InlineText, VisibleText } from "./ApprovalBlocks.tsx";
+import {
+  ApprovalBlocks,
+  ApprovalWarning,
+  Fold,
+  InlineText,
+  VisibleText,
+} from "./ApprovalBlocks.tsx";
 import { ColumnList } from "./ColumnList.tsx";
 import { CreateEntityApprovalDetailsView } from "./CreateEntityApprovalDetails.tsx";
 import { CreateLinkApprovalDetailsView } from "./CreateLinkApprovalDetails.tsx";
@@ -32,9 +36,65 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
     return <DecidedCall details={details} view={view} decision={decision} />;
   }
 
+  const buttons = (
+    <>
+      <Button
+        size="sm"
+        variant={view?.isDestructive ? "destructive" : "default"}
+        disabled={!canDecide || !view || error !== null}
+        onClick={() => decide(call.id, true)}
+      >
+        {view?.isDestructive ? "Delete" : "Approve"}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!canDecide}
+        onClick={() => decide(call.id, false)}
+      >
+        Deny
+      </Button>
+    </>
+  );
+  const failureAlert = (
+    <ErrorAlert
+      title="Could not send your decision"
+      error={failure?.callId === call.id ? failure.error : null}
+    />
+  );
+
+  if (view && view.server !== null) {
+    return (
+      <ApprovalCard>
+        <CardContent className="grid gap-x-4 gap-y-1.5 @md:grid-cols-[1fr_auto]">
+          <p className="m-0 wrap-anywhere">
+            <span className="font-medium">
+              <VisibleText text={view.server} />:
+            </span>{" "}
+            <VisibleText text={view.title} />
+          </p>
+          <Fold title="Details">
+            <div className="min-w-0 @md:col-span-2 @md:row-start-3">
+              <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
+            </div>
+          </Fold>
+          <div className="flex flex-col gap-3 empty:hidden @md:col-span-2">
+            {view.warnings.map((warning) => (
+              <ApprovalWarning key={warning} text={warning} />
+            ))}
+            {failureAlert}
+          </div>
+          <div className="mt-1 flex items-start gap-2 @md:col-start-2 @md:row-span-2 @md:row-start-1 @md:mt-0">
+            {buttons}
+          </div>
+        </CardContent>
+      </ApprovalCard>
+    );
+  }
+
   return (
-    <Card className="w-full md:max-w-[90%]">
-      <CardHeader className="pb-2">
+    <ApprovalCard>
+      <CardHeader>
         <CardTitle className="text-sm wrap-anywhere">
           {view ? <VisibleText text={`${view.title}?`} /> : "Clanki wants to change an automation"}
         </CardTitle>
@@ -45,33 +105,21 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
         ) : null}
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-3 pt-0 empty:hidden">
+      <CardContent className="flex flex-col gap-3 empty:hidden">
         {view ? <ApprovalContent details={details} view={view} /> : null}
         <ErrorAlert title="Could not load what this changes" error={error} />
-        <ErrorAlert
-          title="Could not send your decision"
-          error={failure?.callId === call.id ? failure.error : null}
-        />
+        {failureAlert}
       </CardContent>
 
-      <CardFooter className="gap-2">
-        <Button
-          size="sm"
-          variant={view?.isDestructive ? "destructive" : "default"}
-          disabled={!canDecide || !view || error !== null}
-          onClick={() => decide(call.id, true)}
-        >
-          {view?.isDestructive ? "Delete" : "Approve"}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!canDecide}
-          onClick={() => decide(call.id, false)}
-        >
-          Deny
-        </Button>
-      </CardFooter>
+      <CardFooter className="gap-2">{buttons}</CardFooter>
+    </ApprovalCard>
+  );
+}
+
+function ApprovalCard({ children }: { children: ReactNode }) {
+  return (
+    <Card className="@container my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(3.5)] md:max-w-[90%]">
+      {children}
     </Card>
   );
 }
@@ -99,25 +147,17 @@ function ApprovalContent({ details, view }: ContentProps) {
 }
 
 function DecidedCall({ details, view, decision }: ContentProps & { decision: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-
   return (
     <div className="flex w-full flex-col items-start gap-3 px-1 text-sm md:max-w-[90%] md:px-4">
-      <button
-        type="button"
-        className="touch-target flex max-w-full items-center gap-1.5 text-left text-muted-foreground transition-colors hover:text-foreground"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
+      <Fold
+        title={
+          <>
+            {decision}: <VisibleText text={view.title} />
+          </>
+        }
       >
-        <span className="min-w-0 wrap-anywhere">
-          {decision}: <VisibleText text={view.title} />
-        </span>
-        <ChevronDown
-          className={cn("size-3.5 shrink-0 transition-transform", isOpen && "rotate-180")}
-          aria-hidden
-        />
-      </button>
-      {isOpen ? <ApprovalContent details={details} view={view} /> : null}
+        <ApprovalContent details={details} view={view} />
+      </Fold>
     </div>
   );
 }
