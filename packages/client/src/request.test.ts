@@ -25,6 +25,7 @@ const filmsApi = defineApi("/api/films", {
   GET: endpoint({ data: Schema.Array(Schema.Struct({ seenAt: Schema.DateFromString })) }),
   DELETE: endpoint({ data: noContent }),
 });
+const gone = { _tag: "Unreachable", message: "Is Clanki running?" };
 const loadFilms = request(filmsApi, "GET");
 
 afterEach(() => {
@@ -46,8 +47,9 @@ describe("request", () => {
   it.effect.each([
     ["what the server says", refusal("gone", 404), { _tag: "Refused", code: "gone" }],
     ["data of another shape", data([{ seenAt: 1 }]), { _tag: "Unreadable" }],
-    ["an error of a proxy", () => new Response("<h1>", { status: 502 }), { _tag: "Unreadable" }],
-    ["no server", null, { _tag: "Unreachable", message: "Is Clanki running?" }],
+    ["a proxy that finds no server", () => new Response("<h1>", { status: 502 }), gone],
+    ["portless that finds no server", () => Response.json({ error: "" }, { status: 404 }), gone],
+    ["no server", null, gone],
   ] as const)("fails with %s", ([, answer, expected]) =>
     Effect.gen(function* () {
       fakeServer().answer("GET /api/films", answer);
