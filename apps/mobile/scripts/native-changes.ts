@@ -1,5 +1,18 @@
-/** What of the app is in the binary, at one commit. */
-export type NativeSources = { lockfile: string; config: string; json: string };
+import * as Schema from "effect/Schema";
+
+import { toRuntimeVersion } from "./runtime-version.ts";
+
+/** What of the app is in the binary, at one commit, and the `package.json` with its version. */
+export type NativeSources = {
+  lockfile: string;
+  config: string;
+  json: string;
+  packageJson: string;
+};
+
+const readPackage = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ version: Schema.optional(Schema.String) })),
+);
 
 /**
  * The packages with native code, as `name@version`. These build on React Native or Expo, and so
@@ -15,13 +28,14 @@ function readNativePackages(lockfile: string) {
   });
 }
 
-function readRuntimeVersion(config: string) {
-  return /^ {2}runtimeVersion: "(.+)",$/m.exec(config)?.[1];
+/** Is undefined for a commit from before the version was in `package.json`. */
+function readRuntimeVersion(packageJson: string) {
+  const { version } = readPackage(packageJson);
+  return version === undefined ? undefined : toRuntimeVersion(version);
 }
 
-/** Leaves out what decides nothing about the binary: comments and the two versions of the app. */
-function readNativeConfig(config: string) {
-  return config.replaceAll(/^(?:\s*(?:\/\/|\/\*|\*)| {2}(?:version|runtimeVersion): ).*\n/gm, "");
+function withoutComments(config: string) {
+  return config.replaceAll(/^\s*(?:\/\/|\/\*|\*).*\n/gm, "");
 }
 
 /**
@@ -36,25 +50,25 @@ export function compareNative(before: NativeSources, after: NativeSources) {
     ...old.filter((id) => !current.includes(id)),
     ...current.filter((id) => !old.includes(id)),
   ];
-  if (readNativeConfig(before.config) !== readNativeConfig(after.config)) {
+  if (withoutComments(before.config) !== withoutComments(after.config)) {
     changes.push("app.config.ts");
   }
   if (before.json !== after.json) {
     changes.push("app.json");
   }
-  const runtimeVersion = readRuntimeVersion(after.config);
-  return { changes, isRaised: runtimeVersion !== readRuntimeVersion(before.config) };
+  const runtimeVersion = readRuntimeVersion(after.packageJson);
+  return { changes, isRaised: runtimeVersion !== readRuntimeVersion(before.packageJson) };
 }
 
-type Release = { tag: string; config: string | undefined };
+type Release = { tag: string; packageJson: string | undefined };
 
 /** Says whether a release needs a new build, or reaches the apps that are installed as an update. */
-export function planRelease(config: string, previous: Release | undefined) {
+export function planRelease(packageJson: string, previous: Release | undefined) {
   if (!previous) {
     return { isBuild: true, reason: "There is no earlier release." };
   }
-  const before = readRuntimeVersion(previous.config ?? "");
-  const after = readRuntimeVersion(config);
+  const before = previous.packageJson && readRuntimeVersion(previous.packageJson);
+  const after = readRuntimeVersion(packageJson);
   if (!before) {
     return { isBuild: true, reason: `The app of ${previous.tag} does not take updates.` };
   }

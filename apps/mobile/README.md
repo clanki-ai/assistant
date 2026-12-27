@@ -10,8 +10,14 @@ pnpm --filter @clanki/mobile release:ios
 ```
 
 This builds the app on your Mac and sends it to TestFlight, where it appears after about 15 minutes.
-Every build gets the next build number by itself. Raise `version` in `app.config.ts` when you want
-the app to show a new version.
+Every build gets the next build number by itself.
+
+The version is in `package.json`, and nowhere else. Raise it before a release:
+
+- **the patch**, `0.2.0` to `0.2.1`, when only JavaScript changed. Installed apps get it as an update, and
+  iOS keeps showing the version of the build.
+- **the minor**, `0.2.1` to `0.3.0`, when the native app changed. This needs a new build.
+- **the major** for a milestone. This needs a new build too.
 
 What leaves your Mac: your source code does not. EAS, a service of Expo, gets the finished app and
 passes it on to Apple. It also keeps the certificate and the keys that sign and upload the app.
@@ -49,10 +55,10 @@ So an app can be newer than your server, Clanki dev most of all. A screen that n
 server does not have yet then shows "The server gave an answer that Clanki cannot read." or an error that
 the server gives. Update your server, or load an older update in Clanki dev.
 
-An app only takes updates with its own `runtimeVersion`, which is in `app.config.ts`. Raise its major version
-when the native app changes: a package with native code, `app.json`, or anything in `app.config.ts` but
-comments and `version`. After that, installed apps need a new build before they get updates again. CI fails when you forget it. To
-check it yourself, after a commit:
+An app only takes updates with its own major and minor version, which Expo calls the runtime version. Raise
+the minor version when the native app changes: a package with native code, `app.json`, or anything in
+`app.config.ts` but comments. After that, installed apps need a new build before they get updates again.
+CI fails when you forget it. To check it yourself, after a commit:
 
 ```bash
 pnpm --filter @clanki/mobile check:runtime-version origin/main
@@ -142,7 +148,7 @@ Updates need no setup: the channels, the address and the runtime version are in 
 - **A merge into `main`** sends its JavaScript to Clanki dev. When the native app differs from that of
   the last update, it also makes a development build.
 - **A release that you publish on GitHub** changes the app from TestFlight, and nothing else does. With
-  the same `runtimeVersion` as the release that you published before it, its JavaScript goes to the
+  the same major and minor version as the release that you published before it, its JavaScript goes to the
   installed apps as an update. Otherwise, and for the first release, a new build goes to TestFlight. The
   summary of the run says which, and why. A release of an older commit works the same, so it takes the
   app back to that code.

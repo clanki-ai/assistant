@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { compareNative } from "./native-changes.ts";
 
-/** Fails when `HEAD` changes the native app since the given commit, but not its runtime version. */
+/** Fails when `HEAD` changes the native app since the given commit, but not its minor or major version. */
 const [base] = process.argv.slice(2);
 if (!base) {
   process.stderr.write("Name the commit to compare with, such as `origin/main`.\n");
@@ -20,6 +20,7 @@ function readSources(commit: string) {
     lockfile: git("show", `${commit}:pnpm-lock.yaml`),
     config: git("show", `${commit}:apps/mobile/app.config.ts`),
     json: git("show", `${commit}:apps/mobile/app.json`),
+    packageJson: git("show", `${commit}:apps/mobile/package.json`),
   };
 }
 
@@ -31,7 +32,7 @@ process.stdout.write(
 );
 if (changes.length > 0 && !isRaised) {
   process.stderr.write(
-    "\nRaise the major version of `runtimeVersion` in apps/mobile/app.config.ts. Without that, apps that are installed now would get JavaScript that needs the new native code.\n",
+    "\nRaise the minor version in apps/mobile/package.json, such as from 0.2.1 to 0.3.0. Without that, apps that are installed now would get JavaScript that needs the new native code.\n",
   );
   process.exit(1);
 }
