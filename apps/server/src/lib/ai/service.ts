@@ -10,8 +10,8 @@ import { type AiPurpose, loadAiSettings } from "./settings.ts";
 export const requireProviderName = (name: string) =>
   isProviderName(name) ? Effect.succeed(name) : Effect.fail(new ProviderNotFound(name));
 
-export const chosenProvider = Effect.flatMap(loadAiSettings, ({ provider }) =>
-  provider ? Effect.succeed(provider) : Effect.fail(new AiNotConfigured()),
+export const chosenProvider = Effect.flatMap(loadAiSettings, ({ defaultProvider }) =>
+  defaultProvider ? Effect.succeed(defaultProvider) : Effect.fail(new AiNotConfigured()),
 );
 
 export const getProvider = Effect.fnUntraced(function* (name: string) {
@@ -25,7 +25,7 @@ export const getProvider = Effect.fnUntraced(function* (name: string) {
 });
 
 export const modelOption = (name: string, purpose: AiPurpose) =>
-  Effect.map(loadAiSettings, ({ models }) => {
-    const model = models[name]?.[purpose];
+  Effect.map(loadAiSettings, ({ providers }) => {
+    const model = providers[name]?.models[purpose];
     return model ? { model } : {};
   });

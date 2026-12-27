@@ -1,57 +1,26 @@
-import { isProviderName, type ProviderName } from "@clanki/providers";
-import { eq } from "drizzle-orm";
+import type { ProviderName } from "@clanki/providers";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 
 import type { ModelChoice } from "@clanki/contracts/api/schemas";
-import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
-import { nonEmptyStringSchema, recordOf, withDefault } from "@clanki/contracts/schema";
-import { appSettings } from "@clanki/db/schema";
-import { query } from "@clanki/db/service";
-
-const SETTING = "ai";
-
-const providerNameSchema = Schema.String.pipe(Schema.refine(isProviderName));
-const modelSchema = withDefault(Schema.NullOr(nonEmptyStringSchema), null);
-const modelsSchema = recordOf(Schema.Struct({ chat: modelSchema, automation: modelSchema }));
+import { loadSettings, updateSettings } from "#/config/settings.ts";
 
 export type AiPurpose = ModelChoice["purpose"];
-type AiSettings = { provider: ProviderName | null; models: typeof modelsSchema.Type };
 
-export const loadAiSettings = Effect.gen(function* () {
-  const rows = yield* query((db) =>
-    db.select().from(appSettings).where(eq(appSettings.name, SETTING)),
-  );
-  const { provider, models } = parseJsonRecord(rows.at(0)?.value ?? "{}");
-  const settings: AiSettings = {
-    provider: parseOrNull(providerNameSchema, provider),
-    models: parseOrNull(modelsSchema, models) ?? {},
-  };
-  return settings;
-});
+/** The provider then uses its own default. */
+export const NO_MODELS = { chat: null, automation: null };
 
-function saveAiSettings(settings: AiSettings) {
-  const value = JSON.stringify(settings);
-  return query((db) =>
-    db
-      .insert(appSettings)
-      .values({ name: SETTING, value })
-      .onConflictDoUpdate({ target: appSettings.name, set: { value } }),
-  );
-}
+export const loadAiSettings = Effect.map(loadSettings, ({ ai }) => ai);
 
-export const chooseAiProvider = Effect.fnUntraced(function* (provider: ProviderName) {
-  yield* saveAiSettings({ ...(yield* loadAiSettings), provider });
-});
-
-export const chooseAiModel = Effect.fnUntraced(function* (
-  provider: ProviderName,
-  { purpose, model }: ModelChoice,
-) {
-  const { models, ...settings } = yield* loadAiSettings;
-  const current = models[provider] ?? { chat: null, automation: null };
-  yield* saveAiSettings({
+export const chooseAiProvider = (provider: ProviderName) =>
+  updateSettings((settings) => ({
     ...settings,
-    models: { ...models, [provider]: { ...current, [purpose]: model } },
+    ai: { ...settings.ai, defaultProvider: provider },
+  }));
+
+export const chooseAiModel = (provider: ProviderName, { purpose, model }: ModelChoice) =>
+  updateSettings(({ ai, ...settings }) => {
+    const current = ai.providers[provider];
+    const models = { ...(current?.models ?? NO_MODELS), [purpose]: model };
+    const providers = { ...ai.providers, [provider]: { ...current, models } };
+    return { ...settings, ai: { ...ai, providers } };
   });
-});

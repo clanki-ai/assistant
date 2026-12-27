@@ -6,7 +6,7 @@ import { aiProvidersApi } from "@clanki/contracts/api/endpoints";
 
 import { untilStopped } from "#/lib/ai/requests.ts";
 import { getProvider, requireProviderName } from "#/lib/ai/service.ts";
-import { chooseAiProvider, loadAiSettings } from "#/lib/ai/settings.ts";
+import { chooseAiProvider, loadAiSettings, NO_MODELS } from "#/lib/ai/settings.ts";
 import { getSignInStep } from "#/lib/ai/sign-in.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
@@ -22,8 +22,8 @@ export const aiProvidersRoute = defineRoute(aiProvidersApi, {
           const info: ProviderInfo = {
             name,
             displayName: provider.displayName,
-            isChosen: settings.provider === name,
-            models: settings.models[name] ?? { chat: null, automation: null },
+            isChosen: settings.defaultProvider === name,
+            models: settings.providers[name]?.models ?? NO_MODELS,
             status: yield* untilStopped(provider.status),
             sharesSignIn: provider.sharesSignIn,
             signIn: yield* getSignInStep(name),
