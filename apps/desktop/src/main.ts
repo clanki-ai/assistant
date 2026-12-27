@@ -15,12 +15,14 @@ import {
 } from "electron";
 import electronUpdater from "electron-updater";
 
+import type { PairingLink } from "@clanki/client/pairing-link";
+
 import { APP_ORIGIN, registerAppScheme, serveApp } from "./app-protocol.ts";
 import { createConnection, type Problem } from "./connection.ts";
 import { parseEnvironment } from "./environment.ts";
 import { stayHidden } from "./hidden.ts";
 import { getMenuTemplate } from "./menu.ts";
-import { findLink, isConnectLink, type PairingLink } from "./pairing-link.ts";
+import { findLink, isConnectLink } from "./pairing-link.ts";
 import { loadOrPickPort } from "./port.ts";
 import { createRelaySocket } from "./relay-socket.ts";
 import {

@@ -1,8 +1,19 @@
+import {
+  type PairingLink,
+  type PairingLinkProblem,
+  parsePairingLink,
+} from "@clanki/client/pairing-link";
 import { desktopConnectionApi, desktopLinkApi } from "@clanki/contracts/api/desktop";
 import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 
 import type { Problem } from "./connection.ts";
-import { describeServer, type PairingLink, parsePairingLink } from "./pairing-link.ts";
+import { describeServer } from "./pairing-link.ts";
+
+const LINK_ERRORS: Record<PairingLinkProblem, string> = {
+  "not-a-link":
+    "This is not a link that connects a computer. On the computer that runs Clanki, open Settings and choose “Connect a phone or another computer” under Account.",
+  "not-secure": "This link is not secure. Clanki only connects to an address with https://.",
+};
 
 type SetupOptions = {
   allowLocal: boolean;
@@ -18,10 +29,10 @@ export function createSetup({ allowLocal, getState, ...actions }: SetupOptions) 
     const body = parseJsonRecord(await request.text());
     const { link } = parseUnknown(desktopLinkApi.endpoints.POST.body, body, "Send a link");
     const parsed = parsePairingLink(link, allowLocal);
-    if (parsed instanceof Error) {
-      throw parsed;
+    if (typeof parsed !== "string") {
+      return parsed;
     }
-    return parsed;
+    throw new Error(LINK_ERRORS[parsed]);
   };
 
   const run = async (request: Request): Promise<unknown> => {

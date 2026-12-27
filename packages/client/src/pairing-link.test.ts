@@ -31,26 +31,28 @@ it("reads a link for a server behind the relay", () => {
   });
 });
 
-function getProblem(text: string, allowLocal: boolean): string | null {
-  const link = parsePairingLink(text, allowLocal);
-  return link instanceof Error ? link.message : null;
-}
-
 it.each([
   "",
+  "hello",
   `https://${HOST}/connect`,
+  `https://${HOST}/connect#short`,
   `https://${HOST}/other#${TOKEN}`,
   `https://${HOST}@evil.example/connect#${TOKEN}`,
   `clanki://connect#${TOKEN}`,
   `clanki://connect?relay=connect.example&server=${ID}&key=short#${DEVICE}.${TOKEN}`,
+  `clanki://connect?relay=connect.example&server=${ID}&key=${KEY}#${TOKEN}`,
   `clanki://connect?relay=connect.example/x&server=${ID}&key=${KEY}#${DEVICE}.${TOKEN}`,
   `clanki://other?relay=connect.example&server=${ID}&key=${KEY}#${DEVICE}.${TOKEN}`,
 ])("refuses %j", (text) => {
-  expect(getProblem(text, true)).toMatch(/not a link that connects a computer/);
+  expect(parsePairingLink(text, true)).toBe("not-a-link");
 });
 
 it("takes a link without https only in development, and only of this computer", () => {
-  expect(getProblem(LOCAL, true)).toBeNull();
-  expect(getProblem(LOCAL, false)).toMatch(/not secure/);
-  expect(getProblem(`http://${HOST}/connect#${TOKEN}`, true)).toMatch(/not secure/);
+  expect(parsePairingLink(LOCAL, true)).toMatchObject({
+    server: { origin: "http://127.0.0.1:4310" },
+  });
+  expect(parsePairingLink(LOCAL, false)).toBe("not-secure");
+  for (const origin of [`http://${HOST}`, "http://127.0.0.1.evil.example", `ftp://${HOST}`]) {
+    expect(parsePairingLink(`${origin}/connect#${TOKEN}`, true)).toBe("not-secure");
+  }
 });

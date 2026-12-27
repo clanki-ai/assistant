@@ -10,6 +10,7 @@
     "./client": "./src/client.ts",
     "./data/*": "./src/data/*.ts",
     "./errors": "./src/errors.ts",
+    "./pairing-link": "./src/pairing-link.ts",
     "./platform": "./src/platform.ts",
     "./questions": "./src/questions.ts",
     "./react": "./src/react.ts",

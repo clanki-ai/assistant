@@ -1,30 +1,15 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
 
 import { makeClient } from "@clanki/client/client";
 import { checkSession, openSession } from "@clanki/client/data/session";
 import { isClientError, Refused, SessionEnded } from "@clanki/client/errors";
-import { Platform, type ServerSession } from "@clanki/client/platform";
+import type { PairingLink } from "@clanki/client/pairing-link";
+import { Platform, type ServerSession, serverSessionSchema } from "@clanki/client/platform";
 import { makeRelay, type OpenSocket } from "@clanki/client/relay";
 import { API_VERSION } from "@clanki/contracts/api/schemas";
 import { log } from "@clanki/contracts/log";
 import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
-
-import type { PairingLink } from "./pairing-link.ts";
-
-const { String: text } = Schema;
-const sessionSchema = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("relay"),
-    relay: text,
-    serverId: text,
-    serverKey: text,
-    deviceToken: text,
-    token: text,
-  }),
-  Schema.Struct({ type: Schema.Literal("token"), origin: text, token: text }),
-]);
 
 export type Problem = { title: string; message: string };
 
@@ -173,7 +158,7 @@ export function createConnection({ vault, openSocket, onRefused }: ConnectionOpt
     async check(): Promise<Problem | null> {
       try {
         session ??= parseUnknown(
-          sessionSchema,
+          serverSessionSchema,
           parseJsonRecord(await vault.load()),
           "The saved connection is not readable",
         );
