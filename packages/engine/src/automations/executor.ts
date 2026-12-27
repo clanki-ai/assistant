@@ -33,24 +33,18 @@ type StepOptions = {
   generate: GenerateStructured;
 };
 
-type AgentStep = Extract<AutomationStep, { type: "run_agent" }>;
-
-function toAnswerError({ key }: AgentStep, cause: unknown): NonRetryableJobError | StepFailed {
-  if (cause instanceof AiPermanentError) {
+function toAnswerError(cause: unknown): NonRetryableJobError | StepFailed {
+  if (
+    cause instanceof AiPermanentError ||
+    (isAppError(cause) && cause.code === AI_NOT_CONFIGURED)
+  ) {
     return new NonRetryableJobError(cause.message, { cause });
   }
-  if (isAppError(cause)) {
-    const { code, message } = cause;
-    return code === AI_NOT_CONFIGURED
-      ? new NonRetryableJobError(message, { cause })
-      : new StepFailed(message, { cause });
-  }
-  const message = `run_agent step "${key}" failed: ${formatUpstreamError(cause)}`;
-  return new StepFailed(message, { cause });
+  return new StepFailed(isAppError(cause) ? cause.message : formatUpstreamError(cause), { cause });
 }
 
 const runAgent = Effect.fnUntraced(function* (
-  step: AgentStep,
+  step: Extract<AutomationStep, { type: "run_agent" }>,
   context: RunContext,
   { generate }: StepOptions,
 ) {
@@ -73,12 +67,10 @@ const runAgent = Effect.fnUntraced(function* (
     Effect.catchCause((cause) =>
       Cause.hasInterrupts(cause)
         ? Effect.interrupt
-        : Effect.fail(toAnswerError(step, Cause.squash(cause))),
+        : Effect.fail(toAnswerError(Cause.squash(cause))),
     ),
   );
-  return yield* parseAgentOutput(answer, outputSchema).pipe(
-    Effect.mapError((error) => toAnswerError(step, new Error(error.message))),
-  );
+  return yield* parseAgentOutput(answer, outputSchema);
 });
 
 const runInsertRow = Effect.fnUntraced(function* (
