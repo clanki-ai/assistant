@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Keyboard, Platform, TextInput, View } from "react-native";
+import { Alert, Keyboard, TextInput, View } from "react-native";
 
 import { openSession } from "@clanki/client/data/session";
 import { useMutation } from "@clanki/client/react";
@@ -22,10 +22,8 @@ function confirmServer({ origin }: PairingLink): Promise<boolean> {
   });
 }
 
-const APP = Platform.OS === "ios" && Platform.isPad ? "iPad" : "iPhone";
-
 const openLink = ({ origin, token }: PairingLink) =>
-  openSession({ link: token, app: APP }, { type: "token", origin, token: null });
+  openSession({ link: token, app: "iPhone" }, { type: "token", origin, token: null });
 
 export default function ConnectScreen() {
   const colors = useColors();
