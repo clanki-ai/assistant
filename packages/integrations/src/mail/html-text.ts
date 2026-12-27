@@ -1,6 +1,8 @@
 /** Elements whose content is not text for the reader. */
 const HIDDEN_ELEMENTS = new Set(["head", "script", "style", "title", "template"]);
 const MAX_INPUT_LENGTH = 512 * 1024;
+/** Any other `<` is text, as in a browser. */
+const TAG_START = /<[a-z/!?]/i;
 
 const ENTITIES: Partial<Record<string, string>> = {
   amp: "&",
@@ -48,7 +50,8 @@ export function previewHtml(html: string, length: number): string {
   let position = 0;
 
   while (position < input.length && text.length < length) {
-    const tag = input.indexOf("<", position);
+    const found = input.slice(position).search(TAG_START);
+    const tag = found === -1 ? -1 : position + found;
     if (tag !== position) {
       const end = tag === -1 ? input.length : tag;
       text += input.slice(position, Math.min(end, position + length)).trimStart();

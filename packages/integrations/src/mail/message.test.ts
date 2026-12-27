@@ -24,3 +24,8 @@ it("shows names of characters as those characters in the preview", async () => {
   const html = "<p>Your parcel&zwnj;&nbsp;&zwnj; is here &ndash; it&rsquo;s &euro;5</p>";
   expect(await previewOf(html)).toBe("Your parcel is here \u2013 it\u2019s \u20AC5");
 });
+
+it("keeps the text after a < that starts no tag in the preview", async () => {
+  const html = "<p>Room for < 10 people. Reply today</p><p>Bye</p>";
+  expect(await previewOf(html)).toBe("Room for < 10 people. Reply today Bye");
+});
