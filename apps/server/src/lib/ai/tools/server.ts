@@ -93,14 +93,15 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     }),
     defineTool({
       name: "list_links",
-      description: "List all links (foreign-key relationships between entities).",
+      description:
+        "List all links (foreign-key relationships between entities). The column of a link is called {linkName}_id.",
       inputSchema: noInputSchema,
       run: () => listLinks,
     }),
     defineTool({
       name: "create_link",
       description:
-        "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities.",
+        "Create a link from a source entity to a target entity by adding a foreign-key column on the source table. Source and target must be different existing entities. The link name must be a lowercase identifier.",
       inputSchema: toToolInput(createLinkSchema),
       needsApproval: true,
       run: (input) => createLink(input),
@@ -162,10 +163,10 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
 
 Trigger types: row.created, row.updated, row.deleted on a specific entity. Optional filter.all clauses use field/op/value (eq, neq, contains, starts_with, ends_with, gt, gte, lt, lte, is_null, is_not_null).
 
-For a schedule, use trigger { "type": "schedule", "cron": "0 8 * * 1-5", "timeZone": "Europe/Amsterdam" }. The cron expression has 5 fields: minute, hour, day of the month, month, day of the week. The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}; use that unless the user says otherwise. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row. After the server was off or asleep, the automation runs once, not once for each time it missed.
+For a schedule, use trigger { "type": "schedule", "cron": "0 8 * * 1-5", "timeZone": "Europe/Amsterdam" }. The cron expression has 5 fields: minute, hour, day of the month, month, day of the week. The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}; use that unless the user says otherwise. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row, and steps cannot search or list rows: say so when the user asks for something that needs that. After the server was off or asleep, the automation runs once, not once for each time it missed.
 
 Step types (each needs a unique lowercase key):
-- run_agent: LLM step with prompt; requires outputSchema. It uses the model of this chat, and only the user can pick another, on the page of the automation. Leave out tools, which do not work yet. Use context to inject the user's data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
+- run_agent: LLM step with prompt; requires outputSchema. It uses the model of this chat, and only the user can pick another, on the page of the automation. Leave out tools, which do not work yet. Use context to choose which of the user's data goes into the prompt (path-based values from trigger/steps, or entity_row lookups), and only the fields it needs, never the full trigger row by default. Example context: [{ "source": "path", "path": "trigger.row", "fields": ["title", "notes"] }, { "source": "entity_row", "entity": "shop", "rowId": "{{trigger.row.shop_id}}", "fields": ["name"] }].
 - insert_row / update_row / upsert_row: write rows. When an integration fills the table (managedBy in list_entities), only update_row works, and only on columns without isManaged. Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
 - webhook: POST/PUT/PATCH to a URL.
 - send_notification: notifies the user on their phones, with a message and an optional title. Both support the same templates as values. Keep them short, and put in only what the user needs, because Expo and Apple deliver the text. Only phones with the Clanki app get it, after the user turned on "Notify this phone" in the settings of the app: tell them so. Steps after it can use {{steps.<key>.phones}}, the number of phones.
@@ -179,7 +180,7 @@ Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "s
     defineTool({
       name: "update_automation",
       description:
-        "Update an existing automation by id. Provide only the fields to change: name, description, enabled, and/or definition (trigger + steps).",
+        "Update an existing automation by id. Provide only the fields to change. A definition replaces the whole trigger and all steps, so start from the one that get_automation gives. create_automation explains what can be in it.",
       inputSchema: toToolInput(updateAutomationToolSchema),
       needsApproval: true,
       run: ({ id, ...updates }) => updateAutomation(id, userId, updates),

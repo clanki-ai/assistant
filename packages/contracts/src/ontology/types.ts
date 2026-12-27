@@ -90,7 +90,7 @@ export const rowValueSchema = Schema.Union([
   Schema.Finite,
   Schema.Boolean,
   Schema.Null,
-]);
+]).annotate({ identifier: "Value" });
 
 const rowValuesSchema = recordOf(rowValueSchema);
 
