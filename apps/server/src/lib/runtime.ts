@@ -17,6 +17,7 @@ import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/disp
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { stopAllChats } from "#/lib/chats/turns.ts";
 import { stopMailboxes } from "@clanki/integrations/mail/mail-sync";
+import { updateIntegrationTables } from "@clanki/integrations/schema";
 import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
 import { createMissingLinkIndexes } from "@clanki/ontology/links";
 import { startMail } from "#/lib/mail.ts";
@@ -47,6 +48,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   // Refuses to start with a damaged file, instead of failing later in the background.
   await runEffect(loadSettings);
   await runEffect(createMissingLinkIndexes);
+  await runEffect(updateIntegrationTables);
   if (holder.clankiHasStarted) {
     // A reload that did not replace the services. The jobs of replaced ones have stopped with them.
     await runEffect(JobRunner.use((runner) => runner.stop(0)));

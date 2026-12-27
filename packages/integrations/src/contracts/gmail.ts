@@ -3,7 +3,7 @@ import type { IntegrationContract } from "./types.ts";
 /** Migration 0032 wrote the same descriptions for the mailboxes from before. */
 export const gmailContract: IntegrationContract = {
   type: "gmail",
-  version: 3,
+  version: 4,
   table: {
     name: "email",
     description: "Mail from the connected mailbox, as of the last sync. One row for each message.",
@@ -41,4 +41,6 @@ export const gmailContract: IntegrationContract = {
       },
     ],
   },
+  // For the newest mail. The bodies come before it in a row, so a scan reads past all of them.
+  indexes: ["received_at"],
 };

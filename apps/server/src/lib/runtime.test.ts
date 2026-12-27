@@ -11,6 +11,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { Database } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { Db } from "@clanki/db/service";
+import { trustRows } from "@clanki/db/trust-rows";
+import { createEntity } from "@clanki/ontology/entities";
+import { createLink } from "@clanki/ontology/links";
 import { createOneTimeLink, redeemLink } from "#/lib/auth/links.ts";
 // `start()` loads it again for each test. Reading all of its files the first time takes seconds, and
 // would count towards the time limit of the first test.
@@ -104,6 +107,45 @@ it("makes links worthless that were created before it started", async () => {
   const redeem = async (url: string) => run(redeemLink(new URL(url).hash.slice(1)), getDbAgain());
   expect(await redeem(link)).toBeNull();
   expect(await redeem((await run(createOneTimeLink(address), getDbAgain())).href)).not.toBeNull();
+});
+
+async function listIndexes() {
+  const { getDb } = await import("@clanki/db");
+  return trustRows<{ name: string; tbl_name: string }>(
+    await getDb().all(
+      sql`SELECT name, tbl_name FROM sqlite_schema WHERE type = 'index' AND tbl_name GLOB 'entity_*' ORDER BY tbl_name`,
+    ),
+  );
+}
+
+it("gives the tables of an older version their indexes", async () => {
+  await start();
+  const { getDb } = await import("@clanki/db");
+  const db = getDb();
+  await run(createEntity({ name: "maker", columns: [] }), db);
+  await run(createEntity({ name: "film", columns: [] }), db);
+  const received = { name: "received_at", type: "integer", required: true } as const;
+  await run(
+    createEntity({ name: "mail", columns: [received] }, { managedBy: "gmail", contractVersion: 3 }),
+    db,
+  );
+  await run(
+    createLink({ source: "film", target: "maker", linkName: "maker", required: false }),
+    db,
+  );
+  for (const { name } of await listIndexes()) {
+    await db.run(sql`DROP INDEX ${sql.identifier(name)}`);
+  }
+  expect(await listIndexes()).toStrictEqual([]);
+  await stop?.();
+
+  await start();
+  const indexes = await listIndexes();
+  expect(indexes.map((index) => index.tbl_name)).toStrictEqual(["entity_film", "entity_mail"]);
+  await stop?.();
+
+  await start();
+  expect(await listIndexes()).toStrictEqual(indexes);
 });
 
 it.each([0o770, 0o702])(

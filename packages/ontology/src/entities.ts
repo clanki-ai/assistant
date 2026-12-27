@@ -14,7 +14,12 @@ import { announce } from "@clanki/db/changes";
 import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-import { buildAddColumnSql, buildCreateTableSql, entityTableSql } from "./ddl.ts";
+import {
+  buildAddColumnSql,
+  buildCreateIndexSql,
+  buildCreateTableSql,
+  entityTableSql,
+} from "./ddl.ts";
 import { getEntityColumns } from "./introspect.ts";
 
 export class EntityNotFound extends AppError {
@@ -80,6 +85,8 @@ export type EntityWithColumns = typeof ontologyEntities.$inferSelect & { columns
 export type CreateEntityOptions = {
   managedBy?: string;
   contractVersion?: number;
+  /** The columns that get an index. Links have one without this. */
+  indexes?: readonly string[];
 };
 
 const withColumns = (entity: typeof ontologyEntities.$inferSelect) =>
@@ -150,7 +157,7 @@ const describeColumn = (
     })
     .onConflictDoUpdate({
       target: [ontologyColumns.entityId, ontologyColumns.name],
-      set: { description },
+      set: { description, isManaged },
     });
 };
 
@@ -183,6 +190,9 @@ export const createEntity = Effect.fnUntraced(function* (
           isManaged: options.managedBy !== undefined,
         }),
       ),
+      ...(options.indexes ?? []).map((column) =>
+        db.run(sql.raw(buildCreateIndexSql(input.name, column))),
+      ),
     ]);
     announce([topics.entities]);
     return saved;
@@ -191,6 +201,31 @@ export const createEntity = Effect.fnUntraced(function* (
     return yield* Effect.die(new Error("The entity was not returned after it was created"));
   }
   return yield* withColumns(entity);
+});
+
+/** Gives the table of an integration the descriptions and indexes of a newer contract. */
+export const updateManagedEntity = Effect.fnUntraced(function* (
+  { id, name }: typeof ontologyEntities.$inferSelect,
+  { description, columns }: Pick<CreateEntityInput, "description" | "columns">,
+  { contractVersion, indexes }: Required<Pick<CreateEntityOptions, "contractVersion" | "indexes">>,
+) {
+  yield* query(async (db) => {
+    await db.batch([
+      db
+        .update(ontologyEntities)
+        .set({ description, contractVersion })
+        .where(eq(ontologyEntities.id, id)),
+      ...columns.map((column) =>
+        describeColumn(db, name, {
+          name: column.name,
+          description: column.description,
+          isManaged: true,
+        }),
+      ),
+      ...indexes.map((column) => db.run(sql.raw(buildCreateIndexSql(name, column)))),
+    ]);
+    announce([topics.entities]);
+  });
 });
 
 class ManagedDescription extends AppError {
