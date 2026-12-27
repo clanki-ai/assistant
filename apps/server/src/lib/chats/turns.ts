@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import { AiProviders } from "#/lib/ai/service.ts";
+import { chosenProvider, getProvider, modelOption } from "#/lib/ai/service.ts";
 import { AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
 import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { AppError } from "@clanki/contracts/errors";
@@ -184,11 +184,10 @@ export const getChat = (chatId: string, userId: string) =>
 const MAX_TITLE_LENGTH = 100;
 
 export const createChat = Effect.fnUntraced(function* (userId: string, message: UserMessageInput) {
-  const ai = yield* AiProviders;
   const chat = {
     id: crypto.randomUUID(),
     userId,
-    provider: yield* ai.chosen,
+    provider: yield* chosenProvider,
     title: message.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) || "Image",
     isSaved: false,
   };
@@ -236,8 +235,7 @@ const startTurn = Effect.fnUntraced(function* ({
   previous: ChatMessage | undefined;
 }) {
   const { running, fibers } = yield* Turns;
-  const ai = yield* AiProviders;
-  const provider = yield* ai.get(chat.provider);
+  const provider = yield* getProvider(chat.provider);
   const session = provider.openSession({
     id: chat.id,
     mustExist: chat.isSaved,
@@ -245,7 +243,7 @@ const startTurn = Effect.fnUntraced(function* ({
     tools: yield* createAgentTools(chat.userId),
     toolCalls: yield* chatToolCallStore,
     maxSteps: AGENT_MAX_STEPS,
-    ...(yield* ai.modelOption(chat.provider, "chat")),
+    ...(yield* modelOption(chat.provider, "chat")),
   });
   const id = yield* saveUserMessage(values, message);
 
@@ -440,13 +438,12 @@ export const stopChat = Effect.fnUntraced(function* (chatId: string, userId: str
 const stopTurn = (chatId: string) => Turns.use(({ fibers }) => FiberMap.remove(fibers, chatId));
 
 export const deleteChat = Effect.fnUntraced(function* (chatId: string, userId: string) {
-  const ai = yield* AiProviders;
   const chat = yield* findChatRow(chatId, userId);
   yield* reserve(
     chatId,
     Effect.gen(function* () {
       yield* stopTurn(chatId);
-      const provider = yield* ai.get(chat.provider);
+      const provider = yield* getProvider(chat.provider);
       // First the copy that the user cannot see, so that they can try again when this fails.
       yield* provider.deleteSession(chatId);
       yield* deleteChatRow(chatId);

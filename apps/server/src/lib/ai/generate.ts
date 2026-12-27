@@ -4,16 +4,15 @@ import * as Effect from "effect/Effect";
 import { AiPermanentError } from "@clanki/contracts/errors";
 import { captureError } from "#/lib/sentry/capture.ts";
 
-import { AiProviders } from "./service.ts";
+import { chosenProvider, getProvider, modelOption } from "./service.ts";
 
 /** Has the provider that the user chose answer in the shape of a schema, for a step of an automation. */
 export const generateStructured = Effect.fnUntraced(function* (
   options: Omit<GenerateOptions, "model">,
 ) {
-  const ai = yield* AiProviders;
-  const name = yield* ai.chosen;
-  const provider = yield* ai.get(name);
-  const model = yield* ai.modelOption(name, "automation");
+  const name = yield* chosenProvider;
+  const provider = yield* getProvider(name);
+  const model = yield* modelOption(name, "automation");
 
   /** Fails with a plain error, because the engine leaves the cause of an `AppError` out of the run. */
   const failStep = (message: string, cause: unknown) =>
