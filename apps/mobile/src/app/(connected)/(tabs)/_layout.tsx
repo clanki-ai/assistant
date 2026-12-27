@@ -15,6 +15,10 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label hidden />
         <NativeTabs.Trigger.Icon sf="tablecells" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="automations" accessibilityLabel="Automations">
+        <NativeTabs.Trigger.Label hidden />
+        <NativeTabs.Trigger.Icon sf="bolt" />
+      </NativeTabs.Trigger>
       {/* A button: iOS sets only the search tab apart, and a disabled tab still reports its presses. */}
       <NativeTabs.Trigger
         name="new-chat"

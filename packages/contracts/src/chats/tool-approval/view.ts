@@ -1,12 +1,9 @@
-import type {
-  AutomationDefinition,
-  AutomationRecord,
-  CreateAutomationToolInput,
-} from "../../automations/types.ts";
+import type { AutomationRecord, CreateAutomationToolInput } from "../../automations/types.ts";
 import type { ToolCallPart } from "../types.ts";
 
 import {
   type ApprovalStep,
+  callsTool,
   describeDefinition,
   describeTrigger,
   type KnownServer,
@@ -32,13 +29,12 @@ const RUNS_ALONE = "Runs by itself from now on, without asking again.";
 export const needsAutomation = ({ kind }: ToolApprovalDetails) =>
   kind === "update_automation" || kind === "delete_automation";
 
-const callsTool = (definition: AutomationDefinition | undefined) =>
-  definition?.steps.some(({ type }) => type === "call_tool") ?? false;
-
 /** Whether the card names servers that are connected. */
 export const needsServers = (details: ToolApprovalDetails, current: AutomationRecord | null) =>
   (details.kind === "create_automation" || details.kind === "update_automation") &&
-  (callsTool(details.input.definition) || callsTool(current?.definition));
+  [details.input.definition, current?.definition].some(
+    (definition) => definition !== undefined && callsTool(definition),
+  );
 
 const status = (isEnabled: boolean) => (isEnabled ? "on" : "off");
 

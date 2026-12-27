@@ -12,12 +12,12 @@ import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { RowGroup, RowText, Section } from "#/components/section.tsx";
+import { formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { Device } from "@clanki/contracts/api/devices";
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const minute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function DeviceList() {
   const devices = useScreenQuery(devicesQuery());
@@ -92,7 +92,7 @@ function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRo
           detail={
             device.isCurrent
               ? "This phone"
-              : `Added ${minute.format(device.createdAt)}\nLast used ${day.format(device.lastUsedAt)}`
+              : `Added ${formatTime(device.createdAt)}\nLast used ${day.format(device.lastUsedAt)}`
           }
         />
         {canRemove ? (
