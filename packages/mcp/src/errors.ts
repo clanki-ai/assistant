@@ -50,6 +50,22 @@ export class McpServerNotFound extends AppError {
   }
 }
 
+export class McpCatalogEntryNotFound extends AppError {
+  readonly _tag = "McpCatalogEntryNotFound";
+
+  constructor() {
+    super("Clanki does not know this integration.", "mcp_catalog_entry_not_found", 404);
+  }
+}
+
+export class McpAlreadyConnected extends AppError {
+  readonly _tag = "McpAlreadyConnected";
+
+  constructor(name: string) {
+    super(`${name} is already connected.`, "mcp_already_connected", 409);
+  }
+}
+
 export class McpToolNotFound extends AppError {
   readonly _tag = "McpToolNotFound";
 

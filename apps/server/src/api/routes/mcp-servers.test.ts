@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { mcpCheckApi, mcpServersApi, mcpSignInApi } from "@clanki/contracts/api/endpoints";
+import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { mcpTools, storedCredentials } from "@clanki/db/schema";
 import { startNotesServer } from "@clanki/mcp/testing";
@@ -17,6 +18,8 @@ let session: Session | null;
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => Effect.succeed(session),
 }));
+const catalog = vi.hoisted((): McpCatalogEntry[] => []);
+vi.mock(import("@clanki/contracts/integrations/mcp-catalog"), () => ({ mcpCatalog: catalog }));
 setUpTestHome();
 const database = setUpTestDatabase();
 const app = createApp(routes);
@@ -28,6 +31,7 @@ let answers: string[];
 beforeEach(async () => {
   session = { ...testSession, kind: "desktop" };
   answers = [];
+  catalog.length = 0;
   notes = await startNotesServer();
   await createTestUser(database.db);
 });
@@ -50,7 +54,8 @@ const parseData = <T>(schema: Schema.Decoder<T>, text: string): T =>
 
 const list = async () =>
   parseData(mcpServersApi.endpoints.GET.data, (await ask("GET", "/api/mcp-servers")).text);
-const add = (url: string) => ask("POST", "/api/mcp-servers", { url });
+const choose = (body: unknown) => ask("POST", "/api/mcp-servers", body);
+const add = (url: string) => choose({ url });
 
 /** What the page of the server sends the browser back with. */
 async function signIn(step = add(notes.url)) {
@@ -59,8 +64,8 @@ async function signIn(step = add(notes.url)) {
   return page.headers.get("location") ?? "";
 }
 
-async function connect() {
-  const callback = await signIn();
+async function connect(step = add(notes.url)) {
+  const callback = await signIn(step);
   session = null;
   expect(await ask("GET", callback)).toMatchObject({ status: 200 });
   session = { ...testSession, kind: "desktop" };
@@ -136,4 +141,29 @@ it("says what is wrong with an address, without the answer of the server", async
   expect(page.text).not.toMatch(/wrong-code|secret-reason/);
   expect((await waiting).text).toContain("mcp_sign_in_failed");
   expect(await list()).toStrictEqual([]);
+});
+
+it("connects an entry of the catalog once, at the address of the catalog", async () => {
+  catalog.push({ id: "notes", name: "My Notes", description: "", url: notes.url });
+  expect(await choose({ catalogId: "other" })).toMatchObject({ status: 404 });
+  const both = { catalogId: "notes", url: "https://other.example/mcp" };
+  expect(await choose(both)).toMatchObject({ status: 400 });
+
+  const server = await connect(choose({ catalogId: "notes" }));
+  expect(server).toMatchObject({
+    name: "My Notes",
+    catalogId: "notes",
+    host: new URL(notes.url).host,
+  });
+  expect(await choose({ catalogId: "notes" })).toMatchObject({ status: 409 });
+  expect(await add(notes.url)).toMatchObject({ status: 409 });
+  expect(await list()).toStrictEqual([server]);
+});
+
+it("takes a typed address that is in the catalog for that entry", async () => {
+  catalog.push({ id: "notes", name: "My Notes", description: "", url: notes.url });
+  expect(await connect(add(`${notes.url}/?from=me`))).toMatchObject({
+    name: "My Notes",
+    catalogId: "notes",
+  });
 });

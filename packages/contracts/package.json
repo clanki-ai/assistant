@@ -27,6 +27,7 @@
     "./integrations/mail/provider": "./src/integrations/mail/provider.ts",
     "./integrations/mail/types": "./src/integrations/mail/types.ts",
     "./integrations/mcp": "./src/integrations/mcp.ts",
+    "./integrations/mcp-catalog": "./src/integrations/mcp-catalog.ts",
     "./integrations/types": "./src/integrations/types.ts",
     "./log": "./src/log.ts",
     "./ontology/types": "./src/ontology/types.ts",

@@ -9,21 +9,29 @@ import {
   refreshMcpServers,
 } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
+import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { GmailItem, GmailDetails } from "#/components/settings/GmailIntegration.tsx";
 import {
-  IntegrationGroup,
   IconTile,
+  IntegrationGroup,
   IntegrationItem,
+  LetterTile,
 } from "#/components/settings/IntegrationItem.tsx";
+import { McpConnectEntry } from "#/components/settings/McpConnectEntry.tsx";
 import { McpConnectForm } from "#/components/settings/McpConnectForm.tsx";
 import { McpServerItem, McpServerDetails } from "#/components/settings/McpServer.tsx";
+import { useMcpConnect } from "#/lib/mcp-sign-in.ts";
 import { Button } from "@/components/ui/button";
 
 const route = getRouteApi("/_authenticated");
 
-type Opened = { type: "gmail" } | { type: "custom" } | { type: "server"; id: string };
+type Opened =
+  | { type: "gmail" }
+  | { type: "custom" }
+  | { type: "entry"; entry: McpCatalogEntry }
+  | { type: "server"; id: string };
 
 export function IntegrationsSection() {
   const { session } = route.useRouteContext();
@@ -34,6 +42,7 @@ export function IntegrationsSection() {
   const refreshServers = useMutation(refreshMcpServers);
   const check = useMutation(checkMcpServers);
   const [opened, setOpened] = useState<Opened | null>(null);
+  const connect = useMcpConnect(({ id }) => setOpened({ type: "server", id }));
   const checkNow = useEffectEvent(() => check.run());
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the servers for the state of now
@@ -46,10 +55,32 @@ export function IntegrationsSection() {
   const server =
     opened?.type === "server" ? servers?.find(({ id }) => id === opened.id) : undefined;
   const hasServers = servers !== undefined && servers.length > 0;
+  const entries =
+    isDesktop && servers
+      ? mcpCatalog.filter(({ id }) => !servers.some(({ catalogId }) => catalogId === id))
+      : [];
   const close = () => setOpened(null);
   const gmailItem = integrations ? (
-    <GmailItem integration={gmail} onOpen={() => setOpened({ type: "gmail" })} />
+    <GmailItem key="gmail" integration={gmail} onOpen={() => setOpened({ type: "gmail" })} />
   ) : null;
+  const available = [
+    ...(isGmailConnected ? [] : [{ name: "Gmail", item: gmailItem }]),
+    ...entries.map((entry) => ({
+      name: entry.name,
+      item: (
+        <IntegrationItem
+          key={entry.id}
+          icon={<LetterTile name={entry.name} />}
+          name={entry.name}
+          description={entry.description}
+          onOpen={() => {
+            setOpened({ type: "entry", entry });
+            connect.start({ catalogId: entry.id });
+          }}
+        />
+      ),
+    })),
+  ].toSorted((one, other) => one.name.localeCompare(other.name));
 
   const mailProblem = (
     <ErrorAlert
@@ -84,6 +115,18 @@ export function IntegrationsSection() {
       </Details>
     );
   }
+  if (opened?.type === "entry") {
+    return (
+      <Details
+        onBack={() => {
+          connect.reset();
+          close();
+        }}
+      >
+        <McpConnectEntry entry={opened.entry} connect={connect} />
+      </Details>
+    );
+  }
   if (server) {
     return (
       <Details onBack={close}>
@@ -113,7 +156,7 @@ export function IntegrationsSection() {
       ) : null}
       {(integrations && !isGmailConnected) || isDesktop ? (
         <IntegrationGroup title="Available">
-          {isGmailConnected ? null : gmailItem}
+          {available.map(({ item }) => item)}
           {isDesktop ? (
             <IntegrationItem
               icon={
@@ -130,7 +173,8 @@ export function IntegrationsSection() {
       ) : null}
       {isDesktop ? null : (
         <p className="m-0 text-sm text-muted-foreground">
-          To connect a server of your own, open the Clanki app on the computer that it runs on.
+          To connect other services or a server of your own, open the Clanki app on the computer
+          that it runs on.
         </p>
       )}
     </>

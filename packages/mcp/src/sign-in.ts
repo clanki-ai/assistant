@@ -7,31 +7,35 @@ import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 
-import type { McpSignInStep } from "@clanki/contracts/integrations/mcp";
+import type { AddMcpServer, McpSignInStep } from "@clanki/contracts/integrations/mcp";
+import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
 
 import { type Access, createAccess } from "./access.ts";
 import { exchangeCode, readServer } from "./connection.ts";
 import {
+  McpAlreadyConnected,
+  McpCatalogEntryNotFound,
   type McpError,
   type McpServerNotFound,
   McpSignInFailed,
   McpSignInNeeded,
   NoMcpSignIn,
 } from "./errors.ts";
-import { requireServer, requireStoredServer, saveSignedIn } from "./servers.ts";
+import {
+  findCatalogEntry,
+  getCatalogId,
+  listStoredServers,
+  requireServer,
+  requireStoredServer,
+  saveSignedIn,
+  type SignInTarget,
+} from "./servers.ts";
 import { McpSettings } from "./settings.ts";
 
 const SIGN_IN_LIFETIME = "10 minutes";
 
-type Target = {
-  /** Null for a server that is not connected yet. */
-  id: string | null;
-  userId: string;
-  url: string;
-};
-
 type SignIn = {
-  readonly target: Target;
+  readonly target: SignInTarget;
   /** Only the page that the user signs in on gets it, and it works once. */
   readonly state: string;
   readonly access: Access;
@@ -72,7 +76,7 @@ export const cancelSignIn = endSignIn("The sign-in was cancelled.");
 const isWebPage = (url: string) => /^https?:$/.test(URL.parse(url)?.protocol ?? "");
 
 /** Registers Clanki again every time, because a server that forgot it only says so in the browser. */
-const start = Effect.fnUntraced(function* (target: Target) {
+const start = Effect.fnUntraced(function* (target: SignInTarget) {
   const { getRedirectUrl } = yield* McpSettings;
   const { current, expiry } = yield* McpSignIns;
   const state = randomBytes(32).toString("base64url");
@@ -105,11 +109,26 @@ const start = Effect.fnUntraced(function* (target: Target) {
   return step;
 });
 
-export const addServer = (userId: string, url: string) => start({ id: null, userId, url });
+export const addServer = Effect.fnUntraced(function* (userId: string, wanted: AddMcpServer) {
+  const entry =
+    "catalogId" in wanted
+      ? mcpCatalog.find(({ id }) => id === wanted.catalogId)
+      : findCatalogEntry(wanted.url);
+  if (!entry) {
+    return yield* "url" in wanted
+      ? start({ id: null, userId, url: wanted.url, entry: null })
+      : Effect.fail(new McpCatalogEntryNotFound());
+  }
+  const servers = yield* listStoredServers(userId);
+  if (servers.some((server) => getCatalogId(server) === entry.id)) {
+    return yield* Effect.fail(new McpAlreadyConnected(entry.name));
+  }
+  return yield* start({ id: null, userId, url: entry.url, entry });
+});
 
 export const signInAgain = Effect.fnUntraced(function* (id: string, userId: string) {
   const { url } = yield* requireStoredServer(id, userId);
-  return yield* start({ id, userId, url });
+  return yield* start({ id, userId, url, entry: null });
 });
 
 const finish = Effect.fnUntraced(function* ({ target, access }: SignIn, code: string | undefined) {

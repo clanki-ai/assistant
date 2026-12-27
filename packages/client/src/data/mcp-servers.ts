@@ -9,6 +9,7 @@ import {
   mcpSignInApi,
 } from "@clanki/contracts/api/endpoints";
 import type {
+  AddMcpServer,
   McpServerRecord,
   McpSignInStep,
   McpToolApproval,
@@ -40,8 +41,8 @@ const showServer = (server: McpServerRecord) =>
 const showStep = (step: McpSignInStep) =>
   step.type === "connected" ? showServer(step.server) : Effect.void;
 
-export const addMcpServer = (url: string) =>
-  request(mcpServersApi, "POST", { body: { url } }).pipe(
+export const addMcpServer = (server: AddMcpServer) =>
+  request(mcpServersApi, "POST", { body: server }).pipe(
     allowTime(SERVER_TIME),
     Effect.tap(showStep),
   );

@@ -17,8 +17,7 @@ export const mcpServersRoute = defineRoute(mcpServersApi, {
   POST: ({ request, readBody }) =>
     runDesktopApiEffect(request, (userId) =>
       Effect.gen(function* () {
-        const { url } = yield* readBody();
-        return apiSuccess(yield* addServer(userId, url));
+        return apiSuccess(yield* addServer(userId, yield* readBody()));
       }),
     ),
 });
