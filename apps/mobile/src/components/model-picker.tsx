@@ -1,5 +1,4 @@
 import { type MenuAction, MenuView } from "@expo/ui/community/menu";
-import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Image, Pressable, Text, View } from "react-native";
 
@@ -22,37 +21,41 @@ const RETRY = ":retry:";
 
 type Choice = { provider: string; model: string };
 type ModelPickerProps = {
+  label?: string;
   providers: readonly ProviderInfo[];
   value: ModelChoice | null;
-  isProviderFixed: boolean;
+  isProviderFixed?: boolean;
   /** Shows the logo of the provider in place of the model. */
-  isCompact: boolean;
+  isCompact?: boolean;
   onChoose: (choice: Choice) => void;
+  /** Left out on the settings screen itself. */
+  onOpenSettings?: () => void;
 };
 
 export function ModelPicker({
+  label = "Model",
   providers,
   value,
-  isProviderFixed,
-  isCompact,
+  isProviderFixed = false,
+  isCompact = false,
   onChoose,
+  onOpenSettings,
 }: ModelPickerProps) {
-  const router = useRouter();
-  const openSettings = () => router.push("/settings");
   const offered = getOfferedProviders(providers, value, { isProviderFixed });
   return offered.length > 0 ? (
     <ModelMenu
       providers={offered}
       sections={[]}
+      label={label}
       value={value}
       isCompact={isCompact}
       onChoose={onChoose}
-      onOpenSettings={openSettings}
+      onOpenSettings={onOpenSettings}
     />
   ) : (
     <Pressable
       accessibilityRole="button"
-      onPress={openSettings}
+      onPress={onOpenSettings}
       style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.5 : 1 })}
     >
       <Chip label="Choose a model" />
@@ -64,10 +67,11 @@ type Section = { action: MenuAction; choices: Map<string, Choice>; chosenName: s
 type ModelMenuProps = {
   providers: readonly ProviderInfo[];
   sections: readonly Section[];
+  label: string;
   value: ModelChoice | null;
   isCompact: boolean;
   onChoose: (choice: Choice) => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (() => void) | undefined;
 };
 
 /** Loads the models of one provider after the other, because a native menu needs them all at once. */
@@ -131,24 +135,27 @@ function ProviderSection({ provider, others, sections, ...props }: ProviderSecti
 
 function Menu({
   sections,
+  label,
   value,
   isCompact,
   onChoose,
   onOpenSettings,
 }: Omit<ModelMenuProps, "providers">) {
   const reload = useMutation(reloadModels);
-  const label =
+  const shownName =
     sections.find(({ chosenName }) => chosenName !== undefined)?.chosenName ?? "Choose a model";
   return (
     <MenuView
       style={{ flexShrink: 1, height: HEIGHT }}
       actions={[
         ...sections.map(({ action }) => action),
-        { id: SETTINGS, title: "Model settings", image: "gearshape" },
+        ...(onOpenSettings
+          ? [{ id: SETTINGS, title: "Model settings", image: "gearshape" } as const]
+          : []),
       ]}
       onPressAction={({ nativeEvent: { event } }) => {
         if (event === SETTINGS) {
-          onOpenSettings();
+          onOpenSettings?.();
         } else if (event.startsWith(RETRY)) {
           reload.run(event.slice(RETRY.length));
         } else {
@@ -160,8 +167,8 @@ function Menu({
       }}
     >
       <Chip
-        label={label}
-        accessibilityLabel={`Model: ${label}`}
+        label={shownName}
+        accessibilityLabel={`${label}: ${shownName}`}
         provider={value?.provider}
         isCompact={isCompact}
       />
