@@ -211,7 +211,10 @@ export const saveUserMessage = Effect.fnUntraced(function* (
     db.batch([
       "userId" in chat
         ? db.insert(chats).values(chat)
-        : db.update(chats).set({ updatedAt: new Date() }).where(eq(chats.id, chatId)),
+        : db
+            .update(chats)
+            .set({ notesHash: null, updatedAt: new Date() })
+            .where(eq(chats.id, chatId)),
       ...storedImages.map((image) => db.insert(chatImages).values(image)),
       db
         .insert(messages)
@@ -250,7 +253,7 @@ function closeToolCalls(db: Database, chatId?: string) {
 export const saveAnswer = (
   chatId: string,
   answer: ChatMessage,
-  { isSaved }: { isSaved: boolean },
+  saved: Pick<ChatRow, "isSaved" | "notesHash">,
 ) =>
   query((db) =>
     db.batch([
@@ -263,7 +266,10 @@ export const saveAnswer = (
           error: answer.error?.message ?? null,
         })
         .where(eq(messages.id, answer.id)),
-      db.update(chats).set({ isSaved, updatedAt: new Date() }).where(eq(chats.id, chatId)),
+      db
+        .update(chats)
+        .set({ ...saved, updatedAt: new Date() })
+        .where(eq(chats.id, chatId)),
       ...closeToolCalls(db, chatId),
       ...(answer.status === "done" ? [notifyPhones(db, { chatId, about: "answer" })] : []),
     ]),

@@ -28,12 +28,14 @@ import {
 } from "@clanki/contracts/ontology/types";
 import { deleteAppSchema, saveAppSchema } from "@clanki/contracts/apps/types";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
+import { removeNoteSchema, saveNoteSchema } from "@clanki/contracts/notes/types";
 import { toToolInput } from "@clanki/contracts/tool-input";
 import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
 import { RowSource } from "@clanki/ontology/write-context";
 import { deleteApp, describeApps } from "#/lib/apps.ts";
+import { type KnownNotes, removeNote, saveNote } from "#/lib/notes.ts";
 
 import {
   connectedToolNameSchema,
@@ -49,9 +51,13 @@ const noInputSchema = toToolInput(jsonRecordSchema);
 export const createAgentTools = Effect.fnUntraced(function* (
   userId: string,
   modelChoice: ModelChoice,
+  known: KnownNotes,
 ) {
   const services = yield* Effect.context<Db | McpServers | McpSettings>();
-  const tools = [...createOwnTools(userId, modelChoice), ...(yield* createConnectedTools(userId))];
+  const tools = [
+    ...createOwnTools(userId, modelChoice, known),
+    ...(yield* createConnectedTools(userId)),
+  ];
   return tools.map((tool): AgentTool => ({
     ...tool,
     execute: (input, turnEnd) => Effect.provideContext(tool.execute(input, turnEnd), services),
@@ -59,7 +65,7 @@ export const createAgentTools = Effect.fnUntraced(function* (
 });
 
 /** @internal Exported for its tests. */
-export function createOwnTools(userId: string, modelChoice: ModelChoice) {
+export function createOwnTools(userId: string, modelChoice: ModelChoice, known: KnownNotes) {
   const writeRows = <A, E>(write: Effect.Effect<A, E, Db>) =>
     Effect.provideService(write, RowSource, { type: "chat", userId });
 
@@ -213,6 +219,27 @@ When this fails, nothing was saved, and the answer says why.`,
       inputSchema: toToolInput(deleteAppSchema),
       needsApproval: true,
       run: ({ name }) => Effect.as(deleteApp(name), { name, deleted: true }),
+    }),
+    defineTool({
+      name: "save_note",
+      description:
+        "Save a note, which you then have in every chat. A note with the same topic is replaced, so give the whole new text. Refused when all notes together get too long.",
+      inputSchema: toToolInput(saveNoteSchema),
+      run: (input) =>
+        Effect.map(saveNote(userId, input), () => {
+          known.notes?.set(input.topic, input.text);
+          return { topic: input.topic, saved: true };
+        }),
+    }),
+    defineTool({
+      name: "remove_note",
+      description: "Remove the note with this topic, for every chat.",
+      inputSchema: toToolInput(removeNoteSchema),
+      run: ({ topic }) =>
+        Effect.map(removeNote(userId, topic), () => {
+          known.notes?.delete(topic);
+          return { topic, removed: true };
+        }),
     }),
   ];
 }

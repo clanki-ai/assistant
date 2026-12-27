@@ -320,7 +320,8 @@ export function describeSessions(vendor: FakeVendor): void {
         { type: "compaction", summary: "SUMMARY" },
         text("Done."),
       );
-      expect((await runTurn(answerWith(true))).slice(2)).toStrictEqual([
+      const events = await runTurn(answerWith(true));
+      expect(events.slice(2).filter(({ type }) => type !== "forgot")).toStrictEqual([
         { type: "tool-finished", id: "call-1", outcome: "finished" },
         { type: "text", delta: "Done." },
         { type: "done", stopped: false },

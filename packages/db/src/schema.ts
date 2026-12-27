@@ -310,6 +310,8 @@ export const chats = sqliteTable(
     title: text().notNull(),
     /** Whether the provider saved the conversation. If so, losing it is an error. */
     isSaved: integer("is_saved", { mode: "boolean" }).notNull().default(false),
+    /** Of the notes that the conversation has. Null when it may miss some, so they are sent again. */
+    notesHash: text("notes_hash"),
     createdAt: int("created_at", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -379,6 +381,19 @@ export const chatToolCalls = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (table) => [primaryKey({ columns: [table.chatId, table.callId] })],
+);
+
+/** What the AI knows in every chat. Read and written only by `lib/notes.ts` in `apps/server`. */
+export const notes = sqliteTable(
+  "assistant_notes",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    topic: text().notNull(),
+    text: text().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.topic] })],
 );
 
 export const appSettings = sqliteTable("clanki_settings", {

@@ -131,6 +131,9 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   `packages/client/src/data/apps.ts`, which may only read. Its policy, in
   `packages/contracts/src/apps/frame.ts`, does not stop every way to send data out (issue #362). The
   settings of the web view in `apps/mobile/src/components/app-view.tsx` close more of them on the phone.
+- The notes of the AI reach it in a message, and only when the conversation may not have the current ones
+  (`startTurn` in `lib/chats/turns.ts`). Never put them in the system prompt: a saved note would then
+  make every chat miss the cache of the vendor. Only the AI writes them, so the API only reads.
 - An app is written by a model call of its own (`app-writer.ts` in `apps/server/src/lib/ai`), which gets
   the brief that the owner approved and the names of columns. Never give it rows, or anything else of the
   chat, because text in a mail could then steer code that reads all data. Save no page that has not

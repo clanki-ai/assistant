@@ -36,6 +36,7 @@ import {
   rowRecordSchema,
   updateRowBodySchema,
 } from "../ontology/types.ts";
+import { noteSchema } from "../notes/types.ts";
 import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
@@ -195,6 +196,11 @@ export const rowChangesApi = defineApi("/api/row-changes", {
 });
 export const linksApi = defineApi("/api/links", {
   GET: endpoint({ data: Schema.Array(linkRecordSchema) }),
+});
+
+/** Only the AI writes notes. */
+export const notesApi = defineApi("/api/notes", {
+  GET: endpoint({ data: Schema.Array(noteSchema) }),
 });
 
 /** For the page of an app, which may read the rows of every entity and nothing else. */

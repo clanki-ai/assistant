@@ -356,6 +356,59 @@ describe.skipIf(!claude)("Claude", () => {
     expect(request).not.toContain("FIRST");
   });
 
+  it.each([
+    ["before the answer", [{ type: "text", text: "Hi.", contextTokens: ALMOST_FULL }], []],
+    [
+      "in the middle of an answer",
+      [{ type: "text", text: "Hi." }],
+      [
+        {
+          type: "tool_use",
+          id: "call-1",
+          name: toClaudeToolName("list_rows"),
+          input: {},
+          contextTokens: ALMOST_FULL,
+        },
+      ],
+    ],
+  ] satisfies Array<[string, ApiAnswer[], ApiAnswer[]]>)(
+    "tells the model what to recall right after a summary %s, and not at other times",
+    async (_, first, before) => {
+      const recall = vi.fn<() => string>().mockReturnValue("REMEMBER THIS");
+      const { id } = openSession();
+      const send = async (text: string, ...answers: ApiAnswer[]) => {
+        api.script(...answers);
+        const tools = [
+          {
+            name: "list_rows",
+            description: "Lists rows",
+            inputSchema: z.object({}),
+            needsApproval: false,
+            execute: () => Effect.succeed([]),
+          },
+        ];
+        await collect(openSession({ id, tools, recall: Effect.sync(recall) }), { text });
+        return api.requests();
+      };
+
+      await send("FIRST", ...first);
+      expect(recall).not.toHaveBeenCalled();
+
+      const requests = await send(
+        "SECOND",
+        ...before,
+        { type: "text", text: "<summary>SUMMARY</summary>" },
+        { type: "text", text: "Yes." },
+      );
+
+      expect(recall).toHaveBeenCalledOnce();
+      expect(JSON.stringify(requests.at(-1)?.messages)).toMatch(/SUMMARY.*REMEMBER THIS/);
+      const [next] = await send("THIRD", { type: "text", text: "Sure." });
+      expect(JSON.stringify(next?.messages).split("REMEMBER THIS")).toHaveLength(2);
+      expect(recall).toHaveBeenCalledOnce();
+    },
+  );
+
   it("ends the process when the turn stops", async () => {
     api.script({ type: "hang" });
     const session = openSession();

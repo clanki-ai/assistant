@@ -43,6 +43,9 @@ export type Turn = {
   onWebSearch: (search: WebSearch) => Promise<void>;
   /** Rejects when the turn ends before the user answers. */
   ask: (id: string, questions: readonly Question[]) => Promise<QuestionReply>;
+  /** What the model must hear again after a summary, if anything. */
+  recall: (() => Promise<string>) | undefined;
+  onForgot: () => void;
   block: Block;
 };
 
@@ -57,7 +60,7 @@ export function createSession({
 }: {
   id: string;
   vendor: string;
-  options: Pick<SessionOptions, "tools" | "toolCalls" | "mustExist">;
+  options: Pick<SessionOptions, "tools" | "toolCalls" | "mustExist" | "recall">;
   exists: Effect.Effect<boolean, AiError>;
   /** Interruption ends the vendor's run and process, and waits for that, but not forever. */
   runTurn: (turn: Turn) => Effect.Effect<void, AiError>;
@@ -103,6 +106,7 @@ export function createSession({
       }
     });
     const runPromise = Effect.runPromiseWith(yield* Effect.context());
+    const { recall } = options;
     const stop = Effect.suspend(() => {
       end(Exit.succeed({ stopped: true }));
       return Deferred.await(over);
@@ -130,6 +134,8 @@ export function createSession({
           onReasoning: (delta) => emit({ type: "reasoning", delta }),
           ask: (questionId, asked) => runPromise(questions.ask(questionId, asked)),
           onWebSearch: (search) => runPromise(recordSearch(search)),
+          recall: recall && (() => runPromise(recall)),
+          onForgot: () => emit({ type: "forgot" }),
         }),
       ).pipe(Effect.as({ stopped: false }), (run) => runUntil(ended, run), Effect.exit);
       // Also after a normal end, so that the gate runs nothing more for this turn.

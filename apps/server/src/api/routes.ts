@@ -37,6 +37,7 @@ import { mcpServerSignInRoute } from "./routes/mcp-servers/$id/sign-in.ts";
 import { mcpServerToolsRoute } from "./routes/mcp-servers/$id/tools.ts";
 import { mcpSignInRoute } from "./routes/mcp-sign-in.ts";
 import { mcpSignInCallbackRoute } from "./routes/mcp-sign-in/callback.ts";
+import { notesRoute } from "./routes/notes.ts";
 import { notificationsRoute } from "./routes/notifications.ts";
 import { pairingLinksRoute } from "./routes/pairing-links.ts";
 import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
@@ -86,6 +87,7 @@ export const routes: ApiRoute[] = [
   mcpServerToolsRoute,
   mcpSignInRoute,
   mcpSignInCallbackRoute,
+  notesRoute,
   notificationsRoute,
   pairingLinksRoute,
   pairingLinkRoute,

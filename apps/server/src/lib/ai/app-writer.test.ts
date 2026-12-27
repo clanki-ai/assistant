@@ -45,7 +45,9 @@ const page = (text: string) => ({ html: `<p>${text}</p>` });
 const passed = { passes: true, reason: "It only shows data." };
 
 async function save(input: Record<string, unknown>, turnEnd = new AbortController().signal) {
-  const tools = await runEffect(createAgentTools("owner", { provider: "claude", model: "big" }));
+  const tools = await runEffect(
+    createAgentTools("owner", { provider: "claude", model: "big" }, { notes: null }),
+  );
   const tool = tools.find(({ name }) => name === "save_app");
   return Effect.runPromise(tool?.execute(input, turnEnd) ?? Effect.die("There is no save_app"));
 }

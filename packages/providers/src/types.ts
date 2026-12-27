@@ -56,6 +56,11 @@ export type SessionOptions = {
   id?: string;
   mustExist?: boolean;
   maxSteps?: number;
+  /**
+   * What the model must hear again once the vendor replaced the conversation with a summary. The
+   * event `forgot` comes instead when the vendor takes no text at that moment.
+   */
+  recall?: Effect.Effect<string>;
 };
 
 export type UserMessage = {
@@ -82,6 +87,8 @@ export type SessionEvent =
   | { type: "tool-finished"; id: string; outcome: ToolOutcome }
   | { type: "question"; id: string; questions: readonly Question[] }
   | { type: "question-answered"; id: string; reply: QuestionReply }
+  /** A summary replaced the conversation, so the model may miss what it was told in there. */
+  | { type: "forgot" }
   | { type: "done"; stopped: boolean };
 
 export type ToolOutcome = "finished" | "failed" | "denied" | "cancelled";
