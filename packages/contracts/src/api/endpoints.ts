@@ -23,6 +23,7 @@ import {
   rowRecordSchema,
   updateRowBodySchema,
 } from "../ontology/types.ts";
+import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
 import {
@@ -133,6 +134,12 @@ export const tailscaleApi = defineApi("/api/tailscale", {
 export const connectApi = defineApi("/api/connect", {
   GET: endpoint({ data: connectStateSchema }),
   PUT: endpoint({ body: switchConnectSchema, data: connectStateSchema }),
+});
+/** Of the relay, which may require one. */
+export const connectAccountApi = defineApi("/api/connect/account", {
+  GET: endpoint({ data: accountEmailSchema }),
+  POST: endpoint({ data: connectStateSchema }),
+  DELETE: endpoint({ data: connectStateSchema }),
 });
 export const sessionApi = defineApi("/api/session", {
   GET: endpoint({ data: sessionInfoSchema }),

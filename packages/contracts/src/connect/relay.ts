@@ -46,6 +46,8 @@ const relayTermsSchema = Schema.Struct({
   maxDevices: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_DEVICES })),
 });
 
+export type RelayTerms = typeof relayTermsSchema.Type;
+
 export const relayMessageSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("challenge"),

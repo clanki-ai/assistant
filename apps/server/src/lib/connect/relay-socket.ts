@@ -7,13 +7,16 @@ import * as Schema from "effect/Schema";
 
 import { serveTunnel } from "@clanki/connect/server";
 import {
+  closeCodes,
   joinFrame,
+  MAX_DEVICES,
   PING,
   relayMessageSchema,
   serverMessageSchema,
   serverPath,
   splitFrame,
   type RelayMessage,
+  type RelayTerms,
 } from "@clanki/contracts/connect/relay";
 import { parseOrNull } from "@clanki/contracts/parse";
 
@@ -21,11 +24,17 @@ import { getConfig } from "#/config/index.ts";
 import { TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-import { listRelayDevices } from "./devices.ts";
+import { listRelayDevices, readMaxDevices, saveMaxDevices } from "./devices.ts";
 import { getConnectKeys } from "./keys.ts";
 
 /** Answers a request of the device that has the token with this hash. */
 export type AnswerDevice = (request: Request, device: string) => Promise<Response>;
+
+/** What the relay says about this server. */
+export type RelayNews = {
+  onConnected: (needsAccount: boolean) => void;
+  onNoAccount: () => void;
+};
 
 const CHALLENGE_TIMEOUT = "20 seconds";
 const PING_PAUSE = "30 seconds";
@@ -47,13 +56,17 @@ function reportFailure() {
   captureUnexpectedError(new Error("A request through Connect was not answered completely"));
 }
 
-function openSocket(answer: AnswerDevice) {
+function openSocket(answer: AnswerDevice, { onNoAccount }: RelayNews) {
   const { channel, identity } = getConnectKeys();
   const socket = new WebSocket(`${getConfig().connectRelay}${serverPath(identity.serverId)}`);
   socket.binaryType = "arraybuffer";
   const tunnels = new Map<number, ReturnType<typeof serveTunnel>>();
-  const isProven: Deferred.Deferred<void> = Deferred.makeUnsafe();
+  const accepted: Deferred.Deferred<RelayTerms> = Deferred.makeUnsafe();
   const hasEnded: Deferred.Deferred<void> = Deferred.makeUnsafe();
+  let terms: RelayTerms = { needsAccount: false, maxDevices: MAX_DEVICES };
+  const accept = () => {
+    Deferred.doneUnsafe(accepted, Effect.succeed(terms));
+  };
   const heard = { sinceLastPing: true };
 
   const openTunnel = (connection: number, device: string) =>
@@ -76,7 +89,11 @@ function openSocket(answer: AnswerDevice) {
     switch (message.type) {
       case "challenge": {
         socket.send(JSON.stringify(identity.prove(message.nonce)));
-        Deferred.doneUnsafe(isProven, Effect.void);
+        if (message.terms) {
+          ({ terms } = message);
+        } else {
+          accept();
+        }
         break;
       }
       case "open": {
@@ -89,6 +106,7 @@ function openSocket(answer: AnswerDevice) {
         break;
       }
       case "accepted": {
+        accept();
         break;
       }
     }
@@ -112,7 +130,12 @@ function openSocket(answer: AnswerDevice) {
   const end = () => {
     Deferred.doneUnsafe(hasEnded, Effect.void);
   };
-  socket.addEventListener("close", end);
+  socket.addEventListener("close", ({ code }) => {
+    if (code === closeCodes.noAccount) {
+      onNoAccount();
+    }
+    end();
+  });
   socket.addEventListener("error", end);
 
   const close = () => {
@@ -122,7 +145,7 @@ function openSocket(answer: AnswerDevice) {
     }
     tunnels.clear();
   };
-  return { socket, isProven, hasEnded, heard, close };
+  return { socket, accepted, hasEnded, heard, close };
 }
 
 type Open = ReturnType<typeof openSocket>;
@@ -139,37 +162,42 @@ const checkSilence = Effect.fnUntraced(function* ({ socket, heard }: Open) {
 /** Looks again and again, because `clanki link --connect` is another process, and because links expire. */
 const keepDevicesCurrent = Effect.fnUntraced(function* (
   { socket }: Open,
-  onConnected: Effect.Effect<void>,
+  { needsAccount, maxDevices }: RelayTerms,
+  { onConnected }: RelayNews,
 ) {
+  if (maxDevices !== (yield* readMaxDevices)) {
+    yield* saveMaxDevices(maxDevices);
+  }
   let sent = "";
   for (;;) {
-    const message = encodeMessage({ type: "devices", devices: yield* listRelayDevices });
+    const devices = (yield* listRelayDevices).slice(0, maxDevices);
+    const message = encodeMessage({ type: "devices", devices });
     if (message !== sent) {
       socket.send(message);
       sent = message;
     }
-    yield* onConnected;
+    onConnected(needsAccount);
     yield* Effect.sleep(DEVICES_PAUSE);
   }
 });
 
 /** Runs until the connection has ended. */
-export const holdRelaySocket = Effect.fnUntraced(function* (
-  answer: AnswerDevice,
-  onConnected: Effect.Effect<void>,
-) {
+export const holdRelaySocket = Effect.fnUntraced(function* (answer: AnswerDevice, news: RelayNews) {
   yield* Effect.acquireUseRelease(
-    Effect.sync(() => openSocket(answer)),
+    Effect.sync(() => openSocket(answer, news)),
     (open) =>
       Effect.raceFirst(
         Deferred.await(open.hasEnded),
         Effect.gen(function* () {
-          const isProven = yield* Effect.timeoutOption(
-            Deferred.await(open.isProven),
+          const terms = yield* Effect.timeoutOption(
+            Deferred.await(open.accepted),
             CHALLENGE_TIMEOUT,
           );
-          if (Option.isSome(isProven)) {
-            yield* Effect.raceFirst(checkSilence(open), keepDevicesCurrent(open, onConnected));
+          if (Option.isSome(terms)) {
+            yield* Effect.raceFirst(
+              checkSilence(open),
+              keepDevicesCurrent(open, terms.value, news),
+            );
           }
         }),
       ),

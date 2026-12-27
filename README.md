@@ -39,13 +39,16 @@ Open Settings in Clanki to:
 - **Connect Gmail**, under Integrations. This needs an
   [app password](https://myaccount.google.com/apppasswords) from Google.
 - **Connect your phone or another computer**, under Account in the desktop app. Turn on Connect, or use
-  [Tailscale](https://tailscale.com/download), and scan the code or copy the link. The computer that runs
-  Clanki has to stay on, with Clanki open.
+  [Tailscale](https://tailscale.com/download), and scan the code or copy the link. Connect asks you to
+  sign in with Apple or Google, for one computer and up to 6 devices. The computer that runs Clanki has
+  to stay on, with Clanki open.
 
 ## Your data
 
 - Your data stays on your computer, in the folder `.clanki` in your home folder. To back it up, quit
   Clanki and copy that folder. Keep the copy private: it also gives access to your connected accounts.
+- The account for Connect keeps your email address and which computer is connected. Connect cannot read
+  what it carries, and you can delete the account at [account.clanki.ai](https://account.clanki.ai).
 - Your messages to the assistant, and the data and mail that it or an automation reads with AI, go to
   the AI provider that you use.
 - The assistant cannot read other files or run programs on your computer. It asks you before it changes

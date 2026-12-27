@@ -8,21 +8,32 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { openTunnel, type Tunnel } from "@clanki/connect/app";
 import { parsePublicKey } from "@clanki/connect/keys";
 import { apiSuccessSchema } from "@clanki/contracts/api/schemas";
+import { accountProofSchema } from "@clanki/contracts/connect/account";
+import { readProof } from "@clanki/contracts/connect/proof";
 import {
+  closeCodes,
   joinFrame,
   serverMessageSchema,
   splitFrame,
   type RelayMessage,
 } from "@clanki/contracts/connect/relay";
 import { parseOrNull } from "@clanki/contracts/parse";
+import { oneTimeLinks } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { createSession, deleteSession, findSession } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { answerDevice } from "#/server.ts";
 
+import { readAccountEmail } from "./account.ts";
 import { createConnectLink } from "./link.ts";
-import { getConnectState, startConnect, switchConnect } from "./service.ts";
+import {
+  disconnectFromAccount,
+  getConnectState,
+  signInToConnect,
+  startConnect,
+  switchConnect,
+} from "./service.ts";
 
 vi.mock(import("#/lib/runtime.ts"), () => ({
   startRuntime: () => Promise.resolve(),
@@ -64,9 +75,9 @@ class FakeSocket extends EventTarget {
     }
   }
 
-  close() {
+  close(code = 1000) {
     this.readyState = 3;
-    this.dispatchEvent(new Event("close"));
+    this.dispatchEvent(new CloseEvent("close", { code }));
   }
 
   say(message: RelayMessage) {
@@ -116,13 +127,18 @@ const eventually = <T>(check: () => T) =>
     { interval: 2 },
   );
 
-/** Of the last connection, once the server has proven who it is. */
-async function connectServer(count = 1) {
+async function findSocket(count: number) {
   await eventually(() => expect(sockets).toHaveLength(count));
   const socket = sockets.at(-1);
   if (!socket) {
     throw new Error("The server did not connect");
   }
+  return socket;
+}
+
+/** Of the last connection, once the server has proven who it is. */
+async function connectServer(count = 1) {
+  const socket = await findSocket(count);
   socket.say({ type: "challenge", nonce: "n".repeat(43) });
   await eventually(() => expect(socket.devices).not.toBeNull());
   return socket;
@@ -158,13 +174,100 @@ it("connects to the relay only while the switch is on", async () => {
   await runEffect(switchConnect(true));
   const socket = await connectServer();
   expect(socket.url).toMatch(/^wss:\/\/connect\.clanki\.ai\/server\/[\w-]{43}$/);
-  expect(await runEffect(getConnectState)).toStrictEqual({ isOn: true, isConnected: true });
+  expect(await runEffect(getConnectState)).toMatchObject({ isOn: true, isConnected: true });
 
   await runEffect(switchConnect(false));
   expect(socket.readyState).not.toBe(FakeSocket.OPEN);
-  expect(await runEffect(getConnectState)).toStrictEqual({ isOn: false, isConnected: false });
+  expect(await runEffect(getConnectState)).toMatchObject({ isOn: false, isConnected: false });
   vi.advanceTimersByTime(120_000);
   expect(sockets).toHaveLength(1);
+});
+
+const challenge = {
+  type: "challenge",
+  nonce: "n".repeat(43),
+  terms: { needsAccount: true, maxDevices: 2 },
+} as const;
+
+/** The account service, which notes what the server proved that it wants. */
+function fakeAccounts() {
+  const asked: string[] = [];
+  const nonce = "m".repeat(43);
+  const request = { url: "https://account.test/connect/1", code: "ABC-DEF" };
+  const answers: Record<string, unknown> = {
+    request: { ...request, expiresAt: "2100-01-01T00:00:00.000Z" },
+    email: { email: "ada@example.com" },
+  };
+  vi.stubGlobal("fetch", async (url: string, { body }: { body?: string }) => {
+    const action = url.replace("https://account.clanki.ai/api/server/", "");
+    if (action === "challenge") {
+      return Response.json({ nonce });
+    }
+    const proof = Schema.decodeUnknownSync(Schema.fromJsonString(accountProofSchema))(body);
+    const serverId = await readProof(proof, `clanki-account-${action}-v1${nonce}`);
+    asked.push(`${action} ${serverId}`);
+    return Response.json(answers[action] ?? null);
+  });
+  return { asked, request };
+}
+
+it("asks for a sign-in when the relay requires an account, and notices when it is confirmed", async () => {
+  const { asked, request } = fakeAccounts();
+  await runEffect(switchConnect(true));
+  const refused = await findSocket(1);
+  const serverId = refused.url.split("/").at(-1);
+  refused.say(challenge);
+  refused.close(closeCodes.noAccount);
+  expect(await runEffect(getConnectState)).toStrictEqual({
+    isOn: true,
+    isConnected: false,
+    account: "missing",
+    signIn: null,
+  });
+
+  expect(await runEffect(signInToConnect)).toMatchObject({ account: "missing", signIn: request });
+  const waiting = await findSocket(2);
+  waiting.say(challenge);
+  waiting.close(closeCodes.noAccount);
+  const accepted = await findSocket(3);
+  expect(accepted.openedAt - waiting.openedAt).toBeLessThanOrEqual(4_000);
+  accepted.say(challenge);
+  accepted.say({ type: "accepted" });
+  await eventually(() => expect(accepted.devices).not.toBeNull());
+  const connected = { isConnected: true, account: "connected", signIn: null };
+  expect(await runEffect(getConnectState)).toMatchObject(connected);
+  expect(await runEffect(readAccountEmail)).toStrictEqual({ email: "ada@example.com" });
+
+  await runEffect(disconnectFromAccount);
+  expect(accepted.readyState).not.toBe(FakeSocket.OPEN);
+  expect(await runEffect(getConnectState)).toMatchObject({ account: "missing" });
+  // With Connect off, nothing asks for an account, whatever the relay said last.
+  await runEffect(switchConnect(false));
+  expect(await runEffect(disconnectFromAccount)).toMatchObject({ isOn: false, account: null });
+  expect(asked).toStrictEqual([
+    `request ${serverId}`,
+    `email ${serverId}`,
+    `disconnect ${serverId}`,
+    `disconnect ${serverId}`,
+  ]);
+});
+
+it("keeps to the number of devices that the relay allows", async () => {
+  await runEffect(switchConnect(true));
+  for (const days of [1, 2, 3]) {
+    const expiresAt = new Date(`2100-01-0${days}`);
+    await database.db.insert(oneTimeLinks).values({
+      id: `${days}`,
+      secretHash: "x",
+      expiresAt,
+      relayDevice: `${days}`.repeat(43),
+    });
+  }
+  const socket = await findSocket(1);
+  socket.say(challenge);
+  socket.say({ type: "accepted" });
+  await eventually(() => expect(socket.devices).toStrictEqual(["3".repeat(43), "2".repeat(43)]));
+  await expect(runEffect(createConnectLink)).rejects.toThrow("Connect allows 2 devices");
 });
 
 it("connects again when the relay stays silent", async () => {

@@ -13,6 +13,7 @@ import { chatImageRoute } from "./routes/chats/$chatId/images/$imageId.ts";
 import { chatMessagesRoute } from "./routes/chats/$chatId/messages.ts";
 import { chatStopRoute } from "./routes/chats/$chatId/stop.ts";
 import { toolCallRoute } from "./routes/chats/$chatId/tool-calls/$callId.ts";
+import { connectAccountRoute } from "./routes/connect-account.ts";
 import { connectRoute } from "./routes/connect.ts";
 import { devicesRoute } from "./routes/devices.ts";
 import { deviceRoute } from "./routes/devices/$id.ts";
@@ -49,6 +50,7 @@ export const routes: ApiRoute[] = [
   chatStopRoute,
   toolCallRoute,
   connectRoute,
+  connectAccountRoute,
   devicesRoute,
   deviceRoute,
   entitiesRoute,

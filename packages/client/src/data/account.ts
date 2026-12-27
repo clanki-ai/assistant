@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import {
+  connectAccountApi,
   connectApi,
   deviceApi,
   devicesApi,
@@ -75,6 +76,21 @@ export const switchConnect = (isOn: boolean) =>
   request(connectApi, "PUT", { body: { isOn } }).pipe(
     Effect.tap((state) => show(connectQuery(), state)),
   );
+
+/** The email address of the account that the relay knows this computer by. */
+export const connectAccountQuery = defineQuery(() => ({
+  load: request(connectAccountApi, "GET"),
+  staleAfter: 0,
+}));
+
+/** The answer has the address to open in a browser. */
+export const signInToConnect = request(connectAccountApi, "POST").pipe(
+  Effect.tap((state) => show(connectQuery(), state)),
+);
+
+export const disconnectFromAccount = request(connectAccountApi, "DELETE").pipe(
+  Effect.tap((state) => show(connectQuery(), state)),
+);
 
 export const createPairingLink = request(pairingLinksApi, "POST");
 
