@@ -10,7 +10,7 @@ import {
   type KnownServer,
 } from "./automation.ts";
 import { compareSteps } from "./compare.ts";
-import { countHidden, toReadableName } from "./text.ts";
+import { countHidden, toClearName, toReadableName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
 
 export type ApprovalView = {
@@ -24,8 +24,6 @@ export type ApprovalView = {
   steps: ApprovalStep[];
   /** What belongs to no step. */
   blocks: ApprovalBlock[];
-  /** Folded, because it only says the same in more precise terms. */
-  technical: ApprovalBlock[];
   approveLabel: string;
   isDestructive: boolean;
   /** For a call that takes long: what happens while it runs. */
@@ -41,7 +39,6 @@ const EMPTY = {
   warnings: [],
   steps: [],
   blocks: [],
-  technical: [],
   approveLabel: "Approve",
   isDestructive: false,
   progress: null,
@@ -70,26 +67,13 @@ const quoteBlock = (title: string, text: string, change?: ApprovalChange): Appro
   change,
 });
 
-const quoteName = (name: string) => `“${toReadableName(name)}”`;
+const quoteName = (name: string) => `“${toClearName(name)}”`;
+const quoteReadable = (name: string) => `“${toReadableName(name)}”`;
 
-const describeColumns = (entity: string, columns: readonly EntityColumn[]) => ({
-  names: columns
+const listNames = (columns: readonly EntityColumn[]) =>
+  columns
     .filter(({ description }) => description === undefined)
-    .map(({ name }) => toReadableName(name)),
-  technical:
-    columns.length === 0
-      ? []
-      : [
-          {
-            type: "values" as const,
-            title: `Columns of “${entity}”`,
-            values: columns.map(({ name, type, required }) => ({
-              name,
-              value: [`${type}, ${required ? "required" : "optional"}`],
-            })),
-          },
-        ],
-});
+    .map(({ name }) => toClearName(name));
 
 /** Not folded: the AI relies on these in every chat, and so does the AI that writes apps. */
 function quoteDescriptions(
@@ -97,7 +81,7 @@ function quoteDescriptions(
   columns: ReadonlyArray<readonly [name: string, description: string | undefined]>,
 ): ApprovalBlock[] {
   const values = columns.flatMap(([name, text]) =>
-    text === undefined ? [] : [{ name: toReadableName(name), value: [`“${text}”`] }],
+    text === undefined ? [] : [{ name: toClearName(name), value: [`“${text}”`] }],
   );
   return [
     ...(values.length > 0 ? [{ type: "values" as const, title: null, values }] : []),
@@ -127,7 +111,7 @@ function describeModification({ name, description, addColumns, columnDescription
       ? `Add to table ${quoteName(name)}`
       : `Describe table ${quoteName(name)} differently`,
     summary: [addsColumns ? "Each row can also store:" : "The data itself stays the same."],
-    ...describeColumns(name, addColumns),
+    names: listNames(addColumns),
     blocks: quoteDescriptions(description, [
       ...listDescriptions(addColumns),
       ...Object.entries(columnDescriptions),
@@ -138,24 +122,12 @@ function describeModification({ name, description, addColumns, columnDescription
 
 type Link = Extract<ToolApprovalDetails, { kind: "create_link" }>;
 
-function describeLink({ source, target, linkName, columnName, required }: Link) {
+function describeLink({ source, target, linkName, required }: Link) {
   const role = linkName === target ? "" : `, as its ${quoteName(linkName)}`;
   return {
     title: `Link ${quoteName(source)} to ${quoteName(target)}`,
     summary: [
       `Each row in ${quoteName(source)} ${required ? "must" : "can"} point to a row in ${quoteName(target)}${role}.`,
-    ],
-    technical: [
-      {
-        type: "values" as const,
-        title: `New column of “${source}”`,
-        values: [
-          {
-            name: columnName,
-            value: ["id of ", { code: target }, `, ${required ? "required" : "optional"}`],
-          },
-        ],
-      },
     ],
   };
 }
@@ -196,7 +168,7 @@ type SaveApp = Extract<ToolApprovalDetails, { kind: "save_app" }>["input"];
 function describeSavedApp({ action, name, brief }: SaveApp, state: ToolCallPart["state"]) {
   const isNew = action === "create";
   return {
-    title: `${isNew ? "Create" : "Change"} app ${quoteName(name)}`,
+    title: `${isNew ? "Create" : "Change"} app ${quoteReadable(name)}`,
     summary: [
       isNew
         ? "The AI makes a page that shows your data, from these words:"
@@ -262,7 +234,7 @@ function describe(
         summary: [
           details.columns.length > 0 ? "Each row can store:" : "It starts without any columns.",
         ],
-        ...describeColumns(details.name, details.columns),
+        names: listNames(details.columns),
         blocks: quoteDescriptions(details.description, listDescriptions(details.columns)),
         approveLabel: "Create",
       };
@@ -299,7 +271,7 @@ function describe(
     case "delete_app":
       return {
         ...EMPTY,
-        title: `Delete app ${quoteName(details.input.name)}`,
+        title: `Delete app ${quoteReadable(details.input.name)}`,
         summary: ["This cannot be undone. The data that it shows stays."],
         approveLabel: "Delete",
         isDestructive: true,
@@ -310,7 +282,7 @@ function describe(
         ? {
             ...EMPTY,
             server: origin.server,
-            title: origin.description ?? `Use “${origin.tool}”`,
+            title: origin.description ?? `Use ${quoteReadable(origin.tool)}`,
             blocks: [{ type: "long", title: null, text: `${origin.tool}\n${text}`, isCode: true }],
           }
         : {

@@ -11,6 +11,7 @@ import { enqueueJob } from "../jobs/index.ts";
 import { jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 
 import { topics } from "@clanki/contracts/topics";
+import { describeRunFailure } from "./run-failure.ts";
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
   AutomationRecord,
@@ -45,6 +46,7 @@ function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): Automat
   };
 }
 
+/** For the user, so with an error in plain words. */
 export const listAutomationRuns = Effect.fnUntraced(function* (automationId: number) {
   const rows = yield* query((db) =>
     db
@@ -54,10 +56,20 @@ export const listAutomationRuns = Effect.fnUntraced(function* (automationId: num
       .orderBy(asc(automationRuns.id)),
   );
 
-  return rows.map((row) => toAutomationRunRecord(row));
+  return rows.map((row) => {
+    const run = toAutomationRunRecord(row);
+    const { error, definitionSnapshot } = run;
+    return {
+      ...run,
+      error: error === null ? null : describeRunFailure(definitionSnapshot.steps, error),
+    };
+  });
 });
 
-/** Newest first. Without the definition, which is long and which the automation has too. */
+/**
+ * For the assistant, so with the full error. Newest first, and without the definition, which is long
+ * and which the automation has too.
+ */
 export const searchAutomationRuns = Effect.fnUntraced(function* (
   userId: string,
   { automationId, status, limit }: SearchAutomationRunsInput,

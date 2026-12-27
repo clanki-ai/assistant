@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Database } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 type EntityButtonProps = {
   name: string;
   size?: "xs" | "sm";
-  nested?: boolean;
 };
 
 const buttonClassName = (size: "xs" | "sm") =>
@@ -15,35 +14,7 @@ const buttonClassName = (size: "xs" | "sm") =>
     size === "xs" ? "h-5 px-2 text-xs" : "h-6 px-2.5 text-xs",
   );
 
-export function EntityButton({ name, size = "xs", nested = false }: EntityButtonProps) {
-  const router = useRouter();
-  const content = (
-    <>
-      <Database
-        className={cn("shrink-0 text-muted-foreground", size === "xs" ? "size-3" : "size-3.5")}
-        aria-hidden
-      />
-      <span className="truncate">{name}</span>
-    </>
-  );
-
-  if (nested) {
-    return (
-      <button
-        type="button"
-        aria-label={`View ${name} table`}
-        className={buttonClassName(size)}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          void router.navigate({ to: "/data/$entity", params: { entity: name } });
-        }}
-      >
-        {content}
-      </button>
-    );
-  }
-
+export function EntityButton({ name, size = "xs" }: EntityButtonProps) {
   return (
     <Link
       to="/data/$entity"
@@ -51,7 +22,11 @@ export function EntityButton({ name, size = "xs", nested = false }: EntityButton
       aria-label={`View ${name} table`}
       className={buttonClassName(size)}
     >
-      {content}
+      <Database
+        className={cn("shrink-0 text-muted-foreground", size === "xs" ? "size-3" : "size-3.5")}
+        aria-hidden
+      />
+      <span className="truncate">{name}</span>
     </Link>
   );
 }

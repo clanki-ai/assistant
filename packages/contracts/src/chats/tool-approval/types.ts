@@ -13,7 +13,7 @@ import type {
 export type ToolApprovalDetails =
   | ({ kind: "create_entity" } & CreateEntityInput)
   | ({ kind: "modify_entity" } & UpdateEntityInput)
-  | ({ kind: "create_link"; columnName: string } & CreateLinkInput)
+  | ({ kind: "create_link" } & CreateLinkInput)
   | { kind: "create_automation"; input: CreateAutomationToolInput }
   | { kind: "update_automation"; input: typeof updateAutomationToolSchema.Type }
   | { kind: "delete_automation"; input: typeof automationIdSchema.Type }
@@ -23,8 +23,11 @@ export type ToolApprovalDetails =
 
 export type ApprovalChange = "added" | "removed";
 
-/** Names are apart from the text around them, so that they cannot pass for it. */
-export type Inline = ReadonlyArray<string | { readonly code: string }>;
+/**
+ * Names are apart from the text around them, so that they cannot pass for it. A `name` is in words,
+ * and `code` is exactly what is used, such as an address.
+ */
+export type Inline = ReadonlyArray<string | { readonly name: string } | { readonly code: string }>;
 
 export type ApprovalValue = { name: string; value: Inline; change?: ApprovalChange | undefined };
 

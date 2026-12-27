@@ -10,6 +10,7 @@ import { StepFailed } from "./errors.ts";
 import { executeAutomationStep, type StepServices } from "./executor.ts";
 import type { AutomationRunJob } from "./job.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
+import { formatStepFailure } from "./run-failure.ts";
 import {
   findAutomationRun,
   isTerminalRunStatus,
@@ -21,7 +22,7 @@ import {
 
 function toStepError(step: AutomationStep, cause: unknown): NonRetryableJobError | StepFailed {
   const reason = cause instanceof Error ? cause.message : "Automation step failed";
-  const message = `automation step "${step.key}" (${step.type}) failed: ${reason}`;
+  const message = formatStepFailure(step, reason);
 
   return cause instanceof NonRetryableJobError
     ? new NonRetryableJobError(message, { cause })

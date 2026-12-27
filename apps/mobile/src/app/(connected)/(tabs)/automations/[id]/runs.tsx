@@ -1,29 +1,23 @@
 import { useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
-import { automationRunsQuery, reloadAutomationRuns } from "@clanki/client/data/automations";
+import {
+  AUTOMATION_RUN_LABELS,
+  automationRunsQuery,
+  reloadAutomationRuns,
+} from "@clanki/client/data/automations";
 import { useMutation } from "@clanki/client/react";
-import type {
-  AutomationRunRecord,
-  AutomationRunStatus,
-  TriggerEvent,
-} from "@clanki/contracts/automations/types";
+import type { AutomationRunRecord, TriggerEvent } from "@clanki/contracts/automations/types";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { ItemList } from "#/components/item-list.tsx";
 import { formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-const STATUS_LABELS: Record<AutomationRunStatus, string> = {
-  pending: "Waiting to start",
-  running: "Running",
-  success: "Succeeded",
-  failed: "Failed",
-};
-
 const describeEvent = (event: TriggerEvent) =>
   event.type === "schedule"
     ? `Scheduled for ${formatTime(new Date(event.scheduledAt))}`
-    : `${event.entity} #${event.rowId}`;
+    : `${toReadableName(event.entity)} #${event.rowId}`;
 
 export default function AutomationRunsScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -51,7 +45,7 @@ function Run({ run }: { run: AutomationRunRecord }) {
   return (
     <View style={{ paddingVertical: 14, paddingHorizontal: 20, gap: 2 }}>
       <Text style={{ color: status === "failed" ? colors.error : colors.text, fontSize: 17 }}>
-        {STATUS_LABELS[status]}
+        {AUTOMATION_RUN_LABELS[status]}
       </Text>
       {startedAt ? <Text style={muted}>Started {formatTime(startedAt)}</Text> : null}
       <Text style={muted}>{describeEvent(triggerSnapshot)}</Text>

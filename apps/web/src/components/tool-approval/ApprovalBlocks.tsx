@@ -47,6 +47,14 @@ export function InlineText({ text }: { text: Inline }) {
     typeof piece === "string" ? (
       // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
       <VisibleText key={index} text={piece} />
+    ) : "name" in piece ? (
+      <span
+        // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+        key={index}
+        className="rounded bg-muted px-1 py-0.5 font-medium text-foreground"
+      >
+        <VisibleText text={piece.name} />
+      </span>
     ) : (
       <code
         // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
@@ -160,7 +168,7 @@ function Block({ block }: { block: ApprovalBlock }) {
                   getChangeStyle(change),
                 )}
               >
-                <dt className="font-mono text-xs leading-5 text-foreground">
+                <dt className="text-foreground">
                   <ChangeLabel change={change} />
                   <VisibleText text={name} />
                 </dt>

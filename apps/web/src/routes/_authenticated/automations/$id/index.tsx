@@ -8,18 +8,20 @@ import {
   refreshAutomations,
   updateAutomation,
 } from "@clanki/client/data/automations";
+import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { ModelPicker } from "#/components/ModelPicker.tsx";
 import { Page } from "#/components/Page.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { AutomationStepCard } from "#/components/automations/AutomationStepCard.tsx";
-import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
+import { ApprovalBlocks } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { client } from "#/lib/client.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
+import { callsTool, describeDefinition } from "@clanki/contracts/chats/tool-approval/automation";
+import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Item,
   ItemActions,
@@ -75,11 +77,14 @@ function AutomationDetailPage() {
           <p className="m-0 text-xs text-muted-foreground">
             Created {formatEntityDate(automation.createdAt)} · Updated{" "}
             {formatEntityDate(automation.updatedAt)}
+            {automation.enabled && automation.nextRunAt
+              ? ` · Next run ${formatEntityDate(automation.nextRunAt)}`
+              : ""}
           </p>
         </div>
 
         <ErrorAlert title="Could not refresh the automation" error={error} />
-        <ErrorAlert title="Could not enable or disable the automation" error={save.error} />
+        <ErrorAlert title="Could not turn the automation on or off" error={save.error} />
         <ErrorAlert title="Could not delete the automation" error={remove.error} />
 
         <div className="flex flex-wrap gap-2">
@@ -91,7 +96,7 @@ function AutomationDetailPage() {
             className={cn(!automation.enabled && "text-muted-foreground")}
           >
             <Power className="size-4" aria-hidden />
-            {automation.enabled ? "Enabled" : "Disabled"}
+            {automation.enabled ? "On" : "Off"}
           </Button>
           <Link
             to="/automations/$id/runs"
@@ -124,18 +129,6 @@ function AutomationDetailPage() {
           </Button>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Trigger</CardTitle>
-            <CardDescription>
-              <TriggerSummary trigger={automation.definition.trigger} />
-            </CardDescription>
-            {automation.enabled && automation.nextRunAt ? (
-              <CardDescription>Next run {formatEntityDate(automation.nextRunAt)}</CardDescription>
-            ) : null}
-          </CardHeader>
-        </Card>
-
         {automation.definition.steps.some(({ type }) => type === "run_agent") ? (
           <ItemGroup>
             <Item>
@@ -159,16 +152,31 @@ function AutomationDetailPage() {
         <ErrorAlert title="Could not change the model" error={changeModel.error} />
 
         <section className="space-y-3">
-          <h2 className="text-base font-medium">Steps</h2>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {automation.definition.steps.map((step) => (
-              <li key={step.key}>
-                <AutomationStepCard step={step} />
-              </li>
-            ))}
-          </ul>
+          <h2 className="text-base font-medium">What it does</h2>
+          <Definition definition={automation.definition} />
         </section>
       </div>
     </Page>
+  );
+}
+
+function Definition({ definition }: { definition: AutomationDefinition }) {
+  const usesServices = callsTool(definition);
+  const connected = useQuery(usesServices ? mcpServersQuery() : null);
+  const services = usesServices ? connected.data : [];
+
+  return (
+    <>
+      <ErrorAlert title="Could not load the services that this uses" error={connected.error} />
+      {services ? (
+        <Card>
+          <CardContent>
+            <ApprovalBlocks steps={describeDefinition(definition, services)} blocks={[]} />
+          </CardContent>
+        </Card>
+      ) : connected.error ? null : (
+        <CollectionStatusCard message="Loading the steps…" />
+      )}
+    </>
   );
 }

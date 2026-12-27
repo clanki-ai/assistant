@@ -55,7 +55,7 @@ function Automation({ automation }: { automation: AutomationRecord }) {
         </BodyText>
       </View>
       <LoadError
-        title="Could not load the servers that this uses"
+        title="Could not load the services that this uses"
         error={connected.error}
         isRetrying={reload.isPending}
         onRetry={reload.run}
