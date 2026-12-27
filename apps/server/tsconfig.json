@@ -3,10 +3,6 @@
   "include": ["**/*.ts"],
   "compilerOptions": {
     // The types of web streams that Node leaves out.
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"],
-    "paths": {
-      "#/*": ["./src/*"]
-    }
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
   }
 }

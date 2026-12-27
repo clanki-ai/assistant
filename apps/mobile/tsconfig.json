@@ -6,9 +6,6 @@
     "jsx": "react-jsx",
     // `DOM` for web streams, which Expo provides and React Native does not type.
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["react-native", "node"],
-    "paths": {
-      "#/*": ["./src/*"]
-    }
+    "types": ["react-native", "node"]
   }
 }
