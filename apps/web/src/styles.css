@@ -128,11 +128,6 @@
     @apply border-border outline-ring/50;
   }
 
-  html,
-  body {
-    min-height: 100%;
-  }
-
   body {
     @apply bg-background text-foreground antialiased;
     overflow-x: hidden;
@@ -153,32 +148,17 @@
     -webkit-app-region: no-drag;
   }
 
-  html {
-    @apply font-sans;
-  }
-
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
 }
 
-.chat-markdown {
-  font-weight: 400;
-}
-
-.chat-markdown strong,
-.chat-markdown b {
+.chat-markdown strong {
   font-weight: 700;
 }
 
-.chat-markdown em,
-.chat-markdown i {
-  font-style: italic;
-}
-
-.chat-markdown del,
-.chat-markdown s {
+.chat-markdown del {
   text-decoration: line-through;
   opacity: 0.85;
 }
@@ -222,14 +202,8 @@
   font-size: 1.1em;
 }
 
-.chat-markdown h3,
-.chat-markdown h4 {
-  font-size: 1em;
-}
-
 .chat-markdown ul,
 .chat-markdown ol {
-  list-style-position: outside;
   padding-left: 1.35em;
 }
 
@@ -257,9 +231,7 @@
 
 .chat-markdown table {
   display: block;
-  width: 100%;
   overflow-x: auto;
-  border-collapse: collapse;
 }
 
 .chat-markdown th,
@@ -267,10 +239,6 @@
   border: 1px solid var(--border);
   padding: 0.4em 0.6em;
   text-align: left;
-}
-
-.chat-markdown th {
-  font-weight: 700;
 }
 
 /* A narrow screen would break the words of every column. The table scrolls instead. */
@@ -284,8 +252,6 @@
 
 .chat-markdown hr {
   margin-block: 0.85em;
-  border: 0;
-  border-top: 1px solid var(--border);
 }
 
 .chat-markdown code {
@@ -309,7 +275,6 @@
 .chat-markdown-user code {
   border-color: color-mix(in oklch, var(--primary-foreground) 25%, transparent);
   background: color-mix(in oklch, var(--primary-foreground) 12%, transparent);
-  color: inherit;
 }
 
 .chat-markdown-user pre {
@@ -318,11 +283,6 @@
   border-radius: 0.5rem;
   padding: 0.75rem;
   overflow-x: auto;
-}
-
-.chat-markdown-user pre code {
-  border: 0;
-  background: transparent;
 }
 
 .thinking-indicator {

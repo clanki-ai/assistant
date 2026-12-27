@@ -50,9 +50,7 @@ function MarkdownPre({ children }: { children?: ReactNode }) {
 
 export function MarkdownContent({ content, variant }: MarkdownContentProps) {
   return (
-    <div
-      className={`chat-markdown ${variant === "user" ? "chat-markdown-user" : "chat-markdown-assistant"}`}
-    >
+    <div className={variant === "user" ? "chat-markdown chat-markdown-user" : "chat-markdown"}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         // The default removes `data:` images. `MarkdownImage` checks every image itself.
