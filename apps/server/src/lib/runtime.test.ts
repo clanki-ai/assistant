@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -70,6 +70,13 @@ it("creates no database while another process uses the folder", async () => {
   } finally {
     release();
   }
+});
+
+it("does not start with settings that it cannot read", async () => {
+  mkdirSync(join(directory, "home"));
+  writeFileSync(join(directory, "home/settings.json"), "{");
+
+  await expect(start()).rejects.toThrow("settings.json");
 });
 
 it("starts while `clanki link` checks whether a server is running", async () => {

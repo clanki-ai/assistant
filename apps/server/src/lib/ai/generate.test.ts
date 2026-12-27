@@ -5,6 +5,7 @@ import { setUpTestDatabase } from "@clanki/db/testing";
 import { captureError } from "#/lib/sentry/capture.ts";
 
 import { runEffect, stopServices } from "#/lib/services.ts";
+import { setUpTestHome } from "#/test/home.ts";
 
 import { generateStructured } from "./generate.ts";
 import { chooseAiProvider } from "./settings.ts";
@@ -21,7 +22,7 @@ vi.mock(import("#/lib/sentry/capture.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   captureError: vi.fn<typeof captureError>(),
 }));
-vi.stubEnv("CLANKI_HOME", "/nonexistent");
+setUpTestHome();
 
 setUpTestDatabase();
 

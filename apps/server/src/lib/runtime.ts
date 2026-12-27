@@ -1,4 +1,5 @@
 import { getConfig, getLocalSecret } from "#/config/index.ts";
+import { loadSettings } from "#/config/settings.ts";
 import { closeDatabase, initDatabase } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder } from "@clanki/db/migrations";
@@ -42,6 +43,8 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   await initDatabase({ file: config.databaseFile, migrationsFolder });
 
   await startServices();
+  // Refuses to start with a damaged file, instead of failing later in the background.
+  await runEffect(loadSettings);
   await runEffect(loadPhoneAddress);
   if (holder.clankiHasStarted) {
     // A reload that did not replace the services. The jobs of replaced ones have stopped with them.

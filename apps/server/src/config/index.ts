@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaIssue from "effect/SchemaIssue";
 
+import { describeIssues } from "./issues.ts";
 import { loadOrCreateSecret, loadSecret, replaceSecret } from "./secret.ts";
 
 function isLocalhost(hostname: string): boolean {
@@ -157,11 +158,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     errors: "all",
   });
   if (Result.isFailure(parsed)) {
-    const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(parsed.failure.issue);
-    const details = issues
-      .map(({ path = [], message }) => `${path.map(String).join(".")}: ${message}`)
-      .join("; ");
-    throw new Error(`Invalid configuration. ${details}`);
+    throw new Error(`Invalid configuration. ${describeIssues(parsed.failure.issue)}`);
   }
 
   const values = parsed.success;

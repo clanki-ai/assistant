@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
+import { setUpTestHome } from "#/test/home.ts";
 import { setUpTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
@@ -21,7 +22,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => ({
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => Effect.succeed(testSession),
 }));
-vi.stubEnv("CLANKI_HOME", "/nonexistent");
+setUpTestHome();
 
 setUpTestDatabase();
 beforeEach(() => {

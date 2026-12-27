@@ -25,6 +25,7 @@ import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
 import { listRows } from "@clanki/ontology/rows";
 import { callApi } from "#/test/api.ts";
+import { setUpTestHome } from "#/test/home.ts";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { testSession } from "#/test/session.ts";
 
@@ -54,7 +55,7 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
     return Effect.succeed(id ? { ...testSession, userId: id } : null);
   },
 }));
-vi.stubEnv("CLANKI_HOME", "/nonexistent");
+setUpTestHome();
 
 const database = setUpTestDatabase();
 
