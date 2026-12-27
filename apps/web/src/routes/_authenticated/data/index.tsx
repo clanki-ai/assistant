@@ -62,7 +62,7 @@ function EntitiesIndexPage() {
               <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
                 <Database className="size-8 text-muted-foreground" aria-hidden />
                 <p className="m-0 text-sm text-muted-foreground">
-                  No data yet. Ask Clanki in chat to remember something.
+                  No data yet. Ask Clanki in chat to keep track of something.
                 </p>
                 <Link to="/" className={buttonVariants()}>
                   Open chat
