@@ -1,7 +1,7 @@
 # Clanki
 
 A self-hosted personal assistant that works on its owner's data. It is being rebuilt
-([#163](https://github.com/clanki-ai/ontology/issues/163)), so breaking changes are fine.
+(issue #163), so breaking changes are fine.
 
 ## Commands
 
