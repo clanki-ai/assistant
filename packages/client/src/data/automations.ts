@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { automationApi, automationRunsApi, automationsApi } from "@clanki/contracts/api/endpoints";
 import type { UpdateAutomationInput } from "@clanki/contracts/automations/types";
 
-import { defineQuery, forget, invalidate, optimistic, update } from "../cache.ts";
+import { defineQuery, forget, invalidate, optimistic, reload, update } from "../cache.ts";
 import { request } from "../request.ts";
 
 export const automationsQuery = defineQuery(() => ({
@@ -23,6 +23,10 @@ export const automationRunsQuery = defineQuery((id: number) => ({
 }));
 
 export const refreshAutomations = invalidate(automationsQuery());
+
+export const reloadAutomations = reload(automationsQuery());
+
+export const reloadAutomationRuns = (id: number) => reload(automationRunsQuery(id));
 
 export const updateAutomation = ({ id, input }: { id: number; input: UpdateAutomationInput }) =>
   optimistic(

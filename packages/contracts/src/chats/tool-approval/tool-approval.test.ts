@@ -2,6 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import type { AutomationRecord } from "../../automations/types.ts";
 
+import { summarizeTrigger } from "./automation.ts";
 import { parseToolApprovalDetails } from "./parse.ts";
 import { describeRest, splitHidden, splitLongText } from "./text.ts";
 import type { Inline } from "./types.ts";
@@ -159,6 +160,15 @@ it("shows the text of a notification, and who else gets it", () => {
     "Message: “From ” + [carrier] from step 1",
     "! Expo and Apple deliver this text, so they can read it.",
   ]);
+});
+
+it("sums up what starts an automation in one line", () => {
+  expect(summarizeTrigger({ type: "row.created", entity: "email" })).toBe(
+    "When a new email is added",
+  );
+  expect(summarizeTrigger({ type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Berlin" })).toBe(
+    "On a schedule: At 08:00, in Europe/Berlin",
+  );
 });
 
 it("shows a cron expression that is broken as it is", () => {

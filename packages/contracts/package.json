@@ -15,6 +15,7 @@
     "./automations/tool-input": "./src/automations/tool-input.ts",
     "./automations/types": "./src/automations/types.ts",
     "./chats/images": "./src/chats/images.ts",
+    "./chats/tool-approval/automation": "./src/chats/tool-approval/automation.ts",
     "./chats/tool-approval/parse": "./src/chats/tool-approval/parse.ts",
     "./chats/tool-approval/text": "./src/chats/tool-approval/text.ts",
     "./chats/tool-approval/types": "./src/chats/tool-approval/types.ts",

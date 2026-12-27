@@ -317,6 +317,16 @@ const startSentence = (text: Inline): Inline =>
       : piece,
   );
 
+/** Whether its steps name servers that are connected. */
+export const callsTool = ({ steps }: AutomationDefinition) =>
+  steps.some(({ type }) => type === "call_tool");
+
+/** For a list, where it stands alone. */
+export const summarizeTrigger = (trigger: AutomationDefinition["trigger"]): string =>
+  startSentence(describeTrigger(trigger))
+    .map((piece) => (typeof piece === "string" ? piece : piece.code))
+    .join("");
+
 export function describeDefinition(
   { trigger, steps }: AutomationDefinition,
   servers: readonly KnownServer[],
