@@ -18,8 +18,8 @@
       "project": ["**/*.ts!", "!src/test/**!"]
     },
     "apps/web": {
-      "entry": ["src/client.tsx!", "src/styles.css!", "public/service-worker.js!"],
-      "project": ["**/*.{js,ts,tsx,css}!", "!src/**/testing/**!"],
+      "entry": ["src/styles.css!", "public/service-worker.js!"],
+      "project": ["**/*.{js,ts,tsx,css}!"],
       "ignore": ["src/components/ui/**"]
     },
     "packages/client": {
@@ -52,6 +52,5 @@
     "packages/oxlint-plugin": {
       "project": ["**/*.ts!", "!src/testing/**!"]
     }
-  },
-  "ignoreExportsUsedInFile": false
+  }
 }
