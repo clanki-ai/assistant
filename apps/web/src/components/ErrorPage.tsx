@@ -9,8 +9,7 @@ function ErrorMessage({ reason, onRetry }: { reason?: string; onRetry: () => voi
     <div role="alert" className="flex max-w-md flex-col items-center gap-4 text-center">
       <h1 className="m-0 font-heading text-lg font-semibold">Clanki could not show this page</h1>
       <p className="m-0 text-sm text-muted-foreground">
-        {reason ??
-          "Something went wrong in the browser or on the server. If this keeps happening, the browser console or the server log may say why."}
+        {reason ?? "The browser console or the server log may say why."}
       </p>
       <Button onClick={onRetry}>Try again</Button>
     </div>

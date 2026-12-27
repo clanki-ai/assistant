@@ -63,8 +63,8 @@ export function AccountSection() {
           Sign out everywhere
         </Button>
         <p className="text-sm text-muted-foreground">
-          Every browser, phone and other computer then needs a new link. The desktop app on the
-          computer that runs Clanki opens again by itself.
+          Every device then needs a new link, except the desktop app on the computer that runs
+          Clanki.
         </p>
       </div>
     </div>
@@ -124,7 +124,7 @@ function DeviceItem({
         action="Remove"
         onConfirm={() => remove.run(device.id)}
       >
-        It loses access to Clanki at once. To use it again, connect it again.
+        It loses access at once.
       </ConfirmDialog>
     </Item>
   );

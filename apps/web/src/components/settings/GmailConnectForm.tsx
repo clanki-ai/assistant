@@ -66,8 +66,7 @@ export function GmailConnectForm({
         <Step number={2}>
           <p className="m-0">Make an app password at Google</p>
           <p className="m-0 text-muted-foreground">
-            That is a separate password of 16 letters, for one program. Google may ask you to sign
-            in. Type a name, such as Clanki, choose Create, and copy the letters.
+            Type a name, such as Clanki, choose Create, and copy the 16 letters.
           </p>
           <a
             href={gmail.keyUrl}
@@ -83,7 +82,7 @@ export function GmailConnectForm({
             <a className="underline" href={TWO_STEP_URL} target="_blank" rel="noopener noreferrer">
               turn on 2-Step Verification
             </a>{" "}
-            first. For a work or school account, the administrator decides whether it is allowed.
+            first. A work or school account may not allow it.
           </p>
         </Step>
         <Step number={3}>
@@ -116,9 +115,8 @@ export function GmailConnectForm({
 
       <Alert>
         <AlertDescription>
-          An app password gives full access: whoever has it can read, send and delete your mail.
-          Clanki only reads. It keeps the password encrypted on the computer it runs on, and never
-          shows it again. To take it back, delete it on the same page of Google.
+          An app password gives full access to your mail. Clanki only reads, and stores the password
+          encrypted. To take it back, delete it on the same page of Google.
         </AlertDescription>
       </Alert>
 

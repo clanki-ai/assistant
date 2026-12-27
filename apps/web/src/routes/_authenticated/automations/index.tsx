@@ -26,12 +26,7 @@ function AutomationsIndexPage() {
   return (
     <Page>
       <div className="space-y-5">
-        <div className="space-y-2">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Automations</h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Event-driven workflows that react to row changes with agents, row actions, and webhooks.
-          </p>
-        </div>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">Automations</h1>
 
         <ErrorAlert
           title={`Could not ${automations ? "refresh" : "load"} the automations`}
@@ -57,7 +52,7 @@ function NoAutomations() {
       <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
         <Workflow className="size-8 text-muted-foreground" aria-hidden />
         <p className="m-0 text-sm text-muted-foreground">
-          No automations yet. Ask chat to create one, or use the API to define triggers and steps.
+          No automations yet. Ask for one in chat.
         </p>
         <Link to="/" className={buttonVariants()}>
           Open chat

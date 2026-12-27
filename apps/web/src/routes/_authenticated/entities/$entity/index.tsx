@@ -75,7 +75,6 @@ function EntityDetailPage() {
     <Page backTo={entityListBackTo}>
       <div className="space-y-6">
         <div className="space-y-2">
-          <p className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">Entity</p>
           <h1 className="font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
             {entity.name}
           </h1>
@@ -171,7 +170,7 @@ function EntityDetailPage() {
               <Card>
                 <CardContent className="py-6">
                   <p className="m-0 text-sm text-muted-foreground">
-                    {rows ? "No rows yet for this entity." : "Loading rows…"}
+                    {rows ? "No rows yet." : "Loading rows…"}
                   </p>
                 </CardContent>
               </Card>

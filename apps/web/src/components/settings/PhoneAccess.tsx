@@ -86,9 +86,7 @@ function Preparation({ hasTailscale }: { hasTailscale: boolean }) {
     <>
       <DialogHeader>
         <DialogTitle>Connect a phone or another computer</DialogTitle>
-        <DialogDescription>
-          Your other device needs a way to reach this computer. You set it up once.
-        </DialogDescription>
+        <DialogDescription>Your other device needs a way to reach this computer.</DialogDescription>
       </DialogHeader>
       <ConnectSwitch />
       {hasTailscale ? (
@@ -128,8 +126,8 @@ function Pairing({ address, known }: { address: string | null; known: Set<string
         <DialogTitle>Connect a phone or another computer</DialogTitle>
         <DialogDescription>
           {address === null
-            ? "Scan this code with the Clanki app or the camera of your phone. It opens the app, works once, and gives access to all your data."
-            : `Scan this code with the Clanki app or the camera of your phone, with Tailscale connected. It opens ${address}, works once, and gives access to all your data.`}
+            ? "Scan this code with your phone. It works once, and gives access to all your data."
+            : "Scan this code with your phone, with Tailscale connected. It works once, and gives access to all your data."}
         </DialogDescription>
       </DialogHeader>
       <p className="text-sm">

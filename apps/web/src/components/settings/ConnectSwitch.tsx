@@ -18,10 +18,7 @@ export function ConnectSwitch() {
         <span className="space-y-1">
           <span className="block">Reach Clanki from anywhere with Connect</span>
           <span className="block text-muted-foreground">
-            Your devices reach this computer through a relay on the internet, without Tailscale.
-            Everything is encrypted between your device and this computer, so the relay cannot read
-            it. After you turn this off and on again, connected devices still have access. Remove
-            them in the list of devices to end it.
+            Goes through a relay on the internet, which cannot read your data.
           </span>
         </span>
         <Switch
@@ -39,9 +36,7 @@ export function ConnectSwitch() {
       {state?.account === "connected" ? <ConnectedAccount /> : null}
       {state?.isOn && state.account !== "missing" ? (
         <p className="text-sm text-muted-foreground" role="status">
-          {state.isConnected
-            ? "Connected to the relay."
-            : "Not connected to the relay yet. Clanki keeps trying."}
+          {state.isConnected ? "Connected to the relay." : "Connecting to the relay…"}
         </p>
       ) : null}
       <ErrorAlert
