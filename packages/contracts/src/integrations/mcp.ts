@@ -1,0 +1,44 @@
+import * as Schema from "effect/Schema";
+
+import { strictStruct, trimmed, urlSchema } from "../schema.ts";
+
+export const mcpServerRecordSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  host: Schema.String,
+  /** Null for a server whose address the user typed. */
+  catalogId: Schema.NullOr(Schema.String),
+  /** `expired` needs a new sign-in. */
+  status: Schema.Literals(["connected", "expired", "error"]),
+  lastError: Schema.NullOr(Schema.String),
+  tools: Schema.Array(
+    Schema.Struct({ name: Schema.String, description: Schema.NullOr(Schema.String) }),
+  ),
+});
+export type McpServerRecord = typeof mcpServerRecordSchema.Type;
+
+export const addMcpServerSchema = strictStruct({
+  url: urlSchema.check(
+    Schema.makeFilter(
+      (url) =>
+        /^https?:$/.test(new URL(url).protocol) || "Enter an address that starts with https://",
+    ),
+  ),
+});
+
+export const renameMcpServerSchema = strictStruct({
+  name: trimmed({ minLength: 1, maxLength: 100 }),
+});
+
+export const mcpSignInStepSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("sign-in"), url: Schema.String }),
+  /** The server asks for no sign-in. */
+  Schema.Struct({ type: Schema.Literal("connected"), server: mcpServerRecordSchema }),
+]);
+export type McpSignInStep = typeof mcpSignInStepSchema.Type;
+
+/** What the page of the server adds to the address. */
+export const mcpSignInAnswerSchema = Schema.Struct({
+  state: Schema.String,
+  code: Schema.optionalKey(Schema.String),
+});

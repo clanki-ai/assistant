@@ -1,171 +1,154 @@
-import { Mail, RefreshCw, Unplug } from "lucide-react";
-import { useState } from "react";
+import { getRouteApi } from "@tanstack/react-router";
+import { ArrowLeft, Plus } from "lucide-react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
+import { integrationsQuery, refreshIntegrations } from "@clanki/client/data/integrations";
 import {
-  disconnectIntegration,
-  integrationsQuery,
-  refreshIntegrations,
-  syncIntegration,
-} from "@clanki/client/data/integrations";
+  checkMcpServers,
+  mcpServersQuery,
+  refreshMcpServers,
+} from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { EntityButton } from "#/components/entities/EntityButton.tsx";
-import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
-import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
-import { formatEntityDate } from "#/lib/entities/display.ts";
-import { gmail } from "@clanki/contracts/integrations/mail/provider";
-import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { GmailCard, GmailDetails } from "#/components/settings/GmailIntegration.tsx";
+import { CardGroup, IconTile, IntegrationCard } from "#/components/settings/IntegrationCard.tsx";
+import { McpConnectForm } from "#/components/settings/McpConnectForm.tsx";
+import { McpServerCard, McpServerDetails } from "#/components/settings/McpServer.tsx";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const STATUS_BADGES = {
-  connected: { label: "Connected", variant: "default" },
-  syncing: { label: "Importing", variant: "secondary" },
-  error: { label: "Needs attention", variant: "destructive" },
-} as const;
+const route = getRouteApi("/_authenticated");
+
+type Opened = { type: "gmail" } | { type: "custom" } | { type: "server"; id: string };
 
 export function IntegrationsSection() {
-  const { data: integrations, error, isLoading } = useQuery(integrationsQuery());
-  const refresh = useMutation(refreshIntegrations);
+  const { session } = route.useRouteContext();
+  const isDesktop = session.kind === "desktop";
+  const { data: integrations, ...mail } = useQuery(integrationsQuery());
+  const { data: servers, ...mcp } = useQuery(mcpServersQuery());
+  const refreshMail = useMutation(refreshIntegrations);
+  const refreshServers = useMutation(refreshMcpServers);
+  const check = useMutation(checkMcpServers);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const checkNow = useEffectEvent(() => check.run());
 
-  if (!integrations) {
-    return error ? (
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the servers for the state of now
+  useEffect(() => {
+    checkNow();
+  }, []);
+
+  const gmail = integrations?.at(0);
+  const isGmailConnected = gmail !== undefined && gmail.status !== "disconnected";
+  const server =
+    opened?.type === "server" ? servers?.find(({ id }) => id === opened.id) : undefined;
+  const hasServers = servers !== undefined && servers.length > 0;
+  const close = () => setOpened(null);
+  const gmailCard = integrations ? (
+    <GmailCard integration={gmail} onOpen={() => setOpened({ type: "gmail" })} />
+  ) : null;
+
+  const mailProblem = (
+    <ErrorAlert
+      title={integrations ? "Could not refresh Gmail" : "Could not load Gmail"}
+      error={mail.error}
+      action={<RetryButton isBusy={mail.isLoading} onRetry={refreshMail.run} />}
+    />
+  );
+  const serverProblems = (
+    <>
       <ErrorAlert
-        title="Could not load the integrations"
-        error={error}
-        action={
-          <Button size="sm" variant="outline" disabled={isLoading} onClick={() => refresh.run()}>
-            Try again
-          </Button>
-        }
+        title={servers ? "Could not refresh the servers" : "Could not load the servers"}
+        error={mcp.error}
+        action={<RetryButton isBusy={mcp.isLoading} onRetry={refreshServers.run} />}
       />
-    ) : (
-      <CollectionStatusCard message="Loading integrations…" />
+      <ErrorAlert title="Could not check the servers" error={check.error} />
+    </>
+  );
+
+  if (opened?.type === "gmail" && integrations) {
+    return (
+      <Details onBack={close}>
+        {mailProblem}
+        <GmailDetails integration={gmail} />
+      </Details>
     );
   }
-
-  const integration = integrations.at(0);
-  const isConnected = integration !== undefined && integration.status !== "disconnected";
-  const badge = isConnected ? STATUS_BADGES[integration.status] : null;
-
-  return (
-    <>
-      <ErrorAlert title="Could not refresh the integrations" error={error} />
-      <Card className="shrink-0" role="group" aria-label="Gmail">
-        <CardHeader>
-          <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-              <Mail className="size-5" aria-hidden />
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                Gmail
-                {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
-              </CardTitle>
-              <CardDescription>Imports your newest mail, without attachments.</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {isConnected ? (
-            <ConnectedGmail integration={integration} />
-          ) : (
-            <GmailConnectForm knownAddress={null} />
-          )}
-        </CardContent>
-      </Card>
-    </>
-  );
-}
-
-function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
-  const { id, address, status, lastSyncAt, lastSyncError, failedMessages } = integration;
-  const [isReplacingKey, setIsReplacingKey] = useState(false);
-  const [isConfirming, setIsConfirming] = useState(false);
-  const sync = useMutation(syncIntegration);
-  const disconnect = useMutation(disconnectIntegration);
-
-  if (isReplacingKey) {
-    return <GmailConnectForm knownAddress={address} onDone={() => setIsReplacingKey(false)} />;
+  if (opened?.type === "custom") {
+    return (
+      <Details onBack={close}>
+        <McpConnectForm onConnected={({ id }) => setOpened({ type: "server", id })} />
+      </Details>
+    );
+  }
+  if (server) {
+    return (
+      <Details onBack={close}>
+        {serverProblems}
+        <McpServerDetails server={server} canSignIn={isDesktop} onDisconnected={close} />
+      </Details>
+    );
   }
   return (
     <>
-      <dl className="m-0 grid gap-2 sm:grid-cols-2">
-        <MetaItem label="Mailbox">{address}</MetaItem>
-        <MetaItem label="Last sync">
-          {lastSyncAt ? formatEntityDate(lastSyncAt) : "Importing your newest mail…"}
-        </MetaItem>
-      </dl>
-
-      <ErrorAlert title="Could not disconnect Gmail" error={disconnect.error} />
-      {lastSyncError && status !== "error" ? (
-        <Alert>
-          <AlertDescription>{lastSyncError}</AlertDescription>
-        </Alert>
-      ) : (
-        <ErrorAlert title="Could not sync Gmail" error={lastSyncError ?? sync.error} />
-      )}
-
-      {failedMessages > 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">
-          {failedMessages === 1
-            ? "1 message could not be read."
-            : `${failedMessages} messages could not be read.`}
-        </p>
+      {mailProblem}
+      {serverProblems}
+      {(!integrations && !mail.error) || (!servers && !mcp.error) ? (
+        <CollectionStatusCard message="Loading integrations…" />
       ) : null}
-
-      <div className="flex flex-wrap gap-2 pointer-coarse:items-center">
-        {status === "error" ? (
-          <Button size="sm" onClick={() => setIsReplacingKey(true)}>
-            Enter a new app password
-          </Button>
-        ) : null}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={sync.isPending || status === "syncing"}
-          onClick={() => sync.run(id)}
-        >
-          <RefreshCw className={sync.isPending ? "animate-spin" : ""} aria-hidden />
-          {status === "error" ? "Try again" : "Sync now"}
-        </Button>
-        <EntityButton name="email" size="sm" />
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={disconnect.isPending}
-          onClick={() => setIsConfirming(true)}
-        >
-          <Unplug aria-hidden />
-          Disconnect
-        </Button>
-      </div>
-
-      <ConfirmDialog
-        open={isConfirming}
-        onOpenChange={setIsConfirming}
-        title="Disconnect Gmail?"
-        action="Disconnect"
-        onConfirm={() => disconnect.run(id)}
-      >
-        Imported mail stays. The app password keeps working until you{" "}
-        <a href={gmail.keyUrl} target="_blank" rel="noopener noreferrer">
-          delete it at Google
-        </a>
-        .
-      </ConfirmDialog>
+      {isGmailConnected || hasServers ? (
+        <CardGroup title="Connected">
+          {isGmailConnected ? gmailCard : null}
+          {servers?.map((connected) => (
+            <McpServerCard
+              key={connected.id}
+              server={connected}
+              onOpen={() => setOpened({ type: "server", id: connected.id })}
+            />
+          ))}
+        </CardGroup>
+      ) : null}
+      {(integrations && !isGmailConnected) || isDesktop ? (
+        <CardGroup title="Available">
+          {isGmailConnected ? null : gmailCard}
+          {isDesktop ? (
+            <IntegrationCard
+              icon={
+                <IconTile>
+                  <Plus className="size-5" aria-hidden />
+                </IconTile>
+              }
+              name="Custom server"
+              description="Add an MCP server"
+              onOpen={() => setOpened({ type: "custom" })}
+            />
+          ) : null}
+        </CardGroup>
+      ) : null}
+      {isDesktop ? null : (
+        <p className="m-0 text-sm text-muted-foreground">
+          To connect a server of your own, open the Clanki app on the computer that it runs on.
+        </p>
+      )}
     </>
   );
 }
 
-function MetaItem({ label, children }: { label: string; children: React.ReactNode }) {
+function RetryButton({ isBusy, onRetry }: { isBusy: boolean; onRetry: () => void }) {
   return (
-    <div>
-      <dt className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
-      <dd className="m-0 mt-1 truncate">{children}</dd>
-    </div>
+    <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onRetry()}>
+      Try again
+    </Button>
+  );
+}
+
+function Details({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  return (
+    <>
+      <Button size="sm" variant="ghost" className="-ml-2 self-start" onClick={onBack}>
+        <ArrowLeft aria-hidden />
+        All integrations
+      </Button>
+      {children}
+    </>
   );
 }

@@ -1,5 +1,7 @@
 import { posix } from "node:path";
 
+import { mcpSignInCallbackApi } from "@clanki/contracts/api/endpoints";
+
 /** Opens, shows and ends sessions, so it checks them itself. */
 const SESSION_API_PATH = "/api/session";
 
@@ -42,6 +44,18 @@ function toPlainPath(pathname: string): string | null {
   return /[%\\]|\/\//.test(pathname) ? null : pathname.toLowerCase().replace(/\/$/, "");
 }
 
-export function isProtectedApiPath(pathname: string): boolean {
-  return isApiPath(pathname) && toPlainPath(pathname) !== SESSION_API_PATH;
+/**
+ * The browser that comes back from the sign-in of an MCP server has no session. The route checks the
+ * one-time `state` instead. Only on this computer, where the user signed in.
+ */
+function isMcpCallback({ method }: Request, path: string | null, hostname: string): boolean {
+  return method === "GET" && hostname === "127.0.0.1" && path === mcpSignInCallbackApi.path;
+}
+
+export function isProtectedApiRequest(request: Request): boolean {
+  const { pathname, hostname } = new URL(request.url);
+  const path = toPlainPath(pathname);
+  return (
+    isApiPath(pathname) && path !== SESSION_API_PATH && !isMcpCallback(request, path, hostname)
+  );
 }

@@ -21,11 +21,7 @@ export function wantsPage(request: Request): boolean {
   );
 }
 
-/** Works without the rest of the app, which may be what is broken. Why it broke is in the log. */
-export function createErrorPage(logFile: string | undefined): Response {
-  const log = logFile
-    ? `The reason is in its log:<br><code>${escapeHtml(logFile)}</code>`
-    : "The reason is in the output of its server.";
+function createPage(title: string, body: string, status: number): Response {
   const html = `<!doctype html>
 <html lang="en">
   <head>
@@ -36,15 +32,30 @@ export function createErrorPage(logFile: string | undefined): Response {
   </head>
   <body>
     <main>
-      <h1>Clanki could not start this page</h1>
-      <p>${log}</p>
-      <a href="">Try again</a>
+      <h1>${escapeHtml(title)}</h1>
+      ${body}
     </main>
   </body>
 </html>
 `;
   return new Response(html, {
-    status: 500,
+    status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
   });
+}
+
+export function createMessagePage(title: string, message: string, status: number): Response {
+  return createPage(title, `<p>${escapeHtml(message)}</p>`, status);
+}
+
+/** Works without the rest of the app, which may be what is broken. Why it broke is in the log. */
+export function createErrorPage(logFile: string | undefined): Response {
+  const log = logFile
+    ? `The reason is in its log:<br><code>${escapeHtml(logFile)}</code>`
+    : "The reason is in the output of its server.";
+  return createPage(
+    "Clanki could not start this page",
+    `<p>${log}</p>\n      <a href="">Try again</a>`,
+    500,
+  );
 }

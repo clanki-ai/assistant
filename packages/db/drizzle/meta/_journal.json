@@ -176,6 +176,13 @@
       "when": 1798374645392,
       "tag": "0024_automation_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798375838258,
+      "tag": "0025_mcp_servers",
+      "breakpoints": true
     }
   ]
 }

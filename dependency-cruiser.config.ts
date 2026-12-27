@@ -14,6 +14,7 @@ const mayImport: Record<string, string[]> = {
     "packages/db",
     "packages/contracts",
   ],
+  "packages/mcp": ["packages/db", "packages/contracts"],
   "packages/providers": ["packages/home", "packages/contracts"],
   "packages/oxlint-plugin": [],
   "apps/server": [
@@ -24,6 +25,7 @@ const mayImport: Record<string, string[]> = {
     "packages/ontology",
     "packages/engine",
     "packages/integrations",
+    "packages/mcp",
     "packages/providers",
   ],
   "apps/relay": ["packages/contracts"],
