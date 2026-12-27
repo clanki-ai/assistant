@@ -5,15 +5,12 @@ import { dirname } from "node:path";
 import packageJson from "../package.json" with { type: "json" };
 import { addWorktreeHome } from "./worktree-home.ts";
 
-/**
- * Prepares a new git worktree. T3 Code runs it before the agent starts (see `t3.json`). There are
- * no dependencies yet, so this may only use what Node itself provides.
- */
+/** Runs before the dependencies are installed, so this may only use what Node itself provides. */
 const worktree = dirname(import.meta.dirname);
 const install = ["--dir", worktree, "install", "--frozen-lockfile"];
 
 function run(command: string, args: string[]): number {
-  // Outside the project, because npm refuses to run in it on another Node version.
+  // npm refuses to run in the project on another Node version.
   const result = spawnSync(command, args, { cwd: tmpdir(), stdio: "inherit" });
   return result.status ?? 1;
 }

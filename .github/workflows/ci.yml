@@ -16,26 +16,22 @@ jobs:
   check:
     runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
-      # A pull request is checked out as its merge into main, whose first parent is main. The tests
-      # compare against that parent.
+      # The tests of a pull request compare with the first parent of its merge into main.
       - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 2
 
-      # The pnpm version comes from `packageManager` in package.json. pnpm then downloads
-      # the Node version from `devEngines` and runs every script with it.
+      # pnpm downloads the Node version of `devEngines`.
       - uses: pnpm/action-setup@v6
         with:
           cache: true
 
       - run: pnpm install --frozen-lockfile
-      # packages/providers tests what the real program lets an agent do. npm runs outside the
-      # repository, which only accepts pnpm. Same patch number as the SDK in its package.json.
+      # Same patch number as the SDK of packages/providers. The repository itself only accepts pnpm.
       - run: npm install --global @anthropic-ai/claude-code@2.1.358
         working-directory: ${{ runner.temp }}
 
-      # Tasks run with `vp run` replay their result when nothing they read has changed. The key is new
-      # for every run, so each one saves, and the newest cache is restored. Vite+ decides what hits.
+      # The key is new for every run, so that each one saves. The newest cache is restored.
       - name: Restore the task cache
         id: task-cache
         uses: actions/cache/restore@v6
@@ -47,7 +43,6 @@ jobs:
       - run: pnpm vp run check:code
       - run: pnpm vp run check:boundaries
       - run: pnpm vp run check:deps
-      # Pull requests run only the tests that import a changed file, and main runs all of them.
       - if: github.event_name == 'pull_request'
         run: pnpm vp run check:tests --changed HEAD^1
       - if: github.event_name != 'pull_request'
@@ -59,6 +54,5 @@ jobs:
           path: node_modules/.vite/task-cache
           key: ${{ steps.task-cache.outputs.cache-primary-key }}
 
-      # In the Chrome that the runner has. The second one also builds.
       - run: pnpm smoke dev
       - run: pnpm smoke start

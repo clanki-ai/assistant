@@ -9,7 +9,6 @@ const functions = new Set(["ArrowFunctionExpression", "FunctionExpression", "Fun
 const message =
   "A test that waits for real time is slow, and flaky under load. Await the promise or event that marks what it waits for, or use `vi.useFakeTimers()`.";
 
-/** `new Promise((resolve) => setTimeout(resolve, 10))`, where the timer is the wait. */
 function isInPromiseExecutor(node: ESTree.Node) {
   for (let current = node.parent; current; current = current.parent) {
     if (functions.has(current.type)) {

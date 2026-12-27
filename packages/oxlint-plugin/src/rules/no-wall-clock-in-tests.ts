@@ -21,7 +21,6 @@ export const noWallClockInTests = defineRule({
     if (!testFile.test(context.filename)) {
       return {};
     }
-    /** A reading that moves fake time does not measure the run. */
     function movesFakeTime(node: ESTree.Node) {
       for (let current = node.parent; current; current = current.parent) {
         if (

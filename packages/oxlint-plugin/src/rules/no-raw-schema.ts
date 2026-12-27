@@ -1,6 +1,5 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-/** What `packages/contracts/src/schema.ts` has a safer form of, and why. */
 const INSTEAD = new Map([
   ["Number", "`Schema.Finite` or `Schema.Int`: it accepts `NaN` and infinity"],
   ["NumberFromString", "`Schema.FiniteFromString`: it accepts `NaN` and infinity"],
@@ -12,7 +11,6 @@ const INSTEAD = new Map([
   ["StructWithRest", "`recordWith`: it keeps `__proto__`"],
 ]);
 
-/** The schemas of the contracts check input from outside, and describe the tools of the AI to it. */
 export const noRawSchema = defineRule({
   meta: {
     type: "problem",

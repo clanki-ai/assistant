@@ -12,13 +12,11 @@ catalog:
 
 overrides:
   vite@*: "catalog:"
-  # The Claude Code that comes with Anthropic's SDK, over 300 MB. The app runs the user's own.
+  # The Claude Code of Anthropic's SDK, over 300 MB. The app runs the user's own.
   "@anthropic-ai/claude-agent-sdk-*:optional": "-"
 
-# Install scripts that may run. pnpm refuses the ones not listed here.
 allowBuilds:
   "@sentry/cli": true
   esbuild: true
 
-# Installs first when dependencies are missing or changed, such as after a rebase.
 verifyDepsBeforeRun: install

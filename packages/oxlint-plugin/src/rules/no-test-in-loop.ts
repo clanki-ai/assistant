@@ -5,7 +5,6 @@ const testFunctions = new Set(["describe", "it", "test"]);
 const loops = new Set(["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement"]);
 const functions = new Set(["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"]);
 
-/** `it`, `describe.skip`, `it.runIf(…)` and the like, but not `it.each(…)`. */
 function testName(callee: ESTree.Expression): string | undefined {
   if (callee.type === "Identifier") {
     return testFunctions.has(callee.name) ? callee.name : undefined;

@@ -1,6 +1,5 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-/** The functions that check the session, and where they are. */
 const sessionChecks = new Map([
   ["runAuthenticatedApiEffect", "#/lib/api/effect.ts"],
   ["runDesktopApiEffect", "#/lib/api/effect.ts"],
@@ -16,7 +15,7 @@ function isSessionCheck(specifier: ESTree.Node, source: string): boolean {
   );
 }
 
-/** Whether it only takes parts of the context by their name, without a default that would do work. */
+/** A default in the context could do work before the check. */
 function isPlainContext(param: ESTree.Node | undefined): boolean {
   return (
     param?.type === "ObjectPattern" &&
@@ -26,10 +25,7 @@ function isPlainContext(param: ESTree.Node | undefined): boolean {
   );
 }
 
-/**
- * Whether the handler is `({ request }) => runAuthenticatedApiEffect(request, () => …)` and nothing
- * else. In any other form, something could run before the check, or go on without its outcome.
- */
+/** In any other form, something could run before the check, or go on without its outcome. */
 function checksSession(handler: ESTree.Node, imported: Set<string>): boolean {
   if (handler.type !== "ArrowFunctionExpression" || handler.body.type !== "CallExpression") {
     return false;
@@ -60,10 +56,6 @@ function isRouteDefinition(node: ESTree.Node | null | undefined): node is ESTree
   );
 }
 
-/**
- * For the API routes and the list of them. A route has only one shape, so that no handler can escape
- * this rule. The lint config says which files these are.
- */
 export const apiRouteRequiresSession = defineRule({
   meta: {
     type: "problem",

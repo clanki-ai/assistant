@@ -4,17 +4,12 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { parseArgs } from "node:util";
 
-/**
- * Publishes screenshots for a pull request and prints the Markdown that shows them. GitHub has no
- * API to upload images, so they are commits on a branch of their own that is never merged. The
- * links name the commit, so later screenshots do not change those of an earlier description.
- */
 const USAGE = `Usage: pnpm --silent pr-screenshots [--before "Label=image"]... [--after "Label=image"]...
 
 Images with the same label share a row. Leave out --before for a new screen.`;
+/** GitHub has no API to upload images, so they are commits on a branch that is never merged. */
 const BRANCH = "pr-screenshots";
 const MAX_BYTES = 5 * 1024 * 1024;
-/** How each type of file starts, read as latin1. */
 const SIGNATURES: Record<string, RegExp> = {
   ".png": /^\u0089PNG\r\n/,
   ".jpg": /^\u00FF\u00D8\u00FF/,
@@ -39,7 +34,6 @@ function readRepository(): string {
   return repository;
 }
 
-/** Stores the images as git objects and returns their paths on the branch, by label. */
 function storeImages(options: string[], folder: string): Images {
   const paths: Images = new Map();
   for (const option of options) {
@@ -64,7 +58,7 @@ function storeImages(options: string[], folder: string): Images {
   return paths;
 }
 
-/** Commits on top of the remote branch with an index of its own, and leaves the checkout alone. */
+/** With an index of its own, so that the checkout stays as it is. */
 function publish(paths: string[], message: string): string {
   const temporary = mkdtempSync(join(tmpdir(), "pr-screenshots-"));
   const index = { GIT_INDEX_FILE: join(temporary, "index") };

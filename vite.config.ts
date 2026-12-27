@@ -20,7 +20,7 @@ function restrictRunning(message: string) {
 }
 
 export default defineConfig({
-  // `vp run` caches these, and CI keeps the cache between runs. Commands run directly are not cached.
+  // `vp run` caches these. Commands run directly are not cached.
   run: {
     tasks: {
       "check:code": "vp check && effect-tsgo oxlint --config effect.oxlintrc.json --deny-warnings",
@@ -384,7 +384,6 @@ export default defineConfig({
         },
       },
       {
-        // The shared client, and tests.
         files: [
           "packages/client/src/request.ts",
           "{apps/web,apps/mobile,packages/client}/**/*.{test,spec}.{ts,tsx}",
@@ -412,14 +411,11 @@ export default defineConfig({
         },
       },
       {
-        // The rows module, and tests that set up their data directly.
         files: ["packages/ontology/src/rows.ts", "**/*.test.ts"],
         rules: { "clanki/rows-only-writes": "off" },
       },
       {
-        // For Effect. Without React, `use()` of a service looks like a hook. `return yield*` of an error
-        // looks like a returned value, which the compiler (`noImplicitReturns`) knows better.
-        // `Effect.map(Feeds, …)` and `Effect.forEach()` look like those of an array.
+        // `use()` of a service looks like a hook, `return yield*` like a value, and `Effect.map()` like that of an array.
         files: ["apps/server/**", "packages/**"],
         rules: {
           "clanki/no-void-effect": "error",
@@ -431,12 +427,10 @@ export default defineConfig({
         },
       },
       {
-        // These are hooks.
         files: ["packages/client/src/react.ts"],
         rules: { "react/rules-of-hooks": "error" },
       },
       {
-        // An effect that a test forgets does not reach anyone.
         files: ["**/*.test.ts", "**/testing/**"],
         rules: { "clanki/no-void-effect": "off" },
       },
@@ -466,13 +460,12 @@ export default defineConfig({
         },
       },
       {
-        // The rest that has `void` there is a promise, such as `navigate()`.
+        // Anything else with `void` there is a promise, such as `navigate()`.
         files: ["apps/web/src/**", "apps/mobile/src/**"],
         rules: { "clanki/no-void-effect": ["error", { from: "@clanki/client/" }] },
       },
       {
-        // Starts the services and runs effects with them. Tests and scripts do so for what they need, and
-        // `clanki link` is a process of its own, without the services.
+        // The edges themselves. Scripts are processes of their own.
         files: [
           "apps/server/src/lib/services.ts",
           "apps/server/scripts/clanki.ts",
@@ -488,7 +481,6 @@ export default defineConfig({
         rules: { "clanki/no-raw-schema": "error" },
       },
       {
-        // The safer forms themselves.
         files: ["packages/contracts/src/schema.ts"],
         rules: { "clanki/no-raw-schema": "off" },
       },
@@ -497,12 +489,10 @@ export default defineConfig({
         rules: { "clanki/no-raw-error-alert": "off" },
       },
       {
-        // Tests check that these are refused.
         files: ["**/*.test.ts"],
         rules: { "eslint/no-script-url": "off" },
       },
       {
-        // Loaded by a tool or framework that asks for a default export.
         files: ["**/*.config.ts", "apps/mobile/src/app/**", "packages/oxlint-plugin/src/index.ts"],
         rules: { "import/no-default-export": "off" },
       },
@@ -551,8 +541,7 @@ export default defineConfig({
     ],
   },
   test: {
-    // CI tests only what a pull request affects (`--changed`), and everything when one of these changes.
-    // Version upgrades from the catalog change only the pnpm files.
+    // `--changed` runs all tests when one of these changes. Version upgrades change only the pnpm files.
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
       "**/pnpm-lock.yaml",

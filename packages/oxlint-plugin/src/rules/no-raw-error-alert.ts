@@ -1,6 +1,5 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-/** `ErrorAlert` makes every error say what failed, in the same way. */
 export const noRawErrorAlert = defineRule({
   meta: {
     type: "suggestion",

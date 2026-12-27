@@ -2,7 +2,6 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 const emDash = "\u2014";
 
-/** Comments are not read by users or the AI, so only strings and JSX text are checked. */
 export const noEmDashCopy = defineRule({
   meta: {
     type: "suggestion",

@@ -3,7 +3,6 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 import { isInEffect } from "./in-effect.ts";
 import { propertyName } from "./test-files.ts";
 
-/** Only a promise has these. */
 const promiseMethods = new Set(["then", "catch", "finally"]);
 
 function canBeEffect(node: ESTree.Expression): boolean {
@@ -14,7 +13,6 @@ function canBeEffect(node: ESTree.Expression): boolean {
   return callee.type !== "MemberExpression" || !promiseMethods.has(propertyName(callee) ?? "");
 }
 
-/** The variable that `void` is in front of, or the function whose result that is. */
 function nameOf(node: ESTree.Expression): string | null {
   const { type } = node;
   if (type === "CallExpression") {
@@ -23,10 +21,7 @@ function nameOf(node: ESTree.Expression): string | null {
   return type === "Identifier" ? node.name : null;
 }
 
-/**
- * Without types, so it also refuses a promise whose errors nobody handles. The option `from` is for
- * code that is mostly promises: it then only refuses what comes from modules that start with that.
- */
+/** The option `from` is for code that is mostly promises: then only what those modules export is refused. */
 export const noVoidEffect = defineRule({
   meta: {
     type: "problem",

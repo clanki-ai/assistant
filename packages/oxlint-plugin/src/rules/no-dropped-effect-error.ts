@@ -2,9 +2,7 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 import { propertyName } from "./test-files.ts";
 
-/** These give a handler every error. `Effect.catchTag()` names the one that it is about. */
 const catchesAll = new Set(["catch", "catchCause", "catchDefect"]);
-/** These have no handler that sees the error. */
 const dropsAll = new Set(["ignore", "ignoreCause", "orElseSucceed"]);
 
 function ignoresItsError(handler: ESTree.Node | undefined) {

@@ -5,12 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { isServerOf } from "./worktree-server.ts";
 
-/**
- * Stops the servers of a git worktree and deletes what `pnpm install` and `pnpm build` can
- * recreate. T3 Code runs it when a thread settles (see `t3.json`). It keeps `.data`: a settled
- * thread can be continued, and nothing recreates its rows or its AI sign-in. That folder goes when
- * the worktree itself is removed.
- */
+/** Not `.data`: a settled thread can be continued, and nothing recreates its rows or its AI sign-in. */
 const REBUILDABLE = new Set(["node_modules", "dist", ".tanstack", ".vitest"]);
 const STOP_TIMEOUT_MS = 8_000;
 
@@ -26,12 +21,10 @@ function workingDirectory(pid: number): string | null {
       ? readlinkSync(`/proc/${pid}/cwd`)
       : (/^n(.*)$/m.exec(run("lsof", ["-a", "-d", "cwd", "-p", String(pid), "-Fn"]))?.[1] ?? null);
   } catch {
-    // It has ended, or belongs to someone else.
     return null;
   }
 }
 
-/** Servers of this worktree, whichever branch or port they use. */
 function findServers(): number[] {
   return run("ps", ["-axo", "pid=,args="])
     .split("\n")
