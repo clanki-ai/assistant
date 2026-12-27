@@ -12,10 +12,8 @@ type Message = { toBinary: () => Uint8Array; toJson: () => unknown };
 type MessageClass = {
   fromJson: (json: unknown) => Message;
   fromBinary: (bytes: Uint8Array) => Message;
-  /** The fields, headed by the message name. */
   $: () => unknown[];
 };
-/** What Node's own loader uses to run a CommonJS file. */
 type CommonJsModule = {
   exports: unknown;
   paths: string[];
@@ -36,9 +34,8 @@ const appendSchema = z.object({
 });
 
 /**
- * The SDK bundles the messages it exchanges with the vendor's backend without
- * exporting them. This loads a second copy of the bundle that hands them out.
- * An SDK upgrade that changes the bundle fails here, so update this first.
+ * The SDK does not export its messages, so this loads a second copy of its bundle that does. An SDK
+ * upgrade that changes the bundle fails here, so update this first.
  */
 function loadProtocol() {
   const file = createRequire(import.meta.url).resolve("@cursor/sdk");
@@ -82,13 +79,11 @@ function envelope(flags: number, data: Uint8Array): Buffer {
   return Buffer.concat([header, data]);
 }
 
-/** One run, seen from the backend. Messages are the protocol's own, as JSON. */
 export class BackendRun {
   readonly received: Json[] = [];
   private wake: PromiseWithResolvers<void> = Promise.withResolvers();
 
   readonly headers: IncomingMessage["headers"];
-  /** Settles when the SDK hangs up. */
   readonly closed: Promise<unknown>;
   private readonly send: (message: Json) => void;
 
@@ -102,7 +97,6 @@ export class BackendRun {
     this.send = send;
   }
 
-  /** Has the SDK save a message of the model, as the backend does for every step. */
   saveModelMessage(content: Json[]) {
     this.save(JSON.stringify({ id: "1", role: "assistant", content }));
   }
@@ -123,7 +117,6 @@ export class BackendRun {
     this.send({ interactionUpdate: update });
   }
 
-  /** Asks the SDK to do something on this machine. Gives its answer or its refusal. */
   async exec(id: number, args: Json): Promise<Json> {
     const toolCalls = Object.values(args).map((value) => ({
       type: "tool-call",
@@ -168,7 +161,6 @@ export class BackendRun {
   }
 }
 
-/** Stands in for the vendor's backend, so the real SDK can run without an account. */
 export async function startFakeBackend(script: (run: BackendRun) => Promise<void>) {
   const protocol = loadProtocol();
   const runs = new Map<string, PromiseWithResolvers<BackendRun>>();
@@ -250,7 +242,6 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
   return {
     started,
     isConnected: () => connections > 0,
-    /** Whether to refuse every sign-in. */
     refuseSignIn(refuse: boolean) {
       refusing = refuse;
     },

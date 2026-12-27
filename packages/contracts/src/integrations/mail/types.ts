@@ -5,12 +5,10 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
 import { trimmed, withDefault } from "../../schema.ts";
 
 const maxMessagesSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100_000 }));
-/** As in the search box of Gmail. */
 const querySchema = trimmed({ minLength: 1, maxLength: 500 });
 
 const DEFAULT_MAX_MESSAGES = 50;
 
-/** How much the first import takes. Kept in the settings of the integration. */
 export const mailOptionsSchema = Schema.Struct({
   maxMessages: withDefault(maxMessagesSchema, DEFAULT_MAX_MESSAGES).pipe(
     Schema.catchDecoding(() => Effect.succeedSome(DEFAULT_MAX_MESSAGES)),

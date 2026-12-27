@@ -3,14 +3,12 @@ import { join } from "node:path";
 
 import { staticMiddleware } from "srvx/static";
 
-/** The part of the server that is the same for everyone: the page and the files it loads. */
 export type Site = {
   answer: (request: Request) => Promise<Response>;
-  /** The scripts inside the page, which may run. Null when any may, as Vite adds some of its own. */
+  /** Null when any may run, as Vite adds some of its own. */
   inlineScripts: string[] | null;
 };
 
-/** Whether someone opens an address, rather than a page that loads a file which does not exist. */
 function opensPage(request: Request): boolean {
   const accept = request.headers.get("accept") ?? "*/*";
   return (
@@ -19,7 +17,6 @@ function opensPage(request: Request): boolean {
   );
 }
 
-/** Serves the build of `apps/web`. Which pages exist is known only in the browser. */
 export function createBuiltSite(directory: string): Site {
   const html = readFileSync(join(directory, "index.html"), "utf8");
   const sendPage = () =>

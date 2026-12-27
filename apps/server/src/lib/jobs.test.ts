@@ -17,7 +17,6 @@ it("reports a job that fails for good, also with an expected error", async () =>
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const database = await openTestDatabase();
   await enqueueJob(database.db, mailSyncJob, { integrationId: 1 });
-  // Leaves one more.
   await database.db.update(jobs).set({ attempts: 5 });
 
   await runEffect(JobRunner.use(({ start }) => start));

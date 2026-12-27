@@ -24,15 +24,11 @@ const TIMEOUT = "90 seconds";
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 
-/** The questions to the desktop app about its Tailscale switch. */
 export class Tailscale extends Context.Service<
   Tailscale,
   {
-    /** One question after the other. */
     readonly turn: Semaphore.Semaphore;
-    /** The pause before the next check. */
     readonly pause: FiberHandle.FiberHandle;
-    /** The checks after a pause. */
     readonly checks: FiberSet.FiberSet;
     readonly state: { lastId: number; turnedOff: number; pauseMs: number };
   }
@@ -69,7 +65,6 @@ type Ask = (
   action: Action,
 ) => Effect.Effect<TailscaleState, DesktopAppGone | DesktopAppSilent, Tailscale>;
 
-/** Only the desktop app starts programs. It is the parent of this process. */
 const askDesktopApp: Ask = Effect.fn("askDesktopApp")(
   function* (action) {
     if (!process.connected) {
@@ -104,7 +99,6 @@ export const stopTailscaleRetries = Effect.gen(function* () {
   yield* FiberHandle.clear(pause);
 });
 
-/** Tailscale can start later than Clanki, such as after the computer has started. */
 const retryLater = Effect.fnUntraced(function* (ask: Ask) {
   const { pause, checks, state } = yield* Tailscale;
   const { pauseMs } = state;
@@ -121,11 +115,7 @@ const retryLater = Effect.fnUntraced(function* (ask: Ask) {
   );
 });
 
-/**
- * Asks the desktop app about its Tailscale switch, or turns it, one request after the other. Phones
- * may use the address of the switch only after an answer that it works, until any other answer or
- * none. Null when no desktop app started this server.
- */
+/** Phones may use the address of the switch only after an answer that it works. */
 export const runTailscale: (
   action: Action,
   ask?: Ask,

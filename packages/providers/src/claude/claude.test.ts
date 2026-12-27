@@ -40,7 +40,6 @@ const toAnswer = (step: ModelStep): ApiAnswer => {
     : step;
 };
 
-// These run the real Claude Code, against a stand-in for Anthropic's API.
 describe.skipIf(!claude)("Claude", () => {
   let api: Awaited<ReturnType<typeof startFakeApi>>;
   let directory: string;
@@ -51,7 +50,6 @@ describe.skipIf(!claude)("Claude", () => {
     api = await startFakeApi();
     // The user's own configuration and sign-in stay out of reach.
     vi.stubEnv("CLAUDE_CONFIG_DIR", join(directory, "config"));
-    // Notes which processes ran.
     program = join(directory, "noting-claude");
     await writeFile(
       program,
@@ -184,7 +182,6 @@ describe.skipIf(!claude)("Claude", () => {
   it("ends the process when the turn stops", async () => {
     api.script({ type: "hang" });
     const session = openSession();
-    // Closes the scope of the turn without `stop`.
     await Effect.runPromise(
       session
         .send({ text: "Tell a story" })

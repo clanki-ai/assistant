@@ -51,15 +51,12 @@ import {
 } from "./program.ts";
 
 export type ClaudeOptions = {
-  /** Holds the empty folder that the agent runs in. Sessions are tied to its path. */
+  /** Sessions are tied to this path. */
   dataDirectory: string;
-  /** Path of the `claude` program, when it should not be looked up. */
   program?: string;
-  /** Extra environment for the program. */
   env?: Record<string, string>;
 };
 
-/** Of what Claude Code prints about its errors, for the log. */
 const MAX_ERROR_OUTPUT = 2_000;
 
 const notFoundSchema = z.object({ code: z.literal("SESSION_NOT_FOUND") });
@@ -78,10 +75,8 @@ async function checkTranscriptsReadable(): Promise<void> {
   }
 }
 
-/** Tells which tool call of the model a request to our server belongs to. */
 const callMetaSchema = z.object({ "claudecode/toolUseId": z.string() });
 
-/** Serves the app's tools to Claude Code, inside this process. */
 function createToolServer(tools: readonly AgentTool[], turn: Turn) {
   const instance = new McpServer(
     { name: SERVER_NAME, version: "1.0.0" },
@@ -126,7 +121,6 @@ async function* toPrompt({ text, images = [] }: UserMessage): AsyncGenerator<SDK
   };
 }
 
-/** Starts Claude Code. Its process is gone when the scope has closed. */
 const startClaude = (prompt: AsyncIterable<SDKUserMessage>, options: Options) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -163,10 +157,7 @@ const startClaude = (prompt: AsyncIterable<SDKUserMessage>, options: Options) =>
     }),
   );
 
-/**
- * Leaves out `return()`, which the stream would call when we end it early. The SDK then waits up to
- * 2 seconds for its process, before `startClaude()` gets to end that.
- */
+/** Without `return()`, in which the SDK would wait 2 seconds before we can end its process. */
 const onlyNext = (messages: AsyncIterable<SDKMessage>): AsyncIterable<SDKMessage> => ({
   [Symbol.asyncIterator]: () => {
     const iterator = messages[Symbol.asyncIterator]();
@@ -177,7 +168,6 @@ const onlyNext = (messages: AsyncIterable<SDKMessage>): AsyncIterable<SDKMessage
 const signedOutError = () =>
   new SignInRequired("Claude Code is not signed in on the server, or its sign-in expired.");
 
-/** Runs Claude Code until it has answered and exited. */
 const run = Effect.fn("runClaude")(function* (input: {
   message: UserMessage;
   options: Options;
@@ -273,7 +263,6 @@ export function toProviderModels(
   }));
 }
 
-/** Claude, by running the user's own Claude Code through Anthropic's Agent SDK. */
 export function createClaudeProvider(options: ClaudeOptions): AiProvider {
   const open = Effect.suspend(() =>
     openClaude({
@@ -288,7 +277,6 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
 
   const workspace = join(options.dataDirectory, "claude", "workspace");
 
-  /** The options that every run has. */
   const prepare = Effect.fnUntraced(function* (model: string | undefined) {
     const { path, env } = yield* open;
     yield* Effect.promise(() => mkdir(workspace, { recursive: true, mode: 0o700 }));
@@ -314,7 +302,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
     signOut: Effect.flatMap(open, signOutOfClaude),
 
     models: Effect.gen(function* () {
-      // Starts the program without a message, so without a call to a model.
+      // Without a message, so without a call to a model.
       const { messages } = yield* startClaude(new ReadableStream<SDKUserMessage>(), {
         ...(yield* prepare(undefined)),
         persistSession: false,

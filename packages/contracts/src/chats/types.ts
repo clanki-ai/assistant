@@ -34,7 +34,6 @@ const toolCallPartSchema = Schema.Struct({
 
 const chatPartSchema = Schema.Union([textPartSchema, imagePartSchema, toolCallPartSchema]);
 
-/** How parts are stored. The rest of a tool call is in its own table. */
 export const storedPartSchema = Schema.Union([
   textPartSchema,
   imagePartSchema,
@@ -46,7 +45,6 @@ const messageErrorSchema = Schema.Struct({ code: Schema.String, message: Schema.
 const chatMessageSchema = Schema.Struct({
   id: Schema.Finite,
   role: Schema.Literals(["user", "assistant"]),
-  /** An answer is `running` until the turn ends. `stopped` was by the user. */
   status: Schema.Literals(["running", "done", "stopped", "failed"]),
   error: Schema.NullOr(messageErrorSchema),
   parts: Schema.Array(chatPartSchema),
@@ -55,7 +53,6 @@ const chatMessageSchema = Schema.Struct({
 export const chatSchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
-  /** The name of the provider that has the conversation, also after the user chose another. */
   provider: Schema.String,
   messages: Schema.Array(chatMessageSchema),
 });
@@ -63,11 +60,9 @@ export const chatSchema = Schema.Struct({
 export const chatSummarySchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
-  /** `waiting` means that a tool call needs the user's approval. */
   activity: Schema.Literals(["idle", "running", "waiting"]),
 });
 
-/** What happens in a running answer. */
 const turnEventSchema = Schema.Union([
   Schema.Struct({ type: textTypeSchema, delta: Schema.String }),
   Schema.Struct({ type: Schema.Literal("tool-call"), call: toolCallPartSchema }),
@@ -83,7 +78,6 @@ const turnEventSchema = Schema.Union([
   }),
 ]);
 
-/** The stream of a chat starts with the whole chat, and ends with `end` or an idle chat. */
 export const chatStreamEventSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("chat"), chat: chatSchema }),
   ...turnEventSchema.members,

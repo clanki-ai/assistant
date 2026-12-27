@@ -21,7 +21,6 @@ const project = join(repository, "apps/web");
 const directory = mkdtempSync(join(project, "node_modules", ".clanki-[test]-(1)-"));
 const children: ChildProcess[] = [];
 const servers: Array<{ output: string }> = [];
-/** Requests and commands without an answer yet, to explain a test that takes too long. */
 const unfinished = new Set<{ name: string }>();
 let port: number;
 let origin: string;
@@ -39,7 +38,6 @@ function findFreePort(): Promise<number> {
 
 function startServer(serverPort: number) {
   const child = spawn(process.execPath, ["apps/server/bin/dev.ts"], {
-    // The root, as `pnpm dev` does.
     cwd: repository,
     // Without the `NODE_PATH` of pnpm's launchers, with which any installed package is found.
     env: {
@@ -130,7 +128,6 @@ async function waitUntilUp({ child }: ReturnType<typeof startServer>) {
 // oxlint-disable-next-line typescript/strict-void-return -- `execFile` has its own promise version
 const run = promisify(execFile);
 
-/** What `pnpm clanki link` prints while the server runs. */
 async function getLink(): Promise<string> {
   const command = run(process.execPath, ["apps/server/scripts/clanki.ts", "link"], {
     cwd: repository,
@@ -160,8 +157,7 @@ const createEntity = (name: string, headers: OutgoingHttpHeaders) =>
     body: JSON.stringify({ name }),
   });
 
-// Starts the development server, which takes a while on a busy machine.
-// oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- see above
+// oxlint-disable-next-line clanki/no-test-timeout-or-unreasoned-skip -- the development server takes a while to start on a busy machine
 beforeAll(async () => {
   port = await findFreePort();
   origin = `http://127.0.0.1:${port}`;

@@ -8,7 +8,6 @@ import { apiSuccess } from "#/lib/api/response.ts";
 import { stopChat } from "#/lib/chats/turns.ts";
 
 export const chatStopRoute = defineRoute(chatStopApi, {
-  /** Answers when nothing of the turn runs any more. */
   POST: async ({ request, params }) =>
     runAuthenticatedApiEffect(request, (userId) =>
       Effect.as(stopChat(params.chatId, userId), apiSuccess({ stopped: true })),

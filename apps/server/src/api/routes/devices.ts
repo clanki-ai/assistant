@@ -9,7 +9,6 @@ import { listSessions } from "#/lib/auth/sessions.ts";
 import type { Device } from "@clanki/contracts/api/devices";
 
 export const devicesRoute = defineRoute(devicesApi, {
-  /** Everything that has access. */
   GET: ({ request }) =>
     runAuthenticatedApiEffect(request, (_userId, current) =>
       Effect.map(listSessions, (sessions) =>

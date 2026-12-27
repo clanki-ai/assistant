@@ -14,7 +14,6 @@ let session: Session | null;
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => Effect.succeed(session),
 }));
-/** The answer in place of the work of a route, after its real checks. */
 const WORK_BEGINS = 418;
 class WorkBegins extends AppError {
   readonly _tag = "WorkBegins";
@@ -97,7 +96,6 @@ it.each(everyMethod.filter(({ method }) => method !== "GET"))(
   },
 );
 
-// `server.test.ts` checks what is served, because that needs a database.
 it.each([
   ...everyMethod.filter(({ route }) => isProtected(route)),
   { method: "GET", route: { path: "/api/nope" } },

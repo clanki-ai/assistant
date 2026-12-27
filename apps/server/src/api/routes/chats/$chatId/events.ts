@@ -13,10 +13,8 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** Shows a connection that is gone, and keeps proxies from ending a quiet one. */
 const HEARTBEAT_MS = 20_000;
-/** How much may wait for a browser that does not keep up. */
 const MAX_WAITING_BYTES = 4_000_000;
 
-/** What `follow` sends, as server-sent events. Ends with `follow`, which stops when the reader leaves. */
 function streamEvents<E>(
   follow: (send: (event: ChatStreamEvent) => void) => Effect.Effect<void, E, Services>,
 ): ReadableStream<Uint8Array> {
@@ -60,7 +58,6 @@ function streamEvents<E>(
 }
 
 export const chatEventsRoute = defineRoute(chatEventsApi, {
-  /** The running answer as server-sent events. Ends with the answer, or with the session. */
   GET: async ({ request, params }) =>
     runAuthenticatedApiEffect(request, (userId, { id: sessionId }) =>
       Effect.map(findChatRow(params.chatId, userId), ({ id }) => {

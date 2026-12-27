@@ -67,7 +67,6 @@ describe("parseBody", () => {
       { name: "book", addColumns: [{ name: "a", type: 1 }] },
       'addColumns.0.type: Expected "text" | "integer" | "real" | "boolean"',
     ],
-    // Our own words are for the user, who does not know the names of fields.
     ["what the user chose", { name: "book", addColumns: [] }, "At least one column is required"],
   ])("says what is wrong with %s", async (_, body, message) => {
     await expect(runEffect(parseBody(toRequest(body), updateEntitySchema))).rejects.toMatchObject({

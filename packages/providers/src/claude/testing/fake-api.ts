@@ -5,11 +5,9 @@ import { text as readText } from "node:stream/consumers";
 
 import { z } from "zod";
 
-/** One answer of the model. */
 export type ApiAnswer =
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-  /** Starts to answer and never finishes. */
   | { type: "hang" };
 
 const requestSchema = z.looseObject({
@@ -20,7 +18,6 @@ const requestSchema = z.looseObject({
 });
 type ApiRequest = z.infer<typeof requestSchema>;
 
-/** Stands in for Anthropic's API, so the real Claude Code can run without an account. */
 export async function startFakeApi() {
   let answers: ApiAnswer[] = [];
   let requests: ApiRequest[] = [];
@@ -103,7 +100,6 @@ export async function startFakeApi() {
 
   return {
     url: `http://127.0.0.1:${port}`,
-    /** Sets the next answers, one for each time the model is called. */
     script(...next: ApiAnswer[]) {
       answers = next;
       requests = [];

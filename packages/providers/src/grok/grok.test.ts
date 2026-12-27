@@ -21,7 +21,6 @@ import type { SessionOptions } from "../types.ts";
 import { createGrokProvider, selectModel } from "./index.ts";
 import { type BackendRun, startFakeBackend } from "./testing/fake-backend.ts";
 
-/** What the backend does in the next run. */
 let script: (run: BackendRun) => Promise<void>;
 let backend: Awaited<ReturnType<typeof startFakeBackend>>;
 let directory: string;
@@ -52,7 +51,6 @@ afterAll(async () => {
 const createProvider = (dataDirectory = directory) =>
   createGrokProvider({ dataDirectory, signInDirectory: join(directory, "sign-in") });
 
-/** A call of one of our tools, as the backend passes it to the SDK. */
 function appCall(toolName: string, toolCallId = "call", args: Record<string, unknown> = {}) {
   return {
     mcpArgs: {
@@ -87,7 +85,6 @@ async function play(run: BackendRun, steps: ModelStep[]) {
   }
 }
 
-// These run the real SDK, against a stand-in for the vendor's backend.
 describeSessions({
   createProvider,
   script: (...steps) => {
@@ -105,7 +102,6 @@ describeSessions({
 
 const allowedTools = () =>
   String(backend.started.at(-1)?.headers["x-cursor-agent-allowed-tools"]).split(",");
-/** Of the SDK to the backend, in the latest run. */
 const firstMessage = () => JSON.stringify(backend.started.at(-1)?.received[0]);
 
 function openSession(options: Partial<SessionOptions> = {}) {
@@ -130,7 +126,6 @@ async function runGrok(options?: Partial<SessionOptions>) {
   return events.at(-1);
 }
 
-/** Has the backend ask for something on this machine, as if the agent called a built-in tool. */
 async function attempt(args: Record<string, unknown>) {
   let answer: unknown;
   script = async (run) => {
@@ -195,12 +190,10 @@ describe("Grok sandbox", () => {
   });
 });
 
-/** A tool call in the format the backend saves it in. */
 function savedCall(toolName: string, args: Record<string, unknown> = {}) {
   return { type: "tool-call", toolCallId: `saved-${toolName}`, toolName, args };
 }
 
-/** Runs Grok while the backend saves a message with this content. */
 function runWithSaved(...content: Array<Record<string, unknown>>) {
   script = (run) => {
     run.saveModelMessage(content);
@@ -229,7 +222,6 @@ describe("Grok tool guard", () => {
     savedCall("CallDynamicTool", { namespace: "cursor", toolName: "FetchMcpResource" }),
     savedCall("CallDynamicTool", { namespace: "custom-user-tools", toolName: "drop_tables" }),
     { type: "server-tool-use", name: "web_search" },
-    // A message in a format that the guard cannot read.
     { name: "web_search" },
     savedCall("CallDynamicTool", {
       server: "evil",

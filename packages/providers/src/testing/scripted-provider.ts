@@ -8,12 +8,7 @@ import type { AiProvider, GenerateOptions, SignInOptions } from "../types.ts";
 
 export type { Turn } from "../session.ts";
 
-/**
- * A provider for tests of an app: a script takes the place of the vendor, on the real session and
- * tool gate. Tool calls of the script go through `turn.gate.run()`, as those of a vendor do.
- */
 export function createScriptedProvider(script: {
-  /** Interruption of the turn aborts `signal`. */
   runTurn?: (turn: Turn, signal: AbortSignal) => Promise<void>;
   generate?: (options: GenerateOptions) => Promise<unknown>;
   signIn?: (options: SignInOptions) => Promise<void>;

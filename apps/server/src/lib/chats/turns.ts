@@ -45,17 +45,11 @@ type Turn = {
 /** Each one is a program of the vendor that runs on this machine. */
 const MAX_TURNS = 5;
 
-/**
- * The answers that are being written. They go on without a browser. A chat has at most one, and so
- * at most one open session. When the services stop, they stop.
- */
 export class Turns extends Context.Service<
   Turns,
   {
     readonly running: Map<string, Turn>;
-    /** What writes each answer. Interrupting it stops the answer. */
     readonly fibers: FiberMap.FiberMap<string>;
-    /** Chats that are about to get a turn, or to disappear. */
     readonly busyChats: Set<string>;
     readonly places: Semaphore.Semaphore;
   }
@@ -99,7 +93,6 @@ class ApprovalRefused extends AppError {
   }
 }
 
-/** Runs `start` when there is room for one more answer. The place is free again when that ends. */
 const takePlace = Effect.fnUntraced(function* <E, R>(start: Effect.Effect<void, E, R>) {
   const { places } = yield* Turns;
   if (!(yield* Semaphore.takeIfAvailable(places, 1))) {
@@ -108,7 +101,6 @@ const takePlace = Effect.fnUntraced(function* <E, R>(start: Effect.Effect<void, 
   yield* Effect.onError(start, () => Semaphore.release(places, 1));
 }, Effect.uninterruptible);
 
-/** Runs `work` while nobody else can start a turn in this chat. */
 const reserve = Effect.fnUntraced(function* <T, E, R>(
   chatId: string,
   work: Effect.Effect<T, E, R>,
@@ -142,7 +134,6 @@ export const listChats = Effect.fnUntraced(function* (userId: string) {
   });
 });
 
-/** The chat as it is now, with the turn that is running at this very moment. */
 const loadLiveChat = Effect.fnUntraced(function* (chatId: string, userId: string) {
   const { running, busyChats } = yield* Turns;
   const row = yield* findChatRow(chatId, userId);
@@ -266,7 +257,6 @@ const startTurn = Effect.fnUntraced(function* ({
 const report = (error: unknown) =>
   Effect.sync(() => captureUnexpectedError(error, { source: "chat" }));
 
-/** Never fails: whatever goes wrong ends up in the answer. Interruption stops the answer, and waits. */
 const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message: UserMessage) {
   const { running, places } = yield* Turns;
   const end = yield* readAnswer(turn, message).pipe(
@@ -358,10 +348,7 @@ function publish(turn: Turn, event: TurnEvent) {
   }
 }
 
-/**
- * Tells the model what became of its calls when the previous answer ended early. The vendor's copy
- * of the conversation can miss that. Has only names of our own tools, and no text from elsewhere.
- */
+/** The vendor's copy can miss how its calls ended. Leaves out text from elsewhere, on purpose. */
 function describeUnfinishedCalls(previous: ChatMessage | undefined): string | undefined {
   const calls = previous?.parts.filter((part) => part.type === "tool-call") ?? [];
   if (previous?.status === "done" || calls.length === 0) {
@@ -378,7 +365,6 @@ function describeUnfinishedCalls(previous: ChatMessage | undefined): string | un
   return `[Note from Clanki: your previous answer ended early. Your tool calls in it: ${outcomes.join("; ")}.]`;
 }
 
-/** Sends the chat as it is now and then every change, until the answer ends. */
 export const followChat = Effect.fnUntraced(function* (
   chatId: string,
   userId: string,
@@ -405,7 +391,6 @@ export const followChat = Effect.fnUntraced(function* (
   });
 });
 
-/** Passes on the user's answer. The gate of the session refuses it unless this call waits for it. */
 export const decideToolCall = Effect.fnUntraced(function* (
   chatId: string,
   userId: string,
@@ -449,5 +434,4 @@ export const deleteChat = Effect.fnUntraced(function* (chatId: string, userId: s
   );
 });
 
-/** For the end of the server. */
 export const stopAllChats = Turns.use(({ fibers }) => FiberMap.clear(fibers));

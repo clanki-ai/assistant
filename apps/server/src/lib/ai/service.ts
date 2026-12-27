@@ -7,11 +7,9 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { AiNotConfigured, ProviderNotFound } from "./errors.ts";
 import { type AiPurpose, loadAiSettings } from "./settings.ts";
 
-/** Of a name from a request or the database, which this version may not know. */
 export const requireProviderName = (name: string) =>
   isProviderName(name) ? Effect.succeed(name) : Effect.fail(new ProviderNotFound(name));
 
-/** The one that the user chose. */
 export const chosenProvider = Effect.flatMap(loadAiSettings, ({ provider }) =>
   provider ? Effect.succeed(provider) : Effect.fail(new AiNotConfigured()),
 );
@@ -26,7 +24,6 @@ export const getProvider = Effect.fnUntraced(function* (name: string) {
   });
 });
 
-/** The model that the user chose, in the form that `openSession()` and `generate()` take. */
 export const modelOption = (name: string, purpose: AiPurpose) =>
   Effect.map(loadAiSettings, ({ models }) => {
     const model = models[name]?.[purpose];

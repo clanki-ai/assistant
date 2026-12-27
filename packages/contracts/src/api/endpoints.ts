@@ -85,7 +85,6 @@ export const chatApi = defineApi("/api/chats/$chatId", {
   GET: endpoint({ data: chatSchema }),
   DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
-/** Server-sent events, each a `ChatStreamEvent`. */
 export const chatEventsApi = defineApi("/api/chats/$chatId/events", {
   GET: endpoint({ data: notJson }),
 });
@@ -118,7 +117,6 @@ export const phoneAddressApi = defineApi("/api/phone-address", {
   GET: endpoint({ data: phoneAccessSchema }),
   PUT: endpoint({ body: savePhoneAddressSchema, data: phoneAccessSchema }),
 });
-/** Null when no desktop app started the server. */
 export const tailscaleApi = defineApi("/api/tailscale", {
   GET: endpoint({ data: Schema.NullOr(tailscaleStateSchema) }),
   PUT: endpoint({ body: switchTailscaleSchema, data: Schema.NullOr(tailscaleStateSchema) }),

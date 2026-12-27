@@ -9,7 +9,6 @@ const MAX_KEYS = 1_000;
 
 type Window = { failures: number; endsAt: number };
 
-/** The failed attempts in this process. */
 export class FailureLimiter extends Context.Service<
   FailureLimiter,
   { readonly windows: Map<string, Window> }
@@ -17,10 +16,6 @@ export class FailureLimiter extends Context.Service<
   static readonly layer = Layer.sync(this, () => ({ windows: new Map<string, Window>() }));
 }
 
-/**
- * Counts a failed attempt, and returns whether the key may still fail this often: 10 times, then too
- * many until a minute has passed.
- */
 export const countFailure = Effect.fnUntraced(function* (key: string) {
   const { windows } = yield* FailureLimiter;
   const now = yield* Clock.currentTimeMillis;

@@ -43,7 +43,6 @@ beforeEach(() => {
     received += inspect(parts);
   });
   vi.spyOn(console, "info").mockImplementation(() => {});
-  // Like the real one, an app that reads the request and then fails.
   app = createServer((request, response) => {
     void request.toArray().then(() => {
       captureUnexpectedError(new Error("it failed"));

@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import { ToolFailed } from "../errors.ts";
 import type { AgentTool } from "../types.ts";
 
-/** A tool as a function that a test can mock. */
 export type PromiseTool = (...args: Parameters<AgentTool["execute"]>) => Promise<unknown>;
 
 export const toExecute =

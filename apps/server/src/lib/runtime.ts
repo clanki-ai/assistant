@@ -61,7 +61,6 @@ async function start(): Promise<void> {
   holder.clankiHasStarted = true;
 }
 
-/** Opens the database, applies migrations and starts background jobs. Later calls share the first. */
 export function startRuntime(): Promise<void> {
   started ??= start().catch((error: unknown) => {
     started = undefined;
@@ -70,7 +69,6 @@ export function startRuntime(): Promise<void> {
   return started;
 }
 
-/** Lets running jobs finish or hands them back for the next start, and stops the assistant. */
 export async function stopRuntime(): Promise<void> {
   // First, because its jobs would otherwise wait for mail until they are interrupted.
   await runEffect(stopMailboxes);

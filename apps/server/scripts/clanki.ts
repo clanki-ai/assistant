@@ -11,11 +11,7 @@ import { Db } from "@clanki/db/service";
 import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
 import { createOneTimeLink } from "../src/lib/auth/links.ts";
 
-/**
- * `clanki.ts link` prints a link that opens the running Clanki in a browser. It puts the link in the
- * database itself, which takes the same right as reading the local secret. Sending that secret to
- * the server's port could give it to another program that listens there.
- */
+/** Writes to the database, because another program could listen on the port of the server. */
 async function main() {
   if (process.argv.at(2) !== "link" || process.argv.length !== 3) {
     throw new Error("Usage: pnpm clanki link");

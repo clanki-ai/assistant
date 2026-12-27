@@ -9,10 +9,7 @@ import type { AppError } from "@clanki/contracts/errors";
 /** Not a plain `AppError`: in a union it hides the other errors, so that `catchTag()` cannot find them. */
 type TaggedAppError = AppError & { readonly _tag: string };
 
-/**
- * Its typed errors have the status and the code of the response. It goes on when the sender leaves,
- * and when the server stops only if it is `uninterruptible`.
- */
+/** Goes on when the sender leaves, and when the server stops only if it is `uninterruptible`. */
 export async function runApiEffect<Answer extends Response, E extends TaggedAppError>(
   effect: Effect.Effect<Answer, E, Services>,
   options?: { uninterruptible: boolean },
@@ -26,10 +23,7 @@ export async function runApiEffect<Answer extends Response, E extends TaggedAppE
 
 type Handler<Answer, E> = (userId: string, session: Session) => Effect.Effect<Answer, E, Services>;
 
-/**
- * Checks the session itself, so a gap in the request middleware does not expose data. The handler is
- * made from the outcome of that check, so there is none to run without it.
- */
+/** Checks the session itself, so a gap in the request middleware does not expose data. */
 export async function runAuthenticatedApiEffect<Answer extends Response, E extends TaggedAppError>(
   request: Request,
   handler: Handler<Answer, E>,
@@ -39,7 +33,6 @@ export async function runAuthenticatedApiEffect<Answer extends Response, E exten
   );
 }
 
-/** The same, but refuses every session but that of the desktop app, on the computer that runs Clanki. */
 export async function runDesktopApiEffect<Answer extends Response, E extends TaggedAppError>(
   request: Request,
   handler: Handler<Answer, E>,

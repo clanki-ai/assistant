@@ -27,7 +27,6 @@ function validateChatImageFile(file: File): typeof chatImageMimeTypeSchema.Type 
   return mimeType;
 }
 
-/** The image as `userMessageSchema` takes it. */
 export async function readChatImage(file: File) {
   const mimeType = validateChatImageFile(file);
   return { mimeType, data: Base64.encode(new Uint8Array(await file.arrayBuffer())) };

@@ -18,7 +18,7 @@ class NoPhoneAddress extends AppError {
 }
 
 export const pairingLinksRoute = defineRoute(pairingLinksApi, {
-  /** A link for a phone. Never has the address of the request, which a phone cannot open. */
+  /** Never has the address of the request, which a phone cannot open. */
   POST: ({ request }) =>
     runDesktopApiEffect(request, () =>
       Effect.gen(function* () {

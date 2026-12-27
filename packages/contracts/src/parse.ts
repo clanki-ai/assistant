@@ -5,7 +5,7 @@ import { recordOf } from "./schema.ts";
 
 export const jsonRecordSchema = recordOf(Schema.Unknown);
 
-/** Null when the value does not match. Not for a schema that takes null itself. */
+/** Not for a schema that takes null itself. */
 export function parseOrNull<T>(schema: Schema.Decoder<T>, value: unknown): T | null {
   return Option.getOrNull(Schema.decodeUnknownOption(schema)(value));
 }

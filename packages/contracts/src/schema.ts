@@ -1,8 +1,4 @@
-/**
- * What the schemas of this package are made of, where Effect Schema itself is easy to use wrongly. The
- * lint rule `no-raw-schema` asks for these. What a schema refuses, it also has to tell the AI, which
- * sees tools as JSON Schema. See `tool-input.ts`.
- */
+/** What a schema refuses, it also has to tell the AI, which sees tools as JSON Schema. */
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
@@ -14,10 +10,7 @@ function withoutProto<T extends object>(record: T): T {
   return copy;
 }
 
-/**
- * An object with any names, such as the headers of a request. Code may fill it step by step. Leaves
- * out `__proto__`, because assigning it changes an object.
- */
+/** Leaves out `__proto__`, because assigning it changes an object. */
 export const recordOf = <Value extends Schema.Constraint>(value: Value) =>
   Schema.Record(Schema.String, Schema.mutableKey(value)).pipe(
     Schema.decode({
@@ -26,7 +19,6 @@ export const recordOf = <Value extends Schema.Constraint>(value: Value) =>
     }),
   );
 
-/** Like `recordOf`, with fields that are always there. */
 export const recordWith = <
   const Fields extends Schema.Struct.Fields,
   Value extends Schema.Constraint,
@@ -43,7 +35,7 @@ export const recordWith = <
     }),
   );
 
-/** For a field that may be left out. `null` and `undefined` are refused like any wrong value. */
+/** Refuses `null` and `undefined` like any wrong value. */
 export function withDefault<Value extends Schema.Constraint>(
   schema: Value,
   value: Value["Encoded"],
@@ -59,11 +51,7 @@ type StrictStruct<Fields extends Schema.Struct.Fields> = Schema.Codec<
   Schema.Struct.EncodingServices<Fields>
 >;
 
-/**
- * Refuses other fields, which `Schema.Struct` leaves out without a word. Only its own: the objects in
- * it decide for themselves, unlike with the option `onExcessProperty`. It has no `fields`, because
- * another struct made of them would not be strict.
- */
+/** Has no `fields`, because another struct made of them would not be strict. */
 export function strictStruct<const Fields extends Schema.Struct.Fields>(
   fields: Fields,
 ): StrictStruct<Fields> {
@@ -77,7 +65,6 @@ export function strictStruct<const Fields extends Schema.Struct.Fields>(
   return Schema.make<StrictStruct<Fields>>(ast);
 }
 
-/** Objects that differ by the value of one field. An unknown value gets a message with the known ones. */
 export function unionBy<
   const Key extends string,
   const Members extends readonly [TaggedStruct<Key>, ...Array<TaggedStruct<Key>>],
@@ -90,13 +77,12 @@ type TaggedStruct<Key extends string> = Schema.Constraint & {
   readonly fields: Readonly<Record<Key, { readonly literal: string }>>;
 };
 
-/** Trims, which hides the checks that follow from the AI. So `told` repeats them for it. */
+/** Trimming hides the checks that follow from the AI, so `told` repeats them. */
 const trimmedText = (told: Schema.JsonObject) =>
   Schema.String.check(Schema.makeFilter(() => true, { toJsonSchema: () => [told, true] })).pipe(
     Schema.decode(SchemaTransformation.trim()),
   );
 
-/** Text without the spaces around it, instead of `Schema.Trim`. */
 export const trimmed = ({ minLength = 0, maxLength }: { minLength?: number; maxLength: number }) =>
   trimmedText(minLength > 0 ? { minLength, maxLength } : { maxLength }).check(
     Schema.isMinLength(minLength),

@@ -7,10 +7,7 @@ import { AppError, isAppError } from "@clanki/contracts/errors";
 import { requireSession } from "#/lib/api/authenticated.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-/**
- * Holds its data, so that the compiler can compare it with the contract of the route. It has no body
- * until `defineRoute()` writes that with `writeAnswer()`.
- */
+/** Holds its data, so that the compiler can compare it with the contract of the route. */
 export class ApiResponse<Data> extends Response {
   readonly data: Data;
 
@@ -20,7 +17,6 @@ export class ApiResponse<Data> extends Response {
   }
 }
 
-/** Sends what the schema makes of the data, such as text of a date, and no other fields. */
 export function writeAnswer<Data>(
   { data, status, headers }: ApiResponse<Data>,
   schema: Schema.Codec<Data, unknown>,
@@ -79,7 +75,6 @@ export class InvalidRequest extends AppError {
   }
 }
 
-/** Null when it is larger. */
 async function readUpTo(request: Request, maxBytes: number): Promise<string | null> {
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -115,10 +110,7 @@ export const readJson = Effect.fnUntraced(function* (request: Request, maxBytes?
   });
 });
 
-/**
- * Says what is wrong first. Our own messages are for the user, who sees them in the app as they are.
- * Those of Effect do not name the field, so they get its place in the request.
- */
+/** The user sees our own messages as they are. Those of Effect do not name the field. */
 function describeIssue(issue: SchemaIssue.Issue): string {
   const ownMessages = new Set<string>();
   const { issues } = SchemaIssue.makeFormatterStandardSchemaV1({

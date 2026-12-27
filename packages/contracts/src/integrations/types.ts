@@ -6,7 +6,6 @@ const syncRunStatusSchema = Schema.Literals(["running", "success", "partial", "f
 
 const integrationTypeSchema = Schema.Literals(["gmail"]);
 
-/** Goes up while a sync runs. */
 const countSchema = Schema.mutableKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
 
 const syncStatsSchema = Schema.Struct({
@@ -22,11 +21,9 @@ export const integrationRecordSchema = Schema.Struct({
   id: Schema.Finite,
   type: integrationTypeSchema,
   status: integrationStatusSchema,
-  /** The connected mailbox. */
   address: Schema.NullOr(Schema.String),
   lastSyncAt: Schema.NullOr(Schema.DateFromString),
   lastSyncError: Schema.NullOr(Schema.String),
-  /** Messages that could not be read, and that are tried again. */
   failedMessages: Schema.Finite,
 });
 

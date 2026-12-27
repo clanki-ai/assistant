@@ -2,18 +2,7 @@ import * as Effect from "effect/Effect";
 
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
 
-/**
- * What may happen to a call:
- *
- *   waiting ─ user approves ─▶ ready ─ starts ─▶ running ─▶ finished | failed
- *      ├───── user declines ─▶ denied
- *      └───── turn ends ─────▶ cancelled
- *
- * A `ready` call is also cancelled when the turn ends, and so is a `running` one whose tool did not
- * start yet. A tool that did start goes on to `finished` or `failed`.
- *
- * A tool that needs no approval starts at `ready`. Nothing goes back, so a call runs at most once.
- */
+/** Nothing goes back to an earlier state, so a call runs at most once. */
 export type ToolCallState = ToolCallPart["state"];
 
 export type ToolCallKey = { sessionId: string; callId: string };
@@ -25,11 +14,9 @@ export type ToolCallRecord = ToolCallKey & {
   result?: string;
 };
 
-/** That it fails is unexpected, so no error is in the types. */
 export type ToolCallStore = {
-  /** Saves a new call. False when the session already has one with this id. */
   add: (call: ToolCallRecord) => Effect.Effect<boolean>;
-  /** Changes the state in one atomic step. False when the call is not in the state `from`. */
+  /** Must be one atomic step. False when the call is not in the state `from`. */
   move: (
     key: ToolCallKey,
     from: ToolCallState,
@@ -38,7 +25,7 @@ export type ToolCallStore = {
   ) => Effect.Effect<boolean>;
 };
 
-/** Forgets everything when the process ends, so only for tests and scripts. */
+/** Only for tests and scripts, because it forgets everything when the process ends. */
 export class MemoryToolCallStore implements ToolCallStore {
   readonly calls = new Map<string, ToolCallRecord>();
 

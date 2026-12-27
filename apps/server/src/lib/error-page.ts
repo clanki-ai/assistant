@@ -14,7 +14,6 @@ function escapeHtml(text: string): string {
   return text.replaceAll(/[&<>"']/g, (character) => `&#${character.codePointAt(0)};`);
 }
 
-/** Whether a person is waiting for a page, and not a script for data. */
 export function wantsPage(request: Request): boolean {
   return (
     request.headers.get("accept")?.includes("text/html") === true &&

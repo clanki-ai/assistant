@@ -19,7 +19,6 @@ function exitWithError(error: unknown): never {
   process.exit(1);
 }
 
-/** Runs the server until it is asked to stop. Resolves once it listens. */
 export async function listen({ loadApp, createSite }: Options): Promise<void> {
   const { host, port, trustProxy, auth, dataDir } = getConfig();
   const server = serve({

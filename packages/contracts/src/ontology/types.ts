@@ -17,10 +17,7 @@ export const identifierSchema = Schema.String.check(
   }),
 );
 
-/**
- * Entities the app defines itself. Users and automations cannot create them or change
- * their rows. See `docs/design/core-types.md` for the types that will replace these two.
- */
+/** Users and automations cannot create these or change their rows. */
 const coreTypeNameSchema = Schema.Literals(["email", "person"]);
 
 export type CoreTypeName = typeof coreTypeNameSchema.Type;
@@ -139,9 +136,7 @@ export const listRowsSchema = Schema.Struct({
 export const listRowsQuerySchema = Schema.Struct({
   order: withDefault(listRowsOrderSchema, "asc"),
   limit: withDefault(Schema.FiniteFromString.check(Schema.isInt(), isListRowsLimit), "100"),
-  /** The columns to return, with commas between them. The ID always comes with them. */
   columns: Schema.optionalKey(Schema.String),
-  /** Only rows with a lower ID. With `order=desc`, this gives the page after that row. */
   beforeId: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
   id: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
 });
@@ -152,13 +147,11 @@ export type CreateEntityInput = typeof createEntitySchema.Type;
 export type UpdateEntityInput = typeof updateEntitySchema.Type;
 export type CreateLinkInput = typeof createLinkSchema.Type;
 export type ListRowsOptions = Omit<typeof listRowsSchema.Encoded, "entity"> & {
-  /** All of them by default. The ID always comes with them. */
   columns?: string[];
   beforeId?: number;
 };
 export type RowValues = typeof rowValuesSchema.Type;
 
-/** The column on the source entity that holds a link. */
 export function linkColumnName(linkName: string): string {
   return `${linkName}_id`;
 }
@@ -186,7 +179,6 @@ const ontologyEventSourceSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("system") }),
 ]);
 
-/** What an integration calls the item that a row was made from. */
 const externalKeySchema = Schema.Struct({
   integrationId: positiveIntSchema,
   externalKind: nonEmptyStringSchema,

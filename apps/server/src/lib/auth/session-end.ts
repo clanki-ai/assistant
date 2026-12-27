@@ -3,7 +3,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-/** What waits for the end of each session. */
 export class SessionEnds extends Context.Service<
   SessionEnds,
   { readonly waiting: Map<string, Set<Deferred.Deferred<void>>> }
@@ -13,7 +12,6 @@ export class SessionEnds extends Context.Service<
   }));
 }
 
-/** Gives `use` an effect that lasts until the session ends. It is told of an end from the start. */
 export const waitForEnd = Effect.fnUntraced(function* <A, E, R>(
   id: string,
   use: (hasEnded: Effect.Effect<void>) => Effect.Effect<A, E, R>,

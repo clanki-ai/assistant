@@ -61,7 +61,6 @@ it("signs in from the user's browser, with the page and the code of the vendor",
   expect(await (await callApi(signInRoute, "POST", { params })).json()).toStrictEqual({
     data: step,
   });
-  // Also for a page that was opened again.
   expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
     data: [{ signIn: step }, {}],
   });

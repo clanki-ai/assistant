@@ -6,14 +6,12 @@ import { parseOrNull } from "@clanki/contracts/parse";
 import { withoutStatementValues } from "@clanki/db/errors";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
-/** What is kept of a request that this server made. */
 const requestSchema = Schema.Struct({
   url: Schema.String,
   "http.method": Schema.Unknown,
   status_code: Schema.Unknown,
 });
 
-/** Without a DSN nothing is initialised, and capturing errors only logs them. */
 export function initServerSentry({
   dsn,
   release,

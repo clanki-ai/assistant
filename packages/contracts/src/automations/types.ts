@@ -33,7 +33,7 @@ const filterOpSchema = Schema.Literals([
   "is_not_null",
 ]);
 
-// These refuse other keys. Leaving one out can mean that a filter is gone, and that everything matches.
+// Strict, because without a filter that was left out silently, everything would match.
 const filterClauseSchema = strictStruct({
   field: nonEmptyStringSchema,
   op: filterOpSchema,

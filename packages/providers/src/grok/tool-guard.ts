@@ -4,7 +4,6 @@ import { foreignToolError } from "../errors.ts";
 import type { Block } from "../session.ts";
 import type { InteractionUpdate, LocalAgentStore } from "./sdk.ts";
 
-/** The SDK's name for the group of tools that this app passes to it. */
 const APP_TOOLS = "custom-user-tools";
 
 /** Only looks up the schemas of tools the model has already been given. */
@@ -34,13 +33,9 @@ const toolCallSchema = z.strictObject({
 });
 
 /**
- * Ends a turn in which the model uses a tool that is not the app's.
- *
- * The vendor's backend decides which tools the model gets, and can run some
- * itself, such as web search. The SDK leaves those out of its events, and
- * approves them without asking. But it saves every message of the model in the
- * store, so they are checked there. A tool that runs at the vendor may have run
- * by then: this keeps it from going unnoticed, not from happening.
+ * The backend can run tools itself, such as web search. The SDK leaves those out of its events, but
+ * saves every message of the model, so they are checked in the store. Such a tool may have run by
+ * then: this keeps it from going unnoticed, not from happening.
  */
 export class ToolGuard {
   private readonly checkedCalls = new Set<string>();
@@ -82,7 +77,6 @@ export class ToolGuard {
     };
   }
 
-  /** False once anything was wrong, also before this update. */
   checkUpdate(update: InteractionUpdate): boolean {
     switch (update.type) {
       case "tool-requests-listed":
@@ -110,7 +104,7 @@ export class ToolGuard {
     return !this.hasBlocked;
   }
 
-  /** Call when the run is over and everything is saved. */
+  /** Only when the run is over and everything is saved. */
   checkAllReported() {
     if (this.reportedCalls > this.checkedCalls.size) {
       this.block("unknown tool");
@@ -122,11 +116,7 @@ export class ToolGuard {
     this.blockTurn(foreignToolError("Grok", tool));
   }
 
-  /**
-   * Messages are saved as JSON, everything else in the SDK's binary format. That
-   * never starts with a bracket, so such data has to be a message we can read.
-   * Gives the ids of the calls in the message.
-   */
+  /** Only messages are JSON. The SDK's binary format never starts with a bracket. */
   private checkSaved(data: Uint8Array): string[] {
     let json: unknown;
     try {

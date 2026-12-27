@@ -6,7 +6,6 @@ import { captureError } from "#/lib/sentry/capture.ts";
 
 import { chosenProvider, getProvider, modelOption } from "./service.ts";
 
-/** Has the provider that the user chose answer in the shape of a schema, for a step of an automation. */
 export const generateStructured = Effect.fnUntraced(function* (
   options: Omit<GenerateOptions, "model">,
 ) {

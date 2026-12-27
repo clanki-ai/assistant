@@ -8,7 +8,6 @@ import { apiSuccess } from "#/lib/api/response.ts";
 import { deleteLink } from "#/lib/auth/links.ts";
 
 export const pairingLinkRoute = defineRoute(pairingLinkApi, {
-  /** For when the link is no longer on screen. It may have been used already. */
   DELETE: ({ request, params }) =>
     runDesktopApiEffect(request, () => Effect.as(deleteLink(params.id), apiSuccess(null))),
 });

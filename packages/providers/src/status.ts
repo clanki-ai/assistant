@@ -8,10 +8,7 @@ const STATUS_LIMIT = "4 seconds";
 export const reportUnavailable = ({ message }: ProviderUnavailable) =>
   Effect.succeed<ProviderStatus>({ state: "unavailable", message });
 
-/**
- * Always answers, whatever a vendor's program does. That takes the limit, and up to 2 seconds more to
- * end a program that ignores being asked to.
- */
+/** Can take 2 seconds more than the limit, to end a program that ignores being asked to. */
 export const checkStatus = ({
   displayName,
   check,

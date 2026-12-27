@@ -12,7 +12,6 @@ export const chatsRoute = defineRoute(chatsApi, {
     runAuthenticatedApiEffect(request, (userId) =>
       Effect.map(listChats(userId), (chats) => apiSuccess(chats)),
     ),
-  /** Starts a chat with its first message. */
   POST: async ({ request, readBody }) =>
     runAuthenticatedApiEffect(request, (userId) =>
       Effect.gen(function* () {

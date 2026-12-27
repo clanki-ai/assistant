@@ -14,31 +14,22 @@ import type { AgentSession, AiProvider, SessionEvent, UserMessage } from "../typ
 import { MemoryToolCallStore } from "../tool-calls.ts";
 import { type PromiseTool, toExecute } from "./promise-tool.ts";
 
-/** What the model does next. A turn ends after the last step. */
 export type ModelStep =
   | { type: "text"; text: string }
   | { type: "call"; id: string; name: string; args: Record<string, unknown> }
-  /** A tool that the app did not give. */
   | { type: "foreign-call" }
-  /** Starts to answer and never finishes. */
   | { type: "hang" };
 
-/** A vendor's real SDK, connected to a scripted model. */
 export type FakeVendor = {
   createProvider: (dataDirectory: string) => AiProvider;
-  /** Sets what the model does in the next turn. */
   script: (...steps: ModelStep[]) => void;
-  /** Has the model answer `generate()` with this. */
   scriptAnswer: (answer: Record<string, unknown>) => void;
-  /** Everything the vendor received from us since the last `script()`, as text. */
   received: () => string;
-  /** Whether a model call is still open. */
   isConnected: () => boolean;
 };
 
 type Reaction = (event: SessionEvent) => Promise<void> | void;
 
-/** Runs a turn, and `react` for every event. An error that ends the turn is the last of the events. */
 export function collect(session: AgentSession, message: UserMessage, react: Reaction = () => {}) {
   const collected: Array<SessionEvent | { type: "error"; error: AiError }> = [];
   return Effect.runPromise(
@@ -60,7 +51,6 @@ export function collect(session: AgentSession, message: UserMessage, react: Reac
   );
 }
 
-/** Runs an effect that waits for time limits, without waiting that long. */
 export const inFastTime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(
     effect,
@@ -300,7 +290,6 @@ export function describeSessions(vendor: FakeVendor): void {
         expect((await runTurn()).at(-1)).toStrictEqual({ type: "done", stopped: false });
 
         await Effect.runPromise(provider.deleteSession(session.id));
-        // Also when there is nothing left to delete.
         await Effect.runPromise(provider.deleteSession(session.id));
         expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
       },

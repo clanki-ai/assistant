@@ -22,10 +22,7 @@ async function withoutBody(response: Response): Promise<Response> {
   return new Response(null, { status, statusText, headers });
 }
 
-/**
- * Answers every request for a path of the API, however it is spelled, and gives null for others.
- * Checks the session for every path that needs one, also when it has no route.
- */
+/** Checks the session also for a path without a route. Null when the path is not of the API. */
 export function createApp(routes: ApiRoute[]) {
   return async (request: Request): Promise<Response | null> => {
     const { pathname } = new URL(request.url);

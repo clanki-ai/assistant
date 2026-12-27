@@ -22,7 +22,6 @@ import {
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 
-/** Saves every state before the gate acts on it. See `createToolGate()` in `@clanki/providers`. */
 export const chatToolCallStore = Effect.gen(function* () {
   const db = yield* Db;
   const store: ToolCallStore = {
@@ -142,7 +141,6 @@ function toStoredParts(parts: readonly ChatPart[]): string {
   return JSON.stringify(parseStoredParts(parts));
 }
 
-/** Saves the message of the user together with the start of the answer, whose id it returns. */
 export const saveUserMessage = Effect.fnUntraced(function* (
   chat: { id: string } | typeof chats.$inferInsert,
   { text, images }: UserMessageInput,
@@ -185,7 +183,6 @@ export const saveAnswerParts = ({ id, parts }: ChatMessage) =>
       .where(eq(messages.id, id)),
   );
 
-/** Leaves no call open: also not when saving its last state failed. */
 function closeToolCalls(db: Database, chatId?: string) {
   const inChat = chatId === undefined ? undefined : eq(toolCalls.chatId, chatId);
   return [
@@ -221,7 +218,6 @@ export const saveAnswer = (
     ]),
   );
 
-/** Ends answers that nobody writes any more: all when the server starts, or those of one chat. */
 export const endInterruptedAnswers = (chatId?: string) =>
   query((db) =>
     db.batch([

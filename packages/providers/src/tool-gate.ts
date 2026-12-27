@@ -19,7 +19,6 @@ import {
 import type { ToolCallState, ToolCallStore } from "./tool-calls.ts";
 import type { AgentTool, SessionEvent, ToolOutcome } from "./types.ts";
 
-/** A call as the vendor's program passes it on. */
 export type VendorCall = { id: string | undefined; name: string; args: unknown };
 
 export type ToolResult = { text: string; isError: boolean };
@@ -27,31 +26,23 @@ export type ToolResult = { text: string; isError: boolean };
 type OpenCall = {
   id: string;
   tool: AgentTool;
-  /** What runs: the arguments after validation. */
   input: unknown;
-  /** Whether the user approved it. False too when the turn ended first. */
   approval: Deferred.Deferred<boolean>;
-  /** Whether the tool started. False when the turn ended first. */
   started: Deferred.Deferred<boolean>;
-  /** Set as soon as the tool is done, also when that could not be saved. */
+  /** Set when the tool is done, also when saving that failed. */
   result?: ToolResult;
 };
 type Opened = Deferred.Deferred<OpenCall, CallRefused | TurnEnded>;
 
 export type ToolGate = {
-  /** Waits until the call may run. For an SDK that asks before it calls the handler. */
   readonly authorize: (
     vendorCall: VendorCall,
   ) => Effect.Effect<{ allowed: true } | { refused: string }, ContainmentBroken | TurnEnded>;
-  /** Waits until the call may run, and runs it. A call that must not run has an error as result. */
   readonly run: (
     vendorCall: VendorCall,
   ) => Effect.Effect<ToolResult, ContainmentBroken | TurnEnded>;
   readonly decide: (callId: string, approved: boolean) => Effect.Effect<void, CallNotWaiting>;
-  /**
-   * Run after `signal` aborted. Cancels the calls that did not start, and waits for the ones that
-   * did, so that nothing of this turn happens later.
-   */
+  /** Only after `signal` aborted. */
   readonly close: Effect.Effect<void, OutcomeNotSaved>;
 };
 
@@ -61,14 +52,8 @@ const MAX_RESULT_BYTES = 38_000;
 const DECLINED = "The user declined this call.";
 
 /**
- * The only way to run a tool, for one turn of a session.
- *
- * Every handler that we give to a vendor's SDK ends in `run()`. That asks the
- * user itself when the tool needs it, so nothing depends on the SDK asking
- * first. It runs the input that was recorded and shown to the user, once.
- *
- * A check that finds something wrong fails, so that nothing after it runs. The
- * steps of a call are uninterruptible, except the wait for the user.
+ * The only way to run a tool. It asks the user itself, so nothing depends on the SDK asking first.
+ * It runs the input that was recorded and shown, once. Only the wait for the user is interruptible.
  */
 export function createToolGate(options: {
   vendor: string;
@@ -77,9 +62,7 @@ export function createToolGate(options: {
   store: ToolCallStore;
   emit: (event: SessionEvent) => void;
   signal: AbortSignal;
-  /** Ends the turn with this error. */
   block: (error: ContainmentBroken) => void;
-  /** How long a turn that ended waits for a tool that is running, and for the store. */
   stopLimit?: Duration.Input;
 }): ToolGate {
   const { vendor, sessionId, store, emit, signal, stopLimit = "10 seconds" } = options;
@@ -89,12 +72,10 @@ export function createToolGate(options: {
   const calls = new Map<string, { vendorCall: VendorCall; opened: Opened }>();
   const unstarted = new Map<string, OpenCall>();
   const running = new Set<OpenCall>();
-  /** Everything that is going on in this gate. */
   const busy = new Set<Deferred.Deferred<void>>();
 
   const hasEnded = () => signal.aborted;
 
-  /** Lets `close` wait for this work. */
   const track = <A, E>(work: Effect.Effect<A, E>): Effect.Effect<A, E> =>
     Effect.suspend(() => {
       const ended: Deferred.Deferred<void> = Deferred.makeUnsafe();
@@ -141,8 +122,7 @@ export function createToolGate(options: {
       emit({ type: "tool-running", id: call.id });
       const result = yield* execute(call);
       call.result = result;
-      // The tool did its work, so the model must hear that, whatever the store does. `close` saves
-      // and reports what stays in `running`.
+      // The model must hear that the tool did its work. `close` saves what stays in `running`.
       const saved = yield* Effect.exit(saveResult(call, result));
       if (Exit.isSuccess(saved)) {
         running.delete(call);
@@ -171,7 +151,7 @@ export function createToolGate(options: {
       } else if (!(yield* move(callId, "waiting", "ready"))) {
         return yield* Effect.fail(new CallNotWaiting());
       } else if (hasEnded()) {
-        // The turn ended while the store was working, so this will not run any more.
+        // The turn ended while the store was working.
         yield* finish(call, "ready", "cancelled");
         return yield* Effect.fail(new CallNotWaiting());
       }
@@ -228,7 +208,6 @@ export function createToolGate(options: {
     }
   }).pipe(Effect.uninterruptible);
 
-  /** How each of these ended. Nothing when that takes longer than the limit. */
   const settleInTime = (work: ReadonlyArray<Effect.Effect<unknown>>) =>
     Effect.all(
       work.map((step) => Effect.exit(step)),
@@ -243,7 +222,6 @@ export function createToolGate(options: {
   const saveResult = (call: OpenCall, { text, isError }: ToolResult) =>
     finish(call, "running", isError ? "failed" : "finished", text);
 
-  /** Fails unless the user approved this call and the turn still goes on. */
   const waitForApproval = Effect.fnUntraced(function* ({ approval }: OpenCall) {
     const approved = yield* Effect.interruptible(Deferred.await(approval));
     if (hasEnded()) {
@@ -254,7 +232,6 @@ export function createToolGate(options: {
     }
   });
 
-  /** Reports the outcome, unless the call got another one before. */
   const finish = Effect.fnUntraced(function* (
     { id }: OpenCall,
     from: ToolCallState,
@@ -268,7 +245,7 @@ export function createToolGate(options: {
     return moved;
   });
 
-  /** Records the call the first time it is seen, and holds later mentions of it to that record. */
+  /** Holds later mentions of a call to the record of the first. */
   const open = Effect.fnUntraced(function* (vendorCall: VendorCall) {
     if (hasEnded()) {
       return yield* Effect.fail(new TurnEnded({ cause: signal.reason }));
@@ -348,7 +325,6 @@ export function createToolGate(options: {
   return { authorize, run, decide, close };
 }
 
-/** Never fails: the model gets the message of whatever went wrong. */
 const execute = ({ tool, input }: OpenCall): Effect.Effect<ToolResult> =>
   Effect.suspend(() => tool.execute(input)).pipe(
     Effect.map((result) => ({ text: limit(JSON.stringify(result ?? null)), isError: false })),

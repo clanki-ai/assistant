@@ -17,17 +17,15 @@ export const sessionInfoSchema = Schema.Struct({
   createdAt: Schema.DateFromString,
 });
 
-/** A one-time link, or the secret in the data folder of the server. */
 export const credentialSchema = Schema.Union([
   strictStruct({
     link: Schema.String,
-    /** Only the phone app says this. A fixed list, because the devices list shows it. */
+    /** A fixed list, because the devices list shows what the phone app sends. */
     app: Schema.optionalKey(Schema.Literals(["iPhone", "iPad"])),
   }),
   strictStruct({ secret: Schema.String }),
 ]);
 
-/** The phone app gets a token to keep. Others get a cookie and an empty answer. */
 export const sessionOpenedSchema = Schema.Union([
   Schema.Struct({ token: Schema.String }),
   noContent,
@@ -41,15 +39,12 @@ export const providerInfoSchema = Schema.Struct({
   name: Schema.String,
   displayName: Schema.String,
   isChosen: Schema.Boolean,
-  /** Null for the provider's own default. */
   models: Schema.Struct({
     chat: Schema.NullOr(Schema.String),
     automation: Schema.NullOr(Schema.String),
   }),
   status: providerStatusSchema,
-  /** Whether signing out also signs out the vendor's own program. */
   sharesSignIn: Schema.Boolean,
-  /** A sign-in that waits for the user. */
   signIn: Schema.NullOr(signInStepSchema),
 });
 

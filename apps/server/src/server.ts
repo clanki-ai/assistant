@@ -20,7 +20,6 @@ export const stopTailscaleRetries = () => runEffect(stopRetries);
 
 const answerApi = createApp(routes);
 
-/** Answers a request. A page that fails becomes one that people can read. */
 async function respond(request: Request, site: Site, start: Promise<void>): Promise<Response> {
   try {
     await start;
@@ -34,10 +33,7 @@ async function respond(request: Request, site: Site, start: Promise<void>): Prom
   }
 }
 
-/**
- * The addresses for phones are in the database, so they are only trusted once that is open. In
- * production it is before the first request, and in development new code starts with one.
- */
+/** The addresses for phones are in the database, so they are only trusted once that is open. */
 function loadTrustedOrigins(start: Promise<void>): Promise<string[]> {
   return start.then(
     () => runEffect(getTrustedOrigins),
@@ -61,7 +57,6 @@ async function checkAndRespond(request: Request, site: Site): Promise<Response> 
   return withPagePolicy(await respond(request, site, start), site.inlineScripts);
 }
 
-/** Answers every request of the server. */
 export async function answer(request: Request, site: Site): Promise<Response> {
   try {
     const response = await checkAndRespond(request, site);
