@@ -4,6 +4,7 @@ const mayImport: Record<string, string[]> = {
   "packages/home": [],
   "packages/contracts": [],
   "packages/client": ["packages/contracts"],
+  "packages/connect": ["packages/contracts"],
   "packages/db": ["packages/contracts"],
   "packages/ontology": ["packages/db", "packages/contracts"],
   "packages/engine": ["packages/ontology", "packages/db", "packages/contracts"],
@@ -53,9 +54,9 @@ const forbidden: IForbiddenRuleType[] = [
   },
   {
     name: "client-code-without-node",
-    comment: "The browser and the phone use these, and do not have what Node provides.",
+    comment: "The browser or the phone uses these, and does not have what Node provides.",
     severity: "error",
-    from: { path: "^packages/(client|contracts)/" },
+    from: { path: "^packages/(client|connect|contracts)/" },
     to: { dependencyTypes: ["core"] },
   },
   {
