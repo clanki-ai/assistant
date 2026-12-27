@@ -7,17 +7,18 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ModelPicker } from "#/components/ModelPicker.tsx";
 import type { Chat } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { buttonVariants } from "@/components/ui/button";
 
-function SettingsItem() {
+function SettingsLink() {
   return (
-    <>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem render={<Link to="." search={{ settings: "providers" }} />}>
-        <Settings2 aria-hidden />
-        Model settings
-      </DropdownMenuItem>
-    </>
+    <Link
+      to="."
+      search={{ settings: "providers" }}
+      className={buttonVariants({ variant: "ghost", className: "w-full justify-start" })}
+    >
+      <Settings2 aria-hidden />
+      Model settings
+    </Link>
   );
 }
 
@@ -35,7 +36,7 @@ export function ChatModelPicker({
       isProviderFixed
       onChoose={(choice) => onChoose(choice.model)}
     >
-      <SettingsItem />
+      <SettingsLink />
     </ModelPicker>
   );
 }
@@ -53,7 +54,7 @@ export function NewChatModelPicker({
   }
   return (
     <ModelPicker label="Model" value={choice ?? settings.chat} onChoose={onChoose}>
-      <SettingsItem />
+      <SettingsLink />
     </ModelPicker>
   );
 }
