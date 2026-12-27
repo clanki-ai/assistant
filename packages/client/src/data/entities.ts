@@ -32,7 +32,7 @@ export const linksQuery = defineQuery(() => ({
 export const rowsQuery = defineQuery((entity: string) => ({
   load: request(rowsApi, "GET", {
     params: { entity },
-    query: { sort: "id", order: "desc", limit: "100" },
+    query: { order: "desc", limit: "100" },
   }),
 }));
 
