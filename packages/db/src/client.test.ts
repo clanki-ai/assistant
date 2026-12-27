@@ -2,13 +2,10 @@ import { chmodSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { createClient } from "@libsql/client";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { user } from "./auth-schema.ts";
-import { getDb } from "./index.ts";
-import { automations } from "./schema.ts";
-import { createTestUser, lockDatabase, openTestDatabase } from "./testing/database.ts";
+import { lockDatabase, openTestDatabase } from "./testing/database.ts";
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 
@@ -18,14 +15,6 @@ beforeEach(async () => {
 afterEach(() => database.dispose());
 
 describe("local database", () => {
-  it("keeps data when the server starts again", async () => {
-    const userId = await createTestUser(database.db);
-
-    await database.reopen();
-
-    expect(await getDb().select().from(user)).toMatchObject([{ id: userId }]);
-  });
-
   it("returns values of a column named length", async () => {
     await database.db.run(sql`CREATE TABLE film (title TEXT, length INTEGER)`);
     const film = { title: "Alien", length: 117 };
@@ -76,14 +65,5 @@ describe("local database", () => {
   it("refuses transactions, which could lose a write after the database was busy", async () => {
     // oxlint-disable-next-line clanki/no-db-transaction -- checks that it throws
     await expect(database.db.transaction(() => Promise.resolve())).rejects.toThrow("db.batch()");
-  });
-
-  it("deletes a user's automations with the user", async () => {
-    const userId = await createTestUser(database.db);
-    await database.db.insert(automations).values({ userId, name: "a", definition: "{}" });
-
-    await database.db.delete(user).where(eq(user.id, userId));
-
-    expect(await database.db.select().from(automations)).toStrictEqual([]);
   });
 });

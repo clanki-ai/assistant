@@ -60,6 +60,8 @@ it("changes only the fields it gets, and deletes", async () => {
     status: 404,
     body: { error: { code: "automation_not_found", message: `Automation ${id} not found` } },
   });
+  const invalid = { definition: { ...definition, steps: [notify, notify] } };
+  expect((await call("PATCH", id, invalid)).status).toBe(404);
 });
 
 it("refuses a definition that contradicts itself, and says why", async () => {

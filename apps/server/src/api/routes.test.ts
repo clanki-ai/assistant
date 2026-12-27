@@ -23,7 +23,9 @@ class WorkBegins extends AppError {
     super("The checks let this through", "work_begins", WORK_BEGINS);
   }
 }
-const beginWork = () => Effect.fail(new WorkBegins());
+const beginWork = vi.fn<(userId: string) => Effect.Effect<never, WorkBegins>>(() =>
+  Effect.fail(new WorkBegins()),
+);
 vi.mock(import("#/lib/api/effect.ts"), async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -120,6 +122,8 @@ describe("an address under /api without a route", () => {
     "/api",
     "/api/",
     "/api/nope",
+    "/api/auth/callback/google",
+    "/api/session/more",
     "/API/nope",
     "//api/entities",
     "/api//entities",
@@ -168,6 +172,18 @@ it("names the methods of a route when it does not have the one asked for", async
   expect(response.status).toBe(405);
   expect(response.headers.get("allow")).toBe("GET, HEAD, POST");
   expect(await response.json()).toMatchObject({ error: { code: "method_not_allowed" } });
+});
+
+it("begins the work of every route for the user of the desktop app", async () => {
+  session = { ...testSession, kind: "desktop" };
+  beginWork.mockClear();
+  const isOpen = everyMethod.filter(({ route }) => isProtected(route));
+  for (const { route, method } of isOpen) {
+    expect((await send(method, fill(route.path))).status).toBe(WORK_BEGINS);
+  }
+  expect(beginWork.mock.calls.map(([userId]) => userId)).toStrictEqual(
+    isOpen.map(() => testSession.userId),
+  );
 });
 
 // Asks every route, so that this list cannot miss one that only the desktop app may use.
