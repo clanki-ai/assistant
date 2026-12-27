@@ -18,13 +18,12 @@ const TRIGGER_FIELDS = {
   source: "record",
 } as const;
 
-const ROW_MUTATION_META_FIELDS = {
-  insert_row: new Set(["row", "created", "skipped"]),
-  update_row: new Set(["row", "updated", "skipped"]),
-  upsert_row: new Set(["row", "created", "skipped"]),
-} as const;
-
-const WEBHOOK_OUTPUT_FIELDS = new Set(["status", "body", "skipped"]);
+const OUTPUT_FIELDS = {
+  insert_row: ["row", "created", "skipped"],
+  update_row: ["row", "updated", "skipped"],
+  upsert_row: ["row", "created", "skipped"],
+  webhook: ["status", "body", "skipped"],
+};
 
 const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));
 
@@ -50,85 +49,28 @@ const validateTriggerPath = Effect.fnUntraced(function* (segments: string[], loc
   }
 });
 
-const validateRunAgentOutputPath = Effect.fnUntraced(function* (
-  step: Extract<AutomationStep, { type: "run_agent" }>,
-  [first, ...rest]: [string, ...string[]],
-  location: string,
-) {
-  if (!step.outputSchema) {
-    return yield* refuse(
-      `Step "${step.key}" does not define outputSchema, so its output fields cannot be referenced in ${location}`,
-    );
-  }
-
-  if (!Object.hasOwn(resolvePropertyEntries(step.outputSchema).properties, first)) {
-    return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
-  }
-
-  if (rest.length > 0) {
-    return yield* refuse(
-      `Output field "${first}" on step "${step.key}" is not an object in ${location}`,
-    );
-  }
-});
-
-const validateRowMutationOutputPath = Effect.fnUntraced(function* (
-  step: Extract<AutomationStep, { type: "insert_row" | "update_row" | "upsert_row" }>,
-  [first, ...rest]: [string, ...string[]],
-  location: string,
-) {
-  const allowedFields = ROW_MUTATION_META_FIELDS[step.type];
-
-  if (!allowedFields.has(first)) {
-    return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
-  }
-
-  if (first === "row") {
-    if (rest.length <= 1) {
-      return;
-    }
-
-    return yield* refuse(`Row field path is too deep in ${location}`);
-  }
-
-  if (rest.length > 0) {
-    return yield* refuse(
-      `Output field "${first}" on step "${step.key}" is not an object in ${location}`,
-    );
-  }
-});
-
 const validateStepOutputPath = Effect.fnUntraced(function* (
   step: AutomationStep,
-  segments: string[],
+  [first, ...rest]: string[],
   location: string,
 ) {
-  const [first, ...rest] = segments;
   if (first === undefined) {
     return;
   }
 
-  switch (step.type) {
-    case "run_agent":
-      yield* validateRunAgentOutputPath(step, [first, ...rest], location);
-      break;
-    case "insert_row":
-    case "update_row":
-    case "upsert_row":
-      yield* validateRowMutationOutputPath(step, [first, ...rest], location);
-      break;
-    case "webhook": {
-      if (!WEBHOOK_OUTPUT_FIELDS.has(first)) {
-        return yield* refuse(
-          `Unknown output field "${first}" on step "${step.key}" in ${location}`,
-        );
-      }
-      if (rest.length > 0) {
-        return yield* refuse(
-          `Output field "${first}" on step "${step.key}" is not an object in ${location}`,
-        );
-      }
-    }
+  const fields =
+    step.type === "run_agent"
+      ? Object.keys(resolvePropertyEntries(step.outputSchema ?? {}).properties)
+      : OUTPUT_FIELDS[step.type];
+  if (!fields.includes(first)) {
+    return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
+  }
+
+  const isRow = step.type !== "run_agent" && first === "row";
+  if (rest.length > (isRow ? 1 : 0)) {
+    return yield* refuse(
+      `Reference goes too deep into output field "${first}" of step "${step.key}" in ${location}`,
+    );
   }
 });
 
