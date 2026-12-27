@@ -414,6 +414,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       }));
     }),
 
+    /** Ignores `questions`, because the SDK (1.7.0) refuses every question of the model. */
     openSession(session: SessionOptions) {
       const id = z.uuid().parse(session.id ?? randomUUID());
       const directory = join(sessions, id);
