@@ -13,7 +13,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import type { ReportError } from "@clanki/contracts/errors";
-import { jobs } from "@clanki/db/jobs-schema";
+import { jobs } from "@clanki/db/schema";
 import { Db, query } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 

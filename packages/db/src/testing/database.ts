@@ -7,7 +7,7 @@ import { join } from "node:path";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach } from "vite-plus/test";
 
-import { user } from "../auth-schema.ts";
+import { user } from "../schema.ts";
 import { closeDatabase, initDatabase, type Database } from "../index.ts";
 import { migrationsFolder } from "../migrations.ts";
 import { Db } from "../service.ts";

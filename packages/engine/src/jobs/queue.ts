@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@clanki/db";
-import { jobs } from "@clanki/db/jobs-schema";
+import { jobs } from "@clanki/db/schema";
 import {
   NonRetryableJobError,
   type JobContext,

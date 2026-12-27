@@ -5,13 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./auth-schema": "./src/auth-schema.ts",
     "./connect": "./src/connect.ts",
     "./credentials": "./src/credentials.ts",
     "./entity-tables": "./src/entity-tables.ts",
     "./errors": "./src/errors.ts",
     "./identifiers": "./src/identifiers.ts",
-    "./jobs-schema": "./src/jobs-schema.ts",
     "./lock": "./src/lock.ts",
     "./migrations": "./src/migrations.ts",
     "./private-file": "./src/private-file.ts",

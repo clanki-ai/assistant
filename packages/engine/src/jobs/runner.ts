@@ -16,7 +16,7 @@ import * as Semaphore from "effect/Semaphore";
 import type { ReportError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
 import { removeStatementValues } from "@clanki/db/errors";
-import { jobs } from "@clanki/db/jobs-schema";
+import { jobs } from "@clanki/db/schema";
 import { query, type Db } from "@clanki/db/service";
 
 import { NonRetryableJobError, type JobHandler } from "./types.ts";
