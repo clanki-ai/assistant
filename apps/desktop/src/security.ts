@@ -6,7 +6,7 @@ import {
   toExternalUrl,
   withContentSecurityPolicy,
 } from "./content-policy.ts";
-import { log } from "./log.ts";
+import { log } from "@clanki/contracts/log";
 
 /**
  * Every security setting of the window is in this file, and the rules for addresses are in

@@ -1,11 +1,1 @@
-export const log = {
-  info: (...values: unknown[]) => {
-    console.info(...values);
-  },
-  warn: (...values: unknown[]) => {
-    console.warn(...values);
-  },
-  error: (...values: unknown[]) => {
-    console.error(...values);
-  },
-};
+export const log: Pick<Console, "info" | "warn" | "error"> = console;

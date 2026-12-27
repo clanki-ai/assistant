@@ -1,6 +1,6 @@
 import type { App } from "electron";
 
-import { log } from "./log.ts";
+import { log } from "@clanki/contracts/log";
 
 /**
  * Keeps a copy that a script started off the screen, and ends it when that script is gone, even

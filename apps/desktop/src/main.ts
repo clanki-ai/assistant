@@ -16,7 +16,7 @@ import {
 } from "./security.ts";
 import { keepAccess } from "./access.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
-import { log } from "./log.ts";
+import { log } from "@clanki/contracts/log";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 
 // Before anything can fail, also reading the environment.
