@@ -120,6 +120,13 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("the query of an app", 
     }),
   );
 
+  it.effect("says which entity it read when an index already has the answer", () =>
+    Effect.gen(function* () {
+      const answer = yield* run("SELECT count(*) AS films FROM entity_film WHERE maker_id = 1");
+      expect(answer).toStrictEqual({ rows: [{ films: 2 }], entities: ["film"] });
+    }),
+  );
+
   it.effect("joins an entity with every row of a list in the query", () =>
     Effect.gen(function* () {
       const answer = yield* run(

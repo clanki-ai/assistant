@@ -50,3 +50,10 @@ export function buildAddForeignKeyColumnSql(
 
   return `ALTER TABLE ${entityTableSql(sourceEntity)} ADD COLUMN ${parts.join(" ")}`;
 }
+
+/** Quotes both names within its own, because old entities can have any name. So no two are the same. */
+export function buildCreateIndexSql(entityName: string, columnName: string): string {
+  const table = entityTableSql(entityName);
+  const column = quoteIdentifier(columnName);
+  return `CREATE INDEX IF NOT EXISTS ${quoteIdentifier(`${table}.${column}`)} ON ${table} (${column})`;
+}

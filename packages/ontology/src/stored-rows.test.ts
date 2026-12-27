@@ -155,6 +155,21 @@ describe("rows in the database", () => {
       code: "row_referenced",
     });
   });
+
+  it("are found by a link without reading the whole table", async () => {
+    await runWithDb(createEntity({ name: "author", columns: [] }));
+    await runWithDb(createEntity({ name: "book", columns: [] }));
+    await runWithDb(
+      createLink({ source: "book", target: "author", linkName: "written_by", required: false }),
+    );
+
+    const [step] = trustRows<{ detail: string }>(
+      await database.db.all(
+        sql`EXPLAIN QUERY PLAN SELECT * FROM entity_book WHERE written_by_id = 1`,
+      ),
+    );
+    expect(step?.detail).toMatch(/^SEARCH entity_book USING (COVERING )?INDEX/u);
+  });
 });
 
 describe("row events", () => {
