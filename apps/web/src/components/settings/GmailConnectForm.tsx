@@ -102,7 +102,7 @@ export function GmailConnectForm({
               autoComplete="off"
               spellCheck={false}
             />
-            <Button type="button" variant="outline" onClick={() => void paste()}>
+            <Button variant="outline" onClick={() => void paste()}>
               <ClipboardPaste aria-hidden />
               Paste
             </Button>
@@ -129,7 +129,7 @@ export function GmailConnectForm({
           {connect.isPending ? "Checking with Google…" : "Connect Gmail"}
         </Button>
         {onDone ? (
-          <Button type="button" variant="ghost" onClick={onDone}>
+          <Button variant="ghost" onClick={onDone}>
             Cancel
           </Button>
         ) : null}

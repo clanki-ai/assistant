@@ -96,7 +96,6 @@ export function ChatComposer({
                   className="size-20 object-cover"
                 />
                 <Button
-                  type="button"
                   size="icon-xs"
                   variant="secondary"
                   className="absolute top-1 right-1"
@@ -142,7 +141,6 @@ export function ChatComposer({
             }}
           />
           <Button
-            type="button"
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
@@ -160,7 +158,6 @@ export function ChatComposer({
           </div>
           {isRunning ? (
             <Button
-              type="button"
               size="icon"
               className="rounded-full"
               disabled={isStopping}

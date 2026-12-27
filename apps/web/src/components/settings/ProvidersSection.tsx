@@ -66,13 +66,7 @@ export function ProvidersSection() {
         <p className="m-0 text-sm text-muted-foreground">
           The AI behind chat and automations. It runs on the server, with your own account.
         </p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isLoading}
-          onClick={() => check.run()}
-        >
+        <Button size="sm" variant="outline" disabled={isLoading} onClick={() => check.run()}>
           <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden />
           Check again
         </Button>
@@ -161,7 +155,6 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         <CardFooter className="flex-wrap gap-2">
           {canSignIn ? (
             <Button
-              type="button"
               size="sm"
               disabled={start.isPending}
               onClick={() => start.run(name, { onSuccess: setSignIn })}
@@ -171,7 +164,6 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
           ) : null}
           {isChosen ? null : (
             <Button
-              type="button"
               size="sm"
               variant={status.state === "ready" ? "default" : "outline"}
               disabled={choose.isPending || status.state === "unavailable"}
@@ -182,7 +174,6 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
           )}
           {canSignOut ? (
             <Button
-              type="button"
               size="sm"
               variant="outline"
               disabled={leave.isPending}
@@ -248,7 +239,7 @@ function SignInSteps({
     return (
       <div className="flex flex-col items-start gap-3">
         <ErrorAlert title="Could not sign in" error={outcome.error} />
-        <Button type="button" size="sm" variant="outline" onClick={onEnd}>
+        <Button size="sm" variant="outline" onClick={onEnd}>
           Close
         </Button>
       </div>
@@ -300,7 +291,6 @@ function SignInSteps({
       <ErrorAlert title="Could not send the code" error={submit.error} />
       <ErrorAlert title="Could not cancel the sign-in" error={cancel.error} />
       <Button
-        type="button"
         size="sm"
         variant="ghost"
         disabled={cancel.isPending}

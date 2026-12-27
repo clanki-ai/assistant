@@ -74,7 +74,6 @@ function AutomationDetailPage() {
 
         <div className="flex flex-wrap gap-2">
           <Button
-            type="button"
             variant={automation.enabled ? "default" : "outline"}
             size="sm"
             disabled={remove.isPending}
@@ -93,7 +92,6 @@ function AutomationDetailPage() {
             Recent runs
           </Link>
           <Button
-            type="button"
             variant="destructive"
             size="sm"
             disabled={remove.isPending}
@@ -107,7 +105,6 @@ function AutomationDetailPage() {
             {remove.isPending ? "Deleting…" : "Delete"}
           </Button>
           <Button
-            type="button"
             variant="outline"
             size="sm"
             disabled={remove.isPending || isLoading}

@@ -46,13 +46,7 @@ export function IntegrationsSection() {
         title="Could not load the integrations"
         error={error}
         action={
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={isLoading}
-            onClick={() => refresh.run()}
-          >
+          <Button size="sm" variant="outline" disabled={isLoading} onClick={() => refresh.run()}>
             Try again
           </Button>
         }
@@ -137,12 +131,11 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
 
       <div className="flex flex-wrap gap-2 pointer-coarse:items-center">
         {status === "error" ? (
-          <Button type="button" size="sm" onClick={() => setIsReplacingKey(true)}>
+          <Button size="sm" onClick={() => setIsReplacingKey(true)}>
             Enter a new app password
           </Button>
         ) : null}
         <Button
-          type="button"
           size="sm"
           variant="outline"
           disabled={sync.isPending || status === "syncing"}
@@ -153,7 +146,6 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
         </Button>
         <EntityButton name="email" size="sm" />
         <Button
-          type="button"
           size="sm"
           variant="outline"
           disabled={disconnect.isPending}
