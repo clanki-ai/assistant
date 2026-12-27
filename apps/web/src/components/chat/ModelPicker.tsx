@@ -13,7 +13,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -108,12 +107,10 @@ function ModelMenu({
           </p>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link to="." search={{ settings: "providers" }} />}>
-            <Settings2 aria-hidden />
-            Provider settings
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        <DropdownMenuItem render={<Link to="." search={{ settings: "providers" }} />}>
+          <Settings2 aria-hidden />
+          Provider settings
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
