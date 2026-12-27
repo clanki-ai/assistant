@@ -79,7 +79,7 @@ export function createToolGate(options: {
   signal: AbortSignal;
   /** Ends the turn with this error. */
   block: (error: ContainmentBroken) => void;
-  /** How long a turn that ended waits for a tool that ignores its signal, and for the store. */
+  /** How long a turn that ended waits for a tool that is running, and for the store. */
   stopLimit?: Duration.Input;
 }): ToolGate {
   const { vendor, sessionId, store, emit, signal, stopLimit = "10 seconds" } = options;
@@ -139,7 +139,7 @@ export function createToolGate(options: {
       running.add(call);
       yield* Deferred.succeed(call.started, true);
       emit({ type: "tool-running", id: call.id });
-      const result = yield* execute(call, signal);
+      const result = yield* execute(call);
       call.result = result;
       // The tool did its work, so the model must hear that, whatever the store does. `close` saves
       // and reports what stays in `running`.
@@ -263,12 +263,7 @@ export function createToolGate(options: {
   ) {
     const moved = yield* move(id, from, outcome, result);
     if (moved) {
-      emit({
-        type: "tool-finished",
-        id,
-        outcome,
-        ...(result === undefined ? {} : { result }),
-      });
+      emit({ type: "tool-finished", id, outcome });
     }
     return moved;
   });
@@ -354,8 +349,8 @@ export function createToolGate(options: {
 }
 
 /** Never fails: the model gets the message of whatever went wrong. */
-const execute = ({ id, tool, input }: OpenCall, signal: AbortSignal): Effect.Effect<ToolResult> =>
-  Effect.suspend(() => tool.execute(input, { callId: id, signal })).pipe(
+const execute = ({ tool, input }: OpenCall): Effect.Effect<ToolResult> =>
+  Effect.suspend(() => tool.execute(input)).pipe(
     Effect.map((result) => ({ text: limit(JSON.stringify(result ?? null)), isError: false })),
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause);

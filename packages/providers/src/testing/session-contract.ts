@@ -150,11 +150,11 @@ export function describeSessions(vendor: FakeVendor): void {
           needsApproval: false,
         },
         { type: "tool-running", id: "call-1" },
-        { type: "tool-finished", id: "call-1", outcome: "finished", result: '["Milk"]' },
+        { type: "tool-finished", id: "call-1", outcome: "finished" },
         { type: "text", delta: "You need milk." },
         { type: "done", stopped: false },
       ]);
-      expect(listRows).toHaveBeenCalledExactlyOnceWith({ limit: 10 }, expect.anything());
+      expect(listRows).toHaveBeenCalledExactlyOnceWith({ limit: 10 });
       expect(vendor.received()).toContain("Milk");
     });
 
@@ -170,7 +170,7 @@ export function describeSessions(vendor: FakeVendor): void {
         "text",
         "done",
       ]);
-      expect(createRow).toHaveBeenCalledExactlyOnceWith({ name: "Eggs" }, expect.anything());
+      expect(createRow).toHaveBeenCalledExactlyOnceWith({ name: "Eggs" });
     });
 
     it("does not run a tool that the user declined, and goes on", async () => {
@@ -282,7 +282,7 @@ export function describeSessions(vendor: FakeVendor): void {
 
       expect(finishedAtStop).toBe(true);
       expect(events.slice(2)).toStrictEqual([
-        { type: "tool-finished", id: "call-1", outcome: "finished", result: "null" },
+        { type: "tool-finished", id: "call-1", outcome: "finished" },
         { type: "done", stopped: true },
       ]);
     });
