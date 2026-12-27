@@ -80,7 +80,6 @@ function EntityDetailPage() {
           </h1>
           <p className="m-0 text-sm text-muted-foreground">
             Created {formatEntityDate(entity.createdAt)}
-            {rows ? ` · ${rows.length} row${rows.length === 1 ? "" : "s"}` : null}
           </p>
         </div>
         <ErrorAlert title="Could not refresh the entity" error={entitiesError} />
@@ -156,7 +155,9 @@ function EntityDetailPage() {
           <div className="flex items-end justify-between gap-3">
             <h2 className="text-base font-medium">Rows</h2>
             {rows ? (
-              <span className="text-xs text-muted-foreground">Showing up to {rows.length}</span>
+              <span className="text-xs text-muted-foreground">
+                {rows.length < 100 ? rows.length : "The newest 100"}
+              </span>
             ) : null}
           </div>
           <ErrorAlert
