@@ -9,11 +9,12 @@ import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 
 export const signInRoute = defineRoute(signInApi, {
-  POST: async ({ request, params }) =>
+  POST: async ({ request, params, readBody }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {
         const name = yield* requireProviderName(params.provider);
-        return apiSuccess(yield* startSignIn(name));
+        const { method } = yield* readBody();
+        return apiSuccess(yield* startSignIn(name, method));
       }),
     ),
   GET: async ({ request, params }) =>

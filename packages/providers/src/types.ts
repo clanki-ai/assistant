@@ -25,8 +25,13 @@ export type ProviderModel = {
   isDefault: boolean;
 };
 
+export type SignInMethod = { id: string; name: string };
+
 export type SignInOptions = {
-  onUrl: (url: string) => void | Promise<void>;
+  /** One of `signInMethods`, or the first. */
+  method?: SignInMethod | undefined;
+  /** `localUrl` needs no code, but works only in a browser on this computer. */
+  onUrl: (url: string, localUrl?: string) => void | Promise<void>;
   readCode: () => Promise<string>;
 };
 
@@ -127,6 +132,7 @@ export type AiProvider = {
   readonly displayName: string;
   readonly sharesSignIn: boolean;
   readonly needsSignInCode: boolean;
+  readonly signInMethods: readonly SignInMethod[];
   readonly status: Effect.Effect<ProviderStatus>;
   signIn: (options: SignInOptions) => Effect.Effect<void, AiError>;
   readonly signOut: Effect.Effect<void, ProviderUnavailable>;

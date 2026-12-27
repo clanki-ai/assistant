@@ -45,18 +45,24 @@ it("saves the model for new chats, from a provider that exists", async () => {
 });
 
 it("signs in from the user's browser, with the page and the code of the vendor", async () => {
-  const signedIn = vi.fn<(code: string) => void>();
+  const signedIn = vi.fn<(code: string, method?: string) => void>();
   providers.mockReturnValue(
     createScriptedProvider({
-      signIn: async ({ onUrl, readCode }) => {
-        await onUrl("https://vendor.example/login");
-        signedIn(await readCode());
+      signIn: async ({ method, onUrl, readCode }) => {
+        await onUrl("https://vendor.example/login", "https://vendor.example/local");
+        signedIn(await readCode(), method?.id);
       },
     }),
   );
-  const step = { url: "https://vendor.example/login", needsCode: true };
+  const step = {
+    url: "https://vendor.example/login",
+    needsCode: true,
+    localUrl: "https://vendor.example/local",
+  };
 
-  expect(await (await callApi(signInRoute, "POST", { params })).json()).toStrictEqual({
+  const start = (method: string) => callApi(signInRoute, "POST", { params, body: { method } });
+  expect((await start("unknown")).status).toBe(400);
+  expect(await (await start("api")).json()).toStrictEqual({
     data: step,
   });
   expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
@@ -66,7 +72,7 @@ it("signs in from the user's browser, with the page and the code of the vendor",
   await callApi(codeRoute, "POST", { params, body: { code: " the-code " } });
 
   expect((await outcome).status).toBe(200);
-  expect(signedIn).toHaveBeenCalledExactlyOnceWith("the-code");
+  expect(signedIn).toHaveBeenCalledExactlyOnceWith("the-code", "api");
   expect((await callApi(codeRoute, "POST", { params, body: { code: "again" } })).status).toBe(409);
 });
 
@@ -79,7 +85,7 @@ it("tells whoever waits for a sign-in that the user cancelled it", async () => {
       },
     }),
   );
-  await callApi(signInRoute, "POST", { params });
+  await callApi(signInRoute, "POST", { params, body: { method: null } });
   const outcome = callApi(signInRoute, "GET", { params });
   expect((await callApi(signInRoute, "DELETE", { params })).status).toBe(200);
 
@@ -115,7 +121,7 @@ it("does not pass on a sign-in page that is not a web page", async () => {
     createScriptedProvider({ signIn: async ({ onUrl }) => onUrl("javascript:alert(1)") }),
   );
 
-  expect((await callApi(signInRoute, "POST", { params })).status).toBe(502);
+  expect((await callApi(signInRoute, "POST", { params, body: { method: null } })).status).toBe(502);
 });
 
 it("tells how a sign-in ended that was over before the page asked", async () => {
@@ -130,7 +136,7 @@ it("tells how a sign-in ended that was over before the page asked", async () => 
       },
     }),
   );
-  await callApi(signInRoute, "POST", { params });
+  await callApi(signInRoute, "POST", { params, body: { method: null } });
   const failed = await vi.waitFor(async () => {
     const response = await callApi(signInRoute, "GET", { params });
     expect(response.status).toBe(502);

@@ -194,10 +194,35 @@ describe("the claude program", () => {
       provider.signIn({ onUrl, readCode: () => Promise.resolve(" the-code\n") }),
     );
 
-    expect(onUrl).toHaveBeenCalledExactlyOnceWith("https://claude.com/oauth/authorize?code=true");
+    expect(onUrl).toHaveBeenCalledExactlyOnceWith(
+      "https://claude.com/oauth/authorize?code=true",
+      undefined,
+    );
     expect(await readFile(join(directory, "received"), "utf8")).toBe(
       "auth login --claudeai: the-code\n",
     );
+  });
+
+  it.each([
+    { redirect: "http://localhost:4321/callback", isLocal: true },
+    { redirect: "https://platform.claude.com/callback", isLocal: false },
+  ])("offers a page without a code only when it returns to $redirect", async (page) => {
+    const opened = `https://claude.com/authorize?redirect_uri=${encodeURIComponent(page.redirect)}`;
+    const provider = await createProvider(
+      `"$BROWSER" '${opened}'\necho 'https://claude.ai/login'\necho "$*" > received\nread shown`,
+    );
+    const onUrl = vi.fn<(url: string, localUrl?: string) => void>();
+    const method = provider.signInMethods.find(({ id }) => id === "console");
+
+    await Effect.runPromise(
+      provider.signIn({ method, onUrl, readCode: () => Promise.resolve("done") }),
+    );
+
+    expect(onUrl).toHaveBeenCalledExactlyOnceWith(
+      "https://claude.ai/login",
+      page.isLocal ? opened : undefined,
+    );
+    expect(await readFile(join(directory, "received"), "utf8")).toBe("auth login --console\n");
   });
 
   it("fails the sign-in, not the server, when the page cannot be shown", async () => {
