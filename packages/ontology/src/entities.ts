@@ -173,15 +173,3 @@ export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInpu
   yield* addColumns(entity.name, input.addColumns);
   return yield* withColumns(entity);
 });
-
-export const markEntityManagedBy = (
-  entityName: string,
-  managedBy: string,
-  contractVersion: number,
-) =>
-  query((db) =>
-    db
-      .update(ontologyEntities)
-      .set({ managedBy, contractVersion })
-      .where(eq(ontologyEntities.name, entityName)),
-  );

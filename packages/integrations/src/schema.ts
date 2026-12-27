@@ -1,24 +1,16 @@
 import * as Effect from "effect/Effect";
 
-import {
-  addColumns,
-  createEntity,
-  getEntityByName,
-  markEntityManagedBy,
-} from "@clanki/ontology/entities";
+import { addColumns, createEntity, getEntityByName } from "@clanki/ontology/entities";
 import { getEntityColumns } from "@clanki/ontology/introspect";
 import { createLink, listLinks } from "@clanki/ontology/links";
 
 import type { IntegrationContract } from "./contracts/types.ts";
-import { findMissingContractColumns } from "./schema-validation.ts";
 
 const ensureContractEntity = Effect.fnUntraced(function* (
   contract: IntegrationContract,
   entity: IntegrationContract["entities"][number],
 ) {
-  const existing = yield* getEntityByName(entity.name);
-
-  if (!existing) {
+  if (!(yield* getEntityByName(entity.name))) {
     yield* createEntity(
       { name: entity.name, columns: entity.columns },
       { managedBy: contract.type, contractVersion: contract.version },
@@ -26,15 +18,11 @@ const ensureContractEntity = Effect.fnUntraced(function* (
     return;
   }
 
-  const existingColumns = yield* getEntityColumns(entity.name);
+  const existing = new Set((yield* getEntityColumns(entity.name)).map(({ name }) => name));
   yield* addColumns(
     entity.name,
-    yield* findMissingContractColumns(existingColumns, entity.columns),
+    entity.columns.filter(({ name }) => !existing.has(name)),
   );
-
-  if (!existing.managedBy) {
-    yield* markEntityManagedBy(entity.name, contract.type, contract.version);
-  }
 });
 
 const ensureContractLink = Effect.fnUntraced(function* (
