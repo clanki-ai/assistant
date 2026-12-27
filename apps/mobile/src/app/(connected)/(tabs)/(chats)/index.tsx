@@ -27,13 +27,6 @@ export default function ChatsScreen() {
           onPress={() => router.push("/settings")}
         />
       </Stack.Toolbar>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon="square.and.pencil"
-          accessibilityLabel="New chat"
-          onPress={() => open("new")}
-        />
-      </Stack.Toolbar>
       <ItemList
         items={chats}
         getKey={({ id }) => id}
