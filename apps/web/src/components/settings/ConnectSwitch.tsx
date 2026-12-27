@@ -11,7 +11,7 @@ export function ConnectSwitch() {
   return (
     <SwitchItem
       title="Reach Clanki from anywhere with Connect"
-      description="Goes through a relay on the internet, which cannot read your data."
+      description="Goes over the internet. Connect cannot read your data."
       isOn={state?.isOn}
       isChanging={flip.isPending}
       onChange={flip.run}
@@ -20,7 +20,7 @@ export function ConnectSwitch() {
       {state?.account === "connected" ? <ConnectedAccount /> : null}
       {state?.isOn && state.account !== "missing" ? (
         <p className="text-sm text-muted-foreground" role="status">
-          {state.isConnected ? "Connected to the relay." : "Connecting to the relay…"}
+          {state.isConnected ? "Your devices can reach this computer." : "Connecting…"}
         </p>
       ) : null}
       <ErrorAlert

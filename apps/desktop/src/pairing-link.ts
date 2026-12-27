@@ -9,6 +9,4 @@ export function isConnectLink(text: string): boolean {
 export const findLink = (args: string[]) => args.find((argument) => isConnectLink(argument));
 
 export const describeServer = ({ server }: PairingLink) =>
-  server.type === "token"
-    ? new URL(server.origin).host
-    : `a computer that is reached through ${server.relay}`;
+  server.type === "token" ? new URL(server.origin).host : "a computer that is reached with Connect";

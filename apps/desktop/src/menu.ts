@@ -57,9 +57,9 @@ export function getMenuTemplate({
       ],
     },
     {
-      label: "Server",
+      label: "Connection",
       submenu: [
-        { label: "Connect to a server…", enabled: canConnect, click: onConnect },
+        { label: "Connect to another computer…", enabled: canConnect, click: onConnect },
         { label: "Use this computer", enabled: canConnect && isElsewhere, click: onReturn },
       ],
     },

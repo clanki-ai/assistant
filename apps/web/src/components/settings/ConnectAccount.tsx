@@ -31,8 +31,8 @@ export function ConnectSignIn({ signIn }: { signIn: SignIn | null }) {
       ) : (
         <>
           <p>
-            This relay requires an account. It keeps your email address and which computer is
-            connected, and nothing of your data.
+            Connect needs an account. It keeps your email address and which computer is connected,
+            and nothing of your data.
           </p>
           <Button
             size="sm"

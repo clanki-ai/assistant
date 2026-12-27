@@ -144,8 +144,9 @@ export function signInPage(
       )}
       ${methods.length === 0 ? html`<p role="alert">Signing in is not possible yet.</p>` : null}
       <p class="muted">
-        The account lets your computer use the relay of Clanki. It keeps your email address and
-        which computer is connected. Your data stays on your computer.
+        The account lets your devices reach your computer with Connect. It keeps your email address
+        and which computer is connected. Your data stays on your computer, and Connect cannot read
+        it.
       </p>`,
   );
 }
@@ -163,8 +164,8 @@ export function confirmPage(
         replaced
           ? html`<p role="alert">
               Your account has a computer already, connected on ${formatDay(replaced.connected_at)}.
-              This one replaces it, and your devices then no longer reach the other one through the
-              relay.
+              This one replaces it, and your devices then no longer reach the other one with
+              Connect.
             </p>`
           : null
       }
@@ -224,7 +225,7 @@ export const deletePage = (user: User) =>
     "Delete your account?",
     html`<p>
         This deletes ${user.email} and everything else we keep about you. Your devices then no
-        longer reach your computer through the relay. The data in Clanki stays on your computer.
+        longer reach your computer with Connect. The data in Clanki stays on your computer.
       </p>
       <form method="post" action="/delete">
         <button type="submit" class="danger">Delete account</button>
