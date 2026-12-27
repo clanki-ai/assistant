@@ -143,5 +143,5 @@ export const markAutomationRunFailed = (runId: number, message: string) =>
   updateRun(runId, { status: "failed", error: message, finishedAt: new Date() });
 
 export function isTerminalRunStatus(status: AutomationRunStatus): boolean {
-  return status === "success" || status === "failed" || status === "skipped";
+  return status === "success" || status === "failed";
 }
