@@ -9,8 +9,11 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
-import type { AutomationRunRecord, AutomationRunStatus } from "@clanki/contracts/automations/types";
-import type { OntologyEvent } from "@clanki/contracts/ontology/types";
+import type {
+  AutomationRunRecord,
+  AutomationRunStatus,
+  TriggerEvent,
+} from "@clanki/contracts/automations/types";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -114,7 +117,7 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
                 <TableHead>Status</TableHead>
                 <TableHead>Started</TableHead>
                 <TableHead>Finished</TableHead>
-                <TableHead>Trigger row</TableHead>
+                <TableHead>Trigger</TableHead>
                 <TableHead>Error</TableHead>
               </TableRow>
             </TableHeader>
@@ -131,7 +134,7 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
                     {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
                   </TableCell>
                   <TableCell className="text-sm">
-                    <TriggerRow event={run.triggerSnapshot} />
+                    <RunTrigger event={run.triggerSnapshot} />
                   </TableCell>
                   <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
                     {run.error ?? "—"}
@@ -152,7 +155,7 @@ function RunCard({ run }: { run: AutomationRunRecord }) {
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <RunStatusBadge status={run.status} />
-          <TriggerRow event={run.triggerSnapshot} />
+          <RunTrigger event={run.triggerSnapshot} />
         </div>
         <p className="m-0 text-xs text-muted-foreground">
           {run.startedAt ? `Started ${formatEntityDate(run.startedAt)}` : "Not started"}
@@ -164,7 +167,10 @@ function RunCard({ run }: { run: AutomationRunRecord }) {
   );
 }
 
-function TriggerRow({ event }: { event: OntologyEvent }) {
+function RunTrigger({ event }: { event: TriggerEvent }) {
+  if (event.type === "schedule") {
+    return <span>Scheduled for {formatEntityDate(new Date(event.scheduledAt))}</span>;
+  }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <EntityButton name={event.entity} />

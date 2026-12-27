@@ -120,6 +120,9 @@ function AutomationDetailPage() {
             <CardDescription>
               <TriggerSummary trigger={automation.definition.trigger} />
             </CardDescription>
+            {automation.enabled && automation.nextRunAt ? (
+              <CardDescription>Next run {formatEntityDate(automation.nextRunAt)}</CardDescription>
+            ) : null}
           </CardHeader>
         </Card>
 

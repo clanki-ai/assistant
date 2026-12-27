@@ -1,5 +1,6 @@
 import { isObject } from "effect/Predicate";
 
+import { describeCron } from "../../automations/schedule.ts";
 import type {
   AgentContextItem,
   AutomationDefinition,
@@ -20,12 +21,21 @@ export type ApprovalStep = {
   change?: ApprovalChange;
 };
 
-type Scope = { entity: string; stepKeys: string[] };
+/** Without an entity, a schedule starts the automation. */
+type Scope = { entity: string | null; stepKeys: string[] };
+
+const SCHEDULE_PATHS: Record<string, string> = {
+  "trigger.scheduledAt": "the time in the schedule",
+  "trigger.previousAt": "the time of the previous run",
+};
 
 const TEMPLATE = /\{\{([^}]+)\}\}/g;
 
 function describePath(path: string, { entity, stepKeys }: Scope): Inline {
   const [root, second = "", ...rest] = path.split(".");
+  if (root === "trigger" && entity === null) {
+    return [SCHEDULE_PATHS[path] ?? { code: path }];
+  }
   if (path === "trigger.rowId") {
     return [`the id of the ${entity}`];
   }
@@ -109,7 +119,7 @@ const listNames = (names: readonly string[]): Inline =>
 function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
   const source =
     item.source === "path"
-      ? item.path === "trigger.row" && item.fields
+      ? item.path === "trigger.row" && item.fields && scope.entity !== null
         ? [`the ${scope.entity}`]
         : describePath(item.path, scope)
       : [`the ${item.entity} with id `, ...describeValue(item.rowId, scope)];
@@ -226,7 +236,7 @@ function describeStep(
             : []),
           {
             type: "warning",
-            text: `This address gets the whole ${scope.entity}${index === 0 ? "" : ", and the results of all earlier steps"}.`,
+            text: `This address gets ${scope.entity === null ? "the times of the schedule" : `the whole ${scope.entity}`}${index === 0 ? "" : ", and the results of all earlier steps"}.`,
           },
         ],
       };
@@ -240,19 +250,36 @@ const TRIGGER_WORDS = {
   "row.deleted": ["any ", " is deleted"],
 } as const;
 
-export function describeTrigger({ type, entity }: AutomationDefinition["trigger"]): Inline {
-  const [before, after] = TRIGGER_WORDS[type];
-  return [before, { code: entity }, after];
+/** Continues a sentence such as "It runs". */
+export function describeTrigger(trigger: AutomationDefinition["trigger"]): Inline {
+  if (trigger.type === "schedule") {
+    const { cron, timeZone } = trigger;
+    return ["on a schedule: ", describeCron(cron) ?? { code: cron }, ", in ", { code: timeZone }];
+  }
+  const [before, after] = TRIGGER_WORDS[trigger.type];
+  return [`when ${before}`, { code: trigger.entity }, after];
 }
 
+const startSentence = (text: Inline): Inline =>
+  text.map((piece, index) =>
+    index === 0 && typeof piece === "string"
+      ? piece.charAt(0).toUpperCase() + piece.slice(1)
+      : piece,
+  );
+
 export function describeDefinition({ trigger, steps }: AutomationDefinition): ApprovalStep[] {
-  const scope = { entity: trigger.entity, stepKeys: steps.map(({ key }) => key) };
+  const isScheduled = trigger.type === "schedule";
+  const scope = {
+    entity: isScheduled ? null : trigger.entity,
+    stepKeys: steps.map(({ key }) => key),
+  };
+  const filters = isScheduled ? [] : (trigger.filter?.all ?? []);
   return [
     {
       id: "trigger",
       number: null,
-      title: ["When ", ...describeTrigger(trigger)],
-      blocks: (trigger.filter?.all ?? []).map((clause, index) => describeFilter(clause, index)),
+      title: startSentence(describeTrigger(trigger)),
+      blocks: filters.map((clause, index) => describeFilter(clause, index)),
     },
     ...steps.map((step, index) => {
       const { title, blocks } = describeStep(step, index, scope);

@@ -4,6 +4,7 @@ import { closeDatabase, initDatabase } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder } from "@clanki/db/migrations";
 import { ensurePrivateDirectory } from "@clanki/db/private-file";
+import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { JobRunner } from "@clanki/engine/jobs";
 import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
@@ -63,6 +64,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
 
   // Last, because the cleanup above would mark the work of a job as interrupted.
   await runEffect(JobRunner.use((runner) => runner.start));
+  await runEffect(Scheduler.use((scheduler) => scheduler.start));
   holder.clankiHasStarted = true;
 }
 
@@ -79,6 +81,7 @@ export async function stopRuntime(): Promise<void> {
   await runEffect(stopConnect);
   // Before the jobs, which would otherwise wait for mail until they are interrupted.
   await runEffect(stopMailboxes);
+  await runEffect(Scheduler.use((scheduler) => scheduler.stop));
   await Promise.all([
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),
     runEffect(stopAllChats),

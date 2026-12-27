@@ -9,6 +9,7 @@
     "./automations/registry": "./src/automations/registry.ts",
     "./automations/run": "./src/automations/run.ts",
     "./automations/runs": "./src/automations/runs.ts",
+    "./automations/scheduler": "./src/automations/scheduler.ts",
     "./jobs": "./src/jobs/index.ts"
   },
   "dependencies": {

@@ -6,7 +6,6 @@ import {
   ontologyEventSchema,
   ontologyEventTypeSchema,
   rowValueSchema,
-  type OntologyEvent,
 } from "../ontology/types.ts";
 import {
   nonEmptyStringSchema,
@@ -143,13 +142,22 @@ export const automationStepSchema = unionBy("type", [
   webhookStepSchema,
 ]);
 
+const rowTriggerSchema = strictStruct({
+  type: ontologyEventTypeSchema,
+  entity: identifierSchema,
+  filter: Schema.optionalKey(filterSchema),
+});
+
+const scheduleTriggerSchema = strictStruct({
+  type: Schema.Literal("schedule"),
+  /** Minute, hour, day of the month, month and day of the week. */
+  cron: nonEmptyStringSchema,
+  timeZone: nonEmptyStringSchema,
+});
+
 export const automationDefinitionSchema = strictStruct({
   version: Schema.Literal(1),
-  trigger: strictStruct({
-    type: ontologyEventTypeSchema,
-    entity: identifierSchema,
-    filter: Schema.optionalKey(filterSchema),
-  }),
+  trigger: Schema.Union([rowTriggerSchema, scheduleTriggerSchema]),
   steps: Schema.Array(automationStepSchema).check(Schema.isMinLength(1)),
 });
 
@@ -197,13 +205,27 @@ export type CreateAutomationInput = typeof createAutomationSchema.Type;
 export type UpdateAutomationInput = typeof updateAutomationSchema.Type;
 export type AutomationRunStatus = typeof automationRunStatusSchema.Type;
 
+const scheduleEventSchema = Schema.Struct({
+  id: nonEmptyStringSchema,
+  type: Schema.Literal("schedule"),
+  /** The time in the schedule, which is earlier than the run when the server was not running. */
+  scheduledAt: nonEmptyStringSchema,
+  previousAt: Schema.NullOr(nonEmptyStringSchema),
+});
+
+export const triggerEventSchema = Schema.Union([ontologyEventSchema, scheduleEventSchema]);
+
+export type ScheduleTrigger = typeof scheduleTriggerSchema.Type;
+export type ScheduleEvent = typeof scheduleEventSchema.Type;
+export type TriggerEvent = typeof triggerEventSchema.Type;
+
 export const automationRunRecordSchema = Schema.Struct({
   id: Schema.Finite,
   automationId: Schema.Finite,
   eventId: Schema.String,
   status: automationRunStatusSchema,
   definitionSnapshot: automationDefinitionSchema,
-  triggerSnapshot: ontologyEventSchema,
+  triggerSnapshot: triggerEventSchema,
   stepResults: Schema.NullOr(jsonRecordSchema),
   error: Schema.NullOr(Schema.String),
   startedAt: Schema.NullOr(Schema.DateFromString),
@@ -213,7 +235,7 @@ export const automationRunRecordSchema = Schema.Struct({
 export type AutomationRunRecord = typeof automationRunRecordSchema.Type;
 
 export type RunContext = {
-  trigger: OntologyEvent;
+  trigger: TriggerEvent;
   steps: Record<string, unknown>;
 };
 
@@ -224,6 +246,8 @@ export const automationRecordSchema = Schema.Struct({
   description: Schema.NullOr(Schema.String),
   enabled: Schema.Boolean,
   definition: automationDefinitionSchema,
+  /** Null when the automation is disabled or has no schedule. */
+  nextRunAt: Schema.NullOr(Schema.DateFromString),
   createdAt: Schema.DateFromString,
   updatedAt: Schema.DateFromString,
 });

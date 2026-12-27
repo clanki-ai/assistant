@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -7,7 +7,6 @@ import type { Database } from "@clanki/db";
 import { query } from "@clanki/db/service";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "../jobs/index.ts";
-import { ontologyEventSchema, type OntologyEvent } from "@clanki/contracts/ontology/types";
 import { jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
@@ -15,8 +14,12 @@ import type {
   AutomationRecord,
   AutomationRunRecord,
   AutomationRunStatus,
+  TriggerEvent,
 } from "@clanki/contracts/automations/types";
-import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
+import {
+  automationDefinitionSchema,
+  triggerEventSchema,
+} from "@clanki/contracts/automations/types";
 
 function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): AutomationRunRecord {
   return {
@@ -27,7 +30,7 @@ function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): Automat
       "Invalid definition snapshot",
     ),
     triggerSnapshot: parseUnknown(
-      Schema.fromJsonString(ontologyEventSchema),
+      Schema.fromJsonString(triggerEventSchema),
       row.triggerSnapshot,
       "Invalid trigger snapshot",
     ),
@@ -69,12 +72,27 @@ export const findAutomationRun = Effect.fnUntraced(function* ({
   return row ? toAutomationRunRecord(row) : null;
 });
 
+export const findLatestAutomationRun = Effect.fnUntraced(function* (automationId: number) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(automationRuns)
+      .where(eq(automationRuns.automationId, automationId))
+      .orderBy(desc(automationRuns.id))
+      .limit(1),
+  );
+
+  const row = rows.at(0);
+  return row ? toAutomationRunRecord(row) : null;
+});
+
 // Run these in one batch, so that a run and its job never exist without each other.
 export function automationRunStatements(
   db: Database,
   automation: AutomationRecord,
-  event: OntologyEvent,
-): Array<BatchItem<"sqlite">> {
+  event: TriggerEvent,
+  onlyIf?: SQL,
+): [BatchItem<"sqlite">, BatchItem<"sqlite">] {
   const jobId = `${automationRunJob.name}:${automation.id}:${event.id}`;
 
   return [
@@ -98,7 +116,7 @@ export function automationRunStatements(
             finishedAt: sql`NULL`.as("finished_at"),
           })
           .from(automations)
-          .where(eq(automations.id, automation.id)),
+          .where(and(eq(automations.id, automation.id), onlyIf)),
       )
       .onConflictDoNothing(),
     enqueueJob(

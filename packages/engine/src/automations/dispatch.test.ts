@@ -59,7 +59,9 @@ it("stores a run and its job for each matching row", async () => {
 
   const runs = await runWithDb(listAutomationRuns(automationId));
   expect(
-    runs.map(({ triggerSnapshot }) => triggerSnapshot).toSorted((a, b) => a.rowId - b.rowId),
+    runs
+      .flatMap(({ triggerSnapshot: event }) => (event.type === "schedule" ? [] : [event]))
+      .toSorted((a, b) => a.rowId - b.rowId),
   ).toMatchObject([
     { rowId: 1, source, row: { id: 1, title: "book" } },
     { rowId: 3, source, row: { id: 3, title: "notebook" } },

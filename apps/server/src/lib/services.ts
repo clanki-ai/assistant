@@ -6,6 +6,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 
 import { AppError } from "@clanki/contracts/errors";
 import { Db } from "@clanki/db/service";
+import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { MailServer } from "@clanki/integrations/mail/connection";
 import { LoginLimit } from "@clanki/integrations/mail/login-limit";
 import { MailSync } from "@clanki/integrations/mail/mail-sync";
@@ -19,6 +20,7 @@ import { Turns } from "#/lib/chats/turns.ts";
 import { Connect } from "#/lib/connect/service.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mailSettings } from "#/lib/mail.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 const layer = jobRunnerLayer.pipe(
   // What the jobs use, so it stops after them.
@@ -28,6 +30,7 @@ const layer = jobRunnerLayer.pipe(
       Connect.layer,
       FailureLimiter.layer,
       PhoneAddress.layer,
+      Scheduler.layer(captureUnexpectedError),
       SessionEnds.layer,
       SignIns.layer,
       Tailscale.layer,

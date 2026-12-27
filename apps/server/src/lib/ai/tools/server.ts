@@ -157,16 +157,18 @@ function defineTools(userId: string) {
     }),
     defineTool({
       name: "create_automation",
-      description: `Create an event-driven automation that runs when entity rows change.
+      description: `Create an automation that runs when entity rows change, or on a schedule.
 
 Trigger types: row.created, row.updated, row.deleted on a specific entity. Optional filter.all clauses use field/op/value (eq, neq, contains, starts_with, ends_with, gt, gte, lt, lte, is_null, is_not_null).
+
+For a schedule, use trigger { "type": "schedule", "cron": "0 8 * * 1-5", "timeZone": "Europe/Amsterdam" }. The cron expression has 5 fields: minute, hour, day of the month, month, day of the week. The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}; use that unless the user says otherwise. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row. After the server was off or asleep, the automation runs once, not once for each time it missed.
 
 Step types (each needs a unique lowercase key):
 - run_agent: LLM step with prompt; requires outputSchema. Leave out tools, which do not work yet. Use context to inject the user's data into the prompt (path-based values from trigger/steps, or entity_row lookups). Example context: [{ "source": "path", "path": "trigger.row", "fields": ["subject", "body_text"] }, { "source": "entity_row", "entity": "person", "rowId": "{{trigger.row.sender_id}}", "fields": ["name", "email"] }].
 - insert_row / update_row / upsert_row: write to user-managed entities only (not email or person). Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
 - webhook: POST/PUT/PATCH to a URL.
 
-Definition shape: { version: 1, trigger: { type, entity, filter? }, steps: [...] }.`,
+Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "schedule", cron, timeZone }, steps: [...] }.`,
       inputSchema: toToolInput(createAutomationSchema),
       needsApproval: true,
       run: (input) => createAutomation(userId, input),
