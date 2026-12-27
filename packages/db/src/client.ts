@@ -120,10 +120,14 @@ export async function connectDatabase(file: string) {
   }
 }
 
+export async function getDatabaseFile(client: Client): Promise<string> {
+  const [database] = (await client.execute("PRAGMA database_list")).rows;
+  return Schema.decodeUnknownSync(Schema.String)(database?.file);
+}
+
 /** Until this runs, the log still has what was deleted. False when another program has it open. */
 export async function emptyWriteAheadLog(client: Client): Promise<boolean> {
-  const [database] = (await client.execute("PRAGMA database_list")).rows;
-  const url = pathToFileURL(Schema.decodeUnknownSync(Schema.String)(database?.file)).href;
+  const url = pathToFileURL(await getDatabaseFile(client)).href;
   // The timeout belongs to a connection, so this takes one of its own.
   const other = createClient({ url, timeout: CHECKPOINT_TIMEOUT_MS, concurrency: 1 });
   try {

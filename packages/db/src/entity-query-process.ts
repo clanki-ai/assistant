@@ -1,0 +1,199 @@
+/**
+ * Runs the SQL of apps, which nobody has checked, for `entity-queries.ts`. It is a process, because
+ * nothing else stops a statement that has started. That also keeps the SQLite of Node away from
+ * libSQL: two copies of SQLite in one process break each other's locks on the database.
+ */
+import { constants, DatabaseSync, type StatementSync } from "node:sqlite";
+import { Worker } from "node:worker_threads";
+
+import * as Schema from "effect/Schema";
+
+import {
+  type EntityQuery,
+  type EntityQueryAnswer,
+  entityQuerySchema,
+} from "./entity-query-messages.ts";
+
+const MAX_ROWS = 5_000;
+const MAX_CHARACTERS = 2_000_000;
+const MAX_MEMORY_BYTES = 100_000_000;
+const BUSY_TIMEOUT_MS = 1_000;
+/** SQLite marks functions with it that do more than calculate, such as `load_extension()`. */
+const SQLITE_DIRECTONLY = 0x80_000;
+
+// Its input ends with the server, however that dies. This thread would not notice during a query.
+// oxlint-disable-next-line no-new -- it lives as long as this process
+new Worker(
+  `require("node:fs").readSync(0, Buffer.alloc(1)); process.kill(process.pid, "SIGKILL");`,
+  { eval: true },
+);
+
+class Refusal extends Error {}
+
+/** Refuses all but reading. Which tables is for `findTables()`. */
+function restrict(db: DatabaseSync) {
+  const unsafeFunctions = new Set(
+    db
+      .prepare("SELECT name FROM pragma_function_list WHERE flags & ?")
+      .all(SQLITE_DIRECTONLY)
+      .map(({ name }) => name),
+  );
+  const outcome = { refusal: "" };
+  const refuse = (reason: string) => {
+    outcome.refusal ||= reason;
+    return constants.SQLITE_DENY;
+  };
+
+  db.setAuthorizer((action, _first, name) => {
+    switch (action) {
+      case constants.SQLITE_SELECT:
+      case constants.SQLITE_RECURSIVE:
+      case constants.SQLITE_READ:
+        return constants.SQLITE_OK;
+      case constants.SQLITE_FUNCTION:
+        return unsafeFunctions.has((name ?? "").toLowerCase())
+          ? refuse(`The query may not use the function "${name}".`)
+          : constants.SQLITE_OK;
+      default:
+        return refuse("The query may only read rows, with one SELECT statement.");
+    }
+  });
+  return outcome;
+}
+
+type Values = Array<string | number | bigint | null>;
+
+/** The steps in which SQLite opens something to read, whether a table or a list of its own. */
+function explainOpens(db: DatabaseSync, sql: string, values: Values = []) {
+  return db
+    .prepare(`EXPLAIN ${sql}`)
+    .all(...values)
+    .filter(({ opcode }) => /open/iu.test(String(opcode)));
+}
+
+const describeRefusal = (what: string) =>
+  `The query may not read ${what}. It may read only the tables of entities, which are named "entity_" and then the name of the entity.`;
+
+/**
+ * Finds the tables that a query reads by what its plan opens, and refuses all that it does not know.
+ * The authorizer cannot do this: SQLite does not tell it of a table when a query only names its
+ * columns in USING, or not at all with NATURAL JOIN.
+ */
+function findTables(
+  db: DatabaseSync,
+  { sql, values, tables }: { sql: string; values: Values; tables: ReadonlySet<string> },
+): string[] {
+  const roots = db.prepare("SELECT rootpage, tbl_name FROM sqlite_schema WHERE rootpage > 0").all();
+  // The plan names a table by the page where it or one of its indexes begins.
+  const tableAt = new Map(roots.map(({ rootpage, tbl_name: name }) => [rootpage, String(name)]));
+  // SQLite makes these from a value, such as a list in a column. The plan has their address in memory.
+  const jsonTables = new Set(
+    explainOpens(db, "SELECT * FROM json_each('[]'), json_tree('[]')").map(({ p4 }) => p4),
+  );
+
+  const found = new Set<string>();
+  for (const { opcode, p2: page, p3: database, p4 } of explainOpens(db, sql, values)) {
+    switch (opcode) {
+      case "OpenRead":
+      case "ReopenIdx": {
+        // Database 0 is ours, and 1 has the temporary tables.
+        const table = database === 0 ? tableAt.get(page) : undefined;
+        if (table === undefined || !tables.has(table)) {
+          throw new Refusal(describeRefusal(table === undefined ? "the schema" : `"${table}"`));
+        }
+        found.add(table);
+        break;
+      }
+      case "VOpen":
+        if (!jsonTables.has(p4)) {
+          throw new Refusal(describeRefusal("a table that SQLite makes itself"));
+        }
+        break;
+      // Lists that SQLite fills with what it has read.
+      case "OpenAutoindex":
+      case "OpenDup":
+      case "OpenEphemeral":
+      case "OpenPseudo":
+      case "SorterOpen":
+        break;
+      default:
+        throw new Refusal(describeRefusal(`with the step ${String(opcode)}`));
+    }
+  }
+  return [...found].toSorted();
+}
+
+function checkStatement(statement: StatementSync, sql: string): void {
+  const rest = sql.slice(statement.sourceSQL.length);
+  if (rest.replaceAll(/--.*|\/\*[\s\S]*?\*\/|[\s;]/gu, "") !== "") {
+    throw new Refusal("The query may have only one statement.");
+  }
+  const names = statement.columns().map(({ name }) => name);
+  const repeated = names.find((name, index) => names.indexOf(name) !== index);
+  if (repeated !== undefined) {
+    throw new Refusal(
+      `The answer has more than one column "${repeated}". Give each its own name with AS.`,
+    );
+  }
+}
+
+function readRows(statement: StatementSync, values: Values) {
+  const rows = [];
+  let characters = 0;
+  for (const row of statement.iterate(...values)) {
+    const blob = Object.entries(row).find(([, value]) => value instanceof Uint8Array);
+    if (blob) {
+      throw new Refusal(`The column "${blob[0]}" is binary. Read it with hex().`);
+    }
+    rows.push(row);
+    characters += JSON.stringify(row).length;
+    if (rows.length > MAX_ROWS) {
+      throw new Refusal(
+        `The answer has more than ${MAX_ROWS} rows. Use LIMIT, or let the query summarize them.`,
+      );
+    }
+    if (characters > MAX_CHARACTERS) {
+      throw new Refusal(
+        `The answer has more than ${MAX_CHARACTERS} characters. Read fewer columns or rows.`,
+      );
+    }
+  }
+  return rows;
+}
+
+function runQuery({ file, sql, params, ...input }: EntityQuery): unknown {
+  const tables = new Set(input.tables);
+  // SQLite gets a number of JavaScript as 1.0, and `7 || ' days'` would be "7.0 days".
+  const values = params.map((value) =>
+    typeof value === "boolean" || Number.isSafeInteger(value) ? BigInt(Number(value)) : value,
+  );
+  const db = new DatabaseSync(file, {
+    readOnly: true,
+    timeout: BUSY_TIMEOUT_MS,
+    // Of one value or row. Node 26 has only this one, because its SQLite does not count its memory.
+    limits: { length: MAX_MEMORY_BYTES },
+  });
+  try {
+    db.exec(`PRAGMA hard_heap_limit = ${MAX_MEMORY_BYTES}`);
+    // The tables cannot change between the look at the plan and the query.
+    db.exec("BEGIN");
+    const outcome = restrict(db);
+    try {
+      const statement = db.prepare(sql);
+      checkStatement(statement, sql);
+      const found = findTables(db, { sql, values, tables });
+      return { rows: readRows(statement, values), tables: found };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { refusal: outcome.refusal || message } satisfies EntityQueryAnswer;
+    }
+  } finally {
+    db.close();
+  }
+}
+
+const parseQuery = Schema.decodeUnknownSync(entityQuerySchema);
+
+process.on("message", (message) => {
+  process.send?.(runQuery(parseQuery(message)));
+});

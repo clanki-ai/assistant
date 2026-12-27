@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 
 import { AppError } from "@clanki/contracts/errors";
+import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
 import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { MailServer } from "@clanki/integrations/mail/connection";
@@ -31,6 +32,7 @@ const layer = jobRunnerLayer.pipe(
     Layer.mergeAll(
       AiRequests.layer,
       Connect.layer,
+      EntityQueries.layer,
       FailureLimiter.layer,
       PhoneAddress.layer,
       Scheduler.layer(captureUnexpectedError),

@@ -67,6 +67,8 @@ async function buildServer() {
   await Promise.all([
     bundle(join(repository, "apps/server"), "bin/desktop.ts", dist, Object.keys(NOT_BUNDLED)),
     bundle(desktop, "src/server-host.ts", dist, []),
+    // `@clanki/db/entity-queries` looks for it next to the bundle.
+    bundle(join(repository, "packages/db"), "src/entity-query-process.ts", dist, []),
     run(
       "pnpm",
       ["--filter", "@clanki/web", "exec", "vp", "build", "--outDir", join(server, "web")],

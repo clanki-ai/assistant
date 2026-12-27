@@ -4,6 +4,7 @@ import { modelsRoute } from "./routes/ai-provider/$provider/models.ts";
 import { signInCodeRoute } from "./routes/ai-provider/$provider/sign-in-code.ts";
 import { signInRoute } from "./routes/ai-provider/$provider/sign-in.ts";
 import { signOutRoute } from "./routes/ai-provider/$provider/sign-out.ts";
+import { appQueryRoute } from "./routes/app-query.ts";
 import { appsRoute } from "./routes/apps.ts";
 import { appRoute } from "./routes/apps/$slug.ts";
 import { automationsRoute } from "./routes/automations.ts";
@@ -49,6 +50,7 @@ export const routes: ApiRoute[] = [
   signInCodeRoute,
   signInRoute,
   signOutRoute,
+  appQueryRoute,
   appsRoute,
   appRoute,
   automationsRoute,
