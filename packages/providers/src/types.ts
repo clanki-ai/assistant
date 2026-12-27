@@ -38,12 +38,9 @@ export type AgentTool = {
   needsApproval: boolean;
   /**
    * Receives input that passed `inputSchema`. The result is sent to the model as JSON. Nothing
-   * interrupts it: `signal` only tells it that the turn ended.
+   * interrupts it.
    */
-  execute: (
-    input: unknown,
-    context: { callId: string; signal: AbortSignal },
-  ) => Effect.Effect<unknown, ToolFailed>;
+  execute: (input: unknown) => Effect.Effect<unknown, ToolFailed>;
 };
 
 export type SessionOptions = {
@@ -75,7 +72,7 @@ export type SessionEvent =
   /** With `needsApproval`, the call waits for `decide()`. `input` is exactly what will run. */
   | { type: "tool-call"; id: string; name: string; input: unknown; needsApproval: boolean }
   | { type: "tool-running"; id: string }
-  | { type: "tool-finished"; id: string; outcome: ToolOutcome; result?: string }
+  | { type: "tool-finished"; id: string; outcome: ToolOutcome }
   /** Always the last event, unless the stream failed. */
   | { type: "done"; stopped: boolean };
 

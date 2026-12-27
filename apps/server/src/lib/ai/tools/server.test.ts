@@ -123,9 +123,8 @@ it("refuses input that does not match without the gate too, also when the check 
     vi.spyOn(check, "validate").mockImplementation((input) => Promise.resolve(validate(input)));
   }
 
-  const { signal } = new AbortController();
   for (const { name, execute } of tools) {
-    const running = Effect.runPromise(execute("evil", { callId: "call-1", signal }));
+    const running = Effect.runPromise(execute("evil"));
     await expect(running).rejects.toMatchObject({
       _tag: "ToolFailed",
       message: `${name} got input that does not match its schema`,
