@@ -1,4 +1,3 @@
-import { Stack, useRouter } from "expo-router";
 import { ActivityIndicator, Alert } from "react-native";
 
 import { leaveSession, reloadSession, sessionQuery, signOut } from "@clanki/client/data/session";
@@ -16,7 +15,6 @@ import { getServerName } from "#/lib/server-name.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const name = getServerName(useConnection());
   const { data: info, error } = useScreenQuery(sessionQuery());
   const retry = useMutation(reloadSession);
@@ -35,13 +33,6 @@ export default function SettingsScreen() {
 
   return (
     <Page>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon="xmark"
-          accessibilityLabel="Close"
-          onPress={() => router.back()}
-        />
-      </Stack.Toolbar>
       {!info && !error ? <ActivityIndicator accessibilityLabel="Connecting" /> : null}
       {info && !error ? <BodyText>Connected to {name}.</BodyText> : null}
       <LoadError
