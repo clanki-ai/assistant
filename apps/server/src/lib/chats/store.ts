@@ -14,6 +14,11 @@ import { Db, query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
 import { notifyPhones } from "#/lib/notifications.ts";
+import {
+  type QuestionPart,
+  questionReplySchema,
+  questionsSchema,
+} from "@clanki/contracts/chats/questions";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
@@ -70,6 +75,10 @@ type ChatRow = typeof chats.$inferSelect;
 
 const parseInserted = Schema.decodeUnknownSync(Schema.Tuple([Schema.Struct({ id: Schema.Int })]));
 const parseOrigin = Schema.decodeUnknownSync(Schema.fromJsonString(toolOriginSchema));
+const parseQuestions = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ questions: questionsSchema })),
+);
+const parseReply = Schema.decodeUnknownSync(Schema.fromJsonString(questionReplySchema));
 const parseStoredParts = Schema.decodeUnknownSync(Schema.Array(storedPartSchema));
 
 class ChatNotFound extends AppError {
@@ -107,6 +116,22 @@ export const listChatRows = (userId: string) =>
       .orderBy(desc(chats.updatedAt), desc(chats.createdAt)),
   );
 
+/** Questions are in the same table as the calls, because the AI asks them with a tool as well. */
+function toQuestionPart({
+  callId,
+  input,
+  state,
+  result,
+}: typeof toolCalls.$inferSelect): QuestionPart {
+  return {
+    type: "question",
+    id: callId,
+    ...parseQuestions(input),
+    state: state === "waiting" ? "waiting" : state === "finished" ? "answered" : "cancelled",
+    reply: state === "finished" ? parseReply(result) : null,
+  };
+}
+
 export const loadChat = Effect.fnUntraced(function* ({
   id,
   title,
@@ -128,12 +153,15 @@ export const loadChat = Effect.fnUntraced(function* ({
     model,
     messages: messageRows.map((row): ChatMessage => {
       const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
-        if (part.type !== "tool-call") {
+        if (part.type !== "tool-call" && part.type !== "question") {
           return [part];
         }
         const call = calls.get(part.id);
         if (!call) {
           return [];
+        }
+        if (part.type === "question") {
+          return [toQuestionPart(call)];
         }
         const { name, state, origin } = call;
         return [

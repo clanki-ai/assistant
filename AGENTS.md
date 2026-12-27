@@ -121,8 +121,11 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - An automation calls tools of MCP servers without the AI, so not through the gate. The owner approves
   the automation instead, and the card names the server from what is connected, never from what the AI
   says. A call that can have taken effect is never made again.
-- The AI has one tool outside the gate: the web search of the vendor, in chats only, which is recorded
-  and shown. The AI must not open web addresses, because an address can carry the owner's data away.
+- The AI has two tools outside the gate, both of the vendor, in chats only, recorded and shown: web
+  search and questions to the user. The AI must not open web addresses, because an address can carry
+  the owner's data away.
+- Each provider turns the question tool of its vendor into `chats/questions.ts` in `packages/contracts`.
+  An answer never approves a call. Grok's SDK (1.7.0) refuses every question, so it has none.
 - The page of an app is not trusted. All that it can ask of Clanki is in `methods` of
   `packages/client/src/data/apps.ts`, which may only read. Its policy, in
   `packages/contracts/src/apps/frame.ts`, does not stop every way to send data out

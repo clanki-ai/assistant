@@ -1,4 +1,10 @@
-import type { AgentSession, AiError, SessionEvent, UserMessage } from "@clanki/providers";
+import {
+  type AgentSession,
+  type AiError,
+  QuestionNotOpen,
+  type SessionEvent,
+  type UserMessage,
+} from "@clanki/providers";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -30,6 +36,7 @@ import {
 import { notifyPhones } from "#/lib/notifications.ts";
 import { query } from "@clanki/db/service";
 import { applyTurnEvent, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
+import type { QuestionReply } from "@clanki/contracts/chats/questions";
 import type {
   Chat,
   ChatMessage,
@@ -131,12 +138,18 @@ export const listChats = Effect.fnUntraced(function* (userId: string) {
   const rows = yield* listChatRows(userId);
   return rows.map(({ id, title }): ChatSummary => {
     const turn = running.get(id);
-    const isWaiting = turn?.answer.parts.some(
-      (part) => part.type === "tool-call" && part.state === "waiting",
-    );
-    return { id, title, activity: isWaiting ? "waiting" : turn ? "running" : "idle" };
+    return { id, title, activity: turn ? getActivity(turn) : "idle" };
   });
 });
+
+function getActivity({ answer: { parts } }: Turn): ChatSummary["activity"] {
+  if (parts.some((part) => part.type === "tool-call" && part.state === "waiting")) {
+    return "waiting";
+  }
+  return parts.some((part) => part.type === "question" && part.state === "waiting")
+    ? "asking"
+    : "running";
+}
 
 const loadLiveChat = Effect.fnUntraced(function* (chatId: string, userId: string) {
   const { running, busyChats } = yield* Turns;
@@ -257,6 +270,7 @@ const startTurn = Effect.fnUntraced(function* ({
     tools,
     toolCalls: yield* chatToolCallStore,
     webSearch: true,
+    questions: true,
     maxSteps: AGENT_MAX_STEPS,
     ...(chat.model === null ? {} : { model: chat.model }),
   });
@@ -329,12 +343,18 @@ const followEvent = Effect.fnUntraced(function* (chatId: string, turn: Turn, eve
     return;
   }
   publish(turn, toTurnEvent(event));
-  if (event.type.startsWith("tool-")) {
+  if (event.type !== "text" && event.type !== "reasoning") {
     yield* saveAnswerParts(turn.answer);
   }
-  if (event.type === "tool-call" && event.needsApproval) {
+  const about =
+    event.type === "question"
+      ? "question"
+      : event.type === "tool-call" && event.needsApproval
+        ? "approval"
+        : null;
+  if (about) {
     // The answer goes on without it.
-    yield* query((db) => notifyPhones(db, { chatId, about: "approval" })).pipe(
+    yield* query((db) => notifyPhones(db, { chatId, about })).pipe(
       Effect.catchCause((cause) => report(Cause.squash(cause))),
     );
   }
@@ -381,11 +401,16 @@ function publish(turn: Turn, event: TurnEvent) {
 
 /** The vendor's copy can miss how its calls ended. Leaves out text from elsewhere, on purpose. */
 function describeUnfinishedCalls(previous: ChatMessage | undefined): string | undefined {
-  const calls = previous?.parts.filter((part) => part.type === "tool-call") ?? [];
+  const calls =
+    previous?.parts.filter((part) => part.type === "tool-call" || part.type === "question") ?? [];
   if (previous?.status === "done" || calls.length === 0) {
     return undefined;
   }
-  const outcomes = calls.map(({ name, state }) => {
+  const outcomes = calls.map((call) => {
+    if (call.type === "question") {
+      return `question to the user: ${call.state === "answered" ? "answered" : "not answered"}`;
+    }
+    const { name, state } = call;
     if (state === "finished") {
       return `${name}: done`;
     }
@@ -442,6 +467,18 @@ export const decideToolCall = Effect.fnUntraced(function* (
         Effect.fail(new ApprovalRefused({ message: error.message, cause: error })),
       ),
     );
+});
+
+export const answerQuestion = Effect.fnUntraced(function* (
+  chatId: string,
+  userId: string,
+  questionId: string,
+  reply: QuestionReply,
+) {
+  const { running } = yield* Turns;
+  yield* findChatRow(chatId, userId);
+  const { session } = running.get(chatId) ?? (yield* Effect.fail(new QuestionNotOpen()));
+  yield* session.answer(questionId, reply);
 });
 
 export const stopChat = Effect.fnUntraced(function* (chatId: string, userId: string) {

@@ -7,6 +7,7 @@ import {
   MAX_CHAT_IMAGE_BYTES,
   MAX_CHAT_IMAGES_PER_MESSAGE,
 } from "./images.ts";
+import { questionPartSchema, questionReplySchema, questionsSchema } from "./questions.ts";
 
 const toolCallStateSchema = Schema.Literals([
   "waiting",
@@ -23,6 +24,10 @@ const textPartSchema = Schema.Struct({ type: textTypeSchema, text: Schema.String
 const imagePartSchema = Schema.Struct({ type: Schema.Literal("image"), id: Schema.String });
 const storedToolCallPartSchema = Schema.Struct({
   type: Schema.Literal("tool-call"),
+  id: Schema.String,
+});
+const storedQuestionPartSchema = Schema.Struct({
+  type: Schema.Literal("question"),
   id: Schema.String,
 });
 /** Where a tool comes from that is not Clanki's own. */
@@ -42,12 +47,18 @@ const toolCallPartSchema = Schema.Struct({
   state: toolCallStateSchema,
 });
 
-const chatPartSchema = Schema.Union([textPartSchema, imagePartSchema, toolCallPartSchema]);
+const chatPartSchema = Schema.Union([
+  textPartSchema,
+  imagePartSchema,
+  toolCallPartSchema,
+  questionPartSchema,
+]);
 
 export const storedPartSchema = Schema.Union([
   textPartSchema,
   imagePartSchema,
   storedToolCallPartSchema,
+  storedQuestionPartSchema,
 ]);
 
 const messageErrorSchema = Schema.Struct({ code: Schema.String, message: Schema.String });
@@ -72,7 +83,7 @@ export const chatSchema = Schema.Struct({
 export const chatSummarySchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
-  activity: Schema.Literals(["idle", "running", "waiting"]),
+  activity: Schema.Literals(["idle", "running", "waiting", "asking"]),
 });
 
 const turnEventSchema = Schema.Union([
@@ -82,6 +93,16 @@ const turnEventSchema = Schema.Union([
     type: Schema.Literal("tool-state"),
     id: Schema.String,
     state: toolCallStateSchema,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("question"),
+    id: Schema.String,
+    questions: questionsSchema,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("question-answered"),
+    id: Schema.String,
+    reply: questionReplySchema,
   }),
   Schema.Struct({
     type: Schema.Literal("end"),

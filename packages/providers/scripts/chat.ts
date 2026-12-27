@@ -55,6 +55,7 @@ async function chat(provider: AiProvider): Promise<void> {
   const session = provider.openSession({
     systemPrompt: "You help the user with a shopping list. Keep answers short.",
     tools,
+    questions: true,
     toolCalls: new MemoryToolCallStore(),
     ...(process.env.AI_MODEL ? { model: process.env.AI_MODEL } : {}),
   });
@@ -76,6 +77,10 @@ async function chat(provider: AiProvider): Promise<void> {
               if (event.type === "tool-call" && event.needsApproval) {
                 const answer = yield* Effect.promise(() => terminal.question("Run this? [y/N] "));
                 yield* session.decide(event.id, answer === "y");
+              }
+              if (event.type === "question") {
+                const reply = yield* Effect.promise(() => terminal.question("Your answer: "));
+                yield* session.answer(event.id, { type: "message", text: reply });
               }
             }),
           ),

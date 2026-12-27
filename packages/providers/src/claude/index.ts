@@ -34,14 +34,16 @@ import type {
   UserMessage,
 } from "../types.ts";
 import {
+  allowBuiltIns,
   ClaudeGuard,
   findWebSearches,
   LOCKDOWN_ENVIRONMENT,
   LOCKDOWN_OPTIONS,
+  QUESTION_TOOL,
   SERVER_NAME,
   toAppToolName,
-  WEB_SEARCH_OPTIONS,
 } from "./lockdown.ts";
+import { askThroughClaude } from "./questions.ts";
 import { endProcess, endsInTime } from "./process.ts";
 import {
   createClaudeEnvironment,
@@ -342,7 +344,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
 
     openSession(session: SessionOptions) {
       const id = z.uuid().parse(session.id ?? randomUUID());
-      const { tools, webSearch = false } = session;
+      const { tools, webSearch = false, questions = false } = session;
       // `getSessionInfo()` misses conversations that it cannot summarize, such as one about HTML.
       const exists = Effect.promise(async () => {
         const first = { dir: workspace, limit: 1, includeSystemMessages: true };
@@ -361,6 +363,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
         const guard = new ClaudeGuard({
           appTools: tools.map(({ name }) => name),
           webSearch,
+          questions,
           block: turn.block,
         });
         yield* run({
@@ -371,7 +374,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
           onWebSearch: turn.onWebSearch,
           options: {
             ...base,
-            ...(webSearch ? WEB_SEARCH_OPTIONS : {}),
+            ...allowBuiltIns({ webSearch, questions }),
             ...(isSaved ? { resume: id } : { sessionId: id }),
             systemPrompt: session.systemPrompt,
             ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
@@ -380,6 +383,9 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
             mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },
             // Only a first check: the gate asks again when our server gets the call.
             canUseTool: async (claudeName, args, { toolUseID }) => {
+              if (questions && claudeName === QUESTION_TOOL) {
+                return askThroughClaude(turn, toolUseID, args);
+              }
               const name = toAppToolName(claudeName);
               if (name === undefined) {
                 return guard.checkTool(claudeName)

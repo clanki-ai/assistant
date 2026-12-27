@@ -16,6 +16,8 @@ type PendingImage = { id: string; image: UserMessageInput["images"][number] };
 type ChatComposerProps = {
   modelPicker: ReactNode;
   isRunning: boolean;
+  /** A message then answers the question. */
+  isAsking: boolean;
   isSending: boolean;
   isStopping: boolean;
   onSend: (message: UserMessageInput, onSent: () => void) => void;
@@ -25,6 +27,7 @@ type ChatComposerProps = {
 export function ChatComposer({
   modelPicker,
   isRunning,
+  isAsking,
   isSending,
   isStopping,
   onSend,
@@ -35,7 +38,7 @@ export function ChatComposer({
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isBusy = isRunning || isSending;
+  const isBusy = (isRunning && !isAsking) || isSending;
   const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isBusy;
 
   const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -116,7 +119,7 @@ export function ChatComposer({
             }
           }}
           aria-label="Message"
-          placeholder="Message Clanki…"
+          placeholder={isAsking ? "Choose above, or write your answer…" : "Message Clanki…"}
           enterKeyHint="send"
           rows={2}
           disabled={isBusy}
@@ -138,7 +141,7 @@ export function ChatComposer({
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
-            disabled={isBusy || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
+            disabled={isBusy || isAsking || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
             aria-label="Attach image"
             title="Attach image"
             onClick={() => fileInputRef.current?.click()}
@@ -157,7 +160,8 @@ export function ChatComposer({
             >
               <Square className="size-3.5 fill-current" aria-hidden />
             </Button>
-          ) : (
+          ) : null}
+          {isRunning && !isAsking ? null : (
             <Button
               type="submit"
               size="icon"

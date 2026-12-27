@@ -8,10 +8,12 @@ import {
   chatEventsApi,
   chatImageApi,
   chatMessagesApi,
+  chatQuestionApi,
   chatsApi,
   chatStopApi,
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
+import type { QuestionPart, QuestionReply } from "@clanki/contracts/chats/questions";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
   type Chat,
@@ -29,6 +31,11 @@ import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
+export const findOpenQuestion = (chat: Chat): QuestionPart | undefined =>
+  findRunningMessage(chat)?.parts.find(
+    (part): part is QuestionPart => part.type === "question" && part.state === "waiting",
+  );
+
 export const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
 export type AssistantActivity = {
@@ -42,7 +49,9 @@ export function getAssistantActivity({ status, parts }: ChatMessage): AssistantA
     .flatMap((part) => (part.type === "reasoning" ? part.text.trim() || [] : []))
     .join("\n\n");
   const toolCalls = parts.filter((part) => part.type === "tool-call");
-  const activity = { isRunning: status === "running", thinking, toolCalls };
+  // While the assistant waits for an answer, it does nothing.
+  const isAsking = parts.some((part) => part.type === "question" && part.state === "waiting");
+  const activity = { isRunning: status === "running" && !isAsking, thinking, toolCalls };
   return activity.isRunning || thinking || toolCalls.length > 0 ? activity : null;
 }
 
@@ -161,3 +170,12 @@ export const decideToolCall = ({
   callId: string;
   approved: boolean;
 }) => request(toolCallApi, "POST", { params, body: { approved } });
+
+export const answerQuestion = ({
+  reply,
+  ...params
+}: {
+  chatId: string;
+  questionId: string;
+  reply: QuestionReply;
+}) => request(chatQuestionApi, "POST", { params, body: reply });

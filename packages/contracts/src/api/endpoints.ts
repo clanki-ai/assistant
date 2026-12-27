@@ -8,6 +8,7 @@ import {
   createAutomationSchema,
   updateAutomationSchema,
 } from "../automations/types.ts";
+import { questionReplySchema } from "../chats/questions.ts";
 import {
   chatSchema,
   chatSummarySchema,
@@ -120,6 +121,9 @@ export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
 });
 export const chatStopApi = defineApi("/api/chats/$chatId/stop", {
   POST: endpoint({ data: Schema.Struct({ stopped: isTrue }) }),
+});
+export const chatQuestionApi = defineApi("/api/chats/$chatId/questions/$questionId", {
+  POST: endpoint({ body: questionReplySchema, data: Schema.Struct({ answered: isTrue }) }),
 });
 export const toolCallApi = defineApi("/api/chats/$chatId/tool-calls/$callId", {
   POST: endpoint({ body: toolCallDecisionSchema, data: toolCallDecisionSchema }),

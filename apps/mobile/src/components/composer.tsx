@@ -12,6 +12,8 @@ const TWO_LINES = 50;
 
 type ComposerProps = {
   isRunning: boolean;
+  /** A message then answers the question. */
+  isAsking: boolean;
   isSending: boolean;
   isStopping: boolean;
   isAttaching: boolean;
@@ -27,6 +29,7 @@ type ComposerProps = {
 
 export function Composer({
   isRunning,
+  isAsking,
   isSending,
   isStopping,
   isAttaching,
@@ -44,7 +47,7 @@ export function Composer({
   const hasGlass = isGlassEffectAPIAvailable();
   const Surface = hasGlass ? GlassView : View;
   const [hasMoreLines, setHasMoreLines] = useState(false);
-  const isEmpty = text.trim() === "" && images.length === 0;
+  const isEmpty = text.trim() === "" && (isAsking || images.length === 0);
   return (
     <Surface
       {...(hasGlass ? { isInteractive: true } : {})}
@@ -72,7 +75,7 @@ export function Composer({
         </ScrollView>
       ) : null}
       <TextInput
-        placeholder="Message Clanki…"
+        placeholder={isAsking ? "Choose above, or write your answer…" : "Message Clanki…"}
         placeholderTextColor={colors.mutedText}
         multiline
         editable={!isSending}
@@ -95,7 +98,9 @@ export function Composer({
         <RowButton
           label="Add photos"
           symbol="plus"
-          isDisabled={isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
+          isDisabled={
+            isAsking || isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE
+          }
           onPress={onAttach}
         />
         <View style={{ flex: 1, flexDirection: "row", justifyContent: "flex-end" }}>
@@ -109,7 +114,8 @@ export function Composer({
             isDisabled={isStopping}
             onPress={onStop}
           />
-        ) : (
+        ) : null}
+        {isRunning && !isAsking ? null : (
           <RowButton
             label="Send message"
             symbol="arrow.up"

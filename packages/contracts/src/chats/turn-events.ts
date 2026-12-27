@@ -1,3 +1,4 @@
+import type { QuestionPart } from "./questions.ts";
 import type { Chat, ChatMessage, ChatPart, TurnEvent } from "./types.ts";
 
 export function findRunningMessage(chat: Chat): ChatMessage | undefined {
@@ -35,18 +36,41 @@ export function applyTurnEvent(message: ChatMessage, event: TurnEvent): ChatMess
             : part,
         ),
       };
+    case "question": {
+      const { id, questions } = event;
+      const question: QuestionPart = {
+        type: "question",
+        id,
+        questions,
+        state: "waiting",
+        reply: null,
+      };
+      return { ...message, parts: [...parts, question] };
+    }
+    case "question-answered":
+      return {
+        ...message,
+        parts: parts.map((part) =>
+          part.type === "question" && part.id === event.id
+            ? { ...part, state: "answered", reply: event.reply }
+            : part,
+        ),
+      };
     default:
       return {
         ...message,
         status: event.status,
         error: event.error,
-        parts: parts.map((part) => closeToolCall(part)),
+        parts: parts.map((part) => closePart(part)),
       };
   }
 }
 
-/** Nothing can approve or finish a call after its turn, whatever was saved about it. */
-function closeToolCall(part: ChatPart): ChatPart {
+/** Nothing can approve, finish or answer something after its turn, whatever was saved about it. */
+function closePart(part: ChatPart): ChatPart {
+  if (part.type === "question") {
+    return part.state === "waiting" ? { ...part, state: "cancelled" } : part;
+  }
   if (part.type !== "tool-call") {
     return part;
   }
