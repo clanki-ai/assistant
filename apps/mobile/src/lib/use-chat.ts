@@ -7,7 +7,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 type SentMessage = {
   text: string;
-  /** The last message that the chat had before. */
+  /** The last message that the chat had before. Infinite when that is not known. */
   after: number;
 };
 
@@ -59,7 +59,7 @@ export function useChat(chatId: string | null, onSent: (text: string, chatId: st
     load,
     isLoading: reload.isPending,
     send: (text: string) => {
-      setSent({ text, after: chat?.messages.at(-1)?.id ?? 0 });
+      setSent({ text, after: chat?.messages.at(-1)?.id ?? Infinity });
       send.run(
         { chatId: chatId ?? undefined, message: { text, images: [] } },
         // After an error, to see whether the message arrived.
