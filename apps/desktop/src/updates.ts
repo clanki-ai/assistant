@@ -5,14 +5,19 @@ import {
 import { log } from "@clanki/contracts/log";
 import { parseOrNull } from "@clanki/contracts/parse";
 
+import { readReleaseNotes } from "./release-notes.ts";
+
 const FIRST_CHECK_MS = 15_000;
 const CHECK_EVERY_MS = 4 * 60 * 60_000;
+
+/** The notes are a list only when the updater is asked for those of every version in between. */
+type UpdateInfo = { version: string; releaseNotes?: string | unknown[] | null };
 
 /** What this uses of `electron-updater`. */
 type Updater = {
   logger: typeof log | null;
   setFeedURL: (feed: { provider: "generic"; url: string }) => void;
-  on: (event: "update-downloaded", listener: (info: { version: string }) => void) => unknown;
+  on: (event: "update-downloaded", listener: (info: UpdateInfo) => void) => unknown;
   checkForUpdates: () => Promise<unknown>;
   quitAndInstall: () => void;
 };
@@ -34,6 +39,7 @@ export type Updates = ReturnType<typeof watchForUpdates>;
  */
 export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options) {
   let version: string | null = null;
+  let notes: string | null = null;
   // It also logs the errors that it emits.
   updater.logger = log;
   if (feed !== null) {
@@ -41,6 +47,7 @@ export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options
   }
   updater.on("update-downloaded", (info) => {
     version = info.version;
+    notes = typeof info.releaseNotes === "string" ? readReleaseNotes(info.releaseNotes) : null;
     onDownloaded();
   });
 
@@ -55,6 +62,7 @@ export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options
   return {
     /** The downloaded one. */
     getVersion: () => version,
+    getNotes: () => notes,
     install: () => {
       if (version !== null) {
         updater.quitAndInstall();
@@ -80,6 +88,10 @@ export function answerUpdateRequest(
   return {
     type: "update",
     id: request.id,
-    state: { current, version: updates?.getVersion() ?? null },
+    state: {
+      current,
+      version: updates?.getVersion() ?? null,
+      notes: updates?.getNotes() ?? null,
+    },
   };
 }
