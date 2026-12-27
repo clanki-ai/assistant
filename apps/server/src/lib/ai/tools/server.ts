@@ -1,4 +1,4 @@
-import type { AgentTool } from "@clanki/providers";
+import type { AgentTool, ToolFailed } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 
 import {
@@ -29,6 +29,7 @@ import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrat
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { removeNoteSchema, saveNoteSchema } from "@clanki/contracts/notes/types";
 import { toToolInput } from "@clanki/contracts/tool-input";
+import type { EntityQueries } from "@clanki/db/entity-queries";
 import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
@@ -49,19 +50,24 @@ import { defineTool } from "./define.ts";
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
 
+type ToolServices = Db | EntityQueries | McpServers | McpSettings;
+
 export const createAgentTools = Effect.fnUntraced(function* (
   userId: string,
   modelChoice: ModelChoice,
   known: KnownNotes,
 ) {
-  const services = yield* Effect.context<Db | McpServers | McpSettings>();
+  const services = yield* Effect.context<ToolServices>();
   const tools = [
     ...createOwnTools(userId, modelChoice, known),
     ...(yield* createConnectedTools(userId)),
   ];
   return tools.map((tool): AgentTool => ({
     ...tool,
-    execute: (input, turnEnd) => Effect.provideContext(tool.execute(input, turnEnd), services),
+    execute: (input, turnEnd) => {
+      const work: Effect.Effect<unknown, ToolFailed, ToolServices> = tool.execute(input, turnEnd);
+      return Effect.provideContext(work, services);
+    },
   }));
 });
 

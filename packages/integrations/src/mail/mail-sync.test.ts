@@ -21,6 +21,7 @@ import { announce } from "@clanki/db/changes";
 import { createCredentialStore } from "@clanki/db/credentials";
 import { integrations, integrationSyncRuns, jobs, storedCredentials } from "@clanki/db/schema";
 import { Db } from "@clanki/db/service";
+import { EntityQueries } from "@clanki/db/entity-queries";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { createLink } from "@clanki/ontology/links";
@@ -145,6 +146,7 @@ const settings = Layer.succeed(MailSettings, {
   onError,
 });
 const services = Layer.mergeAll(
+  EntityQueries.layer,
   LoginLimit.layer,
   MailSync.layer,
   settings,

@@ -32,7 +32,6 @@ const layer = jobRunnerLayer.pipe(
     Layer.mergeAll(
       AiRequests.layer,
       Connect.layer,
-      EntityQueries.layer,
       FailureLimiter.layer,
       PhoneAddress.layer,
       Scheduler.layer(captureUnexpectedError),
@@ -49,7 +48,7 @@ const layer = jobRunnerLayer.pipe(
       mcpSettings,
     ),
   ),
-  Layer.provideMerge(Db.layer),
+  Layer.provideMerge(Layer.merge(Db.layer, EntityQueries.layer)),
 );
 
 export type Services = Layer.Success<typeof layer>;

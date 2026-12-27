@@ -14,6 +14,7 @@ import type {
 import { topics } from "@clanki/contracts/topics";
 import type { Database } from "@clanki/db";
 import { announce } from "@clanki/db/changes";
+import { queryEntityTables } from "@clanki/db/entity-queries";
 import { entityTableName } from "@clanki/db/entity-tables";
 import { quoteIdentifier } from "@clanki/db/identifiers";
 import { integrationExternalIds } from "@clanki/db/schema";
@@ -25,7 +26,7 @@ import { getEntityByName, requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
 import { getEntityColumns } from "./introspect.ts";
 import { listLinks } from "./links.ts";
-import { validateListRowsOptions, type NormalizedListRowsOptions } from "./row-query.ts";
+import { validateListRowsOptions } from "./row-query.ts";
 import {
   InvalidRowInput,
   validateAndNormalizeRowValues,
@@ -40,6 +41,18 @@ class RowNotFound extends AppError {
 
   constructor(rowId: number) {
     super(`Row with id ${rowId} not found`, "row_not_found", 404);
+  }
+}
+
+class RowsTooSlow extends AppError {
+  readonly _tag = "RowsTooSlow";
+
+  constructor(entityName: string) {
+    super(
+      `Reading the rows of "${entityName}" took too long, so it was stopped`,
+      "query_failed",
+      400,
+    );
   }
 }
 
@@ -74,6 +87,9 @@ class ColumnManaged extends AppError {
     );
   }
 }
+
+/** More than what SQL may read, because one row can hold a mail of several megabytes. */
+const MAX_CHARACTERS = 20_000_000;
 
 /** Adding and deleting rows. An integration says which row of its own it means, with a key. */
 export const checkRowsUnmanaged = Effect.fnUntraced(function* (entityName: string) {
@@ -132,7 +148,7 @@ const assertForeignKeyTargetsExist = Effect.fnUntraced(function* (
       continue;
     }
 
-    if (!(yield* findRow(target, "id", value))) {
+    if (!(yield* findRow(target, { id: value }))) {
       return yield* Effect.fail(
         new InvalidRowInput(
           `Referenced ${target} id ${value} does not exist for column "${columnName}"`,
@@ -144,15 +160,20 @@ const assertForeignKeyTargetsExist = Effect.fnUntraced(function* (
   }
 });
 
-const findRow = (entityName: string, columnName: string, value: string | number) =>
-  Effect.map(
+/** Only for a write, which has to know the current state. All else reads with `listRows()`. */
+const findRow = (entityName: string, values: RowRecord) => {
+  const matches = Object.entries(values).map(
+    ([name, value]) => sql`${sql.raw(quoteIdentifier(name))} IS ${value}`,
+  );
+  return Effect.map(
     query((db) =>
       db.all(
-        sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier(columnName))} = ${value} LIMIT 1`,
+        sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.join(matches, sql` AND `)} ORDER BY id LIMIT 1`,
       ),
     ),
     (rows) => trustRows<SavedRow>(rows).at(0),
   );
+};
 
 /** Like SQLite itself, it never reuses the id of a deleted row. */
 const getNextRowId = (entityName: string) =>
@@ -208,48 +229,41 @@ const assertNoInboundReferences = Effect.fnUntraced(function* (entityName: strin
     if (target !== entityName) {
       continue;
     }
-    if (yield* findRow(source, columnName, rowId)) {
+    if (yield* findRow(source, { [columnName]: rowId })) {
       return yield* Effect.fail(new RowReferenced(rowId, `${source}.${columnName}`));
     }
   }
 });
 
-const listRowRecords = (entityName: string, options: NormalizedListRowsOptions) => {
-  const whereClauses = Object.entries(options.filters).map(([columnName, value]) => {
-    const columnSql = sql.raw(quoteIdentifier(columnName));
-    if (value === null) {
-      return sql`${columnSql} IS NULL`;
-    }
-    return sql`${columnSql} = ${value}`;
-  });
-  if (options.beforeId !== undefined) {
-    whereClauses.push(sql`id < ${options.beforeId}`);
-  }
-
-  const selected = options.columns?.map((name) => quoteIdentifier(name)).join(", ") ?? "*";
-  let statement = sql`SELECT ${sql.raw(selected)} FROM ${sql.raw(entityTableSql(entityName))}`;
-  if (whereClauses.length > 0) {
-    statement = sql`${statement} WHERE ${sql.join(whereClauses, sql` AND `)}`;
-  }
-
-  // By id too, because rows with the same value could otherwise be on two pages, or on none.
-  const order = [options.sortColumn, "id"].map(
-    (name) => `${quoteIdentifier(name)} ${options.order}`,
-  );
-  statement = sql`${statement} ORDER BY ${sql.raw(order.join(", "))} LIMIT ${options.limit} OFFSET ${options.offset}`;
-  return Effect.map(
-    query((db) => db.all(statement)),
-    (rows) => trustRows<SavedRow>(rows),
-  );
-};
-
+/** Reads apart from the server, so that a slow read holds up nothing else. */
 export const listRows = Effect.fnUntraced(function* (
   entityName: string,
   options: ListRowsOptions = {},
 ) {
   yield* requireEntityByName(entityName);
-  const columns = yield* getEntityColumns(entityName);
-  return yield* listRowRecords(entityName, yield* validateListRowsOptions(columns, options));
+  const { filters, beforeId, columns, sortColumn, order, limit, offset } =
+    yield* validateListRowsOptions(yield* getEntityColumns(entityName), options);
+
+  const conditions = Object.keys(filters).map((name) => `${quoteIdentifier(name)} IS ?`);
+  const params = Object.values(filters);
+  if (beforeId !== undefined) {
+    conditions.push("id < ?");
+    params.push(beforeId);
+  }
+  // By id too, because rows with the same value could otherwise be on two pages, or on none.
+  const sorted = [sortColumn, "id"].map((name) => `${quoteIdentifier(name)} ${order}`).join(", ");
+  const { rows } = yield* queryEntityTables({
+    sql: [
+      `SELECT ${columns?.map((name) => quoteIdentifier(name)).join(", ") ?? "*"}`,
+      `FROM ${entityTableSql(entityName)}`,
+      ...(conditions.length > 0 ? [`WHERE ${conditions.join(" AND ")}`] : []),
+      `ORDER BY ${sorted} LIMIT ? OFFSET ?`,
+    ].join(" "),
+    params: [...params, limit, offset],
+    tables: [entityTableName(entityName)],
+    maxCharacters: MAX_CHARACTERS,
+  }).pipe(Effect.catchTag("QueryTooSlow", () => Effect.fail(new RowsTooSlow(entityName))));
+  return trustRows<SavedRow>([...rows]);
 });
 
 const findExternalRowId = (externalKey: ExternalKey) =>
@@ -324,7 +338,7 @@ const writeRowChanges = Effect.fnUntraced(function* (
   yield* assertForeignKeyTargetsExist(changes, foreignKeys);
 
   const current =
-    (yield* findRow(entityName, "id", rowId)) ?? (yield* Effect.fail(new RowNotFound(rowId)));
+    (yield* findRow(entityName, { id: rowId })) ?? (yield* Effect.fail(new RowNotFound(rowId)));
 
   const setClauses = Object.entries(changes).map(
     ([column, value]) => sql`${sql.raw(quoteIdentifier(column))} = ${value}`,
@@ -370,7 +384,9 @@ export const upsertMatchingRow = Effect.fnUntraced(function* (
   matchOn: RowValues,
   values: RowValues,
 ) {
-  const [existing] = yield* listRows(entityName, { filters: matchOn, limit: 1 });
+  yield* requireEntityByName(entityName);
+  const matches = yield* validatePartialRowValues(yield* getEntityColumns(entityName), matchOn);
+  const existing = yield* findRow(entityName, matches);
   if (existing) {
     const row = yield* writeRowChanges(entityName, existing.id, values);
     return { row, created: false };
@@ -401,7 +417,7 @@ export const deleteRow = Effect.fnUntraced(function* (entityName: string, rowId:
   yield* requireEntityByName(entityName);
   yield* checkRowsUnmanaged(entityName);
   const row =
-    (yield* findRow(entityName, "id", rowId)) ?? (yield* Effect.fail(new RowNotFound(rowId)));
+    (yield* findRow(entityName, { id: rowId })) ?? (yield* Effect.fail(new RowNotFound(rowId)));
   yield* assertNoInboundReferences(entityName, rowId);
   yield* writeRowDeletion(entityName, row);
   return row;
@@ -412,7 +428,7 @@ export const deleteRowByExternalKey = Effect.fnUntraced(function* (
   externalKey: ExternalKey,
 ) {
   const rowId = yield* findExternalRowId(externalKey);
-  const row = rowId === undefined ? undefined : yield* findRow(entityName, "id", rowId);
+  const row = rowId === undefined ? undefined : yield* findRow(entityName, { id: rowId });
   if (!row) {
     return false;
   }

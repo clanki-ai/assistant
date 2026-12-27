@@ -9,7 +9,7 @@ import {
   type RowRecord,
 } from "./row-validation.ts";
 
-export type NormalizedListRowsOptions = {
+type NormalizedListRowsOptions = {
   sortColumn: string;
   order: "ASC" | "DESC";
   limit: number;

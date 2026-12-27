@@ -17,6 +17,7 @@ import { runWithDb, setUpTestDatabase } from "@clanki/db/testing";
 import { runAppQuery } from "./app-query.ts";
 import { createEntity } from "./entities.ts";
 import { createLink } from "./links.ts";
+import { insertRows, listRows } from "./rows.ts";
 
 const database = setUpTestDatabase();
 
@@ -188,6 +189,32 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("the query of an app", 
       expect((yield* run("SELECT count(*) AS films FROM entity_film")).rows).toStrictEqual([
         { films: 3 },
       ]);
+    }),
+  );
+
+  it.effect("names the entity when listing its rows takes too long", () =>
+    Effect.gen(function* () {
+      const { processes } = yield* EntityQueries;
+      yield* Pool.use(processes, (idle) => Effect.sync(() => idle.kill("SIGSTOP")));
+
+      const listing = yield* Effect.forkChild(Effect.flip(listRows("film")));
+      while ((yield* Pool.stats(processes)).used === 0) {
+        yield* Effect.promise(() => nextTurn());
+      }
+      yield* TestClock.adjust("5 seconds");
+
+      expect((yield* Fiber.join(listing)).message).toBe(
+        'Reading the rows of "film" took too long, so it was stopped',
+      );
+    }),
+  );
+
+  it.effect("lists a row that is longer than the answer to a query may be", () =>
+    Effect.gen(function* () {
+      const name = "x".repeat(2_100_000);
+      yield* insertRows("maker", [{ name }]);
+
+      expect(yield* listRows("maker", { filters: { id: 3 } })).toStrictEqual([{ id: 3, name }]);
     }),
   );
 });

@@ -5,8 +5,7 @@ import { assert, beforeEach, vi } from "vite-plus/test";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import type { RowValues } from "@clanki/contracts/ontology/types";
-import { Db } from "@clanki/db/service";
-import { createTestUser, runWithDb, setUpTestDatabase } from "@clanki/db/testing";
+import { createTestUser, runWithDb, setUpTestDatabase, testServices } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
@@ -74,7 +73,7 @@ it.effect("fills in templates inside a longer text", () =>
     expect(yield* listRows("parcel")).toMatchObject([
       { title: "Parcel 1Z from Shop", code: "1Z-1" },
     ]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );
 
 it.effect("saves braces in the data of the trigger as they are", () =>
@@ -95,7 +94,7 @@ it.effect("saves braces in the data of the trigger as they are", () =>
     expect(yield* listRows("parcel")).toStrictEqual([
       { id: 1, code: mail.code, sender: null, title: mail.sender },
     ]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );
 
 it.effect.each<[string, RowValues, RowValues]>([
@@ -118,7 +117,7 @@ it.effect.each<[string, RowValues, RowValues]>([
     expect(yield* Effect.flip(execute)).toBeInstanceOf(NonRetryableJobError);
 
     expect(yield* listRows("parcel")).toStrictEqual(before);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );
 
 it.effect("upserts one row for runs at the same time with the same match value", () =>
@@ -129,5 +128,5 @@ it.effect("upserts one row for runs at the same time with the same match value",
     yield* Effect.all(runs, { concurrency: "unbounded" });
 
     expect(yield* listRows("parcel")).toMatchObject([{ id: 1, code: "1Z" }]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(testServices)),
 );

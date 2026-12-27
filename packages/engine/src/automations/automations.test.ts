@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { Db } from "@clanki/db/service";
+import { testServices } from "@clanki/db/testing";
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
 import { buildAgentContextPrompt } from "./context.ts";
@@ -305,7 +305,7 @@ describe("buildAgentContextPrompt", () => {
       expect(prompt).not.toContain("body_html");
       expect(prompt).toContain("## steps.classify");
       expect(prompt).toContain('"tracking_code": "1Z999"');
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 
   it.effect("leaves body_html out unless it is named", () =>
@@ -316,7 +316,7 @@ describe("buildAgentContextPrompt", () => {
       expect(
         yield* buildAgentContextPrompt(context, [{ ...row, fields: ["body_html"] }]),
       ).toContain('"body_html": "<p>ignored</p>"');
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(testServices)),
   );
 });
 

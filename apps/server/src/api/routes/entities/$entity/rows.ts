@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { rowsApi } from "@clanki/contracts/api/endpoints";
 
-import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
+import { runAuthenticatedApiEffect, whileSenderWaits } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
@@ -13,12 +13,13 @@ export const rowsRoute = defineRoute(rowsApi, {
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {
         const { id, columns, filters, ...options } = yield* readQuery();
-        const rows = yield* listRows(params.entity, {
+        const reading = listRows(params.entity, {
           ...options,
           ...(columns === undefined ? {} : { columns: columns.split(",") }),
           filters: { ...filters, ...(id === undefined ? {} : { id }) },
         });
-        return apiSuccess(rows);
+        // Few can run at once, so one that nobody waits for must not keep its place.
+        return apiSuccess(yield* whileSenderWaits(request, reading));
       }),
     ),
   POST: async ({ request, params, readBody }) =>
