@@ -69,9 +69,10 @@ CLANKI_HOME=$(mktemp -d) pnpm --filter @clanki/desktop start --hidden --remote-d
 pnpm dlx agent-browser --session clanki-desktop --cdp 9333 snapshot -i
 ```
 
-For the native app, build it, which takes minutes, and pair it with the server from above. `device` is
-the `agent-device` command for a booted iPhone Simulator. Only changes to native code, plugins or
-`app.config.ts` need a new build:
+For the native app, get a build and pair it with the server from above. `device` is the `agent-device`
+command for a booted iPhone Simulator. `build:simulator` reuses the app of any worktree with the same
+native code. Otherwise it builds one, which takes minutes, after any other build on this Mac. Run it
+again only after changes to native code, packages, plugins or `app.config.ts`:
 
 ```bash
 pnpm --filter @clanki/mobile build:simulator && device install ai.clanki.app.dev apps/mobile/build/Clanki.app
