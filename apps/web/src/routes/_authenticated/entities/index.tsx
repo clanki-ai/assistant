@@ -12,7 +12,6 @@ import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/entities/")({
   loader: async () => {
@@ -72,7 +71,7 @@ function EntitiesIndexPage() {
                 <p className="m-0 text-sm text-muted-foreground">
                   No entities yet. Use chat to create your first entity.
                 </p>
-                <Link to="/" className={cn(buttonVariants())}>
+                <Link to="/" className={buttonVariants()}>
                   Open chat
                 </Link>
               </div>

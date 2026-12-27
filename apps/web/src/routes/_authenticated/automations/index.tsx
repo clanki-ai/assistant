@@ -14,7 +14,6 @@ import type { AutomationRecord } from "@clanki/contracts/automations/types";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/automations/")({
   loader: () => client.run(preload(automationsQuery())),
@@ -60,7 +59,7 @@ function NoAutomations() {
         <p className="m-0 text-sm text-muted-foreground">
           No automations yet. Ask chat to create one, or use the API to define triggers and steps.
         </p>
-        <Link to="/" className={cn(buttonVariants())}>
+        <Link to="/" className={buttonVariants()}>
           Open chat
         </Link>
       </div>
