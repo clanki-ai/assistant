@@ -14,7 +14,10 @@ function selectRecordFields(
   record: Record<string, unknown>,
   options: Pick<AgentContextItem, "fields" | "exclude">,
 ): Record<string, unknown> {
-  const excluded = new Set([...DEFAULT_EXCLUDED_FIELDS, ...(options.exclude ?? [])]);
+  const excluded = new Set([
+    ...(options.fields ? [] : DEFAULT_EXCLUDED_FIELDS),
+    ...(options.exclude ?? []),
+  ]);
   const keys = options.fields ?? Object.keys(record);
   const selected: Record<string, unknown> = {};
 
