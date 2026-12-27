@@ -133,6 +133,11 @@ await buildInstaller({
       cpSync(server, join(resources, "server"), { recursive: true, verbatimSymlinks: true });
       // The app that Electron shows without one of its own.
       rmSync(join(resources, "default_app.asar"));
+      // The notices of Chromium and the rest of Electron, which the settings point to.
+      cpSync(
+        join(dirname(electronApp), "LICENSES.chromium.html"),
+        join(resources, "LICENSES.chromium.html"),
+      );
     },
     protocols: [{ name: "Clanki", schemes: ["clanki"] }],
     // `runAsNode` stays on: the app starts its server by running itself as Node.

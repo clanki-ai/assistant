@@ -11,6 +11,8 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 
+import { collectLicenses } from "./licenses.ts";
+
 const repository = join(import.meta.dirname, "../..");
 const envFile = join(repository, ".env");
 if (existsSync(envFile)) {
@@ -62,6 +64,17 @@ function loadStylesFirst(): Plugin {
   };
 }
 
+/** A module with the list, which only the page that shows it loads. */
+function listLicenses(): Plugin {
+  const id = "virtual:licenses";
+  return {
+    name: "clanki:licenses",
+    resolveId: (source) => (source === id ? `\0${id}` : null),
+    load: (loaded) =>
+      loaded === `\0${id}` ? `export default ${JSON.stringify(collectLicenses())};` : null,
+  };
+}
+
 const config = defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
@@ -96,6 +109,7 @@ const config = defineConfig({
       }),
     requireOwnServer(),
     loadStylesFirst(),
+    listLicenses(),
   ]),
 });
 
