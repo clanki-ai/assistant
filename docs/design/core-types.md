@@ -1,8 +1,6 @@
 # Core types
 
-Design for the first two items of phase 2 ("Track my parcels") of [#163](https://github.com/ruudandriessen/ontology/issues/163): the seven core types, and how today's `email` and `person` map to them.
-
-Written on 25 December 2026 against `refactor/decouple-cloudflare` (#165, `4ae3baa`). File references point at that branch. Statements marked **(tested)** were run against that code, or against a throwaway prototype of this design on libSQL.
+Design for "Track my parcels" of [#163](https://github.com/clanki-ai/ontology/issues/163): the seven core types, and how today's `email` and `person` map to them. The types, facts and keys are not built yet. Statements marked **(tested)** were run against the code, or against a throwaway prototype of this design on libSQL.
 
 ## The model in short
 
@@ -22,7 +20,7 @@ Facts and keys are two new internal tables. Between them they cover provenance, 
 
 The create tools add the prefix when it is missing and return the final name. The UI hides it.
 
-**Why a prefix.** SQLite puts all tables in one namespace, and we never rename. Without a prefix, a user's `facts` table makes a later app migration that creates `facts` fail at startup **(tested)**. The same goes for a user column that a later release wants to use. A prefix rules this out, needs no column registry, and shows ownership in the name itself.
+**Why a prefix.** We never rename, and a later release can want the name of a type or column that a user already has. A prefix rules this out, needs no column registry, and shows ownership in the name itself.
 
 **Definition.** One TypeScript object per type, which replaces the entity part of the integration contract:
 
@@ -145,7 +143,7 @@ CREATE TABLE facts (
   value TEXT NOT NULL,            -- JSON
   source TEXT NOT NULL,           -- 'user' | 'automation' | 'integration'
   automation_id INTEGER REFERENCES automations(id) ON DELETE SET NULL,
-  message_id INTEGER REFERENCES message(id) ON DELETE SET NULL,
+  message_id INTEGER REFERENCES entity_message(id) ON DELETE SET NULL,
   observed_at INTEGER NOT NULL,   -- when it was true: the mail's date, or now for a user
   created_at INTEGER NOT NULL
 );
@@ -258,69 +256,7 @@ A made-up order at a Dutch webshop, delivered by PostNL. DHL works the same with
 
 At the end there are 5 `message` rows, 1 `parcel`, 2 keys, and facts from 5 mails and the user. There are no link columns on the parcel, and no person, since the user never wrote to these senders.
 
-```text
-parcel 1   Cadeau voor Sam · Webshop · postnl 3SABCD1234567 · delivered · Bij de buren, nr. 12
-history    22 Dec 10:02  ordered            mail 1
-           23 Dec 17:40  shipped            mail 2
-           23 Dec 21:15  shipped            mail 3
-           24 Dec 13:10  out_for_delivery   mail 4
-           24 Dec 14:52  delivered          mail 5
-```
-
 **If mail 2 never comes**, nothing connects PostNL's mail to the order. The result is one parcel stuck on `ordered` and a second one that gets delivered. The design does not guess from the shop name, because a wrong merge is worse than a visible duplicate. The user merges the two. How often this happens is the first thing to measure on a real inbox.
-
-### The automation with today's steps
-
-This passes today's validator **(tested)**, given a `message` and a `parcel` type:
-
-```json
-{
-  "version": 1,
-  "trigger": {
-    "type": "row.created",
-    "entity": "message",
-    "filter": { "all": [{ "field": "body", "op": "contains", "value": "pakket" }] }
-  },
-  "steps": [
-    {
-      "key": "read",
-      "type": "run_agent",
-      "prompt": "Lees deze mail. Gaat hij over een bestelling of pakket voor de ontvanger? Vul alleen in wat er staat.",
-      "context": [
-        {
-          "source": "path",
-          "path": "trigger.row",
-          "fields": ["subject", "from_address", "received_at", "body"]
-        }
-      ],
-      "outputSchema": {
-        "has_tracking": { "type": "boolean" },
-        "tracking_code": { "type": ["string", "null"] },
-        "carrier": { "type": ["string", "null"] },
-        "status": {
-          "type": "string",
-          "enum": ["ordered", "shipped", "out_for_delivery", "delivered"]
-        },
-        "expected_date": { "type": ["string", "null"] }
-      }
-    },
-    {
-      "key": "save",
-      "type": "upsert_row",
-      "entity": "parcel",
-      "when": { "path": "steps.read.has_tracking", "op": "truthy" },
-      "matchOn": { "tracking_code": "{{steps.read.tracking_code}}" },
-      "values": {
-        "carrier": "{{steps.read.carrier}}",
-        "status": "{{steps.read.status}}",
-        "expected_date": "{{steps.read.expected_date}}"
-      }
-    }
-  ]
-}
-```
-
-It handles mails 3 to 5 if they arrive in order. It misses mail 1, does not connect it to mail 2, and clears the expected date whenever a mail leaves it out.
 
 ### What the steps cannot express yet
 
@@ -356,52 +292,34 @@ Not needed for parcels, and separate items in the issue: schedule triggers, and 
 
 ## Gaps in today's code
 
-All in the code of #165 and older than that PR. Items marked **(tested)** were reproduced.
-
-1. **`upsert_row` can overwrite the wrong record (tested).** If the match value is missing from the agent's output, the filter is empty and the first row of the table is updated. If it is `null`, any record without a value matches. `automations/executor.ts:131`
-2. **Unknown keys in a definition are dropped without an error (tested).** A filter written as `any` is accepted and removed, so the automation runs on every mail. `automations/types.ts:28`
-3. **`outputSchema` in normal JSON Schema form is rejected (tested)** once a later step uses it. Only a flat list of fields works, while the agent step itself supports both. `automations/reference-validation.ts:66`
-4. **Enum and nullable fields are not checked (tested).** Status `"nonsense"` and a numeric tracking code pass. `automations/output-schema.ts`
-5. **Simultaneous upserts create duplicates (tested).** Three at once gave three parcels.
-6. **A null from an automation clears a value, and any automation overwrites a user's edit (tested).**
-7. **HTML-only mail reaches the agent without its text.** `body_html` is excluded and `body_text` is empty, so only the snippet is left. Text is also cut at 8,000 characters. `automations/context.ts`
-8. **The agent gets the mail's date in milliseconds**, which is a poor basis for reading "morgen". It needs a local date with weekday.
-9. **`person` is never filled.** The contract declares `sender` and its rule, and nothing reads them.
-10. **Deleting a mail that a record links to breaks halfway (tested).** The external id is removed, then the foreign key blocks the row. Sync counts an error and moves on, so the row stays and sync no longer knows it. `ontology/rows.ts:432`
-11. **Sync can lose mail.** A message that fails is counted while the cursor moves past it. After a first sync the cursor is read after listing, so mail arriving in between is skipped. `integrations/sync.ts`
-12. **Boolean fields do not survive a second schema check (tested).** They are stored as `INTEGER`, read back as integer, and then conflict with the contract. `ontology/ddl.ts:17`
-13. **`row.updated` fires for unchanged rows**, and `previousRow` is never filled.
-14. **A link onto an existing plain column gives a raw SQL error (tested)** instead of a clear message. `ontology/links.ts:46`
+1. **Unknown keys in a step are dropped without an error (tested).** `packages/contracts/src/automations/types.ts`
+2. **Enum and nullable fields are not checked (tested).** Status `"nonsense"` and a numeric tracking code pass. `packages/engine/src/automations/output-schema.ts`
+3. **A null from an automation clears a value, and any automation overwrites a user's edit (tested).**
+4. **HTML-only mail reaches the agent without its text.** `body_text` is empty, and `body_html` is left out unless a step names it, so only the snippet is left. Text is also cut at 8,000 characters. `packages/engine/src/automations/context.ts`
+5. **The agent gets the mail's date in milliseconds**, which is a poor basis for reading "morgen". It needs a local date with weekday.
+6. **`person` is never filled.** The contract declares `sender`, and nothing reads it.
+7. **Deleting a mail that a record links to fails (tested).** The foreign key blocks the row, and the sync stops there. `deleteRowByExternalKey()` in `packages/ontology/src/rows.ts`
+8. **`row.updated` fires for unchanged rows.**
 
 ## Steps
 
-### Before the monorepo move
-
-Small fixes in existing files that move along unchanged. They can start once #165 and #166 are merged.
-
-1. `upsert_row` fails when a match value is missing or empty (gap 1).
-2. Reject unknown keys in definitions. Accept both `outputSchema` forms, and check enum and nullable (gaps 2 to 4).
-3. Give agents a readable date, and convert HTML-only mail to text (gaps 7 and 8).
-4. Do not move the sync cursor past failed mail, and make deleting a mail atomic (gaps 10 and 11).
-5. Reserve the seven core names, and require the `x_` prefix for new types, fields and links. Early, because names can never change afterwards.
-6. Add `any` and case-insensitive matching to filters.
-
-### After `packages/db` and `packages/engine` exist
-
-These add tables and rewrite `rows.ts`, `schema.ts` and the contracts, which the move also touches.
-
-7. Core type definitions and the check that adds what is missing, replacing the entity part of the integration contract. Includes the new field types and gap 12.
-8. `message_originals`, and Gmail sync writing `message`. Remove `email`. Update the chat prompt, reserved names and entity pages.
-9. `facts` and `record_keys`, with the one write function and tests for the rules above. Route the API, the chat tools and the existing steps through it (gaps 5, 6 and 13).
-10. Person from sent mail, including the `sender` link on earlier messages.
-11. `save_record` with `forEach`. Agent instructions for the parcel automation.
-12. Run an automation over existing mail, with preview. Then rebuild, which is the same run plus the clean-up of old facts.
-13. Show a record's history with its source mails, and "undo my correction", which removes the user fact.
-14. Merge two records, as an action for the user and the agent.
+1. Reject unknown keys in steps, and check enum and nullable (gaps 1 and 2).
+2. Give agents a readable date, and convert HTML-only mail to text (gaps 4 and 5).
+3. Make deleting a mail that a record links to work (gap 7).
+4. Reserve the seven core names, and require the `x_` prefix for new types, fields and links. Early, because names can never change afterwards.
+5. Add `any` and case-insensitive matching to filters.
+6. Core type definitions and the check that adds what is missing, replacing the entity part of the integration contract. Includes the new field types.
+7. `message_originals`, and Gmail sync writing `message`. Remove `email`. Update the chat prompt, reserved names and entity pages.
+8. `facts` and `record_keys`, with the one write function and tests for the rules above. Route the API, the chat tools and the existing steps through it (gaps 3 and 8).
+9. Person from sent mail, including the `sender` link on earlier messages.
+10. `save_record` with `forEach`. Agent instructions for the parcel automation.
+11. Run an automation over existing mail, with preview. Then rebuild, which is the same run plus the clean-up of old facts.
+12. Show a record's history with its source mails, and "undo my correction", which removes the user fact.
+13. Merge two records, as an action for the user and the agent.
 
 Later: `many` links, when Event gets participants.
 
-Steps 7 to 12 are what the parcel case needs. Test step 11 on a real inbox before building 13 and 14.
+Steps 6 to 11 are what the parcel case needs. Test step 10 on a real inbox before building 12 and 13.
 
 ## Decisions for the user
 
