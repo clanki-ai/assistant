@@ -254,19 +254,28 @@ const createSession = Effect.fnUntraced(function* (
     return [{ externalId: message.id, uid, ...failure }];
   });
 
+  /** Reads a message in the way that no sender can break. */
+  const readCarefully = Effect.fnUntraced(function* (uid: number) {
+    const message = yield* connection.readSource(uid);
+    return message && { id: message.id, row: yield* decode(() => sourceToEmailRow(message)) };
+  });
+
   /** Downloads and decodes a message. Null when it is gone. */
   const read = Effect.fnUntraced(function* (uid: number, isCareful: boolean) {
     if (isCareful) {
-      const message = yield* connection.readSource(uid);
-      return message && { id: message.id, row: yield* decode(() => sourceToEmailRow(message)) };
+      return yield* readCarefully(uid);
     }
 
     const message = yield* connection.readMessage(uid);
     if (!message) {
       return null;
     }
+    const { structure } = message;
+    if (!structure) {
+      return yield* readCarefully(uid);
+    }
     const parts: Parameters<typeof toEmailRow>[1] = [];
-    for (const chosen of yield* decode(() => chooseTextParts(message.structure))) {
+    for (const chosen of yield* decode(() => chooseTextParts(structure))) {
       const content = yield* connection.readPart(uid, chosen.path);
       if (content) {
         parts.push({ chosen, content });

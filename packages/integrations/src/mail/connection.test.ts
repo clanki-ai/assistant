@@ -73,6 +73,16 @@ it.effect("reports a mistake in the library at once, and asks for another connec
   }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
 );
 
+it.effect("tells when the structure of a message cannot be read, so that its source is", () =>
+  Effect.gen(function* () {
+    // The library leaves out a structure that nests too deep.
+    fetchOne.mockResolvedValue({ seq: 1, uid: 7, emailId: "16", internalDate: new Date(1) });
+    const connection = yield* signIn;
+
+    expect(yield* connection.readMessage(7)).toMatchObject({ structure: null });
+  }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
+);
+
 it.effect("does not leave all mail when the server hides spam", () =>
   Effect.gen(function* () {
     const connection = yield* signIn;

@@ -42,7 +42,8 @@ export type MessagePart = {
   childNodes?: readonly MessagePart[];
 };
 
-export type MailMessage = MessageRef & { header: Buffer; structure: MessagePart };
+/** `structure` is null when the library cannot read it, such as one that nests too deep. */
+export type MailMessage = MessageRef & { header: Buffer; structure: MessagePart | null };
 export type MailSource = MessageRef & { source: Buffer };
 
 const readUids = Schema.decodeUnknownSync(Schema.Array(positiveIntSchema));
@@ -325,7 +326,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
         (message) => ({
           ...readMessageRef(message),
           header: message.headers ?? Buffer.alloc(0),
-          structure: readMessagePart(message.bodyStructure ?? {}),
+          structure: message.bodyStructure ? readMessagePart(message.bodyStructure) : null,
         }),
       ),
 
