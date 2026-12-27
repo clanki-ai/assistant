@@ -255,6 +255,23 @@ const run = Effect.fn("runClaude")(function* (input: {
   return result;
 }, Effect.scoped);
 
+/** Claude Code names a model without its version, such as "Opus" for `claude-opus-4-8`. */
+function nameModel(
+  { displayName, resolvedModel }: Pick<ModelInfo, "displayName" | "resolvedModel">,
+  isFallback: boolean,
+): string {
+  const [id, family, major, minor] =
+    resolvedModel?.match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?!\d)/) ?? [];
+  if (!resolvedModel || !id || !family || !major) {
+    return isFallback ? (resolvedModel ?? displayName) : displayName;
+  }
+  const version = minor ? `${major}.${minor}` : major;
+  if (isFallback) {
+    return resolvedModel.replace(id, `${family[0]?.toUpperCase()}${family.slice(1)} ${version}`);
+  }
+  return displayName.replace(new RegExp(`\\b${family}\\b(?! \\d)`, "i"), `$& ${version}`);
+}
+
 /**
  * Claude Code lists its default as a model of its own, next to the one that it stands for.
  *
@@ -271,7 +288,7 @@ export function toProviderModels(
   const listed = fallback && !target ? [fallback, ...others] : others;
   return listed.map((model) => ({
     id: model.value,
-    name: model === fallback ? (model.resolvedModel ?? model.displayName) : model.displayName,
+    name: nameModel(model, model === fallback),
     isDefault: model === (target ?? fallback),
   }));
 }
