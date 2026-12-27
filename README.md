@@ -4,7 +4,7 @@ A personal assistant that works on your own data, and runs on your own computer.
 
 - **Keep track of anything.** Make lists of what matters to you, such as books, parcels or people, and
   link them to each other.
-- **Ask the assistant.** It looks things up in your data, and adds and changes it for you.
+- **Ask the assistant.** It looks things up in your data, and makes lists, automations and apps for you.
 - **Automate.** When something is added, changed or deleted, Clanki can let AI read it, update your data
   or call another service. For example: save a parcel when a mail with a tracking number arrives.
 - **Bring in your mail.** Clanki imports new mail from Gmail. It only reads your mailbox, and never
@@ -99,7 +99,10 @@ can miss that, so only add pages that you trust.
   what it carries, and you can delete the account at [account.clanki.ai](https://account.clanki.ai).
 - Your messages to the assistant, and the data and mail that it or an automation reads with AI, go to
   the AI provider that you use.
-- The assistant cannot read other files or run programs on your computer. It asks you before it changes
-  your lists, automations or apps themselves, but not before it adds, changes or deletes what is in a list.
+- The assistant cannot read other files or run programs on your computer. It asks you before it makes or
+  changes a list, an automation or an app. It saves notes for itself without asking, and you can read
+  them in Settings, under Notes.
+- The assistant cannot add, change or delete what is in your lists. Only the automations that you
+  approved and the import of your mail do that.
 
 [AGENTS.md](AGENTS.md) is for people and agents who work on the code.
