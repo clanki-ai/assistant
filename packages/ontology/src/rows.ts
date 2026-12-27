@@ -392,6 +392,7 @@ export const deleteRowByExternalKey = Effect.fnUntraced(function* (
   if (!row) {
     return false;
   }
+  yield* assertNoInboundReferences(entityName, row.id);
   yield* writeRowDeletion(entityName, row, externalKey);
   return true;
 }, oneAtATime);

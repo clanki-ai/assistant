@@ -546,7 +546,14 @@ const createSession = Effect.fnUntraced(function* (
         const isDeleted = yield* writeRows(deleteRowByExternalKey("email", externalKey));
         stats[isDeleted ? "deleted" : "skipped"] += 1;
         yield* forgetMessages(integrationId, [externalId]);
-      });
+      }).pipe(
+        // It stays for as long as another row links to it.
+        Effect.catchTag("RowReferenced", () =>
+          Effect.sync(() => {
+            stats.skipped += 1;
+          }),
+        ),
+      );
       yield* Effect.uninterruptible(remove);
     }
     yield* save({});
