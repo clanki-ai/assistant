@@ -94,9 +94,6 @@ const runAgentStepSchema = Schema.Struct({
   context: withDefault(Schema.Array(agentContextItemSchema), []),
   outputSchema: Schema.optionalKey(jsonRecordSchema),
   tools: Schema.optionalKey(Schema.Array(nonEmptyStringSchema)),
-  maxIterations: Schema.optionalKey(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
-  ),
 }).check(
   Schema.makeFilter(
     (step) =>

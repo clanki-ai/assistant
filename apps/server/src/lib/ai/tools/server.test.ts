@@ -26,7 +26,6 @@ const definition = {
       ],
       outputSchema: { type: "object" },
       tools: ["list_rows"],
-      maxIterations: 5,
     },
     { key: "add", type: "insert_row", entity: "book", values: { title: "A" } },
     { key: "change", type: "update_row", entity: "book", rowId: "steps.add.id", values: { a: 1 } },
