@@ -2,6 +2,8 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 import { type ConfigPlugin, withInfoPlist } from "expo/config-plugins";
 
 import appJson from "./app.json" with { type: "json" };
+import packageJson from "./package.json" with { type: "json" };
+import { toRuntimeVersion } from "./scripts/runtime-version.ts";
 
 /** Development has its own id, and so its own data and keychain. */
 const isRelease = process.env.CLANKI_RELEASE === "1";
@@ -20,9 +22,8 @@ const withoutLocalNetwork: ConfigPlugin = (config) =>
 const app: ExpoConfig = {
   name: isRelease ? "Clanki" : "Clanki dev",
   slug: "clanki",
-  version: "0.1.0",
-  // Raise the major version when the native code changes. Installed apps only take updates with their own.
-  runtimeVersion: "2.0.0",
+  version: packageJson.version,
+  runtimeVersion: toRuntimeVersion(packageJson.version),
   updates: { url: `https://u.expo.dev/${appJson.expo.extra.eas.projectId}` },
   platforms: ["ios"],
   scheme: "clanki",

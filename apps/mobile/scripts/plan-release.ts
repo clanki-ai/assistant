@@ -9,15 +9,15 @@ const [tag] = process.argv.slice(2);
 const folder = join(import.meta.dirname, "..");
 
 /** Is undefined for a release from before the app. */
-function readConfig(commit: string) {
+function readPackageJson(commit: string) {
   const options = { cwd: folder, encoding: "utf8" } as const;
-  const { status, stdout } = spawnSync("git", ["show", `${commit}:./app.config.ts`], options);
+  const { status, stdout } = spawnSync("git", ["show", `${commit}:./package.json`], options);
   return status === 0 ? stdout : undefined;
 }
 
 const { isBuild, reason } = planRelease(
-  readFileSync(join(folder, "app.config.ts"), "utf8"),
-  tag ? { tag, config: readConfig(tag) } : undefined,
+  readFileSync(join(folder, "package.json"), "utf8"),
+  tag ? { tag, packageJson: readPackageJson(tag) } : undefined,
 );
 const plan = isBuild
   ? "This release needs a new build, which goes to TestFlight."

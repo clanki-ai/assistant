@@ -27,14 +27,14 @@ snapshots:
       expo: 58.1.5
 `;
 
-const config = ({ version = "0.1.0", runtimeVersion = "1", icon = "a.png" } = {}) => `const app = {
-  version: "${version}",
-  runtimeVersion: "${runtimeVersion}",
-  icon: "${icon}",
-};
-`;
+const packageJson = (version: string) => JSON.stringify({ name: "app", version });
 
-const before = { lockfile: lockfile("58.0.15"), config: config(), json: "{}" };
+const before = {
+  lockfile: lockfile("58.0.15"),
+  config: 'const app = { icon: "a.png" };\n',
+  json: "{}",
+  packageJson: packageJson("0.2.1"),
+};
 
 it.each([
   {
@@ -44,8 +44,8 @@ it.each([
     isRaised: false,
   },
   {
-    name: "a native package with a new runtime version",
-    after: { lockfile: lockfile("58.0.16"), config: config({ runtimeVersion: "2" }) },
+    name: "a native package with a new minor version",
+    after: { lockfile: lockfile("58.0.16"), packageJson: packageJson("0.3.0") },
     changes: ["expo-camera@58.0.15", "expo-camera@58.0.16"],
     isRaised: true,
   },
@@ -57,19 +57,19 @@ it.each([
   },
   {
     name: "the native config",
-    after: { config: config({ icon: "b.png" }) },
+    after: { config: 'const app = { icon: "b.png" };\n' },
     changes: ["app.config.ts"],
     isRaised: false,
   },
   {
     name: "a comment in the native config",
-    after: { config: `/** Explains. */\n${config()}` },
+    after: { config: `/** Explains. */\n${before.config}` },
     changes: [],
     isRaised: false,
   },
   {
-    name: "a JavaScript package and the version that people see",
-    after: { lockfile: lockfile("58.0.15", "2.0.4"), config: config({ version: "0.2.0" }) },
+    name: "a JavaScript package with a new patch version",
+    after: { lockfile: lockfile("58.0.15", "2.0.4"), packageJson: packageJson("0.2.2") },
     changes: [],
     isRaised: false,
   },
@@ -80,20 +80,20 @@ it.each([
 it.each([
   { name: "the first release", previous: undefined, isBuild: true },
   {
-    name: "a release after one without updates",
-    previous: { tag: "v1", config: undefined },
+    name: "a release after one without the app",
+    previous: { tag: "v1", packageJson: undefined },
     isBuild: true,
   },
   {
-    name: "a new runtime version",
-    previous: { tag: "v1", config: config({ runtimeVersion: "1" }) },
+    name: "a new minor version",
+    previous: { tag: "v1", packageJson: packageJson("0.1.0") },
     isBuild: true,
   },
   {
-    name: "the same runtime version",
-    previous: { tag: "v1", config: config({ runtimeVersion: "2", version: "0.0.9" }) },
+    name: "a new patch version",
+    previous: { tag: "v1", packageJson: packageJson("0.2.0") },
     isBuild: false,
   },
 ])("builds only when the installed apps cannot take the update: $name", ({ previous, isBuild }) => {
-  expect(planRelease(config({ runtimeVersion: "2" }), previous).isBuild).toBe(isBuild);
+  expect(planRelease(before.packageJson, previous).isBuild).toBe(isBuild);
 });
