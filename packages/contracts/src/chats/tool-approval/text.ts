@@ -66,3 +66,15 @@ export function describeRest(parts: readonly string[]): string {
   const lines = rest.split("\n").length;
   return lines > 1 ? `Show ${lines} more lines` : `Show ${rest.length} more characters`;
 }
+
+const ACRONYMS = new Set(["id", "url"]);
+
+/** Turns the name of a table or column, such as `tracking_url`, into words. */
+export function toReadableName(identifier: string): string {
+  const text = identifier
+    .split("_")
+    .filter((word) => word !== "")
+    .map((word) => (ACRONYMS.has(word) ? word.toUpperCase() : word))
+    .join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
-import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -22,18 +21,15 @@ import {
   InlineText,
   VisibleText,
 } from "./ApprovalBlocks.tsx";
-import { ColumnList } from "./ColumnList.tsx";
-import { CreateEntityApprovalDetailsView } from "./CreateEntityApprovalDetails.tsx";
-import { CreateLinkApprovalDetailsView } from "./CreateLinkApprovalDetails.tsx";
 
 type ToolApprovalCardProps = { call: ToolCallPart; approvals: Approvals };
 
 export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
   const { decide, canDecide, failure } = approvals;
-  const { details, view, decision, error } = useApprovalView(call);
+  const { view, decision, error } = useApprovalView(call);
 
   if (view && decision !== null) {
-    return <DecidedCall details={details} view={view} decision={decision} />;
+    return <DecidedCall view={view} decision={decision} />;
   }
 
   const buttons = (
@@ -44,7 +40,7 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
         disabled={!canDecide || !view || error !== null}
         onClick={() => decide(call.id, true)}
       >
-        {view?.isDestructive ? "Delete" : "Approve"}
+        {view?.approveLabel ?? "Approve"}
       </Button>
       <Button
         size="sm"
@@ -106,7 +102,7 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3 empty:hidden">
-        {view ? <ApprovalContent details={details} view={view} /> : null}
+        {view ? <ApprovalContent view={view} /> : null}
         <ErrorAlert title="Could not load what this changes" error={error} />
         {failureAlert}
       </CardContent>
@@ -124,29 +120,36 @@ function ApprovalCard({ children }: { children: ReactNode }) {
   );
 }
 
-type ContentProps = { details: ToolApprovalDetails; view: ApprovalView };
-
-function ApprovalContent({ details, view }: ContentProps) {
+function ApprovalContent({ view }: { view: ApprovalView }) {
   return (
     <>
       {view.warnings.map((warning) => (
         <ApprovalWarning key={warning} text={warning} />
       ))}
-      {details.kind === "create_entity" ? (
-        <CreateEntityApprovalDetailsView details={details} />
+      {view.names.length > 0 ? (
+        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+          {view.names.map((name, index) => (
+            <li
+              // oxlint-disable-next-line react/no-array-index-key -- two columns can read the same
+              key={index}
+              className="max-w-full rounded-md bg-muted px-2 py-1 text-sm wrap-anywhere text-foreground"
+            >
+              {name}
+            </li>
+          ))}
+        </ul>
       ) : null}
-      {details.kind === "modify_entity" ? (
-        <div className="space-y-2">
-          <ColumnList title="New columns" columns={details.addColumns} />
-        </div>
-      ) : null}
-      {details.kind === "create_link" ? <CreateLinkApprovalDetailsView details={details} /> : null}
       <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
+      {view.technical.length > 0 ? (
+        <Fold title="Technical details">
+          <ApprovalBlocks steps={[]} blocks={view.technical} />
+        </Fold>
+      ) : null}
     </>
   );
 }
 
-function DecidedCall({ details, view, decision }: ContentProps & { decision: string }) {
+function DecidedCall({ view, decision }: { view: ApprovalView; decision: string }) {
   return (
     <div className="flex w-full flex-col items-start gap-3 px-1 text-sm md:max-w-[90%] md:px-4">
       <Fold
@@ -156,7 +159,7 @@ function DecidedCall({ details, view, decision }: ContentProps & { decision: str
           </>
         }
       >
-        <ApprovalContent details={details} view={view} />
+        <ApprovalContent view={view} />
       </Fold>
     </div>
   );

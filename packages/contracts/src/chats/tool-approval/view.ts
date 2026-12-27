@@ -1,4 +1,5 @@
 import type { AutomationRecord, CreateAutomationToolInput } from "../../automations/types.ts";
+import type { EntityColumn } from "../../ontology/types.ts";
 import type { ToolCallPart } from "../types.ts";
 
 import {
@@ -9,7 +10,7 @@ import {
   type KnownServer,
 } from "./automation.ts";
 import { compareSteps } from "./compare.ts";
-import { countHidden } from "./text.ts";
+import { countHidden, toReadableName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
 
 export type ApprovalView = {
@@ -17,19 +18,27 @@ export type ApprovalView = {
   server: string | null;
   title: string;
   summary: Inline;
+  /** The new columns, in words. */
+  names: string[];
   warnings: string[];
   steps: ApprovalStep[];
   /** What belongs to no step. */
   blocks: ApprovalBlock[];
+  /** Folded, because it only says the same in more precise terms. */
+  technical: ApprovalBlock[];
+  approveLabel: string;
   isDestructive: boolean;
 };
 
 const EMPTY = {
   server: null,
   summary: [],
+  names: [],
   warnings: [],
   steps: [],
   blocks: [],
+  technical: [],
+  approveLabel: "Approve",
   isDestructive: false,
 };
 const RUNS_ALONE = "Runs by itself from now on, without asking again.";
@@ -54,6 +63,46 @@ const quoteBlock = (title: string, text: string, change?: ApprovalChange): Appro
   isCode: false,
   change,
 });
+
+const quoteName = (name: string) => `“${toReadableName(name)}”`;
+
+const describeColumns = (entity: string, columns: readonly EntityColumn[]) => ({
+  names: columns.map(({ name }) => toReadableName(name)),
+  technical: [
+    {
+      type: "values" as const,
+      title: `Columns of “${entity}”`,
+      values: columns.map(({ name, type, required }) => ({
+        name,
+        value: [`${type}, ${required ? "required" : "optional"}`],
+      })),
+    },
+  ],
+});
+
+type Link = Extract<ToolApprovalDetails, { kind: "create_link" }>;
+
+function describeLink({ source, target, linkName, columnName, required }: Link) {
+  const role = linkName === target ? "" : `, as its ${quoteName(linkName)}`;
+  return {
+    title: `Link ${quoteName(source)} to ${quoteName(target)}`,
+    summary: [
+      `Each row in ${quoteName(source)} ${required ? "must" : "can"} point to a row in ${quoteName(target)}${role}.`,
+    ],
+    technical: [
+      {
+        type: "values" as const,
+        title: `New column of “${source}”`,
+        values: [
+          {
+            name: columnName,
+            value: ["id of ", { code: target }, `, ${required ? "required" : "optional"}`],
+          },
+        ],
+      },
+    ],
+  };
+}
 
 function compareDescriptions(before: string | null, after: string | null | undefined) {
   if (after === undefined || before === after) {
@@ -132,23 +181,23 @@ function describe(
     case "create_entity":
       return {
         ...EMPTY,
-        title: `Create table “${details.name}”`,
-        summary: ["Adds a new table. Each row gets its own id."],
+        title: `Create table ${quoteName(details.name)}`,
+        summary: [
+          details.columns.length > 0 ? "Each row can store:" : "It starts without any columns.",
+        ],
+        ...(details.columns.length > 0 ? describeColumns(details.name, details.columns) : null),
+        approveLabel: "Create",
       };
     case "modify_entity":
       return {
         ...EMPTY,
-        title: `Add columns to “${details.name}”`,
-        summary: ["Adds new columns to an existing table."],
+        title: `Add to table ${quoteName(details.name)}`,
+        summary: ["Each row can also store:"],
+        ...describeColumns(details.name, details.addColumns),
+        approveLabel: "Add",
       };
     case "create_link":
-      return {
-        ...EMPTY,
-        title: `Create link on “${details.source}”`,
-        summary: [
-          `Adds a foreign-key column “${details.columnName}” pointing to “${details.target}”.`,
-        ],
-      };
+      return { ...EMPTY, ...describeLink(details), approveLabel: "Link" };
     case "create_automation":
       return {
         ...EMPTY,
@@ -170,6 +219,7 @@ function describe(
           ...(current ? ["It runs ", ...describeTrigger(current.definition.trigger), ". "] : []),
           "This cannot be undone.",
         ],
+        approveLabel: "Delete",
         isDestructive: true,
       };
     case "fallback": {

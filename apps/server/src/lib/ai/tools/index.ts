@@ -96,6 +96,7 @@ You can never do these:
 - Before creating entities or links, check what already exists with list_entities and list_links.
 - Entity and link names must be lowercase identifiers starting with a letter.
 - When creating entities, choose appropriate column types (text, integer, real, boolean).
+- The user approves new entities, columns and links by their names, which the app shows as words (tracking_code as "Tracking code"). Choose names that someone without technical knowledge understands. Add only columns that the user would want to see, or that an automation cannot work without.
 - When inserting rows, pass an array of row objects with values for required columns and valid foreign-key ids for link columns.
 - list_rows filters are exact equality only: no full-text or range queries.
 - When updating rows, pass only the columns to change; use list_rows first to find the row id.
