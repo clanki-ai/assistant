@@ -11,6 +11,7 @@ import {
 import {
   automationIdSchema,
   createAutomationToolSchema,
+  searchAutomationRunsSchema,
   updateAutomationToolSchema,
 } from "@clanki/contracts/automations/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
@@ -42,6 +43,7 @@ import {
   offerServer,
 } from "./connected.ts";
 import { saveApp } from "../app-writer.ts";
+import { describeAutomationRuns } from "./automation-runs.ts";
 import { defineTool } from "./define.ts";
 
 /** Vendors take nothing but an object. */
@@ -125,6 +127,13 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
         "Get the full definition of an automation by id, including trigger, steps, enabled state, and metadata.",
       inputSchema: toToolInput(automationIdSchema),
       run: ({ id }) => requireAutomation(id, userId),
+    }),
+    defineTool({
+      name: "list_automation_runs",
+      description:
+        "List the runs of the user's automations, newest first: when each one ran, what started it, the error when it failed, and what each step gave ({ skipped: true } when its condition was not met). Give automationId for the runs of one automation, and status for only those that are pending, running, success or failed. Long texts are shortened. The definition can have changed since a run.",
+      inputSchema: toToolInput(searchAutomationRunsSchema),
+      run: (search) => describeAutomationRuns(userId, search),
     }),
     defineTool({
       name: "get_connected_tool",

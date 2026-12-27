@@ -56,6 +56,7 @@ const inputs = {
   list_rows: { entity: "book", sort: "title", order: "desc", limit: 5, filters: { title: "A" } },
   list_automations: {},
   get_automation: { id: 1 },
+  list_automation_runs: { automationId: 1, status: "failed", limit: 5 },
   get_connected_tool: { name: "notes__add" },
   list_servers: {},
   offer_server: { server: "linear" },

@@ -14,6 +14,7 @@ import type {
   AutomationRecord,
   AutomationRunRecord,
   AutomationRunStatus,
+  SearchAutomationRunsInput,
   TriggerEvent,
 } from "@clanki/contracts/automations/types";
 import {
@@ -52,6 +53,33 @@ export const listAutomationRuns = Effect.fnUntraced(function* (automationId: num
   );
 
   return rows.map((row) => toAutomationRunRecord(row));
+});
+
+/** Newest first. Without the definition, which is long and which the automation has too. */
+export const searchAutomationRuns = Effect.fnUntraced(function* (
+  userId: string,
+  { automationId, status, limit }: SearchAutomationRunsInput,
+) {
+  const rows = yield* query((db) =>
+    db
+      .select({ run: automationRuns, automationName: automations.name })
+      .from(automationRuns)
+      .innerJoin(automations, eq(automations.id, automationRuns.automationId))
+      .where(
+        and(
+          eq(automations.userId, userId),
+          automationId === undefined ? undefined : eq(automationRuns.automationId, automationId),
+          status === undefined ? undefined : eq(automationRuns.status, status),
+        ),
+      )
+      .orderBy(desc(automationRuns.id))
+      .limit(limit),
+  );
+
+  return rows.map(({ run, automationName }) => {
+    const { definitionSnapshot: _, ...record } = toAutomationRunRecord(run);
+    return { ...record, automationName };
+  });
 });
 
 export const findAutomationRun = Effect.fnUntraced(function* ({
