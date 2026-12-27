@@ -7,7 +7,6 @@ import {
   closeCodes,
   joinFrame,
   MAX_DATA_BYTES,
-  MAX_DEVICES,
   PING,
   PONG,
   proofText,
@@ -31,7 +30,12 @@ const attachmentSchema = Schema.Union([
     path: Schema.String,
     nonce: Schema.String,
   }),
-  Schema.Struct({ role: Schema.Literal("server"), lastConnection: Schema.Int }),
+  Schema.Struct({
+    role: Schema.Literal("server"),
+    lastConnection: Schema.Int,
+    /** The hashes of the tokens of those that may connect. Null until the server has sent them. */
+    devices: Schema.NullOr(Schema.Array(Schema.String)),
+  }),
   Schema.Struct({
     role: Schema.Literal("device"),
     connection: Schema.Int,
@@ -63,7 +67,7 @@ const encodeText = (text: string) => new TextEncoder().encode(text);
 const hash = async (bytes: Uint8Array) =>
   Base64Url.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 
-/** The relay of one server. Its storage holds only the hashes of the tokens of allowed devices. */
+/** The relay of one server. It stores nothing: what it knows is attached to the open sockets. */
 export class ServerRelay extends DurableObject {
   /** The object cannot hibernate while one of these runs. */
   private readonly proofTimers = new WeakMap<WebSocket, ReturnType<typeof setTimeout>>();
@@ -101,16 +105,17 @@ export class ServerRelay extends DurableObject {
       return new Response(null, { status: 403 });
     }
     const device = await hash(encodeText(token));
-    if (!this.isAllowed(device)) {
-      return new Response(null, { status: 403 });
-    }
     const server = this.findServer();
-    if (!server) {
+    if (!server?.devices) {
       return new Response(null, { status: 503 });
     }
+    if (!server.devices.includes(device)) {
+      return new Response(null, { status: 403 });
+    }
 
+    const { devices } = server;
     const connection = server.lastConnection + 1;
-    attach(server.socket, { role: "server", lastConnection: connection });
+    attach(server.socket, { role: "server", lastConnection: connection, devices });
     const { 0: client, 1: socket } = new WebSocketPair();
     this.ctx.acceptWebSocket(socket, ["device", String(connection)]);
     attach(socket, { role: "device", connection, device });
@@ -132,7 +137,7 @@ export class ServerRelay extends DurableObject {
         break;
       }
       case "server": {
-        this.receiveFromServer(socket, message);
+        this.receiveFromServer(socket, from, message);
         break;
       }
       case "device": {
@@ -179,14 +184,18 @@ export class ServerRelay extends DurableObject {
       drop(old.socket, closeCodes.replaced, "Replaced by a new connection");
       this.dropDevices();
     }
-    attach(socket, { role: "server", lastConnection: 0 });
+    attach(socket, { role: "server", lastConnection: 0, devices: null });
   }
 
-  private receiveFromServer(socket: WebSocket, message: string | ArrayBuffer) {
+  private receiveFromServer(
+    socket: WebSocket,
+    from: Extract<Attachment, { role: "server" }>,
+    message: string | ArrayBuffer,
+  ) {
     if (typeof message === "string") {
       const control = parseOrNull(serverMessageJsonSchema, message);
       if (control) {
-        this.control(control);
+        this.control(socket, from, control);
       } else {
         this.dropServer(socket, 1008, "Unknown message");
       }
@@ -214,16 +223,16 @@ export class ServerRelay extends DurableObject {
     }
   }
 
-  private control(message: ServerMessage) {
+  private control(
+    server: WebSocket,
+    from: Extract<Attachment, { role: "server" }>,
+    message: ServerMessage,
+  ) {
     switch (message.type) {
-      case "allow": {
-        this.allow(message.device, message.expiresAt ?? null);
-        break;
-      }
-      case "revoke": {
-        this.ctx.storage.kv.delete(message.device);
+      case "devices": {
+        attach(server, { ...from, devices: message.devices });
         for (const { socket, connection, device } of this.listDevices()) {
-          if (device === message.device) {
+          if (!message.devices.includes(device)) {
             drop(socket, closeCodes.revoked, "Revoked");
             this.tellClosed(connection);
           }
@@ -240,29 +249,12 @@ export class ServerRelay extends DurableObject {
     }
   }
 
-  /** Ignores a device over the limit, which the server knows too. */
-  private allow(device: string, expiresAt: number | null) {
-    const { kv } = this.ctx.storage;
-    const others = Array.from(kv.list(), ([other]) => other).filter((other) => other !== device);
-    const expired = others.filter((other) => !this.isAllowed(other));
-    for (const other of expired) {
-      kv.delete(other);
-    }
-    if (others.length - expired.length < MAX_DEVICES) {
-      kv.put(device, expiresAt);
-    }
-  }
-
-  private isAllowed(device: string) {
-    const expiresAt = this.ctx.storage.kv.get(device);
-    return expiresAt === null || (typeof expiresAt === "number" && expiresAt > Date.now());
-  }
-
   private findServer() {
     for (const socket of this.ctx.getWebSockets("server")) {
       const attachment = attachmentOf(socket);
       if (attachment?.role === "server" && socket.readyState === WebSocket.OPEN) {
-        return { socket, lastConnection: attachment.lastConnection };
+        const { lastConnection, devices } = attachment;
+        return { socket, lastConnection, devices };
       }
     }
     return null;

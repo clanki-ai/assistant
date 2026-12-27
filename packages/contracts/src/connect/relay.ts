@@ -58,13 +58,14 @@ export const proveSchema = Schema.Struct({
 });
 
 export const serverMessageSchema = Schema.Union([
+  /**
+   * All devices that may connect from now on. The relay closes the others, and forgets the list
+   * when this server socket ends, so a server sends it after each proof and after each change.
+   */
   Schema.Struct({
-    type: Schema.Literal("allow"),
-    device: deviceSchema,
-    /** In milliseconds since 1970. For a pairing that is not finished. */
-    expiresAt: Schema.optionalKey(Schema.Int),
+    type: Schema.Literal("devices"),
+    devices: Schema.Array(deviceSchema).check(Schema.isMaxLength(MAX_DEVICES)),
   }),
-  Schema.Struct({ type: Schema.Literal("revoke"), device: deviceSchema }),
   Schema.Struct({ type: Schema.Literal("close"), connection: connectionSchema }),
 ]);
 export type ServerMessage = typeof serverMessageSchema.Type;
