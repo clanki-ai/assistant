@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import {
   chatQuery,
-  decideToolCall,
+  reloadChat,
   getAssistantActivity,
   isRunning as isChatRunning,
   sendMessage,
@@ -15,6 +15,7 @@ import {
 } from "@clanki/client/data/chats";
 import type { ClientError } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
+import { type Approvals, isApprovalVisible, useApprovals } from "@clanki/client/approvals";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
@@ -37,7 +38,7 @@ function isVisiblePart(part: ChatPart) {
     case "image":
       return true;
     case "tool-call":
-      return part.state === "waiting";
+      return isApprovalVisible(part);
     default:
       return false;
   }
@@ -90,8 +91,7 @@ type ChatMessageRowProps = {
   message: ChatMessage;
   reasoningExpanded: boolean;
   onReasoningExpandedChange: (expanded: boolean) => void;
-  isDeciding: boolean;
-  onDecide: (callId: string, approved: boolean) => void;
+  approvals: Approvals;
 };
 
 function ChatMessageRow({
@@ -99,8 +99,7 @@ function ChatMessageRow({
   message,
   reasoningExpanded,
   onReasoningExpandedChange,
-  isDeciding,
-  onDecide,
+  approvals,
 }: ChatMessageRowProps) {
   const activity = getAssistantActivity(message);
   const isUser = message.role === "user";
@@ -142,14 +141,7 @@ function ChatMessageRow({
               </div>
             );
           case "tool-call":
-            return (
-              <ToolApprovalCard
-                key={part.id}
-                call={part}
-                disabled={isDeciding}
-                onDecide={(approved) => onDecide(part.id, approved)}
-              />
-            );
+            return <ToolApprovalCard key={part.id} call={part} approvals={approvals} />;
           default:
             return null;
         }
@@ -177,7 +169,12 @@ export function Chat({ chatId }: { chatId?: string }) {
   const hasMessages = messages.length > 0;
 
   const send = useMutation(sendMessage);
-  const decide = useMutation(decideToolCall);
+  const reload = useMutation(reloadChat);
+  const approvals = useApprovals(chat, () => {
+    if (chatId) {
+      reload.run(chatId);
+    }
+  });
   const stop = useMutation(stopChat);
 
   // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
@@ -240,7 +237,6 @@ export function Chat({ chatId }: { chatId?: string }) {
         error={loadError}
       />
       <AnswerError title="Could not send the message" error={send.error} />
-      <AnswerError title="Could not save your decision" error={decide.error} />
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
       <ChatComposer
         providerName={chatId ? (chat?.provider ?? null) : undefined}
@@ -248,7 +244,6 @@ export function Chat({ chatId }: { chatId?: string }) {
         isSending={send.isPending}
         isStopping={stop.isPending}
         onSend={(message, onSent) => {
-          decide.reset();
           stop.reset();
           send.run(
             { chatId, message },
@@ -319,10 +314,7 @@ export function Chat({ chatId }: { chatId?: string }) {
                                   [message.id]: expanded,
                                 }));
                               }}
-                              isDeciding={decide.isPending}
-                              onDecide={(callId, approved) =>
-                                decide.run({ chatId, callId, approved })
-                              }
+                              approvals={approvals}
                             />
                           ) : null}
                         </div>

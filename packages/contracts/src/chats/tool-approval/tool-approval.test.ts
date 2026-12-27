@@ -1,25 +1,219 @@
 import { expect, it } from "vite-plus/test";
 
-import { getToolApprovalDescription } from "./description.ts";
+import type { AutomationRecord } from "../../automations/types.ts";
+
 import { parseToolApprovalDetails } from "./parse.ts";
-import { getToolApprovalTitle } from "./title.ts";
+import { describeRest, splitHidden, splitLongText } from "./text.ts";
+import type { Inline } from "./types.ts";
+import { type ApprovalView, getApprovalView } from "./view.ts";
 
-it("describes create_link with derived column name", () => {
-  const details = parseToolApprovalDetails("create_link", {
-    source: "email",
-    target: "person",
-    linkName: "sender",
-    required: false,
-  });
+const agent = {
+  key: "read",
+  type: "run_agent",
+  prompt: "Find the carrier.",
+  context: [{ source: "path", path: "trigger.row", fields: ["subject"] }],
+  outputSchema: { type: "object", properties: { carrier: { type: "string" } } },
+};
+const insert = {
+  key: "save",
+  type: "insert_row",
+  entity: "parcel",
+  values: { carrier: "{{steps.read.carrier}}", note: "From {{trigger.row.subject}}" },
+};
+const webhook = { key: "send", type: "webhook", url: "https://hooks.example.com/in" };
+const definition = {
+  version: 1,
+  trigger: { type: "row.created", entity: "email" },
+  steps: [agent, insert, webhook],
+};
 
-  expect(getToolApprovalDescription(details)).toBe(
-    "Adds a foreign-key column “sender_id” pointing to “person”.",
+function view(name: string, input: unknown, current: AutomationRecord | null = null) {
+  const call = { type: "tool-call", id: "1", name, input, state: "waiting" } as const;
+  return getApprovalView(call, parseToolApprovalDetails(name, input), current);
+}
+
+const write = (text: Inline) =>
+  text.map((piece) => (typeof piece === "string" ? piece : `[${piece.code}]`)).join("");
+
+const signs = { added: "+ ", removed: "- " };
+
+const printBlock = (block: ApprovalView["blocks"][number]) => {
+  switch (block.type) {
+    case "warning":
+      return [`! ${block.text}`];
+    case "values":
+      return block.values.map(
+        ({ name, value, change }) => `${change ? signs[change] : ""}${name}: ${write(value)}`,
+      );
+    default: {
+      const text = typeof block.text === "string" ? block.text : write(block.text);
+      return [`${block.change ? signs[block.change] : ""}${text}`];
+    }
+  }
+};
+
+/** As a reader would see it. */
+function print({ steps, blocks }: Pick<ApprovalView, "steps" | "blocks">): string[] {
+  return [
+    ...blocks.flatMap((block) => printBlock(block)),
+    ...steps.flatMap(({ title, number, change, blocks: inside }) => [
+      `${change ? signs[change] : ""}${number ?? "*"} ${write(title)}`,
+      ...inside.flatMap((block) => printBlock(block)),
+    ]),
+  ];
+}
+
+function record(steps: unknown[]): AutomationRecord {
+  const input = { name: "Track parcels", definition: { ...definition, steps } };
+  const details = parseToolApprovalDetails("create_automation", input);
+  if (details.kind !== "create_automation") {
+    throw new Error("The automation is not valid");
+  }
+  const now = new Date(0);
+  return {
+    id: 12,
+    userId: "me",
+    description: null,
+    createdAt: now,
+    updatedAt: now,
+    ...details.input,
+  };
+}
+
+const update = (steps: unknown[], current: unknown[]) =>
+  print(
+    view("update_automation", { id: 12, definition: { ...definition, steps } }, record(current)),
   );
+
+it("tells what a new automation does, and where data goes", () => {
+  expect(print(view("create_automation", { name: "Track parcels", definition }))).toStrictEqual([
+    "* When a new [email] is added",
+    "1 Ask the AI",
+    "Reads [subject] of the email",
+    "Find the carrier.",
+    "carrier: string",
+    "2 Add a row to [parcel]",
+    "carrier: [carrier] from step 1",
+    "note: “From ” + [subject] of the email",
+    "3 Send data to [hooks.example.com]",
+    "POST [https://hooks.example.com/in]",
+    "! This address gets the whole email, and the results of all earlier steps.",
+  ]);
 });
 
-it("falls back to a generic title when input is invalid", () => {
-  const details = parseToolApprovalDetails("create_entity", { name: "Bad-Name" });
+it("names no host for an address that could mislead", () => {
+  const steps = [{ ...webhook, url: "https://known.com@other.com/in" }];
+  const lines = print(
+    view("create_automation", { name: "a", definition: { ...definition, steps } }),
+  );
 
-  expect(details).toStrictEqual({ kind: "fallback" });
-  expect(getToolApprovalTitle("create_entity", details)).toBe("Approve create entity?");
+  expect(lines).toContain("1 Send data to a web address");
+  expect(lines).toContain("POST [https://known.com@other.com/in]");
+});
+
+it("shows the whole output schema when a list of fields would leave something out", () => {
+  const outputSchema = { type: "object", properties: { a: { type: "string", pattern: "x" } } };
+  const steps = [{ ...agent, outputSchema }];
+  const lines = print(
+    view("create_automation", { name: "a", definition: { ...definition, steps } }),
+  );
+
+  expect(lines).toContain(JSON.stringify(outputSchema, null, 2));
+});
+
+it("shows only what an update changes", () => {
+  const values = { carrier: insert.values.carrier, note: "None" };
+
+  expect(update([agent, { ...insert, values }, webhook], [agent, insert, webhook])).toStrictEqual([
+    "2 Add a row to [parcel]",
+    "- note: “From ” + [subject] of the email",
+    "+ note: “None”",
+  ]);
+});
+
+it("shows a new name and status next to the old ones", () => {
+  const input = { id: 12, name: "Parcels", enabled: false };
+
+  expect(print(view("update_automation", input, record([agent])))).toStrictEqual([
+    "- Name: “Track parcels”",
+    "+ Name: “Parcels”",
+    "- Status: on",
+    "+ Status: off",
+  ]);
+});
+
+it("keeps the warning of a webhook that changes, and shows steps that come and go", () => {
+  const moved = { ...webhook, method: "PUT" };
+
+  expect(update([agent, moved], [agent, webhook, insert])).toStrictEqual([
+    "- 3 Add a row to [parcel]",
+    "carrier: [carrier] from step 1",
+    "note: “From ” + [subject] of the email",
+    "2 Send data to [hooks.example.com]",
+    "- POST [https://hooks.example.com/in]",
+    "+ PUT [https://hooks.example.com/in]",
+    "! This address gets the whole email, and the results of all earlier steps.",
+  ]);
+});
+
+it("shows all steps when they change places", () => {
+  const lines = update([insert, agent], [agent, insert]);
+
+  expect(lines).toContain("- 1 Ask the AI");
+  expect(lines).toContain("+ 2 Ask the AI");
+});
+
+it("names the automation that goes away, and says when it is gone already", () => {
+  expect(view("delete_automation", { id: 12 }, record([agent]))).toMatchObject({
+    title: "Delete automation “Track parcels”",
+    isDestructive: true,
+    warnings: [],
+  });
+  expect(view("delete_automation", { id: 12 })).toMatchObject({
+    title: "Delete automation #12",
+    warnings: ["This automation does not exist any more."],
+  });
+});
+
+it("shows an input that it does not understand as it is", () => {
+  const input = { name: "Bad-Name" };
+
+  expect(view("create_entity", input)).toMatchObject({
+    title: "Run create entity",
+    blocks: [{ text: JSON.stringify(input, null, 2) }],
+  });
+});
+
+it("names the characters that could disguise a text", () => {
+  const separators = "\u2028\u2029\u0085\u00A0";
+  const invisible = "\u202E\u200B\u{E0041}";
+  const shown = splitHidden(`é 日${separators}\n${invisible}`, { keepLines: true });
+
+  expect(shown.map(({ text }) => text)).toStrictEqual([
+    "é 日",
+    "U+2028",
+    "U+2029",
+    "U+0085",
+    "U+00A0",
+    "\n",
+    "U+202E",
+    "U+200B",
+    "U+E0041",
+  ]);
+  expect(view("create_entity", { name: `a${invisible}\n` }).warnings).toStrictEqual([
+    "This has 3 characters that you normally cannot see.",
+  ]);
+});
+
+it("splits a long text without losing any of it, and says how much is left", () => {
+  const lines = Array.from({ length: 200 }, (_, index) => `${index} ${"word ".repeat(30)}`);
+  const text = lines.join("\n");
+  const emoji = `${"a".repeat(599)}${"😀".repeat(3_000)}`;
+
+  const parts = splitLongText(text);
+  expect(parts.join("")).toBe(text);
+  expect(parts[0]).toBe(`${lines.slice(0, 3).join("\n")}\n`);
+  expect(describeRest(parts.slice(1))).toBe("Show 197 more lines");
+  expect(splitLongText(emoji).join("")).toBe(emoji);
+  expect(splitLongText(emoji).every((part) => part.isWellFormed())).toBe(true);
 });

@@ -1,9 +1,9 @@
-import type { CreateEntityApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
+import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
 
 import { ColumnList } from "./ColumnList.tsx";
 
 type CreateEntityApprovalDetailsProps = {
-  details: CreateEntityApprovalDetails;
+  details: Extract<ToolApprovalDetails, { kind: "create_entity" }>;
 };
 
 export function CreateEntityApprovalDetailsView({ details }: CreateEntityApprovalDetailsProps) {

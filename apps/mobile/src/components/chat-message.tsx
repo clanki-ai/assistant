@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
+import { type Approvals, isApprovalVisible } from "@clanki/client/approvals";
 import {
   type AssistantActivity,
   chatImageQuery,
@@ -18,7 +19,6 @@ import { SetupHint } from "#/components/setup-hint.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
-import type { Approvals } from "#/lib/use-approvals.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ChatMessage as Message, ChatPart } from "@clanki/contracts/chats/types";
 
@@ -63,7 +63,7 @@ function Part({ chatId, part, isUser, approvals }: PartProps) {
   if (part.type === "image") {
     return <Attachment chatId={chatId} imageId={part.id} />;
   }
-  if (part.type === "tool-call" && part.state === "waiting") {
+  if (part.type === "tool-call" && isApprovalVisible(part)) {
     return <ToolApprovalCard call={part} approvals={approvals} />;
   }
   if (part.type !== "text" || part.text.trim() === "") {

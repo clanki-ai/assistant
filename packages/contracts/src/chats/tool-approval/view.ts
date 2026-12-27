@@ -1,0 +1,198 @@
+import type { AutomationRecord, CreateAutomationInput } from "../../automations/types.ts";
+import type { ToolCallPart } from "../types.ts";
+
+import { type ApprovalStep, describeDefinition, describeTrigger } from "./automation.ts";
+import { compareSteps } from "./compare.ts";
+import { countHidden } from "./text.ts";
+import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
+
+export type ApprovalView = {
+  title: string;
+  summary: Inline;
+  warnings: string[];
+  steps: ApprovalStep[];
+  /** What belongs to no step. */
+  blocks: ApprovalBlock[];
+  isDestructive: boolean;
+};
+
+const EMPTY = { warnings: [], steps: [], blocks: [], isDestructive: false };
+const RUNS_ALONE = "Runs by itself from now on, without asking again.";
+
+/** Whether the card compares with, or names, an automation that exists. */
+export const needsAutomation = ({ kind }: ToolApprovalDetails) =>
+  kind === "update_automation" || kind === "delete_automation";
+
+const status = (isEnabled: boolean) => (isEnabled ? "on" : "off");
+
+const quoteBlock = (title: string, text: string, change?: ApprovalChange): ApprovalBlock => ({
+  type: "long",
+  title,
+  text,
+  isCode: false,
+  change,
+});
+
+function compareDescriptions(before: string | null, after: string | null | undefined) {
+  if (after === undefined || before === after) {
+    return [];
+  }
+  return [
+    ...(before ? [quoteBlock("Description", before, "removed")] : []),
+    ...(after ? [quoteBlock("Description", after, "added")] : []),
+  ];
+}
+
+function compareValue(name: string, before: string | undefined, after: string | undefined) {
+  if (after === undefined || before === after) {
+    return [];
+  }
+  return [
+    ...(before === undefined ? [] : [{ name, value: [before], change: "removed" as const }]),
+    { name, value: [after], change: "added" as const },
+  ];
+}
+
+function describeCreation({ description, enabled, definition }: CreateAutomationInput) {
+  return {
+    summary: [enabled ? RUNS_ALONE : "Stays off until you turn it on."],
+    steps: describeDefinition(definition),
+    blocks: description ? [quoteBlock("Description", description)] : [],
+  };
+}
+
+type Update = Extract<ToolApprovalDetails, { kind: "update_automation" }>["input"];
+
+function describeUpdate(
+  { name, description, enabled, definition }: Update,
+  current: AutomationRecord | null,
+) {
+  const values = [
+    ...compareValue("Name", current ? `“${current.name}”` : undefined, name && `“${name}”`),
+    ...compareValue(
+      "Status",
+      current ? status(current.enabled) : undefined,
+      enabled === undefined ? undefined : status(enabled),
+    ),
+  ];
+  const blocks: ApprovalBlock[] = [
+    ...(values.length > 0 ? [{ type: "values" as const, title: null, values }] : []),
+    ...compareDescriptions(current?.description ?? null, description),
+  ];
+  const after = definition ? describeDefinition(definition) : [];
+  const steps =
+    current && definition ? compareSteps(describeDefinition(current.definition), after) : after;
+  if (!current) {
+    return { summary: [], steps, blocks };
+  }
+  const hasChanges = steps.length > 0 || blocks.length > 0;
+  return {
+    summary: [hasChanges ? "Everything else stays the same." : "This changes nothing."],
+    steps,
+    blocks,
+  };
+}
+
+function describe(
+  toolName: string,
+  input: unknown,
+  details: ToolApprovalDetails,
+  current: AutomationRecord | null,
+  isWaiting: boolean,
+): ApprovalView {
+  switch (details.kind) {
+    case "create_entity":
+      return {
+        ...EMPTY,
+        title: `Create entity “${details.name}”`,
+        summary: ["Adds a new table. Each row gets its own id."],
+      };
+    case "modify_entity":
+      return {
+        ...EMPTY,
+        title: `Add columns to “${details.name}”`,
+        summary: ["Adds new columns to an existing entity table."],
+      };
+    case "create_link":
+      return {
+        ...EMPTY,
+        title: `Create link on “${details.source}”`,
+        summary: [
+          `Adds a foreign-key column “${details.columnName}” pointing to “${details.target}”.`,
+        ],
+      };
+    case "create_automation":
+      return {
+        ...EMPTY,
+        title: `Create automation “${details.input.name}”`,
+        ...describeCreation(details.input),
+      };
+    case "update_automation":
+      return {
+        ...EMPTY,
+        title: `Change automation ${current ? `“${current.name}”` : `#${details.input.id}`}`,
+        // Once it ran, there is nothing left to compare with.
+        ...describeUpdate(details.input, isWaiting ? current : null),
+      };
+    case "delete_automation":
+      return {
+        ...EMPTY,
+        title: `Delete automation ${current ? `“${current.name}”` : `#${details.input.id}`}`,
+        summary: [
+          ...(current
+            ? ["It runs when ", ...describeTrigger(current.definition.trigger), ". "]
+            : []),
+          "This cannot be undone.",
+        ],
+        isDestructive: true,
+      };
+    case "fallback":
+      return {
+        ...EMPTY,
+        title: `Run ${toolName.replaceAll("_", " ")}`,
+        summary: [],
+        blocks: [
+          { type: "long", title: null, text: JSON.stringify(input ?? null, null, 2), isCode: true },
+        ],
+      };
+  }
+}
+
+/** Shows everything that decides what runs, the same on every device. */
+export function getApprovalView(
+  { name, input, state }: ToolCallPart,
+  details: ToolApprovalDetails,
+  current: AutomationRecord | null,
+): ApprovalView {
+  const isWaiting = state === "waiting";
+  const view = describe(name, input, details, current, isWaiting);
+  const hidden = countHidden(input);
+  return {
+    ...view,
+    warnings: [
+      ...(isWaiting && needsAutomation(details) && !current
+        ? ["This automation does not exist any more."]
+        : []),
+      ...(hidden > 0
+        ? [
+            `This has ${hidden === 1 ? "a character" : `${hidden} characters`} that you normally cannot see.`,
+          ]
+        : []),
+    ],
+  };
+}
+
+const DECISIONS: Record<ToolCallPart["state"], string | null> = {
+  waiting: null,
+  ready: "Approved",
+  running: "Approved",
+  finished: "Approved",
+  failed: "Approved, but failed",
+  denied: "Denied",
+  cancelled: "Cancelled",
+};
+
+/** Null for a call that waits, or that never needed an approval. */
+export function getDecision({ state }: ToolCallPart, { kind }: ToolApprovalDetails): string | null {
+  return kind === "fallback" ? null : DECISIONS[state];
+}

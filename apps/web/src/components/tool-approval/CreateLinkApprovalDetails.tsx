@@ -1,9 +1,9 @@
 import { ArrowRight } from "lucide-react";
 
-import type { CreateLinkApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
+import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
 
 type CreateLinkApprovalDetailsProps = {
-  details: CreateLinkApprovalDetails;
+  details: Extract<ToolApprovalDetails, { kind: "create_link" }>;
 };
 
 export function CreateLinkApprovalDetailsView({ details }: CreateLinkApprovalDetailsProps) {

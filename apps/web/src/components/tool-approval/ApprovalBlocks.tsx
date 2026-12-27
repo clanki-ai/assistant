@@ -1,0 +1,195 @@
+import { TriangleAlert, Zap } from "lucide-react";
+import { useState } from "react";
+
+import {
+  describeRest,
+  splitHidden,
+  splitLongText,
+} from "@clanki/contracts/chats/tool-approval/text";
+import type {
+  ApprovalBlock,
+  ApprovalChange,
+  Inline,
+} from "@clanki/contracts/chats/tool-approval/types";
+import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
+import { cn } from "@/lib/utils";
+
+/** How many parts of a long text open at once. */
+const PARTS_PER_CLICK = 10;
+
+const CHANGE_LABELS: Record<ApprovalChange, string> = { added: "New", removed: "Removed" };
+
+const getChangeStyle = (change: ApprovalChange | undefined) =>
+  change &&
+  cn(
+    "rounded-md px-2 py-1 text-foreground",
+    change === "added" ? "bg-emerald-500/15" : "bg-destructive/10",
+  );
+
+export function VisibleText({ text, keepLines }: { text: string; keepLines?: boolean }) {
+  return splitHidden(text, { keepLines }).map((piece, index) =>
+    piece.isHidden ? (
+      <mark
+        // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+        key={index}
+        className="mx-0.5 rounded bg-primary px-1 font-mono text-[11px] text-primary-foreground"
+      >
+        {piece.text}
+      </mark>
+    ) : (
+      piece.text
+    ),
+  );
+}
+
+export function InlineText({ text }: { text: Inline }) {
+  return text.map((piece, index) =>
+    typeof piece === "string" ? (
+      // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+      <VisibleText key={index} text={piece} />
+    ) : (
+      <code
+        // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+        key={index}
+        className="rounded bg-muted px-1 py-0.5 font-mono text-xs font-normal text-foreground"
+      >
+        <VisibleText text={piece.code} />
+      </code>
+    ),
+  );
+}
+
+export function ApprovalWarning({ text }: { text: string }) {
+  return (
+    <p className="m-0 flex gap-2 text-foreground">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      {text}
+    </p>
+  );
+}
+
+function ChangeLabel({ change }: { change: ApprovalChange | undefined }) {
+  return change ? (
+    <span className="font-sans text-sm text-muted-foreground">{CHANGE_LABELS[change]}: </span>
+  ) : null;
+}
+
+function LongText({ text, isCode, change }: Extract<ApprovalBlock, { type: "long" }>) {
+  const [shown, setShown] = useState(1);
+  const parts = splitLongText(text);
+  const rest = parts.slice(shown);
+
+  return (
+    <div
+      className={cn(
+        "rounded-lg bg-muted px-3 py-2 text-foreground",
+        isCode && "font-mono text-xs",
+        getChangeStyle(change),
+      )}
+    >
+      <ChangeLabel change={change} />
+      {parts.slice(0, shown).map((part, index) => (
+        // oxlint-disable-next-line react/no-array-index-key -- the parts never move
+        <p key={index} className="m-0 min-h-lh whitespace-pre-wrap">
+          <VisibleText text={part} keepLines />
+        </p>
+      ))}
+      {rest.length > 0 ? (
+        <button
+          type="button"
+          className="touch-target font-sans text-sm font-medium text-primary hover:underline dark:text-amber-500"
+          onClick={() => setShown(shown + PARTS_PER_CLICK)}
+        >
+          {describeRest(rest)}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function Block({ block }: { block: ApprovalBlock }) {
+  switch (block.type) {
+    case "text":
+      return (
+        <p className={cn("m-0", getChangeStyle(block.change))}>
+          <ChangeLabel change={block.change} />
+          <InlineText text={block.text} />
+        </p>
+      );
+    case "warning":
+      return <ApprovalWarning text={block.text} />;
+    case "long":
+      return (
+        <div className="flex flex-col gap-1">
+          {block.title ? <p className="m-0">{block.title}</p> : null}
+          <LongText {...block} />
+        </div>
+      );
+    case "values":
+      return (
+        <div className="flex flex-col gap-1">
+          {block.title ? <p className="m-0">{block.title}</p> : null}
+          <dl className="m-0 flex flex-col gap-1 rounded-lg bg-muted/60 px-3 py-2">
+            {block.values.map(({ name, value, change }) => (
+              <div
+                key={`${change} ${name}`}
+                className={cn(
+                  "grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3",
+                  getChangeStyle(change),
+                )}
+              >
+                <dt className="font-mono text-xs leading-5 text-foreground">
+                  <ChangeLabel change={change} />
+                  <VisibleText text={name} />
+                </dt>
+                <dd className="m-0">
+                  <InlineText text={value} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      );
+  }
+}
+
+function Blocks({ blocks }: { blocks: ApprovalBlock[] }) {
+  // oxlint-disable-next-line react/no-array-index-key -- the blocks never move
+  return blocks.map((block, index) => <Block key={index} block={block} />);
+}
+
+export function ApprovalBlocks({ steps, blocks }: Pick<ApprovalView, "steps" | "blocks">) {
+  if (steps.length === 0 && blocks.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-4 text-muted-foreground wrap-anywhere">
+      <Blocks blocks={blocks} />
+      {steps.length > 0 ? (
+        <ol className="m-0 list-none p-0">
+          {steps.map(({ id, number, title, blocks: inside, change }) => (
+            <li
+              key={`${change} ${id}`}
+              className="relative flex gap-3 pb-4 before:absolute before:top-7 before:bottom-1 before:left-3 before:w-px before:bg-border last:pb-0 last:before:hidden"
+            >
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-foreground">
+                {number ?? <Zap className="size-3.5" aria-hidden />}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <p className="m-0 font-medium text-foreground">
+                  {change ? (
+                    <span className={cn("mr-1.5 no-underline", getChangeStyle(change))}>
+                      {CHANGE_LABELS[change]}
+                    </span>
+                  ) : null}
+                  <InlineText text={title} />
+                </p>
+                <Blocks blocks={inside} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
+  );
+}

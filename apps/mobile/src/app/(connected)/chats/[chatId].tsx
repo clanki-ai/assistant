@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useApprovals } from "@clanki/client/approvals";
 import { chooseModel, providersQuery, reloadProviders } from "@clanki/client/data/ai-provider";
 import { isRunning as isChatRunning } from "@clanki/client/data/chats";
 import { type ClientError, Refused, Unreachable, Unreadable } from "@clanki/client/errors";
@@ -17,7 +18,6 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
-import { useApprovals } from "#/lib/use-approvals.ts";
 import { type PickedImage, pickImages } from "#/lib/pick-images.ts";
 import { useChat } from "#/lib/use-chat.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
