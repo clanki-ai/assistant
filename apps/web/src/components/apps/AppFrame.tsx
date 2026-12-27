@@ -1,9 +1,27 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { answerAppMessage } from "@clanki/client/data/apps";
+import { serveApp } from "@clanki/client/data/apps";
 import { APP_FRAME_PATH } from "@clanki/contracts/apps/frame";
 import type { App } from "@clanki/contracts/apps/types";
 import { client } from "#/lib/client.ts";
+
+function whileVisible(start: () => () => void): () => void {
+  let stop: (() => void) | null = null;
+  const follow = () => {
+    if (document.visibilityState === "visible") {
+      stop ??= start();
+    } else {
+      stop?.();
+      stop = null;
+    }
+  };
+  follow();
+  document.addEventListener("visibilitychange", follow);
+  return () => {
+    document.removeEventListener("visibilitychange", follow);
+    stop?.();
+  };
+}
 
 /** Give it the source as its `key`, because the frame does not take another page. */
 export function AppFrame({ app: { name, source } }: { app: App }) {
@@ -12,20 +30,25 @@ export function AppFrame({ app: { name, source } }: { app: App }) {
   // Before the browser paints, so that the frame cannot ask for its page first.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- answers the frame while it is on screen
   useLayoutEffect(() => {
-    const receive = async (event: MessageEvent<unknown>) => {
-      const page = frameRef.current?.contentWindow;
-      if (!page || event.source !== page) {
-        return;
-      }
-      const answer = await client.run(answerAppMessage(event.data, source));
-      if (answer !== null) {
+    const getPage = () => frameRef.current?.contentWindow;
+    return client.start(
+      serveApp({
+        source,
+        listen: (receive) => {
+          const listener = (event: MessageEvent<unknown>) => {
+            if (event.source === getPage()) {
+              receive(event.data);
+            }
+          };
+          window.addEventListener("message", listener);
+          return () => window.removeEventListener("message", listener);
+        },
         // Its origin is its own, so there is none to name here.
-        page.postMessage(answer, "*");
-      }
-    };
-    const listener = (event: MessageEvent<unknown>) => void receive(event);
-    window.addEventListener("message", listener);
-    return () => window.removeEventListener("message", listener);
+        send: (message) => getPage()?.postMessage(message, "*"),
+        whileVisible,
+      }),
+      () => undefined,
+    );
   }, [source]);
 
   return (

@@ -1,17 +1,22 @@
 import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
+import * as Latch from "effect/Latch";
+import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
-import { appApi, appsApi, rowsApi } from "@clanki/contracts/api/endpoints";
-import { identifierSchema, listRowsSchema } from "@clanki/contracts/ontology/types";
+import { appApi, appsApi } from "@clanki/contracts/api/endpoints";
+import { appQuerySchema } from "@clanki/contracts/apps/query";
 import { describeIssues, parseOrNull } from "@clanki/contracts/parse";
-import { positiveIntSchema, strictStruct, withDefault } from "@clanki/contracts/schema";
 
 import { composeAppPage } from "../apps/page.ts";
-import { type ClientServices, defineQuery } from "../cache.ts";
-import type { ClientError } from "../errors.ts";
+import { Cache, type ClientServices, defineQuery } from "../cache.ts";
+import { type ClientError, Refused, Unreachable } from "../errors.ts";
 import { explain } from "../platform.ts";
 import { request } from "../request.ts";
+import { runAppQuery } from "./app-query.ts";
+import { isFollowing, mayHaveChanged, rowChangesQuery } from "./row-changes.ts";
 
 export const appsQuery = defineQuery(() => ({ load: request(appsApi, "GET") }));
 
@@ -21,82 +26,174 @@ export const appQuery = defineQuery((slug: string) => ({
 
 const messageSchema = Schema.fromJsonString(
   Schema.Union([
+    /** From the frame of the web app, which has no page yet. */
     Schema.Struct({ type: Schema.Literal("ready") }),
+    /** From each page before its other messages, also when it loads again. */
+    Schema.Struct({ type: Schema.Literal("start") }),
     Schema.Struct({
       type: Schema.Literal("call"),
       id: Schema.String,
       method: Schema.String,
       params: Schema.optionalKey(Schema.Unknown),
     }),
+    /** Ends a call that gives more than one answer. */
+    Schema.Struct({ type: Schema.Literal("stop"), id: Schema.String }),
   ]),
 );
 
-const { sort, order, limit, filters } = listRowsSchema.fields;
-const querySchema = Schema.Struct({
-  entity: identifierSchema,
-  // Strict, because an option with a typing error would otherwise give the wrong rows.
-  options: withDefault(
-    strictStruct({
-      sort,
-      order,
-      limit,
-      filters,
-      columns: Schema.optionalKey(Schema.Array(identifierSchema).check(Schema.isMinLength(1))),
-      beforeId: Schema.optionalKey(positiveIntSchema),
-    }),
-    {},
-  ),
-});
+/** The server runs two at once for everybody, and lets others wait for a few seconds. */
+const MAX_QUERIES = 2;
+/** Between two runs of a live query, however often the rows change. */
+const REST = "1 second";
+/** Before a query that failed for a cause that passes runs again, also without a change. */
+const RETRY = "3 seconds";
 
-const queryRows = Effect.fnUntraced(function* ({ entity, options }: typeof querySchema.Type) {
-  const { columns, beforeId, filters: values, ...rest } = options;
-  return yield* request(rowsApi, "GET", {
-    params: { entity },
-    query: {
-      ...rest,
-      limit: String(rest.limit),
-      filters: JSON.stringify(values),
-      columns: columns?.join(","),
-      beforeId: beforeId === undefined ? undefined : String(beforeId),
-    },
-  });
-});
-
+type Answer = Effect.Success<ReturnType<typeof runAppQuery>>;
+type Ask = Effect.Effect<Answer, ClientError, ClientServices>;
 type Outcome = { type: "result"; value: unknown } | { type: "error"; message: string };
+type Tell = (outcome: Outcome) => void;
 
 const fail = (message: string): Outcome => ({ type: "error", message });
 
-const defineMethod =
-  <Params>(
-    schema: Schema.Decoder<Params>,
-    run: (params: Params) => Effect.Effect<unknown, ClientError, ClientServices>,
-  ) =>
-  (input: unknown): Effect.Effect<Outcome, never, ClientServices> => {
-    const params = Schema.decodeUnknownResult(schema)(input);
-    return Result.isFailure(params)
-      ? Effect.succeed(fail(describeIssues(params.failure.issue)))
-      : explain(run(params.success)).pipe(
-          Effect.match({
-            onFailure: ({ message }) => fail(message),
-            onSuccess: (value): Outcome => ({ type: "result", value }),
-          }),
-        );
-  };
+const toOutcome = Result.match({
+  onFailure: ({ message }: ClientError) => fail(message),
+  onSuccess: ({ rows }: Answer): Outcome => ({ type: "result", value: rows }),
+});
+
+const runOnce = (ask: Ask, tell: Tell) =>
+  Effect.map(Effect.result(ask), (answer) => tell(toOutcome(answer)));
+
+const canPass = (error: ClientError) =>
+  error instanceof Unreachable || (error instanceof Refused && error.code === "too_many_queries");
+
+/** Starts something while the page can be seen, and ends it with the function that `start` gives. */
+type WhileVisible = (start: () => () => void) => () => void;
+
+const keepRunning = Effect.fnUntraced(function* (ask: Ask, tell: Tell, whileVisible: WhileVisible) {
+  const cache = yield* Cache;
+  const changes = rowChangesQuery().find(cache);
+  type Changes = ReturnType<typeof changes.getState>;
+  const news = yield* Latch.make();
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      changes.hold(() => {
+        news.openUnsafe();
+      }),
+    ),
+    (leave) => Effect.sync(leave),
+  );
+  // Only this keeps the connection open. Without it there is no news, and a new one is news.
+  yield* Effect.acquireRelease(
+    Effect.sync(() => whileVisible(() => changes.subscribe(() => undefined))),
+    (leave) => Effect.sync(leave),
+  );
+  const waitUntil = Effect.fnUntraced(function* (isTrue: (state: Changes) => boolean) {
+    while (!isTrue(changes.getState())) {
+      news.closeUnsafe();
+      yield* news.await;
+    }
+  });
+
+  // Or a change between the answer and the connection would be missed.
+  yield* waitUntil(isFollowing);
+  let entities: readonly string[] | undefined;
+  for (;;) {
+    const before = changes.getState();
+    const answer = yield* Effect.result(ask);
+    if (Result.isSuccess(answer)) {
+      ({ entities } = answer.success);
+    }
+    tell(toOutcome(answer));
+    const read = entities;
+    yield* Effect.sleep(REST);
+    const change = waitUntil((now) => mayHaveChanged(before, now, read));
+    yield* Result.isFailure(answer) && canPass(answer.failure)
+      ? Effect.timeoutOption(change, RETRY)
+      : change;
+    yield* cache.isActive.await;
+  }
+}, Effect.scoped);
 
 /** All that an app can reach. Each one is also a function of the binding library in its page. */
-const methods = new Map([["query", defineMethod(querySchema, queryRows)]]);
+const methods = new Map<
+  string,
+  (ask: Ask, tell: Tell, whileVisible: WhileVisible) => Effect.Effect<void, never, ClientServices>
+>([
+  ["sql", runOnce],
+  ["live", keepRunning],
+]);
 
-/** What to send back to the page of an app, if anything. That page can send whatever it likes. */
-export const answerAppMessage = Effect.fnUntraced(function* (data: unknown, source: string) {
-  const message = parseOrNull(messageSchema, data);
-  if (message === null) {
-    return null;
+/**
+ * Answers the page of an app, which can send whatever it likes. Goes on until it is interrupted, and
+ * nothing of the page then keeps running.
+ */
+export const serveApp = Effect.fnUntraced(function* ({
+  source,
+  listen,
+  send,
+  whileVisible = (start) => start(),
+}: {
+  source: string;
+  /** Passes on each message of the page, until the function that it gives is called. */
+  listen: (receive: (message: unknown) => void) => () => void;
+  send: (message: string) => void;
+  /** For a browser, which allows few connections to one server for all of its tabs together. */
+  whileVisible?: WhileVisible;
+}) {
+  const inbox = yield* Queue.unbounded<unknown>();
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      listen((message) => {
+        Queue.offerUnsafe(inbox, message);
+      }),
+    ),
+    (leave) => Effect.sync(leave),
+  );
+  const calls = yield* FiberMap.make<string>();
+  const oneOfFew = Semaphore.withPermit(yield* Semaphore.make(MAX_QUERIES));
+
+  const answerCall = (id: string, method: string, params: unknown) => {
+    let last = "";
+    const tell = (outcome: Outcome) => {
+      const answer = JSON.stringify({ ...outcome, id });
+      // The page would only draw the same again.
+      if (answer !== last) {
+        last = answer;
+        send(answer);
+      }
+    };
+    const run = methods.get(method);
+    const query = Schema.decodeUnknownResult(appQuerySchema)(params);
+    if (!run) {
+      return Effect.sync(() => tell(fail(`Clanki has no "${method}" for apps`)));
+    }
+    if (Result.isFailure(query)) {
+      const { issue } = query.failure;
+      return Effect.sync(() => tell(fail(describeIssues(issue))));
+    }
+    return run(explain(oneOfFew(runAppQuery(query.success))), tell, whileVisible);
+  };
+
+  for (;;) {
+    const message = parseOrNull(messageSchema, yield* Queue.take(inbox));
+    switch (message?.type) {
+      case "ready":
+        send(JSON.stringify({ type: "document", html: composeAppPage(source) }));
+        break;
+      case "start":
+        yield* FiberMap.clear(calls);
+        break;
+      case "call":
+        yield* FiberMap.run(
+          calls,
+          message.id,
+          answerCall(message.id, message.method, message.params),
+        );
+        break;
+      case "stop":
+        yield* FiberMap.remove(calls, message.id);
+        break;
+      default:
+    }
   }
-  if (message.type === "ready") {
-    return JSON.stringify({ type: "document", html: composeAppPage(source) });
-  }
-  const { id, method, params } = message;
-  const run = methods.get(method);
-  const outcome = run ? yield* run(params) : fail(`Clanki has no "${method}" for apps`);
-  return JSON.stringify({ ...outcome, id });
-});
+}, Effect.scoped);
