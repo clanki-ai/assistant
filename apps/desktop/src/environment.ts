@@ -4,7 +4,8 @@ import { getClankiHome } from "@clanki/home";
 
 type Environment = {
   home: string;
-  profile: string | null;
+  /** With the data, because another app can already use the folder that Electron would pick. */
+  profile: string;
   hidden: boolean;
   devServerUrl: string | null;
 };
@@ -20,7 +21,7 @@ export function parseEnvironment(env: Variables, isPackaged: boolean): Environme
 
   return {
     home,
-    profile: hasOwnHome || !isPackaged ? join(home, "desktop-profile") : null,
+    profile: join(home, "desktop-profile"),
     hidden: env.CLANKI_DESKTOP_HIDDEN === "1",
     // The window trusts this page, so a packaged app does not take the address.
     devServerUrl: isPackaged ? null : (env.CLANKI_DESKTOP_DEV_SERVER ?? null),

@@ -1,4 +1,4 @@
 import { join } from "node:path";
 
-/** Only right while this file runs from source. A server in a bundle has to pass its own folder on. */
+/** The build of the desktop app puts them in the same place, next to the folder of its bundle. */
 export const migrationsFolder = join(import.meta.dirname, "../drizzle");

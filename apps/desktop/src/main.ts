@@ -30,7 +30,7 @@ import {
 } from "./security.ts";
 import { keepAccess } from "./access.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
-import { webBuild } from "./server-location.ts";
+import { locateServer } from "./server-location.ts";
 import { createSetup } from "./setup.ts";
 import { openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
@@ -43,11 +43,10 @@ if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
 }
 const { home, profile, hidden, devServerUrl } = parseEnvironment(process.env, app.isPackaged);
 const logFile = join(home, "logs", "desktop-server.log");
+const { host, entry, webBuild } = locateServer(app.isPackaged ? process.resourcesPath : null);
 mkdirSync(home, { recursive: true, mode: 0o700 });
-if (profile) {
-  mkdirSync(profile, { recursive: true, mode: 0o700 });
-  app.setPath("userData", profile);
-}
+mkdirSync(profile, { recursive: true, mode: 0o700 });
+app.setPath("userData", profile);
 
 /** What the window shows: the server on this computer, or the one on another computer. */
 type Source = { origin: string; session: Session };
@@ -240,6 +239,8 @@ async function startOwnServer(): Promise<string> {
   });
   tailscale = { flip, release };
   const started = await startServer({
+    host,
+    entry,
     home,
     port,
     logFile,

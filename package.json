@@ -9,6 +9,7 @@
     "start": "node apps/server/bin/start.ts",
     "desktop": "pnpm --filter @clanki/desktop start",
     "desktop:dev": "pnpm --filter @clanki/desktop dev",
+    "desktop:installer": "pnpm --filter @clanki/desktop installer",
     "clanki": "node apps/server/scripts/clanki.ts",
     "check": "vp run check:code && vp run check:boundaries && vp run check:deps && vp run check:tests",
     "pr:check": "vp run check:changes",

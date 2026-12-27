@@ -1,10 +1,7 @@
 import { fork, type ChildProcess, type Serializable } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-
-import { serverEntry } from "./server-location.ts";
 
 const START_TIMEOUT_MS = 60_000;
 /** Longer than `stop-limits.ts` of the server. */
@@ -37,6 +34,9 @@ export function getOrigin(port: number): string {
 }
 
 type ServerOptions = {
+  /** Runs `entry` in a process of its own. */
+  host: string;
+  entry: string;
   home: string;
   port: number;
   logFile: string;
@@ -44,10 +44,16 @@ type ServerOptions = {
 };
 
 /** Only our own child can say that it listens, because another program could answer on the port. */
-export async function startServer({ home, port, logFile, answer }: ServerOptions): Promise<Server> {
+export async function startServer({
+  host,
+  entry,
+  home,
+  port,
+  logFile,
+  answer,
+}: ServerOptions): Promise<Server> {
   const log = openLog(logFile);
-  const host = fileURLToPath(new URL("server-host.ts", import.meta.url));
-  const child = fork(host, [serverEntry], {
+  const child = fork(host, [entry], {
     // The server reads `.env` from here.
     cwd: home,
     env: {

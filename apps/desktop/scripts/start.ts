@@ -33,9 +33,8 @@ function readEnvironment() {
 }
 
 async function startDevServer(): Promise<string> {
-  const profileDirectory = profile ?? home;
-  mkdirSync(profileDirectory, { recursive: true, mode: 0o700 });
-  const port = await loadOrPickPort(join(profileDirectory, "server-port"));
+  mkdirSync(profile, { recursive: true, mode: 0o700 });
+  const port = await loadOrPickPort(join(profile, "server-port"));
   const origin = getOrigin(port);
 
   const host = join(appDirectory, "src/server-host.ts");

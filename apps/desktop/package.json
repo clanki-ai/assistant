@@ -5,7 +5,8 @@
   "main": "src/main.ts",
   "scripts": {
     "start": "pnpm --filter @clanki/web build && node scripts/start.ts",
-    "dev": "node scripts/start.ts --dev-server"
+    "dev": "node scripts/start.ts --dev-server",
+    "installer": "node scripts/build.ts"
   },
   "dependencies": {
     "@clanki/client": "workspace:*",
@@ -19,6 +20,7 @@
     "@types/node": "^26.0.1",
     "@types/ws": "8.18.2",
     "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "vite-plus": "catalog:"
   },
   "productName": "Clanki"

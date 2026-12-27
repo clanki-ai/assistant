@@ -19,6 +19,8 @@ overrides:
 
 allowBuilds:
   "@sentry/cli": true
+  # Only for Windows installers.
+  electron-winstaller: false
   esbuild: true
   workerd: true
 
