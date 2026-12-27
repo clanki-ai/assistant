@@ -27,7 +27,14 @@ export default function ConnectedLayout() {
             scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
           }}
         />
-        <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
+        <Stack.Screen name="settings/providers" options={{ title: "Providers" }} />
+        <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />
+        <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
+        <Stack.Screen name="settings/devices" options={{ title: "Devices with access" }} />
+        <Stack.Screen name="settings/about" options={{ title: "About" }} />
+        <Stack.Screen name="settings/licenses/index" options={{ title: "Licenses" }} />
+        <Stack.Screen name="settings/licenses/notice" options={{ title: "" }} />
       </Stack>
     </ConnectionContext>
   );

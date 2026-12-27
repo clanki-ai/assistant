@@ -14,7 +14,8 @@
       "entry": ["scripts/{start,build,notes}.ts!", "src/server-host.ts!"]
     },
     "apps/mobile": {
-      "entry": ["scripts/*.ts!"]
+      "entry": ["scripts/*.ts!"],
+      "ignoreDependencies": ["@expo/metro-config"]
     },
     "apps/relay": {
       "ignoreDependencies": ["cloudflare"]

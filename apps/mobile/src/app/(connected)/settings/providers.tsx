@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import {
@@ -13,14 +13,15 @@ import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
+import { Page } from "#/components/page.tsx";
 import { ProviderLimits } from "#/components/provider-limits.tsx";
-import { RowGroup, RowText, Section } from "#/components/section.tsx";
+import { InfoRow, RowGroup, RowText, Section } from "#/components/section.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 
-export function AiSettings() {
+export default function ProvidersScreen() {
   const isOnScreen = useIsOnScreen();
   const providers = useScreenQuery(providersQuery());
   const check = useMutation(checkProviders);
@@ -35,7 +36,7 @@ export function AiSettings() {
   }, [isOnScreen]);
 
   return (
-    <Section title="AI">
+    <Page>
       {!providers.data && !providers.error ? (
         <ActivityIndicator accessibilityLabel="Loading the providers" />
       ) : null}
@@ -47,19 +48,25 @@ export function AiSettings() {
       />
       {providers.data ? (
         <>
-          <RowGroup>
-            {providers.data.map(({ name, displayName, status }) => (
-              <InfoRow key={name} title={displayName} detail={describeStatus(displayName, status)}>
-                {status.state === "ready" ? <ProviderLimits provider={name} /> : null}
-              </InfoRow>
-            ))}
-          </RowGroup>
           {providers.data.some(({ status }) => status.state === "ready") ? (
             <ModelSettings providers={providers.data} />
           ) : null}
+          <Section title="Accounts">
+            <RowGroup>
+              {providers.data.map(({ name, displayName, status }) => (
+                <InfoRow
+                  key={name}
+                  title={displayName}
+                  detail={describeStatus(displayName, status)}
+                >
+                  {status.state === "ready" ? <ProviderLimits provider={name} /> : null}
+                </InfoRow>
+              ))}
+            </RowGroup>
+          </Section>
         </>
       ) : null}
-    </Section>
+    </Page>
   );
 }
 
@@ -70,32 +77,6 @@ function describeStatus(displayName: string, status: ProviderInfo["status"]): st
   return status.state === "signed-out"
     ? `Sign in to ${displayName} in Clanki on your computer`
     : status.message;
-}
-
-function InfoRow({
-  title,
-  detail,
-  children,
-}: {
-  title: string;
-  detail: string;
-  children: ReactNode;
-}) {
-  return (
-    <View
-      style={{
-        gap: 16,
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        backgroundColor: useColors().card,
-      }}
-    >
-      <View accessible style={{ flexDirection: "row" }}>
-        <RowText title={title} detail={detail} />
-      </View>
-      {children}
-    </View>
-  );
 }
 
 function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
@@ -117,7 +98,7 @@ function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
     );
   }
   return (
-    <>
+    <Section title="New chats">
       <RowGroup>
         <View
           style={{
@@ -130,7 +111,7 @@ function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
             backgroundColor: colors.card,
           }}
         >
-          <RowText title="Model for new chats" />
+          <RowText title="Model" />
           <ModelPicker
             label="Model for new chats"
             providers={providers}
@@ -143,6 +124,6 @@ function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
         </View>
       </RowGroup>
       <ErrorAlert title="Could not change the model" error={change.error} />
-    </>
+    </Section>
   );
 }

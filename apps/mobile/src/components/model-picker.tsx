@@ -23,6 +23,7 @@ import {
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
+import { useModelName } from "#/lib/model-name.ts";
 import { PROVIDER_ICONS } from "#/lib/provider-icons.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -61,17 +62,8 @@ export function ModelPicker({
   const [sheet, setSheet] = useState<"open" | "closing" | "closed">("closed");
   const opensSettings = useRef(false);
   const chosen = providers.find(({ name }) => name === value?.provider);
-  const { data: available } = useScreenQuery(
-    chosen?.status.state === "ready" ? modelsQuery(chosen.name) : null,
-  );
-
   const offered = getOfferedProviders(providers, value, { isProviderFixed });
-  const id = value ? findModelId(value, available) : undefined;
-  const name =
-    available?.find((model) => model.id === id)?.name ??
-    id ??
-    chosen?.displayName ??
-    "Choose a model";
+  const name = useModelName(providers, value) ?? "Choose a model";
   const close = () => setSheet("closing");
   return (
     <>
