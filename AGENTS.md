@@ -98,7 +98,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   Use Effect Schema. Only the desktop app and `packages/providers` still have schemas in Zod.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to
   load must never look empty, so never write `data ?? []`.
-- Write rows only through the rows module, so that the automation runs they start are saved with them.
+- Write rows only through the rows module, so that the automation runs they start are saved with them,
+  and open apps hear of the change.
 - Write several statements atomically, in one `db.batch()`. `db.transaction()` throws, because it can
   lose writes after the database was busy.
 - Server code uses Effect 4. Follow `lib/chats/turns.ts` in `apps/server`, and trust

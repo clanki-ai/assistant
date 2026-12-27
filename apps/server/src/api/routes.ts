@@ -39,6 +39,7 @@ import { mcpSignInCallbackRoute } from "./routes/mcp-sign-in/callback.ts";
 import { notificationsRoute } from "./routes/notifications.ts";
 import { pairingLinksRoute } from "./routes/pairing-links.ts";
 import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
+import { rowChangesRoute } from "./routes/row-changes.ts";
 import { sessionRoute } from "./routes/session.ts";
 import { sessionsRoute } from "./routes/sessions.ts";
 import { tailscaleRoute } from "./routes/tailscale.ts";
@@ -86,6 +87,7 @@ export const routes: ApiRoute[] = [
   notificationsRoute,
   pairingLinksRoute,
   pairingLinkRoute,
+  rowChangesRoute,
   sessionRoute,
   sessionsRoute,
   tailscaleRoute,

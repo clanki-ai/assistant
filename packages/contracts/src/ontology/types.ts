@@ -193,6 +193,13 @@ export const ontologyEventSchema = Schema.Struct({
   occurredAt: nonEmptyStringSchema,
 });
 
+/** `following` comes first. What changed before that is not told. */
+export const rowChangeEventSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("following") }),
+  Schema.Struct({ type: Schema.Literal("changed"), entities: Schema.Array(Schema.String) }),
+]);
+
+export type RowChangeEvent = typeof rowChangeEventSchema.Type;
 export type OntologyEventType = typeof ontologyEventTypeSchema.Type;
 export type OntologyEventSource = typeof ontologyEventSourceSchema.Type;
 export type ExternalKey = typeof externalKeySchema.Type;

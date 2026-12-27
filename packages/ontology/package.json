@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./app-query": "./src/app-query.ts",
+    "./changes": "./src/changes.ts",
     "./entities": "./src/entities.ts",
     "./events": "./src/events.ts",
     "./introspect": "./src/introspect.ts",
