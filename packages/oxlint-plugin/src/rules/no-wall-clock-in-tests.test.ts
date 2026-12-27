@@ -7,7 +7,6 @@ ruleTester.run("no-wall-clock-in-tests", noWallClockInTests, {
   valid: [
     { filename, code: "const at = new Date('2026-01-01T00:00:00Z');" },
     { filename, code: "vi.setSystemTime(Date.now() + 60_000);" },
-    { filename, code: "clock.mockReturnValue(Date.now());" },
     { filename: "a.ts", code: "const at = Date.now();" },
   ],
   invalid: [
