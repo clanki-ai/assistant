@@ -109,10 +109,12 @@ const connectDevice = (id: string, token: string) =>
 async function setUp(...tokens: string[]) {
   const identity = await createIdentity();
   const server = await connectServer(identity);
-  for (const token of tokens) {
-    server.say({ type: "allow", device: await hash(encodeText(token)) });
-  }
-  return { identity, id: identity.id, server };
+  const allow = async (...allowed: string[]) => {
+    const devices = await Promise.all(allowed.map((token) => hash(encodeText(token))));
+    server.say({ type: "devices", devices });
+  };
+  await allow(...tokens);
+  return { identity, id: identity.id, server, allow };
 }
 
 afterEach(() => {
@@ -152,16 +154,9 @@ it("closes a server socket that proves nothing", async () => {
   expect(await socket.next()).toStrictEqual({ code: closeCodes.unproven });
 });
 
-it("refuses devices with an unknown or expired token", async () => {
-  const { id, server } = await setUp();
-  server.say({ type: "allow", device: await hash(encodeText("expired")), expiresAt: 1 });
-  server.say({
-    type: "allow",
-    device: await hash(encodeText("pairing")),
-    expiresAt: Date.parse("2100-01-01T00:00:00Z"),
-  });
-  await connectDevice(id, "pairing");
-  expect((await requestDevice(id, "expired")).status).toBe(403);
+it("refuses devices with an unknown token", async () => {
+  const { id } = await setUp("a");
+  await connectDevice(id, "a");
   expect((await requestDevice(id, "unknown")).status).toBe(403);
 });
 
@@ -198,13 +193,14 @@ it("passes frames to the right device only, also after hibernation", async () =>
   expect(await a.next()).toStrictEqual({ code: 1000 });
 });
 
-it("closes a revoked device and refuses it from then on", async () => {
-  const { id, server } = await setUp("a", "b");
+it("closes a device that left the list and refuses it from then on", async () => {
+  const { id, server, allow } = await setUp("a", "b");
   const a = await connectDevice(id, "a");
   const b = await connectDevice(id, "b");
-  server.say({ type: "revoke", device: await hash(encodeText("a")) });
+  await allow("b", "c");
   expect(await a.next()).toStrictEqual({ code: closeCodes.revoked });
   expect((await requestDevice(id, "a")).status).toBe(403);
+  await connectDevice(id, "c");
   server.send(joinFrame(2, Uint8Array.of(1)));
   expect(await b.next()).toStrictEqual([1]);
 });
@@ -216,6 +212,9 @@ it("replaces the server socket and closes the devices of the old one", async () 
   const newServer = await connectServer(identity);
   expect(await server.next()).toStrictEqual({ code: closeCodes.replaced });
   expect(await device.next()).toStrictEqual({ code: closeCodes.serverGone });
+  // It is no longer known who may connect, which is no reason to tell a device that it may not.
+  expect((await requestDevice(id, "a")).status).toBe(503);
+  newServer.say({ type: "devices", devices: [await hash(encodeText("a"))] });
   await connectDevice(id, "a");
   expect(await newServer.nextMessage()).toMatchObject({ type: "open", connection: 1 });
 });
@@ -239,14 +238,11 @@ it("closes the devices when the server goes, and refuses them until it is back",
 
 it("allows a limited number of devices", async () => {
   const tokens = Array.from({ length: MAX_DEVICES }, (_, index) => `device-${index}`);
-  const { id, server } = await setUp(...tokens, "one-too-many");
-  const first = await connectDevice(id, "device-0");
+  const { id, server, allow } = await setUp(...tokens);
   await connectDevice(id, `device-${MAX_DEVICES - 1}`);
-  server.say({ type: "revoke", device: await hash(encodeText("device-0")) });
-  await first.next();
-  expect((await requestDevice(id, "one-too-many")).status).toBe(403);
-  server.say({ type: "allow", device: await hash(encodeText("one-too-many")) });
-  await connectDevice(id, "one-too-many");
+  await server.next();
+  await allow(...tokens, "one-too-many");
+  expect(await server.next()).toStrictEqual({ code: 1008 });
 });
 
 it("closes a device that sends a frame over the limit", async () => {
