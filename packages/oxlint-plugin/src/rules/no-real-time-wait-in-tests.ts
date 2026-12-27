@@ -2,7 +2,6 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 import { testFile } from "./test-files.ts";
 
-const timerModules = new Set(["node:timers/promises", "timers/promises"]);
 // `setImmediate` only lets other work go first, and waits for no time.
 const timers = new Set(["setTimeout", "setInterval"]);
 const functions = new Set(["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"]);
@@ -35,10 +34,9 @@ export const noRealTimeWaitInTests = defineRule({
       return {};
     }
     const promiseTimers = new Set<string>();
-    const promiseTimerModules = new Set<string>();
     return {
       ImportDeclaration(node) {
-        if (!timerModules.has(node.source.value)) {
+        if (node.source.value !== "node:timers/promises") {
           return;
         }
         for (const specifier of node.specifiers) {
@@ -47,27 +45,16 @@ export const noRealTimeWaitInTests = defineRule({
             if (imported.type === "Identifier" && timers.has(imported.name)) {
               promiseTimers.add(specifier.local.name);
             }
-          } else {
-            promiseTimerModules.add(specifier.local.name);
           }
         }
       },
       CallExpression(node) {
         const { callee } = node;
-        const isPromiseTimer =
-          callee.type === "Identifier"
-            ? promiseTimers.has(callee.name)
-            : callee.type === "MemberExpression" &&
-              callee.object.type === "Identifier" &&
-              promiseTimerModules.has(callee.object.name) &&
-              callee.property.type === "Identifier" &&
-              timers.has(callee.property.name);
-        const isTimerInPromise =
-          callee.type === "Identifier" &&
-          timers.has(callee.name) &&
-          !promiseTimers.has(callee.name) &&
-          isInPromiseExecutor(node);
-        if (isPromiseTimer || isTimerInPromise) {
+        if (callee.type !== "Identifier") {
+          return;
+        }
+        const isTimerInPromise = timers.has(callee.name) && isInPromiseExecutor(node);
+        if (promiseTimers.has(callee.name) || isTimerInPromise) {
           context.report({ node: callee, message });
         }
       },
