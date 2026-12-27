@@ -1,5 +1,7 @@
 import * as Effect from "effect/Effect";
 
+import type { ToolCallPart } from "@clanki/contracts/chats/types";
+
 /**
  * What may happen to a call:
  *
@@ -12,14 +14,7 @@ import * as Effect from "effect/Effect";
  *
  * A tool that needs no approval starts at `ready`. Nothing goes back, so a call runs at most once.
  */
-export type ToolCallState =
-  | "waiting"
-  | "ready"
-  | "running"
-  | "finished"
-  | "failed"
-  | "denied"
-  | "cancelled";
+export type ToolCallState = ToolCallPart["state"];
 
 export type ToolCallKey = { sessionId: string; callId: string };
 
