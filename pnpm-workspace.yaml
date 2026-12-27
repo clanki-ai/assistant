@@ -19,7 +19,6 @@ overrides:
 allowBuilds:
   "@sentry/cli": true
   esbuild: true
-  lightningcss: true
 
 # Installs first when dependencies are missing or changed, such as after a rebase.
 verifyDepsBeforeRun: install
