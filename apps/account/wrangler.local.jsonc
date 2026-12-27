@@ -1,0 +1,27 @@
+{
+  // With a sign-in for tests, which `wrangler.jsonc` does not have. Its own name keeps a deploy of
+  // this file away from the real Worker, and no address leads to it.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clanki-account-local",
+  "main": "src/local.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "dev": { "ip": "127.0.0.1", "port": 8788 },
+  "vars": {
+    "ORIGIN": "http://127.0.0.1:8788",
+    "AUTH_SECRET": "only-for-this-computer-0123456789abcdef",
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "clanki-account-local", "database_id": "local" },
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "SERVERS", "class_name": "ServerRelay", "script_name": "clanki-relay-local" },
+    ],
+  },
+  "ratelimits": [
+    { "name": "ATTEMPTS", "namespace_id": "2391", "simple": { "limit": 600, "period": 60 } },
+  ],
+  "send_metrics": false,
+}
