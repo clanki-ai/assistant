@@ -284,7 +284,7 @@ async function tryApp(
     await page.goto("/connect#junk");
     await page.getByText("This browser already has access").waitFor();
     allows401 = false;
-    await page.getByRole("button", { name: "Open Clanki" }).click();
+    await page.getByRole("link", { name: "Open Clanki" }).click();
     await page.waitForURL(`${origin}/`);
   });
 

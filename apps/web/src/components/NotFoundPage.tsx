@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ThemeToggle } from "#/components/ThemeToggle.tsx";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 export function NotFoundPage() {
   return (
@@ -17,7 +17,9 @@ export function NotFoundPage() {
         <p className="m-0 max-w-md text-sm text-muted-foreground">
           There is nothing at this address.
         </p>
-        <Button render={<Link to="/" />}>Go to chat</Button>
+        <Link to="/" className={buttonVariants()}>
+          Go to chat
+        </Link>
       </main>
     </div>
   );
