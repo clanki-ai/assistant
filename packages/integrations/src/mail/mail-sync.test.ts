@@ -202,7 +202,7 @@ it.effect("gives up on a server that does not answer, and saves nothing", () =>
     yield* waitForLogins(1);
     yield* TestClock.adjust("30 seconds");
 
-    expect(yield* Fiber.join(connecting)).toMatchObject({ _tag: "MailUnreachable", status: 502 });
+    expect(yield* Fiber.join(connecting)).toMatchObject({ code: "mail_unreachable", status: 502 });
     expect(mail.open).toBe(0);
     expect(yield* Effect.promise(listIntegrations)).toStrictEqual([]);
   }).pipe(Effect.provide(services)),
@@ -235,7 +235,7 @@ it.effect("explains a refused connection without the password", () =>
       Effect.scoped,
       Effect.flip,
     );
-    expect(error).toMatchObject({ _tag: "MailUnreachable" });
+    expect(error).toMatchObject({ code: "mail_unreachable" });
     expect(inspect(error, { depth: 10, showHidden: true })).not.toContain(KEY);
   }).pipe(Effect.provide(MailServer.layer)),
 );
