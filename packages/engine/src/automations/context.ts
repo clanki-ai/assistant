@@ -1,9 +1,9 @@
 import * as Effect from "effect/Effect";
+import { isObject } from "effect/Predicate";
 
 import { listRows } from "@clanki/ontology/rows";
 
 import { StepFailed } from "./errors.ts";
-import { isRecord } from "./is-record.ts";
 import { getRunContextValue, resolveRowId } from "./templates.ts";
 import type { AgentContextItem, RunContext } from "@clanki/contracts/automations/types";
 
@@ -81,7 +81,7 @@ export const buildAgentContextPrompt = Effect.fnUntraced(function* (
 
       const label = item.label ?? item.path;
       sections.push(
-        formatContextSection(label, isRecord(value) ? selectRecordFields(value, item) : value),
+        formatContextSection(label, isObject(value) ? selectRecordFields(value, item) : value),
       );
       continue;
     }

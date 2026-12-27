@@ -1,8 +1,8 @@
+import { isObject } from "effect/Predicate";
+
 import type { RowValues } from "@clanki/contracts/ontology/types";
 
 import type { RunContext } from "@clanki/contracts/automations/types";
-
-import { isRecord } from "./is-record.ts";
 
 const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
 const ONLY_TEMPLATE_PATTERN = /^\{\{([^}]+)\}\}$/;
@@ -24,7 +24,7 @@ export function getRunContextValue(context: RunContext, path: string): unknown {
   let current: unknown = context;
 
   for (const segment of segments) {
-    if (!isRecord(current)) {
+    if (!isObject(current)) {
       return undefined;
     }
     current = current[segment];

@@ -1,13 +1,13 @@
 import * as Effect from "effect/Effect";
+import { isObject } from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { strictStruct } from "@clanki/contracts/schema";
 
 import { StepFailed } from "./errors.ts";
-import { isRecord } from "./is-record.ts";
 
 function propertySchemaFromJsonSchema(property: unknown): Schema.Codec<unknown> {
-  if (!isRecord(property)) {
+  if (!isObject(property)) {
     return Schema.Unknown;
   }
 
@@ -36,11 +36,11 @@ export function resolvePropertyEntries(schema: Record<string, unknown>): {
   required: string[];
 } {
   const reservedKeys = new Set(["type", "required", "properties", "additionalProperties"]);
-  const properties = isRecord(schema.properties)
+  const properties = isObject(schema.properties)
     ? schema.properties
     : Object.fromEntries(
         // With the schema of a value, it is a field that happens to have that name.
-        Object.entries(schema).filter(([key, value]) => !reservedKeys.has(key) || isRecord(value)),
+        Object.entries(schema).filter(([key, value]) => !reservedKeys.has(key) || isObject(value)),
       );
   const required = Array.isArray(schema.required)
     ? schema.required.filter((field): field is string => typeof field === "string")
