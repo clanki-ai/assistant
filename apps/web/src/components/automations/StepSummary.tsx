@@ -29,9 +29,5 @@ export function StepSummary({ step }: StepSummaryProps) {
       );
     case "webhook":
       return <span>Webhook ({step.method})</span>;
-    default: {
-      const unreachable: never = step;
-      return unreachable;
-    }
   }
 }
