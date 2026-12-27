@@ -168,8 +168,8 @@ describe.skipIf(!claude)("Claude", () => {
     const session = openSession({
       tools: [
         {
-          name: "list_rows",
-          description: "Lists rows",
+          name: "query_rows",
+          description: "Reads rows",
           inputSchema: z.object({}),
           needsApproval: false,
           execute: () => Effect.succeed([]),
@@ -184,7 +184,7 @@ describe.skipIf(!claude)("Claude", () => {
     const names = request.tools.map(({ name }) => name);
     // Claude Code adds the placeholder itself. It does nothing, and the guard refuses a call to it.
     expect(names.filter((name) => name !== "DeferredToolPlaceholder")).toStrictEqual([
-      "mcp__clanki__list_rows",
+      "mcp__clanki__query_rows",
     ]);
     expect(JSON.stringify(request)).toContain("You are a test.");
     expect(JSON.stringify(request)).not.toContain("PLANTED");
@@ -365,7 +365,7 @@ describe.skipIf(!claude)("Claude", () => {
         {
           type: "tool_use",
           id: "call-1",
-          name: toClaudeToolName("list_rows"),
+          name: toClaudeToolName("query_rows"),
           input: {},
           contextTokens: ALMOST_FULL,
         },
@@ -380,8 +380,8 @@ describe.skipIf(!claude)("Claude", () => {
         api.script(...answers);
         const tools = [
           {
-            name: "list_rows",
-            description: "Lists rows",
+            name: "query_rows",
+            description: "Reads rows",
             inputSchema: z.object({}),
             needsApproval: false,
             execute: () => Effect.succeed([]),
@@ -439,19 +439,19 @@ describe.skipIf(!claude)("Claude", () => {
       type: "system",
       subtype: "init",
       claude_code_version: "2.1.358",
-      tools: ["mcp__clanki__list_rows"],
+      tools: ["mcp__clanki__query_rows"],
       mcp_servers: [{ name: "clanki", status: "connected", source: "sdk" }],
     };
     const check = (changes: Record<string, unknown>) => {
       const block = vi.fn<(error: AiError) => void>();
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parts that matter
       const message = { ...init, ...changes } as unknown as SDKMessage;
-      new ClaudeGuard({ appTools: ["list_rows"], block }).checkMessage(message);
+      new ClaudeGuard({ appTools: ["query_rows"], block }).checkMessage(message);
       return block.mock.calls.length;
     };
 
     expect(check({})).toBe(0);
-    expect(check({ tools: ["mcp__clanki__list_rows", "Bash"] })).toBe(1);
+    expect(check({ tools: ["mcp__clanki__query_rows", "Bash"] })).toBe(1);
     expect(check({ mcp_servers: [{ name: "clanki", status: "connected", source: "user" }] })).toBe(
       1,
     );

@@ -241,8 +241,10 @@ export const listRows = Effect.fnUntraced(function* (
   options: ListRowsOptions = {},
 ) {
   yield* requireEntityByName(entityName);
-  const { filters, beforeId, columns, sortColumn, order, limit, offset } =
-    yield* validateListRowsOptions(yield* getEntityColumns(entityName), options);
+  const { filters, beforeId, columns, sortColumn, order, limit } = yield* validateListRowsOptions(
+    yield* getEntityColumns(entityName),
+    options,
+  );
 
   const conditions = Object.keys(filters).map((name) => `${quoteIdentifier(name)} IS ?`);
   const params = Object.values(filters);
@@ -250,16 +252,16 @@ export const listRows = Effect.fnUntraced(function* (
     conditions.push("id < ?");
     params.push(beforeId);
   }
-  // By id too, because rows with the same value could otherwise be on two pages, or on none.
+  // By id too, so that rows with the same value always come in the same order.
   const sorted = [sortColumn, "id"].map((name) => `${quoteIdentifier(name)} ${order}`).join(", ");
   const { rows } = yield* queryEntityTables({
     sql: [
       `SELECT ${columns?.map((name) => quoteIdentifier(name)).join(", ") ?? "*"}`,
       `FROM ${entityTableSql(entityName)}`,
       ...(conditions.length > 0 ? [`WHERE ${conditions.join(" AND ")}`] : []),
-      `ORDER BY ${sorted} LIMIT ? OFFSET ?`,
+      `ORDER BY ${sorted} LIMIT ?`,
     ].join(" "),
-    params: [...params, limit, offset],
+    params: [...params, limit],
     tables: [entityTableName(entityName)],
     maxCharacters: MAX_CHARACTERS,
   }).pipe(Effect.catchTag("QueryTooSlow", () => Effect.fail(new RowsTooSlow(entityName))));

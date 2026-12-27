@@ -14,8 +14,8 @@ import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
 import { runWithDb, setUpTestDatabase } from "@clanki/db/testing";
 
-import { runAppQuery } from "./app-query.ts";
 import { createEntity } from "./entities.ts";
+import { runEntityQuery } from "./entity-query.ts";
 import { createLink } from "./links.ts";
 import { insertRows, listRows } from "./rows.ts";
 
@@ -39,7 +39,7 @@ beforeEach(async () => {
 });
 
 const run = (query: string, ...params: Array<string | number | boolean>) =>
-  runAppQuery({ sql: query, params });
+  runEntityQuery({ sql: query, params });
 
 const NOT_AN_ENTITY = "It may read only the tables of entities";
 const ONLY_READS = "The query may only read rows";
@@ -89,7 +89,7 @@ const refused: Array<[what: string, query: string, message: string]> = [
 ];
 
 // One process answers all of these, as in the app.
-layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("the query of an app", (it) => {
+layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it) => {
   it.effect("gives the rows of entities, and says which it read", () =>
     Effect.gen(function* () {
       const answer = yield* run(

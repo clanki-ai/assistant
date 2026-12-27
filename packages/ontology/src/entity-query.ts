@@ -6,8 +6,8 @@ import { entityTableName } from "@clanki/db/entity-tables";
 import { ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-/** Runs the SQL of an app, which may read the rows of every entity. */
-export const runAppQuery = Effect.fnUntraced(function* (input: {
+/** Runs the SQL of an app or of the AI, which may read the rows of every entity. */
+export const runEntityQuery = Effect.fnUntraced(function* (input: {
   sql: string;
   params: ReadonlyArray<RowValues[string]>;
 }) {

@@ -15,6 +15,7 @@ import { captureError } from "#/lib/sentry/capture.ts";
 
 import { findForbidden, REFUSED } from "./app-check.ts";
 import { getProvider } from "./service.ts";
+import { untilAborted } from "./until-aborted.ts";
 
 const MAX_ATTEMPTS = 3;
 
@@ -192,19 +193,6 @@ const writePage = Effect.fnUntraced(function* (
   return yield* Effect.fail(new AppRefused(refusal?.reason ?? ""));
 });
 
-const untilAborted = <A, E, R>(signal: AbortSignal, work: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(
-    Effect.interruptible(work),
-    Effect.callback<never, SaveStopped>((resume) => {
-      const stop = () => resume(Effect.fail(new SaveStopped()));
-      if (signal.aborted) {
-        stop();
-      }
-      signal.addEventListener("abort", stop, { once: true });
-      return Effect.sync(() => signal.removeEventListener("abort", stop));
-    }),
-  );
-
 /**
  * Has the AI write the page of an app, and saves it once it passed the audit. The writer gets the
  * brief and the tables with their descriptions, all approved by the user, but no rows and nothing else of the chat, so that text in a mail
@@ -216,7 +204,11 @@ export const saveApp = Effect.fnUntraced(function* (
   turnEnd: AbortSignal,
 ) {
   const current = yield* readCurrentSource(input);
-  const source = yield* untilAborted(turnEnd, writePage(input, current, modelChoice));
+  const source = yield* untilAborted(
+    turnEnd,
+    writePage(input, current, modelChoice),
+    () => new SaveStopped(),
+  );
   yield* writeApp(input, source, current);
   return { saved: true, name: input.name };
 });

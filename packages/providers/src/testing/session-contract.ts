@@ -86,8 +86,8 @@ export function describeSessions(vendor: FakeVendor): void {
         toolCalls,
         tools: [
           {
-            name: "list_rows",
-            description: "Lists rows",
+            name: "query_rows",
+            description: "Reads rows",
             inputSchema: z.object({ limit: z.number().default(10) }),
             needsApproval: false,
             execute: toExecute(listRows),
@@ -131,7 +131,7 @@ export function describeSessions(vendor: FakeVendor): void {
     };
 
     it("streams an answer, and runs a tool that needs no approval right away", async () => {
-      vendor.script(call("call-1", "list_rows"), text("You need milk."));
+      vendor.script(call("call-1", "query_rows"), text("You need milk."));
 
       const events = await runTurn();
 
@@ -139,7 +139,7 @@ export function describeSessions(vendor: FakeVendor): void {
         {
           type: "tool-call",
           id: "call-1",
-          name: "list_rows",
+          name: "query_rows",
           input: { limit: 10 },
           needsApproval: false,
         },
@@ -213,7 +213,7 @@ export function describeSessions(vendor: FakeVendor): void {
     });
 
     it("ends the turn with an error when the model uses a tool that is not ours", async () => {
-      vendor.script({ type: "foreign-call" }, call("call-1", "list_rows"), text("Done."));
+      vendor.script({ type: "foreign-call" }, call("call-1", "query_rows"), text("Done."));
 
       const events = await runTurn();
 
@@ -292,7 +292,7 @@ export function describeSessions(vendor: FakeVendor): void {
     });
 
     it("waits for a running tool when the turn stops", async () => {
-      vendor.script(call("call-1", "list_rows"), text("Done."));
+      vendor.script(call("call-1", "query_rows"), text("Done."));
       let finished = false;
       listRows.mockImplementationOnce(async () => {
         await setTimeout(200);
