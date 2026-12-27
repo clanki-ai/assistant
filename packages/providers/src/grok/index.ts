@@ -141,11 +141,6 @@ const findModel = (apiKey: string, sdk: GrokSdk, requested?: string) =>
 
 const jsonObjectSchema = z.record(z.string(), z.json());
 
-function toJsonObject(value: Record<string, unknown>) {
-  // oxlint-disable-next-line unicorn/prefer-structured-clone -- keeps only what JSON can hold
-  return jsonObjectSchema.parse(JSON.parse(JSON.stringify(value)));
-}
-
 function createCustomTools(
   tools: readonly AgentTool[],
   gate: Turn["gate"],
@@ -155,7 +150,7 @@ function createCustomTools(
       tool.name,
       {
         description: tool.description,
-        inputSchema: toJsonObject(toJsonSchema(tool.inputSchema)),
+        inputSchema: jsonObjectSchema.parse(toJsonSchema(tool.inputSchema)),
         execute: async (args, { toolCallId }) => {
           const { text, isError } = await gate.run({ id: toolCallId, name: tool.name, args });
           return { content: [{ type: "text", text }], isError };
@@ -228,11 +223,10 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     if (!credentials) {
       return yield* Effect.fail(new SignInRequired("Grok is not signed in on the server."));
     }
-    const { apiKey, apiKeyExpiresAtMs: expiresAt = 0 } = credentials;
-    if (expiresAt !== 0 && expiresAt <= (yield* Clock.currentTimeMillis)) {
+    if ((credentials.apiKeyExpiresAtMs ?? Infinity) <= (yield* Clock.currentTimeMillis)) {
       return yield* Effect.fail(new SignInRequired("The Grok sign-in expired."));
     }
-    return apiKey;
+    return credentials.apiKey;
   });
 
   /** Runs one message. When it is over, the SDK has let go of everything. */
@@ -296,7 +290,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
         },
         {
           signal,
-          ...(input.schema ? { outputSchema: toJsonObject(input.schema) } : {}),
+          ...(input.schema ? { outputSchema: jsonObjectSchema.parse(input.schema) } : {}),
           ...(input.maxSteps === undefined ? {} : { limits: { maxSteps: input.maxSteps } }),
           onDelta: ({ update }) => {
             if (!guard.checkUpdate(update) || signal.aborted) {
@@ -331,19 +325,15 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     status: Effect.gen(function* () {
       const sdk = yield* loadSdk;
       const status = yield* Effect.promise(() => sdk.auth.status({ store: openCredentials(sdk) }));
-      const now = yield* Clock.currentTimeMillis;
       if (status.status === "logged-out") {
         return { state: "signed-out", message: "Grok is not signed in on the server." } as const;
-      }
-      if ((status.apiKeyExpiresAtMs ?? Infinity) <= now) {
-        return { state: "signed-out", message: "The Grok sign-in expired." } as const;
       }
       return {
         state: "ready",
         ...(status.email ? { account: status.email } : {}),
-        ...(status.apiKeyExpiresAtMs !== undefined && status.apiKeyExpiresAtMs !== 0
-          ? { expiresAt: new Date(status.apiKeyExpiresAtMs) }
-          : {}),
+        ...(status.apiKeyExpiresAtMs === undefined
+          ? {}
+          : { expiresAt: new Date(status.apiKeyExpiresAtMs) }),
       } as const;
     }).pipe(Effect.catchTag("ProviderUnavailable", reportUnavailable)),
 

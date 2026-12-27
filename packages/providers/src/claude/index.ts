@@ -62,10 +62,7 @@ export type ClaudeOptions = {
 /** Of what Claude Code prints about its errors, for the log. */
 const MAX_ERROR_OUTPUT = 2_000;
 
-const notFoundSchema = z.union([
-  z.object({ code: z.literal("SESSION_NOT_FOUND") }),
-  z.object({ message: z.string().regex(/^Session \S+ not found/) }),
-]);
+const notFoundSchema = z.object({ code: z.literal("SESSION_NOT_FOUND") });
 const isSessionNotFound = (error: unknown) => notFoundSchema.safeParse(error).success;
 
 /** The SDK also says "not found" when it may not look, and then the transcript may still exist. */
