@@ -98,10 +98,6 @@ export const listChatRows = (userId: string) =>
       .orderBy(desc(chats.updatedAt), desc(chats.createdAt)),
   );
 
-function parseJson(value: string): unknown {
-  return JSON.parse(value);
-}
-
 export const loadChat = Effect.fnUntraced(function* ({
   id,
   title,
@@ -120,13 +116,13 @@ export const loadChat = Effect.fnUntraced(function* ({
     title,
     provider,
     messages: messageRows.map((row): ChatMessage => {
-      const parts = parseStoredParts(parseJson(row.parts)).flatMap((part): ChatPart[] => {
+      const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
         if (part.type !== "tool-call") {
           return [part];
         }
         const call = calls.get(part.id);
         return call
-          ? [{ ...part, name: call.name, input: parseJson(call.input), state: call.state }]
+          ? [{ ...part, name: call.name, input: JSON.parse(call.input), state: call.state }]
           : [];
       });
       return {
