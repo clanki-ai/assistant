@@ -11,11 +11,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
-import type {
-  IntegrationRecord,
-  IntegrationSyncRunRecord,
-  IntegrationType,
-} from "@clanki/contracts/integrations/types";
+import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
 
 import { user } from "./auth-schema.ts";
 
@@ -96,7 +92,7 @@ export const integrationSyncRuns = sqliteTable(
     integrationId: int("integration_id")
       .notNull()
       .references(() => integrations.id, { onDelete: "cascade" }),
-    status: text().$type<IntegrationSyncRunRecord["status"]>().notNull(),
+    status: text({ enum: ["running", "success", "partial", "failed"] }).notNull(),
     startedAt: int("started_at", { mode: "timestamp" }).notNull(),
     finishedAt: int("finished_at", { mode: "timestamp" }),
     stats: text().notNull(),

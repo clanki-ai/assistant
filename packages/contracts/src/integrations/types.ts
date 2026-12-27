@@ -2,20 +2,7 @@ import * as Schema from "effect/Schema";
 
 const integrationStatusSchema = Schema.Literals(["connected", "disconnected", "error", "syncing"]);
 
-const syncRunStatusSchema = Schema.Literals(["running", "success", "partial", "failed"]);
-
 const integrationTypeSchema = Schema.Literals(["gmail"]);
-
-const countSchema = Schema.mutableKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
-
-const syncStatsSchema = Schema.Struct({
-  fetched: countSchema,
-  inserted: countSchema,
-  updated: countSchema,
-  deleted: countSchema,
-  skipped: countSchema,
-  errors: countSchema,
-});
 
 export const integrationRecordSchema = Schema.Struct({
   id: Schema.Finite,
@@ -27,12 +14,5 @@ export const integrationRecordSchema = Schema.Struct({
   failedMessages: Schema.Finite,
 });
 
-export const integrationSyncRunRecordSchema = Schema.Struct({
-  status: syncRunStatusSchema,
-  stats: syncStatsSchema,
-});
-
 export type IntegrationType = typeof integrationTypeSchema.Type;
-export type SyncStats = typeof syncStatsSchema.Type;
 export type IntegrationRecord = typeof integrationRecordSchema.Type;
-export type IntegrationSyncRunRecord = typeof integrationSyncRunRecordSchema.Type;

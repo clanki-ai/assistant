@@ -13,7 +13,7 @@ import {
   userMessageSchema,
 } from "../chats/types.ts";
 import { connectMailboxSchema } from "../integrations/mail/types.ts";
-import { integrationRecordSchema, integrationSyncRunRecordSchema } from "../integrations/types.ts";
+import { integrationRecordSchema } from "../integrations/types.ts";
 import {
   createEntitySchema,
   entityRecordSchema,
@@ -154,5 +154,5 @@ export const integrationApi = defineApi("/api/integrations/$id", {
   DELETE: endpoint({ data: integrationRecordSchema }),
 });
 export const integrationSyncApi = defineApi("/api/integrations/$id/sync", {
-  POST: endpoint({ data: integrationSyncRunRecordSchema }),
+  POST: endpoint({ data: Schema.Null }),
 });

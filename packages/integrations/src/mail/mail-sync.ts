@@ -322,13 +322,12 @@ export const disconnectMailbox = Effect.fn("disconnectMailbox")(function* (integ
   yield* Semaphore.withPermit(changes, disconnect(integrationId));
 });
 
-/** For the user, who wants to know how it went. Returns the ID of the recorded run. */
+/** For the user. Recorded even when there is nothing new. */
 export const syncMailboxNow = Effect.fnUntraced(function* (integrationId: number) {
   const { live } = yield* MailSync;
   const mailbox = live.get(integrationId) ?? (yield* Effect.fail(new NotConnected()));
   yield* mailbox.waitUntilConnected;
-  const run = yield* mailbox.sync(true);
-  return yield* run.getId;
+  yield* mailbox.sync(true);
 });
 
 /**
@@ -344,7 +343,6 @@ export const runMailSyncJob = Effect.fnUntraced(function* ({
   const mailbox = live.get(integrationId);
   if (mailbox) {
     yield* mailbox.sync(false).pipe(
-      Effect.asVoid,
       Effect.catchTag(["SyncInterrupted", "NotConnected"], () => Effect.void),
       Effect.catchIf(isMailError, () => Effect.void),
     );
