@@ -22,6 +22,8 @@ async function redeemLink(link: string): Promise<string | null> {
     if (isClientError(error) && !(error instanceof Unreachable)) {
       return error.message;
     }
+    // The link was not used, so trying again can use it.
+    token = link;
     throw error;
   }
 }
