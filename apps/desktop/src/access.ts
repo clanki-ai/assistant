@@ -38,22 +38,17 @@ export async function keepAccess(options: AccessOptions): Promise<void> {
   await openSession(options);
 
   let isRenewing = false;
-  const renew = async () => {
-    if (await hasSession(options)) {
-      return;
-    }
-    await openSession(options);
-    onRenewed();
-  };
-
   session.webRequest.onCompleted({ urls: [`${origin}/api/*`] }, ({ statusCode }) => {
     if (statusCode !== 401 || isRenewing || !options.isServerRunning()) {
       return;
     }
     isRenewing = true;
-    renew().then(
-      () => {
+    openSession(options).then(
+      (isNew) => {
         isRenewing = false;
+        if (isNew) {
+          onRenewed();
+        }
       },
       // It stays off after this, so that whatever refuses the secret gets it once. The app ends.
       (error: unknown) => {
@@ -86,11 +81,12 @@ async function hasSession(options: AccessOptions): Promise<boolean> {
 /**
  * Trades the secret in the data folder for a session, unless the window still has one. Fails when
  * the new session does not work either, because the window would then ask for another forever.
+ * Returns whether it opened one.
  */
-async function openSession(options: AccessOptions): Promise<void> {
+async function openSession(options: AccessOptions): Promise<boolean> {
   const { session, origin, home } = options;
   if (await hasSession(options)) {
-    return;
+    return false;
   }
 
   const secret = readFileSync(join(home, "data", LOCAL_SECRET_FILE), "utf8").trim();
@@ -119,4 +115,5 @@ async function openSession(options: AccessOptions): Promise<void> {
   if (!(await hasSession(options))) {
     throw new Error("Its server keeps refusing this app.");
   }
+  return true;
 }
