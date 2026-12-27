@@ -71,13 +71,7 @@ export function useNotifications(): void {
     if (chatId === undefined || pathname === `/chats/${chatId}`) {
       return;
     }
-    const chat = { pathname: "/chats/[chatId]", params: { chatId } } as const;
-    // On top of the sheet, the chat would be a sheet as well, without a way back.
-    if (pathname === "/settings") {
-      router.replace(chat);
-    } else {
-      router.push(chat);
-    }
+    router.push({ pathname: "/chats/[chatId]", params: { chatId } });
   });
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- a tap comes from outside of the app
   useEffect(() => {

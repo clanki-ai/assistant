@@ -27,7 +27,7 @@ export default function ConnectedLayout() {
             scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
           }}
         />
-        <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal" }} />
+        <Stack.Screen name="settings" options={{ title: "Settings" }} />
       </Stack>
     </ConnectionContext>
   );
