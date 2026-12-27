@@ -14,7 +14,6 @@ export function apiSuccessSchema<Data>(dataSchema: Schema.Codec<Data, unknown>) 
 
 export const sessionInfoSchema = Schema.Struct({
   kind: Schema.Literals(["desktop", "browser", "app"]),
-  createdAt: Schema.DateFromString,
 });
 
 export const credentialSchema = Schema.Union([

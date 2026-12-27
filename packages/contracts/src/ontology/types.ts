@@ -35,8 +35,6 @@ const entityColumnSchema = Schema.Struct({
 export const entityRecordSchema = Schema.Struct({
   id: Schema.Finite,
   name: Schema.String,
-  managedBy: Schema.NullOr(Schema.String),
-  contractVersion: Schema.NullOr(Schema.Finite),
   createdAt: Schema.DateFromString,
   columns: Schema.Array(entityColumnSchema),
 });
@@ -47,7 +45,6 @@ export const linkRecordSchema = Schema.Struct({
   target: Schema.String,
   linkName: Schema.String,
   columnName: Schema.String,
-  createdAt: Schema.DateFromString,
 });
 
 export const createEntitySchema = Schema.Struct({
