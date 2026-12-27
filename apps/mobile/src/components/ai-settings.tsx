@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { type ReactNode, useEffect, useEffectEvent } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import {
@@ -13,6 +13,7 @@ import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
+import { ProviderLimits } from "#/components/provider-limits.tsx";
 import { RowGroup, RowText, Section } from "#/components/section.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
@@ -48,11 +49,9 @@ export function AiSettings() {
         <>
           <RowGroup>
             {providers.data.map(({ name, displayName, status }) => (
-              <InfoRow
-                key={name}
-                title={displayName}
-                detail={describeStatus(displayName, status)}
-              />
+              <InfoRow key={name} title={displayName} detail={describeStatus(displayName, status)}>
+                {status.state === "ready" ? <ProviderLimits provider={name} /> : null}
+              </InfoRow>
             ))}
           </RowGroup>
           {providers.data.some(({ status }) => status.state === "ready") ? (
@@ -73,18 +72,28 @@ function describeStatus(displayName: string, status: ProviderInfo["status"]): st
     : status.message;
 }
 
-function InfoRow({ title, detail }: { title: string; detail: string }) {
+function InfoRow({
+  title,
+  detail,
+  children,
+}: {
+  title: string;
+  detail: string;
+  children: ReactNode;
+}) {
   return (
     <View
-      accessible
       style={{
-        flexDirection: "row",
+        gap: 16,
         paddingVertical: 12,
         paddingHorizontal: 16,
         backgroundColor: useColors().card,
       }}
     >
-      <RowText title={title} detail={detail} />
+      <View accessible style={{ flexDirection: "row" }}>
+        <RowText title={title} detail={detail} />
+      </View>
+      {children}
     </View>
   );
 }

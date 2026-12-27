@@ -12,6 +12,7 @@ import { testSession } from "#/test/session.ts";
 import { aiProvidersRoute as providersRoute } from "./ai-provider.ts";
 import { aiSettingsRoute as settingsRoute } from "./ai-settings.ts";
 import { signInCodeRoute as codeRoute } from "./ai-provider/$provider/sign-in-code.ts";
+import { usageLimitsRoute as limitsRoute } from "./ai-provider/$provider/limits.ts";
 import { signInRoute } from "./ai-provider/$provider/sign-in.ts";
 
 const providers = vi.fn<(name: ProviderName) => AiProvider>();
@@ -88,6 +89,25 @@ it("tells whoever waits for a sign-in that the user cancelled it", async () => {
   expect(await (await callApi(providersRoute, "GET")).json()).toMatchObject({
     data: [{ signIn: null }, {}],
   });
+});
+
+it("tells the limits of a plan, and never takes a failure for a plan without any", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const limit = { id: "week", name: "Weekly", usedPercent: 38 };
+  const resetsAt = new Date("2026-01-08T15:00:00Z");
+  providers.mockReturnValue(
+    createScriptedProvider({ limits: Effect.succeed([{ ...limit, resetsAt }]) }),
+  );
+  expect(await (await callApi(limitsRoute, "GET", { params })).json()).toStrictEqual({
+    data: [{ ...limit, resetsAt: resetsAt.toISOString() }],
+  });
+
+  providers.mockReturnValue(
+    createScriptedProvider({ limits: Effect.die(new Error("the vendor changed this")) }),
+  );
+  const failed = await callApi(limitsRoute, "GET", { params });
+  expect(failed.status).toBe(502);
+  expect(await failed.text()).not.toContain("the vendor changed this");
 });
 
 it("does not pass on a sign-in page that is not a web page", async () => {

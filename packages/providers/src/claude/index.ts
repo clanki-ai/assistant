@@ -21,7 +21,14 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { z } from "zod";
 
-import { type AiError, ProviderFailed, SessionLost, SignInRequired } from "../errors.ts";
+import {
+  type AiError,
+  LimitReached,
+  ProviderFailed,
+  ProviderUnavailable,
+  SessionLost,
+  SignInRequired,
+} from "../errors.ts";
 import { runUntil } from "../run-until.ts";
 import { createSession } from "../session.ts";
 import type { Turn } from "../session.ts";
@@ -33,6 +40,7 @@ import type {
   SessionOptions,
   UserMessage,
 } from "../types.ts";
+import { parseClaudeLimits } from "./limits.ts";
 import {
   allowBuiltIns,
   ClaudeGuard,
@@ -61,6 +69,7 @@ export type ClaudeOptions = {
 };
 
 const MAX_ERROR_OUTPUT = 2_000;
+const LIMITS_LIMIT = "15 seconds";
 
 const notFoundSchema = z.object({ code: z.literal("SESSION_NOT_FOUND") });
 const isSessionNotFound = (error: unknown) => notFoundSchema.safeParse(error).success;
@@ -230,12 +239,8 @@ const run = Effect.fn("runClaude")(function* (input: {
     } else if (message.type === "system" && message.subtype === "api_retry") {
       // Claude Code goes on trying, for hours in the case of a limit.
       if (message.usage_limit) {
-        const reset = new Date(message.usage_limit.resets_at * 1000);
-        return Effect.fail(
-          new ProviderFailed(
-            `Your Claude plan reached its usage limit, until ${reset.toISOString()}.`,
-          ),
-        );
+        const resetsAt = new Date(message.usage_limit.resets_at * 1000);
+        return Effect.fail(new LimitReached("Claude", resetsAt));
       }
       // The first retry can work, with a renewed sign-in.
       if (message.error === "authentication_failed" && message.attempt > 1) {
@@ -339,6 +344,14 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
     } satisfies Options;
   });
 
+  /** So without a call to a model. */
+  const startWithoutMessage = Effect.gen(function* () {
+    return yield* startClaude(new ReadableStream<SDKUserMessage>(), {
+      ...(yield* prepare(undefined)),
+      persistSession: false,
+    });
+  });
+
   return {
     displayName: "Claude",
     sharesSignIn: true,
@@ -352,12 +365,26 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
     signOut: Effect.flatMap(open, signOutOfClaude),
 
     models: Effect.gen(function* () {
-      // Without a message, so without a call to a model.
-      const { messages } = yield* startClaude(new ReadableStream<SDKUserMessage>(), {
-        ...(yield* prepare(undefined)),
-        persistSession: false,
-      });
+      const { messages } = yield* startWithoutMessage;
       return toProviderModels(yield* Effect.promise(() => messages.supportedModels()));
+    }).pipe(Effect.scoped),
+
+    limits: Effect.gen(function* () {
+      const { messages } = yield* startWithoutMessage;
+      const usage = yield* Effect.promise(() =>
+        messages.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
+      ).pipe(
+        Effect.timeoutOrElse({
+          duration: LIMITS_LIMIT,
+          orElse: () =>
+            Effect.fail(new ProviderUnavailable("Claude Code did not give the limits in time.")),
+        }),
+      );
+      const limits = parseClaudeLimits(usage);
+      return (
+        limits ??
+        (yield* Effect.fail(new ProviderUnavailable("Claude Code could not get the limits.")))
+      );
     }).pipe(Effect.scoped),
 
     openSession(session: SessionOptions) {

@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { modelChoiceSchema } from "../providers/model.ts";
+import { usageLimitSchema } from "../providers/limits.ts";
 import { providerStatusSchema } from "../providers/status.ts";
 import { strictStruct, trimmed } from "../schema.ts";
 import { noContent } from "./contract.ts";
@@ -54,6 +55,8 @@ export const providerInfoSchema = Schema.Struct({
 export const modelsSchema = Schema.Array(
   Schema.Struct({ id: Schema.String, name: Schema.String, isDefault: Schema.Boolean }),
 );
+
+export const usageLimitsSchema = Schema.Array(usageLimitSchema);
 
 export const aiSettingsSchema = Schema.Struct({
   /** For new chats. A chat keeps the model that it started with, until the user picks another. */

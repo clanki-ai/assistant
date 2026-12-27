@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import {
@@ -7,6 +8,7 @@ import {
   signInApi,
   signInCodeApi,
   signOutApi,
+  usageLimitsApi,
 } from "@clanki/contracts/api/endpoints";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
@@ -26,6 +28,15 @@ export const providersQuery = defineQuery(() => ({
 export const modelsQuery = defineQuery((provider: string) => ({
   load: request(modelsApi, "GET", { params: { provider } }).pipe(allowTime(START_TIME)),
   staleAfter: "10 minutes",
+}));
+
+/** Every program that uses the plan changes them, and asking starts one of the vendor. */
+export const limitsQuery = defineQuery((provider: string) => ({
+  load: Effect.all({
+    limits: request(usageLimitsApi, "GET", { params: { provider } }).pipe(allowTime(START_TIME)),
+    loadedAt: Clock.currentTimeMillis,
+  }),
+  staleAfter: "1 minute",
 }));
 
 export const aiSettingsQuery = defineQuery(() => ({ load: request(aiSettingsApi, "GET") }));
@@ -49,6 +60,9 @@ export const getOfferedProviders = (
 export const checkProviders = invalidate(providersQuery());
 export const reloadProviders = reload(providersQuery());
 export const reloadModels = (provider: string) => reload(modelsQuery(provider));
+
+export const checkLimits = (provider: string) => invalidate(limitsQuery(provider));
+export const reloadLimits = (provider: string) => reload(limitsQuery(provider));
 
 export const reloadAiSettings = reload(aiSettingsQuery());
 

@@ -68,6 +68,7 @@ function loadProtocol() {
     ServerMessage: find("agent/v1/agent_service_pb", "AgentServerMessage|"),
     ClientMessage: find("agent/v1/agent_service_pb", "AgentClientMessage|"),
     AppendRequest: find("aiserver/v1/bidi_pb", "BidiAppendRequest|"),
+    ErrorDetails: find("aiserver/v1/utils_pb", "ErrorDetails|"),
     RequestId: find("aiserver/v1/bidi_pb", "BidiRequestId|"),
   };
 }
@@ -85,6 +86,8 @@ export class BackendRun {
 
   readonly headers: IncomingMessage["headers"];
   readonly closed: Promise<unknown>;
+  /** With this, the run ends once the script is over. */
+  failure: string | undefined;
   private readonly send: (message: Json) => void;
 
   constructor(
@@ -164,6 +167,10 @@ export class BackendRun {
     }
   }
 
+  fail(error: string) {
+    this.failure = error;
+  }
+
   receive(message: Json) {
     this.received.push(message);
     this.wake.resolve();
@@ -177,12 +184,27 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
   const started: BackendRun[] = [];
   let connections = 0;
   let refusing = false;
+  let usage: Json = {};
+  const usageRequests: Array<IncomingMessage["headers"]> = [];
 
   /** The SDK opens a run and sends its first message at the same time, in any order. */
   const getRun = (id: string) => {
     const run = runs.get(id) ?? Promise.withResolvers<BackendRun>();
     runs.set(id, run);
     return run;
+  };
+
+  const describeFailure = (error: string) => {
+    // The SDK passes on the code only when there is a text as well.
+    const details = protocol.ErrorDetails.fromJson({ error, details: { title: "No" } });
+    const value = Buffer.from(details.toBinary()).toString("base64");
+    return {
+      error: {
+        code: "resource_exhausted",
+        message: "Error",
+        details: [{ type: "aiserver.v1.ErrorDetails", value }],
+      },
+    };
   };
 
   const handle = async (request: IncomingMessage, response: ServerResponse) => {
@@ -198,6 +220,9 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
       json({ error: { code: "unauthenticated", message: "No" } });
     } else if (url.includes("exchange_user_api_key")) {
       json({ accessToken: "a.b.c", refreshToken: "r" });
+    } else if (url.endsWith("/GetCurrentPeriodUsage")) {
+      usageRequests.push(request.headers);
+      json(usage);
     } else if (url.includes("/v1/models")) {
       json({ items: [{ id: "grok-test", displayName: "Grok Test" }] });
     } else if (url.endsWith("/RunSSE")) {
@@ -216,7 +241,9 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
       });
       getRun(requestId).resolve(run);
       await script(run);
-      response.end(envelope(2, Buffer.from("{}")));
+      response.end(
+        envelope(2, Buffer.from(JSON.stringify(run.failure ? describeFailure(run.failure) : {}))),
+      );
     } else if (url.endsWith("/BidiAppend")) {
       const append = appendSchema.parse(protocol.AppendRequest.fromBinary(body).toJson());
       const data = append.dataBinary
@@ -252,6 +279,10 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
   return {
     started,
     isConnected: () => connections > 0,
+    usageRequests,
+    setUsage(next: Json) {
+      usage = next;
+    },
     refuseSignIn(refuse: boolean) {
       refusing = refuse;
     },

@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import {
   type AiError,
+  LimitReached,
   ProviderFailed,
   ProviderUnavailable,
   SessionLost,
@@ -21,6 +22,7 @@ import { runUntil } from "../run-until.ts";
 import { createSession, type Turn } from "../session.ts";
 import { reportUnavailable } from "../status.ts";
 import type { AgentTool, AiProvider, SessionOptions, UserMessage } from "../types.ts";
+import { readGrokLimits } from "./limits.ts";
 import type * as Sdk from "./sdk.ts";
 import type { AgentOptions, ModelSelection, SDKCustomTool, SDKModel } from "./sdk.ts";
 import { ToolGuard } from "./tool-guard.ts";
@@ -44,6 +46,9 @@ const loadSdk = Effect.tryPromise({
 
 /** With the limit of the store, a turn stops within 4 seconds, as `STOP_LIMITS.jobEnd` needs. */
 const SDK_LIMIT = "1 second";
+
+/** The SDK does not say when the limit resets. */
+const USAGE_LIMIT_CODES = new Set(["FREE_USER_USAGE_LIMIT", "PRO_USER_USAGE_LIMIT"]);
 
 const waitInTime = (work: () => Promise<unknown>) =>
   Effect.promise(() => work().catch(() => {})).pipe(Effect.timeoutOption(SDK_LIMIT));
@@ -226,7 +231,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
   const openCredentials = (sdk: GrokSdk) =>
     new sdk.FileCredentialStore(join(options.signInDirectory, "auth.json"));
 
-  const getApiKey = Effect.fnUntraced(function* (sdk: GrokSdk) {
+  const getCredentials = Effect.fnUntraced(function* (sdk: GrokSdk) {
     const credentials = yield* Effect.promise(async () => openCredentials(sdk).load());
     if (!credentials) {
       return yield* Effect.fail(new SignInRequired("Grok is not signed in on the server."));
@@ -234,8 +239,9 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     if ((credentials.apiKeyExpiresAtMs ?? Infinity) <= (yield* Clock.currentTimeMillis)) {
       return yield* Effect.fail(new SignInRequired("The Grok sign-in expired."));
     }
-    return credentials.apiKey;
+    return credentials;
   });
+  const getApiKey = (sdk: GrokSdk) => Effect.map(getCredentials(sdk), ({ apiKey }) => apiKey);
 
   const run = Effect.fn("runGrok")(function* (input: {
     sessionId: string;
@@ -337,6 +343,9 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       return { result: ended, wasSummarized: summarized };
     });
     guard.checkAllReported();
+    if (USAGE_LIMIT_CODES.has(result.error?.code ?? "")) {
+      return yield* Effect.fail(new LimitReached("Grok"));
+    }
     if (result.status !== "finished") {
       return yield* Effect.fail(
         new ProviderFailed("Grok could not finish this answer.", {
@@ -413,6 +422,8 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
         isDefault: model === defaultModel,
       }));
     }),
+
+    limits: loadSdk.pipe(Effect.flatMap(getCredentials), Effect.flatMap(readGrokLimits)),
 
     /** Ignores `questions`, because the SDK (1.7.0) refuses every question of the model. */
     openSession(session: SessionOptions) {

@@ -20,6 +20,8 @@ import type { ClientError } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { type Approvals, isApprovalVisible, useApprovals } from "@clanki/client/approvals";
 import { getOfferedServer } from "@clanki/client/server-offer";
+import { describeAnswerError } from "@clanki/client/limits";
+import { formatEntityDate } from "#/lib/entities/display.ts";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
@@ -83,7 +85,9 @@ function AnswerError({
   return (
     <ErrorAlert
       title={title}
-      error={error?.message}
+      error={
+        error && "resetsAt" in error ? describeAnswerError(error, formatEntityDate) : error?.message
+      }
       action={
         error && "code" in error && SETUP_ERRORS.has(error.code) ? (
           <Link to="." search={{ settings: "providers" }} className="touch-target">

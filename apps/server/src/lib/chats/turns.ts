@@ -354,8 +354,12 @@ const runTurn = Effect.fnUntraced(function* (chatId: string, turn: Turn, message
 
 type TurnEnd = TurnEvent & { type: "end" };
 
-function failure(code: string, message: string): TurnEnd {
-  return { type: "end", status: "failed", error: { code, message } };
+function failure(code: string, message: string, resetsAt?: Date): TurnEnd {
+  return {
+    type: "end",
+    status: "failed",
+    error: { code, message, ...(resetsAt && { resetsAt }) },
+  };
 }
 
 const readAnswer = Effect.fnUntraced(function* (chatId: string, turn: Turn, message: UserMessage) {
@@ -418,7 +422,8 @@ const endByError = (error: AiError) =>
     if (error.code === "containment" || error.code === "failed") {
       captureError(error, { source: "chat" });
     }
-    return failure(error.code, error.message);
+    const resetsAt = "resetsAt" in error ? error.resetsAt : undefined;
+    return failure(error.code, error.message, resetsAt);
   });
 
 function toTurnEvent(event: Exclude<SessionEvent, { type: "done" | "forgot" }>): TurnEvent {

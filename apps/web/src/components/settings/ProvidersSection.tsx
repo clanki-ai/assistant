@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import {
   aiSettingsQuery,
   cancelSignIn,
+  checkLimits,
   checkProviders,
   chooseModelForNewChats,
   providersQuery,
@@ -16,6 +17,7 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ModelPicker } from "#/components/ModelPicker.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
+import { ProviderLimits } from "#/components/settings/ProviderLimits.tsx";
 import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +35,7 @@ import {
 export function ProvidersSection() {
   const { data, error, isLoading } = useQuery(providersQuery());
   const check = useMutation(checkProviders);
+  const checkLimitsAgain = useMutation(checkLimits);
   const checkNow = useEffectEvent(() => check.run());
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the server for the state of now
@@ -47,7 +50,12 @@ export function ProvidersSection() {
         size="sm"
         variant="outline"
         disabled={isLoading}
-        onClick={() => check.run()}
+        onClick={() => {
+          check.run();
+          for (const { name } of data ?? []) {
+            checkLimitsAgain.run(name);
+          }
+        }}
       >
         <RefreshCw className={isLoading ? "animate-spin" : ""} aria-hidden />
         Check again
@@ -139,6 +147,11 @@ function ProviderItem({ provider }: { provider: ProviderInfo }) {
           ) : null}
         </ItemActions>
       )}
+      {status.state === "ready" ? (
+        <div className="basis-full">
+          <ProviderLimits provider={name} />
+        </div>
+      ) : null}
       {signIn ? (
         <div className="basis-full">
           <SignInSteps provider={provider} step={signIn} onEnd={() => setSignIn(null)} />

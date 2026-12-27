@@ -27,6 +27,11 @@ export const generateStructured = Effect.fnUntraced(function* ({
     Effect.catchTag(["SignInRequired", "ProviderUnavailable", "ContainmentBroken"], (error) =>
       Effect.die(new AiPermanentError(error.message, { cause: error })),
     ),
+    Effect.catchTag("LimitReached", ({ message, resetsAt }) =>
+      Effect.die(
+        new Error(resetsAt ? `${message} It resets at ${resetsAt.toISOString()}.` : message),
+      ),
+    ),
     Effect.catch((error) => failStep(error.message, error.cause)),
   );
 });
