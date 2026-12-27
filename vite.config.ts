@@ -493,7 +493,12 @@ export default defineConfig({
         rules: { "eslint/no-script-url": "off" },
       },
       {
-        files: ["**/*.config.ts", "apps/mobile/src/app/**", "packages/oxlint-plugin/src/index.ts"],
+        files: [
+          "**/*.config.ts",
+          "apps/mobile/src/app/**",
+          "apps/relay/src/index.ts",
+          "packages/oxlint-plugin/src/index.ts",
+        ],
         rules: { "import/no-default-export": "off" },
       },
       {

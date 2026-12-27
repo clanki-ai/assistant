@@ -13,6 +13,9 @@
       "entry": ["scripts/build-simulator.ts!"],
       "ignoreDependencies": ["expo-updates"]
     },
+    "apps/relay": {
+      "ignoreDependencies": ["cloudflare"]
+    },
     "apps/server": {
       "entry": ["bin/{start,dev}.ts!", "scripts/clanki.ts!"],
       "project": ["**/*.ts!", "!src/test/**!"]
