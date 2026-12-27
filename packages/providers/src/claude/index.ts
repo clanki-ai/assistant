@@ -26,7 +26,6 @@ import { runUntil } from "../run-until.ts";
 import { createSession } from "../session.ts";
 import type { Turn } from "../session.ts";
 import { reportUnavailable } from "../status.ts";
-import { toJsonSchema } from "../tool-schema.ts";
 import type {
   AgentTool,
   AiProvider,
@@ -86,7 +85,10 @@ function createToolServer(tools: readonly AgentTool[], turn: Turn) {
     tools: tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
-      inputSchema: { ...toJsonSchema(tool.inputSchema), type: "object" as const },
+      inputSchema: {
+        ...tool.inputSchema["~standard"].jsonSchema.input({ target: "draft-2020-12" }),
+        type: "object" as const,
+      },
       _meta: { "anthropic/alwaysLoad": true },
     })),
   }));
