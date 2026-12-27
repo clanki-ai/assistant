@@ -129,8 +129,10 @@ export const listRowsSchema = Schema.Struct({
 });
 
 export const listRowsQuerySchema = Schema.Struct({
+  sort: Schema.optionalKey(identifierSchema),
   order: withDefault(listRowsOrderSchema, "asc"),
   limit: withDefault(Schema.FiniteFromString.check(Schema.isInt(), isListRowsLimit), "100"),
+  filters: Schema.optionalKey(Schema.fromJsonString(rowValuesSchema)),
   columns: Schema.optionalKey(Schema.String),
   beforeId: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
   id: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),

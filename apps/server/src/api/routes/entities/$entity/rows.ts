@@ -12,11 +12,11 @@ export const rowsRoute = defineRoute(rowsApi, {
   GET: async ({ request, params, readQuery }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {
-        const { id, columns, ...options } = yield* readQuery();
+        const { id, columns, filters, ...options } = yield* readQuery();
         const rows = yield* listRows(params.entity, {
           ...options,
           ...(columns === undefined ? {} : { columns: columns.split(",") }),
-          ...(id === undefined ? {} : { filters: { id } }),
+          filters: { ...filters, ...(id === undefined ? {} : { id }) },
         });
         return apiSuccess(rows);
       }),
