@@ -71,8 +71,11 @@ export const findProgram = Effect.gen(function* () {
   const name = process.platform === "win32" ? "claude.exe" : "claude";
   const directories = [
     ...(process.env.PATH ?? "").split(delimiter),
-    // Where Anthropic's installer puts it, which is not in the PATH of every service.
+    // Where Anthropic's installer and Homebrew put it. An app opened from the Finder, like every
+    // service, does not get the PATH of a shell.
     join(homedir(), ".local", "bin"),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
   ];
   for (const directory of directories.filter(Boolean)) {
     const path = join(directory, name);
