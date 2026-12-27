@@ -183,6 +183,10 @@
   opacity: 0.85;
 }
 
+.chat-markdown a {
+  text-decoration: underline;
+}
+
 .chat-markdown > :first-child {
   margin-top: 0;
 }
