@@ -1,0 +1,90 @@
+/** What the relay, the server and its devices say to each other. The relay cannot read the data itself. */
+import * as Schema from "effect/Schema";
+
+/** A device sends its token as a second subprotocol, because every WebSocket client can do that. */
+export const SUBPROTOCOL = "clanki-connect.v1";
+
+export const MAX_DEVICES = 20;
+export const MAX_DATA_BYTES = 64 * 1024;
+
+/** A text frame that the relay answers with `PONG`, for clients that cannot send a WebSocket ping. */
+export const PING = "ping";
+export const PONG = "pong";
+
+/** Why the relay closed a socket. It also uses the standard 1000, 1008 and 1009. */
+export const closeCodes = {
+  /** The server did not prove in time that it has the key of its ID. */
+  unproven: 4001,
+  /** Another socket of the same server took over. */
+  replaced: 4002,
+  /** The server of this device is gone. */
+  serverGone: 4003,
+  /** The server no longer allows this device. */
+  revoked: 4004,
+} as const;
+
+/** 32 bytes in base64url, without padding. */
+const bytes32Schema = Schema.String.check(Schema.isPattern(/^[\w-]{43}$/));
+
+/** The SHA-256 of the server's Ed25519 public key. */
+export const serverIdSchema = bytes32Schema;
+/** The SHA-256 of a device token, as UTF-8 text. */
+const deviceSchema = bytes32Schema;
+/** Counts up for every device that connects, and is not used again on the same server socket. */
+const connectionSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 0xff_ff_ff_ff }));
+
+export const serverPath = (serverId: string) => `/server/${serverId}`;
+export const devicePath = (serverId: string) => `/device/${serverId}`;
+
+/** The UTF-8 text that the server signs, with the nonce as it was in the challenge. */
+export const proofText = (nonce: string) => `clanki-connect-server-v1${nonce}`;
+
+export const relayMessageSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("challenge"), nonce: bytes32Schema }),
+  Schema.Struct({
+    type: Schema.Literal("open"),
+    connection: connectionSchema,
+    device: deviceSchema,
+  }),
+  Schema.Struct({ type: Schema.Literal("close"), connection: connectionSchema }),
+]);
+export type RelayMessage = typeof relayMessageSchema.Type;
+
+export const proveSchema = Schema.Struct({
+  type: Schema.Literal("prove"),
+  publicKey: bytes32Schema,
+  /** 64 bytes in base64url. */
+  signature: Schema.String.check(Schema.isPattern(/^[\w-]{86}$/)),
+});
+
+export const serverMessageSchema = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("allow"),
+    device: deviceSchema,
+    /** In milliseconds since 1970. For a pairing that is not finished. */
+    expiresAt: Schema.optionalKey(Schema.Int),
+  }),
+  Schema.Struct({ type: Schema.Literal("revoke"), device: deviceSchema }),
+  Schema.Struct({ type: Schema.Literal("close"), connection: connectionSchema }),
+]);
+export type ServerMessage = typeof serverMessageSchema.Type;
+
+const CONNECTION_BYTES = 4;
+
+/** A frame on the server socket: the connection number, big endian, and the data. */
+export function joinFrame(connection: number, data: Uint8Array) {
+  const frame = new Uint8Array(CONNECTION_BYTES + data.length);
+  new DataView(frame.buffer).setUint32(0, connection);
+  frame.set(data, CONNECTION_BYTES);
+  return frame;
+}
+
+export function splitFrame(frame: Uint8Array) {
+  if (frame.length < CONNECTION_BYTES) {
+    return null;
+  }
+  return {
+    connection: new DataView(frame.buffer, frame.byteOffset).getUint32(0),
+    data: frame.subarray(CONNECTION_BYTES),
+  };
+}

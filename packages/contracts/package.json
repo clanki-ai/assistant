@@ -17,6 +17,7 @@
     "./chats/tool-approval/types": "./src/chats/tool-approval/types.ts",
     "./chats/turn-events": "./src/chats/turn-events.ts",
     "./chats/types": "./src/chats/types.ts",
+    "./connect/relay": "./src/connect/relay.ts",
     "./errors": "./src/errors.ts",
     "./integrations/mail/provider": "./src/integrations/mail/provider.ts",
     "./integrations/mail/types": "./src/integrations/mail/types.ts",

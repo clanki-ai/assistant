@@ -1,0 +1,20 @@
+{
+  "name": "@clanki/relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "WRANGLER_SEND_METRICS=false wrangler dev"
+  },
+  "dependencies": {
+    "@clanki/contracts": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "^26.0.1",
+    "vite-plus": "catalog:",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

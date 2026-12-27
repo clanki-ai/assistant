@@ -4,6 +4,7 @@ What each package and app may import is `mayImport` in [`dependency-cruiser.conf
 
 - Rows publish change events and the engine subscribes. `ontology` never knows about automations.
 - `apps/server` connects everything at startup, and gives the engine its AI provider and job handlers. Packages get settings and an error callback as arguments, and never read the configuration or report to Sentry.
+- `apps/relay` is the only code for Cloudflare: the server has nothing of it, and nothing imports the relay. They share only the messages in `packages/contracts/src/connect/relay.ts`.
 - The word "ontology", the old name of the product, is only for the data model: that package, and the `ontology_` tables.
 - Never delete `pnpm-lock.yaml` to solve a conflict: a fresh resolve takes newer versions of everything. Take the version from `main` and run `pnpm install`.
 

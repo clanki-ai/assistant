@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clanki-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "connect.clanki.ai", "custom_domain": true }],
+  // Only the domain above.
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "SERVERS", "class_name": "ServerRelay" }],
+  },
+  "exports": {
+    "ServerRelay": { "type": "durable-object", "storage": "sqlite" },
+  },
+  // Per address and Cloudflare location.
+  "ratelimits": [
+    { "name": "ATTEMPTS", "namespace_id": "2390", "simple": { "limit": 60, "period": 60 } },
+  ],
+  // Logs of requests would hold the tokens of devices, which are in a header.
+  "observability": { "enabled": false },
+  "send_metrics": false,
+}

@@ -24,6 +24,7 @@ const mayImport: Record<string, string[]> = {
     "packages/integrations",
     "packages/providers",
   ],
+  "apps/relay": ["packages/contracts"],
   "apps/web": ["packages/client", "packages/contracts"],
   "apps/desktop": ["packages/home", "packages/contracts"],
   "apps/mobile": ["packages/client", "packages/contracts"],
@@ -71,7 +72,8 @@ const forbidden: IForbiddenRuleType[] = [
     comment: "The boundaries cannot be checked for an import that leads nowhere.",
     severity: "error",
     from: {},
-    to: { couldNotResolve: true },
+    // Only the runtime of Cloudflare and its tests have these.
+    to: { couldNotResolve: true, pathNot: "^cloudflare:" },
   },
 ];
 
