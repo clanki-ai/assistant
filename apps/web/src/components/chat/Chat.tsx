@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
+// oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
@@ -181,9 +182,7 @@ export function Chat({ chatId }: { chatId?: string }) {
   const stop = useMutation(stopChat);
 
   // The React Compiler leaves this component alone (see below), and the virtualizer needs stable functions.
-  // oxlint-disable-next-line clanki/no-manual-memo -- see above
   const getItemKey = useCallback((index: number) => messages[index]?.id ?? index, [messages]);
-  // oxlint-disable-next-line clanki/no-manual-memo -- see above
   const estimateSize = useCallback(
     (index: number) => {
       const message = messages[index];

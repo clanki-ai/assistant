@@ -6,7 +6,6 @@ import { noDroppedEffectError } from "./rules/no-dropped-effect-error.ts";
 import { noEmDashCopy } from "./rules/no-em-dash-copy.ts";
 import { noGetDbInEffect } from "./rules/no-get-db-in-effect.ts";
 import { noHooklessUseFunction } from "./rules/no-hookless-use-function.ts";
-import { noManualMemo } from "./rules/no-manual-memo.ts";
 import { noRawErrorAlert } from "./rules/no-raw-error-alert.ts";
 import { noRawSchema } from "./rules/no-raw-schema.ts";
 import { noRealTimeWaitInTests } from "./rules/no-real-time-wait-in-tests.ts";
@@ -30,7 +29,6 @@ export default definePlugin({
     "no-em-dash-copy": noEmDashCopy,
     "no-get-db-in-effect": noGetDbInEffect,
     "no-hookless-use-function": noHooklessUseFunction,
-    "no-manual-memo": noManualMemo,
     "no-raw-error-alert": noRawErrorAlert,
     "no-raw-schema": noRawSchema,
     "no-real-time-wait-in-tests": noRealTimeWaitInTests,
