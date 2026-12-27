@@ -23,8 +23,6 @@ export function ThemeToggle() {
   return (
     <ToggleGroup
       aria-label="Theme"
-      size="sm"
-      spacing={0.5}
       className="rounded-2xl border p-0.5"
       value={[selected]}
       onValueChange={selectMode}
