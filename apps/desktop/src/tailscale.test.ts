@@ -20,7 +20,8 @@ case "$*" in
   "serve --bg --https=443 http://127.0.0.1:"*)
     if [ -f notice ]; then cat notice; exit 0; fi
     if [ -f refuse ]; then cat refuse >&2; exit 1; fi
-    cat after.json 2>/dev/null > serve.json || sed "s|TARGET|$4|" mapping.json > serve.json ;;
+    cat after.json 2>/dev/null > serve.json || sed "s|TARGET|$4|" mapping.json > serve.json
+    if [ -f late ]; then cat late >&2; exit 1; fi ;;
   "serve --https=443 --set-path=/ off")
     if [ -f refuse ]; then cat refuse >&2; exit 1; fi
     cat rest.json 2>/dev/null > serve.json || echo '{}' > serve.json ;;
@@ -341,6 +342,16 @@ it("knows its mapping again after it was interrupted", async () => {
   write("serve.json", toPort(PORT));
 
   expect(await open()("on")).toStrictEqual(ON);
+  expect(await open()("off")).toStrictEqual(OFF);
+  expect(read("serve.json").trim()).toBe("{}");
+});
+
+it("knows its mapping again when making it and the check after it both failed", async () => {
+  write("late", "Tailscale is stopped.");
+  write("after.json", "not JSON");
+  expect(await open()("on")).toStrictEqual({ ...OFF, problem: "failed" });
+  write("serve.json", toPort(PORT));
+
   expect(await open()("off")).toStrictEqual(OFF);
   expect(read("serve.json").trim()).toBe("{}");
 });

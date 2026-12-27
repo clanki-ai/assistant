@@ -257,34 +257,20 @@ export function createTailscaleSwitch({
   const findMapping = async (host: string) =>
     readMapping(await run("serve", "status", "--json"), host, port);
 
-  /** Makes the mapping, and claims it only when it is there or that cannot be told. */
+  /** Makes the mapping, and gives up the claim on it only when it is not there. */
   async function makeMapping(host: string): Promise<void> {
-    let output = "";
-    let refusal: Problem | undefined;
-    try {
-      output = await run("serve", "--bg", `--https=${HTTPS_PORT}`, `http://127.0.0.1:${port}`);
-    } catch (error) {
-      refusal = error instanceof Problem ? error : new Problem("failed");
+    const target = `http://127.0.0.1:${port}`;
+    // It also ends well when it only printed what to do first.
+    const failure = await run("serve", "--bg", `--https=${HTTPS_PORT}`, target).then(
+      toProblem,
+      (error: unknown) => error,
+    );
+    const { isPublic, root } = await findMapping(host);
+    if (root !== port) {
+      save({ claimed: null });
+      throw failure;
     }
-
-    let mapping: Mapping;
-    try {
-      // It also ends well when it only printed what to do first.
-      mapping = await findMapping(host);
-    } catch (error) {
-      if (refusal) {
-        save({ claimed: null });
-      }
-      throw refusal ?? error;
-    }
-    if (mapping.root !== port) {
-      if (mapping.root !== readRecord().claimed) {
-        save({ claimed: null });
-      }
-      throw refusal ?? toProblem(output);
-    }
-    save({ claimed: port });
-    if (mapping.isPublic) {
+    if (isPublic) {
       throw new Problem("public");
     }
   }
