@@ -15,6 +15,13 @@ import {
   userMessageSchema,
 } from "../chats/types.ts";
 import { connectMailboxSchema } from "../integrations/mail/types.ts";
+import {
+  addMcpServerSchema,
+  mcpServerRecordSchema,
+  mcpSignInAnswerSchema,
+  mcpSignInStepSchema,
+  renameMcpServerSchema,
+} from "../integrations/mcp.ts";
 import { integrationRecordSchema } from "../integrations/types.ts";
 import {
   createEntitySchema,
@@ -174,4 +181,29 @@ export const integrationApi = defineApi("/api/integrations/$id", {
 });
 export const integrationSyncApi = defineApi("/api/integrations/$id/sync", {
   POST: endpoint({ data: Schema.Null }),
+});
+
+export const mcpServersApi = defineApi("/api/mcp-servers", {
+  GET: endpoint({ data: Schema.Array(mcpServerRecordSchema) }),
+  POST: endpoint({ body: addMcpServerSchema, data: mcpSignInStepSchema }),
+});
+export const mcpServerApi = defineApi("/api/mcp-servers/$id", {
+  PATCH: endpoint({ body: renameMcpServerSchema, data: mcpServerRecordSchema }),
+  DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
+});
+export const mcpServerSignInApi = defineApi("/api/mcp-servers/$id/sign-in", {
+  POST: endpoint({ data: mcpSignInStepSchema }),
+});
+/** Connects to all of them, and saves how that went. */
+export const mcpCheckApi = defineApi("/api/mcp-check", {
+  POST: endpoint({ data: Schema.Struct({ checked: isTrue }) }),
+});
+/** Of the one sign-in that can be open. `GET` waits until it is over. */
+export const mcpSignInApi = defineApi("/api/mcp-sign-in", {
+  GET: endpoint({ data: mcpServerRecordSchema }),
+  DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
+});
+/** Where the page of the server sends the browser, which has no session. */
+export const mcpSignInCallbackApi = defineApi("/api/mcp-sign-in/callback", {
+  GET: endpoint({ query: mcpSignInAnswerSchema, data: notJson }),
 });

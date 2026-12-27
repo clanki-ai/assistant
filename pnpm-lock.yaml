@@ -458,6 +458,9 @@ importers:
       '@clanki/integrations':
         specifier: workspace:*
         version: link:../../packages/integrations
+      '@clanki/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@clanki/ontology':
         specifier: workspace:*
         version: link:../../packages/ontology
@@ -793,6 +796,28 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
+
+  packages/mcp:
+    dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@clanki/db':
+        specifier: workspace:*
+        version: link:../db
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.29.0
+        version: 1.29.0(supports-color@8.1.1)(zod@4.6.6)
+      drizzle-orm:
+        specifier: ^0.45.2
+        version: 0.45.2(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(kysely@0.29.10)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
+    devDependencies:
+      '@types/node':
+        specifier: ^26.0.1
+        version: 26.0.1
 
   packages/ontology:
     dependencies:
@@ -10512,6 +10537,28 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@modelcontextprotocol/sdk@1.29.0(supports-color@8.1.1)(zod@4.6.6)':
+    dependencies:
+      '@hono/node-server': 1.19.14(hono@4.12.25)
+      ajv: 8.20.0
+      ajv-formats: 3.0.1
+      content-type: 1.0.5
+      cors: 2.8.6
+      cross-spawn: 7.0.6
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.0
+      express: 5.2.1(supports-color@8.1.1)
+      express-rate-limit: 8.5.2(express@5.2.1(supports-color@8.1.1))
+      hono: 4.12.25
+      jose: 6.3.1
+      json-schema-typed: 8.0.2
+      pkce-challenge: 5.0.1
+      raw-body: 3.0.2
+      zod: 4.6.6
+      zod-to-json-schema: 3.25.2(zod@4.6.6)
+    transitivePeerDependencies:
+      - supports-color
+
   '@napi-rs/wasm-runtime@1.1.6(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.0)':
     dependencies:
       '@emnapi/core': 1.11.0
@@ -16360,6 +16407,10 @@ snapshots:
   zod-to-json-schema@3.25.2(zod@4.4.3):
     dependencies:
       zod: 4.4.3
+
+  zod-to-json-schema@3.25.2(zod@4.6.6):
+    dependencies:
+      zod: 4.6.6
 
   zod@3.25.76: {}
 

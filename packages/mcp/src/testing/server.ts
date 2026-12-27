@@ -1,0 +1,174 @@
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
+import { jsonRecordSchema, parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
+
+const TOOLS = [
+  { name: "search_notes", description: "Finds notes by their text.", inputSchema: {} },
+  { name: "create_note", description: "Writes a new note in a notebook.", inputSchema: {} },
+  { name: "list_notebooks", inputSchema: {} },
+];
+
+async function readText(request: IncomingMessage): Promise<string> {
+  let text = "";
+  for await (const chunk of request) {
+    text += String(chunk);
+  }
+  return text;
+}
+
+function sendJson(response: ServerResponse, status: number, value: unknown): void {
+  response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
+}
+
+/** An MCP server for made-up notes, with its own sign-in that approves everybody at once. */
+export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
+  const clients = new Set<string>();
+  const codes = new Map<string, string | null>();
+  const accessTokens = new Set<string>();
+  const refreshTokens = new Set<string>();
+  /** Everything that must never leave the credential store. */
+  const secrets: string[] = [];
+  let origin = "";
+
+  const issue = (kind: string, valid: Set<string>) => {
+    const token = `${kind}-${randomUUID()}`;
+    secrets.push(token);
+    valid.add(token);
+    return token;
+  };
+
+  const answerMcp = async (request: IncomingMessage, response: ServerResponse) => {
+    const token = request.headers.authorization?.replace("Bearer ", "") ?? "";
+    if (needsSignIn && !accessTokens.has(token)) {
+      const metadata = `${origin}/.well-known/oauth-protected-resource/mcp`;
+      response.setHeader("www-authenticate", `Bearer resource_metadata="${metadata}"`);
+      sendJson(response, 401, { error: "invalid_token" });
+      return;
+    }
+    if (request.method !== "POST") {
+      response.writeHead(405).end();
+      return;
+    }
+    const { id, method, params } = parseJsonRecord(await readText(request));
+    const results = new Map<unknown, unknown>([
+      [
+        "initialize",
+        {
+          protocolVersion: parseOrNull(jsonRecordSchema, params)?.protocolVersion,
+          capabilities: { tools: {} },
+          serverInfo: { name: "acme-notes", title: "Acme Notes", version: "1.0.0" },
+        },
+      ],
+      [
+        "tools/list",
+        { tools: TOOLS.map((tool) => ({ ...tool, inputSchema: { type: "object" } })) },
+      ],
+    ]);
+    if (id === undefined) {
+      response.writeHead(202).end();
+    } else {
+      sendJson(response, 200, { jsonrpc: "2.0", id, result: results.get(method) });
+    }
+  };
+
+  const authorize = (query: URLSearchParams, response: ServerResponse) => {
+    const code = randomUUID();
+    secrets.push(code);
+    codes.set(code, query.get("code_challenge"));
+    const back = new URL(query.get("redirect_uri") ?? "");
+    back.searchParams.set("code", code);
+    back.searchParams.set("state", query.get("state") ?? "");
+    response.writeHead(302, { location: back.href }).end();
+  };
+
+  const giveTokens = async (request: IncomingMessage, response: ServerResponse) => {
+    const form = new URLSearchParams(await readText(request));
+    const code = form.get("code") ?? "";
+    const challenge = createHash("sha256")
+      .update(form.get("code_verifier") ?? "")
+      .digest("base64url");
+    const isAllowed =
+      form.get("grant_type") === "refresh_token"
+        ? refreshTokens.delete(form.get("refresh_token") ?? "")
+        : codes.get(code) === challenge && codes.delete(code);
+    if (!isAllowed || !clients.has(form.get("client_id") ?? "")) {
+      sendJson(response, 400, { error: "invalid_grant", error_description: "secret-reason" });
+      return;
+    }
+    sendJson(response, 200, {
+      access_token: issue("access", accessTokens),
+      refresh_token: issue("refresh", refreshTokens),
+      token_type: "Bearer",
+      expires_in: 3600,
+    });
+  };
+
+  const register = async (request: IncomingMessage, response: ServerResponse) => {
+    const clientId = `client-${randomUUID()}`;
+    clients.add(clientId);
+    sendJson(response, 201, { ...parseJsonRecord(await readText(request)), client_id: clientId });
+  };
+
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
+    const { pathname, searchParams } = new URL(request.url ?? "/", origin);
+    switch (pathname) {
+      case "/mcp":
+        return answerMcp(request, response);
+      case "/.well-known/oauth-protected-resource/mcp": {
+        sendJson(response, 200, {
+          resource: `${origin}/mcp`,
+          authorization_servers: [origin],
+        });
+        return;
+      }
+      case "/.well-known/oauth-authorization-server": {
+        sendJson(response, 200, {
+          issuer: origin,
+          authorization_endpoint: `${origin}/authorize`,
+          token_endpoint: `${origin}/token`,
+          registration_endpoint: `${origin}/register`,
+          response_types_supported: ["code"],
+          code_challenge_methods_supported: ["S256"],
+          token_endpoint_auth_methods_supported: ["none"],
+        });
+        return;
+      }
+      case "/register":
+        return register(request, response);
+      case "/authorize": {
+        authorize(searchParams, response);
+        return;
+      }
+      case "/token":
+        return giveTokens(request, response);
+      default: {
+        sendJson(response, 404, { error: "not_found" });
+      }
+    }
+  };
+
+  const server = createServer((request, response) => {
+    answer(request, response).catch((error: unknown) => response.destroy(new Error(String(error))));
+  });
+  await once(server.listen(port, "127.0.0.1"), "listening");
+  const address = server.address();
+  origin = `http://127.0.0.1:${typeof address === "object" ? address?.port : port}`;
+
+  return {
+    url: `${origin}/mcp`,
+    secrets,
+    endAccess: () => accessTokens.clear(),
+    /** Also the tokens that renew the access. */
+    revoke: () => {
+      accessTokens.clear();
+      refreshTokens.clear();
+    },
+    close: async () => {
+      server.closeAllConnections();
+      server.close();
+      await once(server, "close");
+    },
+  };
+}

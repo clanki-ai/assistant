@@ -1,0 +1,139 @@
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { mcpCheckApi, mcpServersApi, mcpSignInApi } from "@clanki/contracts/api/endpoints";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
+import { mcpTools, storedCredentials } from "@clanki/db/schema";
+import { startNotesServer } from "@clanki/mcp/testing";
+import { createApp } from "#/api/app.ts";
+import { routes } from "#/api/routes.ts";
+import type { Session } from "#/lib/auth/sessions.ts";
+import { stopServices } from "#/lib/services.ts";
+import { setUpTestHome } from "#/test/home.ts";
+import { testSession } from "#/test/session.ts";
+
+let session: Session | null;
+vi.mock(import("#/lib/auth-session.ts"), () => ({
+  getSessionFromRequest: () => Effect.succeed(session),
+}));
+setUpTestHome();
+const database = setUpTestDatabase();
+const app = createApp(routes);
+
+let notes: Awaited<ReturnType<typeof startNotesServer>>;
+/** Every answer of the API. */
+let answers: string[];
+
+beforeEach(async () => {
+  session = { ...testSession, kind: "desktop" };
+  answers = [];
+  notes = await startNotesServer();
+  await createTestUser(database.db);
+});
+afterEach(async () => {
+  await stopServices();
+  await notes.close();
+});
+
+async function ask(method: string, path: string, body?: unknown) {
+  const url = path.startsWith("http:") ? path : `http://127.0.0.1:3000${path}`;
+  const init = body === undefined ? { method } : { method, body: JSON.stringify(body) };
+  const response = await app(new Request(url, init));
+  const text = (await response?.text()) ?? "";
+  answers.push(text);
+  return { status: response?.status, text };
+}
+const signInSchema = Schema.Struct({ type: Schema.Literal("sign-in"), url: Schema.String });
+const parseData = <T>(schema: Schema.Decoder<T>, text: string): T =>
+  Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({ data: schema })))(text).data;
+
+const list = async () =>
+  parseData(mcpServersApi.endpoints.GET.data, (await ask("GET", "/api/mcp-servers")).text);
+const add = (url: string) => ask("POST", "/api/mcp-servers", { url });
+
+/** What the page of the server sends the browser back with. */
+async function signIn(step = add(notes.url)) {
+  const { url } = parseData(signInSchema, (await step).text);
+  const page = await fetch(url, { redirect: "manual" });
+  return page.headers.get("location") ?? "";
+}
+
+async function connect() {
+  const callback = await signIn();
+  session = null;
+  expect(await ask("GET", callback)).toMatchObject({ status: 200 });
+  session = { ...testSession, kind: "desktop" };
+  return parseData(mcpSignInApi.endpoints.GET.data, (await ask("GET", mcpSignInApi.path)).text);
+}
+
+it("connects a server, and forgets its tokens when it is disconnected", async () => {
+  const server = await connect();
+  expect(server).toMatchObject({
+    name: "Acme Notes",
+    status: "connected",
+    tools: [
+      { name: "create_note", description: "Writes a new note in a notebook." },
+      { name: "list_notebooks", description: null },
+      { name: "search_notes", description: "Finds notes by their text." },
+    ],
+  });
+  expect(await list()).toStrictEqual([server]);
+  expect(await database.db.select().from(storedCredentials)).toHaveLength(1);
+
+  expect(await ask("DELETE", `/api/mcp-servers/${server.id}`)).toMatchObject({ status: 200 });
+  expect(await list()).toStrictEqual([]);
+  expect(await database.db.select().from(storedCredentials)).toStrictEqual([]);
+  expect(await database.db.select().from(mcpTools)).toStrictEqual([]);
+
+  expect(notes.secrets).toHaveLength(3);
+  const leaked = notes.secrets.filter((secret) => answers.some((text) => text.includes(secret)));
+  expect(leaked).toStrictEqual([]);
+});
+
+it("lets the browser of a sign-in in once, and only with its state", async () => {
+  const callback = await signIn();
+  session = null;
+  const forged = new URL(callback);
+  forged.searchParams.set("state", "guess");
+  expect(await ask("GET", forged.href)).toMatchObject({ status: 409 });
+  expect(await ask("POST", callback)).toMatchObject({ status: 401 });
+  expect(await ask("GET", callback.replace("127.0.0.1", "mac.example"))).toMatchObject({
+    status: 401,
+  });
+
+  expect(await ask("GET", callback)).toMatchObject({ status: 200 });
+  expect(await ask("GET", callback)).toMatchObject({ status: 409 });
+});
+
+it("renews the access, and asks for a new sign-in once that is refused", async () => {
+  const server = await connect();
+  notes.endAccess();
+  const checks = await Promise.all([ask("POST", mcpCheckApi.path), ask("POST", mcpCheckApi.path)]);
+  expect(checks.map(({ status }) => status)).toStrictEqual([200, 200]);
+  expect(await list()).toStrictEqual([server]);
+  expect(await database.db.select().from(storedCredentials)).toHaveLength(1);
+
+  notes.revoke();
+  await ask("POST", mcpCheckApi.path);
+  expect(await list()).toMatchObject([{ id: server.id, status: "expired", tools: server.tools }]);
+
+  await ask("GET", await signIn(ask("POST", `/api/mcp-servers/${server.id}/sign-in`)));
+  expect(await list()).toStrictEqual([server]);
+  expect(await database.db.select().from(storedCredentials)).toHaveLength(1);
+});
+
+it("says what is wrong with an address, without the answer of the server", async () => {
+  const other = await add(notes.url.replace("/mcp", "/other"));
+  expect(other.status).toBe(502);
+  expect(other.text).toContain("not like an MCP server");
+
+  const callback = new URL(await signIn());
+  const waiting = ask("GET", mcpSignInApi.path);
+  callback.searchParams.set("code", "wrong-code");
+  const page = await ask("GET", callback.href);
+  expect(page.status).toBe(502);
+  expect(page.text).not.toMatch(/wrong-code|secret-reason/);
+  expect((await waiting).text).toContain("mcp_sign_in_failed");
+  expect(await list()).toStrictEqual([]);
+});

@@ -1,5 +1,5 @@
 import { apiError, handleApiError } from "#/lib/api/response.ts";
-import { isApiPath, isProtectedApiPath } from "#/lib/auth-policy.ts";
+import { isApiPath, isProtectedApiRequest } from "#/lib/auth-policy.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect } from "#/lib/services.ts";
@@ -29,7 +29,7 @@ export function createApp(routes: ApiRoute[]) {
     if (!isApiPath(pathname)) {
       return null;
     }
-    const refusal = isProtectedApiPath(pathname) ? await refuseWithoutSession(request) : null;
+    const refusal = isProtectedApiRequest(request) ? await refuseWithoutSession(request) : null;
     if (refusal) {
       return refusal;
     }

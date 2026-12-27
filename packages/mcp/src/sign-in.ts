@@ -1,0 +1,154 @@
+import { randomBytes } from "node:crypto";
+
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
+import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
+
+import type { McpSignInStep } from "@clanki/contracts/integrations/mcp";
+
+import { type Access, createAccess } from "./access.ts";
+import { exchangeCode, readServer } from "./connection.ts";
+import {
+  type McpError,
+  type McpServerNotFound,
+  McpSignInFailed,
+  McpSignInNeeded,
+  NoMcpSignIn,
+} from "./errors.ts";
+import { requireServer, requireStoredServer, saveSignedIn } from "./servers.ts";
+import { McpSettings } from "./settings.ts";
+
+const SIGN_IN_LIFETIME = "10 minutes";
+
+type Target = {
+  /** Null for a server that is not connected yet. */
+  id: string | null;
+  userId: string;
+  url: string;
+};
+
+type SignIn = {
+  readonly target: Target;
+  /** Only the page that the user signs in on gets it, and it works once. */
+  readonly state: string;
+  readonly access: Access;
+  /** Whether the browser can still come back. */
+  isOpen: boolean;
+  /** With the id of the server. */
+  readonly ended: Deferred.Deferred<string, McpError | McpServerNotFound>;
+};
+
+export class McpSignIns extends Context.Service<
+  McpSignIns,
+  {
+    /** It can be over before Clanki asks how it went. */
+    readonly current: { signIn: SignIn | null };
+    readonly expiry: FiberHandle.FiberHandle;
+  }
+>()("@clanki/mcp/McpSignIns") {
+  static readonly layer = Layer.effect(
+    this,
+    Effect.all({
+      current: Effect.sync(() => ({ signIn: null })),
+      expiry: FiberHandle.make(),
+    }),
+  );
+}
+
+const endSignIn = Effect.fnUntraced(function* (reason: string) {
+  const { signIn } = (yield* McpSignIns).current;
+  if (signIn?.isOpen) {
+    signIn.isOpen = false;
+    yield* Deferred.fail(signIn.ended, new McpSignInFailed(reason));
+  }
+});
+
+export const cancelSignIn = endSignIn("The sign-in was cancelled.");
+
+/** The user opens it in their browser, so nothing but a web page. */
+const isWebPage = (url: string) => /^https?:$/.test(URL.parse(url)?.protocol ?? "");
+
+/** Registers Clanki again every time, because a server that forgot it only says so in the browser. */
+const start = Effect.fnUntraced(function* (target: Target) {
+  const { getRedirectUrl } = yield* McpSettings;
+  const { current, expiry } = yield* McpSignIns;
+  const state = randomBytes(32).toString("base64url");
+  const access = createAccess(getRedirectUrl(), state, null);
+
+  const content = yield* Effect.result(readServer(target.url, access));
+  if (Result.isSuccess(content)) {
+    const id = yield* saveSignedIn(target, content.success, null);
+    const step: McpSignInStep = {
+      type: "connected",
+      server: yield* requireServer(id, target.userId),
+    };
+    return step;
+  }
+  const url = access.getSignInUrl();
+  if (!(content.failure instanceof McpSignInNeeded)) {
+    return yield* Effect.fail(content.failure);
+  }
+  if (url === null || !isWebPage(url)) {
+    return yield* Effect.fail(new McpSignInFailed("The server has no page to sign in on."));
+  }
+
+  yield* endSignIn("Another sign-in took its place.");
+  current.signIn = { target, state, access, isOpen: true, ended: Deferred.makeUnsafe() };
+  yield* FiberHandle.run(
+    expiry,
+    Effect.delay(endSignIn("The sign-in took too long. Try again."), SIGN_IN_LIFETIME),
+  );
+  const step: McpSignInStep = { type: "sign-in", url };
+  return step;
+});
+
+export const addServer = (userId: string, url: string) => start({ id: null, userId, url });
+
+export const signInAgain = Effect.fnUntraced(function* (id: string, userId: string) {
+  const { url } = yield* requireStoredServer(id, userId);
+  return yield* start({ id, userId, url });
+});
+
+const finish = Effect.fnUntraced(function* ({ target, access }: SignIn, code: string | undefined) {
+  if (code === undefined) {
+    return yield* Effect.fail(new McpSignInFailed("The server did not let Clanki in."));
+  }
+  const content = yield* exchangeCode(target.url, access, code).pipe(
+    Effect.andThen(readServer(target.url, access)),
+    Effect.catchTag("McpSignInNeeded", () =>
+      Effect.fail(new McpSignInFailed("The server refused the sign-in. Try again.")),
+    ),
+  );
+  return yield* saveSignedIn(target, content, access.getNewGrant());
+});
+
+/** For the browser that comes back. Whoever knows the state may do this, once. */
+export const completeSignIn = Effect.fnUntraced(function* (
+  state: string,
+  code: string | undefined,
+) {
+  const { onError } = yield* McpSettings;
+  const { signIn } = (yield* McpSignIns).current;
+  if (!signIn?.isOpen || signIn.state !== state) {
+    return yield* Effect.fail(new NoMcpSignIn());
+  }
+  signIn.isOpen = false;
+  const exit = yield* finish(signIn, code).pipe(
+    Effect.catchDefect((error) => {
+      onError(error, { source: "mcp_sign_in" });
+      return Effect.fail(new McpSignInFailed());
+    }),
+    Effect.exit,
+  );
+  yield* Deferred.done(signIn.ended, exit);
+  yield* exit;
+});
+
+export const waitForSignIn = Effect.fnUntraced(function* (userId: string) {
+  const { signIn } = (yield* McpSignIns).current;
+  const { ended } = signIn ?? (yield* Effect.fail(new NoMcpSignIn()));
+  return yield* requireServer(yield* Deferred.await(ended), userId);
+});

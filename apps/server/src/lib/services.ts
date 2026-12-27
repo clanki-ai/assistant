@@ -10,6 +10,8 @@ import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { MailServer } from "@clanki/integrations/mail/connection";
 import { LoginLimit } from "@clanki/integrations/mail/login-limit";
 import { MailSync } from "@clanki/integrations/mail/mail-sync";
+import { McpServers } from "@clanki/mcp/servers";
+import { McpSignIns } from "@clanki/mcp/sign-in";
 import { AiRequests } from "#/lib/ai/requests.ts";
 import { SignIns } from "#/lib/ai/sign-in.ts";
 import { FailureLimiter } from "#/lib/auth/limiter.ts";
@@ -21,6 +23,7 @@ import { Connect } from "#/lib/connect/service.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mailSettings } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { mcpSettings } from "#/lib/mcp.ts";
 
 const layer = jobRunnerLayer.pipe(
   // What the jobs use, so it stops after them.
@@ -39,6 +42,9 @@ const layer = jobRunnerLayer.pipe(
       MailServer.layer,
       MailSync.layer,
       mailSettings,
+      McpServers.layer,
+      McpSignIns.layer,
+      mcpSettings,
     ),
   ),
   Layer.provideMerge(Db.layer),

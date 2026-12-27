@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
+import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
 
 /** A trigger allows only one, because entity data does not say whose it is. */
@@ -210,6 +211,40 @@ export const imapMessages = sqliteTable(
     primaryKey({ columns: [table.integrationId, table.externalId] }),
     index("imap_messages_uid").on(table.integrationId, table.uid),
   ],
+);
+
+export const mcpServers = sqliteTable("mcp_servers", {
+  id: text().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  url: text().notNull(),
+  name: text().notNull(),
+  /** Null for a server whose address the user typed. */
+  catalogId: text("catalog_id"),
+  status: text().$type<McpServerRecord["status"]>().notNull(),
+  lastError: text("last_error"),
+  /** Null for a server that asks for no sign-in. */
+  credentialId: text("credential_id").references(() => storedCredentials.id),
+  createdAt: int("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const mcpTools = sqliteTable(
+  "mcp_tools",
+  {
+    serverId: text("server_id")
+      .notNull()
+      .references(() => mcpServers.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    description: text(),
+    inputSchema: text("input_schema").notNull(),
+    approval: text({ enum: ["ask", "allow"] })
+      .notNull()
+      .default("ask"),
+  },
+  (table) => [primaryKey({ columns: [table.serverId, table.name] })],
 );
 
 export const automations = sqliteTable("automations", {

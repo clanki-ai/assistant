@@ -41,7 +41,7 @@ automations:
 integrations:
   - changed-files:
       - any-glob-to-any-file:
-          - packages/integrations/**
+          - packages/{integrations,mcp}/**
           - packages/contracts/src/integrations/**
 
 data:

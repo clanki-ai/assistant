@@ -1,27 +1,20 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { findCredentialSecret, getConfig, getCredentialSecret } from "#/config/index.ts";
+import { credentials, credentialSecret } from "#/lib/credentials.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
-import { createCredentialStore } from "@clanki/db/credentials";
 import { startMailboxes } from "@clanki/integrations/mail/mail-sync";
 import { MailSettings } from "@clanki/integrations/mail/settings";
 
-/** Reads the configuration when it is needed, because services also start without mail. */
-const secret = {
-  find: () => findCredentialSecret(getConfig()),
-  findOrCreate: () => getCredentialSecret(getConfig()),
-};
-
 export const mailSettings = Layer.succeed(MailSettings, {
   provider: gmail,
-  credentials: createCredentialStore(secret),
+  credentials,
   onError: captureUnexpectedError,
 });
 
 /** Looks for the key first, which refuses one that others could have read. */
 export const startMail = Effect.andThen(
-  Effect.sync(() => secret.find()),
+  Effect.sync(() => credentialSecret.find()),
   startMailboxes,
 );

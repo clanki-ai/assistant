@@ -1,0 +1,169 @@
+import { Mail, RefreshCw, Unplug } from "lucide-react";
+import { useState } from "react";
+
+import { disconnectIntegration, syncIntegration } from "@clanki/client/data/integrations";
+import { useMutation } from "@clanki/client/react";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { EntityButton } from "#/components/entities/EntityButton.tsx";
+import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
+import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
+import { IconTile, IntegrationCard } from "#/components/settings/IntegrationCard.tsx";
+import { formatEntityDate } from "#/lib/entities/display.ts";
+import { gmail } from "@clanki/contracts/integrations/mail/provider";
+import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+type GmailBadge = { label: string; variant: "default" | "secondary" | "destructive" };
+
+const STATUS_BADGES: Record<IntegrationRecord["status"], GmailBadge | null> = {
+  connected: { label: "Connected", variant: "default" },
+  syncing: { label: "Importing", variant: "secondary" },
+  error: { label: "Needs attention", variant: "destructive" },
+  disconnected: null,
+};
+
+export function GmailCard({
+  integration,
+  onOpen,
+}: {
+  integration: IntegrationRecord | undefined;
+  onOpen: () => void;
+}) {
+  // The group says already that it is connected.
+  const badge =
+    integration && integration.status !== "connected" ? STATUS_BADGES[integration.status] : null;
+  return (
+    <IntegrationCard
+      icon={
+        <IconTile>
+          <Mail className="size-5" aria-hidden />
+        </IconTile>
+      }
+      name="Gmail"
+      status={badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
+      description="Imports your newest mail"
+      onOpen={onOpen}
+    />
+  );
+}
+
+export function GmailDetails({ integration }: { integration: IntegrationRecord | undefined }) {
+  const badge = integration ? STATUS_BADGES[integration.status] : null;
+  return (
+    <Card className="shrink-0" role="group" aria-label="Gmail">
+      <CardHeader>
+        <div className="flex items-start gap-3">
+          <IconTile>
+            <Mail className="size-5" aria-hidden />
+          </IconTile>
+          <div className="min-w-0 flex-1 space-y-1">
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              Gmail
+              {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
+            </CardTitle>
+            <CardDescription>Imports your newest mail, without attachments.</CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {integration && integration.status !== "disconnected" ? (
+          <ConnectedGmail integration={integration} />
+        ) : (
+          <GmailConnectForm knownAddress={null} />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
+  const { id, address, status, lastSyncAt, lastSyncError, failedMessages } = integration;
+  const [isReplacingKey, setIsReplacingKey] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const sync = useMutation(syncIntegration);
+  const disconnect = useMutation(disconnectIntegration);
+
+  if (isReplacingKey) {
+    return <GmailConnectForm knownAddress={address} onDone={() => setIsReplacingKey(false)} />;
+  }
+  return (
+    <>
+      <dl className="m-0 grid gap-2 sm:grid-cols-2">
+        <MetaItem label="Mailbox">{address}</MetaItem>
+        <MetaItem label="Last sync">
+          {lastSyncAt ? formatEntityDate(lastSyncAt) : "Importing your newest mail…"}
+        </MetaItem>
+      </dl>
+
+      <ErrorAlert title="Could not disconnect Gmail" error={disconnect.error} />
+      {lastSyncError && status !== "error" ? (
+        <Alert>
+          <AlertDescription>{lastSyncError}</AlertDescription>
+        </Alert>
+      ) : (
+        <ErrorAlert title="Could not sync Gmail" error={lastSyncError ?? sync.error} />
+      )}
+
+      {failedMessages > 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">
+          {failedMessages === 1
+            ? "1 message could not be read."
+            : `${failedMessages} messages could not be read.`}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2 pointer-coarse:items-center">
+        {status === "error" ? (
+          <Button size="sm" onClick={() => setIsReplacingKey(true)}>
+            Enter a new app password
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={sync.isPending || status === "syncing"}
+          onClick={() => sync.run(id)}
+        >
+          <RefreshCw className={sync.isPending ? "animate-spin" : ""} aria-hidden />
+          {status === "error" ? "Try again" : "Sync now"}
+        </Button>
+        <EntityButton name="email" size="sm" />
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disconnect.isPending}
+          onClick={() => setIsConfirming(true)}
+        >
+          <Unplug aria-hidden />
+          Disconnect
+        </Button>
+      </div>
+
+      <ConfirmDialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        title="Disconnect Gmail?"
+        action="Disconnect"
+        onConfirm={() => disconnect.run(id)}
+      >
+        Imported mail stays. The app password keeps working until you{" "}
+        <a href={gmail.keyUrl} target="_blank" rel="noopener noreferrer">
+          delete it at Google
+        </a>
+        .
+      </ConfirmDialog>
+    </>
+  );
+}
+
+function MetaItem({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="m-0 text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
+      <dd className="m-0 mt-1 truncate">{children}</dd>
+    </div>
+  );
+}

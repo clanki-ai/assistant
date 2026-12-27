@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as contracts from "@clanki/contracts/api/endpoints";
 import { AppError } from "@clanki/contracts/errors";
-import { isProtectedApiPath, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
+import { isProtectedApiRequest, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { answer } from "#/server.ts";
 import { testSession } from "#/test/session.ts";
@@ -47,10 +47,11 @@ beforeEach(() => {
 
 const PAGE = "the page";
 const site = { answer: () => Promise.resolve(new Response(PAGE)), inlineScripts: [] };
-const isProtected = ({ path }: { path: string }) => isProtectedApiPath(path);
 const fill = (path: string) => path.replaceAll(/\$\w+/g, "1");
 const createRequest = (method: string, path: string, headers = {}, host = "127.0.0.1:3000") =>
   new Request(`http://${host}${path}`, { method, headers });
+const isProtected = ({ path }: { path: string }) =>
+  isProtectedApiRequest(createRequest("GET", path));
 const send = (...args: Parameters<typeof createRequest>) => answer(createRequest(...args), site);
 
 const everyMethod = routes.flatMap((route) => route.methods.map((method) => ({ route, method })));
@@ -63,9 +64,9 @@ it("answers every contract that clients can call", () => {
   );
 });
 
-it("leaves only the session itself open", () => {
+it("leaves only the session itself and the way back from a sign-in open", () => {
   const open = routes.filter((route) => !isProtected(route));
-  expect(open.map(({ path }) => path)).toStrictEqual(["/api/session"]);
+  expect(open.map(({ path }) => path)).toStrictEqual(["/api/mcp-sign-in/callback", "/api/session"]);
 });
 
 it.each(everyMethod.filter(({ route }) => isProtected(route)))(
@@ -203,11 +204,15 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
   const refused = answers.filter(({ status }) => status !== WORK_BEGINS);
   expect(refused.toSorted((a, b) => a.name.localeCompare(b.name))).toStrictEqual([
     { name: "DELETE /api/connect/account", status: 403 },
+    { name: "DELETE /api/mcp-sign-in", status: 403 },
     { name: "DELETE /api/pairing-links/$id", status: 403 },
     { name: "GET /api/connect", status: 403 },
     { name: "GET /api/connect/account", status: 403 },
+    { name: "GET /api/mcp-sign-in", status: 403 },
     { name: "GET /api/tailscale", status: 403 },
     { name: "POST /api/connect/account", status: 403 },
+    { name: "POST /api/mcp-servers", status: 403 },
+    { name: "POST /api/mcp-servers/$id/sign-in", status: 403 },
     { name: "POST /api/pairing-links", status: 403 },
     { name: "PUT /api/connect", status: 403 },
     { name: "PUT /api/tailscale", status: 403 },

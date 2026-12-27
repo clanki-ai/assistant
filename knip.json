@@ -48,6 +48,13 @@
     "packages/integrations": {
       "includeEntryExports": true
     },
+    "packages/mcp": {
+      "includeEntryExports": true,
+      "project": ["**/*.ts!", "!src/testing/**!"],
+      "ignoreIssues": {
+        "src/testing/**": ["exports"]
+      }
+    },
     "packages/ontology": {
       "includeEntryExports": true
     },

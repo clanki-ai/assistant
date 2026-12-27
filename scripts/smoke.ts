@@ -304,12 +304,15 @@ async function tryApp(
 
   await step("the settings offer to connect Gmail", async () => {
     await page.goto("/entities?settings=integrations");
+    const gmail = page.getByRole("button", { name: "Gmail" });
+    await gmail.click();
     const key = page.getByLabel("Paste the app password");
     await key.fill("abcd");
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await key.waitFor({ state: "detached" });
     await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("dialog").getByRole("link", { name: "Integrations" }).click();
+    await gmail.click();
     assert.equal(await key.inputValue(), "", "the app password is still in the form");
   });
 
