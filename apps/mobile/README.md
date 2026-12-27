@@ -49,11 +49,11 @@ pnpm --filter @clanki/mobile publish:update development
 
 Every build listens to one channel on expo.dev. Clanki dev has `development`, and lists its updates when
 it starts. The app from TestFlight has `production`: it downloads an update when it starts, and uses it
-from the start after that. A release on GitHub publishes there, so you do not have to.
+from the start after that. Every merge into `main` publishes to both, so you do not have to.
 
-So an app can be newer than your server, Clanki dev most of all. A screen that needs something your
+So the app can be newer than your server. A screen that needs something your
 server does not have yet then shows "The server gave an answer that Clanki cannot read." or an error that
-the server gives. Update your server, or load an older update in Clanki dev.
+the server gives. Update your server then. Issue #384 is about apps that work with an older server.
 
 An app only takes updates with its own major and minor version, which Expo calls the runtime version. Raise
 the minor version when the native app changes: a package with native code, `app.json`, or anything in
@@ -147,22 +147,17 @@ Updates need no setup: the channels, the address and the runtime version are in 
   which opens its JavaScript in Clanki dev. When it changes the native app, a second comment links to a
   development build of it. Each push updates both. Keep the label until you close the pull request,
   which also cleans up at Expo.
-- **A merge into `main`** sends its JavaScript to Clanki dev. When the native app differs from that of
-  the last update, it also makes a development build.
-- **A release that you publish on GitHub** changes the app from TestFlight, and nothing else does. With
-  the same major and minor version as the release that you published before it, its JavaScript goes to the
-  installed apps as an update. Otherwise, and for the first release, a new build goes to TestFlight. The
-  summary of the run says which, and why. A release of an older commit works the same, so it takes the
-  app back to that code.
-- When the build of a release fails, run it again before you publish the next one. That one would
-  otherwise be an update for a build that nobody has.
+- **A merge into `main` that changes the app** sends its JavaScript to Clanki dev and to the app from
+  TestFlight. When the native app differs from that of the last update, it also makes a development
+  build, and the summary of the run says that TestFlight needs a new build. Run `release:ios` for that:
+  until then, the app from TestFlight gets no updates.
 - **"iPhone development build"** under Actions makes a development build of any branch, and shows the
   link in the summary of the run.
 
 The builds run on your own Mac. The rest runs at Blacksmith, a service that runs GitHub jobs: it gets the
 code, and the jobs that publish and clean up updates there use your token of Expo.
 
-### Once, to turn on updates, previews and releases
+### Once, to turn on updates and previews
 
 This needs no Mac. Put Clanki dev on your iPhone first, as above: that also makes the channel.
 
@@ -182,21 +177,12 @@ This needs no Mac. Put Clanki dev on your iPhone first, as above: that also make
    gh variable set IOS_UPDATES --body on
    ```
 
-Until builds are on too, a release that needs a build only says so, and you run `release:ios` yourself.
-
 ### Once, to turn on builds
 
-Do the lists above first, also the one for TestFlight: on GitHub, nobody can answer the questions that
-EAS asks the first time.
+This is for development builds: you always send a build to TestFlight yourself. Do the lists above
+first: on GitHub, nobody can answer the questions that EAS asks the first time.
 
-1. Look up the Apple ID of the app, a number, in App Store Connect under Clanki, App Information. Commit
-   it to `eas.json`, or a release cannot find the app:
-
-   ```json
-   "submit": { "production": { "ios": { "ascAppId": "1234567890" } } }
-   ```
-
-2. Add the Mac as a runner: on GitHub under Settings, Actions, Runners, New self-hosted runner, choose
+1. Add the Mac as a runner: on GitHub under Settings, Actions, Runners, New self-hosted runner, choose
    macOS and ARM64, and run the commands that it shows on that Mac, in a new folder. Keep the standard
    labels. Then let it start with the Mac:
 
@@ -207,7 +193,7 @@ EAS asks the first time.
    A Mac that runs jobs for another repository can do both, with a second runner in its own folder. It
    needs Xcode, fastlane and CocoaPods, like your own.
 
-3. Turn it on:
+2. Turn it on:
 
    ```bash
    gh variable set IOS_BUILDS --body on
