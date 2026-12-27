@@ -78,7 +78,7 @@ const config = defineConfig({
     sourcemap: uploadSourcemaps ? "hidden" : false,
   },
   plugins: lazyPlugins(() => [
-    // Its log goes to anyone who asks the server for it.
+    // Must stay first. Its log goes to anyone who asks the server for it.
     devtools({ consolePiping: { enabled: false } }),
     tailwindcss(),
     tanstackRouter({ autoCodeSplitting: true }),
