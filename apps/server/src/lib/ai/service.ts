@@ -15,7 +15,7 @@ export const requireProviderName = (name: string) =>
 export const requireModelChoice = ({ provider, model }: ModelChoice) =>
   Effect.map(requireProviderName(provider), (name) => ({ provider: name, model }));
 
-export const getModelForNewChats = Effect.flatMap(loadAiSettings, ({ chat }) =>
+export const getModelForNewThread = Effect.flatMap(loadAiSettings, ({ chat }) =>
   chat ? Effect.succeed(chat) : Effect.fail(new AiNotConfigured()),
 );
 

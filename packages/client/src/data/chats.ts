@@ -7,11 +7,12 @@ import {
   chatApi,
   chatEventsApi,
   chatImageApi,
+  chatMessageApi,
   chatMessagesApi,
   chatQuestionApi,
-  chatsApi,
   chatStopApi,
   chatTasksApi,
+  threadApi,
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
 import type { QuestionPart, QuestionReply } from "@clanki/contracts/chats/questions";
@@ -22,13 +23,15 @@ import {
   type ChatMessage,
   type ChatStreamEvent,
   chatStreamEventSchema,
+  type Thread,
   type ToolCallPart,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
-import { defineQuery, forget, invalidate, optimistic, reload, show, update } from "../cache.ts";
+import { defineQuery, forget, optimistic, preload, reload, show, update } from "../cache.ts";
+import { type ClientError, Refused } from "../errors.ts";
 import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts";
 import { toToolWords } from "../tool-labels.ts";
 
@@ -90,16 +93,45 @@ export function formatToolLabel({
   });
 }
 
-export const chatsQuery = defineQuery(() => ({
-  load: request(chatsApi, "GET"),
-  saved: { name: "chats", schema: chatsApi.endpoints.GET.data },
+/** The chat that the user is looking at, unless they opened a task. Its data is null before the first message. */
+export const threadQuery = defineQuery(() => ({
+  load: request(threadApi, "GET"),
+  saved: { name: "thread", schema: threadApi.endpoints.GET.data },
 }));
 
-export const reloadChats = reload(chatsQuery());
+export const reloadThread = reload(threadQuery());
+
+/** Of a chat from before the thread was started over, or a wrong link. */
+export const isChatGone = (error: ClientError | null) =>
+  error instanceof Refused && error.code === "chat_not_found";
+
+/** What the user has to do before the assistant goes on, and gets to the messages that wait. */
+export function getObstacle(chat: Chat): "approval" | "question" | null {
+  const parts = findRunningMessage(chat)?.parts ?? [];
+  if (parts.some((part) => part.type === "tool-call" && part.state === "waiting")) {
+    return "approval";
+  }
+  return findOpenQuestion(chat) ? "question" : null;
+}
+
+export const getText = ({ parts }: ChatMessage) =>
+  parts.flatMap((part) => (part.type === "text" ? part.text : [])).join("\n\n");
+
+const withoutMessage = (chat: Chat, messageId: number): Chat => ({
+  ...chat,
+  messages: chat.messages.filter(({ id }) => id !== messageId),
+});
 
 function applyStreamEvent(chat: Chat, event: ChatStreamEvent): Chat {
   if (event.type === "chat") {
     return event.chat;
+  }
+  if (event.type === "message-added") {
+    const others = withoutMessage(chat, event.message.id);
+    return { ...others, messages: [...others.messages, event.message] };
+  }
+  if (event.type === "message-removed") {
+    return withoutMessage(chat, event.id);
   }
   return {
     ...chat,
@@ -140,20 +172,35 @@ export const sendMessage = Effect.fnUntraced(function* ({
   message,
   modelChoice,
 }: {
+  /** Undefined for the first message, which makes the thread. */
   chatId: string | undefined;
   message: UserMessageInput;
-  /** Only for a new chat, instead of the one in the settings. */
+  /** Only for the first message, instead of the one in the settings. */
   modelChoice?: ModelChoice | undefined;
 }) {
   const send =
     chatId === undefined
-      ? request(chatsApi, "POST", { body: { ...message, ...(modelChoice && { modelChoice }) } })
+      ? request(threadApi, "POST", { body: { ...message, ...(modelChoice && { modelChoice }) } })
       : request(chatMessagesApi, "POST", { params: { chatId }, body: message });
   // Photos take a while on a mobile network.
   const chat = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
   yield* show(chatQuery(chat.id), chat);
-  yield* invalidate(chatsQuery());
+  if (chatId === undefined) {
+    const thread: Thread = { id: chat.id, activity: "running" };
+    yield* show(threadQuery(), thread);
+  }
   return chat;
+});
+
+export const takeMessageBack = Effect.fnUntraced(function* ({
+  chatId,
+  messageId,
+}: {
+  chatId: string;
+  messageId: number;
+}) {
+  yield* request(chatMessageApi, "DELETE", { params: { chatId, messageId: String(messageId) } });
+  yield* update(chatQuery(chatId), (chat) => withoutMessage(chat, messageId));
 });
 
 export const changeChatModel = ({ chatId, model }: { chatId: string; model: string }) =>
@@ -163,13 +210,14 @@ export const changeChatModel = ({ chatId, model }: { chatId: string; model: stri
     request(chatApi, "PATCH", { params: { chatId }, body: { model } }),
   );
 
-export const deleteChat = Effect.fnUntraced(function* (chatId: string) {
-  yield* request(chatApi, "DELETE", { params: { chatId } });
-  yield* forget(chatQuery(chatId));
-  yield* update(chatsQuery(), (chats) =>
-    chats.filter(({ id, task }) => id !== chatId && task?.parentId !== chatId),
-  );
-  yield* invalidate(chatsQuery());
+export const startNewThread = Effect.gen(function* () {
+  const thread = yield* preload(threadQuery());
+  // It waits until all answers have stopped.
+  yield* request(threadApi, "DELETE").pipe(allowTime("30 seconds"));
+  yield* show(threadQuery(), null);
+  if (thread) {
+    yield* forget(chatQuery(thread.id));
+  }
 });
 
 export const stopChat = (chatId: string) =>

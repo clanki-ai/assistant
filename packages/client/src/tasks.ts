@@ -19,6 +19,9 @@ export const TASK_STATE_LABELS: Record<Task["state"], string> = {
   stopped: "Stopped",
 };
 
+/** Those that run or wait for the user. One that ended is found in the thread. */
+export const isAtWork = ({ state }: Task) => state === "running" || state === "waiting";
+
 export const REPORT_LABELS: Record<TaskReport["status"], string> = {
   done: "Background task done",
   failed: "Background task failed",

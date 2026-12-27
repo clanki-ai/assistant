@@ -13,9 +13,9 @@ import { questionReplySchema } from "../chats/questions.ts";
 import { taskSchema } from "../chats/tasks.ts";
 import {
   chatSchema,
-  chatSummarySchema,
   toolCallDecisionSchema,
-  createChatSchema,
+  threadMessageSchema,
+  threadSchema,
   updateChatSchema,
   userMessageSchema,
 } from "../chats/types.ts";
@@ -124,14 +124,17 @@ export const automationRunsApi = defineApi("/api/automations/$id/runs", {
   }),
 });
 
-export const chatsApi = defineApi("/api/chats", {
-  GET: readEndpoint({ data: Schema.Array(chatSummarySchema), topics: () => [topics.chats] }),
-  POST: endpoint({ body: createChatSchema, data: chatSchema }),
+/** Everything below `/api/chats` is about the thread or one of its tasks. */
+export const threadApi = defineApi("/api/thread", {
+  GET: readEndpoint({ data: threadSchema, topics: () => [topics.thread] }),
+  /** The first message makes the thread. */
+  POST: endpoint({ body: threadMessageSchema, data: chatSchema }),
+  /** The next message then makes a new one. */
+  DELETE: endpoint({ data: Schema.Struct({ ended: isTrue }) }),
 });
 export const chatApi = defineApi("/api/chats/$chatId", {
   GET: readEndpoint({ data: chatSchema, topics: (getParam) => [topics.chat(getParam("chatId"))] }),
   PATCH: endpoint({ body: updateChatSchema, data: updateChatSchema }),
-  DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
 });
 export const chatEventsApi = defineApi("/api/chats/$chatId/events", {
   GET: readEndpoint({ data: notJson, topics: "none" }),
@@ -141,6 +144,10 @@ export const chatImageApi = defineApi("/api/chats/$chatId/images/$imageId", {
 });
 export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
   POST: endpoint({ body: userMessageSchema, data: chatSchema }),
+});
+/** Only for a message that still waits. */
+export const chatMessageApi = defineApi("/api/chats/$chatId/messages/$messageId", {
+  DELETE: endpoint({ data: Schema.Struct({ removed: isTrue }) }),
 });
 /** The background tasks that this chat started. */
 export const chatTasksApi = defineApi("/api/chats/$chatId/tasks", {

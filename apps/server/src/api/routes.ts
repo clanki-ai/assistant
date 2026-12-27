@@ -12,11 +12,11 @@ import { automationsRoute } from "./routes/automations.ts";
 import { automationRoute } from "./routes/automations/$id.ts";
 import { automationRunsRoute } from "./routes/automations/$id/runs.ts";
 import { changesRoute } from "./routes/changes.ts";
-import { chatsRoute } from "./routes/chats.ts";
 import { chatRoute } from "./routes/chats/$chatId.ts";
 import { chatEventsRoute } from "./routes/chats/$chatId/events.ts";
 import { chatImageRoute } from "./routes/chats/$chatId/images/$imageId.ts";
 import { chatMessagesRoute } from "./routes/chats/$chatId/messages.ts";
+import { chatMessageRoute } from "./routes/chats/$chatId/messages/$messageId.ts";
 import { chatStopRoute } from "./routes/chats/$chatId/stop.ts";
 import { chatTasksRoute } from "./routes/chats/$chatId/tasks.ts";
 import { chatQuestionRoute } from "./routes/chats/$chatId/questions/$questionId.ts";
@@ -47,6 +47,7 @@ import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
 import { sessionRoute } from "./routes/session.ts";
 import { sessionsRoute } from "./routes/sessions.ts";
 import { tailscaleRoute } from "./routes/tailscale.ts";
+import { threadRoute } from "./routes/thread.ts";
 import type { ApiRoute } from "./route.ts";
 
 export const routes: ApiRoute[] = [
@@ -64,11 +65,11 @@ export const routes: ApiRoute[] = [
   automationRoute,
   automationRunsRoute,
   changesRoute,
-  chatsRoute,
   chatRoute,
   chatEventsRoute,
   chatImageRoute,
   chatMessagesRoute,
+  chatMessageRoute,
   chatStopRoute,
   chatTasksRoute,
   chatQuestionRoute,
@@ -99,4 +100,5 @@ export const routes: ApiRoute[] = [
   sessionRoute,
   sessionsRoute,
   tailscaleRoute,
+  threadRoute,
 ];

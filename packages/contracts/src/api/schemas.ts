@@ -77,7 +77,7 @@ export const modelsSchema = Schema.Array(
 export const usageLimitsSchema = Schema.Array(usageLimitSchema);
 
 export const aiSettingsSchema = Schema.Struct({
-  /** For new chats. A chat keeps the model that it started with, until the user picks another. */
+  /** For a new thread. It keeps the model that it started with, until the user picks another. */
   chat: Schema.NullOr(modelChoiceSchema),
 });
 export const chooseModelSchema = Schema.Struct({

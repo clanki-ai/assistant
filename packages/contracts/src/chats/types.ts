@@ -8,7 +8,7 @@ import {
   MAX_CHAT_IMAGES_PER_MESSAGE,
 } from "./images.ts";
 import { questionPartSchema, questionReplySchema, questionsSchema } from "./questions.ts";
-import { taskReportSchema, taskStateSchema } from "./tasks.ts";
+import { taskReportSchema } from "./tasks.ts";
 
 const toolCallStateSchema = Schema.Literals([
   "waiting",
@@ -75,7 +75,8 @@ const chatMessageSchema = Schema.Struct({
   id: Schema.Finite,
   /** `clanki` for what the user did not type: the brief of a task, and how tasks ended. */
   role: Schema.Literals(["user", "assistant", "clanki"]),
-  status: Schema.Literals(["running", "done", "stopped", "failed"]),
+  /** `waiting` until the assistant is free to read it. */
+  status: Schema.Literals(["waiting", "running", "done", "stopped", "failed"]),
   error: Schema.NullOr(messageErrorSchema),
   parts: Schema.Array(chatPartSchema),
 });
@@ -87,17 +88,17 @@ export const chatSchema = Schema.Struct({
   /** Null for the default of the provider. */
   model: Schema.NullOr(Schema.String),
   messages: Schema.Array(chatMessageSchema),
-  /** The chat that started this one as a task. */
-  parent: Schema.NullOr(Schema.Struct({ id: Schema.String, title: Schema.String })),
+  /** The thread that started this chat as a task. Null for the thread itself. */
+  parentId: Schema.NullOr(Schema.String),
 });
 
-export const chatSummarySchema = Schema.Struct({
-  id: Schema.String,
-  title: Schema.String,
-  activity: Schema.Literals(["idle", "running", "waiting", "asking"]),
-  /** Null when the user started it. A task is listed while it works, after the chat that started it. */
-  task: Schema.NullOr(Schema.Struct({ parentId: Schema.String, state: taskStateSchema })),
-});
+/** The one chat that the user has with the assistant. Null until their first message. */
+export const threadSchema = Schema.NullOr(
+  Schema.Struct({
+    id: Schema.String,
+    activity: Schema.Literals(["idle", "running", "waiting", "asking"]),
+  }),
+);
 
 const turnEventSchema = Schema.Union([
   Schema.Struct({ type: textTypeSchema, delta: Schema.String }),
@@ -126,6 +127,9 @@ const turnEventSchema = Schema.Union([
 
 export const chatStreamEventSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("chat"), chat: chatSchema }),
+  /** A message that waits until this answer has ended. */
+  Schema.Struct({ type: Schema.Literal("message-added"), message: chatMessageSchema }),
+  Schema.Struct({ type: Schema.Literal("message-removed"), id: Schema.Finite }),
   ...turnEventSchema.members,
 ]);
 
@@ -150,9 +154,9 @@ const isNotEmpty = Schema.makeFilter(
 );
 export const userMessageSchema = Schema.Struct(userMessageFields).check(isNotEmpty);
 
-export const createChatSchema = Schema.Struct({
+export const threadMessageSchema = Schema.Struct({
   ...userMessageFields,
-  /** Instead of the one for new chats in the settings. */
+  /** For the first message, instead of the one in the settings. */
   modelChoice: Schema.optionalKey(modelChoiceSchema),
 }).check(isNotEmpty);
 
@@ -167,8 +171,8 @@ export type ToolCallPart = typeof toolCallPartSchema.Type;
 export type ChatPart = typeof chatPartSchema.Type;
 export type ChatMessage = typeof chatMessageSchema.Type;
 export type Chat = typeof chatSchema.Type;
-export type ChatSummary = typeof chatSummarySchema.Type;
+export type Thread = typeof threadSchema.Type;
 export type TurnEvent = typeof turnEventSchema.Type;
 export type ChatStreamEvent = typeof chatStreamEventSchema.Type;
-export type CreateChatInput = typeof createChatSchema.Type;
+export type ThreadMessageInput = typeof threadMessageSchema.Type;
 export type UserMessageInput = typeof userMessageSchema.Type;

@@ -17,7 +17,7 @@ export const messageTaskSchema = Schema.Struct({
 });
 
 /** It is `waiting` for an approval or an answer of the user. */
-export const taskStateSchema = Schema.Literals(["running", "waiting", "done", "failed", "stopped"]);
+const taskStateSchema = Schema.Literals(["running", "waiting", "done", "failed", "stopped"]);
 
 /** A chat that another chat started, to work in the background. */
 export const taskSchema = Schema.Struct({

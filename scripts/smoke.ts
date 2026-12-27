@@ -344,7 +344,7 @@ async function tryApp(
     const claude = page.getByRole("group", { name: "Claude" });
     await claude.getByText(/^(Signed out|Not available)$/).waitFor();
     await page.getByRole("group", { name: "Grok" }).getByText("Signed out").waitFor();
-    assert.equal((await api.post("/api/chats", { data: { text: "Hello" } })).status(), 503);
+    assert.equal((await api.post("/api/thread", { data: { text: "Hello" } })).status(), 503);
   });
 
   await step("unknown hosts, foreign origins and private files are refused", async () => {

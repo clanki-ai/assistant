@@ -6,8 +6,8 @@ export const topics = {
   entities: "entities",
   /** Which rows an entity has, and what is in them. */
   rows: (entity: string) => `rows:${entity}` as const,
-  /** Which chats there are, and what the list says about each. */
-  chats: "chats",
+  /** Which chat is the thread, and whether it is busy. */
+  thread: "thread",
   /** Not each piece of an answer that is being written: the events of the chat have those. */
   chat: (chatId: string) => `chat:${chatId}` as const,
   /** Which background tasks a chat has, and the state of each. */

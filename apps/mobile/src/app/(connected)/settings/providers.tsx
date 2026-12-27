@@ -13,6 +13,7 @@ import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
+import { NewThread } from "#/components/new-thread.tsx";
 import { Page } from "#/components/page.tsx";
 import { ProviderLimits } from "#/components/provider-limits.tsx";
 import { InfoRow, RowGroup, RowText, Section } from "#/components/section.tsx";
@@ -64,6 +65,7 @@ export default function ProvidersScreen() {
               ))}
             </RowGroup>
           </Section>
+          <NewThread />
         </>
       ) : null}
     </Page>
@@ -102,7 +104,7 @@ function ModelSettings({ providers }: ModelSettingsProps) {
   }
   const isLoading = !settings || !providers;
   return (
-    <Section title="New chats">
+    <Section title="New thread">
       <RowGroup>
         <View
           style={{
@@ -121,7 +123,7 @@ function ModelSettings({ providers }: ModelSettingsProps) {
             <ActivityIndicator accessibilityLabel="Loading" style={{ marginRight: 6 }} />
           ) : (
             <ModelPicker
-              label="Model for new chats"
+              label="Model for a new thread"
               providers={providers}
               value={settings.chat}
               onChoose={(choice) =>

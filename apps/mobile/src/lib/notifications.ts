@@ -12,6 +12,8 @@ import * as Schema from "effect/Schema";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
 
+import { threadQuery } from "@clanki/client/data/chats";
+import { useQuery } from "@clanki/client/react";
 import { log } from "@clanki/contracts/log";
 import { parseOrNull } from "@clanki/contracts/parse";
 
@@ -49,17 +51,20 @@ export async function getPushToken(): Promise<string | null> {
   }
 }
 
-/** Opens the chat of a notification that the user taps, and is quiet about the one they look at. */
+/** Opens the thread or task of a notification that the user taps, and is quiet about the one they look at. */
 export function useNotifications(): void {
   const router = useRouter();
   const pathname = usePathname();
+  const threadId = useQuery(threadQuery()).data?.id;
+  // Undefined on every other screen.
+  const openChatId = pathname === "/" ? threadId : /^\/chats\/([^/]+)$/.exec(pathname)?.[1];
   const tapped = useLastNotificationResponse()?.notification;
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- iOS asks this outside of React
   useEffect(() => {
     setNotificationHandler({
       handleNotification: (notification) => {
-        const isNews = pathname !== `/chats/${getChatId(notification)}`;
+        const isNews = openChatId === undefined || openChatId !== getChatId(notification);
         return Promise.resolve({
           shouldShowBanner: isNews,
           shouldShowList: isNews,
@@ -68,13 +73,17 @@ export function useNotifications(): void {
         });
       },
     });
-  }, [pathname]);
+  }, [openChatId]);
 
   const open = useEffectEvent((notification: Notification) => {
     // Otherwise it would open again with the next connection.
     clearLastNotificationResponse();
     const chatId = getChatId(notification);
-    if (chatId === undefined || pathname === `/chats/${chatId}`) {
+    if (chatId === undefined || chatId === openChatId) {
+      return;
+    }
+    if (chatId === threadId) {
+      router.dismissTo("/");
       return;
     }
     router.push({ pathname: "/chats/[chatId]", params: { chatId } });

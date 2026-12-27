@@ -26,7 +26,7 @@ export default function AutomationsScreen() {
           onPress={() => router.push({ pathname: "/automations/[id]", params: { id: String(id) } })}
         />
       )}
-      emptyText="No automations yet. Ask for one in a chat."
+      emptyText="No automations yet. Ask for one in the chat."
       errorTitle="Could not load the automations"
       error={error}
       isRefreshing={refresh.isPending}

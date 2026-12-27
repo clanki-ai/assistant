@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 
+import { CHAT_HEADER } from "#/lib/chat-header.ts";
 import { ConnectionContext, useSession } from "#/lib/connection.ts";
 import { useNotifications } from "#/lib/notifications.ts";
 
@@ -17,16 +18,8 @@ export default function ConnectedLayout() {
     <ConnectionContext value={session}>
       <Notifications />
       <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
-        <Stack.Screen name="(tabs)" options={{ title: "Chats", headerShown: false }} />
-        <Stack.Screen
-          name="chats/[chatId]"
-          options={{
-            title: "",
-            headerTransparent: true,
-            // iOS blurs the wrong end of a list that is upside down, so the screen has its own fade.
-            scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
-          }}
-        />
+        <Stack.Screen name="(tabs)" options={{ title: "Chat", headerShown: false }} />
+        <Stack.Screen name="chats/[chatId]" options={{ title: "", ...CHAT_HEADER }} />
         <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
         <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
         <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />

@@ -5,14 +5,16 @@ import {
   CircleCheck,
   Bug,
   Database,
+  MessageCircle,
   Settings,
-  SquarePen,
   Workflow,
 } from "lucide-react";
 
+import { threadQuery } from "@clanki/client/data/chats";
 import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
-import { ChatList } from "#/components/chat/ChatList.tsx";
+import { ActivityDot } from "#/components/chat/ActivityDot.tsx";
+import { TaskList } from "#/components/chat/TaskList.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import { Button } from "@/components/ui/button";
@@ -37,11 +39,19 @@ const PAGES = [
   { to: "/automations", label: "Automations", icon: Workflow },
 ] as const;
 
+const ACTIVITY_LABELS = {
+  running: "Answering",
+  waiting: "Waiting for your approval",
+  asking: "Has a question for you",
+};
+
 const route = getRouteApi("/_authenticated");
 
 export function AppSidebar() {
   const { session } = route.useRouteContext();
   const { setOpenMobile } = useSidebar();
+  const { data: thread } = useQuery(threadQuery());
+  const activity = thread?.activity ?? "idle";
   // Only the desktop app updates itself, and only its own window may ask it.
   const update = useQuery(session.kind === "desktop" ? desktopUpdateQuery() : null);
   const install = useMutation(installDesktopUpdate);
@@ -62,8 +72,11 @@ export function AppSidebar() {
               isActive={pathname === "/"}
               render={<Link to="/" onClick={closeSheet} />}
             >
-              <SquarePen aria-hidden />
-              <span>New chat</span>
+              <MessageCircle aria-hidden />
+              <span className="flex-1">Chat</span>
+              {activity === "idle" ? null : (
+                <ActivityDot isWorking={activity === "running"} label={ACTIVITY_LABELS[activity]} />
+              )}
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -71,8 +84,8 @@ export function AppSidebar() {
 
       <SidebarContent className="pl-[env(safe-area-inset-left)]">
         <SidebarGroup>
-          <SidebarGroupLabel>Chats</SidebarGroupLabel>
-          <ChatList onOpen={closeSheet} />
+          <SidebarGroupLabel>Background tasks</SidebarGroupLabel>
+          <TaskList onOpen={closeSheet} />
         </SidebarGroup>
       </SidebarContent>
 

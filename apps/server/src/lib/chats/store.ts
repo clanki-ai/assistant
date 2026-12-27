@@ -1,5 +1,6 @@
 import type { ToolCallStore } from "@clanki/providers";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, max, min, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -20,6 +21,7 @@ import {
   questionsSchema,
 } from "@clanki/contracts/chats/questions";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
+import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
 import type { TaskReport } from "@clanki/contracts/chats/tasks";
 import {
   type Chat,
@@ -75,9 +77,14 @@ export const chatToolCallStore = Effect.gen(function* () {
 export type ChatRow = typeof chats.$inferSelect;
 
 /** Written like the condition of its index, or SQLite would read all messages. */
-const isDue = sql`${messages.isReportDue}`;
+const isWaiting = sql`${messages.status} = 'waiting'`;
+
+const parents = alias(chats, "parents");
+/** A chat that was started over stays in the database, but is closed. */
+const isOpen = or(eq(chats.isThread, true), eq(parents.isThread, true));
 
 const parseInserted = Schema.decodeUnknownSync(Schema.Tuple([Schema.Struct({ id: Schema.Int })]));
+const parseImageType = Schema.decodeUnknownSync(chatImageMimeTypeSchema);
 const parseOrigin = Schema.decodeUnknownSync(Schema.fromJsonString(toolOriginSchema));
 const parseQuestions = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ questions: questionsSchema })),
@@ -93,6 +100,14 @@ class ChatNotFound extends AppError {
   }
 }
 
+class MessageNotWaiting extends AppError {
+  readonly _tag = "MessageNotWaiting";
+
+  constructor() {
+    super("The assistant has this message already", "message_not_waiting", 409);
+  }
+}
+
 class ImageNotFound extends AppError {
   readonly _tag = "ImageNotFound";
 
@@ -101,24 +116,28 @@ class ImageNotFound extends AppError {
   }
 }
 
-export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: string) {
-  const rows = yield* query((db) =>
-    db
-      .select()
-      .from(chats)
-      .where(and(eq(chats.id, chatId), eq(chats.userId, userId))),
-  );
-  return rows.at(0) ?? (yield* Effect.fail(new ChatNotFound()));
-});
-
-export const listChatRows = (userId: string) =>
+export const findThreadRow = (userId: string) =>
   query((db) =>
     db
       .select()
       .from(chats)
-      .where(and(eq(chats.userId, userId), isNull(chats.parentId)))
-      .orderBy(desc(chats.updatedAt), desc(chats.createdAt)),
+      .where(and(eq(chats.userId, userId), eq(chats.isThread, true))),
+  ).pipe(Effect.map((rows) => rows.at(0) ?? null));
+
+/** The thread or one of its tasks. */
+export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: string) {
+  const rows = yield* query((db) =>
+    db
+      .select({ chat: chats })
+      .from(chats)
+      .leftJoin(parents, eq(parents.id, chats.parentId))
+      .where(and(eq(chats.id, chatId), eq(chats.userId, userId), isOpen)),
   );
+  return rows.at(0)?.chat ?? (yield* Effect.fail(new ChatNotFound()));
+});
+
+export const closeThread = (chatId: string) =>
+  query((db) => db.update(chats).set({ isThread: false }).where(eq(chats.id, chatId)));
 
 export const listTaskRows = (parentId: string) =>
   query((db) =>
@@ -126,12 +145,11 @@ export const listTaskRows = (parentId: string) =>
   );
 
 /** With how their last answer ended, or `running`. */
-export const loadTasks = (of: { parentId: string } | { userId: string }) =>
+export const loadTasks = (parentId: string) =>
   query((db) =>
     db
       .select({
         id: chats.id,
-        parentId: chats.parentId,
         callId: chats.parentCallId,
         title: chats.title,
         status: messages.status,
@@ -147,66 +165,76 @@ export const loadTasks = (of: { parentId: string } | { userId: string }) =>
             .where(and(eq(messages.chatId, chats.id), eq(messages.role, "assistant"))),
         ),
       )
-      .where(
-        "parentId" in of
-          ? eq(chats.parentId, of.parentId)
-          : and(eq(chats.userId, of.userId), isNotNull(chats.parentId)),
-      )
+      .where(eq(chats.parentId, parentId))
       .orderBy(asc(chats.createdAt)),
   );
 
-export type DueReport = { messageId: number; report: TaskReport };
-
-/** The chats that still have to hear how an answer of a task ended, longest waiting first. */
-export const listChatsWithDueReports = query((db) =>
+/** Longest waiting first. */
+export const listChatsWithWaitingMessages = query((db) =>
   db
-    .select({ id: chats.parentId, userId: chats.userId })
+    .select({ id: chats.id, userId: chats.userId })
     .from(messages)
     .innerJoin(chats, eq(chats.id, messages.chatId))
-    .where(and(isDue, isNotNull(chats.parentId)))
-    .orderBy(asc(messages.id)),
-).pipe(
-  Effect.map(
-    (rows) => new Map(rows.flatMap(({ id, userId }) => (id === null ? [] : [[id, userId]]))),
-  ),
+    .leftJoin(parents, eq(parents.id, chats.parentId))
+    .where(and(isWaiting, isOpen))
+    .groupBy(chats.id)
+    .orderBy(asc(min(messages.id))),
 );
 
-export const loadDueReports = Effect.fnUntraced(function* (parentId: string) {
-  const rows = yield* query((db) =>
-    db
-      .select({ task: chats, message: messages })
-      .from(messages)
-      .innerJoin(chats, eq(chats.id, messages.chatId))
-      .where(and(isDue, eq(chats.parentId, parentId)))
-      .orderBy(asc(messages.id)),
+export const hasWaitingMessages = (chatId: string) =>
+  query((db) => db.$count(messages, and(isWaiting, eq(messages.chatId, chatId)))).pipe(
+    Effect.map((count) => count > 0),
   );
-  return rows.flatMap(({ task, message }): DueReport[] =>
-    message.status === "running"
-      ? []
-      : [
-          {
-            messageId: message.id,
-            report: {
-              type: "report",
-              taskId: task.id,
-              title: task.title,
-              status: message.status,
-              error: message.error,
-              text: readText(parseStoredParts(JSON.parse(message.parts))),
-            },
-          },
-        ],
-  );
-});
 
 export const readText = (parts: ReadonlyArray<typeof storedPartSchema.Type | ChatPart>) =>
   parts
     .flatMap((part) => (part.type === "text" && part.text.trim() !== "" ? [part.text.trim()] : []))
     .join("\n\n");
 
-/** For a chat that knows already how its task ended. */
-export const dropDueReports = (taskId: string) =>
-  query((db) => db.update(messages).set({ isReportDue: false }).where(eq(messages.chatId, taskId)));
+/** For a thread that knows already how this task ended. Returns the messages that it took back. */
+export const dropWaitingReports = Effect.fnUntraced(function* ({
+  id,
+  parentId,
+}: Pick<ChatRow, "id" | "parentId">) {
+  if (parentId === null) {
+    return [];
+  }
+  const rows = yield* query((db) =>
+    db
+      .select({ id: messages.id, parts: messages.parts })
+      .from(messages)
+      .where(and(isWaiting, eq(messages.chatId, parentId))),
+  );
+  const ids = rows.flatMap((row) =>
+    parseStoredParts(JSON.parse(row.parts)).some(
+      (part) => part.type === "report" && part.taskId === id,
+    )
+      ? row.id
+      : [],
+  );
+  yield* query((db) => db.delete(messages).where(inArray(messages.id, ids)));
+  return ids;
+});
+
+/** Only one of the user. What Clanki adds is not theirs to take back. */
+export const removeWaitingMessage = Effect.fnUntraced(function* (chatId: string, id: number) {
+  const removed = yield* query((db) =>
+    db
+      .delete(messages)
+      .where(
+        and(isWaiting, eq(messages.id, id), eq(messages.chatId, chatId), eq(messages.role, "user")),
+      )
+      .returning({ parts: messages.parts }),
+  );
+  const [message] = removed;
+  if (!message) {
+    return yield* Effect.fail(new MessageNotWaiting());
+  }
+  const imageIds = parseStoredParts(JSON.parse(message.parts)).flatMap((part) =>
+    part.type === "image" ? part.id : [],
+  );
+  yield* query((db) => db.delete(chatImages).where(inArray(chatImages.id, imageIds)));
+});
 
 /** Questions are in the same table as the calls, because the AI asks them with a tool as well. */
 function toQuestionPart({
@@ -231,12 +259,6 @@ export const loadChat = Effect.fnUntraced(function* ({
   model,
   parentId,
 }: Pick<ChatRow, "id" | "title" | "provider" | "model" | "parentId">) {
-  const parents =
-    parentId === null
-      ? []
-      : yield* query((db) =>
-          db.select({ id: chats.id, title: chats.title }).from(chats).where(eq(chats.id, parentId)),
-        );
   const [messageRows, callRows] = yield* query((db) =>
     db.batch([
       db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
@@ -250,7 +272,7 @@ export const loadChat = Effect.fnUntraced(function* ({
     title,
     provider,
     model,
-    parent: parents[0] ?? null,
+    parentId,
     messages: messageRows.map((row): ChatMessage => {
       const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
         if (part.type !== "tool-call" && part.type !== "question") {
@@ -298,17 +320,9 @@ function toStoredParts(parts: readonly ChatPart[]): string {
   return JSON.stringify(parseStoredParts(parts));
 }
 
-export type NewMessage = UserMessageInput &
-  ({ role: "user" } | { role: "clanki"; reports: readonly DueReport[] });
+export type NewMessage = UserMessageInput & { role: "user" | "clanki" };
 
-/** Reports are marked as told together with the message that has them, so none is told twice. */
-export const saveMessage = Effect.fnUntraced(function* (
-  chat: { id: string } | typeof chats.$inferInsert,
-  message: NewMessage,
-) {
-  const { role, text, images } = message;
-  const reports = message.role === "clanki" ? message.reports : [];
-  const chatId = chat.id;
+function toMessage(chatId: string, { role, text, images }: NewMessage) {
   const storedImages = images.map(({ mimeType, data }) => ({
     id: crypto.randomUUID(),
     chatId,
@@ -317,10 +331,42 @@ export const saveMessage = Effect.fnUntraced(function* (
   }));
   const parts: ChatPart[] = [
     ...storedImages.map(({ id }) => ({ type: "image" as const, id })),
-    ...reports.map(({ report }) => report),
     ...(text ? [{ type: "text" as const, text }] : []),
   ];
+  return { role, parts, storedImages };
+}
 
+/** For when the assistant is free. */
+export const saveWaitingMessage = Effect.fnUntraced(function* (
+  chatId: string,
+  message: NewMessage,
+) {
+  const { role, parts, storedImages } = toMessage(chatId, message);
+  const [inserted] = yield* query((db) =>
+    db.batch([
+      db
+        .insert(messages)
+        .values({ chatId, role, status: "waiting", parts: toStoredParts(parts) })
+        .returning({ id: messages.id }),
+      ...storedImages.map((image) => db.insert(chatImages).values(image)),
+    ]),
+  );
+  const { id } = parseInserted(inserted)[0];
+  const saved: ChatMessage = { id, role, status: "waiting", error: null, parts };
+  return saved;
+});
+
+/**
+ * Starts an answer to the waiting messages and the new one. They stop waiting in the same batch, so
+ * the AI gets none of them twice.
+ */
+export const saveAnswerStart = Effect.fnUntraced(function* (
+  chat: { id: string } | typeof chats.$inferInsert,
+  waiting: readonly ChatMessage[],
+  message: NewMessage | null,
+) {
+  const chatId = chat.id;
+  const added = message && toMessage(chatId, message);
   const results = yield* query((db) =>
     db.batch([
       "userId" in chat
@@ -329,24 +375,55 @@ export const saveMessage = Effect.fnUntraced(function* (
             .update(chats)
             .set({ notesHash: null, updatedAt: new Date() })
             .where(eq(chats.id, chatId)),
-      ...storedImages.map((image) => db.insert(chatImages).values(image)),
-      db.insert(messages).values({ chatId, role, status: "done", parts: toStoredParts(parts) }),
       db
         .update(messages)
-        .set({ isReportDue: false })
+        .set({ status: "done" })
         .where(
           inArray(
             messages.id,
-            reports.map(({ messageId }) => messageId),
+            waiting.map(({ id }) => id),
           ),
         ),
+      ...(added
+        ? [
+            ...added.storedImages.map((image) => db.insert(chatImages).values(image)),
+            db.insert(messages).values({
+              chatId,
+              role: added.role,
+              status: "done",
+              parts: toStoredParts(added.parts),
+            }),
+          ]
+        : []),
       db
         .insert(messages)
         .values({ chatId, role: "assistant", status: "running", parts: "[]" })
         .returning({ id: messages.id }),
     ]),
   );
-  return parseInserted(results.at(-1))[0].id;
+  return {
+    answerId: parseInserted(results.at(-1))[0].id,
+    asked: added ? [...waiting, added] : waiting,
+  };
+});
+
+/** In the order of these messages. */
+export const loadImages = Effect.fnUntraced(function* (
+  asked: ReadonlyArray<Pick<ChatMessage, "parts">>,
+) {
+  const ids = asked.flatMap(({ parts }) =>
+    parts.flatMap((part) => (part.type === "image" ? part.id : [])),
+  );
+  const rows = yield* query((db) =>
+    db.select().from(chatImages).where(inArray(chatImages.id, ids)),
+  );
+  const images = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const image = images.get(id);
+    return image
+      ? { mimeType: parseImageType(image.mimeType), data: image.data.toString("base64") }
+      : [];
+  });
 });
 
 export const saveAnswerParts = ({ id, parts }: ChatMessage) =>
@@ -371,29 +448,56 @@ function closeToolCalls(db: Database, chatId?: string) {
   ] as const;
 }
 
-/** What ends an answer of a task owes a report to the chat that started it. */
-const owesReport = (db: Database) =>
-  inArray(
-    messages.chatId,
-    db.select({ id: chats.id }).from(chats).where(isNotNull(chats.parentId)),
-  );
+const createReport = (
+  { id, title }: Pick<ChatRow, "id" | "title">,
+  status: TaskReport["status"],
+  error: ChatMessage["error"],
+  parts: Parameters<typeof readText>[0],
+): TaskReport => ({
+  type: "report",
+  taskId: id,
+  title,
+  status,
+  error: error?.message ?? null,
+  text: readText(parts),
+});
 
-export const saveAnswer = (
-  { id: chatId, parentId }: Pick<ChatRow, "id" | "parentId">,
-  answer: ChatMessage,
-  { isReportDue, ...saved }: Pick<ChatRow, "isSaved" | "notesHash"> & { isReportDue: boolean },
-) =>
-  query((db) =>
+/** How an answer of a task ended waits in the thread, like any other message. */
+const insertReport = (db: Database, threadId: string, report: TaskReport) =>
+  db
+    .insert(messages)
+    .values({
+      chatId: threadId,
+      role: "clanki",
+      status: "waiting",
+      parts: toStoredParts([report]),
+    })
+    .returning({ id: messages.id });
+
+export type EndedAnswer = ChatMessage & { status: TaskReport["status"] };
+
+/** Returns the report that now waits in the thread, or null when there is none. */
+export const saveAnswer = Effect.fnUntraced(function* (
+  chat: Pick<ChatRow, "id" | "title" | "parentId">,
+  answer: EndedAnswer,
+  { hasReport, ...saved }: Pick<ChatRow, "isSaved" | "notesHash"> & { hasReport: boolean },
+) {
+  const { id: chatId, parentId } = chat;
+  const { status, error, parts } = answer;
+  const report =
+    parentId !== null && hasReport
+      ? { threadId: parentId, part: createReport(chat, status, error, parts) }
+      : null;
+  const results = yield* query((db) =>
     db.batch([
       db
         .update(messages)
         .set({
-          parts: toStoredParts(answer.parts),
-          status: answer.status,
-          errorCode: answer.error?.code ?? null,
-          error: answer.error?.message ?? null,
-          errorResetsAt: answer.error?.resetsAt ?? null,
-          isReportDue,
+          parts: toStoredParts(parts),
+          status,
+          errorCode: error?.code ?? null,
+          error: error?.message ?? null,
+          errorResetsAt: error?.resetsAt ?? null,
         })
         .where(eq(messages.id, answer.id)),
       db
@@ -402,38 +506,59 @@ export const saveAnswer = (
         .where(eq(chats.id, chatId)),
       ...closeToolCalls(db, chatId),
       // The answer to the report of a task notifies instead.
-      ...(answer.status === "done" && parentId === null
+      ...(status === "done" && parentId === null
         ? [notifyPhones(db, { chatId, about: "answer" })]
         : []),
+      ...(report ? [insertReport(db, report.threadId, report.part)] : []),
     ]),
   );
+  if (!report) {
+    return null;
+  }
+  const message: ChatMessage = {
+    id: parseInserted(results.at(-1))[0].id,
+    role: "clanki",
+    status: "waiting",
+    error: null,
+    parts: [report.part],
+  };
+  return { threadId: report.threadId, message };
+});
 
-export const endInterruptedAnswers = (chatId?: string) =>
-  query((db) =>
+export const endInterruptedAnswers = Effect.fnUntraced(function* (chatId?: string) {
+  const isInterrupted = and(
+    eq(messages.status, "running"),
+    chatId === undefined ? undefined : eq(messages.chatId, chatId),
+  );
+  const interrupted = yield* query((db) =>
+    db
+      .select({ chat: chats, parts: messages.parts })
+      .from(messages)
+      .innerJoin(chats, eq(chats.id, messages.chatId))
+      .where(isInterrupted),
+  );
+  yield* query((db) =>
     db.batch([
       db
         .update(messages)
-        .set({
-          status: "failed",
-          errorCode: INTERRUPTED.code,
-          error: INTERRUPTED.message,
-          isReportDue: owesReport(db),
-        })
-        .where(
-          and(
-            eq(messages.status, "running"),
-            chatId === undefined ? undefined : eq(messages.chatId, chatId),
-          ),
-        ),
+        .set({ status: "failed", errorCode: INTERRUPTED.code, error: INTERRUPTED.message })
+        .where(isInterrupted),
+      ...interrupted.flatMap(({ chat, parts }) =>
+        chat.parentId === null
+          ? []
+          : insertReport(
+              db,
+              chat.parentId,
+              createReport(chat, "failed", INTERRUPTED, parseStoredParts(JSON.parse(parts))),
+            ),
+      ),
       ...closeToolCalls(db, chatId),
     ]),
   );
+});
 
 export const saveChatModel = (chatId: string, model: string) =>
   query((db) => db.update(chats).set({ model }).where(eq(chats.id, chatId)));
-
-export const deleteChatRow = (chatId: string) =>
-  query((db) => db.delete(chats).where(eq(chats.id, chatId)));
 
 export const findChatImage = Effect.fnUntraced(function* (chatId: string, imageId: string) {
   const images = yield* query((db) =>
