@@ -112,6 +112,12 @@ export default defineConfig({
           importNames: ["useCallback", "useMemo"],
           message: "The React Compiler memoizes. Write the plain value or function.",
         },
+        {
+          name: "@clanki/db",
+          importNames: ["getDb"],
+          message:
+            "Use `query((db) => …)` from `@clanki/db/service`. `getDb()` hides that this needs the database, and a stop does not wait for its statement.",
+        },
       ],
       "eslint/no-return-assign": "error",
       "eslint/no-script-url": "error",
@@ -343,7 +349,6 @@ export default defineConfig({
       "clanki/no-db-transaction": "error",
       "clanki/no-dropped-effect-error": "error",
       "clanki/no-em-dash-copy": "error",
-      "clanki/no-get-db-in-effect": "error",
       "clanki/no-hookless-use-function": "error",
       "clanki/no-raw-error-alert": "error",
       "clanki/no-real-time-wait-in-tests": "error",
@@ -501,11 +506,6 @@ export default defineConfig({
           "packages/*/scripts/**",
         ],
         rules: { "eslint/no-restricted-properties": "off" },
-      },
-      {
-        // The service itself.
-        files: ["packages/db/src/service.ts"],
-        rules: { "clanki/no-get-db-in-effect": "off" },
       },
       {
         files: ["packages/contracts/src/**"],

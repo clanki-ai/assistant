@@ -4,7 +4,6 @@ import { apiRouteRequiresSession } from "./rules/api-route-requires-session.ts";
 import { noDbTransaction } from "./rules/no-db-transaction.ts";
 import { noDroppedEffectError } from "./rules/no-dropped-effect-error.ts";
 import { noEmDashCopy } from "./rules/no-em-dash-copy.ts";
-import { noGetDbInEffect } from "./rules/no-get-db-in-effect.ts";
 import { noHooklessUseFunction } from "./rules/no-hookless-use-function.ts";
 import { noRawErrorAlert } from "./rules/no-raw-error-alert.ts";
 import { noRawSchema } from "./rules/no-raw-schema.ts";
@@ -27,7 +26,6 @@ export default definePlugin({
     "no-db-transaction": noDbTransaction,
     "no-dropped-effect-error": noDroppedEffectError,
     "no-em-dash-copy": noEmDashCopy,
-    "no-get-db-in-effect": noGetDbInEffect,
     "no-hookless-use-function": noHooklessUseFunction,
     "no-raw-error-alert": noRawErrorAlert,
     "no-raw-schema": noRawSchema,
