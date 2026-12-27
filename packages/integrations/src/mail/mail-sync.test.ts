@@ -21,6 +21,9 @@ import { jobs } from "@clanki/db/jobs-schema";
 import { integrations, integrationSyncRuns, storedCredentials } from "@clanki/db/schema";
 import { Db } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
+import { createEntity } from "@clanki/ontology/entities";
+import { createLink } from "@clanki/ontology/links";
+import { deleteRow, insertRows } from "@clanki/ontology/rows";
 
 import { connectMail, MailServer, type ConnectMailOptions } from "./connection.ts";
 import { createMailError, type MailError } from "./errors.ts";
@@ -60,6 +63,8 @@ const toRef = (uid: number) => ({ uid, id: `a${uid}`, receivedAt: new Date(uid) 
 function createMail() {
   const state = {
     messages: ["first", "second", "third"],
+    /** The UIDs of messages that were deleted for good. */
+    deleted: new Set<number>(),
     logins: 0,
     open: 0,
     signIn: Effect.void as Effect.Effect<void, MailError>,
@@ -86,7 +91,8 @@ function createMail() {
     );
     yield* state.signIn;
     state.drop = drop;
-    const uids = () => state.messages.map((_, index) => index + 1);
+    const uids = () =>
+      state.messages.map((_, index) => index + 1).filter((uid) => !state.deleted.has(uid));
     const step = <T>(answer: () => T) =>
       Effect.suspend(() =>
         Deferred.isDoneUnsafe(ended) ? Effect.fail(unreachable) : Effect.sync(answer),
@@ -98,7 +104,7 @@ function createMail() {
       openAllMail: step(() => ({
         uidValidity: "1",
         uidNext: state.messages.length + 1,
-        messageCount: state.messages.length,
+        messageCount: uids().length,
       })),
       listUidsFrom: (from: number) => step(() => uids().filter((uid) => uid >= from)),
       findOldestUid: step(() => uids().at(0) ?? null),
@@ -337,6 +343,25 @@ it.effect("does not leave a message out when something else than its content is 
 
     expect(yield* listRunStatuses()).toStrictEqual(["failed", "success"]);
     expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("keeps a deleted message for as long as another row links to it", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    yield* settle(syncMailboxNow(integrationId));
+    yield* createEntity({ name: "parcel", columns: [] });
+    yield* createLink({ source: "parcel", target: "email", linkName: "mail", required: false });
+    // The newest message was imported first.
+    yield* insertRows("parcel", [{ mail_id: 3 }]);
+
+    mail.deleted = new Set([1, 2]);
+    yield* settle(syncMailboxNow(integrationId));
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first third" });
+
+    yield* deleteRow("parcel", 1);
+    yield* settle(syncMailboxNow(integrationId));
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "third" });
   }).pipe(Effect.provide(services)),
 );
 
