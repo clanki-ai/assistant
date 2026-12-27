@@ -14,11 +14,14 @@ pnpm build && pnpm start
 pnpm desktop           # `pnpm desktop:dev` for hot reload
 pnpm db:generate       # after changing the database schema
 pnpm generate-routes   # after changing routes while no dev server runs
-pnpm check             # `pnpm fix` corrects what it can
+pnpm pr:check          # what your changes since `origin/main` need; `pnpm fix` corrects what it can
+pnpm check             # the same with all tests
 pnpm smoke             # `pnpm smoke dev` and `pnpm smoke start` run one half each
 ```
 
-Run `pnpm check` and `pnpm smoke` before every commit and push, and fix what fails.
+Run `pnpm pr:check` before every commit and push, and fix what fails. It includes uncommitted and new
+files. CI runs `pnpm smoke` on every pull request, so run it yourself only when you change how the app
+builds, starts or signs in, or `scripts/smoke.ts`.
 Extend `scripts/smoke.ts` when a change adds something that every user depends on.
 
 ## Protect the owner
@@ -140,4 +143,4 @@ parsing edge cases and logic that users would notice breaking. One test per beha
   `--force-with-lease`.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) in the imperative, with a subject
   under 72 characters: `feat(entities): add bulk delete`.
-- Open or update a pull request only when the checks above pass on its latest commit.
+- Open or update a pull request only when `pnpm pr:check` passes on its latest commit.

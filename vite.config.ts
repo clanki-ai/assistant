@@ -27,6 +27,12 @@ export default defineConfig({
       "check:boundaries": "depcruise --config dependency-cruiser.config.ts apps packages",
       "check:deps": "knip --no-config-hints && knip --production",
       "check:tests": "vp test run",
+      "check:changes": {
+        command: "vp test run --changed origin/main",
+        dependsOn: ["check:code", "check:boundaries", "check:deps"],
+        // The result depends on the state of git, which the cache does not follow.
+        cache: false,
+      },
     },
   },
   fmt: {
