@@ -16,6 +16,7 @@
     "pr:check": "vp run check:changes",
     "fix": "vp check --fix",
     "test": "vp run check:tests",
+    "try": "node scripts/try.ts",
     "smoke": "node scripts/smoke.ts",
     "generate-routes": "pnpm --filter @clanki/web generate-routes",
     "db:generate": "pnpm --filter @clanki/db db:generate",
