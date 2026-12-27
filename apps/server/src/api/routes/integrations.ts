@@ -13,6 +13,10 @@ const MAX_BODY_BYTES = 10_000;
 const untilAborted = (signal: AbortSignal) =>
   Effect.callback<never>((resume) => {
     const interrupt = () => resume(Effect.interrupt);
+    if (signal.aborted) {
+      interrupt();
+      return;
+    }
     signal.addEventListener("abort", interrupt);
     return Effect.sync(() => signal.removeEventListener("abort", interrupt));
   });
