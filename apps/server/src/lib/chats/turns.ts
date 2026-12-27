@@ -252,6 +252,7 @@ const startTurn = Effect.fnUntraced(function* ({
     systemPrompt: SYSTEM_PROMPT,
     tools: yield* createAgentTools(chat.userId),
     toolCalls: yield* chatToolCallStore,
+    webSearch: true,
     maxSteps: AGENT_MAX_STEPS,
     ...(chat.model === null ? {} : { model: chat.model }),
   });

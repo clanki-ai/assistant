@@ -76,6 +76,10 @@ async function play(run: BackendRun, steps: ModelStep[]) {
       run.update({ textDelta: { text: step.text } });
     } else if (step.type === "call") {
       await run.exec(index + 1, appCall(step.name, step.id, step.args));
+    } else if (step.type === "web-search") {
+      run.saveModelMessage([{ ...searchCall({ search_term: step.query }), toolCallId: step.id }]);
+      run.update({ toolRequestsListed: { callCount: 1 } });
+      await run.waitFor(({ kvClientMessage }) => kvClientMessage);
     } else if (step.type === "foreign-call") {
       run.update(foreignCall);
     } else {
@@ -178,7 +182,7 @@ describe("Grok sandbox", () => {
     await expect(stat(path)).rejects.toThrow("ENOENT");
   });
 
-  it("offers the model no built-in tools", async () => {
+  it("offers the model no built-in tools but web search, in a session that has it", async () => {
     script = async () => {};
 
     await runGrok();
@@ -187,12 +191,18 @@ describe("Grok sandbox", () => {
 
     await runGrok({ tools: [] });
     expect(allowedTools().join(",")).toBe("");
+
+    await runGrok({ tools: [], webSearch: true });
+    expect(allowedTools()).toStrictEqual(["web_search_tool_call"]);
   });
 });
 
 function savedCall(toolName: string, args: Record<string, unknown> = {}) {
   return { type: "tool-call", toolCallId: `saved-${toolName}`, toolName, args };
 }
+
+const searchCall = (args: Record<string, unknown>) =>
+  savedCall("CallDynamicTool", { namespace: "cursor", toolName: "WebSearch", arguments: args });
 
 function runWithSaved(...content: Array<Record<string, unknown>>) {
   script = (run) => {
@@ -246,6 +256,23 @@ describe("Grok tool guard", () => {
     };
 
     expect(await runGrok()).toMatchObject(violation);
+  });
+
+  it.each([
+    searchCall({ q: "nobody would see this" }),
+    savedCall("CallDynamicTool", {
+      namespace: "cursor",
+      toolName: "WebFetch",
+      arguments: { url: "https://example.com", search_term: "x" },
+    }),
+    savedCall("CallDynamicTool", { namespace: "cursor", toolName: "FetchMcpResource" }),
+  ])("ends the turn for $toolName $args in a session with web search", async (content) => {
+    script = (run) => {
+      run.saveModelMessage([content]);
+      return Promise.resolve();
+    };
+
+    expect(await runGrok({ webSearch: true })).toMatchObject(violation);
   });
 
   it("ends the turn when a tool call was reported that it could not check", async () => {

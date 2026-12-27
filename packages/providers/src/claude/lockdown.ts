@@ -2,15 +2,19 @@ import { BUILTIN_TOOL_NAMES } from "@anthropic-ai/claude-agent-sdk";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import * as Result from "effect/Result";
+import { z } from "zod";
 
 import { foreignToolError } from "../errors.ts";
-import type { Block } from "../session.ts";
+import type { Block, WebSearch } from "../session.ts";
 import { parseSupportedVersion } from "./program.ts";
 
 export const SERVER_NAME = "clanki";
 const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
 /** How Claude Code has the model answer in the shape of a schema. It does nothing else. */
 const STRUCTURED_OUTPUT_TOOL = "StructuredOutput";
+
+const WEB_SEARCH_TOOL = "WebSearch";
+const webSearchInputSchema = z.object({ query: z.string() });
 
 /** Parts of an answer that do nothing on this machine or at the vendor. */
 const HARMLESS_CONTENT = new Set([
@@ -52,14 +56,40 @@ export const LOCKDOWN_OPTIONS = {
   verbatimPrompts: true,
 } satisfies Options;
 
+/** Claude Code searches at Anthropic, and only the results come back to this machine. */
+export const WEB_SEARCH_OPTIONS = {
+  tools: [WEB_SEARCH_TOOL],
+  disallowedTools: BUILTIN_TOOL_NAMES.filter((name) => name !== WEB_SEARCH_TOOL),
+} satisfies Options;
+
+export function findWebSearches(message: SDKMessage): WebSearch[] {
+  if (message.type !== "assistant") {
+    return [];
+  }
+  return message.message.content.flatMap((part) => {
+    if (part.type !== "tool_use" || part.name !== WEB_SEARCH_TOOL) {
+      return [];
+    }
+    // Claude Code refuses a search without a query.
+    const input = webSearchInputSchema.safeParse(part.input).data;
+    return input ? [{ id: part.id, query: input.query }] : [];
+  });
+}
+
 export class ClaudeGuard {
   private readonly allowed: ReadonlySet<string>;
   private readonly endTurn: Block;
   private hasBlocked = false;
 
-  constructor(options: { appTools: readonly string[]; structuredOutput?: boolean; block: Block }) {
+  constructor(options: {
+    appTools: readonly string[];
+    webSearch?: boolean;
+    structuredOutput?: boolean;
+    block: Block;
+  }) {
     this.allowed = new Set([
       ...options.appTools.map(toClaudeToolName),
+      ...(options.webSearch ? [WEB_SEARCH_TOOL] : []),
       ...(options.structuredOutput ? [STRUCTURED_OUTPUT_TOOL] : []),
     ]);
     this.endTurn = options.block;

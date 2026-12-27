@@ -17,6 +17,7 @@ import { type PromiseTool, toExecute } from "./promise-tool.ts";
 export type ModelStep =
   | { type: "text"; text: string }
   | { type: "call"; id: string; name: string; args: Record<string, unknown> }
+  | { type: "web-search"; id: string; query: string }
   | { type: "foreign-call" }
   | { type: "hang" };
 
@@ -76,8 +77,9 @@ export function describeSessions(vendor: FakeVendor): void {
     const listRows = vi.fn<PromiseTool>();
     const createRow = vi.fn<PromiseTool>();
 
-    const open = (id?: string) =>
+    const open = (id?: string, options: { webSearch?: boolean } = {}) =>
       provider.openSession({
+        ...options,
         systemPrompt: "You are a test.",
         toolCalls,
         tools: [
@@ -215,6 +217,39 @@ export function describeSessions(vendor: FakeVendor): void {
 
       expect(events.at(-1)).toMatchObject({ type: "error", error: { code: "containment" } });
       expect(listRows).not.toHaveBeenCalled();
+    });
+
+    it("records and reports a web search that the vendor runs", async () => {
+      session = open(undefined, { webSearch: true });
+      vendor.script(
+        { type: "web-search", id: "search-1", query: "weather in Utrecht" },
+        text("Sunny."),
+      );
+
+      expect(await runTurn()).toStrictEqual([
+        {
+          type: "tool-call",
+          id: "search-1",
+          name: "web_search",
+          input: { query: "weather in Utrecht" },
+          needsApproval: false,
+        },
+        { type: "tool-finished", id: "search-1", outcome: "finished" },
+        { type: "text", delta: "Sunny." },
+        { type: "done", stopped: false },
+      ]);
+      expect([...toolCalls.calls.values()]).toMatchObject([
+        { name: "web_search", input: { query: "weather in Utrecht" }, state: "finished" },
+      ]);
+    });
+
+    it("ends the turn with an error for a web search in a session without it", async () => {
+      vendor.script({ type: "web-search", id: "search-1", query: "x" }, text("Done."));
+
+      expect((await runTurn()).at(-1)).toMatchObject({
+        type: "error",
+        error: { code: "containment" },
+      });
     });
 
     it("stops an answer, and can go on after that", async () => {

@@ -152,9 +152,9 @@ function Activity({
         </Text>
       ) : null}
       {isOpen
-        ? toolCalls.map(({ id, name, state }) => (
-            <Text key={id} style={style}>
-              • {[formatToolLabel(name), TOOL_STATE_LABELS[state]].filter(Boolean).join(" · ")}
+        ? toolCalls.map((call) => (
+            <Text key={call.id} style={style}>
+              • {[formatToolLabel(call), TOOL_STATE_LABELS[call.state]].filter(Boolean).join(" · ")}
             </Text>
           ))
         : null}

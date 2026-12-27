@@ -1,5 +1,7 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import {
   chatApi,
@@ -54,7 +56,15 @@ export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
   cancelled: "cancelled",
 };
 
-export const formatToolLabel = (name: string) => name.replaceAll("_", " ");
+const parseSearch = Schema.decodeUnknownOption(Schema.Struct({ query: Schema.String }));
+
+export function formatToolLabel({ name, input }: Pick<ToolCallPart, "name" | "input">): string {
+  const search = name === "web_search" ? parseSearch(input) : Option.none();
+  return Option.match(search, {
+    onNone: () => name.replaceAll("_", " "),
+    onSome: ({ query }) => `searched the web for “${query}”`,
+  });
+}
 
 export const chatsQuery = defineQuery(() => ({
   load: request(chatsApi, "GET"),

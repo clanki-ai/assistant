@@ -35,10 +35,12 @@ import type {
 } from "../types.ts";
 import {
   ClaudeGuard,
+  findWebSearches,
   LOCKDOWN_ENVIRONMENT,
   LOCKDOWN_OPTIONS,
   SERVER_NAME,
   toAppToolName,
+  WEB_SEARCH_OPTIONS,
 } from "./lockdown.ts";
 import { endProcess, endsInTime } from "./process.ts";
 import {
@@ -176,6 +178,7 @@ const run = Effect.fn("runClaude")(function* (input: {
   guard: ClaudeGuard;
   onText?: Turn["onText"];
   onReasoning?: Turn["onReasoning"];
+  onWebSearch?: Turn["onWebSearch"];
 }) {
   const { guard } = input;
   const seen: { signedOut: boolean; result?: SDKResultMessage } = { signedOut: false };
@@ -194,6 +197,14 @@ const run = Effect.fn("runClaude")(function* (input: {
       }
     } else if (message.type === "assistant") {
       seen.signedOut ||= message.error === "authentication_failed";
+      const { onWebSearch } = input;
+      if (onWebSearch) {
+        return Effect.forEach(
+          findWebSearches(message),
+          (search) => Effect.promise(() => onWebSearch(search)),
+          { discard: true },
+        );
+      }
     } else if (message.type === "result") {
       seen.result = message;
     } else if (message.type === "system" && message.subtype === "api_retry") {
@@ -314,7 +325,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
 
     openSession(session: SessionOptions) {
       const id = z.uuid().parse(session.id ?? randomUUID());
-      const { tools } = session;
+      const { tools, webSearch = false } = session;
       // `getSessionInfo()` misses conversations that it cannot summarize, such as one about HTML.
       const exists = Effect.promise(async () => {
         const first = { dir: workspace, limit: 1, includeSystemMessages: true };
@@ -332,6 +343,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
 
         const guard = new ClaudeGuard({
           appTools: tools.map(({ name }) => name),
+          webSearch,
           block: turn.block,
         });
         yield* run({
@@ -339,8 +351,10 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
           guard,
           onText: turn.onText,
           onReasoning: turn.onReasoning,
+          onWebSearch: turn.onWebSearch,
           options: {
             ...base,
+            ...(webSearch ? WEB_SEARCH_OPTIONS : {}),
             ...(isSaved ? { resume: id } : { sessionId: id }),
             systemPrompt: session.systemPrompt,
             ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
@@ -351,8 +365,9 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
             canUseTool: async (claudeName, args, { toolUseID }) => {
               const name = toAppToolName(claudeName);
               if (name === undefined) {
-                guard.checkTool(claudeName);
-                return { behavior: "deny", message: "Not available.", interrupt: true };
+                return guard.checkTool(claudeName)
+                  ? { behavior: "allow" }
+                  : { behavior: "deny", message: "Not available.", interrupt: true };
               }
               const answer = await turn.gate.authorize({ id: toolUseID, name, args });
               return "refused" in answer

@@ -38,6 +38,8 @@ export type SessionOptions = {
   systemPrompt: string;
   tools: readonly AgentTool[];
   toolCalls: ToolCallStore;
+  /** Lets the model search the web at the vendor. It gets results, but cannot open pages. */
+  webSearch?: boolean;
   model?: string;
   /** A UUID. */
   id?: string;
