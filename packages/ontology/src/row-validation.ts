@@ -53,7 +53,7 @@ export const validateRowValue = Effect.fnUntraced(function* (
       if (typeof value === "boolean") {
         return value ? 1 : 0;
       }
-      if (typeof value === "number" && Number.isInteger(value)) {
+      if (typeof value === "number" && Number.isSafeInteger(value)) {
         return value;
       }
       return yield* Effect.fail(

@@ -37,6 +37,8 @@ describe("validateRowValue", () => {
   it("rejects invalid values", () => {
     expect(() => Effect.runSync(validateRowValue(emailColumn, 1))).toThrow(AppError);
     expect(() => Effect.runSync(validateRowValue(ageColumn, 1.5))).toThrow(AppError);
+    // The database client cannot read such a number back.
+    expect(() => Effect.runSync(validateRowValue(ageColumn, 2 ** 53))).toThrow(AppError);
     expect(() => Effect.runSync(validateRowValue(emailColumn, null))).toThrow(AppError);
   });
 });
