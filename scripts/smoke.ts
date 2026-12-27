@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parseEnv } from "node:util";
 
 import { chromium, type Page, type Request, type Response } from "playwright-core";
+
+import { isAnswering, findFreePort, getIsolatedEnv } from "./isolated-server.ts";
 
 const MODES = ["dev", "start"] as const;
 type Mode = (typeof MODES)[number];
@@ -61,22 +62,14 @@ function signal(child: ChildProcess, name: NodeJS.Signals) {
 }
 
 function run(args: string[], env: Record<string, string>) {
-  // Blank settings win over the ones in `.env`.
-  const example = parseEnv(readFileSync(join(repository, ".env.example"), "utf8"));
-  const blank = Object.fromEntries(Object.keys(example).map((name) => [name, ""]));
   const child = spawn("pnpm", args, {
     cwd: repository,
     // Out of reach of Ctrl+C, which would end only a part of the tree that `signal` needs.
     detached: true,
     env: {
-      ...process.env,
-      ...blank,
+      ...getIsolatedEnv(repository, home),
       // Out of reach of the developer's sign-ins. Grok's is in `CLANKI_HOME`.
-      CLANKI_HOME: home,
-      CLANKI_VITE_CACHE: join(home, "node_modules/.vite"),
       CLAUDE_CONFIG_DIR: join(home, "claude"),
-      PORTLESS: "0",
-      PORTLESS_URL: "",
       ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -151,13 +144,6 @@ async function listen(server: Server): Promise<number> {
   const address = server.address();
   assert.ok(typeof address === "object" && address);
   return address.port;
-}
-
-async function findFreePort(): Promise<number> {
-  const probe = createServer();
-  const port = await listen(probe);
-  await once(probe.close(), "close");
-  return port;
 }
 
 async function step(name: string, action: () => Promise<unknown>) {
@@ -477,12 +463,7 @@ async function smoke(mode: Mode) {
   try {
     await step("the server starts with an empty data folder", async () => {
       const deadline = Date.now() + STARTUP_TIMEOUT_MS;
-      while (
-        !(await fetch(`${origin}/connect`).then(
-          (r) => r.ok,
-          () => false,
-        ))
-      ) {
+      while (!(await isAnswering(origin))) {
         assert.ok(running.has(server.child), "the server stopped");
         assert.ok(Date.now() < deadline, "the server does not answer");
         await sleep(100);

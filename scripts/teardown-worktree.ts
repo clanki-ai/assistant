@@ -3,6 +3,7 @@ import { existsSync, readlinkSync, realpathSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { stopTryServers } from "./try-servers.ts";
 import { isServerOf } from "./worktree-server.ts";
 
 /** Not `.data`: a settled thread can be continued, and nothing recreates its rows or its AI sign-in. */
@@ -52,6 +53,9 @@ async function main() {
   if (run("git", ["rev-parse", "--git-dir"]) === run("git", ["rev-parse", "--git-common-dir"])) {
     throw new Error("This is the main checkout. Only worktrees are cleaned up.");
   }
+
+  // Its server of `main` runs outside of this worktree.
+  await stopTryServers(worktree);
 
   const servers = findServers();
   // portless removes its route when it is asked to stop.

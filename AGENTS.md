@@ -11,6 +11,7 @@ Run everything from the root.
 pnpm install
 pnpm dev               # asks for your password once, for HTTPS; `PORTLESS=0 pnpm dev` does not
 pnpm build && pnpm start
+pnpm try               # runs your change in the background, to look at it; see below
 pnpm desktop           # `pnpm desktop:dev` for hot reload
 pnpm desktop:installer # the `.dmg` in `dist/desktop`; `--dir` for only the app, `--signed` to notarize
 pnpm desktop:notes     # has Claude write what the notes of the next release would say
@@ -41,25 +42,16 @@ a server change with requests to a running server, a change the user sees in a h
 desktop change in the desktop app, and a native app change in the iOS Simulator. Say in the pull
 request what you ran and what it showed.
 
-Start a server with an empty database on a free port, let a headless browser in with a one-time link,
-and look at a page:
+`pnpm try` starts a server with an empty database in the background and prints its address, a one-time
+link, a file with cookies and its log. Look at a page in a headless browser, or make requests:
 
 ```bash
-export CLANKI_HOME=$(mktemp -d) PORT=4310; url=http://127.0.0.1:$PORT
-PORTLESS=0 pnpm dev & pid=$!
-curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused "$url/connect"
-ab() { pnpm --silent dlx agent-browser --session "clanki-$PORT" "$@"; }
-ab open "$(pnpm --silent clanki link)"
-ab open "$url/" && ab snapshot -i && ab errors && ab screenshot "$CLANKI_HOME/page.png"
-ab close; kill $pid
-```
-
-For requests without a browser, trade the local secret of your own `CLANKI_HOME` for a session:
-
-```bash
-jq -Rc '{secret: .}' "$CLANKI_HOME/data/local-secret" | curl -sc "$CLANKI_HOME/cookies" \
-  -H 'content-type: application/json' -d @- "$url/api/session"
-curl -sb "$CLANKI_HOME/cookies" "$url/api/entities"
+pnpm try               # again for a new link; `pnpm try --before` also starts `origin/main`
+ab() { pnpm --silent dlx agent-browser --session "$(basename "$PWD")" "$@"; }
+ab open "<link>" && ab open "<address>/"
+ab snapshot -i && ab errors && ab screenshot .data/page.png; ab close
+curl -b "<cookies>" "<address>/api/entities"
+pnpm try stop          # also deletes the data
 ```
 
 For the desktop app, start it hidden and connect to it once it is up:
@@ -69,24 +61,25 @@ CLANKI_HOME=$(mktemp -d) pnpm --filter @clanki/desktop start --hidden --remote-d
 pnpm dlx agent-browser --session clanki-desktop --cdp 9333 snapshot -i
 ```
 
-For the native app, get a build and pair it with the server from above. `device` is the `agent-device`
-command for a booted iPhone Simulator. `build:simulator` reuses the app of any worktree with the same
-native code. Otherwise it builds one, which takes minutes, after any other build on this Mac. Run it
-again only after changes to native code, packages, plugins or `app.config.ts`:
+For the native app, get a build and pair it with a new link of `pnpm try`. `device` is the
+`agent-device` command for a booted iPhone Simulator. `build:simulator` reuses the app of any worktree
+with the same native code. Otherwise it builds one, which takes minutes, after any other build on this
+Mac. Run it again only after changes to native code, packages, plugins or `app.config.ts`:
 
 ```bash
 pnpm --filter @clanki/mobile build:simulator && device install ai.clanki.app.dev apps/mobile/build/Clanki.app
 pnpm --filter @clanki/mobile start --port 8420 & metro=$!
 curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:8420/status
 device open ai.clanki.app.dev --relaunch --metro-port 8420 && device wait text "Or paste a link"
-device fill 'label="Pairing link"' "$(pnpm --silent clanki link)" --settle
+device fill 'label="Pairing link"' "<link>" --settle
 device press 'label="Connect"' --settle && device press 'label="Yes, connect"' --settle
-device wait 'label="New chat"' && device screenshot "$CLANKI_HOME/app.png"; kill $metro
+device wait 'label="New chat"' && device screenshot .data/app.png; kill $metro
 ```
 
 A pull request that changes what the user sees shows it before and after, at the same size and in the
-same state, and in light and dark when the theme matters. Take "before" from a second worktree of
-`origin/main`. Use made-up data only. This publishes the images and prints a table for the description:
+same state, and in light and dark when the theme matters. Take "before" from the server that
+`pnpm try --before` adds. Use made-up data only. This publishes the images and prints a table for the
+description:
 
 ```bash
 pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, light=after.png"
