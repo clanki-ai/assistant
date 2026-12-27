@@ -4,6 +4,6 @@ export default defineConfig({
   // Metro fills this in.
   define: { __DEV__: "globalThis.__DEV__ === true" },
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["{scripts,src}/**/*.test.ts"],
   },
 });

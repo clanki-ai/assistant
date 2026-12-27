@@ -16,7 +16,7 @@ jobs:
   check:
     runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
-      # The tests of a pull request compare with the first parent of its merge into main.
+      # A pull request is compared with the first parent of its merge into main.
       - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 2
@@ -27,6 +27,8 @@ jobs:
           cache: true
 
       - run: pnpm install --frozen-lockfile
+      - if: github.event_name == 'pull_request'
+        run: pnpm --filter @clanki/mobile check:runtime-version HEAD^1
       # Same patch number as the SDK of packages/providers. The repository itself only accepts pnpm.
       - run: npm install --global @anthropic-ai/claude-code@2.1.358
         working-directory: ${{ runner.temp }}

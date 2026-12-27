@@ -16,6 +16,49 @@ the app to show a new version.
 What leaves your Mac: your source code does not. EAS, a service of Expo, gets the finished app and
 passes it on to Apple. It also keeps the certificate and the keys that sign and upload the app.
 
+## Put the development app on your iPhone
+
+```bash
+pnpm --filter @clanki/mobile build:dev
+```
+
+This builds "Clanki dev" on your Mac, uploads it to expo.dev, and prints a link. Open the link on your
+iPhone and tap Install. No cable and no TestFlight. The app has its own data, so it sits next to the
+Clanki from TestFlight.
+
+The app starts with a list of what it can load:
+
+- the code on your Mac, over your own Wi-Fi, while this runs:
+  `pnpm --filter @clanki/mobile exec expo start --dev-client`
+- an update that you published to `development`. Sign in to Expo in the app to see them, or scan the
+  QR code of the update on expo.dev.
+
+It pairs with a Clanki at an `https` address.
+
+## Send new JavaScript without a new build
+
+```bash
+pnpm --filter @clanki/mobile publish:update production
+```
+
+Installed apps get this from expo.dev: they download it when they start, and use it from the start
+after that. Every build listens to one channel: `development` (Clanki dev) or `production` (TestFlight).
+
+An app only takes updates with its own `runtimeVersion`, which is in `app.config.ts`. Raise it by one
+when the native app changes: a package with native code, `app.json`, or anything in `app.config.ts` but
+comments and `version`. After
+that, installed apps need a new build before they get updates again. CI fails when you forget it. To
+check it yourself, after a commit:
+
+```bash
+pnpm --filter @clanki/mobile check:runtime-version origin/main
+```
+
+An update replaces the code of an app that is signed in to your Clanki. Whoever can publish to your
+project on expo.dev can do that, so protect that account with two-factor authentication, and treat an
+access token for it like a password. The app asks for updates over HTTPS at the address of your project
+and nowhere else. Updates have no signature of their own.
+
 ### Once, before the first time
 
 You need a paid Apple Developer account, a free account on [expo.dev](https://expo.dev/signup), and
@@ -51,6 +94,32 @@ Xcode 26 or later, fastlane and CocoaPods on your Mac (`brew install fastlane co
    with the same Apple account, and accept the invitation.
 
 Internal testers get each build without a review by Apple. A build works for 90 days.
+
+### Once, before the first development app
+
+Do steps 1 and 2 above first. Apple lets a build outside of TestFlight run only on iPhones that you
+registered.
+
+1. Register your iPhone. Sign in to your Apple account when EAS asks, choose "Website", open the link
+   on the iPhone, and install the profile that it offers:
+
+   ```bash
+   pnpm --filter @clanki/mobile eas device:create
+   ```
+
+   With a new Apple Developer membership, Apple can take up to three days to accept the iPhone.
+
+2. Run `build:dev` as above, in a terminal. The first time, EAS asks to sign in to your Apple account,
+   to make or reuse a distribution certificate, which iPhones to include, and to set up push
+   notifications: yes, and reuse the key if there is one. The development app needs its own answer,
+   because it has its own ID, `ai.clanki.app.dev`.
+
+3. On the iPhone, turn on Developer Mode under Settings, Privacy & Security, when iOS asks for it.
+
+For another iPhone, do step 1 again, then `build:dev`, and include the new iPhone when EAS asks.
+
+Updates need no setup: the channels, the address and the runtime version are in `eas.json` and
+`app.config.ts`, so you can skip `eas update:configure`. EAS makes a channel at the first build with it.
 
 ### If something fails
 

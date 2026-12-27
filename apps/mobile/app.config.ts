@@ -1,6 +1,8 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { type ConfigPlugin, withInfoPlist } from "expo/config-plugins";
 
+import appJson from "./app.json" with { type: "json" };
+
 /** Development has its own id, and so its own data and keychain. */
 const isRelease = process.env.CLANKI_RELEASE === "1";
 
@@ -19,6 +21,9 @@ const app: ExpoConfig = {
   name: isRelease ? "Clanki" : "Clanki dev",
   slug: "clanki",
   version: "0.1.0",
+  // Raise this by one when the native code changes. Installed apps only take updates with their own.
+  runtimeVersion: "1",
+  updates: { url: `https://u.expo.dev/${appJson.expo.extra.eas.projectId}` },
   platforms: ["ios"],
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
