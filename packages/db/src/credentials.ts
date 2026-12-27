@@ -12,13 +12,13 @@ const ALGORITHM = "aes-256-gcm";
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
-/** Not an `AppError`, because nobody reports those, and that the key is lost has to be reported. */
+/** Not an `AppError`, because nobody reports those, and a lost key has to be reported. */
 class UnreadableCredentialError extends Error {
   readonly _tag = "UnreadableCredentialError";
   override name = "UnreadableCredentialError";
 }
 
-/** Deleted credentials are still in the write-ahead log. Not an `AppError`, to be reported too. */
+/** Not an `AppError`, to be reported too: deleted credentials are still in the write-ahead log. */
 class CredentialsNotErased extends Error {
   readonly _tag = "CredentialsNotErased";
 
@@ -28,21 +28,16 @@ class CredentialsNotErased extends Error {
 }
 
 export type CredentialSecret = {
-  /** Null when it does not exist. Reading never makes a new one, which would hide that it is lost. */
+  /** Never makes a new one, which would hide that it is lost. */
   find: () => string | null;
   findOrCreate: () => string;
 };
 
 export type CredentialStore = ReturnType<typeof createCredentialStore>;
 
-/**
- * Keeps what gives access to other services, encrypted with a key that is not in the database. A
- * copy of the database alone is then useless. The store never shows the key, and a credential only
- * through `read`.
- */
 export function createCredentialStore(secret: CredentialSecret) {
   return {
-    /** Its statement stores it. Run that in a batch with what refers to its `id`. */
+    /** Run `insert` in a batch with what refers to its `id`. */
     create(kind: string, value: string) {
       const id = randomUUID();
       const sealed = seal(secret.findOrCreate(), getContext(id, kind), value);
@@ -76,14 +71,13 @@ export function createCredentialStore(secret: CredentialSecret) {
       });
     }),
 
-    /** Returns the statements that delete it, to run in a batch. Use `eraseRemoved` after that. */
+    /** Needs `eraseRemoved` after it, or the credential stays in the write-ahead log. */
     remove: (db: Database, id: string) => [
-      // Again, because the database library may have replaced the connection that had it.
+      // Again, because a busy error may have replaced the connection that had this setting.
       db.run(sql.raw(OVERWRITE_DELETED)),
       db.delete(storedCredentials).where(eq(storedCredentials.id, id)),
     ],
 
-    /** Deletes what was removed from the files of the database too. The next start does it as well. */
     eraseRemoved: Effect.flatMap(
       query((db) => emptyWriteAheadLog(db.$client)),
       (isErased) => (isErased ? Effect.void : Effect.fail(new CredentialsNotErased())),
@@ -99,7 +93,6 @@ function seal(secret: string, context: Buffer, value: string): Buffer {
   return Buffer.concat([nonce, cipher.getAuthTag(), encrypted]);
 }
 
-/** Throws when it was sealed with another secret or for another context. */
 function unseal(secret: string, context: Buffer, sealed: Buffer): string {
   const key = deriveKey(secret);
   const decipher = createDecipheriv(ALGORITHM, key, sealed.subarray(0, NONCE_BYTES), {

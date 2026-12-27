@@ -1,2 +1,2 @@
-/** For who uses the database next to a running server. The rest of `client.ts` stays in here. */
+/** The rest of `client.ts` stays private to this package. */
 export { connectDatabase } from "./client.ts";

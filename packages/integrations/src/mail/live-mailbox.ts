@@ -29,12 +29,10 @@ import { findMailbox } from "./store.ts";
 import { createReadingState, saveReceivedBytes, syncMailbox } from "./sync.ts";
 
 const TIMING = {
-  /** Grows with every failure in a row, up to the maximum. */
   firstRetryMs: 1_000,
   maxRetryMs: 5 * 60_000,
   /** The delay starts over after a connection that lasted this long. */
   stableMs: 5 * 60_000,
-  /** After an answer that trying again soon would only repeat, or make worse. */
   refusedRetryMs: 60 * 60_000,
   /** After a refusal, also the user has to wait this long for the next login with the same key. */
   cooldownMs: 60_000,
@@ -53,7 +51,6 @@ const backoff = Schedule.min([
   Schedule.spaced(TIMING.maxRetryMs),
 ]);
 
-/** The user has to do something. Until then, mail stops. */
 const NEEDS_USER = new Set<string>([
   "mail_key_refused",
   "mail_not_allowed",
@@ -64,7 +61,6 @@ const NEEDS_USER = new Set<string>([
 const isRefusal = (error: MailError | null) =>
   error !== null && (NEEDS_USER.has(error.code) || error.code === "mail_limit_reached");
 
-/** These often solve themselves. */
 const PASSING = new Set<string>(["mail_unreachable", "mail_message_unreadable"]);
 
 export const createLoginLimitError = ({ name }: MailProvider) =>
@@ -73,7 +69,6 @@ export const createLoginLimitError = ({ name }: MailProvider) =>
     message: `Clanki has signed in to ${name} very often in the last hour, and waits a while so that ${name} does not block it.`,
   });
 
-/** There was no connection, or it was closed on purpose. The next connection starts with a sync. */
 class SyncInterrupted extends AppError {
   readonly _tag = "SyncInterrupted";
 
@@ -82,18 +77,13 @@ class SyncInterrupted extends AppError {
   }
 }
 
-/** The job was not saved, because the database was busy or full. */
 class NotQueued extends Error {
   readonly _tag = "NotQueued";
 }
 
 export type LiveMailbox = Effect.Success<ReturnType<typeof createLiveMailbox>>;
 
-/**
- * Keeps one connection to a mailbox for as long as `keep` runs: it waits there for news, and all syncs
- * use it. Each new connection starts with a sync, so nothing that happened in between is missed. News
- * becomes a job, which the job runner hands back to `sync`. The first login counts as `firstLogin`.
- */
+/** Each new connection starts with a sync, so nothing that happened in between is missed. */
 export const createLiveMailbox = Effect.fnUntraced(function* (
   integrationId: number,
   firstLogin: LoginKind,
@@ -101,24 +91,19 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
   const { provider, credentials, onError } = yield* MailSettings;
   const logins = yield* LoginLimit;
   const reading = createReadingState();
-  /** One sync at a time. */
   const syncs = yield* Semaphore.make(1);
   /** Open while something changed that no job was made for. */
   const news = yield* Latch.make();
-  /** Open while the user waits for a connection. */
   const isWanted = yield* Latch.make();
 
   let connection: MailConnection | null = null;
-  /** Whether the current attempt to connect works out. */
   let attempt = yield* Deferred.make<boolean>();
   let isStopping = false;
-  /** Why the current connection ended, or the last one. Null once a sync succeeds. */
   let problem: MailError | null = null;
   /** In a row. Only a connection that lasts, or that got past a message, ends the row. */
   let failures = 0;
   let endsSinceSync = 0;
   let nextLogin = firstLogin;
-  /** `-Infinity` when the last login was not refused. */
   let refusedAt = -Infinity;
   let isQueued = false;
   let isThorough = true;
@@ -126,7 +111,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
   const report = (error: unknown, source: string) =>
     Effect.sync(() => onError(error, { source, integrationId }));
 
-  /** Whose share the next login takes from. Mail goes on when that of the user is used up. */
+  /** Mail goes on when the share of the user is used up. */
   const getNextLogin = (now: number) =>
     logins.getWait(nextLogin, now) > 0 ? "automatic" : nextLogin;
 
@@ -136,7 +121,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     Latch.closeUnsafe(isWanted);
   }
 
-  /** Makes a job of the news. Without one, nothing else would tell about it. */
   const queueSyncs = Effect.gen(function* () {
     yield* Latch.await(news);
     Latch.closeUnsafe(news);
@@ -157,7 +141,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     );
   }).pipe(Effect.forever);
 
-  /** Asks for a sync now and then. Returns when the connection has probably ended unnoticed. */
   const watch = Effect.gen(function* () {
     let lastTick = yield* Clock.currentTimeMillis;
     let lastPoll = lastTick;
@@ -192,7 +175,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
       ),
     );
 
-  /** Connects, and returns when the connection has ended. */
   const useConnection = Effect.gen(function* () {
     const found = yield* findMailbox(integrationId);
     if (!found) {
@@ -245,7 +227,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     }
   }).pipe(Effect.scoped);
 
-  /** Only fails when the mailbox is gone. */
   const tryConnection = useConnection.pipe(
     Effect.catchDefect((error) =>
       Effect.andThen(
@@ -270,7 +251,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     return isRefusal(problem) ? TIMING.refusedRetryMs : getBackoff(failures);
   }
 
-  /** The next sync that succeeds removes it again. */
   const saveProblem = (message: string, isBlocked: boolean) =>
     query((db) =>
       db
@@ -279,7 +259,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
         .where(eq(integrations.id, integrationId)),
     ).pipe(Effect.catchDefect((error) => report(error, "mail_connection")));
 
-  /** Never ends by itself, unless the mailbox is gone. Interrupting it closes the connection. */
   const keep = Effect.gen(function* () {
     for (;;) {
       yield* tryConnection;
@@ -347,14 +326,11 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     }
     const error = Cause.squash(cause);
     if (isMailError(error)) {
-      // Reconnecting decides how long to wait, and then catches up.
       problem = error;
       nextLogin = isRequested ? "user" : nextLogin;
       connection = null;
       yield* current.close;
     } else {
-      // The database, or a rule of the entity. The sync stopped before the message it was at, and
-      // the job tries again, each time a bit later.
       const reason = isAppError(error) ? ` (${error.message})` : "";
       yield* saveProblem(
         `Clanki could not save new mail${reason}. It tries again by itself, and nothing is lost.`,
@@ -367,7 +343,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
   return {
     keep,
 
-    /** Runs after the syncs that were asked for before. */
     sync: (isRequested: boolean) =>
       Semaphore.withPermit(syncs, syncNow(isRequested)).pipe(
         // It may not have had its turn, and then no job would be made for later news.
@@ -378,7 +353,6 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
         ),
       ),
 
-    /** Tries now instead of later. Fails with the reason when that does not work. */
     waitUntilConnected: Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       if (connection) {

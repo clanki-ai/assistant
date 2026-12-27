@@ -11,7 +11,6 @@ import type { ReportError } from "@clanki/contracts/errors";
 import type { MailProvider } from "@clanki/contracts/integrations/mail/provider";
 import { positiveIntSchema, recordOf, withDefault } from "@clanki/contracts/schema";
 
-/** Of each header and each text of a message. What is longer is cut off. */
 const MAX_HEADER_BYTES = 256 * 1024;
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 
@@ -23,14 +22,13 @@ export const SIGN_IN_TIMEOUT = "30 seconds";
 export type MailboxSnapshot = {
   /** Changes when the server numbers all messages anew. */
   uidValidity: string;
-  /** Every message that arrives later gets this UID or a higher one. */
   uidNext: number;
   messageCount: number;
 };
 
 type MessageRef = { uid: number; id: string; receivedAt: Date };
 
-/** A part of a message, as the server describes it. Its fields are chosen by the sender. */
+/** Its fields are chosen by the sender. */
 export type MessagePart = {
   part?: string;
   type: string;
@@ -90,19 +88,14 @@ export type ConnectMailOptions = {
   provider: MailProvider;
   address: string;
   key: string;
-  /** Mail arrived or went. May be called many times for one change. */
+  /** May be called many times for one change. */
   onChange?: () => void;
   onError: ReportError;
 };
 
 /**
- * Signs in to a mailbox and only reads it: every folder is opened read-only, so the server itself
- * refuses changes. All use of the IMAP library is in this file. Whatever goes wrong there becomes a
- * `MailError`, after which the connection must not be used any more. While nothing else happens, the
- * connection waits for news about all mail.
- *
- * It closes with its scope. Interrupting one of its steps closes it too, because a command that was
- * sent cannot be taken back.
+ * After a `MailError` the connection must not be used any more. Interrupting a step closes it, because
+ * a command that was sent cannot be taken back.
  */
 const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
   const { provider, address, key, onChange, onError } = options;
@@ -151,11 +144,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
   const close = Effect.sync(() => client.close());
   const isClosed = () => client.isClosed;
 
-  /**
-   * Runs one step, and reads its answer. Fails when the connection ends, whatever the library makes of
-   * that. A mistake in the library, or an answer that nobody expected, is reported at once. It says
-   * nothing about the mailbox or the message, so another connection may do better.
-   */
+  /** The library may answer normally when the connection ends, so this fails then. */
   const step = Effect.fnUntraced(
     function* <T>(run: () => Promise<T>) {
       if (isClosed()) {
@@ -205,7 +194,6 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
     });
   }
 
-  /** Reads one message. Null when it is gone. */
   const fetchOne = <T>(
     uid: number,
     query: FetchQueryObject,
@@ -223,7 +211,6 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
       return readUids(uids).toSorted((a, b) => a - b);
     });
 
-  /** Hands over one message at a time, because a mailbox can have very many. */
   const visitMessages = (
     range: string,
     visit: (message: MessageRef) => void,
@@ -245,7 +232,6 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
     return uids;
   });
 
-  /** Opens all mail, which leaves out spam and the bin. The other methods read from there. */
   const openAllMail: Effect.Effect<MailboxSnapshot, MailError> = step(async () => {
     const opened = readSnapshot(await client.mailboxOpen(allMail, { readOnly: true }));
     const { uidValidity, uidNext, exists } = opened;
@@ -253,27 +239,23 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
   });
 
   return {
-    /** Settles once, when the connection has ended for whatever reason. */
     ended: Deferred.await(ended),
 
-    /** Bytes received since the last call. */
     takeReceivedBytes: () => client.stats(true).received,
 
     close,
     openAllMail,
 
-    /** From `uid`, in the order in which they arrived. */
     listUidsFrom: (uid: number): Effect.Effect<number[], MailError> =>
       // `*` is the last message, so this range always has one, even when it is older.
       Effect.map(search({ uid: `${uid}:*` }), (uids) => uids.filter((found) => found >= uid)),
 
-    /** The UID of the oldest message that the server shows. */
     findOldestUid: Effect.map(listUids("1"), (uids) => uids.at(0) ?? null),
 
     findUid: (id: string): Effect.Effect<number | null, MailError> =>
       Effect.map(search({ emailId: BigInt(`0x${id}`).toString() }), (uids) => uids.at(-1) ?? null),
 
-    /** The newest messages first, or the newest that match a search as in the Gmail search box. */
+    /** `query` is as in the search box of Gmail. */
     listNewestUids: Effect.fnUntraced(function* (limit: number, query?: string) {
       if (query !== undefined) {
         return (yield* search({ gmraw: query })).slice(-limit).toReversed();
@@ -287,10 +269,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
 
     visitAllMessages: (visit: (message: MessageRef) => void) => visitMessages("1:*", visit),
 
-    /**
-     * The IDs of all messages in the bin and in spam. Null when the server hides one of them.
-     * All mail is open again after it.
-     */
+    /** Null when the server hides the bin or spam. All mail is open again after it. */
     listDiscardedIds: Effect.gen(function* () {
       const bin = findFolder(String.raw`\Trash`);
       const spam = findFolder(String.raw`\Junk`);
@@ -315,8 +294,8 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
       fetchOne(uid, { uid: true, internalDate: true }, (message) => readMessageRef(message)),
 
     /**
-     * Reads where the texts are, without the files that are attached. A sender can make that
-     * description too large to read, which ends the connection. `readSource` has no such answer.
+     * A sender can make the structure too large to read, which ends the connection. `readSource` has no
+     * such answer.
      */
     readMessage: (uid: number): Effect.Effect<MailMessage | null, MailError> =>
       fetchOne(
@@ -334,7 +313,6 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
         }),
       ),
 
-    /** Returns the start of one part, still in the encoding of the message. */
     readPart: (uid: number, part: string): Effect.Effect<Buffer | null, MailError> =>
       fetchOne(
         uid,
@@ -342,7 +320,6 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
         (message) => message.bodyParts?.get(part) ?? null,
       ),
 
-    /** Returns the start of a message as it was sent, with whatever is attached. */
     readSource: (uid: number): Effect.Effect<MailSource | null, MailError> =>
       fetchOne(
         uid,
@@ -355,7 +332,7 @@ const signIn = Effect.fnUntraced(function* (options: ConnectMailOptions) {
   };
 });
 
-/** Without the error itself, for the same reason as `MailError`. */
+/** Without the error itself, which may hold the command with the key, or mail. */
 function describeMistake(error: unknown): Error {
   const name = error instanceof Error ? error.constructor.name : typeof error;
   return new Error(`The mail library failed with a ${name}`);
@@ -363,7 +340,6 @@ function describeMistake(error: unknown): Error {
 
 export type MailConnection = Effect.Success<ReturnType<typeof signIn>>;
 
-/** The way to a mail service. Tests replace it, because nothing else there needs a network. */
 export class MailServer extends Context.Service<
   MailServer,
   {
@@ -375,7 +351,6 @@ export class MailServer extends Context.Service<
   static readonly layer = Layer.succeed(this, { connect: signIn });
 }
 
-/** Signs in, or gives up on a server that does not answer. */
 export const connectMail = (options: ConnectMailOptions) =>
   MailServer.use(({ connect }) => connect(options)).pipe(
     Effect.timeoutOrElse({

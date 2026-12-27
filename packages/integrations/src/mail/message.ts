@@ -15,7 +15,6 @@ const SOURCE_LIMITS = { ...LIMITS, maxNestingDepth: 50, maxPartCount: MAX_PARTS 
 /** Raise this when messages that were refused before may be readable now. */
 export const READER_VERSION = 1;
 
-/** The source of the message has more in it than is read. */
 export class RefusedMessageError extends Error {}
 
 export type TextPart = { path: string; type: "text/plain" | "text/html"; part: MessagePart };
@@ -29,7 +28,6 @@ function isAttachment({ disposition, dispositionParameters, parameters }: Messag
   );
 }
 
-/** Picks what to download: the longest plain text and the longest HTML in the message. */
 export function chooseTextParts(structure: MessagePart): TextPart[] {
   const longest = new Map<string, TextPart>();
   const queue = [structure];
@@ -58,10 +56,9 @@ export function chooseTextParts(structure: MessagePart): TextPart[] {
 
 const emptyToNull = (text = "") => (text === "" ? null : text);
 
-/** Undoes the encoding and character set of a part. */
 async function decodePart({ part, type }: TextPart, content: Buffer) {
-  // The decoder reads messages, so this makes one of the part. Both values come from the sender,
-  // so only what cannot start a new header line is passed on.
+  // The decoder reads messages, so this makes one of the part. Both values come from the sender, so
+  // only what cannot start a new header line is passed on.
   const charset = /^[\w.:+-]{1,40}$/.exec(part.parameters?.charset ?? "")?.[0] ?? "utf-8";
   const encoding = /^[\w-]{1,20}$/.exec(part.encoding ?? "")?.[0] ?? "7bit";
   const header = `Content-Type: ${type}; charset="${charset}"\r\nContent-Transfer-Encoding: ${encoding}\r\n\r\n`;
@@ -78,10 +75,7 @@ function makeSnippet(text: string): string | null {
   return emptyToNull(start.replaceAll(/\s+/g, " ").trim().slice(0, SNIPPET_LENGTH).trim());
 }
 
-/**
- * Makes the row of the `email` entity, as the contract of the integration describes it. Nothing
- * in it is safe to show as HTML or to follow: all of it was written by whoever sent the message.
- */
+/** Nothing in it is safe to show as HTML or to follow: the sender wrote all of it. */
 function makeRow(
   { subject, from }: Pick<Email, "subject" | "from">,
   receivedAt: Date,
@@ -119,7 +113,6 @@ export async function toEmailRow(
   return makeRow(headers, receivedAt, bodyText, bodyHtml);
 }
 
-/** From a whole message, or the start of a long one. */
 export async function sourceToEmailRow({ source, receivedAt }: MailSource): Promise<EmailRow> {
   const email = await PostalMime.parse(source, SOURCE_LIMITS).catch((error: unknown) => {
     throw new RefusedMessageError("The message has too many parts", { cause: error });

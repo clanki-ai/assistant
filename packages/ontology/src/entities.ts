@@ -37,7 +37,6 @@ export class ColumnExists extends AppError {
   }
 }
 
-/** The entity cannot be made or changed like this. The code says why. */
 class InvalidEntity extends AppError {
   readonly _tag = "InvalidEntity";
 
@@ -46,7 +45,7 @@ class InvalidEntity extends AppError {
   }
 }
 
-/** SQLite cannot add a required column to a table with rows, because they have no value for it. */
+/** SQLite cannot add a required column to a table with rows. */
 export const refuseRequiredColumnWithRows = Effect.fnUntraced(function* (
   entityName: string,
   columnName: string,
@@ -143,7 +142,6 @@ export const createEntity = Effect.fnUntraced(function* (
   return yield* withColumns(entity);
 });
 
-/** Adds columns, all or none, without a check that they fit the entity. */
 export const addColumns = (entityName: string, columns: readonly EntityColumn[]) =>
   query(async (db) => {
     const [first, ...rest] = columns.map((column) =>

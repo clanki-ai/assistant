@@ -3,10 +3,7 @@ import { dirname } from "node:path";
 
 const OWNER_ONLY = 0o600;
 
-/**
- * Makes sure a SQLite file exists and only its owner can read it, whatever the
- * permissions of its directory. SQLite gives the files it adds the same mode.
- */
+/** SQLite gives the files it adds the same mode. */
 export function ensurePrivateDatabaseFile(file: string): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   closeSync(openSync(file, "a", OWNER_ONLY));
@@ -19,8 +16,8 @@ export function ensurePrivateDatabaseFile(file: string): void {
 }
 
 /**
- * Creates the data folder, or refuses one that other users can change. They could put another
- * database or secret in it, whatever the permissions of the files.
+ * Refuses a folder that other users can change. They could put another database or secret in it,
+ * whatever the permissions of the files.
  */
 export function ensurePrivateDirectory(directory: string): void {
   mkdirSync(directory, { recursive: true, mode: OWNER_ONLY | 0o100 });

@@ -2,7 +2,6 @@ import type { ColumnType, EntityColumn } from "@clanki/contracts/ontology/types"
 import { entityTableName } from "@clanki/db/entity-tables";
 import { quoteIdentifier } from "@clanki/db/identifiers";
 
-/** The table of an entity, quoted. The functions below take the names of entities, not of tables. */
 export function entityTableSql(entityName: string): string {
   return quoteIdentifier(entityTableName(entityName));
 }

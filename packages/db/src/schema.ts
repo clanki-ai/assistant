@@ -13,10 +13,7 @@ import {
 import type { AutomationRunStatus } from "@clanki/contracts/automations/types";
 import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
 
-/**
- * The person whose data this is. Everything belongs to them, and entity data does not even say so,
- * which is why a trigger allows only one. Not named after what it holds: `person` is an entity.
- */
+/** A trigger allows only one, because entity data does not say whose it is. */
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
@@ -24,7 +21,6 @@ export const user = sqliteTable("user", {
     .notNull(),
 });
 
-/** A browser, desktop window or phone app that may use the server. It holds `<id>.<secret>`. */
 export const sessions = sqliteTable("sessions", {
   id: text().primaryKey(),
   secretHash: text("secret_hash").notNull(),
@@ -32,14 +28,11 @@ export const sessions = sqliteTable("sessions", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   kind: text({ enum: ["desktop", "browser", "app"] }).notNull(),
-  /** What kind of device it is on, such as `iPhone`. Null when the browser did not say. */
   device: text(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-  /** Moves forward while the session is used. */
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-/** Links that open one session each. The row goes when its link is used. */
 export const oneTimeLinks = sqliteTable("one_time_links", {
   id: text().primaryKey(),
   secretHash: text("secret_hash").notNull(),
@@ -52,7 +45,7 @@ export const jobs = sqliteTable(
     id: text().primaryKey(),
     type: text().notNull(),
     payload: text().notNull(),
-    /** `pending` (waiting or running) or `failed`. Finished jobs are deleted. */
+    /** A running job is `pending` too. Finished jobs are deleted. */
     status: text({ enum: ["pending", "failed"] })
       .notNull()
       .default("pending"),
@@ -103,10 +96,9 @@ export const ontologyLinks = sqliteTable(
   ],
 );
 
-/** Read and written only by the store in `credentials.ts`. `sealed` is encrypted. */
+/** Read and written only by the store in `credentials.ts`. */
 export const storedCredentials = sqliteTable("stored_credentials", {
   id: text().primaryKey(),
-  /** What it gives access to. */
   kind: text().notNull(),
   sealed: blob({ mode: "buffer" }).notNull(),
   createdAt: int("created_at", { mode: "timestamp_ms" })
@@ -128,7 +120,7 @@ export const integrations = sqliteTable(
     contractVersion: int("contract_version").notNull(),
     lastSyncAt: int("last_sync_at", { mode: "timestamp" }),
     lastSyncError: text("last_sync_error"),
-    /** The mailbox of the imported mail. Kept after a disconnect, to recognise the mailbox again. */
+    /** Kept after a disconnect, to recognise the mailbox again. */
     lastAddress: text("last_address"),
     createdAt: int("created_at", { mode: "timestamp" })
       .notNull()
@@ -179,7 +171,6 @@ export const integrationExternalIds = sqliteTable(
   ],
 );
 
-/** How far the mailbox of an integration has been read. Deleted when it is disconnected. */
 export const imapMailboxes = sqliteTable("imap_mailboxes", {
   integrationId: int("integration_id")
     .primaryKey()
@@ -188,22 +179,19 @@ export const imapMailboxes = sqliteTable("imap_mailboxes", {
   credentialId: text("credential_id")
     .notNull()
     .references(() => storedCredentials.id),
-  /** The numbering that `nextUid` and the UIDs of the messages belong to. Null before the first sync. */
+  /** The numbering that all UIDs here belong to. Null before the first sync. */
   uidValidity: text("uid_validity"),
-  /** Everything from this UID on is new. */
   nextUid: int("next_uid").notNull().default(1),
   /** How many messages the server had below `nextUid`. Fewer means that some are gone. */
   messageCount: int("message_count").notNull().default(0),
-  /** While the first import has not finished, it goes on after a restart. */
   isImporting: integer("is_importing", { mode: "boolean" }).notNull().default(false),
-  /** The day, in UTC, that `receivedBytes` is about. */
+  /** In UTC. */
   receivedOn: text("received_on"),
   receivedBytes: int("received_bytes").notNull().default(0),
-  /** The part of it that was for messages that could not be read before. */
+  /** The part of `receivedBytes` that was for messages that could not be read before. */
   retriedBytes: int("retried_bytes").notNull().default(0),
 });
 
-/** The messages that the server still has, and that were imported or should have been. */
 export const imapMessages = sqliteTable(
   "imap_messages",
   {
@@ -213,9 +201,8 @@ export const imapMessages = sqliteTable(
     externalId: text("external_id").notNull(),
     /** Null for a message in the bin or in spam. */
     uid: int(),
-    /** When it last could not be read. Null for a message that was imported. */
     failedAt: int("failed_at", { mode: "timestamp_ms" }),
-    /** The version of the reader that can never read it. See `READER_VERSION`. */
+    /** The `READER_VERSION` that can never read it. */
     refusedBy: int("refused_by"),
   },
   (table) => [
@@ -263,7 +250,6 @@ export const automationRuns = sqliteTable(
   ],
 );
 
-/** A conversation with the assistant. The vendor keeps its own copy, under the same id. */
 export const chats = sqliteTable(
   "assistant_chats",
   {
@@ -271,7 +257,7 @@ export const chats = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The AI provider that has the conversation. It cannot move to another one. */
+    /** The AI provider has the conversation, so it cannot move to another one. */
     provider: text().notNull(),
     title: text().notNull(),
     /** Whether the provider saved the conversation. If so, losing it is an error. */
@@ -294,7 +280,6 @@ export const chatMessages = sqliteTable(
       .notNull()
       .references(() => chats.id, { onDelete: "cascade" }),
     role: text({ enum: ["user", "assistant"] }).notNull(),
-    /** JSON. Tool calls and images are only mentioned here, and have a table of their own. */
     parts: text().notNull(),
     status: text({ enum: ["running", "done", "stopped", "failed"] }).notNull(),
     errorCode: text("error_code"),
@@ -324,7 +309,7 @@ export const chatImages = sqliteTable(
   (table) => [index("assistant_images_chat").on(table.chatId)],
 );
 
-/** Every tool call of the assistant. Each one runs at most once: see `ToolCallState`. */
+/** Each one runs at most once: see `ToolCallState`. */
 export const chatToolCalls = sqliteTable(
   "assistant_tool_calls",
   {
@@ -333,7 +318,7 @@ export const chatToolCalls = sqliteTable(
       .references(() => chats.id, { onDelete: "cascade" }),
     callId: text("call_id").notNull(),
     name: text().notNull(),
-    /** JSON of exactly what runs, and what the user approves. */
+    /** Exactly what runs, and what the user approves. */
     input: text().notNull(),
     state: text({
       enum: ["waiting", "ready", "running", "finished", "failed", "denied", "cancelled"],
@@ -346,7 +331,6 @@ export const chatToolCalls = sqliteTable(
   (table) => [primaryKey({ columns: [table.chatId, table.callId] })],
 );
 
-/** Choices of the user that apply to the whole app, as JSON. */
 export const appSettings = sqliteTable("clanki_settings", {
   name: text().primaryKey(),
   value: text().notNull(),

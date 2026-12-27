@@ -16,10 +16,7 @@ const STATUS: Record<MailProblem["code"], number> = {
   mail_message_unreadable: 502,
 };
 
-/**
- * The only errors that leave the mail connection. They never carry the original, because that may
- * hold the command with the key, or mail.
- */
+/** Never carries the original error, which may hold the command with the key, or mail. */
 abstract class MailFailure extends AppError {
   constructor({ code, message }: MailProblem) {
     super(message, code, STATUS[code]);
@@ -30,7 +27,6 @@ class MailMessageUnreadable extends MailFailure {
   readonly _tag = "MailMessageUnreadable";
 }
 
-/** Every other problem. Its code tells which. */
 class MailUnavailable extends MailFailure {
   readonly _tag = "MailUnavailable";
 }
@@ -44,7 +40,6 @@ export const createMailError = (problem: MailProblem): MailError =>
 
 export const isMailError = (error: unknown): error is MailError => error instanceof MailFailure;
 
-/** No mailbox is connected, or it was disconnected meanwhile. */
 export class NotConnected extends AppError {
   readonly _tag = "NotConnected";
 
@@ -53,7 +48,6 @@ export class NotConnected extends AppError {
   }
 }
 
-/** A field that is left out when its value is something else. */
 export const ifValid = <Value extends Schema.Constraint>(value: Value) =>
   Schema.optionalKey(value).pipe(Schema.catchDecoding(() => Effect.succeedNone));
 
@@ -69,22 +63,16 @@ const libraryErrorSchema = Schema.Struct({
 });
 const readLibraryError = (error: unknown) => parseOrNull(libraryErrorSchema, error) ?? {};
 
-/** From the parser and the size limits of the library. */
 const UNREADABLE = /^(?:ParserError\w*|MAX_IMAP_NESTING_REACHED|\w+TooLarge|TooManyTokens)$/;
-/** From OpenSSL, about the certificate or the handshake. */
 const INSECURE =
   /^(?:ERR_TLS|ERR_SSL|CERT_|DEPTH_ZERO|SELF_SIGNED|UNABLE_TO_|HOSTNAME_MISMATCH|EPROTO)/;
 
-/**
- * Whether the library, the server or the network made this error. Another one is a mistake in code, and
- * says nothing about the mailbox.
- */
+/** Any other error is a mistake in code, and says nothing about the mailbox. */
 export function isLibraryError(error: unknown): boolean {
   const { code, authenticationFailed, responseStatus } = readLibraryError(error);
   return code !== undefined || authenticationFailed === true || responseStatus !== undefined;
 }
 
-/** Explains an error of the library, or of the network below it, to the user. */
 export function toMailError(error: unknown, provider: MailProvider): MailError {
   if (isMailError(error)) {
     return error;

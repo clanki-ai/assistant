@@ -17,14 +17,12 @@ export type TrackedMessage = {
   externalId: string;
   /** Null for a message in the bin or in spam. */
   uid: number | null;
-  /** When it last could not be read. Null for a message that was imported. */
   failedAt: Date | null;
-  /** The version of the reader that can never read it. */
   refusedBy: number | null;
 };
 export type PresentMessage = TrackedMessage & { uid: number };
 
-/** Rows per statement. SQLite limits how many values one may have. */
+/** SQLite limits how many values one statement may have. */
 const CHUNK_SIZE = 500;
 
 const chunk = <T>(items: T[]): T[][] =>
@@ -68,7 +66,6 @@ const insertMessages = (db: Database, integrationId: number, messages: TrackedMe
       }),
   );
 
-/** Saves how far the sync got, together with the messages it handled. */
 export const saveProgress = (
   integrationId: number,
   changes: MailboxChanges,
@@ -81,7 +78,6 @@ export const saveProgress = (
     ]),
   );
 
-/** Starts over with another numbering of the messages. */
 export const replaceProgress = (
   integrationId: number,
   changes: MailboxChanges,
@@ -96,7 +92,6 @@ export const replaceProgress = (
     ]);
   });
 
-/** The IDs of all mail that was ever imported, also over another connection. */
 export const listImportedIds = Effect.fnUntraced(function* (integrationId: number) {
   const rows = yield* query((db) =>
     db
@@ -132,11 +127,9 @@ const onlyPresent = Effect.map((messages: TrackedMessage[]) =>
 export const listTrackedMessages = (integrationId: number) =>
   onlyPresent(findMessages(integrationId));
 
-/** Those that could not be read, the one that waited longest first. */
 export const listFailedMessages = (integrationId: number) =>
   onlyPresent(findMessages(integrationId, isNotNull(imapMessages.failedAt)));
 
-/** Messages that are no longer among all mail, but were still in the bin or in spam. */
 export const listDiscardedMessages = (integrationId: number) =>
   findMessages(integrationId, isNull(imapMessages.uid));
 

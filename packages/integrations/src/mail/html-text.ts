@@ -1,4 +1,3 @@
-/** Elements whose content is not text for the reader. */
 const HIDDEN_ELEMENTS = new Set(["head", "script", "style", "title", "template"]);
 const MAX_INPUT_LENGTH = 512 * 1024;
 /** Any other `<` is text, as in a browser. */
@@ -38,11 +37,7 @@ function decodeEntity(entity: string, name: string): string {
   return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
 }
 
-/**
- * Returns about the first `length` characters of the text in HTML, for a preview. The result is
- * plain text that may contain anything, also tags, so it is not a way to make HTML safe. It reads
- * the HTML once from start to end, however broken that is.
- */
+/** Not a way to make HTML safe: the result may contain anything, also tags. */
 export function previewHtml(html: string, length: number): string {
   const input = html.slice(0, MAX_INPUT_LENGTH);
   const lower = input.toLowerCase();

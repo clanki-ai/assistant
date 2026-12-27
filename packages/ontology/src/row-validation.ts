@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import { AppError } from "@clanki/contracts/errors";
 import type { EntityColumn, RowValues } from "@clanki/contracts/ontology/types";
 
-/** The values, or the columns to filter and sort by, do not fit the entity. The code says why. */
 export class InvalidRowInput extends AppError {
   readonly _tag = "InvalidRowInput";
 
@@ -14,7 +13,6 @@ export class InvalidRowInput extends AppError {
 
 export type RowRecord = Record<string, string | number | null>;
 
-/** A row as read from the table of an entity, which always has an id. */
 export type SavedRow = RowRecord & { id: number };
 
 export const requireColumn = Effect.fnUntraced(function* (

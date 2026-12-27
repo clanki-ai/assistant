@@ -21,17 +21,13 @@ import { ensurePrivateDatabaseFile } from "./private-file.ts";
 import * as schema from "./schema.ts";
 
 const BUSY_TIMEOUT_MS = 5_000;
-/** The server does nothing else while it waits, and this can be done later. */
+/** Short, because the server does nothing else while it waits. */
 const CHECKPOINT_TIMEOUT_MS = 50;
 
-/** Overwrites what is deleted. Otherwise it stays readable in the file until its space is reused. */
+/** Without it, deleted data stays readable in the file until its space is reused. */
 export const OVERWRITE_DELETED = "PRAGMA secure_delete = ON";
 
-/**
- * libSQL rows are array-like: `length` is a non-enumerable property holding the
- * column count, which hides a user-defined column of that name. Rebuild
- * such rows from their values.
- */
+/** `length` of a libSQL row is the column count, which hides a column that the user named so. */
 function exposeLengthColumn(result: ResultSet): ResultSet {
   if (!result.columns.includes("length")) {
     return result;
@@ -60,14 +56,11 @@ function withLengthColumns(client: Client): Client {
   return client;
 }
 
-/** Belong to a connection, except the last one, which the file keeps. */
 const SETTINGS = [OVERWRITE_DELETED, "PRAGMA journal_mode = WAL"];
 
 /**
- * After a statement that failed because the database was busy, libSQL reports the next writes as
- * done without saving them. It never resets that statement, and SQLite commits nothing while one is
- * in progress. So this continues on a new connection, before anything else runs. The old one keeps
- * its file handles until garbage collection, which is about two per busy error.
+ * After a busy error, libSQL reports the next writes as done without saving them. So this goes on
+ * with a new connection before anything else runs.
  */
 function replaceBusyConnections(client: Client): Client {
   const execute = client.execute.bind(client);
@@ -98,30 +91,27 @@ function replaceBusyConnections(client: Client): Client {
   client.execute = (statement: InStatement, args?: InArgs) =>
     run(() => (typeof statement === "string" ? execute(statement, args) : execute(statement)));
   client.batch = (statements, mode) => run(() => batch(statements, mode));
-  // It would keep the connection for longer than one call, where this cannot replace it.
+  // A transaction would keep the connection for longer than one call, where this cannot replace it.
   // oxlint-disable-next-line typescript/no-deprecated -- only one way to call it is, and this turns off all
   client.transaction = () => Promise.reject(new Error("Transactions are off: use `db.batch()`"));
   return client;
 }
 
 export type OpenDatabaseOptions = {
-  /** Path of the SQLite file. Created when missing, readable by the owner only. */
   file: string;
   migrationsFolder: string;
 };
 
-/** Opens a SQLite file that has all migrations. Other processes may have it open too. */
 export async function connectDatabase(file: string) {
   ensurePrivateDatabaseFile(file);
 
   const created = replaceBusyConnections(
-    // One connection, because the settings below belong to it. Every statement blocks, so more would
-    // not be faster.
+    // One connection, because SETTINGS belong to it. Every statement blocks, so more are not faster.
     createClient({ url: pathToFileURL(file).href, timeout: BUSY_TIMEOUT_MS, concurrency: 1 }),
   );
   const client = withLengthColumns(created);
   try {
-    // Makes the settings, so that a database that cannot be used fails here.
+    // Applies SETTINGS, so that a database that cannot be used fails here.
     await client.execute("SELECT 1");
     return drizzle(client, { schema });
   } catch (error) {
@@ -130,10 +120,7 @@ export async function connectDatabase(file: string) {
   }
 }
 
-/**
- * Moves everything from the write-ahead log into the database, and empties the log. Until then the
- * log still has what was deleted. Returns false when another program has the database open.
- */
+/** Until this runs, the log still has what was deleted. False when another program has it open. */
 export async function emptyWriteAheadLog(client: Client): Promise<boolean> {
   const [database] = (await client.execute("PRAGMA database_list")).rows;
   const url = pathToFileURL(Schema.decodeUnknownSync(Schema.String)(database?.file)).href;
@@ -147,7 +134,7 @@ export async function emptyWriteAheadLog(client: Client): Promise<boolean> {
   }
 }
 
-/** For what was deleted when the last server ended before it could do this. */
+/** For what the last server deleted, when it ended before it could erase that. */
 async function eraseDeleted(client: Client): Promise<void> {
   const problem = await emptyWriteAheadLog(client).then(
     (isEmpty) => (isEmpty ? null : "Another program has the database open."),
@@ -161,7 +148,7 @@ async function eraseDeleted(client: Client): Promise<void> {
   }
 }
 
-/** Opens the SQLite file and applies pending migrations. libSQL enforces foreign keys by default. */
+/** libSQL enforces foreign keys by default. */
 export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptions) {
   const db = await connectDatabase(file);
   try {
@@ -176,10 +163,7 @@ export async function openDatabase({ file, migrationsFolder }: OpenDatabaseOptio
 
 type DrizzleDatabase = Awaited<ReturnType<typeof openDatabase>>;
 
-/**
- * Drizzle lets the caller of these name any type for the rows of raw SQL, without checking it. Here
- * they are unknown, also when the caller names no type but expects one. Use `trustRows()`.
- */
+/** Drizzle lets callers name any type for the rows of raw SQL. Unknown forces `trustRows()`. */
 type RawQueries = {
   all: (query: SQL) => SQLiteRaw<unknown[]>;
   get: (query: SQL) => SQLiteRaw<unknown>;

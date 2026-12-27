@@ -31,7 +31,6 @@ const toFolder = (use: string): ListResponse => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // The library itself, without a network.
   vi.spyOn(ImapFlow.prototype, "connect").mockImplementation(function connect(this: ImapFlow) {
     this.capabilities.set("X-GM-EXT-1", true);
     return Promise.resolve();

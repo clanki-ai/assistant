@@ -5,10 +5,7 @@ import * as Effect from "effect/Effect";
 import { integrationSyncRuns } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-/**
- * Records one sync in the history of the integration. Most checks find nothing, so it is only
- * written once `getId` is called.
- */
+/** Most checks find nothing, so a run is only written once `getId` is called. */
 export const createSyncRun = Effect.fnUntraced(function* (
   integrationId: number,
   cursorBefore: string | null,
@@ -52,7 +49,6 @@ export const createSyncRun = Effect.fnUntraced(function* (
     return id ?? (yield* Effect.die(new Error("The sync run was not saved")));
   }).pipe(Effect.uninterruptible);
 
-  /** Does nothing when the run was never written. */
   const finish = Effect.fnUntraced(function* (
     status: "success" | "partial" | "failed",
     cursorAfter: string | null,
