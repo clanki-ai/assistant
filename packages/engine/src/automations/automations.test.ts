@@ -16,6 +16,7 @@ import {
   type AutomationDefinition,
   type AutomationStep,
   type RunContext,
+  type StepCondition,
 } from "@clanki/contracts/automations/types";
 import { validateAutomationDefinition } from "./validation.ts";
 
@@ -41,19 +42,13 @@ describe("evaluateStepCondition", () => {
     },
   };
 
-  it("evaluates truthy conditions", () => {
-    expect(evaluateStepCondition({ path: "steps.classify.is_parcel", op: "truthy" }, context)).toBe(
-      true,
-    );
-  });
+  const meets = (condition: StepCondition) => evaluateStepCondition(condition, context);
 
-  it("evaluates eq conditions", () => {
-    expect(
-      evaluateStepCondition(
-        { path: "steps.classify.tracking_code", op: "eq", value: "1Z999" },
-        context,
-      ),
-    ).toBe(true);
+  it("compares with the value at the path", () => {
+    const path = "steps.classify.tracking_code";
+    expect(meets({ path, op: "truthy" })).toBe(true);
+    expect(meets({ path, op: "eq", value: "1Z999" })).toBe(true);
+    expect(meets({ path, op: "eq", value: "other" })).toBe(false);
   });
 });
 
