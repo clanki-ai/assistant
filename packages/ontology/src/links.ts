@@ -9,7 +9,7 @@ import { announce } from "@clanki/db/changes";
 import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-import { buildAddForeignKeyColumnSql } from "./ddl.ts";
+import { buildAddForeignKeyColumnSql, buildCreateIndexSql } from "./ddl.ts";
 import { ColumnExists, EntityNotFound, getEntityByName, refuseRequiredColumn } from "./entities.ts";
 import { getEntityColumns } from "./introspect.ts";
 
@@ -47,6 +47,13 @@ export const listLinks = query((db) =>
     .innerJoin(targets, eq(targets.id, ontologyLinks.targetEntityId))
     .orderBy(ontologyLinks.id),
 );
+
+/** For links from before they got one when they were created. */
+export const createMissingLinkIndexes = Effect.gen(function* () {
+  for (const { source, columnName } of yield* listLinks) {
+    yield* query((db) => db.run(sql.raw(buildCreateIndexSql(source, columnName))));
+  }
+});
 
 export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
   if (input.source === input.target) {
@@ -94,6 +101,7 @@ export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
         })
         .returning(),
       db.run(sql.raw(alterTableSql)),
+      db.run(sql.raw(buildCreateIndexSql(sourceEntity.name, columnName))),
     ]);
     announce([topics.entities]);
     return saved;
