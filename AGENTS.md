@@ -144,3 +144,5 @@ parsing edge cases and logic that users would notice breaking. One test per beha
 - Use [Conventional Commits](https://www.conventionalcommits.org/) in the imperative, with a subject
   under 72 characters: `feat(entities): add bulk delete`.
 - Open or update a pull request only when `pnpm pr:check` passes on its latest commit.
+- Name the area of an issue with labels, not with a prefix in its title. Pull requests get the same
+  labels from `.github/labeler.yml`: update it when you add or move a package.

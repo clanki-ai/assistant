@@ -1,0 +1,66 @@
+# Which areas a pull request touches. Issues use the same labels, which must exist on GitHub.
+web:
+  - changed-files:
+      - any-glob-to-any-file: [apps/web/**, packages/client/**]
+
+mobile:
+  - changed-files:
+      - any-glob-to-any-file: [apps/mobile/**, packages/client/**]
+
+desktop:
+  - changed-files:
+      - any-glob-to-any-file: apps/desktop/**
+
+server:
+  - changed-files:
+      - any-glob-to-any-file: [apps/server/**, packages/contracts/**, packages/home/**]
+
+connect:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/{account,relay}/**
+          - packages/connect/**
+          - packages/contracts/src/connect/**
+          - apps/server/src/lib/connect/**
+
+ai:
+  - changed-files:
+      - any-glob-to-any-file:
+          - packages/providers/**
+          - packages/contracts/src/{chats,providers}/**
+          - apps/server/src/lib/{ai,chats}/**
+          - apps/web/src/components/{chat,tool-approval}/**
+
+automations:
+  - changed-files:
+      - any-glob-to-any-file:
+          - packages/engine/**
+          - packages/contracts/src/automations/**
+          - apps/web/src/{components,lib}/automations/**
+
+integrations:
+  - changed-files:
+      - any-glob-to-any-file:
+          - packages/integrations/**
+          - packages/contracts/src/integrations/**
+
+data:
+  - changed-files:
+      - any-glob-to-any-file:
+          - packages/db/**
+          - packages/ontology/**
+          - packages/contracts/src/ontology/**
+          - apps/web/src/{components,lib}/entities/**
+
+tooling:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+          - scripts/**
+          - packages/oxlint-plugin/**
+          - "*.config.ts"
+          - "{effect.oxlintrc,knip,tsconfig,tsconfig.base}.json"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: "**/*.md"
