@@ -122,33 +122,25 @@ function EntityDetailPage() {
                         <>
                           <span className="font-medium">{link.linkName}</span>
                           <span className="text-muted-foreground"> → </span>
-                          {link.target ? (
-                            <Link
-                              to="/entities/$entity"
-                              params={{ entity: link.target }}
-                              className="touch-target font-medium"
-                            >
-                              {link.target}
-                            </Link>
-                          ) : (
-                            <span>unknown</span>
-                          )}
+                          <Link
+                            to="/entities/$entity"
+                            params={{ entity: link.target }}
+                            className="touch-target font-medium"
+                          >
+                            {link.target}
+                          </Link>
                           <span className="text-muted-foreground"> via {link.columnName}</span>
                         </>
                       ) : (
                         <>
                           Referenced by{" "}
-                          {link.source ? (
-                            <Link
-                              to="/entities/$entity"
-                              params={{ entity: link.source }}
-                              className="touch-target font-medium"
-                            >
-                              {link.source}
-                            </Link>
-                          ) : (
-                            <span>unknown</span>
-                          )}
+                          <Link
+                            to="/entities/$entity"
+                            params={{ entity: link.source }}
+                            className="touch-target font-medium"
+                          >
+                            {link.source}
+                          </Link>
                           <span className="text-muted-foreground"> ({link.linkName})</span>
                         </>
                       )}

@@ -54,12 +54,8 @@ function EntitiesIndexPage() {
 
   const linkCountByEntity: Record<string, number> = {};
   for (const link of links) {
-    if (link.source) {
-      linkCountByEntity[link.source] = (linkCountByEntity[link.source] ?? 0) + 1;
-    }
-    if (link.target) {
-      linkCountByEntity[link.target] = (linkCountByEntity[link.target] ?? 0) + 1;
-    }
+    linkCountByEntity[link.source] = (linkCountByEntity[link.source] ?? 0) + 1;
+    linkCountByEntity[link.target] = (linkCountByEntity[link.target] ?? 0) + 1;
   }
 
   return (

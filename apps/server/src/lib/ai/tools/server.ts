@@ -101,7 +101,7 @@ function defineTools(userId: string) {
       name: "list_links",
       description: "List all links (foreign-key relationships between entities).",
       inputSchema: noInputSchema,
-      run: () => listLinks(),
+      run: () => listLinks,
     }),
     defineTool({
       name: "create_link",

@@ -22,7 +22,7 @@ import { entityTableSql } from "./ddl.ts";
 import { requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
 import { getEntityColumns } from "./introspect.ts";
-import { listLinks, outboundForeignKeys, type OutboundForeignKey } from "./links.ts";
+import { listLinks } from "./links.ts";
 import { validateListRowsOptions, type NormalizedListRowsOptions } from "./row-query.ts";
 import {
   InvalidRowInput,
@@ -84,13 +84,15 @@ const loadRowMutationContext = Effect.fnUntraced(function* (
 ) {
   yield* requireMutableEntity(entityName, options);
   const columns = yield* getEntityColumns(entityName);
-  const foreignKeys = outboundForeignKeys(entityName, yield* listLinks());
+  const foreignKeys = (yield* listLinks).filter(({ source }) => source === entityName);
   return { columns, foreignKeys };
 });
 
+type Links = Effect.Success<typeof listLinks>;
+
 const validateRowsForInsert = (
   columns: EntityColumn[],
-  foreignKeys: OutboundForeignKey[],
+  foreignKeys: Links,
   rows: readonly RowValues[],
 ) =>
   Effect.forEach(rows, (values, index) =>
@@ -107,19 +109,19 @@ const validateRowsForInsert = (
 
 const assertForeignKeyTargetsExist = Effect.fnUntraced(function* (
   values: RowRecord,
-  foreignKeys: OutboundForeignKey[],
+  foreignKeys: Links,
 ) {
-  for (const { columnName, targetEntity } of foreignKeys) {
+  for (const { columnName, target } of foreignKeys) {
     // An update leaves out the columns that stay the same.
     const value = values[columnName];
     if (value === undefined || value === null) {
       continue;
     }
 
-    if (!(yield* findRow(targetEntity, "id", value))) {
+    if (!(yield* findRow(target, "id", value))) {
       return yield* Effect.fail(
         new InvalidRowInput(
-          `Referenced ${targetEntity} id ${value} does not exist for column "${columnName}"`,
+          `Referenced ${target} id ${value} does not exist for column "${columnName}"`,
           "foreign_key_not_found",
           404,
         ),
@@ -186,8 +188,8 @@ const writeWithEvents = Effect.fnUntraced(function* (
 });
 
 const assertNoInboundReferences = Effect.fnUntraced(function* (entityName: string, rowId: number) {
-  for (const { source, target, columnName } of yield* listLinks()) {
-    if (target !== entityName || source === null) {
+  for (const { source, target, columnName } of yield* listLinks) {
+    if (target !== entityName) {
       continue;
     }
     if (yield* findRow(source, columnName, rowId)) {
