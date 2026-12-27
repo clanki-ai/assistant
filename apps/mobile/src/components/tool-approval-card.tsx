@@ -8,29 +8,26 @@ import {
   InlineText,
   VisibleText,
 } from "#/components/approval-blocks.tsx";
-import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
-import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
-import type { EntityColumn } from "@clanki/contracts/ontology/types";
 
 type ToolApprovalCardProps = { call: ToolCallPart; approvals: Approvals };
 
 export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
-  const { details, view, decision, error } = useApprovalView(call, {
+  const { view, decision, error } = useApprovalView(call, {
     isPaused: !useIsOnScreen(),
   });
   return view && decision !== null ? (
-    <DecidedCall details={details} view={view} decision={decision} />
+    <DecidedCall view={view} decision={decision} />
   ) : (
     <WaitingCall
       callId={call.id}
-      details={details}
+
       view={view}
       error={error}
       approvals={approvals}
@@ -40,13 +37,12 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
 
 type WaitingCallProps = {
   callId: string;
-  details: ToolApprovalDetails;
   view: ApprovalView | null;
   error: Error | null;
   approvals: Approvals;
 };
 
-function WaitingCall({ callId, details, view, error, approvals }: WaitingCallProps) {
+function WaitingCall({ callId, view, error, approvals }: WaitingCallProps) {
   const colors = useColors();
   const { decide, canDecide, failure } = approvals;
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- the keyboard would push the title off the screen
@@ -87,7 +83,7 @@ function WaitingCall({ callId, details, view, error, approvals }: WaitingCallPro
           </View>
         </>
       ) : null}
-      {view && view.server === null ? <ApprovalContent details={details} view={view} /> : null}
+      {view && view.server === null ? <ApprovalContent view={view} /> : null}
       <ErrorAlert title="Could not load what this changes" error={error} />
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}>
@@ -100,7 +96,7 @@ function WaitingCall({ callId, details, view, error, approvals }: WaitingCallPro
         </View>
         <View style={{ flex: 1 }}>
           <Button
-            label={view?.isDestructive ? "Delete" : "Approve"}
+            label={view?.approveLabel ?? "Approve"}
             isPrimary
             isSmall
             isDestructive={view?.isDestructive ?? false}
@@ -136,28 +132,50 @@ function Title({ view }: { view: ApprovalView | null }) {
 const Warnings = ({ warnings }: Pick<ApprovalView, "warnings">) =>
   warnings.map((warning) => <ApprovalWarning key={warning} text={warning} />);
 
-type ContentProps = { details: ToolApprovalDetails; view: ApprovalView };
-
-function ApprovalContent({ details, view }: ContentProps) {
+function ApprovalContent({ view }: { view: ApprovalView }) {
   return (
     <>
       <Warnings warnings={view.warnings} />
-      {details.kind === "create_entity" && details.columns.length > 0 ? (
-        <ColumnList columns={details.columns} />
-      ) : null}
-      {details.kind === "modify_entity" ? <ColumnList columns={details.addColumns} /> : null}
-      {details.kind === "create_link" ? (
-        <BodyText>
-          {details.source}.{details.columnName} → {details.target} (
-          {details.required ? "required" : "optional"})
-        </BodyText>
-      ) : null}
+      {view.names.length > 0 ? <NameList names={view.names} /> : null}
       <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
+      {view.technical.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <Fold title="Technical details">
+            <ApprovalBlocks steps={[]} blocks={view.technical} />
+          </Fold>
+        </View>
+      ) : null}
     </>
   );
 }
 
-function DecidedCall({ details, view, decision }: ContentProps & { decision: string }) {
+function NameList({ names }: { names: string[] }) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      {names.map((name, index) => (
+        <Text
+          // oxlint-disable-next-line react/no-array-index-key -- two columns can read the same
+          key={index}
+          style={{
+            paddingVertical: 4,
+            paddingHorizontal: 10,
+            borderRadius: 8,
+            overflow: "hidden",
+            backgroundColor: colors.card,
+            color: colors.text,
+            fontSize: 15,
+            lineHeight: 21,
+          }}
+        >
+          {name}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function DecidedCall({ view, decision }: { view: ApprovalView; decision: string }) {
   return (
     <View style={{ gap: 12 }}>
       <Fold
@@ -167,20 +185,8 @@ function DecidedCall({ details, view, decision }: ContentProps & { decision: str
           </>
         }
       >
-        <ApprovalContent details={details} view={view} />
+        <ApprovalContent view={view} />
       </Fold>
-    </View>
-  );
-}
-
-function ColumnList({ columns }: { columns: readonly EntityColumn[] }) {
-  return (
-    <View style={{ gap: 4 }}>
-      {columns.map(({ name, type, required }) => (
-        <BodyText key={name}>
-          • {name}: {type}, {required ? "required" : "optional"}
-        </BodyText>
-      ))}
     </View>
   );
 }

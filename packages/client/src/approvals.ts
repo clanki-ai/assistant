@@ -69,7 +69,6 @@ export const isApprovalVisible = (call: ToolCallPart) =>
   getDecision(call, parseToolApprovalDetails(call.name, call.input)) !== null;
 
 type ApprovalState = {
-  details: ToolApprovalDetails;
   /** Null until it can say what the call changes. */
   view: ApprovalView | null;
   /** Null while the call waits. */
@@ -92,7 +91,6 @@ export function useApprovalView(
   const servers = usesServers ? connected.data : [];
   const isKnown = !needsAutomation(details) || !isWaiting || data !== undefined;
   return {
-    details,
     view: isKnown && servers ? getApprovalView(call, details, current, servers) : null,
     decision,
     // The number of the automation is enough for a call that is over.

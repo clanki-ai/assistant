@@ -254,6 +254,39 @@ it("names the automation that goes away, and says when it is gone already", () =
   });
 });
 
+it("shows the names of new columns as words, and keeps the exact ones in the details", () => {
+  const columns = [
+    { name: "tracking_url", type: "text", required: true },
+    { name: "carrier", type: "text" },
+  ];
+  const created = view("create_entity", { name: "parcel", columns });
+  const added = view("modify_entity", { name: "parcel", addColumns: columns });
+
+  expect(created).toMatchObject({ title: "Create table “Parcel”", approveLabel: "Create" });
+  expect(added).toMatchObject({ title: "Add to table “Parcel”", approveLabel: "Add" });
+  for (const { names, technical } of [created, added]) {
+    expect(names).toStrictEqual(["Tracking URL", "Carrier"]);
+    expect(print({ steps: [], blocks: technical })).toStrictEqual([
+      "tracking_url: text, required",
+      "carrier: text, optional",
+    ]);
+  }
+});
+
+it("says what a link means, and names it when it differs from the table", () => {
+  const link = { source: "parcel", target: "shop", linkName: "shop" };
+  const plain = view("create_link", link);
+
+  expect(plain.title).toBe("Link “Parcel” to “Shop”");
+  expect(write(plain.summary)).toBe("Each row in “Parcel” can point to a row in “Shop”.");
+  expect(print({ steps: [], blocks: plain.technical })).toStrictEqual([
+    "shop_id: id of [shop], optional",
+  ]);
+  expect(write(view("create_link", { ...link, linkName: "sold_by", required: true }).summary)).toBe(
+    "Each row in “Parcel” must point to a row in “Shop”, as its “Sold by”.",
+  );
+});
+
 it("shows an input that it does not understand as it is", () => {
   const input = { name: "Bad-Name" };
 
