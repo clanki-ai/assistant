@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ItemGroup } from "@/components/ui/item";
+
 export function IconTile({ children }: { children: ReactNode }) {
   return (
     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted font-medium">
@@ -13,17 +15,23 @@ export function LetterTile({ name }: { name: string }) {
   return <IconTile>{String.fromCodePoint(name.codePointAt(0) ?? 63).toUpperCase()}</IconTile>;
 }
 
-export function CardGroup({ title, children }: { title: string; children: ReactNode }) {
+/** Separate cards in two columns when there is room for them. */
+export function IntegrationGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3" aria-label={title}>
       <h3 className="font-heading font-medium">{title}</h3>
-      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">{children}</ul>
+      <ItemGroup
+        role="list"
+        className="sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0"
+      >
+        {children}
+      </ItemGroup>
     </section>
   );
 }
 
-/** Always two lines, so that all cards are equally high. */
-export function IntegrationCard({
+/** Always two lines, so that all items are equally high. */
+export function IntegrationItem({
   icon,
   name,
   badge,
@@ -40,11 +48,11 @@ export function IntegrationCard({
   onOpen: () => void;
 }) {
   return (
-    <li className="min-w-0">
+    <div role="listitem" className="min-w-0">
       <button
         type="button"
         onClick={onOpen}
-        className="flex h-full w-full items-center gap-3 rounded-2xl border border-border p-3 text-left text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+        className="flex h-full w-full items-center gap-3 border-border px-4 py-3 text-left text-sm transition-colors outline-none sm:rounded-2xl sm:border sm:p-3 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         {icon}
         <span className="min-w-0 flex-1 space-y-0.5">
@@ -61,6 +69,6 @@ export function IntegrationCard({
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </button>
-    </li>
+    </div>
   );
 }

@@ -41,16 +41,18 @@ export function AccountSection() {
           title={devices ? "Could not refresh the devices" : "Could not load the devices"}
           error={error}
         />
-        <ItemGroup>
-          {devices?.map((device) => (
-            <DeviceItem
-              key={device.id}
-              device={device}
-              isLeaving={leave.isPending}
-              onSignOut={() => leave.run({})}
-            />
-          ))}
-        </ItemGroup>
+        {devices ? (
+          <ItemGroup role="list">
+            {devices.map((device) => (
+              <DeviceItem
+                key={device.id}
+                device={device}
+                isLeaving={leave.isPending}
+                onSignOut={() => leave.run({})}
+              />
+            ))}
+          </ItemGroup>
+        ) : null}
       </section>
       <div className="space-y-2">
         <Button

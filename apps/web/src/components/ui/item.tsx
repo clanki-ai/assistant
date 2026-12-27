@@ -1,12 +1,15 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/** One card, with a line between its items. */
 function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      role="list"
       data-slot="item-group"
-      className={cn("flex w-full flex-col gap-4", className)}
+      className={cn(
+        "flex w-full shrink-0 flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border",
+        className,
+      )}
       {...props}
     />
   );
@@ -16,10 +19,7 @@ function Item({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="item"
-      className={cn(
-        "flex w-full flex-wrap items-center gap-3.5 rounded-2xl border border-border px-4 py-3.5 text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        className,
-      )}
+      className={cn("flex w-full flex-wrap items-center gap-3.5 px-4 py-3.5 text-sm", className)}
       {...props}
     />
   );

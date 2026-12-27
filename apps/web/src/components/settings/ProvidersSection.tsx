@@ -20,16 +20,15 @@ import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 
 export function ProvidersSection() {
   const { data, error, isLoading } = useQuery(providersQuery());
@@ -56,7 +55,11 @@ export function ProvidersSection() {
       <ErrorAlert title="Could not check the providers" error={error} />
       {data?.some(({ status }) => status.state === "ready") ? <ModelSettings /> : null}
       {data ? (
-        data.map((provider) => <ProviderCard key={provider.name} provider={provider} />)
+        <ItemGroup>
+          {data.map((provider) => (
+            <ProviderItem key={provider.name} provider={provider} />
+          ))}
+        </ItemGroup>
       ) : error ? null : (
         <p className="m-0 text-muted-foreground">Checking the providers on the server…</p>
       )}
@@ -83,7 +86,7 @@ function describeStatus(status: ProviderInfo["status"]): string {
     .join(", ");
 }
 
-function ProviderCard({ provider }: { provider: ProviderInfo }) {
+function ProviderItem({ provider }: { provider: ProviderInfo }) {
   const { name, displayName, status } = provider;
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [signIn, setSignIn] = useState<SignInStepInfo | null>(provider.signIn);
@@ -95,34 +98,26 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
   const canSignOut = status.state === "ready";
 
   return (
-    <Card size="sm" className="shrink-0" role="group" aria-label={displayName}>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
+    <Item role="group" aria-label={displayName}>
+      <ItemContent>
+        <ItemTitle>
           {displayName}
           <Badge variant={badge.variant}>{badge.label}</Badge>
-        </CardTitle>
-        <CardDescription>
+        </ItemTitle>
+        <ItemDescription className="line-clamp-none">
           {describeStatus(status)}
           {status.program ? (
             <span className="block">
               {status.program.name} {status.program.version} on the server
             </span>
           ) : null}
-        </CardDescription>
-      </CardHeader>
-
-      {signIn ? (
-        <CardContent>
-          <SignInSteps provider={provider} step={signIn} onEnd={() => setSignIn(null)} />
-        </CardContent>
-      ) : null}
-      <div className="flex flex-col gap-2 px-(--card-spacing) empty:hidden">
+        </ItemDescription>
         <ErrorAlert title="Could not start the sign-in" error={start.error} />
         <ErrorAlert title="Could not sign out" error={leave.error} />
-      </div>
+      </ItemContent>
 
       {signIn || !(canSignIn || canSignOut) ? null : (
-        <CardFooter className="flex-wrap gap-2">
+        <ItemActions>
           {canSignIn ? (
             <Button
               size="sm"
@@ -142,8 +137,13 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
               Sign out
             </Button>
           ) : null}
-        </CardFooter>
+        </ItemActions>
       )}
+      {signIn ? (
+        <div className="basis-full">
+          <SignInSteps provider={provider} step={signIn} onEnd={() => setSignIn(null)} />
+        </div>
+      ) : null}
 
       <ConfirmDialog
         open={confirmingSignOut}
@@ -154,7 +154,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
       >
         This also signs out {displayName}’s own program on the server.
       </ConfirmDialog>
-    </Card>
+    </Item>
   );
 }
 
@@ -265,8 +265,9 @@ function ModelSettings() {
   return (
     <>
       <ErrorAlert title="Could not load the chosen models" error={error} />
-      {settings
-        ? PURPOSES.map(({ purpose, title, description }) => (
+      {settings ? (
+        <ItemGroup>
+          {PURPOSES.map(({ purpose, title, description }) => (
             <Item key={purpose}>
               <ItemContent>
                 <ItemTitle>{title}</ItemTitle>
@@ -281,8 +282,9 @@ function ModelSettings() {
                 />
               </ItemActions>
             </Item>
-          ))
-        : null}
+          ))}
+        </ItemGroup>
+      ) : null}
       <ErrorAlert title="Could not change the model" error={choose.error} />
     </>
   );
