@@ -107,6 +107,11 @@ export default defineConfig({
           message:
             "Import the module itself, such as `effect/Effect`. The server is not bundled, and this loads all of them.",
         },
+        {
+          name: "react",
+          importNames: ["useCallback", "useMemo"],
+          message: "The React Compiler memoizes. Write the plain value or function.",
+        },
       ],
       "eslint/no-return-assign": "error",
       "eslint/no-script-url": "error",
@@ -340,7 +345,6 @@ export default defineConfig({
       "clanki/no-em-dash-copy": "error",
       "clanki/no-get-db-in-effect": "error",
       "clanki/no-hookless-use-function": "error",
-      "clanki/no-manual-memo": "error",
       "clanki/no-raw-error-alert": "error",
       "clanki/no-real-time-wait-in-tests": "error",
       "clanki/no-test-in-loop": "error",
@@ -540,11 +544,11 @@ export default defineConfig({
         // Written by the shadcn CLI, which overwrites changes made here.
         files: ["apps/web/src/components/ui/**", "apps/web/src/hooks/use-mobile.ts"],
         rules: {
-          "clanki/no-manual-memo": "off",
           "clanki/no-unreasoned-state-sync": "off",
           "eslint/arrow-body-style": "off",
           "eslint/no-implicit-coercion": "off",
           "eslint/no-param-reassign": "off",
+          "eslint/no-restricted-imports": "off",
           "eslint/no-shadow": "off",
           "jsx-a11y/label-has-associated-control": "off",
           "react/button-has-type": "off",
