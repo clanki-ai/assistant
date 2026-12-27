@@ -9,7 +9,7 @@ Run everything from the root.
 
 ```bash
 pnpm install
-pnpm dev
+pnpm dev               # asks for your password once, for HTTPS; `PORTLESS=0 pnpm dev` does not
 pnpm build && pnpm start
 pnpm desktop           # `pnpm desktop:dev` for hot reload
 pnpm db:generate       # after changing the database schema
