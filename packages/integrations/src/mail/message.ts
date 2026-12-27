@@ -38,9 +38,13 @@ export function chooseTextParts(structure: MessagePart): TextPart[] {
     if (index >= MAX_PARTS) {
       break;
     }
+    const type = part.type.toLowerCase();
+    if (type === "message/rfc822") {
+      // An attached email has a text of its own.
+      continue;
+    }
     queue.push(...(part.childNodes ?? []).slice(0, MAX_PARTS));
 
-    const type = part.type.toLowerCase();
     if ((type !== "text/plain" && type !== "text/html") || isAttachment(part)) {
       continue;
     }
