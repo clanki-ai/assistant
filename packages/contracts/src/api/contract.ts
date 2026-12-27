@@ -85,7 +85,6 @@ type AnyInput = {
   params?: Record<string, string> | undefined;
   query?: QueryValues | undefined;
   body?: unknown;
-  signal?: AbortSignal;
   keepalive?: boolean;
 };
 
@@ -94,7 +93,7 @@ type QueryArgument<T> = {
   [K in keyof T]: Partial<Pick<T, K>> extends Pick<T, K> ? T[K] | undefined : T[K];
 };
 
-type Input<Path extends string, T extends EndpointTypes> = Pick<AnyInput, "signal" | "keepalive"> &
+type Input<Path extends string, T extends EndpointTypes> = Pick<AnyInput, "keepalive"> &
   ([keyof PathParams<Path>] extends [never]
     ? { params?: undefined }
     : { params: PathParams<Path> }) &
