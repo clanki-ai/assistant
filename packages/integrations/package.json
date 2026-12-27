@@ -10,6 +10,7 @@
     "./mail/login-limit": "./src/mail/login-limit.ts",
     "./mail/mail-sync": "./src/mail/mail-sync.ts",
     "./mail/settings": "./src/mail/settings.ts",
+    "./schema": "./src/schema.ts",
     "./sync-runs": "./src/sync-runs.ts"
   },
   "dependencies": {
