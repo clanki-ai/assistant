@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Database } from "lucide-react";
 
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { cn } from "@/lib/utils";
 
 type EntityButtonProps = {
@@ -10,23 +11,24 @@ type EntityButtonProps = {
 
 const buttonClassName = (size: "xs" | "sm") =>
   cn(
-    "touch-target inline-flex max-w-full shrink-0 items-center gap-1 rounded-2xl border border-border bg-muted/50 align-middle font-mono font-medium text-foreground no-underline transition-colors hover:bg-muted",
+    "touch-target inline-flex max-w-full shrink-0 items-center gap-1 rounded-2xl border border-border bg-muted/50 align-middle font-medium text-foreground no-underline transition-colors hover:bg-muted",
     size === "xs" ? "h-5 px-2 text-xs" : "h-6 px-2.5 text-xs",
   );
 
 export function EntityButton({ name, size = "xs" }: EntityButtonProps) {
+  const label = toReadableName(name);
   return (
     <Link
       to="/data/$entity"
       params={{ entity: name }}
-      aria-label={`View ${name} table`}
+      aria-label={`View the table ${label}`}
       className={buttonClassName(size)}
     >
       <Database
         className={cn("shrink-0 text-muted-foreground", size === "xs" ? "size-3" : "size-3.5")}
         aria-hidden
       />
-      <span className="truncate">{name}</span>
+      <span className="truncate">{label}</span>
     </Link>
   );
 }

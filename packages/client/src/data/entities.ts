@@ -2,9 +2,11 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import {
-  type ColumnType,
+  type ColumnRecord,
   type ColumnShape,
+  type linkRecordSchema,
   rowRecordSchema,
   type RowValues,
 } from "@clanki/contracts/ontology/types";
@@ -32,6 +34,12 @@ export const linksQuery = defineQuery(() => ({
   load: request(linksApi, "GET"),
   saved: { name: "links", schema: linksApi.endpoints.GET.data },
 }));
+
+export const reloadTables = Effect.all([reloadEntities, reload(linksQuery())], {
+  concurrency: "unbounded",
+});
+
+type Row = typeof rowRecordSchema.Type;
 
 export const rowsQuery = defineQuery((entity: string) => ({
   load: request(rowsApi, "GET", {
@@ -63,7 +71,7 @@ export const loadOlderRows = (name: RowListName) =>
   loadOlder(rowListQuery(name.entity, name.columns), rowPage(name));
 
 export const reloadRowList = ({ entity, columns }: RowListName) =>
-  Effect.all([reloadEntities, reload(rowListQuery(entity, columns))], { concurrency: "unbounded" });
+  Effect.all([reloadTables, reload(rowListQuery(entity, columns))], { concurrency: "unbounded" });
 
 export const rowQuery = defineQuery((entity: string, rowId: string) => ({
   // The server refuses to look for anything but a number.
@@ -76,7 +84,7 @@ export const rowQuery = defineQuery((entity: string, rowId: string) => ({
 }));
 
 export const reloadRow = ({ entity, rowId }: { entity: string; rowId: string }) =>
-  Effect.all([reload(rowQuery(entity, rowId)), reload(linksQuery())], {
+  Effect.all([reloadTables, reload(rowQuery(entity, rowId))], {
     concurrency: "unbounded",
   });
 
@@ -85,9 +93,41 @@ export const isLongColumn = (name: string) => name === "body_text" || name === "
 export const findTitleColumn = (columns: readonly ColumnShape[]) =>
   columns.find(({ name, type }) => type === "text" && !isLongColumn(name))?.name;
 
-export function formatValue(value: RowValues[string] | undefined, type?: ColumnType): string {
+export type ShownColumn = ColumnRecord & {
+  label: string;
+  /** The table that the column links to. */
+  target: string | null;
+};
+
+/** All but the ID, which means nothing to users. */
+export const getShownColumns = (
+  entity: { name: string; columns: readonly ColumnRecord[] },
+  links: ReadonlyArray<typeof linkRecordSchema.Type>,
+): ShownColumn[] =>
+  entity.columns
+    .filter(({ name }) => name !== "id")
+    .map((column) => {
+      const link = links.find(
+        ({ source, columnName }) => source === entity.name && columnName === column.name,
+      );
+      return {
+        ...column,
+        label: toReadableName(link?.linkName ?? column.name),
+        target: link?.target ?? null,
+      };
+    });
+
+export function formatValue(
+  // A row loaded before a column was added does not have it.
+  row: Partial<RowValues>,
+  { name, type, target }: Pick<ShownColumn, "name" | "type" | "target">,
+): string {
+  const value = row[name];
   if (value === null || value === undefined || value === "") {
     return "—";
+  }
+  if (target !== null) {
+    return `${toReadableName(target)} #${value}`;
   }
   if (type === "boolean") {
     // The server gives 1 or 0.
@@ -96,7 +136,13 @@ export function formatValue(value: RowValues[string] | undefined, type?: ColumnT
   return String(value);
 }
 
-export function getRowTitle(row: typeof rowRecordSchema.Type, column: string | undefined): string {
+export function getRowTitle(row: Row, column: string | undefined): string {
   const title = column === undefined ? "" : String(row[column] ?? "").trim();
   return title === "" ? `#${row.id}` : title;
+}
+
+/** For the top of its page, where a number alone would not say what it is. */
+export function getPageTitle(entity: { name: string; columns: readonly ColumnRecord[] }, row: Row) {
+  const title = getRowTitle(row, findTitleColumn(entity.columns));
+  return title === `#${row.id}` ? `${toReadableName(entity.name)} ${title}` : title;
 }

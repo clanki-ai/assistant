@@ -4,12 +4,15 @@ import { preload } from "@clanki/client/cache";
 import {
   entitiesQuery,
   formatValue,
+  getPageTitle,
+  getShownColumns,
   isLongColumn,
   linksQuery,
   preloadEntity,
   rowQuery,
 } from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
@@ -56,59 +59,50 @@ function EntityRowPage() {
     );
   }
 
-  // A row loaded before a column was added does not have it.
-  const values: Partial<typeof row> = row;
-  const outgoingLinks = links.filter((link) => link.source === entity.name);
-  const linkByColumn = new Map(outgoingLinks.map((link) => [link.columnName, link]));
-
   return (
     <Page
       backTo={{
         to: "/data/$entity",
         params: { entity: entity.name },
-        label: `Back to ${entity.name}`,
+        label: `Back to ${toReadableName(entity.name)}`,
       }}
     >
       <div className="space-y-5">
-        <h1 className="font-heading text-[clamp(1.35rem,4.5vw,2rem)] font-semibold tracking-tight">
-          {entity.name} #{row.id}
+        <h1 className="font-heading text-[clamp(1.35rem,4.5vw,2rem)] font-semibold tracking-tight wrap-anywhere">
+          {getPageTitle(entity, row)}
         </h1>
         <ErrorAlert title="Could not refresh the row" error={error} />
 
         <Card>
           <CardContent className="p-0">
-            {entity.columns.map((column, index) => {
-              const value = values[column.name];
-              const link = linkByColumn.get(column.name);
+            {getShownColumns(entity, links).map((column, index) => {
+              const value = row[column.name];
+              const text = formatValue(row, column);
 
               return (
                 <div key={column.name}>
                   {index > 0 ? <Separator /> : null}
                   <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <ColumnTypeIcon type={column.type} />
-                      <p className="m-0 text-sm font-medium">{column.name}</p>
+                      <ColumnTypeIcon column={column} />
+                      <p className="m-0 text-sm font-medium">{column.label}</p>
                     </div>
 
                     <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">
-                      {link && value !== undefined && value !== null ? (
+                      {column.target !== null && value !== undefined && value !== null ? (
                         <Link
                           to="/data/$entity/$rowId"
-                          params={{ entity: link.target, rowId: String(value) }}
-                          className="touch-target font-medium md:break-all"
+                          params={{ entity: column.target, rowId: String(value) }}
+                          className="touch-target font-medium wrap-anywhere underline underline-offset-4"
                         >
-                          {formatValue(value, column.type)}
-                          <span className="font-normal text-muted-foreground">
-                            {" "}
-                            → {link.target}
-                          </span>
+                          {text}
                         </Link>
                       ) : isLongColumn(column.name) ? (
                         <pre className="m-0 max-h-96 overflow-auto whitespace-pre-wrap break-words text-left font-sans">
-                          {formatValue(value, column.type)}
+                          {text}
                         </pre>
                       ) : (
-                        <span className="md:break-all">{formatValue(value, column.type)}</span>
+                        <span className="wrap-anywhere">{text}</span>
                       )}
                     </div>
                   </div>

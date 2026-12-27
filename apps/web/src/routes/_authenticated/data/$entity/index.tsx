@@ -6,19 +6,21 @@ import {
   findTitleColumn,
   formatValue,
   getRowTitle,
+  getShownColumns,
   isLongColumn,
   linksQuery,
   preloadEntity,
   rowsQuery,
 } from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
 import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -41,6 +43,18 @@ export const Route = createFileRoute("/_authenticated/data/$entity/")({
   component: EntityDetailPage,
 });
 
+function TableLink({ name }: { name: string }) {
+  return (
+    <Link
+      to="/data/$entity"
+      params={{ entity: name }}
+      className="touch-target font-medium underline underline-offset-4"
+    >
+      {toReadableName(name)}
+    </Link>
+  );
+}
+
 function EntityDetailPage() {
   const { entity: entityName } = Route.useParams();
   const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
@@ -48,35 +62,37 @@ function EntityDetailPage() {
   const { data: links, error: linksError } = useQuery(linksQuery());
 
   const entity = entities?.find(({ name }) => name === entityName);
-  if (!entity) {
+  const error = entitiesError ?? linksError;
+  if (!entity || !links) {
     return (
       <Page backTo={entityListBackTo}>
-        {entitiesError ? (
-          <ErrorAlert title="Could not load the table" error={entitiesError} />
+        {error ? (
+          <ErrorAlert title="Could not load the table" error={error} />
         ) : (
-          <CollectionStatusCard message={entities ? "Table not found." : "Loading table…"} />
+          <CollectionStatusCard
+            message={entities && !entity ? "Table not found." : "Loading table…"}
+          />
         )}
       </Page>
     );
   }
 
-  const entityLinks = links?.filter(
+  const entityLinks = links.filter(
     (link) => link.source === entity.name || link.target === entity.name,
   );
 
-  const userColumns = entity.columns.filter((column) => column.name !== "id");
-  const tableColumns = entity.columns.filter(({ name }) => !isLongColumn(name));
+  const columns = getShownColumns(entity, links);
   const titleColumn = findTitleColumn(entity.columns);
-  const cardColumns = tableColumns.filter(
-    ({ name }) => name !== "id" && name !== titleColumn && !name.endsWith("_id"),
-  );
+  // The title comes first, because it opens the row.
+  const titleLabel = columns.find(({ name }) => name === titleColumn)?.label ?? "Row";
+  const otherColumns = columns.filter(({ name }) => name !== titleColumn && !isLongColumn(name));
 
   return (
     <Page backTo={entityListBackTo}>
       <div className="space-y-6">
         <div className="space-y-2">
           <h1 className="font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
-            {entity.name}
+            {toReadableName(entity.name)}
           </h1>
           {entity.description ? (
             <p className="m-0 max-w-prose text-sm wrap-anywhere">{entity.description}</p>
@@ -85,70 +101,48 @@ function EntityDetailPage() {
             Created {formatEntityDate(entity.createdAt)}
           </p>
         </div>
-        <ErrorAlert title="Could not refresh the table" error={entitiesError} />
+        <ErrorAlert title="Could not refresh the table" error={error} />
 
         <section className="space-y-3">
-          <h2 className="text-base font-medium">Schema</h2>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            <li className="flex items-center gap-1.5 text-sm">
-              <ColumnTypeIcon type="integer" />
-              <span>id</span>
-            </li>
-            {userColumns.map((column) => (
-              <li key={column.name} className="flex items-start gap-1.5 text-sm">
-                <span className="flex h-lh items-center">
-                  <ColumnTypeIcon type={column.type} />
-                </span>
-                <span className="min-w-0 wrap-anywhere">
-                  {column.name}
-                  {column.required ? (
-                    <span className="text-muted-foreground"> (required)</span>
-                  ) : null}
-                  {column.description ? (
-                    <span className="block text-muted-foreground">{column.description}</span>
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <h2 className="text-base font-medium">Columns</h2>
+          {columns.length === 0 ? (
+            <p className="m-0 text-sm text-muted-foreground">No columns yet.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {columns.map((column) => (
+                <li key={column.name} className="flex items-start gap-1.5 text-sm">
+                  <span className="flex h-lh items-center">
+                    <ColumnTypeIcon column={column} />
+                  </span>
+                  <span className="min-w-0 wrap-anywhere">
+                    {column.label}
+                    {column.description ? (
+                      <span className="block text-muted-foreground">{column.description}</span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        {linksError || (entityLinks && entityLinks.length > 0) ? (
+        {entityLinks.length > 0 ? (
           <section className="space-y-3">
             <h2 className="text-base font-medium">Links</h2>
-            <ErrorAlert
-              title={links ? "Could not refresh the links" : "Could not load the links"}
-              error={linksError}
-            />
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {entityLinks?.map((link) => (
+              {entityLinks.map((link) => (
                 <li key={link.id}>
                   <Card size="sm">
                     <CardContent className="py-3 text-sm">
                       {link.source === entity.name ? (
                         <>
-                          <span className="font-medium">{link.linkName}</span>
-                          <span className="text-muted-foreground"> → </span>
-                          <Link
-                            to="/data/$entity"
-                            params={{ entity: link.target }}
-                            className="touch-target font-medium"
-                          >
-                            {link.target}
-                          </Link>
-                          <span className="text-muted-foreground"> via {link.columnName}</span>
+                          The column {toReadableName(link.linkName)} links to{" "}
+                          <TableLink name={link.target} />
                         </>
                       ) : (
                         <>
-                          Referenced by{" "}
-                          <Link
-                            to="/data/$entity"
-                            params={{ entity: link.source }}
-                            className="touch-target font-medium"
-                          >
-                            {link.source}
-                          </Link>
-                          <span className="text-muted-foreground"> ({link.linkName})</span>
+                          <TableLink name={link.source} /> links here, in its column{" "}
+                          {toReadableName(link.linkName)}
                         </>
                       )}
                     </CardContent>
@@ -194,23 +188,22 @@ function EntityDetailPage() {
                       className="block no-underline"
                     >
                       <Card size="sm" className="transition-colors hover:bg-muted/30">
-                        <CardHeader className="pb-2">
+                        <CardHeader>
                           <CardTitle className="truncate text-base">
                             {getRowTitle(row, titleColumn)}
                           </CardTitle>
-                          <CardDescription>id {row.id}</CardDescription>
                         </CardHeader>
-                        {cardColumns.length > 0 ? (
+                        {otherColumns.length > 0 ? (
                           <CardContent className="pt-0">
                             <dl className="grid grid-cols-1 gap-2">
-                              {cardColumns.slice(0, 3).map((column) => (
+                              {otherColumns.slice(0, 3).map((column) => (
                                 <div
                                   key={column.name}
                                   className="flex items-baseline justify-between gap-3 text-xs"
                                 >
-                                  <dt className="shrink-0 text-muted-foreground">{column.name}</dt>
+                                  <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
                                   <dd className="m-0 truncate text-right">
-                                    {formatValue(row[column.name], column.type)}
+                                    {formatValue(row, column)}
                                   </dd>
                                 </div>
                               ))}
@@ -228,27 +221,27 @@ function EntityDetailPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        {tableColumns.map((column) => (
-                          <TableHead key={column.name}>{column.name}</TableHead>
+                        <TableHead>{titleLabel}</TableHead>
+                        {otherColumns.map((column) => (
+                          <TableHead key={column.name}>{column.label}</TableHead>
                         ))}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {rows.map((row) => (
                         <TableRow key={row.id}>
-                          {tableColumns.map((column) => (
-                            <TableCell key={column.name}>
-                              {column.name === "id" ? (
-                                <Link
-                                  to="/data/$entity/$rowId"
-                                  params={{ entity: entity.name, rowId: String(row.id) }}
-                                  className="touch-target font-medium"
-                                >
-                                  {formatValue(row[column.name], column.type)}
-                                </Link>
-                              ) : (
-                                formatValue(row[column.name], column.type)
-                              )}
+                          <TableCell className="max-w-80 truncate">
+                            <Link
+                              to="/data/$entity/$rowId"
+                              params={{ entity: entity.name, rowId: String(row.id) }}
+                              className="touch-target font-medium underline underline-offset-4"
+                            >
+                              {getRowTitle(row, titleColumn)}
+                            </Link>
+                          </TableCell>
+                          {otherColumns.map((column) => (
+                            <TableCell key={column.name} className="max-w-80 truncate">
+                              {formatValue(row, column)}
                             </TableCell>
                           ))}
                         </TableRow>

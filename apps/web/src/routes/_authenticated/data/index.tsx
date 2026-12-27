@@ -2,8 +2,9 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Database } from "lucide-react";
 
 import { preload } from "@clanki/client/cache";
-import { entitiesQuery, linksQuery } from "@clanki/client/data/entities";
+import { entitiesQuery, getShownColumns, linksQuery } from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
@@ -62,7 +63,8 @@ function EntitiesIndexPage() {
               <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
                 <Database className="size-8 text-muted-foreground" aria-hidden />
                 <p className="m-0 text-sm text-muted-foreground">
-                  No data yet. Connect an integration, or ask Clanki to track something for you.
+                  No data yet. Connect a service in Settings, or ask Clanki to track something for
+                  you.
                 </p>
                 <Link to="/" className={buttonVariants()}>
                   Open chat
@@ -76,7 +78,7 @@ function EntitiesIndexPage() {
               .toSorted((a, b) => a.name.localeCompare(b.name))
               .map((entity) => {
                 const linkCount = linkCountByEntity[entity.name] ?? 0;
-                const userColumns = entity.columns.filter((column) => column.name !== "id");
+                const columns = getShownColumns(entity, links);
 
                 return (
                   <li key={entity.id}>
@@ -87,7 +89,7 @@ function EntitiesIndexPage() {
                     >
                       <div className="flex items-center justify-between gap-3">
                         <h2 className="m-0 min-w-0 font-heading md:truncate text-lg font-medium">
-                          {entity.name}
+                          {toReadableName(entity.name)}
                         </h2>
                         <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                       </div>
@@ -96,24 +98,22 @@ function EntitiesIndexPage() {
                         <p className="m-0 mt-1 text-sm wrap-anywhere">{entity.description}</p>
                       ) : null}
 
-                      {userColumns.length > 0 ? (
+                      {columns.length > 0 ? (
                         <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0">
-                          {userColumns.map((column) => (
+                          {columns.map((column) => (
                             <li
                               key={column.name}
                               className="flex items-center gap-1.5 text-sm text-muted-foreground"
                             >
-                              <ColumnTypeIcon type={column.type} />
-                              <span>{column.name}</span>
+                              <ColumnTypeIcon column={column} />
+                              <span>{column.label}</span>
                             </li>
                           ))}
                         </ul>
-                      ) : (
-                        <p className="m-0 mt-2 text-sm text-muted-foreground">id only</p>
-                      )}
+                      ) : null}
 
                       <p className="m-0 mt-2 text-xs text-muted-foreground">
-                        {userColumns.length} column{userColumns.length === 1 ? "" : "s"}
+                        {columns.length} column{columns.length === 1 ? "" : "s"}
                         {linkCount > 0 ? ` · ${linkCount} link${linkCount === 1 ? "" : "s"}` : ""}
                         {" · "}Created {formatEntityDate(entity.createdAt)}
                       </p>

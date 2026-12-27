@@ -4,12 +4,15 @@ import {
   entitiesQuery,
   formatValue,
   getRowTitle,
+  getShownColumns,
+  linksQuery,
   loadOlderRows,
-  reloadEntities,
   reloadRowList,
+  reloadTables,
   rowListQuery,
 } from "@clanki/client/data/entities";
 import { useMutation } from "@clanki/client/react";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { BodyText } from "#/components/body-text.tsx";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { MoreFooter } from "#/components/more-footer.tsx";
@@ -22,16 +25,17 @@ export default function RowsScreen() {
   const router = useRouter();
   const entities = useScreenQuery(entitiesQuery());
   const entity = entities.data?.find((candidate) => candidate.name === name);
-  const columns = entity && getListColumns(entity.columns);
+  const links = useScreenQuery(linksQuery());
+  const columns = entity && links.data && getListColumns(getShownColumns(entity, links.data));
   const list = columns && {
     entity: name,
-    columns: ["id", columns.title, ...columns.details]
+    columns: ["id", columns.title, ...columns.details.map((column) => column.name)]
       .filter((column) => column !== undefined)
       .join(","),
   };
   const rows = useScreenQuery(list ? rowListQuery(list.entity, list.columns) : null);
   const reloadAll = useMutation(reloadRowList);
-  const reloadColumns = useMutation(reloadEntities);
+  const reloadColumns = useMutation(reloadTables);
   const older = useMutation(loadOlderRows);
 
   const refresh = () => {
@@ -43,8 +47,8 @@ export default function RowsScreen() {
     }
   };
 
-  const title = <Stack.Screen options={{ title: name }} />;
-  if (entities.data && !columns) {
+  const title = <Stack.Screen options={{ title: toReadableName(name) }} />;
+  if (entities.data && !entity) {
     return (
       <Page>
         {title}
@@ -68,7 +72,9 @@ export default function RowsScreen() {
         renderItem={(row) => (
           <ListRow
             title={getRowTitle(row, columns?.title)}
-            details={columns?.details.map((column) => `${column}: ${formatValue(row[column])}`)}
+            details={columns?.details.map(
+              (column) => `${column.label}: ${formatValue(row, column)}`,
+            )}
             onPress={() =>
               router.push({
                 pathname: "/entities/[entity]/[rowId]",
@@ -78,8 +84,8 @@ export default function RowsScreen() {
           />
         )}
         emptyText="No rows yet"
-        errorTitle={`Could not load the rows of ${name}`}
-        error={entities.error ?? rows.error}
+        errorTitle={`Could not load the rows of ${toReadableName(name)}`}
+        error={entities.error ?? links.error ?? rows.error}
         isRefreshing={reloadAll.isPending || reloadColumns.isPending}
         onRefresh={refresh}
         onEndReached={older.error ? undefined : loadMore}

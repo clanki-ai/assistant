@@ -7,19 +7,19 @@ const integer = (name: string) => ({ name, type: "integer" as const, required: f
 
 describe("the columns of a list", () => {
   it("leaves out the text of a mail", () => {
-    const columns = [integer("id"), text("body_text"), text("subject"), text("body_html")];
+    const columns = [text("body_text"), text("subject"), text("body_html")];
     expect(
       getListColumns([...columns, text("sender"), integer("size"), text("label")]),
     ).toStrictEqual({
       title: "subject",
-      details: ["sender", "size"],
+      details: [text("sender"), integer("size")],
     });
   });
 
   it("has no title without a text column", () => {
-    expect(getListColumns([integer("id"), integer("steps")])).toStrictEqual({
+    expect(getListColumns([integer("steps")])).toStrictEqual({
       title: undefined,
-      details: ["steps"],
+      details: [integer("steps")],
     });
   });
 });

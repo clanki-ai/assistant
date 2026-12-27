@@ -7,7 +7,10 @@ import { data, fakeServer, lateAnswer, open, services, settle } from "../testing
 import {
   entitiesQuery,
   findTitleColumn,
+  formatValue,
+  getPageTitle,
   getRowTitle,
+  getShownColumns,
   loadOlderRows,
   preloadEntity,
   reloadRowList,
@@ -29,6 +32,7 @@ it.effect("adds older rows until there are none, and keeps them when a new row c
   Effect.gen(function* () {
     const server = fakeServer();
     server.answer("GET /api/entities", data([]));
+    server.answer("GET /api/links", data([]));
     server.answer(address(50), data(rows(60, 50)));
     server.answer(address(50, 11), data(rows(10, 10)));
     const list = yield* open(rowListQuery(film.entity, film.columns));
@@ -48,6 +52,7 @@ it.effect("adds the older rows also when the list was loaded again in the meanti
     const server = fakeServer();
     const late = lateAnswer();
     server.answer("GET /api/entities", data([]));
+    server.answer("GET /api/links", data([]));
     server.answer(address(50), data(rows(60, 50)));
     server.answer(address(50, 11), late.answer);
     server.answer(address(50, 12), data(rows(11, 11)));
@@ -100,4 +105,30 @@ it("names a row by its ID when it has no text, and never by the text of a mail",
   expect(getRowTitle({ id: 7, body_text: "Hello" }, findTitleColumn(columns.slice(0, 1)))).toBe(
     "#7",
   );
+});
+
+it("shows columns and values in words, without the ID", () => {
+  const managed = { type: "integer" as const, required: false, description: null, isManaged: true };
+  const columns = [
+    { ...managed, name: "id" },
+    { ...managed, name: "run_time" },
+    { ...managed, name: "made_by_id" },
+    { ...managed, name: "is_read", type: "boolean" as const },
+  ];
+  const link = {
+    id: 1,
+    source: "film_reel",
+    target: "film_maker",
+    linkName: "made_by",
+    columnName: "made_by_id",
+  };
+  const reel = { name: "film_reel", columns };
+  const row = { id: 7, run_time: 117, made_by_id: 3, is_read: 0 };
+  const shown = getShownColumns(reel, [link]);
+  expect(shown.map((column) => [column.label, formatValue(row, column)])).toStrictEqual([
+    ["Run time", "117"],
+    ["Made by", "Film maker #3"],
+    ["Is read", "No"],
+  ]);
+  expect(getPageTitle(reel, row)).toBe("Film reel #7");
 });
