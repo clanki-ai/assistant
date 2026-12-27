@@ -32,6 +32,7 @@ import { keepAccess } from "./access.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
 import { webBuild } from "./server-location.ts";
 import { createSetup } from "./setup.ts";
+import { openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 import { createVault, hasKeychain } from "./vault.ts";
@@ -230,6 +231,7 @@ async function stopOwnServer(): Promise<void> {
 async function startOwnServer(): Promise<string> {
   const port = await loadOrPickPort(join(app.getPath("userData"), "server-port"));
   const { flip, release } = createTailscaleSwitch({
+    settings: openDesktopSettings(join(home, "desktop-settings.json")),
     file: join(app.getPath("userData"), "tailscale.json"),
     port,
     env: process.env,
