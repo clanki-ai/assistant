@@ -253,7 +253,8 @@ async function startOwnServer(): Promise<string> {
     port,
     logFile,
     answer: async (message) =>
-      (await answerTailscaleRequest(message, flip)) ?? answerUpdateRequest(message, updates),
+      (await answerTailscaleRequest(message, flip)) ??
+      answerUpdateRequest(message, app.isPackaged ? app.getVersion() : null, updates),
   });
   server = started;
   void started.exited.then(() => {

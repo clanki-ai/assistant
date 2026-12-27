@@ -2,6 +2,7 @@ import { getRouteApi, Link, useLocation } from "@tanstack/react-router";
 import {
   AppWindow,
   ArrowDownToLine,
+  CircleCheck,
   Bug,
   Database,
   Settings,
@@ -43,6 +44,7 @@ export function AppSidebar() {
   // Only the desktop app updates itself, and only its own window may ask it.
   const update = useQuery(session.kind === "desktop" ? desktopUpdateQuery() : null);
   const install = useMutation(installDesktopUpdate);
+  const currentVersion = update.data?.current ?? null;
   const newVersion = update.data?.version ?? null;
   const pathname = useLocation({ select: (location) => location.pathname });
   const closeSheet = () => setOpenMobile(false);
@@ -106,6 +108,16 @@ export function AppSidebar() {
               </FooterLink>
             ) : null}
           </nav>
+          {newVersion === null && currentVersion !== null ? (
+            <span
+              role="img"
+              aria-label={`Clanki ${currentVersion} is up to date`}
+              title={`Clanki ${currentVersion} is up to date`}
+              className="flex size-7 items-center justify-center text-sidebar-foreground/50 [&_svg]:size-[1.125rem]"
+            >
+              <CircleCheck aria-hidden />
+            </span>
+          ) : null}
           {newVersion === null ? null : (
             <Button
               size="icon-sm"
