@@ -134,6 +134,13 @@ const webhookStepSchema = Schema.Struct({
   headers: Schema.optionalKey(recordOf(Schema.String)),
 });
 
+const sendNotificationStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("send_notification"),
+  title: Schema.optionalKey(nonEmptyStringSchema),
+  message: nonEmptyStringSchema,
+});
+
 /** @internal Exported for its tests. */
 export const automationStepSchema = unionBy("type", [
   runAgentStepSchema,
@@ -141,6 +148,7 @@ export const automationStepSchema = unionBy("type", [
   updateRowStepSchema,
   upsertRowStepSchema,
   webhookStepSchema,
+  sendNotificationStepSchema,
 ]);
 
 const rowTriggerSchema = strictStruct({

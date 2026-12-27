@@ -6,7 +6,7 @@ import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 import { NonRetryableJobError, type JobContext } from "../jobs/index.ts";
 import { StepFailed } from "./errors.ts";
-import { executeAutomationStep, type GenerateStructured } from "./executor.ts";
+import { executeAutomationStep, type StepServices } from "./executor.ts";
 import type { AutomationRunJob } from "./job.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
 import {
@@ -30,7 +30,7 @@ function toStepError(step: AutomationStep, cause: unknown): NonRetryableJobError
 export const executeAutomationRun = Effect.fnUntraced(function* (
   job: AutomationRunJob,
   { checkpoint }: JobContext,
-  generate: GenerateStructured,
+  services: StepServices,
 ) {
   const run = yield* findAutomationRun(job);
   const automation = yield* getAutomationByIdForExecution(job.automationId);
@@ -55,7 +55,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
         userId: automation.userId,
         automationRunId: run.id,
         modelChoice: automation.modelChoice,
-        generate,
+        ...services,
       },
     ).pipe(
       Effect.catchCause((cause) =>

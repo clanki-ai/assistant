@@ -29,5 +29,7 @@ export function StepSummary({ step }: StepSummaryProps) {
       );
     case "webhook":
       return <span>Webhook ({step.method})</span>;
+    case "send_notification":
+      return <span>Send notification</span>;
   }
 }

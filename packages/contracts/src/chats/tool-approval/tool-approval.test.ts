@@ -118,6 +118,23 @@ it("tells when a scheduled automation runs, and what it sends", () => {
   ]);
 });
 
+it("shows the text of a notification, and who else gets it", () => {
+  const tell = {
+    key: "tell",
+    type: "send_notification",
+    title: "New parcel",
+    message: "From {{steps.read.carrier}}",
+  };
+  const input = { name: "Tell me", definition: { ...definition, steps: [agent, tell] } };
+
+  expect(print(view("create_automation", input)).slice(-4)).toStrictEqual([
+    "2 Send a notification to your phones",
+    "Title: “New parcel”",
+    "Message: “From ” + [carrier] from step 1",
+    "! Expo and Apple deliver this text, so they can read it.",
+  ]);
+});
+
 it("shows a cron expression that is broken as it is", () => {
   const trigger = { type: "schedule", cron: "0 25 * * *", timeZone: "Europe/Amsterdam" };
   const input = { name: "Digest", definition: { ...definition, trigger, steps: [webhook] } };

@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
 import { AiPermanentError, type AppError, isAppError } from "@clanki/contracts/errors";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
+import type { Db } from "@clanki/db/service";
 import { insertRows, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
@@ -14,8 +15,14 @@ import { formatUpstreamError } from "./diagnostics.ts";
 import { StepFailed } from "./errors.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
-import { isMissingValue, resolveRowId, resolveRowValues } from "./templates.ts";
+import {
+  isMissingValue,
+  resolveRowId,
+  resolveRowValues,
+  resolveTemplateString,
+} from "./templates.ts";
 
+/** @internal Exported for its tests. */
 export type GenerateStructured = (options: {
   modelChoice: ModelChoice;
   systemPrompt: string;
@@ -23,11 +30,20 @@ export type GenerateStructured = (options: {
   schema: Record<string, unknown>;
 }) => Effect.Effect<unknown, AppError>;
 
-type StepOptions = {
+/** Answers with the number of phones. The same `id` again replaces the notification. */
+export type SendNotification = (notification: {
+  id: string;
+  title: string;
+  message: string;
+}) => Effect.Effect<number, never, Db>;
+
+/** What automations need from the app around them. */
+export type StepServices = { generate: GenerateStructured; sendNotification: SendNotification };
+
+type StepOptions = StepServices & {
   userId: string;
   automationRunId: number;
   modelChoice: ModelChoice;
-  generate: GenerateStructured;
 };
 
 function toAnswerError(cause: unknown): NonRetryableJobError | StepFailed {
@@ -142,6 +158,21 @@ const runWebhook = Effect.fnUntraced(function* (
   return { status, body: parseWebhookResponseBody(text) };
 });
 
+const runSendNotification = Effect.fnUntraced(function* (
+  step: Extract<AutomationStep, { type: "send_notification" }>,
+  context: RunContext,
+  { sendNotification, automationRunId }: StepOptions,
+) {
+  const title = resolveTemplateString(context, step.title ?? "").trim();
+  const message = resolveTemplateString(context, step.message).trim();
+  // A phone would show nothing, without an error.
+  if (title === "" && message === "") {
+    return yield* Effect.fail(new NonRetryableJobError("The notification has no text"));
+  }
+  const id = `${automationRunId}/${step.key}`;
+  return { phones: yield* sendNotification({ id, title, message }) };
+});
+
 // Only waiting for others can be interrupted, not a write.
 export const executeAutomationStep = Effect.fn("executeAutomationStep")(function* (
   step: AutomationStep,
@@ -170,5 +201,7 @@ export const executeAutomationStep = Effect.fn("executeAutomationStep")(function
       return yield* runUpsertRow(step, context).pipe(asAutomation);
     case "webhook":
       return yield* runWebhook(step, context);
+    case "send_notification":
+      return yield* runSendNotification(step, context, options);
   }
 }, Effect.uninterruptible);

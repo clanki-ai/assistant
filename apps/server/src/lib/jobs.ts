@@ -13,6 +13,7 @@ import {
   notificationJob,
   phoneNotificationJob,
   receiptJob,
+  sendAutomationNotification,
   sendToPhone,
   sendToPhones,
 } from "#/lib/notifications.ts";
@@ -24,14 +25,15 @@ export const jobRunnerLayer = JobRunner.layer<Db | MailSettings | MailSync>({
     handleJob(automationRunJob, {
       run: Effect.fnUntraced(function* (job, context) {
         const services = yield* Effect.context<Db>();
-        yield* executeAutomationRun(job, context, (options) =>
-          Effect.provideContext(generateStructured(options), services),
-        );
+        yield* executeAutomationRun(job, context, {
+          generate: (options) => Effect.provideContext(generateStructured(options), services),
+          sendNotification: sendAutomationNotification,
+        });
       }),
       onFailed: recordAutomationRunFailure,
     }),
     handleJob(mailSyncJob, { run: runMailSyncJob }),
-    handleJob(notificationJob, { run: sendToPhones }),
+    handleJob(notificationJob, { run: (job) => Effect.asVoid(sendToPhones(job)) }),
     handleJob(phoneNotificationJob, { run: sendToPhone }),
     handleJob(receiptJob, { run: checkReceipt }),
   ],

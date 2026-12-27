@@ -19,7 +19,7 @@ import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
-import type { GenerateStructured } from "./executor.ts";
+import type { GenerateStructured, SendNotification } from "./executor.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
 import { listAutomationRuns } from "./runs.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
@@ -31,6 +31,7 @@ let failSecond: boolean;
 let webhookOrigin: string;
 
 const generate = vi.fn<GenerateStructured>();
+const sendNotification = vi.fn<SendNotification>(() => Effect.succeed(2));
 
 const webhooks = createServer((request, response) => {
   hits.push(request.url ?? "");
@@ -76,7 +77,7 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   assert(run);
   const job = { automationId: automation.id, eventId: run.eventId };
   return {
-    execute: executeAutomationRun(job, { checkpoint: Effect.void }, generate),
+    execute: executeAutomationRun(job, { checkpoint: Effect.void }, { generate, sendNotification }),
     recordFailure: (error: Error) => recordAutomationRunFailure(job, error),
     loadRun,
   };
@@ -165,6 +166,37 @@ describe("executeAutomationRun", () => {
       ),
       Effect.provide(Db.layer),
     ),
+  );
+
+  it.effect("sends a notification with the values of the row", () =>
+    Effect.gen(function* () {
+      const { execute, loadRun } = yield* triggerRun([
+        {
+          key: "tell",
+          type: "send_notification",
+          title: "New {{trigger.entity}}",
+          message: "Number {{trigger.rowId}} came in",
+        },
+      ]);
+
+      yield* execute;
+
+      expect(sendNotification.mock.lastCall?.[0]).toMatchObject({
+        title: "New order",
+        message: "Number 1 came in",
+      });
+      expect(yield* loadRun).toMatchObject({ stepResults: { tell: { phones: 2 } } });
+    }).pipe(Effect.provide(Db.layer)),
+  );
+
+  it.effect("fails when a notification turns out to have no text", () =>
+    Effect.gen(function* () {
+      const { execute } = yield* triggerRun([
+        { key: "tell", type: "send_notification", message: "{{trigger.row.nothing}}" },
+      ]);
+
+      expect((yield* Effect.flip(execute)).message).toMatch(/no text/);
+    }).pipe(Effect.provide(Db.layer)),
   );
 
   const askStep: AutomationStep = {

@@ -19,6 +19,7 @@ import {
   hasNotifications,
   phoneNotificationJob,
   receiptJob,
+  sendAutomationNotification,
   sendToPhone,
   sendToPhones,
   turnOffNotifications,
@@ -62,14 +63,25 @@ const connect = Effect.fnUntraced(function* (pushToken: string) {
 const takeJobs = ({ name }: { name: string }) =>
   query((db) => db.delete(jobs).where(eq(jobs.type, name)).returning());
 const decodeSend = Schema.decodeUnknownEffect(Schema.fromJsonString(phoneNotificationJob.payload));
+const decodeMessages = Schema.decodeUnknownSync(
+  Schema.Tuple([
+    Schema.Struct({
+      to: Schema.String,
+      title: Schema.optionalKey(Schema.String),
+      body: Schema.String,
+      collapseId: Schema.String.check(Schema.isMaxLength(64)),
+    }),
+  ]),
+);
 const decodeReceipt = Schema.decodeUnknownEffect(Schema.fromJsonString(receiptJob.payload));
-/** The jobs that send a notification, one for each phone. */
-const prepare = Effect.fnUntraced(function* (notification: Parameters<typeof sendToPhones>[0]) {
-  yield* sendToPhones(notification);
+const takeSends = Effect.gen(function* () {
   return yield* Effect.forEach(yield* takeJobs(phoneNotificationJob), ({ payload }) =>
     decodeSend(payload),
   );
 });
+/** The jobs that send a notification, one for each phone. */
+const prepare = (notification: Parameters<typeof sendToPhones>[0]) =>
+  Effect.andThen(sendToPhones(notification), takeSends);
 const send = (notification: Parameters<typeof sendToPhones>[0]) =>
   Effect.flatMap(prepare(notification), (phones) => Effect.forEach(phones, sendToPhone));
 
@@ -87,6 +99,34 @@ it.effect("tells Expo only that there is something, and in which chat", () =>
       [{ ...rest, body: "You have a new message." }],
       [{ ...rest, body: "Clanki needs your approval." }],
     ]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("sends the text of an automation, and replaces it when the step runs again", () =>
+  Effect.gen(function* () {
+    yield* connect(PHONE);
+    const tell = Effect.fnUntraced(function* (title: string, message: string) {
+      const phones = yield* sendAutomationNotification({ id: "a".repeat(80), title, message });
+      accept("receipt-1");
+      yield* Effect.forEach(yield* takeSends, sendToPhone);
+      return phones;
+    });
+
+    expect(yield* tell("", "🚚".repeat(600))).toBe(1);
+    yield* tell("Parcel", "It is here");
+
+    const [first, second] = sentBodies().map((body) => decodeMessages(body)[0]);
+    expect(first).toStrictEqual({
+      to: PHONE,
+      body: `${"🚚".repeat(249)}…`,
+      collapseId: first?.collapseId,
+    });
+    expect(second).toStrictEqual({
+      to: PHONE,
+      title: "Parcel",
+      body: "It is here",
+      collapseId: first?.collapseId,
+    });
   }).pipe(Effect.provide(services)),
 );
 

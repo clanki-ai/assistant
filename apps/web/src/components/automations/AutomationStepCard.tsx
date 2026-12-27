@@ -1,4 +1,4 @@
-import { Bot, Filter, Globe, Pencil, Plus, Replace, type LucideIcon } from "lucide-react";
+import { Bell, Bot, Filter, Globe, Pencil, Plus, Replace, type LucideIcon } from "lucide-react";
 
 import { StepSummary } from "#/components/automations/StepSummary.tsx";
 import {
@@ -25,6 +25,7 @@ const STEP_ICONS: Record<AutomationStep["type"], LucideIcon> = {
   update_row: Pencil,
   upsert_row: Replace,
   webhook: Globe,
+  send_notification: Bell,
 };
 
 type AutomationStepCardProps = {
@@ -75,6 +76,8 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
         {step.type === "webhook" ? (
           <p className="m-0 break-all font-mono text-xs text-muted-foreground">{step.url}</p>
         ) : null}
+
+        {step.type === "send_notification" ? <NotificationDetails step={step} /> : null}
       </CardContent>
     </Card>
   );
@@ -125,6 +128,24 @@ function FieldMappingTable({ title, values }: { title: string; values: RowValues
           ))}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+
+function NotificationDetails({
+  step,
+}: {
+  step: Extract<AutomationStep, { type: "send_notification" }>;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="space-y-1 rounded-lg bg-muted p-3 text-sm break-words whitespace-pre-wrap">
+        {step.title ? <p className="m-0 font-medium">{step.title}</p> : null}
+        <p className="m-0 text-muted-foreground">{step.message}</p>
+      </div>
+      <p className="m-0 text-xs text-muted-foreground">
+        Goes to every phone with “Notify this phone” turned on in the settings of the app.
+      </p>
     </div>
   );
 }

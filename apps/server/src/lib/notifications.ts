@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -7,13 +9,15 @@ import { AppError } from "@clanki/contracts/errors";
 import type { Database } from "@clanki/db";
 import { sessions } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
+import type { SendNotification } from "@clanki/engine/automations/executor";
 import { enqueueJob, type JobType, NonRetryableJobError } from "@clanki/engine/jobs";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 
 /**
  * Notifications for the phone app. They go through the push service of Expo, which passes them on to
- * Apple. Expo gets only the texts below and the ID of the chat: nothing of what the chat is about.
+ * Apple. About a chat, Expo gets only the texts below and its ID: nothing of what it is about.
+ * An automation sends the text that the user approved, which can hold their data.
  */
 const EXPO_URL = "https://exp.host/--/api/v2/push";
 const TEXTS = {
@@ -29,8 +33,23 @@ const notificationFields = {
 };
 const notificationSchema = Schema.Struct(notificationFields);
 type Notification = typeof notificationSchema.Type;
+
+const automationNotificationFields = {
+  about: Schema.Literal("automation"),
+  collapseId: Schema.String,
+  title: Schema.String,
+  message: Schema.String,
+};
+type AutomationNotification = Schema.Struct.Type<typeof automationNotificationFields>;
+/** Apple refuses more than 4 KB, and a phone shows only a few lines. */
+const MAX_TITLE_LENGTH = 100;
+const MAX_MESSAGE_LENGTH = 500;
+
 // Jobs name the session of a phone, and never its token, which must be gone once the user says so.
-const phoneNotificationSchema = Schema.Struct({ ...notificationFields, sessionId: Schema.String });
+const phoneNotificationSchema = Schema.Union([
+  Schema.Struct({ ...notificationFields, sessionId: Schema.String }),
+  Schema.Struct({ ...automationNotificationFields, sessionId: Schema.String }),
+]);
 const receiptSchema = Schema.Struct({ sessionId: Schema.String, receiptId: Schema.String });
 
 export const notificationJob: JobType<Notification> = {
@@ -154,8 +173,13 @@ const handleOutcome = Effect.fnUntraced(function* (token: string, outcome: Outco
   );
 });
 
-/** Gives each phone a job of its own, so that a phone that fails does not affect the others. */
-export const sendToPhones = Effect.fnUntraced(function* (notification: Notification) {
+/**
+ * Gives each phone a job of its own, so that a phone that fails does not affect the others. Answers
+ * with the number of phones.
+ */
+export const sendToPhones = Effect.fnUntraced(function* (
+  notification: Notification | AutomationNotification,
+) {
   const now = yield* Clock.currentTimeMillis;
   const phones = yield* query((db) =>
     db
@@ -165,14 +189,45 @@ export const sendToPhones = Effect.fnUntraced(function* (notification: Notificat
   );
   const [first, ...rest] = phones;
   if (!first) {
-    return;
+    return 0;
   }
   yield* query((db) => {
     const enqueue = ({ sessionId }: typeof first) =>
       enqueueJob(db, phoneNotificationJob, { ...notification, sessionId });
     return db.batch([enqueue(first), ...rest.map(enqueue)]);
   });
+  return phones.length;
 });
+
+/** Without half an emoji at the end, which is not valid text. */
+const shorten = (text: string, maxLength: number) =>
+  text.length > maxLength
+    ? `${text.slice(0, maxLength - 1).replace(/[\uD800-\uDBFF]$/, "")}…`
+    : text;
+
+export const sendAutomationNotification: SendNotification = ({ id, title, message }) =>
+  sendToPhones({
+    about: "automation",
+    // Apple takes at most 64 bytes, and the key of a step can be longer.
+    collapseId: createHash("sha256").update(id).digest("base64url"),
+    title: shorten(title, MAX_TITLE_LENGTH),
+    message: shorten(message, MAX_MESSAGE_LENGTH),
+  });
+
+type PhoneNotification = typeof phoneNotificationSchema.Type;
+
+const describeNotification = (notification: PhoneNotification) =>
+  notification.about === "automation"
+    ? {
+        ...(notification.title === "" ? {} : { title: notification.title }),
+        body: notification.message,
+        collapseId: notification.collapseId,
+      }
+    : {
+        body: TEXTS[notification.about],
+        data: { chatId: notification.chatId },
+        collapseId: notification.chatId,
+      };
 
 /** Null when the user turned notifications off, or removed the phone. */
 const findToken = (sessionId: string) =>
@@ -181,22 +236,13 @@ const findToken = (sessionId: string) =>
   ).pipe(Effect.map(([phone]) => phone?.token ?? null));
 
 /** When this runs twice, the second notification takes the place of the first. */
-export const sendToPhone = Effect.fnUntraced(function* ({
-  sessionId,
-  chatId,
-  about,
-}: typeof phoneNotificationSchema.Type) {
+export const sendToPhone = Effect.fnUntraced(function* (notification: PhoneNotification) {
+  const { sessionId } = notification;
   const token = yield* findToken(sessionId);
   if (token === null) {
     return;
   }
-  const message = {
-    to: token,
-    body: TEXTS[about],
-    sound: "default",
-    data: { chatId },
-    collapseId: chatId,
-  };
+  const message = { to: token, sound: "default", ...describeNotification(notification) };
   const [ticket] = (yield* askExpo("send", [message], ticketsSchema)).data;
   yield* handleOutcome(token, ticket);
   if (ticket.status === "ok" && ticket.id !== undefined) {
