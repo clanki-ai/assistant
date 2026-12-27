@@ -11,14 +11,15 @@ import type {
   OntologyEvent,
   RowValues,
 } from "@clanki/contracts/ontology/types";
+import { topics } from "@clanki/contracts/topics";
 import type { Database } from "@clanki/db";
+import { announce } from "@clanki/db/changes";
 import { entityTableName } from "@clanki/db/entity-tables";
 import { quoteIdentifier } from "@clanki/db/identifiers";
 import { integrationExternalIds } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 import { trustRows } from "@clanki/db/trust-rows";
 
-import { announceRowChanges } from "./changes.ts";
 import { entityTableSql } from "./ddl.ts";
 import { getEntityByName, requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
@@ -192,7 +193,7 @@ const writeWithEvents = Effect.fnUntraced(function* (
   const rows = yield* query(async (db) => {
     const [written] = await db.batch([db.all(write), ...getStatements(db), ...publish(db)]);
     // In here, because an interruption waits for a query and no longer.
-    announceRowChanges(changes.map(({ entity }) => entity));
+    announce(changes.map(({ entity }) => topics.rows(entity)));
     return written;
   });
   return trustRows<SavedRow>(rows);

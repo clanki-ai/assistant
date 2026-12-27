@@ -12,6 +12,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import type { Topic } from "@clanki/contracts/topics";
+
+import { type Changes, isFollowing, mayHaveChanged } from "./changes.ts";
 import { type ClientError, Refused, SessionEnded, Unreachable } from "./errors.ts";
 import { explain, type Platform } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
@@ -23,6 +26,14 @@ const KEEP_FOR = "5 minutes";
 /** The first failure can be a server that starts again, so nobody hears of it. */
 const FIRST_RETRY = "1 second";
 const NEXT_RETRIES = "3 seconds";
+/** Between two loads for a topic, which a mail sync changes several times a second. */
+const REST_MS = 1000;
+
+/** Gets the topics of each request that a query makes. */
+export const AskedTopics = Context.Reference<(topics: readonly Topic[]) => void>(
+  "@clanki/client/AskedTopics",
+  { defaultValue: () => () => undefined },
+);
 
 export type QueryState<A> = {
   /** The newest data. Stays when loading it again fails, so show `error` as well. */
@@ -62,12 +73,20 @@ type Entry<A> = {
   readonly invalidate: () => void;
   readonly forget: () => void;
   readonly resume: () => void;
+  /** What its answers depend on, as far as it has asked for them. */
+  readonly topics: ReadonlySet<Topic>;
+  readonly isWatched: () => boolean;
+  /** For a change on the server, which can be one of many in a row. */
+  readonly refresh: () => void;
   readonly clear: () => void;
   readonly addChange: (change: (data: A) => A) => void;
   readonly removeChange: (change: (data: A) => A) => void;
 };
 
-type AnyEntry = Pick<Entry<never>, "invalidate" | "forget" | "resume" | "clear">;
+type AnyEntry = Pick<
+  Entry<never>,
+  "invalidate" | "forget" | "resume" | "clear" | "topics" | "isWatched" | "refresh"
+>;
 
 export type Query<A> = { readonly find: (cache: Cache["Service"]) => Entry<A> };
 type AnyQuery = { readonly find: (cache: Cache["Service"]) => AnyEntry };
@@ -83,34 +102,72 @@ export class Cache extends Context.Service<
     ) => Fiber.Fiber<A, ClientError>;
     readonly now: () => number;
     readonly isActive: Latch.Latch;
+    /** Keeps the stream of changes open while a query on screen needs it. */
+    readonly followChanges: () => void;
     readonly clear: () => void;
   }
 >()("@clanki/client/Cache") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.gen(function* () {
-      const fibers = yield* FiberSet.make<unknown, ClientError>();
-      const services = yield* Effect.context<Platform | Session>();
-      const clock = yield* Clock.Clock;
-      const entries = new Set<AnyEntry>();
-      const cache: Cache["Service"] = {
-        entries,
-        fork: (effect) => {
-          const fiber = Effect.runForkWith(Context.add(services, Cache, cache))(explain(effect));
-          FiberSet.addUnsafe(fibers, fiber);
-          return fiber;
-        },
-        now: () => clock.currentTimeMillisUnsafe(),
-        isActive: Latch.makeUnsafe(true),
-        clear: () => {
-          for (const entry of entries) {
-            entry.clear();
+  static readonly layer = (changesQuery: Query<Changes>) =>
+    Layer.effect(
+      this,
+      Effect.gen(function* () {
+        const fibers = yield* FiberSet.make<unknown, ClientError>();
+        const services = yield* Effect.context<Platform | Session>();
+        const clock = yield* Clock.Clock;
+        const entries = new Set<AnyEntry>();
+        const isActive = Latch.makeUnsafe(true);
+        let stopFollowing: (() => void) | null = null;
+        const cache: Cache["Service"] = {
+          entries,
+          fork: (effect) => {
+            const fiber = Effect.runForkWith(Context.add(services, Cache, cache))(explain(effect));
+            FiberSet.addUnsafe(fibers, fiber);
+            return fiber;
+          },
+          now: () => clock.currentTimeMillisUnsafe(),
+          isActive,
+          followChanges: () => {
+            const isNeeded =
+              isActive.isOpen() &&
+              [...entries].some(({ topics, isWatched }) => topics.size > 0 && isWatched());
+            if (isNeeded) {
+              stopFollowing ??= changes.subscribe(() => undefined);
+            } else {
+              stopFollowing?.();
+              stopFollowing = null;
+            }
+          },
+          clear: () => {
+            for (const entry of entries) {
+              entry.clear();
+            }
+          },
+        };
+
+        const changes = changesQuery.find(cache);
+        let last = changes.getState();
+        // For good, so that it knows what was there before.
+        changes.hold(() => {
+          const before = last;
+          last = changes.getState();
+          // The first connection counts: what was loaded before it can have changed since.
+          // A connection that never began has hidden nothing, and neither has a session that ended.
+          if (
+            before.data === undefined ||
+            last.data === undefined ||
+            (!isFollowing(before) && before.data.connection === last.data.connection)
+          ) {
+            return;
           }
-        },
-      };
-      return cache;
-    }),
-  );
+          for (const { topics, refresh } of entries) {
+            if (topics.size > 0 && mayHaveChanged(before, last, [...topics])) {
+              refresh();
+            }
+          }
+        });
+        return cache;
+      }),
+    );
 }
 
 function makeEntry<A>(
@@ -128,6 +185,10 @@ function makeEntry<A>(
   let error: ClientError | null = null;
   /** Null when it has to be loaded, whatever its age. */
   let loadedAt: number | null = null;
+  let startedAt = -Infinity;
+  /** A topic changed since the last load started, so its answer can be from before that. */
+  let isOutdated = false;
+  const topics = new Set<Topic>();
   let isForgotten = false;
   let state: QueryState<A> = NOTHING;
   const listeners = new Set<() => void>();
@@ -188,20 +249,31 @@ function makeEntry<A>(
     }
   });
 
+  const noteTopics = (asked: readonly Topic[]) => {
+    for (const topic of asked) {
+      topics.add(topic);
+    }
+    cache.followChanges();
+  };
+
   const startLoad = () => {
     if (loading) {
       return loading;
     }
+    startedAt = now();
+    isOutdated = false;
     loading = fork(
       Effect.gen(function* () {
         // Or it could end before `loading` is set.
         yield* Effect.yieldNow;
         yield* readSaved;
         const { load } = options;
-        const data = yield* explain(Effect.isEffect(load) ? load : load(base));
+        const data = yield* explain(Effect.isEffect(load) ? load : load(base)).pipe(
+          Effect.provideService(AskedTopics, noteTopics),
+        );
         // Keeps the same object when nothing changed, and with it what React made of it.
         base = base !== undefined && Equal.equals(base, data) ? base : data;
-        loadedAt = now();
+        loadedAt = isOutdated ? null : now();
         error = null;
         loading = null;
         publish();
@@ -243,6 +315,11 @@ function makeEntry<A>(
     });
 
     for (;;) {
+      if (!mustLoad && isOutdated) {
+        yield* Effect.sleep(Math.max(0, startedAt + REST_MS - now()));
+        yield* isActive.await;
+        mustLoad = true;
+      }
       if (!mustLoad && !isLive()) {
         const pause = base === undefined ? null : (options.refreshEvery?.(base) ?? null);
         if (pause === null) {
@@ -298,6 +375,7 @@ function makeEntry<A>(
     changes.clear();
     error = null;
     loadedAt = null;
+    isOutdated = false;
     publish();
   };
 
@@ -326,6 +404,10 @@ function makeEntry<A>(
       if (isFirst || (isStale() && loading === null)) {
         restart(isStale());
       }
+      // The stream of changes is a query too, and has none.
+      if (topics.size > 0) {
+        cache.followChanges();
+      }
     }
     return () => {
       listeners.delete(listener);
@@ -339,6 +421,7 @@ function makeEntry<A>(
               if (watchers.size === 0) {
                 stopLoad();
                 publish();
+                cache.followChanges();
               }
             }),
           ),
@@ -430,6 +513,16 @@ function makeEntry<A>(
       const wantsData = error !== null || (options.refreshOnReturn !== false && isStale());
       if (watchers.size > 0 && loading === null && !isForgotten && wantsData) {
         restart(true);
+      }
+    },
+    topics,
+    isWatched: () => watchers.size > 0,
+    refresh: () => {
+      isOutdated = true;
+      loadedAt = null;
+      // A load that is under way ends first, or a slow one never would.
+      if (watchers.size > 0 && loading === null && !isForgotten) {
+        restart(false);
       }
     },
     clear,

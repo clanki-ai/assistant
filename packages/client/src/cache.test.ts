@@ -7,12 +7,14 @@ import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import { defineApi, endpoint } from "@clanki/contracts/api/contract";
+import { topics } from "@clanki/contracts/topics";
 
 import { Cache, defineQuery, invalidate, optimistic, preload, reload, update } from "./cache.ts";
 import { request } from "./request.ts";
 import { SavedAnswers } from "./saved.ts";
 import {
   data,
+  eventStream,
   fakeServer,
   lateAnswer,
   open,
@@ -341,5 +343,192 @@ describe("saved data", () => {
         expect(files.size).toBe(0);
       }).pipe(Effect.provide(startApp(files)));
     }),
+  );
+});
+
+describe("topics", () => {
+  const HEAT = "GET /api/films/heat/actors";
+  const actorsApi = defineApi("/api/films/$film/actors", {
+    GET: endpoint({
+      data: Schema.Array(Schema.String),
+      topics: (getParam) => [topics.rows(getParam("film"))],
+    }),
+    POST: endpoint({ data: Schema.String }),
+  });
+  const actorsQuery = defineQuery((film: string) => ({
+    load: request(actorsApi, "GET", { params: { film } }),
+  }));
+  const later = Effect.andThen(TestClock.adjust("1 second"), settle);
+
+  /** Has the actors of Heat on screen, and follows the changes. */
+  const openHeat = Effect.fnUntraced(function* () {
+    const server = fakeServer();
+    const connect = () => {
+      const stream = eventStream();
+      server.answer("GET /api/changes", stream.answer);
+      return stream;
+    };
+    const stream = connect();
+    server.answer(HEAT, data(["Pacino"]));
+    const actors = yield* open(actorsQuery("heat"));
+    stream.send({ type: "following" });
+    yield* settle;
+    // The first connection loads it again, and then it rests.
+    yield* later;
+    yield* later;
+    const change = (film: string) => {
+      stream.send({ type: "changed", topics: [topics.rows(film)] });
+      return settle;
+    };
+    const count = (name = HEAT) => server.requests.filter((asked) => asked === name).length;
+    return { server, stream, connect, actors, change, count };
+  });
+
+  it.effect("loads again what is on screen when its topic changes, and nothing else", () =>
+    Effect.gen(function* () {
+      const { server, actors, change, count } = yield* openHeat();
+      server.answer(HEAT, data(["Pacino", "De Niro"]));
+      yield* change("alien");
+      expect(count()).toBe(2);
+      yield* change("heat");
+      expect(count()).toBe(3);
+      expect(actors.read().data).toStrictEqual(["Pacino", "De Niro"]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("loads again after the first connection, which came after the first load", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      const stream = eventStream();
+      server.answer("GET /api/changes", stream.answer);
+      server.answer(HEAT, data(["Pacino"]));
+      const actors = yield* open(actorsQuery("heat"));
+      server.answer(HEAT, data(["Pacino", "De Niro"]));
+      stream.send({ type: "following" });
+      yield* settle;
+      yield* later;
+      expect(actors.read().data).toStrictEqual(["Pacino", "De Niro"]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("loads what is not on screen only once a screen shows it", () =>
+    Effect.gen(function* () {
+      const { server, change, count } = yield* openHeat();
+      const ALIEN = "GET /api/films/alien/actors";
+      const late = lateAnswer();
+      server.answer(ALIEN, late.answer);
+      const loading = yield* Effect.forkChild(preload(actorsQuery("alien")));
+      yield* settle;
+      yield* change("alien");
+      late.resolve(data(["Holm"])());
+      yield* Fiber.join(loading);
+      yield* later;
+      expect(count(ALIEN)).toBe(1);
+      server.answer(ALIEN, data(["Holm", "Weaver"]));
+      expect((yield* open(actorsQuery("alien"))).read().data).toStrictEqual(["Holm", "Weaver"]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("loads once a second while a topic goes on changing, and once after that", () =>
+    Effect.gen(function* () {
+      const { server, actors, change, count } = yield* openHeat();
+      for (let turn = 0; turn < 10; turn += 1) {
+        yield* change("heat");
+        yield* TestClock.adjust("200 millis");
+        yield* settle;
+      }
+      expect(count()).toBe(5);
+      yield* change("heat");
+      server.answer(HEAT, data(["Kilmer"]));
+      yield* later;
+      expect(actors.read().data).toStrictEqual(["Kilmer"]);
+      yield* later;
+      expect(count()).toBe(6);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("lets a slow load end, and loads again for what changed meanwhile", () =>
+    Effect.gen(function* () {
+      const { server, actors, change, count } = yield* openHeat();
+      const slow = lateAnswer();
+      server.answer(HEAT, slow.answer);
+      yield* change("heat");
+      yield* later;
+      yield* change("heat");
+      yield* later;
+      expect(count()).toBe(3);
+      server.answer(HEAT, data(["Kilmer"]));
+      slow.resolve(data(["De Niro"])());
+      yield* settle;
+      expect(count()).toBe(4);
+      expect(actors.read().data).toStrictEqual(["Kilmer"]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("loads again on every new connection, which can have missed a change", () =>
+    Effect.gen(function* () {
+      const { server, stream, connect, actors, count } = yield* openHeat();
+      expect(count()).toBe(2);
+      const next = connect();
+      server.answer(HEAT, data(["Kilmer"]));
+      stream.end();
+      yield* settle;
+      yield* later;
+      expect(count()).toBe(2);
+      next.send({ type: "following" });
+      yield* settle;
+      expect(actors.read()).toStrictEqual({ data: ["Kilmer"], error: null, isLoading: false });
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("keeps a change on screen while its write runs, also when its topic changes", () =>
+    Effect.gen(function* () {
+      const { server, actors, change } = yield* openHeat();
+      const write = lateAnswer();
+      server.answer("POST /api/films/heat/actors", write.answer);
+      const writing = yield* Effect.forkChild(
+        optimistic(
+          actorsQuery("heat"),
+          addAlien,
+          request(actorsApi, "POST", { params: { film: "heat" } }),
+        ),
+      );
+      yield* settle;
+      yield* change("heat");
+      expect(actors.read().data).toStrictEqual(["Pacino", "Alien"]);
+
+      const old = lateAnswer();
+      server.answer(HEAT, old.answer);
+      yield* later;
+      yield* change("heat");
+      server.answer(HEAT, data(["Pacino", "Alien", "Voight"]));
+      write.resolve(data("Alien")());
+      yield* Fiber.join(writing);
+      old.resolve(data(["Pacino"])());
+      yield* settle;
+      expect(actors.read().data).toStrictEqual(["Pacino", "Alien", "Voight"]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("has a connection only while a query with topics is on a screen that can be seen", () =>
+    Effect.gen(function* () {
+      const { stream, connect, actors } = yield* openHeat();
+      const { isActive, followChanges } = yield* Cache;
+      const second = connect();
+      yield* isActive.close;
+      followChanges();
+      yield* settle;
+      expect(stream.state.isAborted).toBe(true);
+
+      yield* isActive.open;
+      followChanges();
+      yield* settle;
+      second.send({ type: "following" });
+      yield* settle;
+      expect(second.state.isAborted).toBe(false);
+      actors.close();
+      yield* settle;
+      expect(second.state.isAborted).toBe(true);
+    }).pipe(Effect.provide(services)),
   );
 });

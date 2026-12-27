@@ -43,7 +43,8 @@
     "./providers/status": "./src/providers/status.ts",
     "./parse": "./src/parse.ts",
     "./schema": "./src/schema.ts",
-    "./tool-input": "./src/tool-input.ts"
+    "./tool-input": "./src/tool-input.ts",
+    "./topics": "./src/topics.ts"
   },
   "dependencies": {
     "cronstrue": "^3.71.0",

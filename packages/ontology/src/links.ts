@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
 import { linkColumnName, type CreateLinkInput } from "@clanki/contracts/ontology/types";
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import { ontologyEntities, ontologyLinks } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
@@ -80,8 +82,8 @@ export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
     targetEntity.name,
     input.required,
   );
-  const [[created]] = yield* query((db) =>
-    db.batch([
+  const [[created]] = yield* query(async (db) => {
+    const saved = await db.batch([
       db
         .insert(ontologyLinks)
         .values({
@@ -92,8 +94,10 @@ export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
         })
         .returning(),
       db.run(sql.raw(alterTableSql)),
-    ]),
-  );
+    ]);
+    announce([topics.entities]);
+    return saved;
+  });
   if (!created) {
     return yield* Effect.die(new Error("The link was not returned after it was created"));
   }

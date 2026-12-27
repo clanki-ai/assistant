@@ -8,7 +8,9 @@ import type {
   EntityColumn,
   UpdateEntityInput,
 } from "@clanki/contracts/ontology/types";
+import { topics } from "@clanki/contracts/topics";
 import type { Database } from "@clanki/db";
+import { announce } from "@clanki/db/changes";
 import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
@@ -162,8 +164,8 @@ export const createEntity = Effect.fnUntraced(function* (
 
   yield* checkNewColumnNames(input.columns);
 
-  const [[entity]] = yield* query((db) =>
-    db.batch([
+  const [[entity]] = yield* query(async (db) => {
+    const saved = await db.batch([
       db
         .insert(ontologyEntities)
         .values({
@@ -181,8 +183,10 @@ export const createEntity = Effect.fnUntraced(function* (
           isManaged: options.managedBy !== undefined,
         }),
       ),
-    ]),
-  );
+    ]);
+    announce([topics.entities]);
+    return saved;
+  });
   if (!entity) {
     return yield* Effect.die(new Error("The entity was not returned after it was created"));
   }
@@ -240,8 +244,8 @@ export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInpu
   yield* checkDescriptions(entity, existingColumns, input);
 
   const { description = entity.description } = input;
-  yield* query((db) =>
-    db.batch([
+  yield* query(async (db) => {
+    await db.batch([
       db.update(ontologyEntities).set({ description }).where(eq(ontologyEntities.id, entity.id)),
       ...input.addColumns.flatMap((column) => [
         db.run(sql.raw(buildAddColumnSql(entity.name, column))),
@@ -250,7 +254,8 @@ export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInpu
       ...Object.entries(input.columnDescriptions).map(([name, text]) =>
         describeColumn(db, entity.name, { name, description: text }),
       ),
-    ]),
-  );
+    ]);
+    announce([topics.entities]);
+  });
   return yield* withColumns({ ...entity, description });
 });

@@ -10,6 +10,7 @@ import { appRoute } from "./routes/apps/$slug.ts";
 import { automationsRoute } from "./routes/automations.ts";
 import { automationRoute } from "./routes/automations/$id.ts";
 import { automationRunsRoute } from "./routes/automations/$id/runs.ts";
+import { changesRoute } from "./routes/changes.ts";
 import { chatsRoute } from "./routes/chats.ts";
 import { chatRoute } from "./routes/chats/$chatId.ts";
 import { chatEventsRoute } from "./routes/chats/$chatId/events.ts";
@@ -41,7 +42,6 @@ import { notesRoute } from "./routes/notes.ts";
 import { notificationsRoute } from "./routes/notifications.ts";
 import { pairingLinksRoute } from "./routes/pairing-links.ts";
 import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
-import { rowChangesRoute } from "./routes/row-changes.ts";
 import { sessionRoute } from "./routes/session.ts";
 import { sessionsRoute } from "./routes/sessions.ts";
 import { tailscaleRoute } from "./routes/tailscale.ts";
@@ -60,6 +60,7 @@ export const routes: ApiRoute[] = [
   automationsRoute,
   automationRoute,
   automationRunsRoute,
+  changesRoute,
   chatsRoute,
   chatRoute,
   chatEventsRoute,
@@ -91,7 +92,6 @@ export const routes: ApiRoute[] = [
   notificationsRoute,
   pairingLinksRoute,
   pairingLinkRoute,
-  rowChangesRoute,
   sessionRoute,
   sessionsRoute,
   tailscaleRoute,

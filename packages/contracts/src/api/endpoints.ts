@@ -39,6 +39,7 @@ import {
 import { noteSchema } from "../notes/types.ts";
 import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
+import { topics } from "../topics.ts";
 import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
 import { desktopUpdateSchema } from "./desktop-update.ts";
 import {
@@ -179,23 +180,28 @@ export const sessionsApi = defineApi("/api/sessions", {
 });
 
 export const entitiesApi = defineApi("/api/entities", {
-  GET: endpoint({ data: Schema.Array(entityRecordSchema) }),
+  GET: endpoint({ data: Schema.Array(entityRecordSchema), topics: () => [topics.entities] }),
   POST: endpoint({ body: createEntitySchema, data: entityRecordSchema }),
 });
 export const rowsApi = defineApi("/api/entities/$entity/rows", {
-  GET: endpoint({ query: listRowsQuerySchema, data: Schema.Array(rowRecordSchema) }),
+  GET: endpoint({
+    query: listRowsQuerySchema,
+    data: Schema.Array(rowRecordSchema),
+    topics: (getParam) => [topics.rows(getParam("entity"))],
+  }),
   POST: endpoint({ body: insertRowsBodySchema, data: Schema.Array(rowRecordSchema) }),
 });
 export const rowApi = defineApi("/api/entities/$entity/rows/$rowId", {
   PATCH: endpoint({ body: updateRowBodySchema, data: rowRecordSchema }),
   DELETE: endpoint({ data: rowRecordSchema }),
 });
-/** Says which entities have other rows than before. */
-export const rowChangesApi = defineApi("/api/row-changes", {
-  GET: endpoint({ data: notJson }),
-});
 export const linksApi = defineApi("/api/links", {
-  GET: endpoint({ data: Schema.Array(linkRecordSchema) }),
+  GET: endpoint({ data: Schema.Array(linkRecordSchema), topics: () => [topics.entities] }),
+});
+
+/** Says which topics have changed, of all that there are. */
+export const changesApi = defineApi("/api/changes", {
+  GET: endpoint({ data: notJson }),
 });
 
 /** Only the AI writes notes. */

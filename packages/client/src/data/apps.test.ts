@@ -4,6 +4,8 @@ import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
+import { topics } from "@clanki/contracts/topics";
+
 import { composeAppPage } from "../apps/page.ts";
 import {
   data,
@@ -17,7 +19,7 @@ import {
 import { serveApp } from "./apps.ts";
 
 const QUERY = "POST /api/app-query";
-const CHANGES = "GET /api/row-changes";
+const CHANGES = "GET /api/changes";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -85,7 +87,7 @@ const openLiveApp = Effect.fnUntraced(function* () {
   stream.send({ type: "following" });
   yield* settle;
   const change = (...entities: string[]) => {
-    stream.send({ type: "changed", entities });
+    stream.send({ type: "changed", topics: entities.map((entity) => topics.rows(entity)) });
     return settle;
   };
   const countQueries = () => server.requests.filter((name) => name === QUERY).length;

@@ -25,6 +25,7 @@ it("puts a query in the address, without what is left out", () => {
   expect(buildRequest(actorsApi, "GET", input)).toStrictEqual({
     path: "/api/films/1/actors?limit=5",
     init: { method: "GET" },
+    topics: [],
   });
 });
 
