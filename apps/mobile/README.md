@@ -44,7 +44,7 @@ pnpm --filter @clanki/mobile publish:update production
 Installed apps get this from expo.dev: they download it when they start, and use it from the start
 after that. Every build listens to one channel: `development` (Clanki dev) or `production` (TestFlight).
 
-An app only takes updates with its own `runtimeVersion`, which is in `app.config.ts`. Raise it by one
+An app only takes updates with its own `runtimeVersion`, which is in `app.config.ts`. Raise its major version
 when the native app changes: a package with native code, `app.json`, or anything in `app.config.ts` but
 comments and `version`. After
 that, installed apps need a new build before they get updates again. CI fails when you forget it. To

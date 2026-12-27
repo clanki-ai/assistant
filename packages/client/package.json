@@ -10,9 +10,11 @@
     "./errors": "./src/errors.ts",
     "./platform": "./src/platform.ts",
     "./react": "./src/react.ts",
+    "./relay": "./src/relay.ts",
     "./saved": "./src/saved.ts"
   },
   "dependencies": {
+    "@clanki/connect": "workspace:*",
     "@clanki/contracts": "workspace:*",
     "effect": "catalog:"
   },

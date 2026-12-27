@@ -2,6 +2,7 @@ import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Base64 from "effect/encoding/Base64";
 
 import {
   type ApiContract,
@@ -12,6 +13,7 @@ import {
   type Method,
   type PathParams,
 } from "@clanki/contracts/api/contract";
+import type { Answer } from "@clanki/connect/app";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
@@ -21,34 +23,58 @@ import { type Connection, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
 
-type Options = Omit<RequestInit, "headers" | "signal"> & { headers?: Record<string, string> };
+type Options = Pick<RequestInit, "method" | "keepalive"> & {
+  headers?: Record<string, string>;
+  body?: string;
+};
+type Send = (signal: AbortSignal) => Promise<Answer>;
 
-function connect(connection: Connection, path: string, options: Options): [string, RequestInit] {
+const prepare = Effect.fnUntraced(function* (
+  connection: Connection,
+  path: string,
+  options: Options,
+) {
   if (connection.type === "cookie") {
-    return [path, { ...options, credentials: "include" }];
+    const send: Send = (signal) => fetch(path, { ...options, credentials: "include", signal });
+    return send;
   }
-  const { origin, token } = connection;
-  return [
-    `${origin}${path}`,
-    {
-      ...options,
+  const { token } = connection;
+  const withToken = {
+    ...options,
+    headers: {
+      ...options.headers,
+      ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+    },
+  };
+  if (connection.type === "relay") {
+    const { relay } = yield* Platform;
+    if (!relay) {
+      return yield* Effect.die(new Error("This app has no connections through a relay"));
+    }
+    const request = yield* relay.tunnelTo(connection);
+    const send: Send = (signal) => request(path, { ...withToken, signal });
+    return send;
+  }
+  const send: Send = (signal) =>
+    fetch(`${connection.origin}${path}`, {
+      ...withToken,
       // Keeps the token with this server, and iOS from storing cookies of it.
       redirect: "error",
       credentials: "omit",
-      headers: {
-        ...options.headers,
-        ...(token === null ? {} : { authorization: `Bearer ${token}` }),
-      },
-    },
-  ];
-}
+      signal,
+    });
+  return send;
+});
 
-/** Whatever goes wrong here means that the server did not answer. */
-const reach = <A>(ask: (signal: AbortSignal) => PromiseLike<A>) =>
+/** Whatever goes wrong here means that the server did not answer, unless the relay refused us. */
+const reach = <A>(connection: Connection, call: (signal: AbortSignal) => PromiseLike<A>) =>
   Effect.flatMap(Platform, ({ unreachable }) =>
     Effect.tryPromise({
-      try: ask,
-      catch: (cause) => new Unreachable({ message: unreachable, cause }),
+      try: call,
+      catch: (cause) =>
+        cause instanceof Refused
+          ? cause
+          : new Unreachable({ message: unreachable(connection), cause }),
     }),
   );
 
@@ -59,12 +85,12 @@ const LongerTimeout = Context.Reference<Duration.Input | null>("@clanki/client/L
 export const allowTime = (duration: Duration.Input) =>
   Effect.provideService(LongerTimeout, duration);
 
-const waitFor = (duration: Duration.Input) =>
+const waitFor = (connection: Connection, duration: Duration.Input) =>
   Effect.timeoutOrElse({
     duration,
     orElse: () =>
       Effect.flatMap(Platform, ({ unreachable }) =>
-        Effect.fail(new Unreachable({ message: unreachable })),
+        Effect.fail(new Unreachable({ message: unreachable(connection) })),
       ),
   });
 
@@ -90,6 +116,27 @@ const noticeEnd = (error: Refused): Effect.Effect<never, Refused | SessionEnded,
     ? Effect.andThen(endSession("refused"), Effect.fail(new SessionEnded()))
     : Effect.fail(error);
 
+/** Gives what `read` makes of a good answer, and fails with what the server says otherwise. */
+const ask = Effect.fnUntraced(function* <A>(
+  connection: Connection,
+  path: string,
+  options: Options,
+  read: (answer: Answer) => Promise<A>,
+) {
+  const { timeout } = yield* Platform;
+  const longer = yield* LongerTimeout;
+  const asking = Effect.flatMap(prepare(connection, path, options), (send) =>
+    reach(connection, async (signal) => {
+      const answer = await send(signal);
+      return answer.ok
+        ? { ok: true as const, result: await read(answer) }
+        : { ok: false as const, text: await answer.text() };
+    }),
+  );
+  const outcome = yield* timeout === null ? asking : waitFor(connection, longer ?? timeout)(asking);
+  return outcome.ok ? outcome.result : yield* Effect.fail(toRefusal(outcome.text));
+});
+
 /** For opening a session: there, `unauthorized` is about the link. */
 export const requestAt = <
   Path extends string,
@@ -103,17 +150,7 @@ export const requestAt = <
 ) =>
   Effect.gen(function* () {
     const { path, init } = buildRequest(contract, method, ...input);
-    const [url, options] = connect(connection, path, init);
-    const answer = reach(async (signal) => {
-      const response = await fetch(url, { ...options, signal });
-      return { ok: response.ok, text: await response.text() };
-    });
-    const { timeout } = yield* Platform;
-    const longer = yield* LongerTimeout;
-    const { ok, text } = yield* timeout === null ? answer : waitFor(longer ?? timeout)(answer);
-    if (!ok) {
-      return yield* Effect.fail(toRefusal(text));
-    }
+    const text = yield* ask(connection, path, init, async (answer) => answer.text());
     const { [method]: endpoint } = contract.endpoints;
     const body = text === "" ? { data: undefined } : parseJsonRecord(text);
     const { data } = yield* Schema.decodeUnknownEffect(apiSuccessSchema(endpoint.data))(body).pipe(
@@ -136,6 +173,41 @@ export const request = <
     return yield* requestAt(yield* connection, contract, method, ...input);
   }).pipe(Effect.catchTag("Refused", noticeEnd));
 
+async function readBytes(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const reader = body.getReader();
+  const parts: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    parts.push(value);
+    length += value.length;
+  }
+  const bytes = new Uint8Array(length);
+  let start = 0;
+  for (const part of parts) {
+    bytes.set(part, start);
+    start += part.length;
+  }
+  return bytes;
+}
+
+/** A file, as an address that an image can show. The phone itself cannot load one through a relay. */
+export const requestDataUrl = <Path extends string>(
+  contract: { readonly path: Path },
+  params: PathParams<Path>,
+) =>
+  Effect.gen(function* () {
+    const { connection } = yield* Platform;
+    const path = buildPath(contract.path, params);
+    return yield* ask(yield* connection, path, {}, async ({ headers, body }) => {
+      const bytes = body ? await readBytes(body) : new Uint8Array();
+      return `data:${headers.get("content-type")};base64,${Base64.encode(bytes)}`;
+    });
+  }).pipe(Effect.catchTag("Refused", noticeEnd));
+
 /** The server sends something every 20 seconds, so a longer silence means that it is gone. */
 const SILENCE = "45 seconds";
 
@@ -148,28 +220,28 @@ export const requestEvents = <Path extends string, Event>(
 ) =>
   Effect.gen(function* () {
     const platform = yield* Platform;
-    const [url, options] = connect(
-      yield* platform.connection,
-      buildPath(contract.path, params),
-      {},
-    );
+    const connection = yield* platform.connection;
 
     const gone = yield* Effect.acquireRelease(
       Effect.sync(() => new AbortController()),
       (controller) => Effect.sync(() => controller.abort()),
     );
-    const response = yield* reach(() => fetch(url, { ...options, signal: gone.signal })).pipe(
-      waitFor(platform.timeout ?? SILENCE),
+    const response = yield* prepare(connection, buildPath(contract.path, params), {}).pipe(
+      Effect.flatMap((send) => reach(connection, () => send(gone.signal))),
+      waitFor(connection, platform.timeout ?? SILENCE),
     );
     if (!response.ok || !response.body) {
-      return yield* Effect.fail(toRefusal(yield* reach(() => response.text())));
+      return yield* Effect.fail(toRefusal(yield* reach(connection, () => response.text())));
     }
 
-    const reader: ReadableStreamDefaultReader<Uint8Array> = response.body.getReader();
+    const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let text = "";
     for (;;) {
-      const { done, value } = yield* waitFor(SILENCE)(reach(() => reader.read()));
+      const { done, value } = yield* waitFor(
+        connection,
+        SILENCE,
+      )(reach(connection, () => reader.read()));
       if (done) {
         return;
       }

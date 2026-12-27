@@ -3,6 +3,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { useConnection } from "#/lib/connection.ts";
+import { getServerName } from "#/lib/server-name.ts";
 
 type LoadErrorProps = {
   title: string;
@@ -12,7 +13,7 @@ type LoadErrorProps = {
 };
 
 export function LoadError({ title, error, isRetrying, onRetry }: LoadErrorProps) {
-  const { host } = new URL(useConnection().origin);
+  const name = getServerName(useConnection());
   const isUnreachable = error instanceof Unreachable;
   return (
     <ErrorAlert
@@ -20,7 +21,7 @@ export function LoadError({ title, error, isRetrying, onRetry }: LoadErrorProps)
       error={error}
       action={
         <>
-          {isUnreachable ? <BodyText isMuted>{host}</BodyText> : null}
+          {isUnreachable ? <BodyText isMuted>{name}</BodyText> : null}
           <Button
             label={isRetrying ? "Trying…" : "Try again"}
             isDisabled={isRetrying}

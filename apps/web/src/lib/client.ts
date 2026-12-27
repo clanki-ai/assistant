@@ -13,7 +13,8 @@ const platform = Layer.succeed(Platform, {
   keep: () => Effect.void,
   forget: () => Effect.void,
   timeout: null,
-  unreachable: "The server did not answer. Check that Clanki is running.",
+  unreachable: () => "The server did not answer. Check that Clanki is running.",
+  relay: null,
   reportError: (error) => {
     log.error(error);
     captureException(error);

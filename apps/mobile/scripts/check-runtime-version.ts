@@ -30,7 +30,7 @@ process.stdout.write(
 );
 if (changes.length > 0 && !isRaised) {
   process.stderr.write(
-    "\nRaise `runtimeVersion` in apps/mobile/app.config.ts by one. Without that, apps that are installed now would get JavaScript that needs the new native code.\n",
+    "\nRaise the major version of `runtimeVersion` in apps/mobile/app.config.ts. Without that, apps that are installed now would get JavaScript that needs the new native code.\n",
   );
   process.exit(1);
 }

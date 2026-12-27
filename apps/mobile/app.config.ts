@@ -21,10 +21,11 @@ const app: ExpoConfig = {
   name: isRelease ? "Clanki" : "Clanki dev",
   slug: "clanki",
   version: "0.1.0",
-  // Raise this by one when the native code changes. Installed apps only take updates with their own.
-  runtimeVersion: "1",
+  // Raise the major version when the native code changes. Installed apps only take updates with their own.
+  runtimeVersion: "2.0.0",
   updates: { url: `https://u.expo.dev/${appJson.expo.extra.eas.projectId}` },
   platforms: ["ios"],
+  scheme: "clanki",
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
   ios: {

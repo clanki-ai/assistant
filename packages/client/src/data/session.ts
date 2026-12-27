@@ -26,8 +26,8 @@ export const openSession = Effect.fnUntraced(function* (credential: Credential, 
   const { connection, keep } = yield* Platform;
   const server = at ?? (yield* connection);
   const opened = yield* requestAt(server, sessionApi, "POST", { body: credential });
-  if (opened && server.type === "token") {
-    yield* keep({ origin: server.origin, token: opened.token });
+  if (opened && server.type !== "cookie") {
+    yield* keep({ ...server, token: opened.token });
   }
   const session = yield* Session;
   session.setEnded(false);

@@ -1,8 +1,10 @@
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
 import {
   chatApi,
   chatEventsApi,
+  chatImageApi,
   chatMessagesApi,
   chatsApi,
   chatStopApi,
@@ -20,7 +22,7 @@ import {
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 
 import { defineQuery, forget, invalidate, reload, show, update } from "../cache.ts";
-import { allowTime, request, requestEvents } from "../request.ts";
+import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
@@ -88,6 +90,12 @@ export const chatQuery = defineQuery((chatId: string) => ({
 }));
 
 export const reloadChat = (chatId: string) => reload(chatQuery(chatId));
+
+/** Only for the phone app. A browser loads images itself. */
+export const chatImageQuery = defineQuery((chatId: string, imageId: string) => ({
+  load: requestDataUrl(chatImageApi, { chatId, imageId }).pipe(allowTime("1 minute")),
+  staleAfter: Duration.infinity,
+}));
 
 export const sendMessage = Effect.fnUntraced(function* ({
   chatId,
