@@ -41,7 +41,7 @@ afterEach(async () => {
   database.dispose();
 });
 
-const call = async (method: "GET" | "PATCH" | "DELETE", automationId: string, body?: unknown) => {
+const call = async (method: "PATCH" | "DELETE", automationId: string, body?: unknown) => {
   const response = await callApi(automationRoute, method, { params: { id: automationId }, body });
   const answer: unknown = await response.json();
   return { status: response.status, body: answer };
@@ -56,7 +56,7 @@ it("changes only the fields it gets, and deletes", async () => {
     status: 200,
     body: { data: { deleted: true } },
   });
-  expect(await call("GET", id)).toStrictEqual({
+  expect(await call("PATCH", id, { name: "Orders" })).toStrictEqual({
     status: 404,
     body: { error: { code: "automation_not_found", message: `Automation ${id} not found` } },
   });
@@ -126,7 +126,7 @@ it("answers with an error that tells nothing when the database fails", async () 
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   await database.db.run("ALTER TABLE automations RENAME TO gone");
 
-  expect(await call("GET", id)).toStrictEqual({
+  expect(await call("PATCH", id, { name: "Orders" })).toStrictEqual({
     status: 500,
     body: { error: { code: "internal_error", message: "An unexpected error occurred" } },
   });
