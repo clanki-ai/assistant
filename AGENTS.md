@@ -49,7 +49,7 @@ PORTLESS=0 pnpm dev & pid=$!
 curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused "$url/connect"
 ab() { pnpm --silent dlx agent-browser --session "clanki-$PORT" "$@"; }
 ab open "$(pnpm --silent clanki link)"
-ab open "$url/entities" && ab snapshot -i && ab errors && ab screenshot "$CLANKI_HOME/page.png"
+ab open "$url/" && ab snapshot -i && ab errors && ab screenshot "$CLANKI_HOME/page.png"
 ab close; kill $pid
 ```
 
