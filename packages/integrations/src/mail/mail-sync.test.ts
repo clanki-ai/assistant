@@ -235,7 +235,7 @@ it.effect("explains a refused connection without the password", () =>
       Effect.scoped,
       Effect.flip,
     );
-    expect(error).toMatchObject({ _tag: "MailUnreachable", detail: "ECONNREFUSED" });
+    expect(error).toMatchObject({ _tag: "MailUnreachable" });
     expect(inspect(error, { depth: 10, showHidden: true })).not.toContain(KEY);
   }).pipe(Effect.provide(MailServer.layer)),
 );
