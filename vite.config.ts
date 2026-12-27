@@ -374,10 +374,6 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/desktop/src/log.ts", "packages/contracts/src/log.ts"],
-        rules: { "eslint/no-console": "off" },
-      },
-      {
         // These read or set the environment of a process they start or are.
         files: [
           "apps/desktop/src/{hidden,main,server}.ts",

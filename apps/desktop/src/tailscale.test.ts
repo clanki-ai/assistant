@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-
 
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 
-vi.mock(import("./log.ts"));
+vi.mock(import("@clanki/contracts/log"));
 
 /** Stands in for `tailscale`: it notes its arguments and keeps one mapping in `serve.json`. */
 const FAKE = `#!/bin/sh

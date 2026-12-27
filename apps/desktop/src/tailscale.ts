@@ -12,7 +12,7 @@ import {
 import { parseOrNull } from "@clanki/contracts/parse";
 import { z } from "zod";
 
-import { log } from "./log.ts";
+import { log } from "@clanki/contracts/log";
 
 /** Where Tailscale installs its program. Not looked up in `PATH`, which other programs can change. */
 const TAILSCALE_PROGRAMS: readonly string[] =
