@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 
 import { ProviderUnavailable } from "../errors.ts";
 
-export const DOES_NOT_START = "Claude Code does not start on the server.";
+export const DOES_NOT_START = "Claude Code does not start on the computer that runs Clanki.";
 
 const EXIT_LIMIT = "2 seconds";
 

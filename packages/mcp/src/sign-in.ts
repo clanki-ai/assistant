@@ -105,7 +105,7 @@ const start = Effect.fnUntraced(function* (target: SignInTarget, phone: Phone) {
     return yield* Effect.fail(content.failure);
   }
   if (url === null || !isWebPage(url)) {
-    return yield* Effect.fail(new McpSignInFailed("The server has no page to sign in on."));
+    return yield* Effect.fail(new McpSignInFailed("The service has no page to sign in on."));
   }
 
   yield* endSignIn("Another sign-in took its place.");
@@ -150,16 +150,16 @@ const finish = Effect.fnUntraced(function* (
 ) {
   if (!access.isAnswerFrom(iss)) {
     return yield* Effect.fail(
-      new McpSignInFailed("The answer did not come from the server that you signed in to."),
+      new McpSignInFailed("The answer did not come from the service that you signed in to."),
     );
   }
   if (code === undefined) {
-    return yield* Effect.fail(new McpSignInFailed("The server did not let Clanki in."));
+    return yield* Effect.fail(new McpSignInFailed("The service did not let Clanki in."));
   }
   const content = yield* exchangeCode(target.url, access, code).pipe(
     Effect.andThen(readServer(target.url, access)),
     Effect.catchTag("McpSignInNeeded", () =>
-      Effect.fail(new McpSignInFailed("The server refused the sign-in. Try again.")),
+      Effect.fail(new McpSignInFailed("The service refused the sign-in. Try again.")),
     ),
   );
   return yield* saveSignedIn(target, content, access.getNewGrant());

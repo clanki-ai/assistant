@@ -41,10 +41,11 @@
     "./log": "./src/log.ts",
     "./notes/types": "./src/notes/types.ts",
     "./ontology/types": "./src/ontology/types.ts",
+    "./parse": "./src/parse.ts",
     "./providers/limits": "./src/providers/limits.ts",
     "./providers/model": "./src/providers/model.ts",
     "./providers/status": "./src/providers/status.ts",
-    "./parse": "./src/parse.ts",
+    "./report": "./src/report.ts",
     "./schema": "./src/schema.ts",
     "./tool-input": "./src/tool-input.ts",
     "./topics": "./src/topics.ts"

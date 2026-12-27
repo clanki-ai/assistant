@@ -160,5 +160,5 @@ export function handleApiError(error: unknown): ApiErrorResponse {
   }
 
   captureUnexpectedError(error);
-  return apiError("internal_error", "An unexpected error occurred", 500);
+  return apiError("internal_error", "Something went wrong in Clanki", 500);
 }

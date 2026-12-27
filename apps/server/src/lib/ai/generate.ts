@@ -21,9 +21,7 @@ export const generateStructured = Effect.fnUntraced(function* ({
       return Effect.die(error);
     });
   return yield* provider.generate({ ...options, ...(model === null ? {} : { model }) }).pipe(
-    Effect.catchDefect((error) =>
-      failStep("Something went wrong with the AI provider on the server.", error),
-    ),
+    Effect.catchDefect((error) => failStep("Something went wrong with the AI.", error)),
     Effect.catchTag(["SignInRequired", "ProviderUnavailable", "ContainmentBroken"], (error) =>
       Effect.die(new AiPermanentError(error.message, { cause: error })),
     ),

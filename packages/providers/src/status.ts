@@ -24,7 +24,7 @@ export const checkStatus = ({
       orElse: () =>
         Effect.succeed<ProviderStatus>({
           state: "unknown",
-          message: `Could not check ${displayName}: it did not answer on the server in time.`,
+          message: `Could not check ${displayName}: it did not answer in time.`,
         }),
     }),
     Effect.catchDefect((error) =>
@@ -32,7 +32,7 @@ export const checkStatus = ({
         onError?.(error);
         return {
           state: "unknown",
-          message: `Could not check ${displayName}: something went wrong on the server.`,
+          message: `Could not check ${displayName}: something went wrong in Clanki.`,
         };
       }),
     ),

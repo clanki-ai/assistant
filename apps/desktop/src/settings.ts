@@ -16,6 +16,9 @@ export function replaceFile(file: string, content: string): void {
   renameSync(`${file}.new`, file);
 }
 
+/** The message tells the owner what to correct. */
+export class InvalidSettings extends Error {}
+
 function readSettings(file: string): Settings {
   try {
     return settingsSchema.parse(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
@@ -26,7 +29,7 @@ function readSettings(file: string): Settings {
         : error instanceof SyntaxError
           ? `It is not valid JSON: ${error.message}`
           : String(error);
-    throw new Error(`Correct the settings in ${file}. ${problem}`, { cause: error });
+    throw new InvalidSettings(`Correct the settings in ${file}. ${problem}`, { cause: error });
   }
 }
 

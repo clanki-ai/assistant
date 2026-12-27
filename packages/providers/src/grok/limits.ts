@@ -48,7 +48,9 @@ const post = Effect.fnUntraced(function* (
   }
   if (!response.ok) {
     return yield* Effect.fail(
-      new ProviderUnavailable(`Grok did not give the limits (status ${response.status}).`),
+      new ProviderUnavailable("Grok did not give the limits.", {
+        cause: new Error(`Grok answered ${response.status}`),
+      }),
     );
   }
   return yield* Effect.promise((): Promise<unknown> => response.json());

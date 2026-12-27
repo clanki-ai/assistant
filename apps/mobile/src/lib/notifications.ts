@@ -12,6 +12,7 @@ import * as Schema from "effect/Schema";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
 
+import { log } from "@clanki/contracts/log";
 import { parseOrNull } from "@clanki/contracts/parse";
 
 const dataSchema = Schema.Struct({ chatId: Schema.String });
@@ -38,9 +39,14 @@ export async function getPushToken(): Promise<string | null> {
   }
   const project = parseOrNull(projectSchema, Constants.expoConfig?.extra);
   if (!project) {
-    throw new Error("This build of the app has no Expo project, which notifications need.");
+    throw new Error("This version of the app cannot show notifications.");
   }
-  return (await getExpoPushTokenAsync({ projectId: project.eas.projectId })).data;
+  try {
+    return (await getExpoPushTokenAsync({ projectId: project.eas.projectId })).data;
+  } catch (error) {
+    log.error(error);
+    throw new Error("Check that this phone is online, and try again.", { cause: error });
+  }
 }
 
 /** Opens the chat of a notification that the user taps, and is quiet about the one they look at. */

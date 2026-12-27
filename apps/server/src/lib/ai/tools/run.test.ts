@@ -19,6 +19,6 @@ describe("runAgentTool", () => {
       runAgentTool(Effect.die(new Error("SQLITE_IOERR: /home/ada/.data/clanki.db"))),
     );
 
-    await expect(result).rejects.toThrow(/^An unexpected error occurred$/);
+    await expect(result).rejects.toThrow(/^Something went wrong in Clanki$/);
   });
 });

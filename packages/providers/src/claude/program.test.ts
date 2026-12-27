@@ -156,7 +156,7 @@ describe("the claude program", () => {
 
     expect(await Effect.runPromise(provider.status)).toStrictEqual({
       state: "unavailable",
-      message: "Claude Code does not start on the server.",
+      message: "Claude Code does not start on the computer that runs Clanki.",
     });
   });
 

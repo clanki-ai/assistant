@@ -138,7 +138,7 @@ it("answers with an error that tells nothing when the database fails", async () 
 
   expect(await call("PATCH", id, { name: "Orders" })).toStrictEqual({
     status: 500,
-    body: { error: { code: "internal_error", message: "An unexpected error occurred" } },
+    body: { error: { code: "internal_error", message: "Something went wrong in Clanki" } },
   });
   expect(log).toHaveBeenCalledOnce();
 });

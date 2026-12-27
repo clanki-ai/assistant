@@ -75,7 +75,7 @@ class SyncInterrupted extends AppError {
   readonly _tag = "SyncInterrupted";
 
   constructor() {
-    super("The sync was interrupted. Try again.", "sync_interrupted", 503);
+    super("Clanki was interrupted while it checked your mail. Try again.", "sync_interrupted", 503);
   }
 }
 

@@ -343,7 +343,7 @@ describe("server", () => {
 
     expect(status).toBe(500);
     expect(JSON.parse(body)).toStrictEqual({
-      error: { code: "internal_error", message: "An unexpected error occurred" },
+      error: { code: "internal_error", message: "Something went wrong in Clanki" },
     });
     await vi.waitFor(() => expect(server.output).toContain("no such table: sessions"));
     expect(server.output).not.toContain(id);

@@ -39,7 +39,7 @@ export function rejectUntrustedRequest(
   const url = new URL(request.url);
   if (!trustedOrigins.some((origin) => new URL(origin).host === url.host)) {
     return new Response(
-      "Unknown host. Enter the address of your phone in Settings, or add its origin to TRUSTED_ORIGINS.",
+      "Clanki does not know this address. Open the one that Clanki shows. If you set up this one yourself, add it to TRUSTED_ORIGINS.",
       {
         status: 421,
       },

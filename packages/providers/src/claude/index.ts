@@ -200,7 +200,9 @@ const onlyNext = (messages: AsyncIterable<SDKMessage>): AsyncIterable<SDKMessage
 });
 
 const signedOutError = () =>
-  new SignInRequired("Claude Code is not signed in on the server, or its sign-in expired.");
+  new SignInRequired(
+    "Claude is not signed in, or its sign-in expired. Sign in under AI in Settings.",
+  );
 
 const run = Effect.fn("runClaude")(function* (input: {
   message: UserMessage;

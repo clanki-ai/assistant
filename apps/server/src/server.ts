@@ -30,7 +30,7 @@ async function respond(request: Request, site: Site, started: Promise<void>): Pr
       throw error;
     }
     captureUnexpectedError(error, { source: "request" });
-    return createErrorPage(getConfig().logFile);
+    return createErrorPage();
   }
 }
 

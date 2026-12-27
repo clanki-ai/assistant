@@ -1,12 +1,10 @@
 import { fork, type ChildProcess, type Serializable } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
-import { stripVTControlCharacters } from "node:util";
 
 const START_TIMEOUT_MS = 60_000;
 /** Longer than `stop-limits.ts` of the server. */
 const STOP_TIMEOUT_MS = 15_000;
-const ERROR_LINES = 12;
 
 export type Server = {
   origin: string;
@@ -67,7 +65,7 @@ export async function startServer({
     stdio: ["ignore", log, log, "ipc"],
   });
   closeSync(log);
-  const ready = waitUntilReady(child, logFile);
+  const ready = waitUntilReady(child);
   child.on("message", (message) => {
     void ready
       .then(
@@ -97,7 +95,7 @@ export async function startServer({
   return { origin: getOrigin(port), exited, isRunning, stop };
 }
 
-function waitUntilReady(child: ChildProcess, logFile: string): Promise<void> {
+function waitUntilReady(child: ChildProcess): Promise<void> {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       reject(new Error(`Its server did not answer within ${START_TIMEOUT_MS / 1000} seconds.`));
@@ -114,8 +112,8 @@ function waitUntilReady(child: ChildProcess, logFile: string): Promise<void> {
     });
     child.once("error", (error) => settle(() => reject(error)));
     child.once("exit", (code, signal) => {
-      const ending = `Its server stopped with ${signal ?? `exit code ${code}`}.`;
-      settle(() => reject(new Error(readLastLines(logFile) || ending)));
+      const ending = signal ?? `exit code ${code}`;
+      settle(() => reject(new Error(`Its server stopped with ${ending}.`)));
     });
   });
 }
@@ -136,13 +134,6 @@ function openLog(file: string): number {
   if (existsSync(file)) {
     renameSync(file, file.replace(/\.log$/, ".previous.log"));
   }
-  return openSync(file, "w", 0o600);
-}
-
-export function readLastLines(logFile: string): string {
-  if (!existsSync(logFile)) {
-    return "";
-  }
-  const text = stripVTControlCharacters(readFileSync(logFile, "utf8")).trim();
-  return text.split("\n").slice(-ERROR_LINES).join("\n");
+  // The app adds to it too.
+  return openSync(file, "a", 0o600);
 }

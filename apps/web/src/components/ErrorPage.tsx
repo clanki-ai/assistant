@@ -1,17 +1,31 @@
 import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
 
 import { isClientError } from "@clanki/client/errors";
+import { REPORT_URL } from "@clanki/contracts/report";
 import { PageBar } from "#/components/Page.tsx";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 function ErrorMessage({ reason, onRetry }: { reason?: string; onRetry: () => void }) {
   return (
     <div role="alert" className="flex max-w-md flex-col items-center gap-4 text-center">
       <h1 className="m-0 font-heading text-lg font-semibold">Clanki could not show this page</h1>
       <p className="m-0 text-sm text-muted-foreground">
-        {reason ?? "The browser console or the server log may say why."}
+        {reason ?? "Try again. If this keeps happening, report the problem."}
       </p>
-      <Button onClick={onRetry}>Try again</Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button onClick={onRetry}>Try again</Button>
+        {reason === undefined ? (
+          <a
+            href={REPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            Report the problem
+          </a>
+        ) : null}
+      </div>
     </div>
   );
 }
