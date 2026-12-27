@@ -16,6 +16,7 @@ import { PhoneAddresses } from "#/lib/auth/phone-address.ts";
 import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/auth/tailscale.ts";
 import { Turns } from "#/lib/chats/turns.ts";
+import { Connect } from "#/lib/connect/service.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mailSettings } from "#/lib/mail.ts";
 
@@ -24,6 +25,7 @@ const layer = jobRunnerLayer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       AiRequests.layer,
+      Connect.layer,
       FailureLimiter.layer,
       PhoneAddresses.layer,
       SessionEnds.layer,

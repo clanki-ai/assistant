@@ -23,6 +23,7 @@ import {
   rowRecordSchema,
   updateRowBodySchema,
 } from "../ontology/types.ts";
+import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { defineApi, endpoint, noContent, notJson } from "./contract.ts";
 import {
   deviceSchema,
@@ -128,6 +129,10 @@ export const phoneAddressApi = defineApi("/api/phone-address", {
 export const tailscaleApi = defineApi("/api/tailscale", {
   GET: endpoint({ data: Schema.NullOr(tailscaleStateSchema) }),
   PUT: endpoint({ body: switchTailscaleSchema, data: Schema.NullOr(tailscaleStateSchema) }),
+});
+export const connectApi = defineApi("/api/connect", {
+  GET: endpoint({ data: connectStateSchema }),
+  PUT: endpoint({ body: switchConnectSchema, data: connectStateSchema }),
 });
 export const sessionApi = defineApi("/api/session", {
   GET: endpoint({ data: sessionInfoSchema }),

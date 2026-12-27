@@ -1,0 +1,39 @@
+import { and, eq, gt, isNotNull } from "drizzle-orm";
+import { union } from "drizzle-orm/sqlite-core";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+
+import { appSettings, oneTimeLinks, sessions } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
+
+const isSetting = eq(appSettings.name, "connect");
+
+export const isConnectOn = Effect.map(
+  query((db) => db.$count(appSettings, isSetting)),
+  (count) => count > 0,
+);
+
+export const saveConnect = (isOn: boolean) =>
+  query(async (db) =>
+    isOn
+      ? db.insert(appSettings).values({ name: "connect", value: "on" }).onConflictDoNothing()
+      : db.delete(appSettings).where(isSetting),
+  );
+
+/** The hashes of the tokens that the relay lets through: of open sessions and of unused links. */
+export const listRelayDevices = Effect.gen(function* () {
+  const now = new Date(yield* Clock.currentTimeMillis);
+  const rows = yield* query((db) =>
+    union(
+      db
+        .select({ device: sessions.relayDevice })
+        .from(sessions)
+        .where(and(isNotNull(sessions.relayDevice), gt(sessions.expiresAt, now))),
+      db
+        .select({ device: oneTimeLinks.relayDevice })
+        .from(oneTimeLinks)
+        .where(and(isNotNull(oneTimeLinks.relayDevice), gt(oneTimeLinks.expiresAt, now))),
+    ),
+  );
+  return rows.flatMap(({ device }) => device ?? []).toSorted();
+});

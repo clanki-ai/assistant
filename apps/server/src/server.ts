@@ -2,27 +2,28 @@ import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
 import { getConfig } from "#/config/index.ts";
 import { showWayIn } from "#/lib/auth/address.ts";
-import { isApiPath } from "#/lib/auth-policy.ts";
+import { isApiPath, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { stopTailscaleRetries as stopRetries } from "#/lib/auth/tailscale.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
 import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
-import { startRuntime } from "#/lib/runtime.ts";
+import { startRuntime as start } from "#/lib/runtime.ts";
 import { withPagePolicy } from "#/lib/script-policy.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { runEffect } from "#/lib/services.ts";
 import type { Site } from "#/lib/site.ts";
 
 // The development server loads all of it again after a change, so `bin/listen.ts` takes it from here.
-export { startRuntime, stopRuntime } from "#/lib/runtime.ts";
+export { stopRuntime } from "#/lib/runtime.ts";
+export const startRuntime = () => start(answerDevice);
 export const printWayIn = () => runEffect(showWayIn);
 export const stopTailscaleRetries = () => runEffect(stopRetries);
 
 const answerApi = createApp(routes);
 
-async function respond(request: Request, site: Site, start: Promise<void>): Promise<Response> {
+async function respond(request: Request, site: Site, started: Promise<void>): Promise<Response> {
   try {
-    await start;
+    await started;
     return (await answerApi(request)) ?? (await site.answer(request));
   } catch (error) {
     if (!wantsPage(request)) {
@@ -34,32 +35,41 @@ async function respond(request: Request, site: Site, start: Promise<void>): Prom
 }
 
 /** The addresses for phones are in the database, so they are only trusted once that is open. */
-function loadTrustedOrigins(start: Promise<void>): Promise<string[]> {
-  return start.then(
+function loadTrustedOrigins(started: Promise<void>): Promise<string[]> {
+  return started.then(
     () => runEffect(getTrustedOrigins),
     // `respond()` answers with the error.
     () => getConfig().auth.trustedOrigins,
   );
 }
 
-/** Checks where a request comes from before anything else sees it. */
-async function checkAndRespond(request: Request, site: Site): Promise<Response> {
+/** Checks where a request comes from before anything else sees it. `device` is that of a tunnel. */
+async function checkAndRespond(
+  request: Request & { ip?: string },
+  site: Site,
+  device: string | null,
+): Promise<Response> {
   const redirect = redirectFromLocalhost(request, getConfig());
   if (redirect) {
     return redirect;
   }
-  const start = startRuntime();
-  const rejection = rejectUntrustedRequest(request, await loadTrustedOrigins(start));
+  const started = startRuntime();
+  const trustedOrigins = device ? [TUNNEL_ORIGIN] : await loadTrustedOrigins(started);
+  const rejection = rejectUntrustedRequest(request, trustedOrigins);
   if (rejection) {
     return rejection;
   }
-  setClientIp(request);
-  return withPagePolicy(await respond(request, site, start), site.inlineScripts);
+  setClientIp(request, device ?? request.ip);
+  return withPagePolicy(await respond(request, site, started), site.inlineScripts);
 }
 
-export async function answer(request: Request, site: Site): Promise<Response> {
+export async function answer(
+  request: Request,
+  site: Site,
+  device: string | null = null,
+): Promise<Response> {
   try {
-    const response = await checkAndRespond(request, site);
+    const response = await checkAndRespond(request, site, device);
     if (isApiPath(new URL(request.url).pathname)) {
       // Clients may otherwise save the data of the user, with the session that they sent for it.
       response.headers.set("cache-control", "no-store");
@@ -69,4 +79,16 @@ export async function answer(request: Request, site: Site): Promise<Response> {
     captureUnexpectedError(error, { source: "request" });
     throw error;
   }
+}
+
+/** The apps bring their own pages, and the source that the development server sends is not for them. */
+const noSite: Site = {
+  answer: () => Promise.resolve(new Response("Not found", { status: 404 })),
+  inlineScripts: [],
+};
+
+/** For requests through Connect, which have the bearer token of an app and never a cookie. */
+export function answerDevice(request: Request, device: string): Promise<Response> {
+  request.headers.delete("cookie");
+  return answer(request, noSite, device);
 }

@@ -8,7 +8,11 @@ import { getConfig, type AppConfig } from "#/config/index.ts";
 import { phoneAddressSchema } from "@clanki/contracts/api/devices";
 import { parseOrNull } from "@clanki/contracts/parse";
 
-import { createOneTimeLink, LINK_LIFETIME_MINUTES } from "./links.ts";
+import {
+  createOneTimeLink,
+  LINK_LIFETIME_MINUTES,
+  PAIRING_LINK_LIFETIME_MINUTES,
+} from "./links.ts";
 
 const FILE = "server-address";
 
@@ -30,6 +34,9 @@ export const showWayIn = Effect.gen(function* () {
 });
 
 export function describeLink(link: string): string {
+  if (link.startsWith("clanki:")) {
+    return `\nOpen this link with the Clanki app on another device. It works once, for ${PAIRING_LINK_LIFETIME_MINUTES} minutes:\n\n  ${link}\n\n${renderUnicodeCompact(link)}\n\n`;
+  }
   const code = parseOrNull(phoneAddressSchema, new URL(link).origin)
     ? `\n${renderUnicodeCompact(link)}\n`
     : "";

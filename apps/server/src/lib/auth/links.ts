@@ -11,10 +11,10 @@ export const LINK_LIFETIME_MINUTES = 10;
 /** Short, because others can see a link that is on screen. */
 export const PAIRING_LINK_LIFETIME_MINUTES = 2;
 
-/** Browsers send what is behind the `#` to no server, so the token is in no log or `Referer`. */
-export const createOneTimeLink = Effect.fnUntraced(function* (
-  baseUrl: string,
-  lifetimeMinutes = LINK_LIFETIME_MINUTES,
+/** `relayDevice` is what the relay of Connect knows the device by that will use the token. */
+export const saveOneTimeToken = Effect.fnUntraced(function* (
+  lifetimeMinutes: number,
+  relayDevice: string | null,
 ) {
   const token = createToken();
   const now = yield* Clock.currentTimeMillis;
@@ -26,13 +26,22 @@ export const createOneTimeLink = Effect.fnUntraced(function* (
         id: token.id,
         secretHash: hashSecret(token.secret),
         expiresAt,
+        relayDevice,
       }),
     ]),
   );
+  return { id: token.id, token: formatToken(token), expiresAt };
+});
 
+/** Browsers send what is behind the `#` to no server, so the token is in no log or `Referer`. */
+export const createOneTimeLink = Effect.fnUntraced(function* (
+  baseUrl: string,
+  lifetimeMinutes: number = LINK_LIFETIME_MINUTES,
+) {
+  const { id, token, expiresAt } = yield* saveOneTimeToken(lifetimeMinutes, null);
   const link = new URL("/connect", baseUrl);
-  link.hash = formatToken(token);
-  return { id: token.id, href: link.href, expiresAt };
+  link.hash = token;
+  return { id, href: link.href, expiresAt };
 });
 
 export const deleteLink = (id: string) =>
@@ -41,21 +50,24 @@ export const deleteLink = (id: string) =>
 /** While the server was down, another program could take its address and receive a link. */
 export const deleteUnusedLinks = query((db) => db.delete(oneTimeLinks));
 
+export type Redeemed = Pick<typeof oneTimeLinks.$inferSelect, "relayDevice">;
+
+/** Null when the link cannot be used. */
 export const redeemLink = Effect.fnUntraced(function* (text: string) {
   const token = parseToken(text);
   if (!token) {
-    return false;
+    return null;
   }
 
   const now = new Date(yield* Clock.currentTimeMillis);
   const isUsable = and(eq(oneTimeLinks.id, token.id), gt(oneTimeLinks.expiresAt, now));
   const link = (yield* query((db) => db.select().from(oneTimeLinks).where(isUsable))).at(0);
   if (!link || !matchesHash(token.secret, link.secretHash)) {
-    return false;
+    return null;
   }
   // Of several simultaneous attempts, only one deletes the row.
   const used = yield* query((db) =>
-    db.delete(oneTimeLinks).where(isUsable).returning({ id: oneTimeLinks.id }),
+    db.delete(oneTimeLinks).where(isUsable).returning({ relayDevice: oneTimeLinks.relayDevice }),
   );
-  return used.length === 1;
+  return used.at(0) ?? null;
 });

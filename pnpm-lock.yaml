@@ -373,6 +373,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@clanki/connect':
+        specifier: workspace:*
+        version: link:../../packages/connect
       '@clanki/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

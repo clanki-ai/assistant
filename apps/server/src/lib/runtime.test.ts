@@ -26,7 +26,7 @@ async function start() {
   const { startRuntime, stopRuntime } = await import("#/lib/runtime.ts");
   const { getDb } = await import("@clanki/db");
   stop = stopRuntime;
-  await startRuntime();
+  await startRuntime(() => Promise.resolve(new Response()));
   return {
     addNote: async (text: string) => {
       await getDb().run(sql`CREATE TABLE IF NOT EXISTS note (text TEXT)`);
@@ -97,8 +97,8 @@ it("makes links worthless that were created before it started", async () => {
   await start();
   const { getDb: getDbAgain } = await import("@clanki/db");
   const redeem = async (url: string) => run(redeemLink(new URL(url).hash.slice(1)), getDbAgain());
-  expect(await redeem(link)).toBe(false);
-  expect(await redeem((await run(createOneTimeLink(address), getDbAgain())).href)).toBe(true);
+  expect(await redeem(link)).toBeNull();
+  expect(await redeem((await run(createOneTimeLink(address), getDbAgain())).href)).not.toBeNull();
 });
 
 it.each([0o770, 0o702])(

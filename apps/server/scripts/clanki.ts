@@ -10,11 +10,15 @@ import { isDataDirectoryInUse } from "@clanki/db/lock";
 import { Db } from "@clanki/db/service";
 import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
 import { createOneTimeLink } from "../src/lib/auth/links.ts";
+import { isConnectOn } from "../src/lib/connect/devices.ts";
+import { createConnectLink } from "../src/lib/connect/link.ts";
 
 /** Writes to the database, because another program could listen on the port of the server. */
 async function main() {
-  if (process.argv.at(2) !== "link" || process.argv.length !== 3) {
-    throw new Error("Usage: pnpm clanki link");
+  const [command, option, ...rest] = process.argv.slice(2);
+  const isForConnect = option === "--connect";
+  if (command !== "link" || (option !== undefined && !isForConnect) || rest.length > 0) {
+    throw new Error("Usage: pnpm clanki link [--connect]");
   }
   if (existsSync(".env")) {
     process.loadEnvFile(".env");
@@ -33,9 +37,17 @@ async function main() {
   const db = await connectDatabase(databaseFile);
   try {
     const { href: link } = await Effect.runPromise(
-      createOneTimeLink(address).pipe(
-        Effect.provideService(Db, { query: (run) => Effect.promise(async () => run(db)) }),
-      ),
+      Effect.gen(function* () {
+        if (!isForConnect) {
+          return yield* createOneTimeLink(address);
+        }
+        if (!(yield* isConnectOn)) {
+          return yield* Effect.die(
+            new Error("Connect is off. Turn it on in Settings of the desktop app first."),
+          );
+        }
+        return yield* createConnectLink;
+      }).pipe(Effect.provideService(Db, { query: (run) => Effect.promise(async () => run(db)) })),
     );
     // Only the link when another program reads it.
     process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link}\n`);

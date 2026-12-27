@@ -112,6 +112,7 @@ describe("parseConfig", () => {
   it("names the variable that is wrong", () => {
     expect(() => parseConfig({ PORT: "abc" })).toThrow(/PORT/);
     expect(() => parseConfig({ PUBLIC_URL: "localhost" })).toThrow(/PUBLIC_URL/);
+    expect(() => parseConfig({ CONNECT_RELAY: "ws://relay.example" })).toThrow(/CONNECT_RELAY/);
     expect(() => parseConfig({ HOST: "127.0.0.1/a" })).toThrow(/HOST/);
   });
 });

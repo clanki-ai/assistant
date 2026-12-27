@@ -19,6 +19,7 @@ const mayImport: Record<string, string[]> = {
   "apps/server": [
     "packages/home",
     "packages/contracts",
+    "packages/connect",
     "packages/db",
     "packages/ontology",
     "packages/engine",

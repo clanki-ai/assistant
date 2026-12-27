@@ -4,12 +4,13 @@ import type { AppConfig } from "#/config/index.ts";
 import { apiNoContent, apiSuccess, readSmallBody } from "#/lib/api/response.ts";
 import { credentialSchema } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
+import { isTunnelled } from "#/lib/auth-policy.ts";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 import { formatSessionCookie, readSessionCookie } from "./cookie.ts";
 import { countFailure } from "./limiter.ts";
-import { redeemLink } from "./links.ts";
+import { redeemLink, type Redeemed } from "./links.ts";
 import { describeDevice } from "./device.ts";
 import { createSession, deleteSession, findSession } from "./sessions.ts";
 import { hashSecret, matchesHash } from "./tokens.ts";
@@ -45,6 +46,14 @@ class TokenForBrowser extends AppError {
 
   constructor() {
     super("Only the phone app can ask for a token", "forbidden", 403);
+  }
+}
+
+class AppsOnly extends AppError {
+  readonly _tag = "AppsOnly";
+
+  constructor() {
+    super("Only the apps can sign in through Connect", "forbidden", 403);
   }
 }
 
@@ -94,12 +103,16 @@ export const exchangeForSession = Effect.fnUntraced(function* (
     return yield* Effect.fail(new TokenForBrowser());
   }
 
+  if (!app && isTunnelled(request)) {
+    return yield* Effect.fail(new AppsOnly());
+  }
+
   // Both checks with their type, because an effect that did not run would count as true.
-  const isValid: boolean =
-    "secret" in credential
-      ? matchesHash(credential.secret, hashSecret(getLocalSecret()))
-      : yield* redeemLink(credential.link);
-  if (!isValid) {
+  const isSecret: boolean =
+    "secret" in credential && matchesHash(credential.secret, hashSecret(getLocalSecret()));
+  const redeemed: Redeemed | null =
+    "link" in credential ? yield* redeemLink(credential.link) : null;
+  if (!isSecret && !redeemed) {
     // After the check, or any page could lock out the owner by sending wrong links.
     const address = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
     const mayTryAgain: boolean = yield* countFailure(
@@ -109,7 +122,7 @@ export const exchangeForSession = Effect.fnUntraced(function* (
   }
 
   if (app) {
-    return apiSuccess({ token: yield* createSession("app", app) });
+    return apiSuccess({ token: yield* createSession("app", app, redeemed?.relayDevice) });
   }
 
   const previous = yield* findSession(readSessionCookie(request, auth.trustedOrigins), "cookie");

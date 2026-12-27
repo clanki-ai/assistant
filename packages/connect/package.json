@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./app": "./src/app.ts",
+    "./identity": "./src/identity.ts",
     "./keys": "./src/keys.ts",
     "./server": "./src/server.ts"
   },

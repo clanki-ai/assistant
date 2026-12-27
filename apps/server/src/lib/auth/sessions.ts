@@ -12,11 +12,24 @@ import { createToken, formatToken, hashSecret, matchesHash, parseToken } from ".
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * DAY_MS;
 
-export type Session = Omit<typeof sessions.$inferSelect, "secretHash" | "pushToken">;
+export type Session = Omit<
+  typeof sessions.$inferSelect,
+  "secretHash" | "pushToken" | "relayDevice"
+>;
+
+function withoutPrivate({
+  secretHash: _secretHash,
+  pushToken: _pushToken,
+  relayDevice: _relayDevice,
+  ...session
+}: typeof sessions.$inferSelect): Session {
+  return session;
+}
 
 export const createSession = Effect.fnUntraced(function* (
   kind: Session["kind"],
   device: Session["device"] = null,
+  relayDevice: string | null = null,
 ) {
   const owner = (yield* query((db) => db.select({ id: user.id }).from(user).limit(1))).at(0);
   if (!owner) {
@@ -36,6 +49,7 @@ export const createSession = Effect.fnUntraced(function* (
         kind,
         device,
         createdAt,
+        relayDevice,
         expiresAt: new Date(now + SESSION_LIFETIME_MS),
       }),
     ]),
@@ -60,8 +74,7 @@ export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "b
     return null;
   }
 
-  const { secretHash: _secretHash, pushToken: _pushToken, ...rest } = row;
-  const session: Session = rest;
+  const session = withoutPrivate(row);
   const expiresAt = new Date(now + SESSION_LIFETIME_MS);
   if (expiresAt.getTime() - session.expiresAt.getTime() < DAY_MS) {
     return session;
@@ -75,9 +88,9 @@ export const listSessions = Effect.gen(function* () {
   const rows = yield* query((db) =>
     db.select().from(sessions).where(gt(sessions.expiresAt, now)).orderBy(desc(sessions.createdAt)),
   );
-  return rows.map(({ secretHash: _secretHash, pushToken: _pushToken, ...session }) => ({
-    ...session,
-    lastUsedAt: new Date(session.expiresAt.getTime() - SESSION_LIFETIME_MS),
+  return rows.map((row) => ({
+    ...withoutPrivate(row),
+    lastUsedAt: new Date(row.expiresAt.getTime() - SESSION_LIFETIME_MS),
   }));
 });
 
