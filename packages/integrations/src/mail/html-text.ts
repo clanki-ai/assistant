@@ -9,6 +9,22 @@ const ENTITIES: Partial<Record<string, string>> = {
   lt: "<",
   nbsp: " ",
   quot: '"',
+  bull: "\u2022",
+  copy: "\u00A9",
+  euro: "\u20AC",
+  hellip: "\u2026",
+  ldquo: "\u201C",
+  lsquo: "\u2018",
+  mdash: "\u2014",
+  middot: "\u00B7",
+  ndash: "\u2013",
+  rdquo: "\u201D",
+  reg: "\u00AE",
+  rsquo: "\u2019",
+  shy: "\u00AD",
+  trade: "\u2122",
+  zwj: "\u200D",
+  zwnj: "\u200C",
 };
 
 function decodeEntity(entity: string, name: string): string {
