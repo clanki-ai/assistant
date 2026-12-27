@@ -49,9 +49,7 @@ export const linkRecordSchema = Schema.Struct({
 
 export const createEntitySchema = Schema.Struct({
   name: identifierSchema.check(
-    Schema.makeFilter(
-      (name) => !isCoreTypeName(name) || "Entity name is reserved for integrations",
-    ),
+    Schema.makeFilter((name) => !isCoreTypeName(name) || "Table name is reserved for integrations"),
   ),
   columns: withDefault(Schema.Array(entityColumnSchema), []),
 });
@@ -90,7 +88,7 @@ const nonEmptyRowValuesSchema = rowValuesSchema.check(
 
 const mutableEntitySchema = identifierSchema.check(
   Schema.makeFilter(
-    (name) => !isCoreTypeName(name) || "Cannot modify rows in integration-managed entities",
+    (name) => !isCoreTypeName(name) || "Cannot modify rows in integration-managed tables",
   ),
 );
 

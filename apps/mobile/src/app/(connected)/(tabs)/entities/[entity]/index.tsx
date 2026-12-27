@@ -49,7 +49,7 @@ export default function RowsScreen() {
     return (
       <Page>
         {title}
-        <BodyText isMuted>This entity no longer exists.</BodyText>
+        <BodyText isMuted>This table no longer exists.</BodyText>
       </Page>
     );
   }

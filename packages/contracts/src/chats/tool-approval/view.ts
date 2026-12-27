@@ -104,14 +104,14 @@ function describe(
     case "create_entity":
       return {
         ...EMPTY,
-        title: `Create entity “${details.name}”`,
+        title: `Create table “${details.name}”`,
         summary: ["Adds a new table. Each row gets its own id."],
       };
     case "modify_entity":
       return {
         ...EMPTY,
         title: `Add columns to “${details.name}”`,
-        summary: ["Adds new columns to an existing entity table."],
+        summary: ["Adds new columns to an existing table."],
       };
     case "create_link":
       return {

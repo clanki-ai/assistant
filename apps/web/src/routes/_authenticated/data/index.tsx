@@ -13,7 +13,7 @@ import { formatEntityDate } from "#/lib/entities/display.ts";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-export const Route = createFileRoute("/_authenticated/entities/")({
+export const Route = createFileRoute("/_authenticated/data/")({
   loader: async () => {
     await Promise.all([client.run(preload(entitiesQuery())), client.run(preload(linksQuery()))]);
   },
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/entities/")({
 });
 
 function EntitiesIndexHeading() {
-  return <h1 className="font-heading text-2xl font-semibold tracking-tight">Entities</h1>;
+  return <h1 className="font-heading text-2xl font-semibold tracking-tight">Data</h1>;
 }
 
 function EntitiesIndexPage() {
@@ -35,9 +35,9 @@ function EntitiesIndexPage() {
         <div className="space-y-5">
           <EntitiesIndexHeading />
           {error ? (
-            <ErrorAlert title="Could not load the entities" error={error} />
+            <ErrorAlert title="Could not load your data" error={error} />
           ) : (
-            <CollectionStatusCard message="Loading entities…" />
+            <CollectionStatusCard message="Loading data…" />
           )}
         </div>
       </Page>
@@ -54,7 +54,7 @@ function EntitiesIndexPage() {
     <Page>
       <div className="space-y-5">
         <EntitiesIndexHeading />
-        <ErrorAlert title="Could not refresh the entities" error={error} />
+        <ErrorAlert title="Could not refresh your data" error={error} />
 
         {entities.length === 0 ? (
           error ? null : (
@@ -62,7 +62,7 @@ function EntitiesIndexPage() {
               <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
                 <Database className="size-8 text-muted-foreground" aria-hidden />
                 <p className="m-0 text-sm text-muted-foreground">
-                  No entities yet. Ask for one in chat.
+                  No data yet. Ask Clanki in chat to remember something.
                 </p>
                 <Link to="/" className={buttonVariants()}>
                   Open chat
@@ -81,7 +81,7 @@ function EntitiesIndexPage() {
                 return (
                   <li key={entity.id}>
                     <Link
-                      to="/entities/$entity"
+                      to="/data/$entity"
                       params={{ entity: entity.name }}
                       className="block px-4 py-4 no-underline transition-colors hover:bg-muted/40"
                     >

@@ -208,9 +208,9 @@ async function tryApp(
 
   const link = await makeLink();
   await step(
-    "without a session, /entities redirects to the page that explains how to connect",
+    "without a session, /data redirects to the page that explains how to connect",
     async () => {
-      await page.goto("/entities");
+      await page.goto("/data");
       await page.waitForURL(`${origin}/connect`);
     },
   );
@@ -234,7 +234,7 @@ async function tryApp(
   });
 
   await step("the settings change the theme", async () => {
-    await page.goto("/entities?settings=appearance");
+    await page.goto("/data?settings=appearance");
     await page.getByRole("button", { name: "Dark", exact: true }).click();
     await page.locator("html.dark").waitFor();
     await page.keyboard.press("Escape");
@@ -303,7 +303,7 @@ async function tryApp(
   });
 
   await step("the settings offer to connect Gmail", async () => {
-    await page.goto("/entities?settings=integrations");
+    await page.goto("/data?settings=integrations");
     const gmail = page.getByRole("button", { name: "Gmail" });
     await gmail.click();
     const key = page.getByLabel("Paste the app password");
@@ -336,7 +336,7 @@ async function tryApp(
       });
       await post("/api/entities/order/rows", { rows: [{ title: "hello" }] });
 
-      await page.goto("/entities/order");
+      await page.goto("/data/order");
       await page.getByRole("cell", { name: "hello" }).waitFor();
       const deadline = Date.now() + STEP_TIMEOUT_MS;
       while (received.length === 0) {
@@ -373,7 +373,7 @@ async function tryApp(
 
   if (mode === "start") {
     await step("only the page's own scripts and images load, also on an error page", async () => {
-      const response = await page.goto("/entities");
+      const response = await page.goto("/data");
       await page.evaluate(`(async () => {
         const icon = await (await fetch("/apple-touch-icon.png")).blob();
         const data = await new Promise((resolve) => {
@@ -427,7 +427,7 @@ function watchRequests(page: Page) {
 }
 
 async function checkReports(page: Page, reports: string[]) {
-  await page.goto("/entities?settings=providers");
+  await page.goto("/data?settings=providers");
   await page.getByRole("group", { name: "Grok" }).waitFor();
   const isReported = (text: string) => reports.some((report) => report.includes(text));
   // The page itself, so that the recording is about this request.

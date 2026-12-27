@@ -18,9 +18,9 @@ import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
-const entityListBackTo = { to: "/entities" as const, label: "Back to entities" };
+const entityListBackTo = { to: "/data" as const, label: "Back to data" };
 
-export const Route = createFileRoute("/_authenticated/entities/$entity/$rowId")({
+export const Route = createFileRoute("/_authenticated/data/$entity/$rowId")({
   loader: async ({ params }) => {
     await Promise.all([
       client.run(preloadEntity(params.entity)),
@@ -64,7 +64,7 @@ function EntityRowPage() {
   return (
     <Page
       backTo={{
-        to: "/entities/$entity",
+        to: "/data/$entity",
         params: { entity: entity.name },
         label: `Back to ${entity.name}`,
       }}
@@ -93,7 +93,7 @@ function EntityRowPage() {
                     <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">
                       {link && value !== undefined && value !== null ? (
                         <Link
-                          to="/entities/$entity/$rowId"
+                          to="/data/$entity/$rowId"
                           params={{ entity: link.target, rowId: String(value) }}
                           className="touch-target font-medium md:break-all"
                         >
