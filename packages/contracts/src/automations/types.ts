@@ -48,7 +48,7 @@ const stepConditionSchema = Schema.Struct({
   path: nonEmptyStringSchema,
   op: withDefault(Schema.Literals(["eq", "neq", "truthy", "falsy"]), "eq"),
   value: Schema.optionalKey(rowValueSchema),
-});
+}).annotate({ identifier: "Condition" });
 
 const stepFields = {
   key: Schema.String.check(
