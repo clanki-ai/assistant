@@ -195,7 +195,12 @@ describe("executeAutomationRun", () => {
       yield* execute;
 
       expect(yield* loadRun).toMatchObject({ stepResults: { ask: { label: "bill" } } });
-      expect(generate.mock.lastCall?.[0].schema).toMatchObject({ required: ["label"] });
+      expect(generate.mock.lastCall?.[0].schema).toStrictEqual({
+        type: "object",
+        properties: { label: { type: "string" } },
+        required: ["label"],
+        additionalProperties: false,
+      });
     }).pipe(Effect.provide(Db.layer)),
   );
 
