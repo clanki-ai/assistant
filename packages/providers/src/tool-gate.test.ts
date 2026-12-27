@@ -245,7 +245,7 @@ describe("ToolGate", () => {
       tool.resolve("deleted");
       yield* Fiber.join(interrupted);
 
-      expect([...store.calls.values()]).toMatchObject([{ state: "finished", result: '"deleted"' }]);
+      expect([...store.calls.values()]).toMatchObject([{ state: "finished", result: "deleted" }]);
       expect(outcomes()).toStrictEqual(["finished"]);
     }),
   );
@@ -307,11 +307,11 @@ describe("ToolGate", () => {
       return Promise.resolve("deleted");
     });
     await gate.decide("call-1", true);
-    expect(await running).toStrictEqual({ text: '"deleted"', isError: false });
+    expect(await running).toStrictEqual({ text: "deleted", isError: false });
 
     await stop();
 
-    expect([...store.calls.values()]).toMatchObject([{ state: "finished", result: '"deleted"' }]);
+    expect([...store.calls.values()]).toMatchObject([{ state: "finished", result: "deleted" }]);
     expect(outcomes()).toStrictEqual(["finished"]);
   });
 
@@ -440,7 +440,7 @@ describe("ToolGate", () => {
 
       expect(states()).toStrictEqual(["finished"]);
       expect(outcomes()).toStrictEqual(["finished"]);
-      expect((await running).text).toBe('"deleted"');
+      expect((await running).text).toBe("deleted");
     });
 
     it("reports a tool that does not stop in time, and does not wait longer", async () => {

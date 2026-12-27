@@ -5,9 +5,14 @@ import {
   mcpServerApi,
   mcpServersApi,
   mcpServerSignInApi,
+  mcpServerToolsApi,
   mcpSignInApi,
 } from "@clanki/contracts/api/endpoints";
-import type { McpServerRecord, McpSignInStep } from "@clanki/contracts/integrations/mcp";
+import type {
+  McpServerRecord,
+  McpSignInStep,
+  McpToolApproval,
+} from "@clanki/contracts/integrations/mcp";
 
 import { defineQuery, invalidate, update } from "../cache.ts";
 import { allowTime, request } from "../request.ts";
@@ -57,6 +62,9 @@ export const cancelMcpSignIn = request(mcpSignInApi, "DELETE");
 
 export const renameMcpServer = ({ id, name }: { id: string; name: string }) =>
   request(mcpServerApi, "PATCH", { params: { id }, body: { name } }).pipe(Effect.tap(showServer));
+
+export const setMcpToolApproval = ({ id, ...body }: { id: string } & McpToolApproval) =>
+  request(mcpServerToolsApi, "PATCH", { params: { id }, body }).pipe(Effect.tap(showServer));
 
 export const disconnectMcpServer = Effect.fnUntraced(function* (id: string) {
   yield* request(mcpServerApi, "DELETE", { params: { id } });

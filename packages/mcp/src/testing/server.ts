@@ -10,6 +10,8 @@ const TOOLS = [
   { name: "list_notebooks", inputSchema: {} },
 ];
 
+type ToolCall = { name: unknown; input: unknown };
+
 async function readText(request: IncomingMessage): Promise<string> {
   let text = "";
   for await (const chunk of request) {
@@ -30,6 +32,12 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
   const refreshTokens = new Set<string>();
   /** Everything that must never leave the credential store. */
   const secrets: string[] = [];
+  let tools: Array<{ name: string; description?: string; inputSchema: object }> = TOOLS;
+  const calls: ToolCall[] = [];
+  /** What the server sends back for a call, as `result` or `error`. */
+  let answerCall = (call: ToolCall): Record<string, unknown> => ({
+    result: { content: [{ type: "text", text: `Did ${String(call.name)}` }] },
+  });
   let origin = "";
 
   const issue = (kind: string, valid: Set<string>) => {
@@ -63,11 +71,16 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
       ],
       [
         "tools/list",
-        { tools: TOOLS.map((tool) => ({ ...tool, inputSchema: { type: "object" } })) },
+        { tools: tools.map((tool) => ({ ...tool, inputSchema: { type: "object" } })) },
       ],
     ]);
     if (id === undefined) {
       response.writeHead(202).end();
+    } else if (method === "tools/call") {
+      const given = parseOrNull(jsonRecordSchema, params);
+      const call = { name: given?.name, input: given?.arguments };
+      calls.push(call);
+      sendJson(response, 200, { jsonrpc: "2.0", id, ...answerCall(call) });
     } else {
       sendJson(response, 200, { jsonrpc: "2.0", id, result: results.get(method) });
     }
@@ -159,6 +172,13 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
   return {
     url: `${origin}/mcp`,
     secrets,
+    calls,
+    setTools: (names: string[]) => {
+      tools = names.map((name) => ({ name, inputSchema: {} }));
+    },
+    onCall: (next: typeof answerCall) => {
+      answerCall = next;
+    },
     endAccess: () => accessTokens.clear(),
     /** Also the tokens that renew the access. */
     revoke: () => {

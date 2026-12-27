@@ -50,6 +50,23 @@ export class McpServerNotFound extends AppError {
   }
 }
 
+export class McpToolNotFound extends AppError {
+  readonly _tag = "McpToolNotFound";
+
+  constructor() {
+    super("The server does not offer this tool any more.", "mcp_tool_not_found", 404);
+  }
+}
+
+/** With what the server says about it. */
+export class McpToolFailed extends AppError {
+  readonly _tag = "McpToolFailed";
+
+  constructor(message: string) {
+    super(message, "mcp_tool_failed", 502);
+  }
+}
+
 export type McpError = McpSignInNeeded | McpUnavailable | McpSignInFailed;
 
 const isRefusal = (error: unknown) =>

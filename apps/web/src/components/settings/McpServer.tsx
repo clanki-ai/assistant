@@ -4,10 +4,11 @@ import { useId, useState } from "react";
 import {
   disconnectMcpServer,
   renameMcpServer,
+  setMcpToolApproval,
   signInToMcpServer,
 } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
-import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
+import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { IntegrationCard, LetterTile } from "#/components/settings/IntegrationCard.tsx";
@@ -16,7 +17,15 @@ import { useMcpSignIn } from "#/lib/mcp-sign-in.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const STATUS_BADGES = {
   connected: { label: "Connected", variant: "default" },
@@ -57,7 +66,7 @@ export function McpServerDetails({
   canSignIn: boolean;
   onDisconnected: () => void;
 }) {
-  const { id, name, host, catalogId, status, lastError, tools } = server;
+  const { id, name, host, catalogId, status, lastError } = server;
   const [isConfirming, setIsConfirming] = useState(false);
   const start = useMutation(signInToMcpServer);
   const disconnect = useMutation(disconnectMcpServer);
@@ -122,26 +131,7 @@ export function McpServerDetails({
 
       <RenameForm key={name} server={server} />
 
-      <section className="space-y-3" aria-label="Tools">
-        <div>
-          <h4 className="text-sm font-medium">Tools</h4>
-          <p className="m-0 text-sm text-muted-foreground">
-            {tools.length === 0
-              ? "This server offers no tools."
-              : "The assistant cannot use these yet."}
-          </p>
-        </div>
-        <ItemGroup className="gap-2">
-          {tools.map((tool) => (
-            <Item key={tool.name} role="listitem">
-              <ItemContent className="min-w-0">
-                <ItemTitle className="break-all">{tool.name}</ItemTitle>
-                {tool.description ? <ItemDescription>{tool.description}</ItemDescription> : null}
-              </ItemContent>
-            </Item>
-          ))}
-        </ItemGroup>
-      </section>
+      <ToolList server={server} />
 
       <ConfirmDialog
         open={isConfirming}
@@ -153,6 +143,66 @@ export function McpServerDetails({
         To use it again, you have to sign in again.
       </ConfirmDialog>
     </div>
+  );
+}
+
+const APPROVALS = [
+  { value: "ask", label: "Ask" },
+  { value: "allow", label: "Always allow" },
+] as const;
+
+function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
+  const change = useMutation(setMcpToolApproval);
+  const [wanted, setWanted] = useState<McpToolApproval | null>(null);
+
+  return (
+    <section className="space-y-3" aria-label="Tools">
+      <div>
+        <h4 className="text-sm font-medium">Tools</h4>
+        <p className="m-0 text-sm text-muted-foreground">
+          {tools.length === 0
+            ? "This server offers no tools."
+            : "Choose which ones the assistant can use without asking you first."}
+        </p>
+      </div>
+      <ItemGroup className="gap-2">
+        {tools.map(({ name, description, approval }) => {
+          const isWanted = wanted?.name === name;
+          const current = change.isPending && isWanted ? wanted.approval : approval;
+          return (
+            <Item key={name} role="listitem">
+              <ItemContent className="min-w-0 basis-60">
+                <ItemTitle className="break-all">{name}</ItemTitle>
+                {description ? <ItemDescription>{description}</ItemDescription> : null}
+              </ItemContent>
+              <ItemActions>
+                <ToggleGroup
+                  value={[current]}
+                  disabled={change.isPending}
+                  aria-label={`Approval for ${name}`}
+                >
+                  {APPROVALS.map(({ value, label }) => (
+                    <ToggleGroupItem
+                      key={value}
+                      value={value}
+                      onClick={() => {
+                        if (value !== current) {
+                          setWanted({ name, approval: value });
+                          change.run({ id, name, approval: value });
+                        }
+                      }}
+                    >
+                      {label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </ItemActions>
+              <ErrorAlert title="Could not change this" error={isWanted ? change.error : null} />
+            </Item>
+          );
+        })}
+      </ItemGroup>
+    </section>
   );
 }
 

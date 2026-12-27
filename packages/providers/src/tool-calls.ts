@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import type { ToolCallPart } from "@clanki/contracts/chats/types";
+import type { ToolCallPart, ToolOrigin } from "@clanki/contracts/chats/types";
 
 /** Nothing goes back to an earlier state, so a call runs at most once. */
 export type ToolCallState = ToolCallPart["state"];
@@ -9,6 +9,7 @@ export type ToolCallKey = { sessionId: string; callId: string };
 
 export type ToolCallRecord = ToolCallKey & {
   name: string;
+  origin?: ToolOrigin;
   input: unknown;
   state: ToolCallState;
   result?: string;

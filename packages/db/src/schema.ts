@@ -357,6 +357,8 @@ export const chatToolCalls = sqliteTable(
       .references(() => chats.id, { onDelete: "cascade" }),
     callId: text("call_id").notNull(),
     name: text().notNull(),
+    /** Null for a tool of Clanki itself. */
+    origin: text(),
     /** Exactly what runs, and what the user approves. */
     input: text().notNull(),
     state: text({

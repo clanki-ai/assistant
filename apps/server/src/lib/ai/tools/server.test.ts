@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { Db } from "@clanki/db/service";
 
-import { createAgentTools } from "./server.ts";
+import { createOwnTools } from "./server.ts";
 
 const definition = {
   version: 1,
@@ -84,14 +84,16 @@ const withoutUnknown = (value: unknown): unknown =>
   );
 
 const createTools = () =>
-  Effect.runPromise(
-    Effect.provideService(createAgentTools("owner"), Db, {
-      query: () => Effect.die(new Error("Not part of this test")),
-    }),
-  );
+  createOwnTools("owner").map((tool) => ({
+    ...tool,
+    execute: (input: unknown) =>
+      Effect.provideService(tool.execute(input), Db, {
+        query: () => Effect.die(new Error("Not part of this test")),
+      }),
+  }));
 
 it("tells the model exactly what the check of each tool accepts, and its defaults", async () => {
-  const tools = await createTools();
+  const tools = createTools();
   const samples = new Map<string, unknown>(Object.entries(inputs));
   const differences: unknown[] = [];
   for (const { name, inputSchema } of tools) {
@@ -113,7 +115,7 @@ it("tells the model exactly what the check of each tool accepts, and its default
 });
 
 it("refuses input that does not match without the gate too, also when the check answers later", async () => {
-  const tools = await createTools();
+  const tools = createTools();
   // Some tools share a check.
   for (const check of new Set(tools.map(({ inputSchema }) => inputSchema["~standard"]))) {
     const { validate } = check;

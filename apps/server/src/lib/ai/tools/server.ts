@@ -1,4 +1,4 @@
-import { type AgentTool, ToolFailed } from "@clanki/providers";
+import type { AgentTool } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 
 import {
@@ -8,7 +8,6 @@ import {
   requireAutomation,
   updateAutomation,
 } from "@clanki/engine/automations/registry";
-import type { AppError } from "@clanki/contracts/errors";
 import {
   automationIdSchema,
   createAutomationSchema,
@@ -28,48 +27,28 @@ import {
 } from "@clanki/contracts/ontology/types";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import { Db } from "@clanki/db/service";
+import type { Db } from "@clanki/db/service";
+import type { McpServers } from "@clanki/mcp/servers";
+import type { McpSettings } from "@clanki/mcp/settings";
 import { RowSource } from "@clanki/ontology/write-context";
 
-import { runAgentTool } from "./run.ts";
+import { createConnectedTools } from "./connected.ts";
+import { defineTool } from "./define.ts";
 
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
 
-function defineTool<Input>(definition: {
-  name: string;
-  description: string;
-  inputSchema: ReturnType<typeof toToolInput<Input>>;
-  needsApproval?: true;
-  run: (input: Input) => Effect.Effect<unknown, AppError, Db>;
-}) {
-  const { run, needsApproval = false, ...tool } = definition;
-  return {
-    ...tool,
-    needsApproval,
-    execute: Effect.fnUntraced(function* (input: unknown) {
-      // The check can pause. A promise that is not awaited has no `issues`, so it would allow all.
-      const result = tool.inputSchema["~standard"].validate(input);
-      const parsed = result instanceof Promise ? yield* Effect.promise(() => result) : result;
-      if (parsed.issues) {
-        return yield* Effect.fail(
-          new ToolFailed(`${tool.name} got input that does not match its schema`),
-        );
-      }
-      return yield* runAgentTool(run(parsed.value));
-    }),
-  };
-}
-
 export const createAgentTools = Effect.fnUntraced(function* (userId: string) {
-  const db = yield* Db;
-  return defineTools(userId).map((tool): AgentTool => ({
+  const services = yield* Effect.context<Db | McpServers | McpSettings>();
+  const tools = [...createOwnTools(userId), ...(yield* createConnectedTools(userId))];
+  return tools.map((tool): AgentTool => ({
     ...tool,
-    execute: (input) => Effect.provideService(tool.execute(input), Db, db),
+    execute: (input) => Effect.provideContext(tool.execute(input), services),
   }));
 });
 
-function defineTools(userId: string) {
+/** @internal Exported for its tests. */
+export function createOwnTools(userId: string) {
   const writeRows = <A, E>(write: Effect.Effect<A, E, Db>) =>
     Effect.provideService(write, RowSource, { type: "chat", userId });
 

@@ -2,6 +2,9 @@ import * as Schema from "effect/Schema";
 
 import { strictStruct, trimmed, urlSchema } from "../schema.ts";
 
+/** Whether the assistant asks before each call. */
+const approvalSchema = Schema.Literals(["ask", "allow"]);
+
 export const mcpServerRecordSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -12,7 +15,11 @@ export const mcpServerRecordSchema = Schema.Struct({
   status: Schema.Literals(["connected", "expired", "error"]),
   lastError: Schema.NullOr(Schema.String),
   tools: Schema.Array(
-    Schema.Struct({ name: Schema.String, description: Schema.NullOr(Schema.String) }),
+    Schema.Struct({
+      name: Schema.String,
+      description: Schema.NullOr(Schema.String),
+      approval: approvalSchema,
+    }),
   ),
 });
 export type McpServerRecord = typeof mcpServerRecordSchema.Type;
@@ -29,6 +36,12 @@ export const addMcpServerSchema = strictStruct({
 export const renameMcpServerSchema = strictStruct({
   name: trimmed({ minLength: 1, maxLength: 100 }),
 });
+
+export const mcpToolApprovalSchema = strictStruct({
+  name: Schema.String,
+  approval: approvalSchema,
+});
+export type McpToolApproval = typeof mcpToolApprovalSchema.Type;
 
 export const mcpSignInStepSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("sign-in"), url: Schema.String }),

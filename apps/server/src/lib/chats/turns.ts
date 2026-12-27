@@ -10,7 +10,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import { getChosenModel, getProvider, requireModelChoice } from "#/lib/ai/service.ts";
-import { AGENT_MAX_STEPS, SYSTEM_PROMPT } from "#/lib/ai/tools/index.ts";
+import { AGENT_MAX_STEPS, createSystemPrompt } from "#/lib/ai/tools/index.ts";
 import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
@@ -246,11 +246,12 @@ const startTurn = Effect.fnUntraced(function* ({
 }) {
   const { running, fibers } = yield* Turns;
   const provider = yield* getProvider(chat.provider);
+  const tools = yield* createAgentTools(chat.userId);
   const session = provider.openSession({
     id: chat.id,
     mustExist: chat.isSaved,
-    systemPrompt: SYSTEM_PROMPT,
-    tools: yield* createAgentTools(chat.userId),
+    systemPrompt: createSystemPrompt(tools),
+    tools,
     toolCalls: yield* chatToolCallStore,
     webSearch: true,
     maxSteps: AGENT_MAX_STEPS,
@@ -356,9 +357,8 @@ const endByError = (error: AiError) =>
 function toTurnEvent(event: Exclude<SessionEvent, { type: "done" }>): TurnEvent {
   switch (event.type) {
     case "tool-call": {
-      const { id, name, input } = event;
-      const state = event.needsApproval ? "waiting" : "ready";
-      return { type: "tool-call", call: { type: "tool-call", id, name, input, state } };
+      const { needsApproval, ...call } = event;
+      return { type: "tool-call", call: { ...call, state: needsApproval ? "waiting" : "ready" } };
     }
     case "tool-running":
       return { type: "tool-state", id: event.id, state: "running" };

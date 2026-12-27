@@ -20,18 +20,26 @@ import {
   type ChatMessage,
   type ChatPart,
   storedPartSchema,
+  toolOriginSchema,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 
 export const chatToolCallStore = Effect.gen(function* () {
   const db = yield* Db;
   const store: ToolCallStore = {
-    add: ({ sessionId, callId, name, input, state }) =>
+    add: ({ sessionId, callId, name, origin, input, state }) =>
       db
         .query((database) =>
           database
             .insert(toolCalls)
-            .values({ chatId: sessionId, callId, name, input: JSON.stringify(input), state })
+            .values({
+              chatId: sessionId,
+              callId,
+              name,
+              origin: origin ? JSON.stringify(origin) : null,
+              input: JSON.stringify(input),
+              state,
+            })
             .onConflictDoNothing()
             .returning({ callId: toolCalls.callId }),
         )
@@ -61,6 +69,7 @@ export const chatToolCallStore = Effect.gen(function* () {
 type ChatRow = typeof chats.$inferSelect;
 
 const parseInserted = Schema.decodeUnknownSync(Schema.Tuple([Schema.Struct({ id: Schema.Int })]));
+const parseOrigin = Schema.decodeUnknownSync(Schema.fromJsonString(toolOriginSchema));
 const parseStoredParts = Schema.decodeUnknownSync(Schema.Array(storedPartSchema));
 
 class ChatNotFound extends AppError {
@@ -123,9 +132,19 @@ export const loadChat = Effect.fnUntraced(function* ({
           return [part];
         }
         const call = calls.get(part.id);
-        return call
-          ? [{ ...part, name: call.name, input: JSON.parse(call.input), state: call.state }]
-          : [];
+        if (!call) {
+          return [];
+        }
+        const { name, state, origin } = call;
+        return [
+          {
+            ...part,
+            name,
+            ...(origin !== null && { origin: parseOrigin(origin) }),
+            input: JSON.parse(call.input),
+            state,
+          },
+        ];
       });
       return {
         id: row.id,

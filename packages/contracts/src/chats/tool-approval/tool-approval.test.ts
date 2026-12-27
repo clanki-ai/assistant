@@ -209,6 +209,26 @@ it("shows an input that it does not understand as it is", () => {
   });
 });
 
+it("names the server that gets the input of a tool that is not Clanki's own", () => {
+  const origin = { server: "Notes", host: "notes.example", tool: "create_entity" };
+  const call = {
+    type: "tool-call",
+    id: "1",
+    name: "notes__create_entity",
+    origin,
+    input: { name: "books" },
+    state: "waiting",
+  } as const;
+  const { title, summary } = getApprovalView(
+    call,
+    parseToolApprovalDetails(call.name, call.input),
+    null,
+  );
+
+  expect(title).toBe("Use “create_entity” from “Notes”");
+  expect(write(summary)).toBe("Sends this to [notes.example].");
+});
+
 it("names the characters that could disguise a text", () => {
   const separators = "\u2028\u2029\u0085\u00A0";
   const invisible = "\u202E\u200B\u{E0041}";
