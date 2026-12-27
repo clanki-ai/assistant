@@ -170,7 +170,7 @@ This needs no Mac. Put Clanki dev on your iPhone first, as above: that also make
    repository, and paste the token when `gh` asks for it:
 
    ```bash
-   gh secret set EXPO_TOKEN --repo clanki-ai/ontology
+   gh secret set EXPO_TOKEN
    ```
 
    Everyone who can push to this repository can then use the token, and so send code to your installed
@@ -179,7 +179,7 @@ This needs no Mac. Put Clanki dev on your iPhone first, as above: that also make
 2. Turn it on:
 
    ```bash
-   gh variable set IOS_UPDATES --body on --repo clanki-ai/ontology
+   gh variable set IOS_UPDATES --body on
    ```
 
 Until builds are on too, a release that needs a build only says so, and you run `release:ios` yourself.
@@ -210,7 +210,7 @@ EAS asks the first time.
 3. Turn it on:
 
    ```bash
-   gh variable set IOS_BUILDS --body on --repo clanki-ai/ontology
+   gh variable set IOS_BUILDS --body on
    ```
 
 To test it, run "iPhone development build" from the Actions tab.
