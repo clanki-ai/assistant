@@ -1,37 +1,21 @@
-import { useId, useState } from "react";
-
 import { connectQuery, switchConnect } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConnectedAccount, ConnectSignIn } from "#/components/settings/ConnectAccount.tsx";
-import { Switch } from "@/components/ui/switch";
+import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
 
 export function ConnectSwitch() {
-  const id = useId();
   const { data: state, error } = useQuery(connectQuery());
   const flip = useMutation(switchConnect);
-  const [wanted, setWanted] = useState(false);
 
   return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="flex items-start justify-between gap-4 text-sm">
-        <span className="space-y-1">
-          <span className="block">Reach Clanki from anywhere with Connect</span>
-          <span className="block text-muted-foreground">
-            Goes through a relay on the internet, which cannot read your data.
-          </span>
-        </span>
-        <Switch
-          id={id}
-          className="mt-0.5"
-          checked={flip.isPending ? wanted : (state?.isOn ?? false)}
-          disabled={!state || flip.isPending}
-          onCheckedChange={(isOn) => {
-            setWanted(isOn);
-            flip.run(isOn);
-          }}
-        />
-      </label>
+    <SwitchItem
+      title="Reach Clanki from anywhere with Connect"
+      description="Goes through a relay on the internet, which cannot read your data."
+      isOn={state?.isOn}
+      isChanging={flip.isPending}
+      onChange={flip.run}
+    >
       {state?.account === "missing" ? <ConnectSignIn signIn={state.signIn} /> : null}
       {state?.account === "connected" ? <ConnectedAccount /> : null}
       {state?.isOn && state.account !== "missing" ? (
@@ -44,6 +28,6 @@ export function ConnectSwitch() {
         error={error}
       />
       <ErrorAlert title="Could not change this" error={flip.error} />
-    </div>
+    </SwitchItem>
   );
 }

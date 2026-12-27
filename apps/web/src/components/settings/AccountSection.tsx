@@ -8,18 +8,12 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { PhoneAccess } from "#/components/settings/PhoneAccess.tsx";
+import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import type { Device } from "@clanki/contracts/api/devices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
 const route = getRouteApi("/_authenticated");
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -33,42 +27,45 @@ export function AccountSection() {
     <div className="space-y-6">
       <ErrorAlert title="Could not sign out" error={leave.error} />
       {devices ? <PhoneAccess devices={devices} isDesktop={session.kind === "desktop"} /> : null}
-      <section className="space-y-3" aria-labelledby="devices">
-        <h3 id="devices" className="font-heading font-medium">
-          Devices with access
-        </h3>
-        <ErrorAlert
-          title={devices ? "Could not refresh the devices" : "Could not load the devices"}
-          error={error}
-        />
-        {devices ? (
-          <ItemGroup role="list">
-            {devices.map((device) => (
-              <DeviceItem
-                key={device.id}
-                device={device}
-                isLeaving={leave.isPending}
-                onSignOut={() => leave.run({})}
-              />
-            ))}
-          </ItemGroup>
-        ) : null}
-      </section>
-      <div className="space-y-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={leave.isPending}
-          onClick={() => leave.run({ everywhere: true })}
-        >
-          <LogOut aria-hidden />
-          Sign out everywhere
-        </Button>
-        <p className="text-sm text-muted-foreground">
-          Every device then needs a new link, except the desktop app on the computer that runs
-          Clanki.
-        </p>
-      </div>
+      <SettingsGroup
+        title="Devices with access"
+        role="list"
+        problem={
+          <ErrorAlert
+            title={devices ? "Could not refresh the devices" : "Could not load the devices"}
+            error={error}
+          />
+        }
+      >
+        {devices?.map((device) => (
+          <DeviceItem
+            key={device.id}
+            device={device}
+            isLeaving={leave.isPending}
+            onSignOut={() => leave.run({})}
+          />
+        ))}
+        <Item role="listitem">
+          <ItemContent>
+            <ItemTitle>All devices</ItemTitle>
+            <ItemDescription className="line-clamp-none">
+              Every device then needs a new link, except the desktop app on the computer that runs
+              Clanki.
+            </ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={leave.isPending}
+              onClick={() => leave.run({ everywhere: true })}
+            >
+              <LogOut aria-hidden />
+              Sign out everywhere
+            </Button>
+          </ItemActions>
+        </Item>
+      </SettingsGroup>
     </div>
   );
 }

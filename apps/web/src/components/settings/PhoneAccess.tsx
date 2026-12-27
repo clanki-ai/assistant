@@ -12,6 +12,7 @@ import { useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConnectSwitch } from "#/components/settings/ConnectSwitch.tsx";
 import { QrCode } from "#/components/settings/QrCode.tsx";
+import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { TailscaleSwitch } from "#/components/settings/TailscaleSwitch.tsx";
 import { client } from "#/lib/client.ts";
 import type { Device, PairingLink } from "@clanki/contracts/api/devices";
@@ -23,6 +24,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 
 export function PhoneAccess({
   devices,
@@ -41,42 +50,46 @@ export function PhoneAccess({
     setKnown(isOpen ? new Set(devices.map(({ id }) => id)) : null);
 
   return (
-    <section className="space-y-3" aria-labelledby="phone-access">
-      <h3 id="phone-access" className="font-heading font-medium">
-        Phone and other computers
-      </h3>
+    <SettingsGroup
+      title="Phone and other computers"
+      problem={
+        tailscale ? null : <ErrorAlert title="Could not check Tailscale" error={tailscaleError} />
+      }
+    >
       {isDesktop ? (
         <>
-          {tailscale ? (
-            <TailscaleSwitch />
-          ) : (
-            <ErrorAlert title="Could not check Tailscale" error={tailscaleError} />
-          )}
-          {address === null ? null : (
-            <p className="text-sm text-muted-foreground">Phones open {address}.</p>
-          )}
+          {tailscale ? <TailscaleSwitch /> : null}
           <ConnectSwitch />
-          <Button size="sm" onClick={() => setIsConnecting(true)}>
-            <Smartphone aria-hidden />
-            Connect a phone or another computer
-          </Button>
-          <Dialog open={known !== null} onOpenChange={setIsConnecting}>
-            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-              {address === null && !usesConnect ? (
-                <Preparation hasTailscale={Boolean(tailscale)} />
-              ) : (
-                <Pairing address={usesConnect ? null : address} known={known} />
-              )}
-            </DialogContent>
-          </Dialog>
         </>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          To connect a phone or another computer, open Settings in Clanki on the computer that runs
-          it.
-        </p>
-      )}
-    </section>
+      ) : null}
+      <Item>
+        <ItemContent>
+          <ItemTitle className="line-clamp-none">Connect a phone or another computer</ItemTitle>
+          <ItemDescription className="line-clamp-none">
+            {isDesktop
+              ? "With a code that you scan, or a link that you paste."
+              : "Open Settings in Clanki on the computer that runs it."}
+          </ItemDescription>
+        </ItemContent>
+        {isDesktop ? (
+          <ItemActions>
+            <Button size="sm" onClick={() => setIsConnecting(true)}>
+              <Smartphone aria-hidden />
+              Connect
+            </Button>
+          </ItemActions>
+        ) : null}
+        <Dialog open={known !== null} onOpenChange={setIsConnecting}>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+            {address === null && !usesConnect ? (
+              <Preparation hasTailscale={Boolean(tailscale)} />
+            ) : (
+              <Pairing address={usesConnect ? null : address} known={known} />
+            )}
+          </DialogContent>
+        </Dialog>
+      </Item>
+    </SettingsGroup>
   );
 }
 
@@ -87,14 +100,18 @@ function Preparation({ hasTailscale }: { hasTailscale: boolean }) {
         <DialogTitle>Connect a phone or another computer</DialogTitle>
         <DialogDescription>Your other device needs a way to reach this computer.</DialogDescription>
       </DialogHeader>
-      <ConnectSwitch />
+      <ItemGroup>
+        <ConnectSwitch />
+      </ItemGroup>
       {hasTailscale ? (
         <>
           <p>
             Or install Tailscale on this computer and on the other device, with the same account,
             and turn this on:
           </p>
-          <TailscaleSwitch />
+          <ItemGroup>
+            <TailscaleSwitch />
+          </ItemGroup>
         </>
       ) : null}
     </>

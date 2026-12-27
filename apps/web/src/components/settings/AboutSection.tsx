@@ -4,15 +4,9 @@ import { lazy, Suspense, useState } from "react";
 import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { Button } from "@/components/ui/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
 const RELEASES = "https://github.com/clanki-ai/assistant/releases";
 
@@ -35,22 +29,20 @@ export function AboutSection() {
     );
   }
   return (
-    <div className="space-y-3">
+    <SettingsGroup title="Clanki">
       {session.kind === "desktop" ? <AppVersion /> : null}
-      <ItemGroup>
-        <Item>
-          <ItemContent>
-            <ItemTitle>Open source licenses</ItemTitle>
-            <ItemDescription>The software that Clanki is built with.</ItemDescription>
-          </ItemContent>
-          <ItemActions>
-            <Button variant="outline" onClick={() => setShowsLicenses(true)}>
-              View
-            </Button>
-          </ItemActions>
-        </Item>
-      </ItemGroup>
-    </div>
+      <Item>
+        <ItemContent>
+          <ItemTitle>Open source licenses</ItemTitle>
+          <ItemDescription>The software that Clanki is built with.</ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <Button variant="outline" size="sm" onClick={() => setShowsLicenses(true)}>
+            View
+          </Button>
+        </ItemActions>
+      </Item>
+    </SettingsGroup>
   );
 }
 
@@ -60,39 +52,33 @@ function AppVersion() {
   const install = useMutation(installDesktopUpdate);
 
   return (
-    <>
-      <ErrorAlert title="Could not load the version" error={error} />
-      <ErrorAlert title="Could not start the update" error={install.error} />
-      {update ? (
-        <ItemGroup>
-          <Item>
-            <ItemContent>
-              <ItemTitle>
-                {update.current ? `Clanki ${update.current}` : "Clanki from source"}
-              </ItemTitle>
-              <ItemDescription>
-                {update.version ? (
-                  `Version ${update.version} is downloaded.`
-                ) : update.current ? (
-                  // Where the notes of every version are.
-                  <a href={RELEASES} target="_blank" rel="noopener noreferrer">
-                    Up to date
-                  </a>
-                ) : (
-                  "Only an installed app updates itself."
-                )}
-              </ItemDescription>
-            </ItemContent>
+    <Item>
+      <ItemContent>
+        <ItemTitle>Version{update?.current ? ` ${update.current}` : null}</ItemTitle>
+        {update ? (
+          <ItemDescription>
             {update.version ? (
-              <ItemActions>
-                <Button disabled={install.isPending} onClick={() => install.run()}>
-                  Restart to update
-                </Button>
-              </ItemActions>
-            ) : null}
-          </Item>
-        </ItemGroup>
+              `Version ${update.version} is downloaded.`
+            ) : update.current ? (
+              // Where the notes of every version are.
+              <a href={RELEASES} target="_blank" rel="noopener noreferrer">
+                Up to date
+              </a>
+            ) : (
+              "Runs from source. Only an installed app updates itself."
+            )}
+          </ItemDescription>
+        ) : null}
+        <ErrorAlert title="Could not load the version" error={error} />
+        <ErrorAlert title="Could not start the update" error={install.error} />
+      </ItemContent>
+      {update?.version ? (
+        <ItemActions>
+          <Button size="sm" disabled={install.isPending} onClick={() => install.run()}>
+            Restart to update
+          </Button>
+        </ItemActions>
       ) : null}
-    </>
+    </Item>
   );
 }

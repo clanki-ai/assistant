@@ -1,9 +1,10 @@
+import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { ThemeToggle } from "#/components/ThemeToggle.tsx";
-import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemTitle } from "@/components/ui/item";
 
 export function AppearanceSection() {
   return (
-    <ItemGroup>
+    <SettingsGroup title="Display">
       <Item>
         <ItemContent>
           <ItemTitle>Theme</ItemTitle>
@@ -12,6 +13,6 @@ export function AppearanceSection() {
           <ThemeToggle />
         </ItemActions>
       </Item>
-    </ItemGroup>
+    </SettingsGroup>
   );
 }

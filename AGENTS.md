@@ -104,6 +104,9 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - Write no code for hypothetical problems: no guards, states or options for cases that cannot happen or
   that nobody needs yet.
 - Leave the README alone unless asked. It describes the product for its users, not internal details.
+- Every setting is an `Item` in a `SettingsGroup`: a title, and below it one card with a line between its
+  settings. Put no button, text or card without a title around it, and a button for the whole group in
+  its `action`. Only the list of integrations differs.
 - The module that owns a write announces its topics once it is saved, never an API route, because the
   AI, jobs and other devices write without one.
 - Server code uses Effect 4. Follow `lib/chats/turns.ts` in `apps/server`, and trust

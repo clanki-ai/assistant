@@ -1,12 +1,10 @@
-import { useId, useState } from "react";
-
 import { checkTailscale, switchTailscale, tailscaleQuery } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
 import type { TailscaleProblem } from "@clanki/contracts/api/tailscale";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 
 type Advice = { text: string; link?: { label: string; href: string } };
 
@@ -43,33 +41,26 @@ const ADVICE: Record<TailscaleProblem, Advice> = {
 };
 
 export function TailscaleSwitch() {
-  const id = useId();
   const { data: state, error, isLoading } = useQuery(tailscaleQuery());
   const check = useMutation(checkTailscale);
   const flip = useMutation(switchTailscale);
-  const [wanted, setWanted] = useState(false);
   const advice = state?.problem && !flip.isPending && !flip.error ? ADVICE[state.problem] : null;
 
   return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="flex items-start justify-between gap-4 text-sm">
-        <span className="space-y-1">
-          <span className="block">Reach Clanki from your phone over Tailscale</span>
-          <span className="block text-muted-foreground">
-            This puts the name of this computer in a public list of certificates.
-          </span>
-        </span>
-        <Switch
-          id={id}
-          className="mt-0.5"
-          checked={flip.isPending ? wanted : (state?.isOn ?? false)}
-          disabled={!state || flip.isPending}
-          onCheckedChange={(isOn) => {
-            setWanted(isOn);
-            flip.run(isOn);
-          }}
-        />
-      </label>
+    <SwitchItem
+      title="Reach Clanki from your phone over Tailscale"
+      description={
+        <>
+          This puts the name of this computer in a public list of certificates.
+          {state?.address ? (
+            <span className="block break-words">Phones open {state.address}.</span>
+          ) : null}
+        </>
+      }
+      isOn={state?.isOn}
+      isChanging={flip.isPending}
+      onChange={flip.run}
+    >
       {flip.isPending ? (
         <p className="text-sm text-muted-foreground" role="status">
           Asking Tailscale…
@@ -79,7 +70,7 @@ export function TailscaleSwitch() {
       <ErrorAlert title="Could not change this" error={flip.error} />
       {advice ? (
         <Alert>
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="min-w-0 space-y-2">
             <p>{advice.text}</p>
             {state?.problem === "not-permitted" ? (
               <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
@@ -99,6 +90,6 @@ export function TailscaleSwitch() {
           </AlertDescription>
         </Alert>
       ) : null}
-    </div>
+    </SwitchItem>
   );
 }
