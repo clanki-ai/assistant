@@ -6,6 +6,10 @@
       "ignoreBinaries": ["ps"],
       "ignoreDependencies": ["@effect/tsgo"]
     },
+    "apps/account": {
+      "entry": ["src/local.ts!"],
+      "ignoreDependencies": ["cloudflare"]
+    },
     "apps/desktop": {
       "entry": ["scripts/start.ts!"]
     },

@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clanki-account",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "account.clanki.ai", "custom_domain": true }],
+  // Only the domain above.
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "ORIGIN": "https://account.clanki.ai" },
+  // Set these with `wrangler secret put <name>`. A provider without its secrets is not offered.
+  //   AUTH_SECRET           Signs the cookies: `openssl rand -base64 32`.
+  //   GOOGLE_CLIENT_ID      Google Cloud Console > Google Auth Platform > Clients, a "Web application"
+  //   GOOGLE_CLIENT_SECRET  that redirects to https://account.clanki.ai/api/auth/callback/google.
+  //   APPLE_CLIENT_ID       developer.apple.com > Identifiers > Services IDs, with Sign in with Apple and
+  //                         the return URL https://account.clanki.ai/api/auth/callback/apple.
+  //   APPLE_TEAM_ID         developer.apple.com > Membership details.
+  //   APPLE_KEY_ID          developer.apple.com > Keys, a key with Sign in with Apple.
+  //   APPLE_PRIVATE_KEY     The text of the .p8 file of that key, which Apple gives only once.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "clanki-account",
+      // In the EU jurisdiction, which cannot change later.
+      "database_id": "591579f5-4a7a-44a4-b748-0c1f4585e725",
+    },
+  ],
+  // To close the connections of a server that lost its account. The relay must exist before the first
+  // deploy of this Worker.
+  "durable_objects": {
+    "bindings": [{ "name": "SERVERS", "class_name": "ServerRelay", "script_name": "clanki-relay" }],
+  },
+  // Per address and Cloudflare location.
+  "ratelimits": [
+    { "name": "ATTEMPTS", "namespace_id": "2391", "simple": { "limit": 60, "period": 60 } },
+  ],
+  // Deletes what has expired.
+  "triggers": { "crons": ["17 4 * * *"] },
+  // Logs would hold email addresses and the addresses of requests that wait to be confirmed.
+  "observability": { "enabled": false },
+  "send_metrics": false,
+}

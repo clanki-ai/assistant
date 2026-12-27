@@ -503,6 +503,7 @@ export default defineConfig({
           "**/*.config.ts",
           "apps/mobile/src/app/**",
           "apps/relay/src/index.ts",
+          "apps/account/src/{index,local}.ts",
           "packages/oxlint-plugin/src/index.ts",
         ],
         rules: { "import/no-default-export": "off" },

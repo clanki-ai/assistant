@@ -27,6 +27,7 @@ const mayImport: Record<string, string[]> = {
     "packages/providers",
   ],
   "apps/relay": ["packages/contracts"],
+  "apps/account": ["packages/contracts"],
   "apps/web": ["packages/client", "packages/contracts"],
   "apps/desktop": ["packages/client", "packages/home", "packages/contracts"],
   "apps/mobile": ["packages/client", "packages/contracts"],
@@ -52,6 +53,14 @@ const forbidden: IForbiddenRuleType[] = [
     severity: "error",
     from: { path: "^(apps|packages)/", pathNot: inside(Object.keys(mayImport)) },
     to: {},
+  },
+  {
+    name: "local-sign-in-not-deployed",
+    comment:
+      "Whoever reaches it can sign in as anyone, so only the local Worker and tests have it.",
+    severity: "error",
+    from: { path: "^apps/account/", pathNot: String.raw`\.test\.ts$` },
+    to: { path: String.raw`^apps/account/src/local\.ts$` },
   },
   {
     name: "client-code-without-node",
