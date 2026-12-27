@@ -9,14 +9,16 @@ import * as Semaphore from "effect/Semaphore";
 import { appApi, appsApi } from "@clanki/contracts/api/endpoints";
 import { appQuerySchema } from "@clanki/contracts/apps/query";
 import { describeIssues, parseOrNull } from "@clanki/contracts/parse";
+import { type Topic, topics } from "@clanki/contracts/topics";
 
 import { composeAppPage } from "../apps/page.ts";
 import { Cache, type ClientServices, defineQuery, reload } from "../cache.ts";
+import { isFollowing, mayHaveChanged } from "../changes.ts";
 import { type ClientError, Refused, Unreachable } from "../errors.ts";
 import { explain } from "../platform.ts";
 import { request } from "../request.ts";
 import { runAppQuery } from "./app-query.ts";
-import { isFollowing, mayHaveChanged, rowChangesQuery } from "./row-changes.ts";
+import { changesQuery } from "./changes.ts";
 
 /** The assistant changes apps from a chat, so what was loaded can be old at once. */
 const staleAfter = 0;
@@ -78,7 +80,7 @@ const canPass = (error: ClientError) =>
 type WhileVisible = (start: () => () => void) => () => void;
 
 const keepRunning = Effect.fnUntraced(function* (ask: Ask, tell: Tell, whileVisible: WhileVisible) {
-  const changes = rowChangesQuery().find(yield* Cache);
+  const changes = changesQuery().find(yield* Cache);
   type Changes = ReturnType<typeof changes.getState>;
   const news = yield* Latch.make();
   yield* Effect.acquireRelease(
@@ -103,17 +105,17 @@ const keepRunning = Effect.fnUntraced(function* (ask: Ask, tell: Tell, whileVisi
 
   // Or a change between the answer and the connection would be missed.
   yield* waitUntil(isFollowing);
-  let entities: readonly string[] | undefined;
+  let read: readonly Topic[] | undefined;
   for (;;) {
     const before = changes.getState();
     const answer = yield* Effect.result(ask);
     if (Result.isSuccess(answer)) {
-      ({ entities } = answer.success);
+      read = answer.success.entities.map((entity) => topics.rows(entity));
     }
     tell(toOutcome(answer));
-    const read = entities;
+    const topicsRead = read;
     yield* Effect.sleep(REST);
-    const change = waitUntil((now) => mayHaveChanged(before, now, read));
+    const change = waitUntil((now) => mayHaveChanged(before, now, topicsRead));
     yield* Result.isFailure(answer) && canPass(answer.failure)
       ? Effect.timeoutOption(change, RETRY)
       : change;

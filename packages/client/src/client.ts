@@ -40,12 +40,14 @@ export function makeClient(platform: Layer.Layer<Platform>): Client {
     run: (effect) => runtime.runPromise(explain(effect)),
     pause: () => {
       cache.isActive.closeUnsafe();
+      cache.followChanges();
     },
     resume: () => {
       cache.isActive.openUnsafe();
       for (const entry of cache.entries) {
         entry.resume();
       }
+      cache.followChanges();
       // The next request finds out as well when this one fails.
       start(checkSession, () => undefined);
     },

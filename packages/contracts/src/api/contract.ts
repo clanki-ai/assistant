@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
 
+import type { Topic } from "../topics.ts";
+
 export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type Method = (typeof METHODS)[number];
 
@@ -14,15 +16,17 @@ export type EndpointTypes = {
   queryInput: QueryValues;
 };
 
-export type Endpoint<T extends EndpointTypes> = {
+type Endpoint<T extends EndpointTypes, ParamName extends string> = {
   data: Schema.Codec<T["data"], T["dataOutput"]>;
   body: Schema.Codec<T["body"], T["bodyInput"]>;
   query: Schema.Codec<T["query"], T["queryInput"]>;
+  /** What its answer depends on. A query that asks for it loads again when one of these changes. */
+  topics?: (getParam: (name: ParamName) => string) => readonly Topic[];
 };
 
 export type ApiContract<Path extends string, Types extends Record<keyof Types, EndpointTypes>> = {
   path: Path;
-  endpoints: { [M in keyof Types]: Endpoint<Types[M]> };
+  endpoints: { [M in keyof Types]: Endpoint<Types[M], ParamNames<Path>> };
 };
 
 type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest}`
@@ -42,19 +46,24 @@ export function endpoint<
   BodyInput = never,
   Query = never,
   QueryInput extends QueryValues = never,
->(schemas: {
+  ParamName extends string = never,
+>(options: {
   data: Schema.Codec<Data, DataOutput>;
   body?: Schema.Codec<Body, BodyInput>;
   query?: Schema.Codec<Query, QueryInput>;
-}): Endpoint<{
-  data: Data;
-  dataOutput: DataOutput;
-  body: Body;
-  bodyInput: BodyInput;
-  query: Query;
-  queryInput: QueryInput;
-}> {
-  return { body: Schema.Never, query: Schema.Never, ...schemas };
+  topics?: (getParam: (name: ParamName) => string) => readonly Topic[];
+}): Endpoint<
+  {
+    data: Data;
+    dataOutput: DataOutput;
+    body: Body;
+    bodyInput: BodyInput;
+    query: Query;
+    queryInput: QueryInput;
+  },
+  ParamName
+> {
+  return { body: Schema.Never, query: Schema.Never, ...options };
 }
 
 export function defineApi<
@@ -64,20 +73,24 @@ export function defineApi<
   return { path, endpoints };
 }
 
+function readParams(path: string, params: Record<string, string>) {
+  const values = new Map(Object.entries(params));
+  return (name: string) => {
+    const value = values.get(name);
+    if (!value) {
+      throw new Error(`The address ${path} needs a value for $${name}.`);
+    }
+    return value;
+  };
+}
+
 export function buildPath<Path extends string>(path: Path, params: PathParams<Path>): string {
-  const values = new Map<string, string>(Object.entries(params));
+  const getParam = readParams(path, params);
   return path
     .split("/")
-    .map((segment) => {
-      if (!segment.startsWith("$")) {
-        return segment;
-      }
-      const value = values.get(segment.slice(1));
-      if (!value) {
-        throw new Error(`The address ${path} needs a value for ${segment}.`);
-      }
-      return encodeURIComponent(value);
-    })
+    .map((segment) =>
+      segment.startsWith("$") ? encodeURIComponent(getParam(segment.slice(1))) : segment,
+    )
     .join("/");
 }
 
@@ -111,13 +124,17 @@ export function buildRequest<
   Path extends string,
   Types extends Record<keyof Types, EndpointTypes>,
   M extends keyof Types & Method,
->(contract: ApiContract<Path, Types>, method: M, ...[input]: InputArgument<Path, Types[M]>) {
+>(
+  { path, endpoints }: ApiContract<Path, Types>,
+  method: M,
+  ...[input]: InputArgument<Path, Types[M]>
+) {
   const { params = {}, query = {}, body, ...init }: AnyInput = input ?? {};
   const search = new URLSearchParams(
     Object.entries(query).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
   ).toString();
   return {
-    path: `${buildPath<string>(contract.path, params)}${search && `?${search}`}`,
+    path: `${buildPath<string>(path, params)}${search && `?${search}`}`,
     init: {
       ...init,
       method,
@@ -125,5 +142,6 @@ export function buildRequest<
         ? {}
         : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
     },
+    topics: endpoints[method].topics?.(readParams(path, params)) ?? [],
   };
 }

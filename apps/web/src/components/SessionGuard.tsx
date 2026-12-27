@@ -19,6 +19,10 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const follow = () =>
       document.visibilityState === "visible" ? client.resume() : client.pause();
+    // A tab can start in the background, and nothing tells that later.
+    if (document.visibilityState !== "visible") {
+      client.pause();
+    }
     document.addEventListener("visibilitychange", follow);
     window.addEventListener("online", follow);
     return () => {

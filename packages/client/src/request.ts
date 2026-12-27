@@ -17,7 +17,7 @@ import type { Answer } from "@clanki/connect/app";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
-import { Cache, type ClientServices } from "./cache.ts";
+import { AskedTopics, Cache, type ClientServices } from "./cache.ts";
 import { Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
 import { type Connection, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
@@ -163,7 +163,9 @@ export const requestAt = <
   ...input: InputArgument<Path, Types[M]>
 ) =>
   Effect.gen(function* () {
-    const { path, init } = buildRequest(contract, method, ...input);
+    const { path, init, topics } = buildRequest(contract, method, ...input);
+    const noteTopics = yield* AskedTopics;
+    noteTopics(topics);
     const text = yield* ask(connection, path, init, async (answer) => answer.text());
     const { [method]: endpoint } = contract.endpoints;
     const body = text === "" ? { data: undefined } : parseJsonRecord(text);

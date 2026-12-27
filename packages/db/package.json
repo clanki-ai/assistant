@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./changes": "./src/changes.ts",
     "./connect": "./src/connect.ts",
     "./credentials": "./src/credentials.ts",
     "./entity-queries": "./src/entity-queries.ts",
