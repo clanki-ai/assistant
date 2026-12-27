@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import {
@@ -13,6 +13,8 @@ import { parseOrNull } from "@clanki/contracts/parse";
 import { z } from "zod";
 
 import { log } from "@clanki/contracts/log";
+
+import { type DesktopSettings, replaceFile } from "./settings.ts";
 
 /** Not looked up in `PATH`, which other programs can change. */
 const TAILSCALE_PROGRAMS: readonly string[] =
@@ -69,13 +71,8 @@ const serveStatusSchema = serveConfigSchema
   .nullable();
 type ServeConfig = z.infer<typeof serveConfigSchema>;
 
-const recordSchema = z.object({
-  isOn: z.boolean(),
-  /** The port in the mapping that this app has made. It touches no other mapping. */
-  claimed: z.number().int().nullable(),
-});
-type SwitchRecord = z.infer<typeof recordSchema>;
-const NOTHING: SwitchRecord = { isOn: false, claimed: null };
+/** The port in the mapping that this app has made. It touches no other mapping. */
+const recordSchema = z.object({ claimed: z.number().int().nullable() });
 
 type Mapping = {
   isPublic: boolean;
@@ -155,6 +152,7 @@ function readMapping(text: string, host: string, port: number): Mapping {
 }
 
 type Options = {
+  settings: DesktopSettings;
   file: string;
   port: number;
   env: NodeJS.ProcessEnv;
@@ -164,6 +162,7 @@ type Options = {
 
 /** Never uses Funnel and stops when the address is public, so that only the owner's network can open it. */
 export function createTailscaleSwitch({
+  settings,
   file,
   port,
   env,
@@ -173,19 +172,16 @@ export function createTailscaleSwitch({
   /** Also when that could not be saved. */
   let isTurnedOff = false;
 
-  function readRecord(): SwitchRecord {
+  const isOn = () => settings.get().tailscale.enabled && !isTurnedOff;
+
+  function readClaim(): number | null {
     try {
-      const record = recordSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-      return { ...record, isOn: record.isOn && !isTurnedOff };
+      return recordSchema.parse(JSON.parse(readFileSync(file, "utf8"))).claimed;
     } catch {
-      return NOTHING;
+      return null;
     }
   }
-  /** At once, so that a crash or a full disk cannot leave half a file. */
-  function save(changes: Partial<SwitchRecord>): void {
-    writeFileSync(`${file}.new`, JSON.stringify({ ...readRecord(), ...changes }));
-    renameSync(`${file}.new`, file);
-  }
+  const saveClaim = (claimed: number | null) => replaceFile(file, JSON.stringify({ claimed }));
 
   /** Without a shell, and with nothing in `args` but fixed words and our own port. */
   function run(...args: string[]): Promise<string> {
@@ -245,7 +241,7 @@ export function createTailscaleSwitch({
     );
     const { isPublic, root } = await findMapping(host);
     if (root !== port) {
-      save({ claimed: null });
+      saveClaim(null);
       throw failure;
     }
     if (isPublic) {
@@ -262,8 +258,8 @@ export function createTailscaleSwitch({
     if (isPublic) {
       throw new Problem("public");
     }
-    if (root !== readRecord().claimed) {
-      save({ claimed: null });
+    if (root !== readClaim()) {
+      saveClaim(null);
     }
     if (isShared || (root !== "nobody" && root !== port)) {
       throw new Problem("port-taken");
@@ -271,16 +267,16 @@ export function createTailscaleSwitch({
 
     if (root === "nobody") {
       // First, so that it is known to be ours when this is interrupted.
-      save({ claimed: port });
+      saveClaim(port);
       await makeMapping(host);
     }
-    save({ isOn: true });
+    settings.change({ tailscale: { enabled: true } });
     isTurnedOff = false;
     return `https://${host}`;
   }
 
   async function removeOurs(): Promise<void> {
-    const { claimed } = readRecord();
+    const claimed = readClaim();
     if (claimed === null) {
       return;
     }
@@ -296,7 +292,7 @@ export function createTailscaleSwitch({
         throw new Problem("left-behind");
       }
     }
-    save({ claimed: null });
+    saveClaim(null);
   }
 
   async function turnOff(): Promise<void> {
@@ -304,14 +300,14 @@ export function createTailscaleSwitch({
     try {
       await removeOurs();
     } finally {
-      save({ isOn: false });
+      settings.change({ tailscale: { enabled: false } });
     }
   }
 
   let isReleased = false;
 
   async function answer(action: TailscaleRequest["action"]): Promise<TailscaleState> {
-    const { isOn: wasOn } = readRecord();
+    const wasOn = isOn();
     if (isReleased && action !== "off") {
       return { isOn: wasOn, address: null, problem: null };
     }
@@ -328,7 +324,7 @@ export function createTailscaleSwitch({
       if (problem === "public") {
         await turnOff().catch(() => {});
       }
-      return { isOn: readRecord().isOn, address: null, problem };
+      return { isOn: isOn(), address: null, problem };
     }
   }
 

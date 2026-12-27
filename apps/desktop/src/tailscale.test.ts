@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { openDesktopSettings } from "./settings.ts";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 
 vi.mock(import("@clanki/contracts/log"));
@@ -72,6 +73,7 @@ const toPort = (port: number) => mapping(`http://127.0.0.1:${port}`);
 
 const start = (port = PORT, programs = [PROGRAM], timeoutMs = 10_000) =>
   createTailscaleSwitch({
+    settings: openDesktopSettings(join(folder, "desktop-settings.json")),
     file: join(folder, "record.json"),
     port,
     env: { ...process.env, FAKE_STATE: folder },
@@ -288,10 +290,10 @@ it("ends a program that hangs and ignores being stopped", async () => {
   expect(await flip("check")).toStrictEqual({ isOn: true, address: null, problem: "failed" });
 });
 
-it("is off and leaves the mapping alone when it cannot read its record", async () => {
+it("leaves the mapping alone when it cannot read whether that is its own", async () => {
   await open()("on");
   write("record.json", "");
-  expect(await open()("check")).toStrictEqual(OFF);
+  expect(await open()("check")).toStrictEqual(ON);
   expect(await open()("off")).toStrictEqual(OFF);
   expect(JSON.parse(read("serve.json"))).toStrictEqual(toPort(PORT));
 });
@@ -300,7 +302,7 @@ it("stays off when that cannot be saved", async () => {
   const flip = open();
   await flip("on");
   // In the way of the file.
-  mkdirSync(join(folder, "record.json.new"));
+  mkdirSync(join(folder, "desktop-settings.json.new"));
   expect(await flip("off")).toStrictEqual({ ...OFF, problem: "failed" });
   expect(read("serve.json").trim()).toBe("{}");
   expect(await flip("check")).toMatchObject({ isOn: false });
