@@ -1,4 +1,4 @@
-import type { SearchAutomationRunsInput, TriggerEvent } from "@clanki/contracts/automations/types";
+import type { SearchAutomationRunsInput } from "@clanki/contracts/automations/types";
 import { requireAutomation } from "@clanki/engine/automations/registry";
 import { searchAutomationRuns } from "@clanki/engine/automations/runs";
 import * as Effect from "effect/Effect";
@@ -21,12 +21,6 @@ function shorten(value: unknown): unknown {
   return value;
 }
 
-/** Names the row and leaves out what it held, because that can be a whole mail. */
-const describeTrigger = (event: TriggerEvent) =>
-  event.type === "schedule"
-    ? { type: event.type, scheduledAt: event.scheduledAt }
-    : { type: event.type, entity: event.entity, rowId: event.rowId };
-
 export const describeAutomationRuns = Effect.fnUntraced(function* (
   userId: string,
   search: SearchAutomationRunsInput,
@@ -36,17 +30,5 @@ export const describeAutomationRuns = Effect.fnUntraced(function* (
     yield* requireAutomation(search.automationId, userId);
   }
   const runs = yield* searchAutomationRuns(userId, search);
-  return runs.map(
-    ({ id, automationId, automationName, status, startedAt, finishedAt, error, ...run }) => ({
-      id,
-      automationId,
-      automationName,
-      status,
-      startedAt,
-      finishedAt,
-      trigger: describeTrigger(run.triggerSnapshot),
-      error,
-      stepResults: shorten(run.stepResults),
-    }),
-  );
+  return runs.map(({ stepResults, ...run }) => ({ ...run, stepResults: shorten(stepResults) }));
 });

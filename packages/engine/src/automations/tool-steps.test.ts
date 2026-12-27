@@ -16,7 +16,7 @@ import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import type { StepServices } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
 import { executeAutomationRun } from "./run.ts";
-import { listAutomationRuns } from "./runs.ts";
+import { findLatestAutomationRun } from "./runs.ts";
 
 const text = { type: "string" };
 const count = { type: "integer" };
@@ -83,7 +83,7 @@ const start = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   yield* insertRows("mail", [{ subject: "Milk" }]).pipe(
     Effect.provideService(RowSource, { type: "api", userId }),
   );
-  const loadRun = Effect.map(listAutomationRuns(id), ([run]) => run);
+  const loadRun = findLatestAutomationRun(id);
   const run = yield* loadRun;
   assert(run);
   const job = { automationId: id, eventId: run.eventId };

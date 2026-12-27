@@ -1,5 +1,4 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
 
 import {
   entitiesQuery,
@@ -13,7 +12,7 @@ import {
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
-import { LoadError } from "#/components/load-error.tsx";
+import { MoreFooter } from "#/components/more-footer.tsx";
 import { Page } from "#/components/page.tsx";
 import { getListColumns } from "#/lib/row-display.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -85,20 +84,12 @@ export default function RowsScreen() {
         onRefresh={refresh}
         onEndReached={older.error ? undefined : loadMore}
         footer={
-          older.isPending || older.error ? (
-            <View style={{ padding: 20 }}>
-              {older.isPending ? (
-                <ActivityIndicator accessibilityLabel="Loading more rows" />
-              ) : (
-                <LoadError
-                  title="Could not load more rows"
-                  error={older.error}
-                  isRetrying={false}
-                  onRetry={loadMore}
-                />
-              )}
-            </View>
-          ) : undefined
+          <MoreFooter
+            what="rows"
+            isPending={older.isPending}
+            error={older.error}
+            onRetry={loadMore}
+          />
         }
       />
     </>

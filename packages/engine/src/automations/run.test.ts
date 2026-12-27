@@ -22,7 +22,7 @@ import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
 import type { GenerateStructured, SendNotification, StepServices } from "./executor.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
-import { listAutomationRuns, searchAutomationRuns } from "./runs.ts";
+import { findLatestAutomationRun, listAutomationRuns, searchAutomationRuns } from "./runs.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
@@ -77,7 +77,7 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
     definition: { version: 1, trigger: { type: "row.created", entity: "order" }, steps },
   });
   yield* insertRows("order", [{}]).pipe(Effect.provideService(RowSource, { type: "api", userId }));
-  const loadRun = Effect.map(listAutomationRuns(automation.id), (runs) => runs[0]);
+  const loadRun = findLatestAutomationRun(automation.id);
   const run = yield* loadRun;
   assert(run);
   const job = { automationId: automation.id, eventId: run.eventId };
@@ -90,6 +90,7 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
     ),
     recordFailure: (error: Error) => recordAutomationRunFailure(job, error),
     loadRun,
+    loadListed: Effect.map(listAutomationRuns(automation.id, { limit: 1 }), ([listed]) => listed),
   };
 });
 
@@ -137,11 +138,11 @@ describe("executeAutomationRun", () => {
 
   it.effect("records why a run failed", () =>
     Effect.gen(function* () {
-      const { recordFailure, loadRun } = yield* triggerRun([webhookStep("first")]);
+      const { recordFailure, loadListed } = yield* triggerRun([webhookStep("first")]);
 
       yield* recordFailure(new Error("gave up"));
 
-      expect(yield* loadRun).toMatchObject({
+      expect(yield* loadListed).toMatchObject({
         status: "failed",
         error: "Something went wrong in Clanki. Ask in a chat why this run failed.",
       });
@@ -150,7 +151,7 @@ describe("executeAutomationRun", () => {
 
   it.effect("tells the user in plain words why a run failed, and the assistant all of it", () =>
     Effect.gen(function* () {
-      const { execute, recordFailure, loadRun } = yield* triggerRun([
+      const { execute, recordFailure, loadListed } = yield* triggerRun([
         webhookStep("first"),
         webhookStep("second"),
       ]);
@@ -159,7 +160,7 @@ describe("executeAutomationRun", () => {
       yield* recordFailure(yield* Effect.flip(execute));
 
       const { host } = new URL(webhookOrigin);
-      expect(yield* loadRun).toMatchObject({
+      expect(yield* loadListed).toMatchObject({
         error: `Step 2 failed: ${host} did not accept the data.`,
       });
       const [run] = yield* searchAutomationRuns(userId, { limit: 1 });

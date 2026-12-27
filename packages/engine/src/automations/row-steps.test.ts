@@ -1,10 +1,13 @@
 import { expect, it } from "@effect/vitest";
+import { asc } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { assert, beforeEach, vi } from "vite-plus/test";
 
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import type { RowValues } from "@clanki/contracts/ontology/types";
+import { automationRuns } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 import { createTestUser, runWithDb, setUpTestDatabase, testServices } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows, listRows } from "@clanki/ontology/rows";
@@ -15,7 +18,6 @@ import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import type { StepServices } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
 import { executeAutomationRun } from "./run.ts";
-import { listAutomationRuns } from "./runs.ts";
 
 const textColumn = (name: string) => ({ name, type: "text" as const, required: false });
 
@@ -45,7 +47,13 @@ const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: R
     definition: { version: 1, trigger: { type: "row.created", entity: "mail" }, steps: [step] },
   });
   yield* insertRows("mail", mails).pipe(Effect.provideService(RowSource, { type: "api", userId }));
-  return (yield* listAutomationRuns(id)).map(({ eventId }) =>
+  const runs = yield* query((db) =>
+    db
+      .select({ eventId: automationRuns.eventId })
+      .from(automationRuns)
+      .orderBy(asc(automationRuns.id)),
+  );
+  return runs.map(({ eventId }) =>
     executeAutomationRun({ automationId: id, eventId }, { checkpoint: Effect.void }, services),
   );
 });

@@ -3,11 +3,13 @@ import * as Effect from "effect/Effect";
 import { automationApi, automationRunsApi, automationsApi } from "@clanki/contracts/api/endpoints";
 import type {
   AutomationRunStatus,
+  AutomationRunSummary,
   UpdateAutomationInput,
 } from "@clanki/contracts/automations/types";
 
 import { defineQuery, forget, invalidate, optimistic, reload, update } from "../cache.ts";
 import { request } from "../request.ts";
+import { loadNewest, loadOlder, type PagedList } from "./pages.ts";
 
 export const automationsQuery = defineQuery(() => ({
   load: request(automationsApi, "GET"),
@@ -26,9 +28,15 @@ export const AUTOMATION_RUN_LABELS: Record<AutomationRunStatus, string> = {
   failed: "Failed",
 };
 
+const runPage = (id: number) => (page: { limit: string; beforeId: string | undefined }) =>
+  request(automationRunsApi, "GET", { params: { id: String(id) }, query: page });
+
 export const automationRunsQuery = defineQuery((id: number) => ({
-  load: request(automationRunsApi, "GET", { params: { id: String(id) } }),
+  load: (current: PagedList<AutomationRunSummary> | undefined) => loadNewest(runPage(id), current),
 }));
+
+export const loadOlderAutomationRuns = (id: number) =>
+  loadOlder(automationRunsQuery(id), runPage(id));
 
 export const refreshAutomations = invalidate(automationsQuery());
 

@@ -5,21 +5,23 @@ import {
   AUTOMATION_RUN_LABELS,
   automationRunsQuery,
   automationsQuery,
+  loadOlderAutomationRuns,
 } from "@clanki/client/data/automations";
-import { useQuery } from "@clanki/client/react";
+import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
 import type {
-  AutomationRunRecord,
   AutomationRunStatus,
-  TriggerEvent,
+  AutomationRunSummary,
+  RunTrigger as Trigger,
 } from "@clanki/contracts/automations/types";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -51,9 +53,10 @@ function AutomationRunsPage() {
   const { id } = Route.useParams();
   const automationId = parseAutomationId(id);
   const { data: automations, error: automationsError } = useQuery(automationsQuery());
-  const { data: runs, error: runsError } = useQuery(
+  const { data: list, error: runsError } = useQuery(
     automationId === null ? null : automationRunsQuery(automationId),
   );
+  const older = useMutation(loadOlderAutomationRuns);
   const automation = automations?.find((candidate) => candidate.id === automationId);
 
   if (!automation) {
@@ -84,10 +87,10 @@ function AutomationRunsPage() {
           <p className="m-0 text-sm text-muted-foreground">{automation.name}</p>
         </div>
 
-        <ErrorAlert title={`Could not ${runs ? "refresh" : "load"} the runs`} error={runsError} />
-        {runs ? (
-          runs.length > 0 ? (
-            <RunList runs={runs} />
+        <ErrorAlert title={`Could not ${list ? "refresh" : "load"} the runs`} error={runsError} />
+        {list ? (
+          list.rows.length > 0 ? (
+            <RunList runs={list.rows} />
           ) : runsError ? null : (
             <Card>
               <CardContent className="py-6 text-sm text-muted-foreground">No runs yet.</CardContent>
@@ -96,18 +99,28 @@ function AutomationRunsPage() {
         ) : runsError ? null : (
           <CollectionStatusCard message="Loading runs…" />
         )}
+        {list?.hasMore ? (
+          <div className="flex flex-col items-center gap-3">
+            <ErrorAlert title="Could not load more runs" error={older.error} />
+            <Button
+              variant="outline"
+              disabled={older.isPending}
+              onClick={() => older.run(automation.id)}
+            >
+              {older.isPending ? "Loading…" : older.error ? "Try again" : "Load more runs"}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </Page>
   );
 }
 
-function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
-  const newestFirst = runs.toSorted((a, b) => b.id - a.id);
-
+function RunList({ runs }: { runs: readonly AutomationRunSummary[] }) {
   return (
     <>
       <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
-        {newestFirst.map((run) => (
+        {runs.map((run) => (
           <li key={run.id}>
             <RunCard run={run} />
           </li>
@@ -126,7 +139,7 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {newestFirst.map((run) => (
+              {runs.map((run) => (
                 <TableRow key={run.id}>
                   <TableCell>
                     <RunStatusBadge status={run.status} />
@@ -138,7 +151,7 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
                     {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
                   </TableCell>
                   <TableCell className="text-sm">
-                    <RunTrigger event={run.triggerSnapshot} />
+                    <RunTrigger trigger={run.trigger} />
                   </TableCell>
                   <TableCell className="min-w-64 text-sm whitespace-normal text-destructive">
                     {run.error ?? "—"}
@@ -153,13 +166,13 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
   );
 }
 
-function RunCard({ run }: { run: AutomationRunRecord }) {
+function RunCard({ run }: { run: AutomationRunSummary }) {
   return (
     <Card size="sm">
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <RunStatusBadge status={run.status} />
-          <RunTrigger event={run.triggerSnapshot} />
+          <RunTrigger trigger={run.trigger} />
         </div>
         <p className="m-0 text-xs text-muted-foreground">
           {run.startedAt ? `Started ${formatEntityDate(run.startedAt)}` : "Not started"}
@@ -171,17 +184,17 @@ function RunCard({ run }: { run: AutomationRunRecord }) {
   );
 }
 
-function RunTrigger({ event }: { event: TriggerEvent }) {
-  if (event.type === "schedule") {
-    return <span>Scheduled for {formatEntityDate(new Date(event.scheduledAt))}</span>;
+function RunTrigger({ trigger }: { trigger: Trigger }) {
+  if (trigger.type === "schedule") {
+    return <span>Scheduled for {formatEntityDate(new Date(trigger.scheduledAt))}</span>;
   }
   return (
     <Link
       to="/data/$entity/$rowId"
-      params={{ entity: event.entity, rowId: String(event.rowId) }}
+      params={{ entity: trigger.entity, rowId: String(trigger.rowId) }}
       className="touch-target underline-offset-4 hover:underline"
     >
-      {toReadableName(event.entity)} #{event.rowId}
+      {toReadableName(trigger.entity)} #{trigger.rowId}
     </Link>
   );
 }

@@ -12,7 +12,13 @@ import {
   services,
   settle,
 } from "../testing/server.ts";
-import { automationsQuery, deleteAutomation, updateAutomation } from "./automations.ts";
+import {
+  automationRunsQuery,
+  automationsQuery,
+  deleteAutomation,
+  loadOlderAutomationRuns,
+  updateAutomation,
+} from "./automations.ts";
 
 const automation = {
   id: 5,
@@ -30,6 +36,16 @@ const automation = {
   createdAt: "2026-01-01T09:00:00.000Z",
   updatedAt: "2026-01-01T09:00:00.000Z",
 };
+
+const runs = (from: number, count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    id: from - index,
+    status: "success",
+    trigger: { type: "row.created", entity: "customer", rowId: 1 },
+    error: null,
+    startedAt: null,
+    finishedAt: null,
+  }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -67,5 +83,21 @@ it.effect("keeps a deleted automation on the list until the server agrees", () =
     late.resolve(data({ deleted: true })());
     yield* settle;
     expect(automations.read().data).toStrictEqual([]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("does not take a page of runs that failed to load for the end of the list", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer("GET /api/automations/5/runs?limit=50", data(runs(60, 50)));
+    server.answer("GET /api/automations/5/runs?limit=50&beforeId=11", refusal("broken", 500));
+    const list = yield* open(automationRunsQuery(5));
+
+    expect(yield* Effect.flip(loadOlderAutomationRuns(5))).toMatchObject({ code: "broken" });
+    expect(list.read().data).toStrictEqual({ rows: runs(60, 50), hasMore: true });
+
+    server.answer("GET /api/automations/5/runs?limit=50&beforeId=11", data(runs(10, 10)));
+    yield* loadOlderAutomationRuns(5);
+    expect(list.read().data).toStrictEqual({ rows: runs(60, 60), hasMore: false });
   }).pipe(Effect.provide(services)),
 );

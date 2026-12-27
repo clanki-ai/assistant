@@ -13,8 +13,8 @@ import { RowSource } from "@clanki/ontology/write-context";
 import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
-import { createAutomation, deleteAutomation } from "./registry.ts";
-import { listAutomationRuns } from "./runs.ts";
+import { createAutomation, deleteAutomation, requireAutomation } from "./registry.ts";
+import { findLatestAutomationRun, listAutomationRuns } from "./runs.ts";
 
 const NOTHING = { getStatements: () => [], topics: [] };
 const userId = "user-1";
@@ -60,23 +60,39 @@ it("stores a run and its job for each matching row", async () => {
   const source: OntologyEventSource = { type: "api", userId };
   await insertOrders(source, "book", "lamp", "notebook");
 
-  const runs = await runWithDb(listAutomationRuns(automationId));
-  expect(
-    runs
-      .flatMap(({ triggerSnapshot: event }) => (event.type === "schedule" ? [] : [event]))
-      .toSorted((a, b) => a.rowId - b.rowId),
-  ).toMatchObject([
-    { rowId: 1, source, row: { id: 1, title: "book" } },
-    { rowId: 3, source, row: { id: 3, title: "notebook" } },
+  const runs = await runWithDb(listAutomationRuns(automationId, { limit: 10 }));
+  expect(runs).toMatchObject([
+    { trigger: { type: "row.created", entity: "order", rowId: 3 }, startedAt: null },
+    { trigger: { type: "row.created", entity: "order", rowId: 1 }, startedAt: null },
   ]);
-  expect(runs.map(({ startedAt }) => startedAt)).toStrictEqual([null, null]);
+  expect(await runWithDb(findLatestAutomationRun(automationId))).toMatchObject({
+    triggerSnapshot: { rowId: 3, source, row: { id: 3, title: "notebook" } },
+  });
   expect(await database.db.$count(jobs)).toBe(2);
+});
+
+it("gives the runs of one automation in pages, newest first", async () => {
+  const { name, definition, modelChoice } = await runWithDb(
+    requireAutomation(automationId, userId),
+  );
+  await runWithDb(createAutomation(userId, { name, definition, modelChoice, enabled: true }));
+  await insertOrders({ type: "api", userId }, "book 1", "book 2", "book 3");
+  const listRowIds = async (beforeId?: number) => {
+    const page = { limit: 2, ...(beforeId !== undefined && { beforeId }) };
+    const runs = await runWithDb(listAutomationRuns(automationId, page));
+    const rowIds = runs.map(({ trigger }) => trigger.type !== "schedule" && trigger.rowId);
+    return { rowIds, last: runs.at(-1)?.id };
+  };
+
+  const newest = await listRowIds();
+  expect(newest.rowIds).toStrictEqual([3, 2]);
+  expect((await listRowIds(newest.last)).rowIds).toStrictEqual([1]);
 });
 
 it("does not start automations for rows that an automation wrote", async () => {
   await insertOrders({ type: "automation", userId, automationRunId: 1 }, "book");
 
-  expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
+  expect(await runWithDb(listAutomationRuns(automationId, { limit: 10 }))).toStrictEqual([]);
 });
 
 it.each(["neq", "is_null"] as const)(
@@ -104,7 +120,7 @@ it.each(["neq", "is_null"] as const)(
       insertRows("mail", [{}]).pipe(Effect.provideService(RowSource, { type: "api", userId })),
     );
 
-    expect(await runWithDb(listAutomationRuns(id))).toStrictEqual([]);
+    expect(await runWithDb(listAutomationRuns(id, { limit: 10 }))).toStrictEqual([]);
   },
 );
 
@@ -119,7 +135,7 @@ it.each(["automation_runs", "jobs"])(
     await expect(insertOrders({ type: "api", userId }, "book")).rejects.toThrow(/interrupted/);
 
     expect(await runWithDb(listRows("order"))).toStrictEqual([]);
-    expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
+    expect(await runWithDb(listAutomationRuns(automationId, { limit: 10 }))).toStrictEqual([]);
   },
 );
 
@@ -148,7 +164,7 @@ it("saves the row when a matching automation is deleted just before", async () =
   }
 
   expect(await runWithDb(listRows("order"))).toHaveLength(1);
-  expect(await runWithDb(listAutomationRuns(automationId))).toStrictEqual([]);
+  expect(await runWithDb(listAutomationRuns(automationId, { limit: 10 }))).toStrictEqual([]);
 });
 
 it.each<[string, AutomationStep]>([
