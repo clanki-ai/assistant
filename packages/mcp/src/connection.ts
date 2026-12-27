@@ -114,7 +114,6 @@ export const readServer = Effect.fnUntraced(function* (url: string, access: Acce
         await opened.client.close().catch(() => null);
       }).pipe(Effect.timeoutOption(CLOSE_TIME)),
   );
-  // @ts-expect-error -- the SDK is not compiled with `exactOptionalPropertyTypes`
   yield* web.ask(() => client.connect(transport), CONNECT_TIME);
 
   const info = parseOrNull(serverInfoSchema, client.getServerVersion());

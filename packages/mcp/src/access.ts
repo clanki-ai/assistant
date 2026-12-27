@@ -30,8 +30,14 @@ export type Access = ReturnType<typeof createAccess>;
 
 /** Holds what the SDK learns while it signs in or renews the access. Nothing here is saved yet. */
 export function createAccess(redirectUrl: string, state: string, grant: Grant | null) {
-  let client: ReturnType<OAuthClientProvider["clientInformation"]> = grant?.client;
-  let tokens: ReturnType<OAuthClientProvider["tokens"]> = grant?.tokens;
+  // The SDK sends saved access only to the authorization server that is its `issuer`.
+  const issuer = grant?.authorizationServerUrl;
+  let client: ReturnType<OAuthClientProvider["clientInformation"]> = grant
+    ? { ...grant.client, issuer }
+    : undefined;
+  let tokens: ReturnType<OAuthClientProvider["tokens"]> = grant
+    ? { ...grant.tokens, issuer }
+    : undefined;
   let discovery: OAuthDiscoveryState | undefined = grant
     ? { authorizationServerUrl: grant.authorizationServerUrl }
     : undefined;

@@ -28,6 +28,6 @@
     "@types/node": "^26.0.1",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   }
 }
