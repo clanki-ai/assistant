@@ -4,42 +4,64 @@ import { Text, View } from "react-native";
 import {
   AUTOMATION_RUN_LABELS,
   automationRunsQuery,
+  loadOlderAutomationRuns,
   reloadAutomationRuns,
 } from "@clanki/client/data/automations";
 import { useMutation } from "@clanki/client/react";
-import type { AutomationRunRecord, TriggerEvent } from "@clanki/contracts/automations/types";
+import type { AutomationRunSummary, RunTrigger } from "@clanki/contracts/automations/types";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { ItemList } from "#/components/item-list.tsx";
+import { MoreFooter } from "#/components/more-footer.tsx";
 import { formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-const describeEvent = (event: TriggerEvent) =>
-  event.type === "schedule"
-    ? `Scheduled for ${formatTime(new Date(event.scheduledAt))}`
-    : `${toReadableName(event.entity)} #${event.rowId}`;
+const describeTrigger = (trigger: RunTrigger) =>
+  trigger.type === "schedule"
+    ? `Scheduled for ${formatTime(new Date(trigger.scheduledAt))}`
+    : `${toReadableName(trigger.entity)} #${trigger.rowId}`;
 
 export default function AutomationRunsScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
-  const { data: runs, error } = useScreenQuery(automationRunsQuery(id));
+  const { data: list, error } = useScreenQuery(automationRunsQuery(id));
   const refresh = useMutation(reloadAutomationRuns);
+  const older = useMutation(loadOlderAutomationRuns);
+
+  const loadMore = () => {
+    // Also while the runs load again, because the list tells only once that its end is reached.
+    if (list?.hasMore && !older.isPending) {
+      older.run(id);
+    }
+  };
 
   return (
     <ItemList
-      items={runs?.toReversed()}
+      items={list?.rows}
       getKey={(run) => String(run.id)}
       renderItem={(run) => <Run run={run} />}
       emptyText="No runs yet"
       errorTitle="Could not load the runs"
       error={error}
       isRefreshing={refresh.isPending}
-      onRefresh={() => refresh.run(id)}
+      onRefresh={() => {
+        older.reset();
+        refresh.run(id);
+      }}
+      onEndReached={older.error ? undefined : loadMore}
+      footer={
+        <MoreFooter
+          what="runs"
+          isPending={older.isPending}
+          error={older.error}
+          onRetry={loadMore}
+        />
+      }
     />
   );
 }
 
-function Run({ run }: { run: AutomationRunRecord }) {
-  const { status, startedAt, triggerSnapshot, error } = run;
+function Run({ run }: { run: AutomationRunSummary }) {
+  const { status, startedAt, trigger, error } = run;
   const colors = useColors();
   const muted = { color: colors.mutedText, fontSize: 15 };
   return (
@@ -48,7 +70,7 @@ function Run({ run }: { run: AutomationRunRecord }) {
         {AUTOMATION_RUN_LABELS[status]}
       </Text>
       {startedAt ? <Text style={muted}>Started {formatTime(startedAt)}</Text> : null}
-      <Text style={muted}>{describeEvent(triggerSnapshot)}</Text>
+      <Text style={muted}>{describeTrigger(trigger)}</Text>
       {error ? (
         <Text selectable numberOfLines={12} style={{ color: colors.text, fontSize: 15 }}>
           {error}

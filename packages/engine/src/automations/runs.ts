@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, lt, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -15,8 +15,10 @@ import { describeRunFailure } from "./run-failure.ts";
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
   AutomationRecord,
-  AutomationRunRecord,
   AutomationRunStatus,
+  AutomationRunSummary,
+  ListAutomationRunsOptions,
+  RunTrigger,
   SearchAutomationRunsInput,
   TriggerEvent,
 } from "@clanki/contracts/automations/types";
@@ -25,58 +27,92 @@ import {
   triggerEventSchema,
 } from "@clanki/contracts/automations/types";
 
-function toAutomationRunRecord(row: typeof automationRuns.$inferSelect): AutomationRunRecord {
+const parseDefinition = (snapshot: string) =>
+  parseUnknown(
+    Schema.fromJsonString(automationDefinitionSchema),
+    snapshot,
+    "Invalid definition snapshot",
+  );
+
+const parseTrigger = (snapshot: string) =>
+  parseUnknown(Schema.fromJsonString(triggerEventSchema), snapshot, "Invalid trigger snapshot");
+
+const parseStepResults = (stepResults: string | null) =>
+  parseUnknown(
+    Schema.NullOr(Schema.fromJsonString(jsonRecordSchema)),
+    stepResults,
+    "Invalid step results",
+  );
+
+function toAutomationRunRecord(row: typeof automationRuns.$inferSelect) {
   return {
     ...row,
-    definitionSnapshot: parseUnknown(
-      Schema.fromJsonString(automationDefinitionSchema),
-      row.definitionSnapshot,
-      "Invalid definition snapshot",
-    ),
-    triggerSnapshot: parseUnknown(
-      Schema.fromJsonString(triggerEventSchema),
-      row.triggerSnapshot,
-      "Invalid trigger snapshot",
-    ),
-    stepResults: parseUnknown(
-      Schema.NullOr(Schema.fromJsonString(jsonRecordSchema)),
-      row.stepResults,
-      "Invalid step results",
-    ),
+    definitionSnapshot: parseDefinition(row.definitionSnapshot),
+    triggerSnapshot: parseTrigger(row.triggerSnapshot),
+    stepResults: parseStepResults(row.stepResults),
   };
 }
 
-/** For the user, so with an error in plain words. */
-export const listAutomationRuns = Effect.fnUntraced(function* (automationId: number) {
+const summaryColumns = {
+  id: automationRuns.id,
+  status: automationRuns.status,
+  triggerSnapshot: automationRuns.triggerSnapshot,
+  error: automationRuns.error,
+  startedAt: automationRuns.startedAt,
+  finishedAt: automationRuns.finishedAt,
+};
+
+function toRunTrigger(event: TriggerEvent): RunTrigger {
+  return event.type === "schedule"
+    ? { type: event.type, scheduledAt: event.scheduledAt }
+    : { type: event.type, entity: event.entity, rowId: event.rowId };
+}
+
+function toSummary<Row extends { triggerSnapshot: string }>({ triggerSnapshot, ...row }: Row) {
+  return { ...row, trigger: toRunTrigger(parseTrigger(triggerSnapshot)) };
+}
+
+/** For the user, so with an error in plain words. Newest first. */
+export const listAutomationRuns = Effect.fnUntraced(function* (
+  automationId: number,
+  { limit, beforeId }: ListAutomationRunsOptions,
+) {
   const rows = yield* query((db) =>
     db
-      .select()
+      .select({ ...summaryColumns, definitionSnapshot: automationRuns.definitionSnapshot })
       .from(automationRuns)
-      .where(eq(automationRuns.automationId, automationId))
-      .orderBy(asc(automationRuns.id)),
+      .where(
+        and(
+          eq(automationRuns.automationId, automationId),
+          beforeId === undefined ? undefined : lt(automationRuns.id, beforeId),
+        ),
+      )
+      .orderBy(desc(automationRuns.id))
+      .limit(limit),
   );
 
-  return rows.map((row) => {
-    const run = toAutomationRunRecord(row);
-    const { error, definitionSnapshot } = run;
-    return {
-      ...run,
-      error: error === null ? null : describeRunFailure(definitionSnapshot.steps, error),
-    };
-  });
+  return rows.map(({ definitionSnapshot, ...row }): AutomationRunSummary => ({
+    ...toSummary(row),
+    error:
+      row.error === null
+        ? null
+        : describeRunFailure(parseDefinition(definitionSnapshot).steps, row.error),
+  }));
 });
 
-/**
- * For the assistant, so with the full error. Newest first, and without the definition, which is long
- * and which the automation has too.
- */
+/** For the assistant, so with the full error and what the steps did. Newest first. */
 export const searchAutomationRuns = Effect.fnUntraced(function* (
   userId: string,
   { automationId, status, limit }: SearchAutomationRunsInput,
 ) {
   const rows = yield* query((db) =>
     db
-      .select({ run: automationRuns, automationName: automations.name })
+      .select({
+        ...summaryColumns,
+        automationId: automationRuns.automationId,
+        automationName: automations.name,
+        stepResults: automationRuns.stepResults,
+      })
       .from(automationRuns)
       .innerJoin(automations, eq(automations.id, automationRuns.automationId))
       .where(
@@ -90,10 +126,10 @@ export const searchAutomationRuns = Effect.fnUntraced(function* (
       .limit(limit),
   );
 
-  return rows.map(({ run, automationName }) => {
-    const { definitionSnapshot: _, ...record } = toAutomationRunRecord(run);
-    return { ...record, automationName };
-  });
+  return rows.map(({ stepResults, ...row }) => ({
+    ...toSummary(row),
+    stepResults: parseStepResults(stepResults),
+  }));
 });
 
 export const findAutomationRun = Effect.fnUntraced(function* ({

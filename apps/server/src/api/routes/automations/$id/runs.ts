@@ -10,12 +10,13 @@ import { requireAutomation } from "@clanki/engine/automations/registry";
 import { listAutomationRuns } from "@clanki/engine/automations/runs";
 
 export const automationRunsRoute = defineRoute(automationRunsApi, {
-  GET: async ({ request, params }) =>
+  GET: async ({ request, params, readQuery }) =>
     runAuthenticatedApiEffect(request, (userId) =>
       Effect.gen(function* () {
         const id = yield* requirePositiveIntParam(params.id, "automation id");
+        const options = yield* readQuery();
         yield* requireAutomation(id, userId);
-        return apiSuccess(yield* listAutomationRuns(id));
+        return apiSuccess(yield* listAutomationRuns(id, options));
       }),
     ),
 });

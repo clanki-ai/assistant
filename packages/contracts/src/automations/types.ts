@@ -233,6 +233,14 @@ export const searchAutomationRunsSchema = Schema.Struct({
   limit: withDefault(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })), 10),
 });
 
+export const listAutomationRunsQuerySchema = Schema.Struct({
+  limit: withDefault(
+    Schema.FiniteFromString.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 1000 })),
+    "50",
+  ),
+  beforeId: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
+});
+
 export type FilterClause = typeof filterClauseSchema.Type;
 export type FilterDSL = typeof filterSchema.Type;
 export type StepCondition = typeof stepConditionSchema.Type;
@@ -244,6 +252,7 @@ export type CreateAutomationInput = typeof createAutomationSchema.Type;
 export type CreateAutomationToolInput = typeof createAutomationToolSchema.Type;
 export type UpdateAutomationInput = typeof updateAutomationSchema.Type;
 export type SearchAutomationRunsInput = typeof searchAutomationRunsSchema.Type;
+export type ListAutomationRunsOptions = typeof listAutomationRunsQuerySchema.Type;
 export type AutomationRunStatus = typeof automationRunStatusSchema.Type;
 
 const scheduleEventSchema = Schema.Struct({
@@ -260,20 +269,28 @@ export type ScheduleTrigger = typeof scheduleTriggerSchema.Type;
 export type ScheduleEvent = typeof scheduleEventSchema.Type;
 export type TriggerEvent = typeof triggerEventSchema.Type;
 
-export const automationRunRecordSchema = Schema.Struct({
+/** Names the row and leaves out what it held, because that can be a whole mail. */
+const runTriggerSchema = Schema.Union([
+  Schema.Struct({
+    type: ontologyEventTypeSchema,
+    entity: identifierSchema,
+    rowId: positiveIntSchema,
+  }),
+  Schema.Struct({ type: Schema.Literal("schedule"), scheduledAt: nonEmptyStringSchema }),
+]);
+
+export type RunTrigger = typeof runTriggerSchema.Type;
+
+export const automationRunSummarySchema = Schema.Struct({
   id: Schema.Finite,
-  automationId: Schema.Finite,
-  eventId: Schema.String,
   status: automationRunStatusSchema,
-  definitionSnapshot: automationDefinitionSchema,
-  triggerSnapshot: triggerEventSchema,
-  stepResults: Schema.NullOr(jsonRecordSchema),
+  trigger: runTriggerSchema,
   error: Schema.NullOr(Schema.String),
   startedAt: Schema.NullOr(Schema.DateFromString),
   finishedAt: Schema.NullOr(Schema.DateFromString),
 });
 
-export type AutomationRunRecord = typeof automationRunRecordSchema.Type;
+export type AutomationRunSummary = typeof automationRunSummarySchema.Type;
 
 export type RunContext = {
   trigger: TriggerEvent;

@@ -4,7 +4,8 @@ import { appQueryAnswerSchema, appQuerySchema } from "../apps/query.ts";
 import { appSchema, appSummarySchema } from "../apps/types.ts";
 import {
   automationRecordSchema,
-  automationRunRecordSchema,
+  automationRunSummarySchema,
+  listAutomationRunsQuerySchema,
   createAutomationSchema,
   updateAutomationSchema,
 } from "../automations/types.ts";
@@ -117,7 +118,8 @@ export const automationApi = defineApi("/api/automations/$id", {
 });
 export const automationRunsApi = defineApi("/api/automations/$id/runs", {
   GET: readEndpoint({
-    data: Schema.Array(automationRunRecordSchema),
+    query: listAutomationRunsQuerySchema,
+    data: Schema.Array(automationRunSummarySchema),
     topics: (getParam) => [topics.automationRuns(getParam("id"))],
   }),
 });

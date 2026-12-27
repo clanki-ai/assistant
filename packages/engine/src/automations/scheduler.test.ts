@@ -13,7 +13,7 @@ import { Db, query } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { createAutomation, requireAutomation, updateAutomation } from "./registry.ts";
-import { listAutomationRuns, markAutomationRunSuccess } from "./runs.ts";
+import { findLatestAutomationRun, listAutomationRuns, markAutomationRunSuccess } from "./runs.ts";
 import { Scheduler } from "./scheduler.ts";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
@@ -50,8 +50,9 @@ const runsAt = Effect.fnUntraced(function* (id: number, time: string) {
     yield* TestClock.adjust("1 second");
     next = (yield* requireAutomation(id, userId)).nextRunAt;
   }
-  const runs = yield* listAutomationRuns(id);
-  return { next: next?.toISOString(), runs };
+  const runs = yield* listAutomationRuns(id, { limit: 10 });
+  const latest = (yield* findLatestAutomationRun(id))?.triggerSnapshot;
+  return { next: next?.toISOString(), runs, latest };
 });
 
 const startScheduler = Scheduler.use(({ start }) => start);
@@ -63,11 +64,10 @@ it.effect("runs once for all the times it missed", () =>
     yield* TestClock.setTime(Date.parse("2100-01-05T12:00:00Z"));
     yield* startScheduler;
 
-    const { next, runs } = yield* runsAt(id, "2100-01-05T12:00:01Z");
+    const { next, runs, latest } = yield* runsAt(id, "2100-01-05T12:00:01Z");
     expect(next).toBe("2100-01-06T07:00:00.000Z");
-    expect(runs).toMatchObject([
-      { triggerSnapshot: { scheduledAt: "2100-01-05T07:00:00.000Z", previousAt: null } },
-    ]);
+    expect(runs).toHaveLength(1);
+    expect(latest).toMatchObject({ scheduledAt: "2100-01-05T07:00:00.000Z", previousAt: null });
     expect(yield* query((db) => db.$count(jobs))).toBe(1);
     expect(onError).not.toHaveBeenCalled();
   }).pipe(Effect.provide(services)),
@@ -90,15 +90,12 @@ it.effect("skips a run while the previous one has not finished", () =>
     ]);
 
     yield* markAutomationRunSuccess(first?.id ?? 0);
-    const { runs } = yield* runsAt(id, "2100-01-05T12:02:01Z");
-    expect(runs.slice(1)).toMatchObject([
-      {
-        triggerSnapshot: {
-          scheduledAt: "2100-01-05T12:02:00.000Z",
-          previousAt: "2100-01-05T12:00:00.000Z",
-        },
-      },
-    ]);
+    const { runs, latest } = yield* runsAt(id, "2100-01-05T12:02:01Z");
+    expect(runs).toHaveLength(2);
+    expect(latest).toMatchObject({
+      scheduledAt: "2100-01-05T12:02:00.000Z",
+      previousAt: "2100-01-05T12:00:00.000Z",
+    });
   }).pipe(Effect.provide(services)),
 );
 
