@@ -3,7 +3,6 @@ import { Pressable, Text, View } from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
 
-/** A part of a screen with a title. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: 10 }}>
@@ -18,7 +17,6 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-/** Rows that belong together. The lines between them are its background, so each row has its own. */
 export function RowGroup({ children }: { children: ReactNode }) {
   return (
     <View
@@ -35,7 +33,6 @@ export function RowGroup({ children }: { children: ReactNode }) {
   );
 }
 
-/** One of several options. */
 export function OptionRow({
   label,
   detail,

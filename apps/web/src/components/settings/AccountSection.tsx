@@ -27,7 +27,6 @@ const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 export function AccountSection() {
   const { session } = route.useRouteContext();
   const { data: devices, error } = useQuery(devicesQuery());
-  // Ends the session, and `SessionGuard` then leaves the app.
   const leave = useMutation(signOut);
 
   return (

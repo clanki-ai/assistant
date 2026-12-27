@@ -16,7 +16,6 @@ import { request } from "../request.ts";
 export const getDeviceName = ({ kind, device }: Device) =>
   kind === "desktop" ? "Desktop app" : (device ?? "Browser");
 
-/** Everything that has access. */
 export const devicesQuery = defineQuery(() => ({
   load: request(devicesApi, "GET"),
   staleAfter: 0,
@@ -24,7 +23,6 @@ export const devicesQuery = defineQuery(() => ({
 
 export const reloadDevices = reload(devicesQuery());
 
-/** For the screen that waits for a phone. Keeps `devicesQuery()` up to date, which has the list. */
 export const newDevicesQuery = defineQuery(() => ({
   load: request(devicesApi, "GET").pipe(Effect.tap((devices) => show(devicesQuery(), devices))),
   staleAfter: 0,
@@ -40,12 +38,11 @@ export const removeDevice = (id: string) =>
     Effect.ensuring(invalidate(devicesQuery())),
   );
 
-/** Where phones find this Clanki. */
 export const phoneAccessQuery = defineQuery(() => ({
   load: request(phoneAddressApi, "GET"),
 }));
 
-// The rest is only for the desktop app. The server refuses it to others.
+// The server refuses the rest to all but the desktop app.
 
 export const savePhoneAddress = (address: string | null) =>
   request(phoneAddressApi, "PUT", { body: { address } }).pipe(
@@ -67,9 +64,8 @@ export const switchTailscale = Effect.fnUntraced(function* (isOn: boolean) {
   yield* invalidate(phoneAccessQuery());
 });
 
-/** A link that lets a phone in. */
 export const createPairingLink = request(pairingLinksApi, "POST");
 
-/** Also arrives when the page that sent it is gone. */
+/** Has to arrive also when the page is gone. */
 export const deletePairingLink = (id: string) =>
   request(pairingLinkApi, "DELETE", { params: { id }, keepalive: true });

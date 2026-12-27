@@ -32,7 +32,6 @@ it("removes queries and the token of a one-time link wherever a report has them,
   });
 });
 
-/** As Sentry sends it, with a line about it first. */
 const record = (page: string, link: string) =>
   `{"segment_id":0}\n${JSON.stringify([{ type: 4, data: { href: page } }, { attributes: { href: link } }])}`;
 const describeReplay = (page: string) => ({
@@ -73,7 +72,6 @@ it("cleans whatever is sent, also the recording of the page", async () => {
       [about, recording],
     ],
   ]);
-  // It cannot look into this one.
   await transport.send([
     {},
     [

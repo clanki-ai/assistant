@@ -23,9 +23,7 @@ export function DeviceList() {
   const devices = useScreenQuery(devicesQuery());
   const reload = useMutation(reloadDevices);
   const remove = useMutation(removeDevice);
-  /** The device that the user removed last. */
   const [removed, setRemoved] = useState<string | null>(null);
-  // One error is enough, next to the device. It has a button to try again.
   const hasRemoveError =
     remove.isPending || (remove.error && devices.data?.some(({ id }) => id === removed));
 
@@ -75,7 +73,7 @@ type DeviceRowProps = {
 function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRowProps) {
   const colors = useColors();
   const name = getDeviceName(device);
-  // The desktop app would come back at once, and this phone has a button to sign out.
+  // The desktop app would come back at once.
   const canRemove = device.kind !== "desktop" && !device.isCurrent;
 
   const ask = () =>

@@ -66,7 +66,6 @@ function EntityDetailPage() {
 
   const userColumns = entity.columns.filter((column) => column.name !== "id");
   const tableColumns = entity.columns.filter(({ name }) => !isLongColumn(name));
-  // A card already has these in its title.
   const titleColumn = findTitleColumn(entity.columns);
   const cardColumns = tableColumns.filter(
     ({ name }) => name !== "id" && name !== titleColumn && !name.endsWith("_id"),

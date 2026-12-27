@@ -3,10 +3,7 @@ import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-/**
- * Builds the app for the iOS Simulator and puts it in `build/`. Opens no window, unlike
- * `expo run:ios`. With `--release` it is like the app that people install, with its JavaScript inside.
- */
+/** Unlike `expo run:ios`, this opens no window. */
 const { values } = parseArgs({ options: { release: { type: "boolean", default: false } } });
 const folder = join(import.meta.dirname, "..");
 const configuration = values.release ? "Release" : "Debug";

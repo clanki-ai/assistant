@@ -18,7 +18,6 @@ import {
 const film = { entity: "film", columns: "id,title" };
 const address = (limit: number, beforeId?: number) =>
   `GET /api/entities/film/rows?columns=id%2Ctitle&order=desc&limit=${limit}${beforeId === undefined ? "" : `&beforeId=${beforeId}`}`;
-/** Rows from the ID `from` down. */
 const rows = (from: number, count: number) =>
   Array.from({ length: count }, (_, index) => ({ id: from - index, title: "Alien" }));
 

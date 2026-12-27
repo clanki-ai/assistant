@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 
 const TWO_STEP_URL = "https://myaccount.google.com/signinoptions/two-step-verification";
 
-/** Asks for the address, unless that is known, and for an app password. */
 export function GmailConnectForm({
   knownAddress,
   onDone,
@@ -28,7 +27,6 @@ export function GmailConnectForm({
   const connect = useMutation(connectGmail);
   const stopWaiting = useEffectEvent(() => connect.cancel());
 
-  // Google can take half a minute to answer, and then nobody waits for it any more.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- ends the request with the form
   useEffect(() => () => stopWaiting(), []);
 

@@ -6,23 +6,18 @@ import { LoadError } from "#/components/load-error.tsx";
 import { useColors } from "#/lib/theme.ts";
 
 type ItemListProps<Item> = {
-  /** Undefined until they loaded once. */
   items: readonly Item[] | undefined;
   getKey: (item: Item) => string;
   renderItem: (item: Item) => ReactElement;
-  /** Says that there are none. */
   emptyText: string;
-  /** Names what did not load. */
   errorTitle: string;
   error: Error | null;
-  /** Only when the user asked for it. */
   isRefreshing: boolean;
   onRefresh: () => void;
   onEndReached?: (() => void) | undefined;
   footer?: ReactElement | undefined;
 };
 
-/** A screen with a list that comes from the server. */
 export function ItemList<Item>({
   items,
   getKey,
@@ -74,7 +69,6 @@ function Separator() {
   return <View style={{ height: 1, marginLeft: 20, backgroundColor: useColors().border }} />;
 }
 
-/** An item that opens a screen. */
 export function ListRow({
   title,
   details,

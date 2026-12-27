@@ -4,7 +4,6 @@ import { ChevronLeft } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
-/** The top row of the main area. It holds the button that shows and hides the sidebar. */
 export function PageBar({ children }: { children?: React.ReactNode }) {
   return (
     <div className="sticky top-0 z-10 shrink-0 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm">

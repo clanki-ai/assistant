@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 type EntityButtonProps = {
   name: string;
   size?: "xs" | "sm";
-  /** Use when rendered inside another link (e.g. automation list rows). */
   nested?: boolean;
 };
 

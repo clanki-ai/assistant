@@ -1,6 +1,6 @@
 import { useColorScheme } from "react-native";
 
-/** The colors of the web app, which has them in `styles.css`. */
+/** The same as in `styles.css` of the web app. */
 const light = {
   background: "#ffffff",
   text: "#090b0c",

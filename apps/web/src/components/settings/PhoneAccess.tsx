@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
-/** Where phones find this Clanki. Only the desktop app changes that, and lets phones in. */
 export function PhoneAccess({
   devices,
   isDesktop,
@@ -37,7 +36,6 @@ export function PhoneAccess({
   const { data: access, error } = useQuery(phoneAccessQuery());
   const { data: tailscale, error: tailscaleError } = useQuery(isDesktop ? tailscaleQuery() : null);
   const address = tailscale?.address ?? access?.address ?? null;
-  /** The devices there were when the dialog opened. Null while it is closed. */
   const [known, setKnown] = useState<Set<string> | null>(null);
   const setIsConnecting = (isOpen: boolean) =>
     setKnown(isOpen ? new Set(devices.map(({ id }) => id)) : null);
@@ -130,7 +128,6 @@ function AddressForm({ address }: { address: string | null }) {
   );
 }
 
-/** What to do before there is an address. */
 function Preparation({ port, hasSwitch }: { port: number; hasSwitch: boolean }) {
   return (
     <>
@@ -177,7 +174,7 @@ function ManualSteps({ port }: { port: number }) {
 
 function Pairing({ address, known }: { address: string; known: Set<string> | null }) {
   const [attempt, setAttempt] = useState(1);
-  // This keeps the shared list up to date. Its own data can be older, from when this was open before.
+  // Keeps the shared list up to date. Its own data can be from when this was open before.
   const { error } = useQuery(newDevicesQuery());
   const { data: devices } = useQuery(devicesQuery());
   const added = devices?.find(({ id, kind }) => kind !== "desktop" && known?.has(id) === false);
@@ -207,10 +204,7 @@ function Pairing({ address, known }: { address: string; known: Set<string> | nul
   );
 }
 
-/**
- * Whether it worked. The desktop app refuses its page the clipboard API, because the page shows mail
- * of strangers. This old way only works while the user clicks, so it needs no permission.
- */
+/** The desktop app refuses its page the clipboard API, because the page shows mail of strangers. */
 function copyText(text: string): boolean {
   let hasCopied = false;
   const onCopy = (event: ClipboardEvent) => {
@@ -225,7 +219,6 @@ function copyText(text: string): boolean {
   return hasCopied;
 }
 
-/** The link exists for as long as this is on screen, and no longer than 2 minutes. */
 function PairingCode({ onRenew }: { onRenew: () => void }) {
   const [link, setLink] = useState<PairingLink | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -254,8 +247,7 @@ function PairingCode({ onRenew }: { onRenew: () => void }) {
     // When this fails, the link still ends by itself.
     const remove = () =>
       void created.then(({ id }) => client.run(deletePairingLink(id))).catch(() => {});
-    // React does not clean up when the window reloads or closes. Electron ends the page before a
-    // request from `pagehide` leaves when it closes the window, so that needs `beforeunload`.
+    // React does not clean up when the window closes, and Electron then drops requests from `pagehide`.
     window.addEventListener("beforeunload", remove);
     window.addEventListener("pagehide", remove);
     return () => {

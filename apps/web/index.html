@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- Applies the theme before the page is painted. The server lets no other script run in the page. -->
+    <!-- Runs before the page is painted. The server lets no other script run in the page. -->
     <script>
       (function () {
         var mode = window.localStorage.getItem("theme");
@@ -27,7 +27,7 @@
   </head>
   <body class="font-sans antialiased [overflow-wrap:anywhere]">
     <div id="root">
-      <!-- `NeutralScreen`, until the scripts have loaded. -->
+      <!-- The same as `NeutralScreen`. -->
       <div
         class="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground"
         aria-live="polite"

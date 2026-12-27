@@ -3,10 +3,6 @@ import type { ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-/**
- * Says next to an action, a form or a section that it failed. The title names what failed, `error`
- * tells why. Shows nothing without an error.
- */
 export function ErrorAlert({
   title,
   error,
@@ -14,7 +10,6 @@ export function ErrorAlert({
 }: {
   title: string;
   error: Error | string | null | undefined;
-  /** A button or link that helps to solve it. */
   action?: ReactNode;
 }) {
   if (error === null || error === undefined) {

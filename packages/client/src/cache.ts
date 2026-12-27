@@ -17,60 +17,44 @@ import { explain, type Platform } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
 
-/** Everything that a query or a write can ask for. */
 export type ClientServices = Platform | Session | Cache;
 
-/** How long data stays after the last screen that shows it is gone. */
 const KEEP_FOR = "5 minutes";
 /** The first failure can be a server that starts again, so nobody hears of it. */
 const FIRST_RETRY = "1 second";
 const NEXT_RETRIES = "3 seconds";
 
-/** What a component gets. Without data and without an error, it is still loading. */
 export type QueryState<A> = {
   /** The newest data. Stays when loading it again fails, so show `error` as well. */
   readonly data: A | undefined;
-  /** Why the last attempt failed. Null again once one succeeds. */
   readonly error: ClientError | null;
-  /** Whether a request is under way, also when there is data already. */
   readonly isLoading: boolean;
 };
 
 export type QueryOptions<A> = {
-  /** As a function, it gets the data that is there now, to load as much of it again. */
   readonly load:
     | Effect.Effect<A, ClientError, ClientServices>
     | ((current: A | undefined) => Effect.Effect<A, ClientError, ClientServices>);
-  /** A screen that opens loads older data again, while it shows it. 30 seconds when left out. */
   readonly staleAfter?: Duration.Input;
-  /** False to not load it again because the user came back to the app. */
   readonly refreshOnReturn?: boolean;
-  /** Loads it again and again while a screen shows it. Null for as long as that is not needed. */
   readonly refreshEvery?: (data: A) => Duration.Input | null;
-  /** Follows changes that the server sends, while a screen shows the data and `isNeeded`. */
   readonly live?: {
     readonly isNeeded: (data: A) => boolean;
-    /** Ends when the server ends it. Runs again when that was too early, or the connection broke. */
     readonly follow: (
       update: (change: (data: A) => A) => void,
     ) => Effect.Effect<void, ClientError, ClientServices>;
   };
-  /** Keeps the data when the app closes, in an app that can. The next time shows it while it loads. */
   readonly saved?: {
-    /** Of all data of this query. No other query may have it. */
+    /** No other query may have it. */
     readonly name: string;
-    /** Leaves out what an older version of the app saved, when it no longer matches. */
     readonly schema: Schema.Codec<A, unknown>;
   };
 };
 
-/** The data of one query in one cache, with everything that keeps it up to date. */
 type Entry<A> = {
   readonly getState: () => QueryState<A>;
   readonly subscribe: (listener: () => void) => () => void;
-  /** For a screen that nobody can see now. Keeps the data for it, and loads nothing. */
   readonly hold: (listener: () => void) => () => void;
-  /** Loads it now, and ends when that has ended. */
   readonly reload: Effect.Effect<A, ClientError>;
   readonly preload: Effect.Effect<A, ClientError, ClientServices>;
   readonly show: (data: A) => void;
@@ -83,7 +67,6 @@ type Entry<A> = {
   readonly removeChange: (change: (data: A) => A) => void;
 };
 
-/** What the cache does with an entry without knowing its data. */
 type AnyEntry = Pick<Entry<never>, "invalidate" | "forget" | "resume" | "clear">;
 
 export type Query<A> = { readonly find: (cache: Cache["Service"]) => Entry<A> };
@@ -99,9 +82,7 @@ export class Cache extends Context.Service<
       effect: Effect.Effect<A, E, ClientServices>,
     ) => Fiber.Fiber<A, ClientError>;
     readonly now: () => number;
-    /** Closed while nobody can see the app. */
     readonly isActive: Latch.Latch;
-    /** Ends all requests, and forgets everything. */
     readonly clear: () => void;
   }
 >()("@clanki/client/Cache") {
@@ -143,7 +124,6 @@ function makeEntry<A>(
 
   /** As the server has it, so without `changes`. */
   let base: A | undefined;
-  /** What writes that are under way will change. */
   const changes = new Set<(data: A) => A>();
   let error: ClientError | null = null;
   /** Null when it has to be loaded, whatever its age. */
@@ -151,13 +131,11 @@ function makeEntry<A>(
   let isForgotten = false;
   let state: QueryState<A> = NOTHING;
   const listeners = new Set<() => void>();
-  /** The listeners that show the data to somebody. The others only hold it. */
+  /** These show the data to somebody. The other listeners only hold it. */
   const watchers = new Set<() => void>();
-  /** What the app has kept of this, so that it does not write the same again. */
   let lastSaved: A | undefined;
 
   let loading: Fiber.Fiber<A, ClientError> | null = null;
-  /** Keeps the data up to date while somebody watches. */
   let watching: Fiber.Fiber<void, ClientError> | null = null;
   let expiring: Fiber.Fiber<void, ClientError> | null = null;
 
@@ -210,7 +188,6 @@ function makeEntry<A>(
     }
   });
 
-  /** One request at a time, for everyone who waits for it. */
   const startLoad = () => {
     if (loading) {
       return loading;
@@ -297,7 +274,7 @@ function makeEntry<A>(
         wasRefused = true;
         mustLoad = true;
       } else {
-        // Trying again gives the same answer, unless the query loads again and again anyway.
+        // Trying again gives the same answer.
         fail(failure);
         if (isLive()) {
           return;
@@ -392,13 +369,9 @@ function makeEntry<A>(
     reload: Effect.suspend(() => {
       invalidateNow();
       return Fiber.join(startLoad());
-    }).pipe(
-      // Whoever asked for it wants to know at once.
-      Effect.tapError((failure) => Effect.sync(() => fail(failure))),
-    ),
+    }).pipe(Effect.tapError((failure) => Effect.sync(() => fail(failure)))),
     preload: Effect.gen(function* () {
       for (;;) {
-        // Old data will do: the screen that opens loads it again.
         if (base !== undefined) {
           return base;
         }
@@ -471,17 +444,11 @@ function makeEntry<A>(
   };
 }
 
-/** What tells apart the data of one query, such as an id. */
 type Argument = string | number;
 
-/**
- * Describes data of the server that screens show. `chatQuery("1")` is then one query, wherever it is
- * used: its data is loaded once, and shared.
- */
 export function defineQuery<Args extends readonly Argument[], A>(
   describe: (...args: Args) => QueryOptions<A>,
 ): (...args: Args) => Query<A> {
-  // Each query has its own, so that TypeScript knows what is in it.
   const caches = new WeakMap<Cache["Service"], Map<string, Entry<A>>>();
 
   return (...args) => {
@@ -510,35 +477,24 @@ export function defineQuery<Args extends readonly Argument[], A>(
   };
 }
 
-/** The data, for a route that waits for it before it opens. Loads it only when there is none yet. */
 export const preload = <A>(query: Query<A>) =>
   Effect.flatMap(Cache, (cache) => query.find(cache).preload);
 
-// What a write does to the queries that it touches. None of these waits for a request.
-
-/** Puts the newest data in place, such as the answer of a write. Older requests no longer count. */
 export const show = <A>(query: Query<A>, data: A) =>
   Effect.map(Cache, (cache) => query.find(cache).show(data));
 
-/** Changes what is there. Does nothing for data that was never loaded. */
 export const update = <A>(query: Query<A>, change: (data: A) => A) =>
   Effect.map(Cache, (cache) => query.find(cache).update(change));
 
-/** Loads it again: now when a screen shows it, and otherwise once one does. */
 export const invalidate = (query: AnyQuery) =>
   Effect.map(Cache, (cache) => query.find(cache).invalidate());
 
-/** Loads it again, and waits for that. For a screen that shows it, when the user asks. */
 export const reload = <A>(query: Query<A>) =>
   Effect.flatMap(Cache, (cache) => query.find(cache).reload);
 
-/** For what was deleted. A screen that still shows it keeps it until it is gone, without requests. */
 export const forget = (query: AnyQuery) => Effect.map(Cache, (cache) => query.find(cache).forget());
 
-/**
- * Shows a change at once, while `write` saves it. Takes it back when that fails. Data that arrives in
- * the meantime gets the change as well, so `change` must be fine with data that has it already.
- */
+/** Data that arrives meanwhile gets the change too, so `change` must be fine with having it already. */
 export const optimistic = <A, B, E, R>(
   query: Query<A>,
   change: (data: A) => A,

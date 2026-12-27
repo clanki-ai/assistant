@@ -2,10 +2,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-/**
- * Whether the server said that this device has no session. It only decides which screen to show: the
- * server checks every request itself.
- */
+/** Only decides which screen to show: the server checks every request itself. */
 export class Session extends Context.Service<
   Session,
   {

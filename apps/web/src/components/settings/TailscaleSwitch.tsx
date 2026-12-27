@@ -42,13 +42,11 @@ const ADVICE: Record<TailscaleProblem, Advice> = {
   },
 };
 
-/** Has the desktop app lead the Tailscale address of this computer to Clanki. */
 export function TailscaleSwitch() {
   const id = useId();
   const { data: state, error, isLoading } = useQuery(tailscaleQuery());
   const check = useMutation(checkTailscale);
   const flip = useMutation(switchTailscale);
-  /** What the user asked for last. Tailscale can take long, and nothing else changes until then. */
   const [wanted, setWanted] = useState(false);
   const advice = state?.problem && !flip.isPending && !flip.error ? ADVICE[state.problem] : null;
 

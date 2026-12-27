@@ -3,17 +3,15 @@ import type { makeFetchTransport } from "@sentry/react";
 type MakeTransport = typeof makeFetchTransport;
 type Envelope = Parameters<ReturnType<MakeTransport>["send"]>[0];
 
-/** Sentry's own, which it does not send. It refers back to itself. */
+/** Sentry does not send it, and it refers back to itself. */
 const INTERNAL_KEY = "sdkProcessingMetadata";
-/** Hold only the query or the fragment of an address. */
 const QUERY_KEY = /^(?:query_string|(?:http|url)\.(?:query|fragment))$/;
-/** The styles of a page, where `#` starts a colour. They come from the app. */
+/** Styles, where `#` starts a colour. */
 const STYLE_KEY = "_cssText";
 const WORD = /[^\s"\\]+/g;
 /** The code of a one-time link is longer. A colour, or the number of an issue, is not. */
 const LONGEST_NAME = 8;
 
-/** Cuts a word off after the path when it is an address, in whatever form. */
 function cutAddress(word: string): string {
   const end = word.search(/[?#]/);
   const rest = word.slice(end + 1);
@@ -48,14 +46,13 @@ export function removeQueries<T>(report: T): T {
   return report;
 }
 
-/** A recording is a line about it, and a line with all that was recorded. */
 const cleanRecording = (recording: string): string =>
   recording
     .split("\n")
     .map((line) => (line === "" ? line : JSON.stringify(removeQueries<unknown>(JSON.parse(line)))))
     .join("\n");
 
-/** Changes the report itself. Throws for one that cannot be cleaned, such as a compressed recording. */
+/** Throws for what it cannot clean, such as a compressed recording. */
 function clean([header, items]: Envelope) {
   removeQueries(header);
   for (const item of items) {
@@ -71,10 +68,7 @@ function clean([header, items]: Envelope) {
   }
 }
 
-/**
- * Cleans all that the browser sends to Sentry: errors, traces, logs, and the recording of the page,
- * for which Sentry has no other hook. A recording has the address of the page and of its links.
- */
+/** Addresses can hold one-time links. Sentry has no other hook for the recording. */
 export function withoutQueries(makeTransport: MakeTransport): MakeTransport {
   return (options) => {
     const transport = makeTransport(options);

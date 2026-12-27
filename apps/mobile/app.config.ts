@@ -1,9 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
-/**
- * `CLANKI_RELEASE=1` makes the app that people install. Everything else is a development build, which
- * has its own id and so its own data and keychain.
- */
+/** Development has its own id, and so its own data and keychain. */
 const isRelease = process.env.CLANKI_RELEASE === "1";
 
 const config: ExpoConfig = {
@@ -19,7 +16,7 @@ const config: ExpoConfig = {
     infoPlist: {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: false,
-        // Plain HTTP, for a server and Metro on the same computer as the simulator.
+        // Plain HTTP to this computer, never in the app that people install.
         NSAllowsLocalNetworking: !isRelease,
       },
     },

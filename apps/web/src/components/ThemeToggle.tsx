@@ -9,7 +9,7 @@ const options = [
   { mode: "auto", label: "System", Icon: Monitor },
 ] as const;
 
-// Pressing the selected option again clears the group, but a theme is always selected.
+// Pressing the selected option again clears the group.
 function selectMode([value]: string[]) {
   const option = options.find(({ mode }) => mode === value);
   if (option) {

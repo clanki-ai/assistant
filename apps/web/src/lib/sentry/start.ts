@@ -21,8 +21,7 @@ export function startSentry(router: AnyRouter): void {
     transport: withoutQueries(Sentry.makeFetchTransport),
     integrations: [
       tanstackRouterBrowserTracingIntegration(router),
-      // Of requests it records only address, status and size. Their bodies carry keys, codes and mail.
-      // Not compressed, because the transport has to read it.
+      // Never the bodies of requests, which carry keys and mail. The transport cannot read compressed ones.
       replayIntegration({ useCompression: false }),
       feedbackIntegration({ autoInject: false }),
     ],

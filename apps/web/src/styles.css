@@ -32,8 +32,7 @@
   --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
   --sidebar-border: oklch(0.925 0.005 214.3);
   --sidebar-ring: oklch(0.723 0.014 214.4);
-  /* The macOS app has no title bar, and its window buttons are on top of the page. Zero in a browser
-     and in full screen. */
+  /* The window buttons of the macOS app are on top of the page. Zero in a browser. */
   --title-bar-height: env(titlebar-area-height, 0px);
   --window-buttons-width: env(titlebar-area-x, 0px);
 }
@@ -101,7 +100,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* What a finger can hit is at least 44 pixels, also when it looks smaller. */
+/* At least 44 pixels for a finger, also when it looks smaller. */
 @utility touch-target {
   position: relative;
 
@@ -118,7 +117,7 @@
   }
 }
 
-/* For controls in the strip that moves the window, which would get no clicks otherwise. */
+/* Controls in the strip that moves the window get no clicks otherwise. */
 @utility window-no-drag {
   -webkit-app-region: no-drag;
 }
@@ -133,7 +132,7 @@
     overflow-x: hidden;
   }
 
-  /* Moves the window. It comes first, because only later elements can take space out of it. */
+  /* Moves the window. First, because only later elements can take space out of it. */
   body::before {
     content: "";
     position: fixed;
@@ -241,7 +240,7 @@
   text-align: left;
 }
 
-/* A narrow screen would break the words of every column. The table scrolls instead. */
+/* A narrow screen would break the words of every column. */
 @media (width < 48rem) {
   .chat-markdown th,
   .chat-markdown td {

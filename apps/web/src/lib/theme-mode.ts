@@ -24,7 +24,6 @@ export function setThemeMode(mode: ThemeMode) {
   }
 }
 
-/** The theme that the user chose. The page has it while a component uses this. */
 export function useThemeMode() {
   const mode = useSyncExternalStore(subscribe, readMode);
 

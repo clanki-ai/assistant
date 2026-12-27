@@ -10,10 +10,8 @@ import { client } from "#/lib/client.ts";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
-/** Of the link that was opened, until it is used. */
 let token: string | null = null;
 
-/** Opens a session for this browser. Returns why it could not, or null when it did. */
 async function redeemLink(link: string): Promise<string | null> {
   try {
     await client.run(openSession({ link }));
@@ -28,7 +26,6 @@ async function redeemLink(link: string): Promise<string | null> {
   }
 }
 
-/** Where one-time links lead. Without one, it tells how to get in. */
 export const Route = createFileRoute("/connect")({
   beforeLoad: async ({ location }) => {
     if (location.hash) {
@@ -57,12 +54,11 @@ export const Route = createFileRoute("/connect")({
 
 function ConnectPage() {
   const { problem, hasAccess } = Route.useRouteContext();
-  // Follows the system theme while the page is open.
   useThemeMode();
 
   const router = useRouter();
-  // The router follows the address only from its first render on, and misses a link that is opened in
-  // this tab just before. Loads that one too. It alone uses links: each of them works only once.
+  // The router misses a link that is opened in this tab just before its first render, so this loads it.
+  // The router alone uses links: each of them works only once.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- see above
   useEffect(() => {
     if (router.history.location.href !== router.state.location.href) {

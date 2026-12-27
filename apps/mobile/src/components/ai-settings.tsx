@@ -22,7 +22,6 @@ import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 
-/** Signing in is only possible on the computer, because it starts the program of the provider. */
 export function AiSettings() {
   const isOnScreen = useIsOnScreen();
   const providers = useScreenQuery(providersQuery());
@@ -31,11 +30,9 @@ export function AiSettings() {
   const reload = useMutation(reloadProviders);
   const choose = useMutation(chooseProvider);
   const changeModel = useMutation(chooseModel);
-  /** What the user chose last. */
   const [wantedProvider, setWantedProvider] = useState<string | null>(null);
   const [wantedModel, setWantedModel] = useState<ModelChoice | null>(null);
 
-  // The user can have signed in on the computer in the meantime.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the server for the state of now
   useEffect(() => {
     if (isOnScreen) {
@@ -44,7 +41,7 @@ export function AiSettings() {
   }, [isOnScreen]);
 
   const chosen = providers.data?.find(({ isChosen }) => isChosen);
-  // Also until the list is there again, so that it never shows the old choice in between.
+  // Also until the list is there again, or the old choice shows in between.
   const isChoosing =
     choose.isPending ||
     (choose.isSuccess && chosen?.name !== wantedProvider && providers.isLoading);
@@ -60,7 +57,6 @@ export function AiSettings() {
     setWantedProvider(name);
     choose.run(name, { onError: () => check.run() });
   };
-  // One error is enough, next to what the user changed. It has a button to try again.
   const hasChangeError =
     isChoosing || changeModel.isPending || chooseError !== null || modelError !== null;
 
@@ -98,7 +94,7 @@ export function AiSettings() {
         action={<Button label="Try again" onPress={() => pickProvider(wantedProvider ?? "")} />}
       />
       {chosen?.status.state === "ready" ? (
-        // Only hidden while the provider changes, so that it does not have to load again after that.
+        // Only hidden, or it has to load again after that.
         <View style={{ gap: 10, display: isChoosing ? "none" : "flex" }}>
           <ModelSettings
             key={chosen.name}
@@ -165,7 +161,6 @@ function ModelSettings({ provider, isChanging, failed, onChoose }: ModelSettings
     <>
       {PURPOSES.map(({ purpose, label }) => {
         const chosen = getChosenModel(provider, purpose, offered);
-        // The provider can have stopped offering the chosen one.
         const chosenName = offered.find(({ id }) => id === chosen)?.name ?? chosen ?? "None";
         const isOpen = open === purpose;
         return (

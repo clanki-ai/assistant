@@ -17,13 +17,9 @@ function MarkdownLink({ href, children }: { href?: string | undefined; children?
   );
 }
 
-/** Images that are in the page already, or in a chat. */
 const LOCAL_IMAGE = /^(?:data:image\/|blob:|\/api\/chats\/[\w-]+\/images\/[\w-]+$)/;
 
-/**
- * Loading an image tells its server the address, without a click. A mail that the assistant read
- * could have it write an address with the user's data in it, so other images are only a link.
- */
+/** Loading an image could send the user's data to a stranger, whose mail the assistant read. */
 function MarkdownImage({ src, alt }: { src?: unknown; alt?: string | undefined }) {
   const isInsideLink = useContext(InsideLink);
   if (typeof src !== "string") {

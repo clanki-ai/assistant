@@ -1,7 +1,5 @@
 export type PairingLink = {
-  /** Where the server is, such as `https://mac.example.ts.net`. */
   origin: string;
-  /** Opens one session. */
   token: string;
 };
 
@@ -18,7 +16,6 @@ function isEncrypted(url: URL): boolean {
   return false;
 }
 
-/** Reads a link that was scanned or pasted. Or else tells the user what is wrong with it. */
 export function parsePairingLink(text: string): PairingLink | Error {
   const url = URL.parse(text.trim());
   const token = TOKEN.exec(url?.hash ?? "")?.[1];

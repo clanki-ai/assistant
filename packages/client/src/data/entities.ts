@@ -19,7 +19,7 @@ export const entitiesQuery = defineQuery(() => ({
 
 export const reloadEntities = reload(entitiesQuery());
 
-/** The entities for the page of one. It can be newer than the list. */
+/** The entity can be newer than the list. */
 export const preloadEntity = Effect.fnUntraced(function* (name: string) {
   const entities = yield* preload(entitiesQuery());
   if (!entities.some((entity) => entity.name === name)) {
@@ -27,13 +27,11 @@ export const preloadEntity = Effect.fnUntraced(function* (name: string) {
   }
 });
 
-/** The links between all entities. */
 export const linksQuery = defineQuery(() => ({
   load: request(linksApi, "GET"),
   saved: { name: "links", schema: linksApi.endpoints.GET.data },
 }));
 
-/** The newest rows, the newest first. */
 export const rowsQuery = defineQuery((entity: string) => ({
   load: request(rowsApi, "GET", {
     params: { entity },
@@ -47,15 +45,13 @@ const MAX_ROWS = 1000;
 
 const rowListSchema = Schema.Struct({
   rows: Schema.Array(rowRecordSchema),
-  /** Whether there are older ones. */
   hasMore: Schema.Boolean,
 });
 type RowList = typeof rowListSchema.Type;
 
-/** `columns` has commas between the names, because a list shows only some: a row can hold a mail. */
+/** Only some columns, because a row can hold a mail. */
 type RowListName = { entity: string; columns: string };
 
-/** Rows older than the row `before`, or the newest ones. The newest first. */
 const loadRowList = Effect.fnUntraced(function* (
   { entity, columns }: RowListName,
   count: number,
@@ -81,7 +77,6 @@ const loadRowList = Effect.fnUntraced(function* (
   return { rows, hasMore };
 });
 
-/** The newest rows, and the older ones that `loadOlderRows()` added. */
 export const rowListQuery = defineQuery((entity: string, columns: string) => ({
   load: (current: RowList | undefined) => {
     const loaded = current?.rows.length ?? 0;
@@ -91,7 +86,6 @@ export const rowListQuery = defineQuery((entity: string, columns: string) => ({
   saved: { name: "row-list", schema: rowListSchema },
 }));
 
-/** Adds the next page to the list. */
 export const loadOlderRows = Effect.fnUntraced(function* (name: RowListName) {
   const list = rowListQuery(name.entity, name.columns).find(yield* Cache);
   const getLast = () => list.getState().data?.rows.at(-1)?.id;
@@ -108,11 +102,9 @@ export const loadOlderRows = Effect.fnUntraced(function* (name: RowListName) {
   }
 });
 
-/** Also the entity, for its columns. */
 export const reloadRowList = ({ entity, columns }: RowListName) =>
   Effect.all([reloadEntities, reload(rowListQuery(entity, columns))], { concurrency: "unbounded" });
 
-/** All values of one row. Null when there is no such row. */
 export const rowQuery = defineQuery((entity: string, rowId: string) => ({
   // The server refuses to look for anything but a number.
   load: /^\d+$/.test(rowId)
@@ -123,13 +115,11 @@ export const rowQuery = defineQuery((entity: string, rowId: string) => ({
   saved: { name: "row", schema: Schema.NullOr(rowRecordSchema) },
 }));
 
-/** Also the links, which tell what its values lead to. */
 export const reloadRow = ({ entity, rowId }: { entity: string; rowId: string }) =>
   Effect.all([reload(rowQuery(entity, rowId)), reload(linksQuery())], {
     concurrency: "unbounded",
   });
 
-/** The whole text of a mail is only for the screen of one row. */
 export const isLongColumn = (name: string) => name === "body_text" || name === "body_html";
 
 export const findTitleColumn = (columns: readonly EntityColumn[]) =>

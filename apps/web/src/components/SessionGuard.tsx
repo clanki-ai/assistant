@@ -4,7 +4,6 @@ import { useSessionEnded } from "@clanki/client/react";
 import { NeutralScreen } from "#/components/NeutralScreen.tsx";
 import { client } from "#/lib/client.ts";
 
-/** Leaves the app when its session ends, also when that happens elsewhere, such as in another tab. */
 export function SessionGuard({ children }: { children: React.ReactNode }) {
   const hasEnded = useSessionEnded();
 
