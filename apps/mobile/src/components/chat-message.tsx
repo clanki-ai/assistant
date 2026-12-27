@@ -25,9 +25,14 @@ type ChatMessageProps = { chatId: string; message: Message; approvals: Approvals
 export function ChatMessage({ chatId, message, approvals }: ChatMessageProps) {
   const isUser = message.role === "user";
   const activity = getAssistantActivity(message);
+  const hasActivity =
+    activity !== null &&
+    (activity.thinking !== "" ||
+      activity.toolCalls.length > 0 ||
+      message.parts.at(-1)?.type !== "text");
   return (
     <View style={{ gap: 8, alignItems: isUser ? "flex-end" : "stretch" }}>
-      {activity ? <Activity label={getLabel(message, activity)} activity={activity} /> : null}
+      {hasActivity ? <Activity label={getLabel(message, activity)} activity={activity} /> : null}
       {message.parts.map((part, index) => (
         // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
         <Part key={index} chatId={chatId} part={part} isUser={isUser} approvals={approvals} />
