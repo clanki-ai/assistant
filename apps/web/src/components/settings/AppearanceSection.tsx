@@ -3,7 +3,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/co
 
 export function AppearanceSection() {
   return (
-    <Item variant="outline">
+    <Item>
       <ItemContent>
         <ItemTitle>Theme</ItemTitle>
         <ItemDescription>System follows the setting of your device.</ItemDescription>

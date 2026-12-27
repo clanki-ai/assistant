@@ -95,7 +95,7 @@ function DeviceItem({
   const name = getDeviceName(device);
 
   return (
-    <Item variant="outline" role="listitem">
+    <Item role="listitem">
       <ItemContent>
         <ItemTitle>
           {name}
