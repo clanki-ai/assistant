@@ -38,6 +38,8 @@ vi.mock(import("#/lib/runtime.ts"), () => ({
   stopRuntime: () => Promise.resolve(),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
+// The requests below are for the default port.
+vi.stubEnv("PORT", "");
 beforeEach(() => {
   session = null;
 });
