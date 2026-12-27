@@ -3,6 +3,7 @@ import { Image, Pressable, Text, View } from "react-native";
 
 import {
   type AssistantActivity,
+  chatImageQuery,
   formatToolLabel,
   getAssistantActivity,
   SETUP_ERRORS,
@@ -18,6 +19,7 @@ import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
 import type { Approvals } from "#/lib/use-approvals.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ChatMessage as Message, ChatPart } from "@clanki/contracts/chats/types";
 
 type ChatMessageProps = { chatId: string; message: Message; approvals: Approvals };
@@ -87,21 +89,37 @@ function Part({ chatId, part, isUser, approvals }: PartProps) {
 
 function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
   const colors = useColors();
-  const { origin, token } = useConnection();
+  const connection = useConnection();
+  const isDirect = connection.type === "token";
+  const { data, error } = useScreenQuery(isDirect ? null : chatImageQuery(chatId, imageId));
   const [hasFailed, setHasFailed] = useState(false);
-  if (hasFailed) {
-    return <ErrorAlert title="Could not load the image" error="Open the chat again to retry." />;
+  if (hasFailed || (!data && error)) {
+    return (
+      <ErrorAlert
+        title="Could not load the image"
+        error={hasFailed ? "Open the chat again to retry." : error}
+      />
+    );
+  }
+  // The phone loads it faster by itself, but cannot do that through the relay.
+  const source = isDirect
+    ? {
+        uri: `${connection.origin}${buildPath(chatImageApi.path, { chatId, imageId })}`,
+        headers: { authorization: `Bearer ${connection.token}` },
+      }
+    : { uri: data };
+  const style = { width: 220, height: 220, borderRadius: 20, backgroundColor: colors.card };
+  // An image without an address reports an error.
+  if (!source.uri) {
+    return <View style={style} />;
   }
   return (
     <Image
       accessibilityLabel="Attachment"
-      source={{
-        uri: `${origin}${buildPath(chatImageApi.path, { chatId, imageId })}`,
-        headers: { authorization: `Bearer ${token}` },
-      }}
+      source={source}
       onError={() => setHasFailed(true)}
       resizeMode="contain"
-      style={{ width: 220, height: 220, borderRadius: 20, backgroundColor: colors.card }}
+      style={style}
     />
   );
 }

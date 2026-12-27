@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, Keyboard, TextInput, View } from "react-native";
 
 import { openSession } from "@clanki/client/data/session";
@@ -8,22 +8,27 @@ import { Button } from "#/components/button.tsx";
 import { CodeScanner } from "#/components/code-scanner.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Page } from "#/components/page.tsx";
+import { listenForLinks } from "#/lib/opened-link.ts";
 import { type PairingLink, parsePairingLink } from "#/lib/pairing-link.ts";
 import { getNotice } from "#/lib/session.ts";
 import { useColors } from "#/lib/theme.ts";
 
 /** Whoever makes a code chooses the server, and that server then sees everything the user does. */
-function confirmServer({ origin }: PairingLink): Promise<boolean> {
+function confirmServer({ server }: PairingLink): Promise<boolean> {
+  const message =
+    server.type === "token"
+      ? new URL(server.origin).host
+      : `A computer that is reached through ${server.relay}. Only connect with a code or link that you just made on your own computer.`;
   return new Promise((resolve) => {
-    Alert.alert("Connect to this server?", new URL(origin).host, [
+    Alert.alert("Connect to this server?", message, [
       { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
       { text: "Yes, connect", onPress: () => resolve(true) },
     ]);
   });
 }
 
-const openLink = ({ origin, token }: PairingLink) =>
-  openSession({ link: token, app: "iPhone" }, { type: "token", origin, token: null });
+const openLink = ({ server, token }: PairingLink) =>
+  openSession({ link: token, app: "iPhone" }, server);
 
 export default function ConnectScreen() {
   const colors = useColors();
@@ -48,19 +53,20 @@ export default function ConnectScreen() {
     }
   };
 
+  const onOpenedLink = useEffectEvent((link: string) => void connect(link));
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- a link comes from outside of the app
+  useEffect(() => listenForLinks(onOpenedLink), []);
+
   return (
     <Page>
       <ErrorAlert title={notice?.title ?? ""} error={notice?.error} />
-      <BodyText>
-        On your computer, open Settings in Clanki and choose “Connect a phone”. Tailscale has to be
-        connected on this phone.
-      </BodyText>
+      <BodyText>On your computer, open Settings in Clanki and choose “Connect a phone”.</BodyText>
       <CodeScanner onScan={(code) => void connect(code)} />
       <View style={{ gap: 12 }}>
         <BodyText isMuted>Or paste a link</BodyText>
         <TextInput
           accessibilityLabel="Pairing link"
-          placeholder="https://"
+          placeholder="Link"
           placeholderTextColor={colors.mutedText}
           value={text}
           onChangeText={setText}

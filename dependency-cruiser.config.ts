@@ -3,7 +3,7 @@ import type { IConfiguration, ICruiseOptions, IForbiddenRuleType } from "depende
 const mayImport: Record<string, string[]> = {
   "packages/home": [],
   "packages/contracts": [],
-  "packages/client": ["packages/contracts"],
+  "packages/client": ["packages/connect", "packages/contracts"],
   "packages/connect": ["packages/contracts"],
   "packages/db": ["packages/contracts"],
   "packages/ontology": ["packages/db", "packages/contracts"],

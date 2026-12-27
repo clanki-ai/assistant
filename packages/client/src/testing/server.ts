@@ -2,8 +2,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";
 
+import { createKeyPair, formatPublicKey } from "@clanki/connect/keys";
+import { serveTunnel } from "@clanki/connect/server";
+import { PING, PONG } from "@clanki/contracts/connect/relay";
+
 import { Cache, type Query } from "../cache.ts";
-import { type Connection, Platform, type SessionEnd } from "../platform.ts";
+import { type Connection, Platform, type Relay, type SessionEnd } from "../platform.ts";
+import { makeRelay, type OpenSocket } from "../relay.ts";
 import { makeServices } from "../services.ts";
 
 type Answer = (init: RequestInit) => Response | Promise<Response>;
@@ -66,14 +71,15 @@ export function eventStream() {
 export const forget = vi.fn<(reason: SessionEnd) => void>();
 export const reportError = vi.fn<(error: unknown) => void>();
 
-export const servicesFor = (connection: Connection) =>
+export const servicesFor = (connection: Connection, relay: Relay | null = null) =>
   makeServices(
     Layer.succeed(Platform, {
       connection: Effect.succeed(connection),
       keep: () => Effect.void,
       forget: (reason) => Effect.sync(() => forget(reason)),
-      timeout: connection.type === "token" ? "10 seconds" : null,
-      unreachable: "Is Clanki running?",
+      timeout: connection.type === "cookie" ? null : "10 seconds",
+      unreachable: () => "Is Clanki running?",
+      relay,
       reportError,
     }),
   );
@@ -95,3 +101,62 @@ export const open = <A>(query: Query<A>) =>
     yield* settle;
     return { read: entry.getState, close };
   });
+
+/** Stands before `server`, which gets the requests for `https://mac.example`. */
+export function fakeRelay(server: ReturnType<typeof fakeServer>) {
+  const keys = createKeyPair();
+  const relay = {
+    /** One for each socket that was opened. Without `isTold`, the app does not hear of it. */
+    breaks: new Array<(options: { isTold: boolean }) => void>(),
+    refuses: false,
+  };
+  const openSocket: OpenSocket = (_address, on) => {
+    let isBroken = false;
+    const end = serveTunnel({
+      keys,
+      origin: "https://mac.example",
+      handle: async ({ url, method, headers, signal }) =>
+        server.fetch(url, { method, headers: Object.fromEntries(headers), signal }),
+      onError: reportError,
+      // Later, as over a network: the server is not done with the handshake when it sends its answer.
+      send: (message) =>
+        queueMicrotask(() => {
+          if (!isBroken) {
+            on.message(message);
+          }
+        }),
+      close: reportError,
+    });
+    relay.breaks.push(({ isTold }) => {
+      isBroken = true;
+      end.closed();
+      if (isTold) {
+        on.closed(false);
+      }
+    });
+    queueMicrotask(() => (relay.refuses ? on.closed(true) : on.opened()));
+    return {
+      send: (message) => {
+        if (isBroken) {
+          return;
+        }
+        if (typeof message !== "string") {
+          end.receive(message);
+        } else if (message === PING) {
+          on.message(PONG);
+        }
+      },
+      close: () => undefined,
+    };
+  };
+  const address = {
+    relay: "relay.example",
+    serverId: "server",
+    serverKey: formatPublicKey(keys.publicKey),
+    deviceToken: "device",
+  };
+  return {
+    relay,
+    services: servicesFor({ type: "relay", ...address, token: "a.b" }, makeRelay(openSocket)),
+  };
+}

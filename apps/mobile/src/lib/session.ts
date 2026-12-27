@@ -4,20 +4,32 @@ import { File, Paths } from "expo-file-system";
 import { unregisterForNotificationsAsync } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 
-import type { SessionEnd } from "@clanki/client/platform";
+import type { ServerSession, SessionEnd } from "@clanki/client/platform";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
+import { withDefault } from "@clanki/contracts/schema";
+import { getServerName } from "#/lib/server-name.ts";
 
 const KEY = "session";
 /** Never leaves this phone, also not in a backup. */
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
-/** Together, so that a token cannot go to another server. */
-const sessionSchema = Schema.Struct({ origin: Schema.String, token: Schema.String });
-export type Session = typeof sessionSchema.Type;
+const { String: text } = Schema;
+const sessionSchema = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("relay"),
+    relay: text,
+    serverId: text,
+    serverKey: text,
+    deviceToken: text,
+    token: text,
+  }),
+  // Without a type when an older version of the app saved it.
+  Schema.Struct({ type: withDefault(Schema.Literal("token"), "token"), origin: text, token: text }),
+]);
 
 type Notice = { title: string; error: Error | string };
 
-let session: Session | null = null;
+let session: ServerSession | null = null;
 let notice: Notice | null = null;
 
 export const getSession = () => session;
@@ -40,7 +52,7 @@ export function readSession(): void {
   }
 }
 
-export const keepSession = (opened: Session) =>
+export const keepSession = (opened: ServerSession) =>
   Effect.sync(() => {
     session = opened;
     SecureStore.setItem(KEY, JSON.stringify(session), OPTIONS);
@@ -52,13 +64,13 @@ export const forgetSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   yield* Effect.promise(() => unregisterForNotificationsAsync());
   // Several requests can find out, and only the first knows the server.
   if (session) {
-    const { host } = new URL(session.origin);
+    const name = getServerName(session);
     session = null;
     notice =
       reason === "refused"
         ? {
             title: "This phone is no longer connected",
-            error: `It was removed from ${host}, or not used for 30 days. Connect it again to go on.`,
+            error: `It was removed from ${name}, or not used for 30 days. Connect it again to go on.`,
           }
         : null;
   }

@@ -12,11 +12,12 @@ import { LoadError } from "#/components/load-error.tsx";
 import { NotificationSettings } from "#/components/notification-settings.tsx";
 import { Page } from "#/components/page.tsx";
 import { useConnection } from "#/lib/connection.ts";
+import { getServerName } from "#/lib/server-name.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { host } = new URL(useConnection().origin);
+  const name = getServerName(useConnection());
   const { data: info, error } = useScreenQuery(sessionQuery());
   const retry = useMutation(reloadSession);
   const end = useMutation(signOut);
@@ -42,7 +43,7 @@ export default function SettingsScreen() {
         />
       </Stack.Toolbar>
       {!info && !error ? <ActivityIndicator accessibilityLabel="Connecting" /> : null}
-      {info && !error ? <BodyText>Connected to {host}.</BodyText> : null}
+      {info && !error ? <BodyText>Connected to {name}.</BodyText> : null}
       <LoadError
         title="Could not check the connection"
         error={error}
