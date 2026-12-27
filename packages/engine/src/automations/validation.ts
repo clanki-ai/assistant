@@ -17,6 +17,15 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
     }
     stepKeys.add(step.key);
 
+    // The contract still takes them, because it also reads the automations that are saved.
+    if (step.type === "run_agent" && (step.tools ?? []).length > 0) {
+      return yield* Effect.fail(
+        new InvalidAutomation(
+          `Step "${step.key}" cannot use tools yet. Give it an outputSchema instead`,
+        ),
+      );
+    }
+
     if ("entity" in step && isCoreTypeName(step.entity)) {
       return yield* Effect.fail(
         new InvalidAutomation(

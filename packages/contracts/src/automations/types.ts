@@ -102,7 +102,7 @@ const runAgentStepSchema = Schema.Struct({
     (step) =>
       step.outputSchema !== undefined ||
       (step.tools !== undefined && step.tools.length > 0) ||
-      "run_agent requires outputSchema and/or tools",
+      "run_agent requires outputSchema",
   ),
 );
 

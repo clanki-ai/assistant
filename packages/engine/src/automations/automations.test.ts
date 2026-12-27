@@ -154,6 +154,12 @@ describe("validateAutomationDefinition", () => {
     ).toThrow(/Unknown output field "properties"/);
   });
 
+  it("rejects an AI step with tools", () => {
+    const steps = [{ ...classifyStep, tools: ["list_rows"] }];
+
+    expect(() => validate({ ...validDefinition, steps })).toThrow(/cannot use tools yet/);
+  });
+
   it("rejects unknown step keys", () => {
     expect(() =>
       validate({
@@ -276,14 +282,14 @@ describe("validateAutomationDefinition", () => {
 });
 
 describe("runAgentStepSchema", () => {
-  it("rejects run_agent without outputSchema or tools", () => {
+  it("rejects run_agent without outputSchema", () => {
     expect(() =>
       Schema.decodeUnknownSync(automationStepSchema)({
         key: "classify",
         type: "run_agent",
         prompt: "Classify this email",
       }),
-    ).toThrow(/outputSchema and\/or tools/);
+    ).toThrow(/requires outputSchema/);
   });
 });
 
