@@ -1,10 +1,17 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
-import { appManifestSchema, appSlugSchema, type AppSummary } from "@clanki/contracts/apps/types";
+import {
+  type AppManifest,
+  appManifestSchema,
+  appSlugSchema,
+  type SaveAppInput,
+} from "@clanki/contracts/apps/types";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { AppError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
 import { parseOrNull } from "@clanki/contracts/parse";
@@ -19,11 +26,35 @@ class AppNotFound extends AppError {
   }
 }
 
+class AppExists extends AppError {
+  readonly _tag = "AppExists";
+
+  constructor(slug: string) {
+    super(
+      `Nothing was saved. There is already an app "${slug}". Change that one, or choose another name.`,
+      "app_exists",
+      409,
+    );
+  }
+}
+
+class AppChanged extends AppError {
+  readonly _tag = "AppChanged";
+
+  constructor(slug: string, change: "changed" | "deleted") {
+    super(
+      `Nothing was saved. The app "${slug}" was ${change} while the new page was made. Ask the user what they want now.`,
+      "app_changed",
+      409,
+    );
+  }
+}
+
 const isSlug = Schema.is(appSlugSchema);
 const manifestFileSchema = Schema.fromJsonString(appManifestSchema);
 
-const getFile = (slug: string, name: string) =>
-  join(getAppsFolder(getConfig().clankiHome), slug, name);
+const getFolder = () => getAppsFolder(getConfig().clankiHome);
+const getFile = (slug: string, name: string) => join(getFolder(), slug, name);
 
 /** Null when it does not exist. */
 async function unlessMissing<T>(reading: Promise<T>): Promise<T | null> {
@@ -42,36 +73,128 @@ async function unlessMissing<T>(reading: Promise<T>): Promise<T | null> {
 }
 
 /** A mistake in `app.json` must not hide the app, or every other one. */
-async function readName(slug: string): Promise<string> {
+async function readManifest(slug: string): Promise<AppManifest | null> {
   const file = getFile(slug, "app.json");
   const text = await unlessMissing(readFile(file, "utf8"));
   if (text === null) {
-    return slug;
+    return null;
   }
   const manifest = parseOrNull(manifestFileSchema, text);
   if (manifest === null) {
     log.warn(`Not used, because it is not JSON with a "name": ${file}`);
   }
-  return manifest?.name ?? slug;
+  return manifest;
 }
 
-async function findApp(slug: string): Promise<AppSummary | null> {
+async function findApp(slug: string) {
   const page = await unlessMissing(stat(getFile(slug, "index.html")));
-  return page?.isFile() ? { slug, name: await readName(slug) } : null;
+  if (!page?.isFile()) {
+    return null;
+  }
+  const manifest = await readManifest(slug);
+  return { slug, name: manifest?.name ?? slug, description: manifest?.description ?? null };
 }
 
-export const listApps = Effect.promise(async () => {
-  const folders = await unlessMissing(readdir(getAppsFolder(getConfig().clankiHome)));
+const findApps = Effect.promise(async () => {
+  const folders = await unlessMissing(readdir(getFolder()));
   const apps = await Promise.all((folders ?? []).filter((name) => isSlug(name)).map(findApp));
   return apps.filter((app) => app !== null).toSorted((a, b) => a.name.localeCompare(b.name));
 });
 
+export const listApps = Effect.map(findApps, (apps) =>
+  apps.map(({ slug, name }) => ({ slug, name })),
+);
+
+const MAX_LINE = 500;
+
+/** For the assistant, which calls an app by the name of its folder. */
+export const describeApps = Effect.map(findApps, (apps) =>
+  apps.map(({ slug, name, description }) => ({
+    name: slug,
+    title: name,
+    description: description?.replaceAll(/\s+/g, " ").slice(0, MAX_LINE) ?? null,
+  })),
+);
+
+const readSource = (slug: string) =>
+  Effect.promise(() => unlessMissing(readFile(getFile(slug, "index.html"), "utf8")));
+
 export const readApp = Effect.fnUntraced(function* (slug: string) {
-  const source = isSlug(slug)
-    ? yield* Effect.promise(() => unlessMissing(readFile(getFile(slug, "index.html"), "utf8")))
-    : null;
+  const source = isSlug(slug) ? yield* readSource(slug) : null;
   if (source === null) {
     return yield* Effect.fail(new AppNotFound(slug));
   }
-  return { slug, name: yield* Effect.promise(() => readName(slug)), source };
+  const manifest = yield* Effect.promise(() => readManifest(slug));
+  return { slug, name: manifest?.name ?? slug, source };
 });
+
+/** The page that a change starts from, or null for a new app. */
+export const readCurrentSource = Effect.fnUntraced(function* ({ action, name }: SaveAppInput) {
+  const source = yield* readSource(name);
+  if (action === "change" && source === null) {
+    return yield* Effect.fail(new AppNotFound(name));
+  }
+  if (action === "create" && source !== null) {
+    return yield* Effect.fail(new AppExists(name));
+  }
+  return source;
+});
+
+const describeSaved = (current: AppManifest | null, { name, brief }: SaveAppInput) => ({
+  name: current?.name ?? toReadableName(name),
+  // What an app is for is in the first brief, which a change does not repeat.
+  description: current?.description ? `${current.description}\nChanged later: ${brief}` : brief,
+});
+
+/** One write at a time, so that no other comes between looking at an app and replacing it. */
+const writing = Semaphore.makeUnsafe(1);
+
+/** Each file appears at once and complete. The page comes last, because it makes a folder an app. */
+async function putFiles(input: SaveAppInput, source: string) {
+  const { action, name } = input;
+  const current = action === "change" ? await readManifest(name) : null;
+  await mkdir(getFolder(), { recursive: true });
+  // Not the name of an app, so it is never shown.
+  const draft = await mkdtemp(join(getFolder(), ".draft-"));
+  try {
+    const manifest = `${JSON.stringify(describeSaved(current, input), null, 2)}\n`;
+    await writeFile(join(draft, "app.json"), manifest);
+    await writeFile(join(draft, "index.html"), source);
+    await mkdir(join(getFolder(), name), { recursive: true });
+    await rename(join(draft, "app.json"), getFile(name, "app.json"));
+    await rename(join(draft, "index.html"), getFile(name, "index.html"));
+  } finally {
+    await rm(draft, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Saves a page, unless the app is no longer what it was when the page was begun, minutes ago. `began`
+ * is what `readCurrentSource` gave then.
+ */
+export const writeApp = Effect.fnUntraced(function* (
+  input: SaveAppInput,
+  source: string,
+  began: string | null,
+) {
+  const { name } = input;
+  const current = yield* readSource(name);
+  if (current !== began) {
+    return yield* Effect.fail(
+      began === null
+        ? new AppExists(name)
+        : new AppChanged(name, current === null ? "deleted" : "changed"),
+    );
+  }
+  yield* Effect.promise(() => putFiles(input, source));
+}, Semaphore.withPermit(writing));
+
+export const deleteApp = Effect.fnUntraced(function* (slug: string) {
+  yield* readApp(slug);
+  yield* Effect.promise(async () => {
+    // Gone at once, also when a file in it cannot be removed.
+    const trash = await mkdtemp(join(getFolder(), ".deleted-"));
+    await rename(join(getFolder(), slug), join(trash, slug));
+    await rm(trash, { recursive: true, force: true });
+  });
+}, Semaphore.withPermit(writing));

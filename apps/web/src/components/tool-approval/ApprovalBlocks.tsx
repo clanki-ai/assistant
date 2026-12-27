@@ -96,9 +96,9 @@ function ChangeLabel({ change }: { change: ApprovalChange | undefined }) {
   ) : null;
 }
 
-function LongText({ text, isCode, change }: Extract<ApprovalBlock, { type: "long" }>) {
-  const [shown, setShown] = useState(1);
+function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { type: "long" }>) {
   const parts = splitLongText(text);
+  const [shown, setShown] = useState(isWhole ? parts.length : 1);
   const rest = parts.slice(shown);
 
   return (

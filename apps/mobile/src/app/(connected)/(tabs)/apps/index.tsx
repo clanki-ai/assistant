@@ -20,7 +20,7 @@ export default function AppsScreen() {
           onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug } })}
         />
       )}
-      emptyText="No apps yet. An app is a page that shows your data."
+      emptyText="No apps yet. An app is a page that shows your data. Ask for one in a chat."
       errorTitle="Could not load the apps"
       error={error}
       isRefreshing={refresh.isPending}

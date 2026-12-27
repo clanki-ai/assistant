@@ -120,7 +120,7 @@ export function createToolGate(options: {
       running.add(call);
       yield* Deferred.succeed(call.started, true);
       emit({ type: "tool-running", id: call.id });
-      const result = yield* execute(call);
+      const result = yield* execute(call, signal);
       call.result = result;
       // The model must hear that the tool did its work. `close` saves what stays in `running`.
       const saved = yield* Effect.exit(saveResult(call, result));
@@ -326,8 +326,8 @@ export function createToolGate(options: {
   return { authorize, run, decide, close };
 }
 
-const execute = ({ tool, input }: OpenCall): Effect.Effect<ToolResult> =>
-  Effect.suspend(() => tool.execute(input)).pipe(
+const execute = ({ tool, input }: OpenCall, turnEnd: AbortSignal): Effect.Effect<ToolResult> =>
+  Effect.suspend(() => tool.execute(input, turnEnd)).pipe(
     Effect.map((result) => ({
       text: limit(typeof result === "string" ? result : JSON.stringify(result ?? null)),
       isError: false,

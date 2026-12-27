@@ -133,10 +133,10 @@ function Box({ change, children }: { change?: ApprovalChange | undefined; childr
   );
 }
 
-function LongText({ text, isCode, change }: Extract<ApprovalBlock, { type: "long" }>) {
+function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { type: "long" }>) {
   const colors = useColors();
-  const [shown, setShown] = useState(1);
   const parts = splitLongText(text);
+  const [shown, setShown] = useState(isWhole ? parts.length : 1);
   const rest = parts.slice(shown);
   return (
     <Box change={change}>

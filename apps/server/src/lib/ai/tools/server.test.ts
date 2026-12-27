@@ -58,6 +58,9 @@ const inputs = {
   create_automation: automation,
   update_automation: { id: 1, ...automation },
   delete_automation: { id: 1 },
+  list_apps: {},
+  save_app: { action: "change", name: "my-books", brief: "Show my books" },
+  delete_app: { name: "my-books" },
 };
 
 function variants(value: unknown): unknown[] {
@@ -96,7 +99,7 @@ const createTools = () =>
   createOwnTools("owner", { provider: "claude", model: null }).map((tool) => ({
     ...tool,
     execute: (input: unknown) =>
-      Effect.provideService(tool.execute(input), Db, {
+      Effect.provideService(tool.execute(input, new AbortController().signal), Db, {
         query: () => Effect.die(new Error("Not part of this test")),
       }),
   }));

@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Keyboard, Text, View } from "react-native";
 
@@ -8,6 +9,7 @@ import {
   InlineText,
   VisibleText,
 } from "#/components/approval-blocks.tsx";
+import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Fold } from "#/components/fold.tsx";
@@ -176,6 +178,8 @@ function NameList({ names }: { names: string[] }) {
 }
 
 function DecidedCall({ view, decision }: { view: ApprovalView; decision: string }) {
+  const router = useRouter();
+  const { progress, openApp } = view;
   return (
     <View style={{ gap: 12 }}>
       <Fold
@@ -187,6 +191,19 @@ function DecidedCall({ view, decision }: { view: ApprovalView; decision: string 
       >
         <ApprovalContent view={view} />
       </Fold>
+      {progress === null ? null : <BodyText isMuted>{progress}</BodyText>}
+      {openApp === null ? null : (
+        <Button
+          label="Open app"
+          isSmall
+          onPress={() =>
+            router.push(
+              { pathname: "/apps/[slug]", params: { slug: openApp } },
+              { withAnchor: true },
+            )
+          }
+        />
+      )}
     </View>
   );
 }

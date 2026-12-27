@@ -72,7 +72,9 @@ const listToolNames = async (userId = USER) =>
 const callTool = async (name: string, input: unknown = {}) => {
   const tools = await runEffect(createAgentTools(USER, modelChoice));
   const tool = tools.find((candidate) => candidate.name === name);
-  return Effect.runPromise(tool?.execute(input) ?? Effect.die(new Error(`No tool ${name}`)));
+  return Effect.runPromise(
+    tool?.execute(input, new AbortController().signal) ?? Effect.die(new Error(`No tool ${name}`)),
+  );
 };
 
 const searchNotes = () => callTool("acme_notes__search_notes");

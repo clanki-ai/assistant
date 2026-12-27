@@ -28,6 +28,10 @@ export type ApprovalView = {
   technical: ApprovalBlock[];
   approveLabel: string;
   isDestructive: boolean;
+  /** For a call that takes long: what happens while it runs. */
+  progress: string | null;
+  /** The app that the user can open now. */
+  openApp: string | null;
 };
 
 const EMPTY = {
@@ -40,6 +44,8 @@ const EMPTY = {
   technical: [],
   approveLabel: "Approve",
   isDestructive: false,
+  progress: null,
+  openApp: null,
 };
 const RUNS_ALONE = "Runs by itself from now on, without asking again.";
 
@@ -135,6 +141,27 @@ function describeCreation(
   };
 }
 
+type SaveApp = Extract<ToolApprovalDetails, { kind: "save_app" }>["input"];
+
+function describeSavedApp({ action, name, brief }: SaveApp, state: ToolCallPart["state"]) {
+  const isNew = action === "create";
+  return {
+    title: `${isNew ? "Create" : "Change"} app ${quoteName(name)}`,
+    summary: [
+      isNew
+        ? "The AI makes a page that shows your data, from these words:"
+        : "The AI makes a new version from these words, which replaces the one you have:",
+    ],
+    blocks: [{ type: "long" as const, title: null, text: brief, isCode: false, isWhole: true }],
+    approveLabel: isNew ? "Create" : "Change",
+    progress:
+      state === "running"
+        ? "Making the page and checking that it is safe. This can take a few minutes."
+        : null,
+    openApp: state === "finished" ? name : null,
+  };
+}
+
 type Update = Extract<ToolApprovalDetails, { kind: "update_automation" }>["input"];
 
 function describeUpdate(
@@ -171,7 +198,7 @@ function describeUpdate(
 }
 
 function describe(
-  { name, input, origin }: ToolCallPart,
+  { name, input, origin, state }: ToolCallPart,
   details: ToolApprovalDetails,
   current: AutomationRecord | null,
   servers: readonly KnownServer[],
@@ -219,6 +246,16 @@ function describe(
           ...(current ? ["It runs ", ...describeTrigger(current.definition.trigger), ". "] : []),
           "This cannot be undone.",
         ],
+        approveLabel: "Delete",
+        isDestructive: true,
+      };
+    case "save_app":
+      return { ...EMPTY, ...describeSavedApp(details.input, state) };
+    case "delete_app":
+      return {
+        ...EMPTY,
+        title: `Delete app ${quoteName(details.input.name)}`,
+        summary: ["This cannot be undone. The data that it shows stays."],
         approveLabel: "Delete",
         isDestructive: true,
       };

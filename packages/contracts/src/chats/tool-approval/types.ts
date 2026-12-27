@@ -1,3 +1,4 @@
+import type { deleteAppSchema, SaveAppInput } from "../../apps/types.ts";
 import type {
   automationIdSchema,
   CreateAutomationToolInput,
@@ -16,6 +17,8 @@ export type ToolApprovalDetails =
   | { kind: "create_automation"; input: CreateAutomationToolInput }
   | { kind: "update_automation"; input: typeof updateAutomationToolSchema.Type }
   | { kind: "delete_automation"; input: typeof automationIdSchema.Type }
+  | { kind: "save_app"; input: SaveAppInput }
+  | { kind: "delete_app"; input: typeof deleteAppSchema.Type }
   | { kind: "fallback" };
 
 export type ApprovalChange = "added" | "removed";
@@ -34,6 +37,8 @@ export type ApprovalBlock =
       title: string | null;
       text: string;
       isCode: boolean;
+      /** Not folded, because the user has to read all of it. */
+      isWhole?: boolean;
       change?: ApprovalChange | undefined;
     }
   | { type: "values"; title: string | null; values: ApprovalValue[] };
