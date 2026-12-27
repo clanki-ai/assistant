@@ -8,7 +8,6 @@ import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
-import { formatRunStatusLabel } from "#/lib/automations/display.ts";
 import { client, ignoreApiError } from "#/lib/client.ts";
 import type { AutomationRunRecord, AutomationRunStatus } from "@clanki/contracts/automations/types";
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
@@ -190,5 +189,9 @@ function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
   const variant =
     status === "success" ? "default" : status === "failed" ? "destructive" : "secondary";
 
-  return <Badge variant={variant}>{formatRunStatusLabel(status)}</Badge>;
+  return (
+    <Badge variant={variant} className="capitalize">
+      {status}
+    </Badge>
+  );
 }
