@@ -62,27 +62,21 @@ class EntityManaged extends AppError {
   }
 }
 
-type RowMutationOptions = {
-  allowIntegrationManaged?: boolean;
-  /** The item of an integration that the row is made from. */
-  externalKey?: ExternalKey;
-};
-
 const requireMutableEntity = Effect.fnUntraced(function* (
   entityName: string,
-  options: RowMutationOptions,
+  externalKey?: ExternalKey,
 ) {
   const { managedBy } = yield* requireEntityByName(entityName);
-  if (!options.allowIntegrationManaged && managedBy) {
+  if (!externalKey && managedBy) {
     return yield* Effect.fail(new EntityManaged(entityName, managedBy));
   }
 });
 
 const loadRowMutationContext = Effect.fnUntraced(function* (
   entityName: string,
-  options: RowMutationOptions,
+  externalKey?: ExternalKey,
 ) {
-  yield* requireMutableEntity(entityName, options);
+  yield* requireMutableEntity(entityName, externalKey);
   const columns = yield* getEntityColumns(entityName);
   const foreignKeys = (yield* listLinks).filter(({ source }) => source === entityName);
   return { columns, foreignKeys };
@@ -250,12 +244,13 @@ const findExternalRowId = (externalKey: ExternalKey) =>
     (records) => records.at(0)?.rowId,
   );
 
+/** `externalKey` is the item of an integration that the rows are made from. */
 const writeNewRows = Effect.fnUntraced(function* (
   entityName: string,
   rows: readonly RowValues[],
-  options: RowMutationOptions,
+  externalKey?: ExternalKey,
 ) {
-  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, options);
+  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, externalKey);
   const normalized = yield* validateRowsForInsert(columns, foreignKeys, rows);
 
   // Ids are chosen here instead of by SQLite, so that events can carry the complete row.
@@ -270,7 +265,6 @@ const writeNewRows = Effect.fnUntraced(function* (
       )})`,
   );
 
-  const { externalKey } = options;
   return yield* writeWithEvents(
     sql`INSERT INTO ${sql.raw(entityTableSql(entityName))} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
     newRows.map((row) => ({
@@ -292,9 +286,9 @@ const writeRowChanges = Effect.fnUntraced(function* (
   entityName: string,
   rowId: number,
   values: RowValues,
-  options: RowMutationOptions,
+  externalKey?: ExternalKey,
 ) {
-  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, options);
+  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName, externalKey);
   const changes = yield* validatePartialRowValues(columns, values);
   yield* assertForeignKeyTargetsExist(changes, foreignKeys);
 
@@ -311,7 +305,7 @@ const writeRowChanges = Effect.fnUntraced(function* (
         type: "row.updated",
         entity: entityName,
         row: { ...current, ...changes, id: rowId },
-        external: options.externalKey,
+        external: externalKey,
       },
     ],
   );
@@ -335,10 +329,10 @@ const writeRowDeletion = (entityName: string, row: SavedRow, external?: External
   );
 
 export const insertRows = (entityName: string, rows: readonly RowValues[]) =>
-  oneAtATime(writeNewRows(entityName, rows, {}));
+  oneAtATime(writeNewRows(entityName, rows));
 
 export const updateRow = (entityName: string, rowId: number, values: RowValues) =>
-  oneAtATime(writeRowChanges(entityName, rowId, values, {}));
+  oneAtATime(writeRowChanges(entityName, rowId, values));
 
 /** Changes the first row with these values, or adds one when there is none. */
 export const upsertMatchingRow = Effect.fnUntraced(function* (
@@ -348,10 +342,10 @@ export const upsertMatchingRow = Effect.fnUntraced(function* (
 ) {
   const [existing] = yield* listRows(entityName, { filters: matchOn, limit: 1 });
   if (existing) {
-    const row = yield* writeRowChanges(entityName, existing.id, values, {});
+    const row = yield* writeRowChanges(entityName, existing.id, values);
     return { row, created: false };
   }
-  const [row] = yield* writeNewRows(entityName, [values], {});
+  const [row] = yield* writeNewRows(entityName, [values]);
   return { row, created: true };
 }, oneAtATime);
 
@@ -361,14 +355,13 @@ export const upsertRow = Effect.fnUntraced(function* (
   values: RowValues,
   externalKey: ExternalKey,
 ) {
-  const options = { allowIntegrationManaged: true, externalKey };
   const existingRowId = yield* findExternalRowId(externalKey);
   if (existingRowId !== undefined) {
-    const row = yield* writeRowChanges(entityName, existingRowId, values, options);
+    const row = yield* writeRowChanges(entityName, existingRowId, values, externalKey);
     return { row, created: false };
   }
 
-  const [row] = yield* writeNewRows(entityName, [values], options);
+  const [row] = yield* writeNewRows(entityName, [values], externalKey);
   if (!row) {
     return yield* Effect.die(new Error("The row was not returned after it was created"));
   }
@@ -376,7 +369,7 @@ export const upsertRow = Effect.fnUntraced(function* (
 }, oneAtATime);
 
 export const deleteRow = Effect.fnUntraced(function* (entityName: string, rowId: number) {
-  yield* requireMutableEntity(entityName, {});
+  yield* requireMutableEntity(entityName);
   const row =
     (yield* findRow(entityName, "id", rowId)) ?? (yield* Effect.fail(new RowNotFound(rowId)));
   yield* assertNoInboundReferences(entityName, rowId);
