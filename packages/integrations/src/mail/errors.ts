@@ -26,42 +26,21 @@ abstract class MailFailure extends AppError {
   }
 }
 
-class MailKeyRefused extends MailFailure {
-  readonly _tag = "MailKeyRefused";
-}
-class MailNotAllowed extends MailFailure {
-  readonly _tag = "MailNotAllowed";
-}
-class MailSetupIncomplete extends MailFailure {
-  readonly _tag = "MailSetupIncomplete";
-}
-class MailLimitReached extends MailFailure {
-  readonly _tag = "MailLimitReached";
-}
-class MailNotSecure extends MailFailure {
-  readonly _tag = "MailNotSecure";
-}
-class MailUnreachable extends MailFailure {
-  readonly _tag = "MailUnreachable";
-}
 class MailMessageUnreadable extends MailFailure {
   readonly _tag = "MailMessageUnreadable";
 }
 
-const ERRORS = {
-  mail_key_refused: MailKeyRefused,
-  mail_not_allowed: MailNotAllowed,
-  mail_setup_incomplete: MailSetupIncomplete,
-  mail_limit_reached: MailLimitReached,
-  mail_not_secure: MailNotSecure,
-  mail_unreachable: MailUnreachable,
-  mail_message_unreadable: MailMessageUnreadable,
-} satisfies Record<MailProblem["code"], unknown>;
+/** Every other problem. Its code tells which. */
+class MailUnavailable extends MailFailure {
+  readonly _tag = "MailUnavailable";
+}
 
-export type MailError = InstanceType<(typeof ERRORS)[MailProblem["code"]]>;
+export type MailError = MailMessageUnreadable | MailUnavailable;
 
 export const createMailError = (problem: MailProblem): MailError =>
-  new ERRORS[problem.code](problem);
+  problem.code === "mail_message_unreadable"
+    ? new MailMessageUnreadable(problem)
+    : new MailUnavailable(problem);
 
 export const isMailError = (error: unknown): error is MailError => error instanceof MailFailure;
 
