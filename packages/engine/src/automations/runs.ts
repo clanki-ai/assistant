@@ -45,7 +45,7 @@ export const listAutomationRuns = Effect.fnUntraced(function* (automationId: num
       .select()
       .from(automationRuns)
       .where(eq(automationRuns.automationId, automationId))
-      .orderBy(asc(automationRuns.startedAt)),
+      .orderBy(asc(automationRuns.id)),
   );
 
   return rows.map((row) => toAutomationRunRecord(row));
@@ -95,7 +95,7 @@ export function automationRunStatements(
             triggerSnapshot: sql`${JSON.stringify(event)}`.as("trigger_snapshot"),
             stepResults: sql`NULL`.as("step_results"),
             error: sql`NULL`.as("error"),
-            startedAt: sql`${sql.param(new Date(), automationRuns.startedAt)}`.as("started_at"),
+            startedAt: sql`NULL`.as("started_at"),
             finishedAt: sql`NULL`.as("finished_at"),
           })
           .from(automations)
