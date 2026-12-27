@@ -1,0 +1,1 @@
+CREATE INDEX `automation_runs_automation` ON `automation_runs` (`automation_id`);
