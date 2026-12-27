@@ -93,21 +93,34 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - Parse unknown data (JSON, requests, responses, storage) with a schema and infer the types. No casts.
   Use Effect Schema. Only the desktop app and `packages/providers` still have schemas in Zod.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to
-  load must never look empty.
+  load must never look empty, so never write `data ?? []`.
 - Write rows only through the rows module, so that the automation runs they start are saved with them.
 - Write several statements atomically, in one `db.batch()`. `db.transaction()` throws, because it can
   lose writes after the database was busy.
-- Server code uses Effect. Follow [the patterns](docs/architecture/effect.md) for services, errors,
-  routes and tests, and for where Effect and promises meet.
-- The web app and the phone app get and change data with `packages/client`. Follow
-  [the patterns](docs/architecture/client.md) for queries, writes, live data, errors and tests.
+- Server code uses Effect 4. Follow `lib/chats/turns.ts` in `apps/server`, and trust
+  `apps/server/node_modules/effect/AGENTS.md` over what you remember: version 4 renamed a lot.
+- An error that becomes a response extends `AppError`, which is never reported. One that must be
+  reported extends `Error`. A failed query is a defect.
+- A check that protects something fails, instead of answering false. Never catch or ignore that.
+- The layer of a service must not begin work: it is built before `startRuntime()` has cleaned up after
+  the previous run.
+- Never count on a vendor's SDK to stop when asked. Own the process or promise it started, and give
+  each step of ending it a time limit.
+- The errors of a mail library can hold a password. Make one of your own, without it as the `cause`.
+- The web app and the phone app get and change data with `packages/client`. Follow `data/chats.ts`
+  there. A write updates the queries it touches itself, because the user can leave before the answer.
 - Background jobs run at least once, so handlers must cope with repeats.
 - The AI may use only Clanki's own tools. A tool that needs approval runs only after a recorded
   approval, once, with the recorded input. The tests must still prove this after an AI SDK upgrade.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
-- `dependency-cruiser.config.ts` enforces which package may import which. Read the
-  [monorepo rules](docs/architecture/monorepo.md) before moving code or adding a package.
+- `dependency-cruiser.config.ts` enforces which package may import which. Packages get settings and an
+  error callback from `apps/server`: they never read the configuration or report to Sentry.
+- Behind portless the server sees `http:`, so redirect to paths, not full addresses. `pnpm smoke` does
+  not go through portless.
+- Upgrade `@effect/tsgo` together with `vite-plus`: it brings its own build of Oxlint.
+- Never delete `pnpm-lock.yaml` to solve a conflict, which updates everything. Take the one from `main`
+  and run `pnpm install`.
 
 ## Tests
 
