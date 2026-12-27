@@ -22,7 +22,7 @@ import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
 import type { GenerateStructured, SendNotification, StepServices } from "./executor.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
-import { listAutomationRuns } from "./runs.ts";
+import { listAutomationRuns, searchAutomationRuns } from "./runs.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
@@ -141,7 +141,31 @@ describe("executeAutomationRun", () => {
 
       yield* recordFailure(new Error("gave up"));
 
-      expect(yield* loadRun).toMatchObject({ status: "failed", error: "gave up" });
+      expect(yield* loadRun).toMatchObject({
+        status: "failed",
+        error: "Something went wrong in Clanki. Ask in a chat why this run failed.",
+      });
+    }).pipe(Effect.provide(testServices)),
+  );
+
+  it.effect("tells the user in plain words why a run failed, and the assistant all of it", () =>
+    Effect.gen(function* () {
+      const { execute, recordFailure, loadRun } = yield* triggerRun([
+        webhookStep("first"),
+        webhookStep("second"),
+      ]);
+      failSecond = true;
+
+      yield* recordFailure(yield* Effect.flip(execute));
+
+      const { host } = new URL(webhookOrigin);
+      expect(yield* loadRun).toMatchObject({
+        error: `Step 2 failed: ${host} did not accept the data.`,
+      });
+      const [run] = yield* searchAutomationRuns(userId, { limit: 1 });
+      expect(run?.error).toBe(
+        'automation step "second" (webhook) failed: Webhook failed with status 500',
+      );
     }).pipe(Effect.provide(testServices)),
   );
 

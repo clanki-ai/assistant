@@ -4,12 +4,7 @@ import {
   createAutomationToolSchema,
   updateAutomationToolSchema,
 } from "../../automations/types.ts";
-import {
-  createEntitySchema,
-  createLinkSchema,
-  linkColumnName,
-  updateEntitySchema,
-} from "../../ontology/types.ts";
+import { createEntitySchema, createLinkSchema, updateEntitySchema } from "../../ontology/types.ts";
 import { parseOrNull } from "../../parse.ts";
 
 import type { ToolApprovalDetails } from "./types.ts";
@@ -26,9 +21,7 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
     }
     case "create_link": {
       const parsed = parseOrNull(createLinkSchema, input);
-      return (
-        parsed && { kind: "create_link", ...parsed, columnName: linkColumnName(parsed.linkName) }
-      );
+      return parsed && { kind: "create_link", ...parsed };
     }
     case "create_automation": {
       const parsed = parseOrNull(createAutomationToolSchema, input);

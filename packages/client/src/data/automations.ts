@@ -1,7 +1,10 @@
 import * as Effect from "effect/Effect";
 
 import { automationApi, automationRunsApi, automationsApi } from "@clanki/contracts/api/endpoints";
-import type { UpdateAutomationInput } from "@clanki/contracts/automations/types";
+import type {
+  AutomationRunStatus,
+  UpdateAutomationInput,
+} from "@clanki/contracts/automations/types";
 
 import { defineQuery, forget, invalidate, optimistic, reload, update } from "../cache.ts";
 import { request } from "../request.ts";
@@ -15,6 +18,13 @@ export const automationsForApprovalQuery = defineQuery((_callId: string) => ({
   load: request(automationsApi, "GET"),
   staleAfter: 0,
 }));
+
+export const AUTOMATION_RUN_LABELS: Record<AutomationRunStatus, string> = {
+  pending: "Waiting to start",
+  running: "Running",
+  success: "Succeeded",
+  failed: "Failed",
+};
 
 export const automationRunsQuery = defineQuery((id: number) => ({
   load: request(automationRunsApi, "GET", { params: { id: String(id) } }),

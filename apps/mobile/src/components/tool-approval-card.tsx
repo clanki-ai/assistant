@@ -140,13 +140,6 @@ function ApprovalContent({ view }: { view: ApprovalView }) {
       <Warnings warnings={view.warnings} />
       {view.names.length > 0 ? <NameList names={view.names} /> : null}
       <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
-      {view.technical.length > 0 ? (
-        <View style={{ gap: 8 }}>
-          <Fold title="Technical details">
-            <ApprovalBlocks steps={[]} blocks={view.technical} />
-          </Fold>
-        </View>
-      ) : null}
     </>
   );
 }

@@ -12,6 +12,7 @@ import type {
 import type { McpServerRecord } from "../../integrations/mcp.ts";
 import type { RowValues } from "../../ontology/types.ts";
 
+import { toClearName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, ApprovalValue, Inline } from "./types.ts";
 
 export type ApprovalStep = {
@@ -28,37 +29,78 @@ export type KnownServer = Pick<McpServerRecord, "id" | "name" | "host">;
 /** Without an entity, a schedule starts the automation. */
 type Scope = {
   entity: string | null;
-  stepKeys: string[];
+  steps: readonly AutomationStep[];
   servers: readonly KnownServer[];
 };
 
 const SCHEDULE_PATHS: Record<string, string> = {
+  trigger: "the times of the schedule",
   "trigger.scheduledAt": "the time in the schedule",
   "trigger.previousAt": "the time of the previous run",
 };
 
-const TEMPLATE = /\{\{([^}]+)\}\}/g;
+const EVENT_PATHS: Record<string, string> = {
+  trigger: "everything about what started it",
+  "trigger.entity": "the name of the table",
+  "trigger.type": "what happened to the row",
+  "trigger.occurredAt": "the time when it happened",
+};
 
-function describePath(path: string, { entity, stepKeys }: Scope): Inline {
+const TEMPLATE = /\{\{([^}]+)\}\}/g;
+const ONLY_TEMPLATE = /^\{\{([^}]+)\}\}$/;
+
+const nameOf = (name: string) => ({ name: toClearName(name) });
+const nameInside = (keys: readonly string[]) => ({
+  name: keys.map((key) => toClearName(key)).join(" › "),
+});
+
+const ROW_STEPS = new Set<AutomationStep["type"]>(["insert_row", "update_row", "upsert_row"]);
+
+/** Where these steps keep what they got back. */
+const ANSWERS: Partial<Record<AutomationStep["type"], string>> = {
+  webhook: "body",
+  call_tool: "output",
+};
+
+function findStep(path: string, { steps }: Scope) {
+  const [root, key, ...inside] = path.split(".");
+  const index = root === "steps" ? steps.findIndex((step) => step.key === key) : -1;
+  const step = steps[index];
+  return step && { step, number: index + 1, inside };
+}
+
+function describePath(path: string, scope: Scope): Inline {
+  const { entity } = scope;
   const [root, second = "", ...rest] = path.split(".");
-  if (root === "trigger" && entity === null) {
-    return [SCHEDULE_PATHS[path] ?? { code: path }];
-  }
-  if (path === "trigger.rowId") {
-    return [`the id of the ${entity}`];
-  }
-  if (root === "trigger" && second === "row") {
+  if (root === "trigger") {
+    const known = (entity === null ? SCHEDULE_PATHS : EVENT_PATHS)[path];
+    if (known !== undefined) {
+      return [known];
+    }
+    if (entity === null || (second !== "row" && second !== "rowId")) {
+      return [nameInside([second, ...rest]), " of what started it"];
+    }
+    if (second === "rowId" || path === "trigger.row.id") {
+      return ["the number of the ", nameOf(entity), " row"];
+    }
     return rest.length === 0
-      ? [`the whole ${entity}`]
-      : [{ code: rest.join(".") }, ` of the ${entity}`];
+      ? ["the whole ", nameOf(entity), " row"]
+      : [nameInside(rest), " of the ", nameOf(entity), " row"];
   }
-  const step = stepKeys.indexOf(second) + 1;
-  if (root === "steps" && step > 0) {
-    return rest.length === 0
-      ? [`the result of step ${step}`]
-      : [{ code: rest.join(".") }, ` from step ${step}`];
+  const found = findStep(path, scope);
+  if (!found) {
+    return [{ code: path }];
   }
-  return [{ code: path }];
+  const { step, number, inside } = found;
+  if (inside.length === 0) {
+    return [`the result of step ${number}`];
+  }
+  return ROW_STEPS.has(step.type) && inside.join(".") === "row.id"
+    ? [`the number of the row from step ${number}`]
+    : [
+        nameInside(ANSWERS[step.type] === inside[0] ? ["answer", ...inside.slice(1)] : inside),
+        ` from step ${number}`,
+      ];
 }
 
 /** Text is in quotes, so that it cannot pass for a reference. */
@@ -67,9 +109,9 @@ function describeValue(value: RowValues[string] | undefined, scope: Scope): Inli
     return ["empty"];
   }
   if (typeof value !== "string") {
-    return [String(value)];
+    return [describeLiteral(value)];
   }
-  const pieces: Array<string | { code: string }> = [];
+  const pieces: Array<Inline[number]> = [];
   let end = 0;
   for (const { 0: template, 1: path = "", index } of value.matchAll(TEMPLATE)) {
     if (index > end) {
@@ -81,11 +123,38 @@ function describeValue(value: RowValues[string] | undefined, scope: Scope): Inli
   return end < value.length ? [...pieces, `“${value.slice(end)}”`] : pieces.slice(0, -1);
 }
 
-const describeLiteral = (value: RowValues[string] | undefined) =>
-  typeof value === "string" ? `“${value}”` : String(value ?? "empty");
+function describeLiteral(value: RowValues[string] | undefined): string {
+  if (typeof value === "boolean") {
+    return value ? "yes" : "no";
+  }
+  return typeof value === "string" ? `“${value}”` : String(value ?? "empty");
+}
 
 const describeValues = (values: RowValues, scope: Scope): ApprovalValue[] =>
-  Object.entries(values).map(([name, value]) => ({ name, value: describeValue(value, scope) }));
+  Object.entries(values).map(([name, value]) => ({
+    name: toClearName(name),
+    value: describeValue(value, scope),
+  }));
+
+/** Continues a word such as "Changes". */
+function describeRow(entity: string, rowId: number | string, scope: Scope): Inline {
+  const path = ONLY_TEMPLATE.exec(String(rowId).trim())?.[1]?.trim() ?? "";
+  if (entity === scope.entity && (path === "trigger.rowId" || path === "trigger.row.id")) {
+    return ["the row that started it"];
+  }
+  const found = findStep(path, scope);
+  if (
+    found &&
+    "entity" in found.step &&
+    found.step.entity === entity &&
+    found.inside.join(".") === "row.id"
+  ) {
+    return [`the row from step ${found.number}`];
+  }
+  return /^\d+$/.test(String(rowId))
+    ? [`row #${rowId}`]
+    : ["the row whose number is ", ...describeValue(rowId, scope)];
+}
 
 const FILTER_WORDS: Record<FilterClause["op"], string> = {
   eq: "is",
@@ -105,32 +174,46 @@ const describeFilter = ({ field, op, value }: FilterClause, index: number): Appr
   type: "text",
   text: [
     index === 0 ? "Only if " : "and if ",
-    { code: field },
+    nameInside(field.split(".")),
     ` ${FILTER_WORDS[op]}`,
     ...(op === "is_null" || op === "is_not_null" ? [] : [` ${describeLiteral(value)}`]),
   ],
 });
 
+/** Whether a step gives only yes or no there, or nothing when it was skipped. */
+function isYesOrNo(path: string, scope: Scope): boolean {
+  const { step, inside: [field = "", ...rest] = [] } = findStep(path, scope) ?? {};
+  if (!step || rest.length > 0) {
+    return false;
+  }
+  if (step.type !== "run_agent") {
+    return ["created", "updated", "skipped"].includes(field);
+  }
+  const property = readFields(step.outputSchema ?? {})[field];
+  return isObject(property) && "type" in property && property.type === "boolean";
+}
+
 function describeCondition({ path, op, value }: StepCondition, scope: Scope): ApprovalBlock {
+  const isAnswer = isYesOrNo(path, scope);
   const test = {
     eq: `is ${describeLiteral(value)}`,
     neq: `is not ${describeLiteral(value)}`,
-    truthy: "is not empty, zero or false",
-    falsy: "is empty, zero or false",
+    truthy: isAnswer ? "is yes" : "is not empty, zero or no",
+    falsy: isAnswer ? "is not yes" : "is empty, zero or no",
   };
   return { type: "text", text: ["Only if ", ...describePath(path, scope), ` ${test[op]}`] };
 }
 
 const listNames = (names: readonly string[]): Inline =>
-  names.flatMap((name, index) => (index === 0 ? [{ code: name }] : [", ", { code: name }]));
+  names.flatMap((name, index) => (index === 0 ? [nameOf(name)] : [", ", nameOf(name)]));
 
 function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
   const source =
     item.source === "path"
       ? item.path === "trigger.row" && item.fields && scope.entity !== null
-        ? [`the ${scope.entity}`]
+        ? ["the ", nameOf(scope.entity), " row"]
         : describePath(item.path, scope)
-      : [`the ${item.entity} with id `, ...describeValue(item.rowId, scope)];
+      : [...describeRow(item.entity, item.rowId, scope), " in ", nameOf(item.entity)];
   return {
     type: "text",
     text: [
@@ -145,41 +228,95 @@ function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
 
 const RESERVED = new Set(["type", "properties", "required", "additionalProperties"]);
 
-/** Null when it says more than this can show. */
-function describeAnswer(name: string, property: unknown, isRequired: boolean) {
-  if (!isObject(property)) {
+/** The fields of an answer. The schema can also be only those, without anything around them. */
+const readFields = (schema: Record<string, unknown>): Record<string, unknown> =>
+  isObject(schema.properties)
+    ? { ...schema.properties }
+    : Object.fromEntries(
+        Object.entries(schema).filter(([key, value]) => !RESERVED.has(key) || isObject(value)),
+      );
+
+const TYPE_WORDS: Record<string, string> = {
+  string: "text",
+  number: "a number",
+  integer: "a whole number",
+  boolean: "yes or no",
+};
+
+/** Null when it says more than words can show. */
+function describeFields(
+  schema: Record<string, unknown>,
+  parents: readonly string[],
+): ApprovalValue[] | null {
+  const { required } = schema;
+  const fields = Object.entries(readFields(schema));
+  const values = fields.map(([name, field]) =>
+    describeField(field, [...parents, name], !Array.isArray(required) || required.includes(name)),
+  );
+  const known = values.filter((value) => value !== null);
+  return fields.length > 0 && known.length === fields.length ? known.flat() : null;
+}
+
+function describeField(
+  field: unknown,
+  path: readonly string[],
+  isRequired: boolean,
+): ApprovalValue[] | null {
+  if (!isObject(field)) {
     return null;
   }
-  const { type, description, ...rest } = property as Record<string, unknown>;
-  if (typeof type !== "string" || Object.keys(rest).length > 0) {
+  const { type: types, description, ...rest } = field as Record<string, unknown>;
+  const listed: unknown[] = Array.isArray(types) ? types : [types];
+  const [type, ...otherTypes] = listed.filter((one) => one !== "null");
+  if ((description !== undefined && typeof description !== "string") || otherTypes.length > 0) {
     return null;
   }
-  if (description !== undefined && typeof description !== "string") {
+  const isOptional = !isRequired || listed.includes("null");
+  const ending = `${isOptional ? ", can be missing" : ""}${description ? `: “${description}”` : ""}`;
+  const { name } = nameInside(path);
+  const { items, enum: choices, ...others } = rest;
+
+  if (type === "object" && Object.keys(rest).every((key) => RESERVED.has(key))) {
+    const { additionalProperties: isOpen = false } = rest;
+    const inside = isOpen === false ? describeFields(rest, path) : null;
+    return inside && [{ name, value: [`several values${ending}`] }, ...inside];
+  }
+  if (type === "array" && Object.keys(rest).every((key) => key === "items")) {
+    const inside = items === undefined ? [] : describeField(items, [...path, "each"], true);
+    return inside && [{ name, value: [`a list${ending}`] }, ...inside];
+  }
+  if (Object.keys(others).length > 0 || items !== undefined || typeof type !== "string") {
     return null;
   }
-  const value = `${type}${isRequired ? "" : ", optional"}`;
-  return { name, value: [description ? `${value}: “${description}”` : value] };
+  if (choices !== undefined) {
+    return type === "string" &&
+      Array.isArray(choices) &&
+      choices.every((choice) => typeof choice === "string")
+      ? [{ name, value: [`one of ${choices.map((choice) => `“${choice}”`).join(", ")}${ending}`] }]
+      : null;
+  }
+  const words = Object.hasOwn(TYPE_WORDS, type) ? TYPE_WORDS[type] : undefined;
+  return words === undefined ? null : [{ name, value: [`${words}${ending}`] }];
 }
 
 function describeOutput(schema: Record<string, unknown>): ApprovalBlock {
   const title = "Answers with";
-  const { properties, required } = schema;
-  const fields = isObject(properties) ? Object.entries(properties) : [];
-  const answers = fields.map(([name, property]) =>
-    describeAnswer(name, property, !Array.isArray(required) || required.includes(name)),
-  );
-  const known = answers.filter((answer) => answer !== null);
   const isKnown =
-    fields.length > 0 &&
-    known.length === fields.length &&
-    Object.keys(schema).every((key) => RESERVED.has(key));
-  return isKnown
-    ? { type: "values", title, values: known }
+    !isObject(schema.properties) || Object.keys(schema).every((key) => RESERVED.has(key));
+  const values = isKnown ? describeFields(schema, []) : null;
+  return values
+    ? { type: "values", title, values }
     : { type: "long", title, text: JSON.stringify(schema, null, 2), isCode: true };
 }
 
 /** Only plain addresses: a trick such as `https://known.com@other.com` shows no host. */
 const HOST = /^https?:\/\/([a-z0-9.-]+(?::\d+)?)(?:[/?#]|$)/i;
+
+const METHOD_WORDS = {
+  POST: "Sends it to ",
+  PUT: "Sends it to replace what is at ",
+  PATCH: "Sends it to change what is at ",
+};
 
 function describeStep(
   step: AutomationStep,
@@ -192,7 +329,7 @@ function describeStep(
         title: ["Ask the AI"],
         blocks: [
           ...step.context.map((item) => describeContext(item, scope)),
-          { type: "long", title: null, text: step.prompt, isCode: false },
+          { type: "long", title: "Instructions", text: step.prompt, isCode: false },
           ...(step.tools && step.tools.length > 0
             ? [{ type: "text" as const, text: ["Can use ", ...listNames(step.tools)] }]
             : []),
@@ -201,20 +338,20 @@ function describeStep(
       };
     case "insert_row":
       return {
-        title: ["Add a row to ", { code: step.entity }],
+        title: ["Add a row to ", nameOf(step.entity)],
         blocks: [{ type: "values", title: null, values: describeValues(step.values, scope) }],
       };
     case "update_row":
       return {
-        title: ["Change a row of ", { code: step.entity }],
+        title: ["Change a row of ", nameOf(step.entity)],
         blocks: [
-          { type: "text", text: ["The row with id ", ...describeValue(step.rowId, scope)] },
+          { type: "text", text: ["Changes ", ...describeRow(step.entity, step.rowId, scope)] },
           { type: "values", title: null, values: describeValues(step.values, scope) },
         ],
       };
     case "upsert_row":
       return {
-        title: ["Change a row of ", { code: step.entity }, ", or add it"],
+        title: ["Change a row of ", nameOf(step.entity), ", or add it"],
         blocks: [
           {
             type: "values",
@@ -231,10 +368,12 @@ function describeStep(
           {
             type: "values",
             title: null,
-            values: describeValues(
-              { ...(step.title === undefined ? {} : { Title: step.title }), Message: step.message },
-              scope,
-            ),
+            values: [
+              ...(step.title === undefined
+                ? []
+                : [{ name: "Title", value: describeValue(step.title, scope) }]),
+              { name: "Message", value: describeValue(step.message, scope) },
+            ],
           },
           {
             type: "warning",
@@ -247,12 +386,12 @@ function describeStep(
       return {
         title: ["Send data to ", host ? { code: host } : "a web address"],
         blocks: [
-          { type: "text", text: [`${step.method} `, { code: step.url }] },
+          { type: "text", text: [METHOD_WORDS[step.method], { code: step.url }] },
           ...(step.headers && Object.keys(step.headers).length > 0
             ? [
                 {
                   type: "values" as const,
-                  title: "Headers",
+                  title: "Sent along with the data",
                   values: Object.entries(step.headers).map(([name, value]) => ({
                     name,
                     value: [`“${value}”`],
@@ -262,7 +401,7 @@ function describeStep(
             : []),
           {
             type: "warning",
-            text: `This address gets ${scope.entity === null ? "the times of the schedule" : `the whole ${scope.entity}`}${index === 0 ? "" : ", and the results of all earlier steps"}.`,
+            text: `This address gets ${scope.entity === null ? "the times of the schedule" : `the whole ${toClearName(scope.entity)} row`}${index === 0 ? "" : ", and the results of all earlier steps"}.`,
           },
         ],
       };
@@ -270,16 +409,16 @@ function describeStep(
     case "call_tool": {
       const server = scope.servers.find(({ id }) => id === step.serverId);
       const values = listInputValues(step.input).map(({ name, value }) => ({
-        name,
+        ...nameInside(name.split(".")),
         value: describeValue(value, scope),
       }));
       return {
         title: [
           "Use ",
-          { code: step.tool },
+          nameOf(step.tool),
           ...(server
-            ? [" from ", { code: server.name }]
-            : [" from a server that is not connected"]),
+            ? [" from ", { name: server.name }]
+            : [" from a service that is not connected"]),
         ],
         blocks: [
           {
@@ -295,9 +434,9 @@ function describeStep(
 }
 
 const TRIGGER_WORDS = {
-  "row.created": ["a new ", " is added"],
-  "row.updated": ["any ", " changes"],
-  "row.deleted": ["any ", " is deleted"],
+  "row.created": ["when a row is added to ", ""],
+  "row.updated": ["when a row of ", " changes"],
+  "row.deleted": ["when a row of ", " is deleted"],
 } as const;
 
 /** Continues a sentence such as "It runs". */
@@ -307,25 +446,20 @@ export function describeTrigger(trigger: AutomationDefinition["trigger"]): Inlin
     return ["on a schedule: ", describeCron(cron) ?? { code: cron }, ", in ", { code: timeZone }];
   }
   const [before, after] = TRIGGER_WORDS[trigger.type];
-  return [`when ${before}`, { code: trigger.entity }, after];
+  return [before, nameOf(trigger.entity), ...(after === "" ? [] : [after])];
 }
-
-const startSentence = (text: Inline): Inline =>
-  text.map((piece, index) =>
-    index === 0 && typeof piece === "string"
-      ? piece.charAt(0).toUpperCase() + piece.slice(1)
-      : piece,
-  );
 
 /** Whether its steps name servers that are connected. */
 export const callsTool = ({ steps }: AutomationDefinition) =>
   steps.some(({ type }) => type === "call_tool");
 
 /** For a list, where it stands alone. */
-export const summarizeTrigger = (trigger: AutomationDefinition["trigger"]): string =>
-  startSentence(describeTrigger(trigger))
-    .map((piece) => (typeof piece === "string" ? piece : piece.code))
+export function summarizeTrigger(trigger: AutomationDefinition["trigger"]): string {
+  const text = describeTrigger(trigger)
+    .map((piece) => (typeof piece === "string" ? piece : "name" in piece ? piece.name : piece.code))
     .join("");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export function describeDefinition(
   { trigger, steps }: AutomationDefinition,
@@ -334,7 +468,7 @@ export function describeDefinition(
   const isScheduled = trigger.type === "schedule";
   const scope = {
     entity: isScheduled ? null : trigger.entity,
-    stepKeys: steps.map(({ key }) => key),
+    steps,
     servers,
   };
   const filters = isScheduled ? [] : (trigger.filter?.all ?? []);
@@ -342,7 +476,7 @@ export function describeDefinition(
     {
       id: "trigger",
       number: null,
-      title: startSentence(describeTrigger(trigger)),
+      title: ["Starts ", ...describeTrigger(trigger)],
       blocks: filters.map((clause, index) => describeFilter(clause, index)),
     },
     ...steps.map((step, index) => {

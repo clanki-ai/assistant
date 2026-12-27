@@ -142,11 +142,6 @@ function ApprovalContent({ view }: { view: ApprovalView }) {
         </ul>
       ) : null}
       <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
-      {view.technical.length > 0 ? (
-        <Fold title="Technical details">
-          <ApprovalBlocks steps={[]} blocks={view.technical} />
-        </Fold>
-      ) : null}
     </>
   );
 }

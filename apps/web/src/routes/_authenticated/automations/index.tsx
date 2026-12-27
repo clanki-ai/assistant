@@ -7,10 +7,10 @@ import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
-import { TriggerSummary } from "#/components/automations/TriggerSummary.tsx";
 import { client } from "#/lib/client.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
+import { summarizeTrigger } from "@clanki/contracts/chats/tool-approval/automation";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -90,7 +90,7 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
             </div>
 
             <p className="m-0 mt-2 text-sm text-muted-foreground">
-              <TriggerSummary trigger={automation.definition.trigger} nestedEntityButton />
+              {summarizeTrigger(automation.definition.trigger)}
             </p>
 
             <p className="m-0 mt-2 text-xs text-muted-foreground">
@@ -106,7 +106,5 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
 }
 
 function EnabledBadge({ enabled }: { enabled: boolean }) {
-  return (
-    <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "Enabled" : "Disabled"}</Badge>
-  );
+  return <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "On" : "Off"}</Badge>;
 }

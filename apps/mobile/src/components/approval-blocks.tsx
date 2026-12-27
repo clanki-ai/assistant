@@ -59,13 +59,14 @@ function splitInline(inline: Inline): Inline[] {
   const parts: Array<Array<Inline[number]>> = [[]];
   let length = 0;
   for (const piece of inline) {
-    const isCode = typeof piece !== "string";
-    for (const text of (isCode ? piece.code : piece).match(/.{1,1000}/gsu) ?? []) {
+    const kind = typeof piece === "string" ? null : "name" in piece ? "name" : "code";
+    const whole = typeof piece === "string" ? piece : "name" in piece ? piece.name : piece.code;
+    for (const text of whole.match(/.{1,1000}/gsu) ?? []) {
       if (length > 0 && length + text.length > MAX_LENGTH) {
         parts.push([]);
         length = 0;
       }
-      parts.at(-1)?.push(isCode ? { code: text } : text);
+      parts.at(-1)?.push(kind === null ? text : kind === "name" ? { name: text } : { code: text });
       length += text.length;
     }
   }
@@ -92,6 +93,14 @@ export function InlineText({ text, prefix, isMuted = false, isTitle = false }: I
         typeof piece === "string" ? (
           // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
           <VisibleText key={index} text={piece} />
+        ) : "name" in piece ? (
+          <Text
+            // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+            key={index}
+            style={{ color: colors.text, fontWeight: "600", backgroundColor: colors.card }}
+          >
+            <VisibleText text={piece.name} />
+          </Text>
         ) : (
           // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
           <Text key={index} style={{ ...CODE, color: colors.text }}>
@@ -173,10 +182,7 @@ function Value({ name, value, change }: ApprovalValue) {
   return (
     <View style={{ flexDirection: "row", gap: 12, ...changeStyle }}>
       <View style={{ flex: 2 }}>
-        <InlineText
-          text={[{ code: name }]}
-          {...(change ? { prefix: `${CHANGE_LABELS[change]}: ` } : null)}
-        />
+        <InlineText text={[name]} {...(change ? { prefix: `${CHANGE_LABELS[change]}: ` } : null)} />
       </View>
       <View style={{ flex: 3 }}>
         <InlineText text={value} isMuted />

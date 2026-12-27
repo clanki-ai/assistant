@@ -1,19 +1,23 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { preload } from "@clanki/client/cache";
-import { automationRunsQuery, automationsQuery } from "@clanki/client/data/automations";
+import {
+  AUTOMATION_RUN_LABELS,
+  automationRunsQuery,
+  automationsQuery,
+} from "@clanki/client/data/automations";
 import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
-import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
 import type {
   AutomationRunRecord,
   AutomationRunStatus,
   TriggerEvent,
 } from "@clanki/contracts/automations/types";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -117,8 +121,8 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
                 <TableHead>Status</TableHead>
                 <TableHead>Started</TableHead>
                 <TableHead>Finished</TableHead>
-                <TableHead>Trigger</TableHead>
-                <TableHead>Error</TableHead>
+                <TableHead>Started by</TableHead>
+                <TableHead>What went wrong</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -136,7 +140,7 @@ function RunList({ runs }: { runs: readonly AutomationRunRecord[] }) {
                   <TableCell className="text-sm">
                     <RunTrigger event={run.triggerSnapshot} />
                   </TableCell>
-                  <TableCell className="max-w-[16rem] truncate text-sm text-destructive">
+                  <TableCell className="min-w-64 text-sm whitespace-normal text-destructive">
                     {run.error ?? "—"}
                   </TableCell>
                 </TableRow>
@@ -172,19 +176,13 @@ function RunTrigger({ event }: { event: TriggerEvent }) {
     return <span>Scheduled for {formatEntityDate(new Date(event.scheduledAt))}</span>;
   }
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
-      <EntityButton name={event.entity} />
-      <Link
-        to="/data/$entity/$rowId"
-        params={{
-          entity: event.entity,
-          rowId: String(event.rowId),
-        }}
-        className="touch-target font-mono text-muted-foreground underline-offset-4 hover:underline"
-      >
-        #{event.rowId}
-      </Link>
-    </span>
+    <Link
+      to="/data/$entity/$rowId"
+      params={{ entity: event.entity, rowId: String(event.rowId) }}
+      className="touch-target underline-offset-4 hover:underline"
+    >
+      {toReadableName(event.entity)} #{event.rowId}
+    </Link>
   );
 }
 
@@ -192,9 +190,5 @@ function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
   const variant =
     status === "success" ? "default" : status === "failed" ? "destructive" : "secondary";
 
-  return (
-    <Badge variant={variant} className="capitalize">
-      {status}
-    </Badge>
-  );
+  return <Badge variant={variant}>{AUTOMATION_RUN_LABELS[status]}</Badge>;
 }

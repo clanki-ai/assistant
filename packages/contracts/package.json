@@ -15,7 +15,6 @@
     "./apps/frame": "./src/apps/frame.ts",
     "./apps/query": "./src/apps/query.ts",
     "./apps/types": "./src/apps/types.ts",
-    "./automations/schedule": "./src/automations/schedule.ts",
     "./automations/tool-input": "./src/automations/tool-input.ts",
     "./automations/types": "./src/automations/types.ts",
     "./chats/images": "./src/chats/images.ts",
