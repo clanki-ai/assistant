@@ -33,9 +33,7 @@ const createLoginLimit = Effect.gen(function* () {
     const recent = logins[by].filter((time) => time > now - HOUR_MS && time <= now);
     logins[by] = recent;
     const blocking = recent.at(count - 1 - LOGINS_PER_HOUR[by]);
-    return recent.length + count <= LOGINS_PER_HOUR[by] || blocking === undefined
-      ? 0
-      : blocking + HOUR_MS - now;
+    return blocking === undefined ? 0 : blocking + HOUR_MS - now;
   }
 
   return {
