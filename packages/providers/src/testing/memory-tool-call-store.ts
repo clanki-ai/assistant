@@ -1,0 +1,46 @@
+import * as Effect from "effect/Effect";
+
+import type { ToolCallState, ToolCallStore } from "../tool-calls.ts";
+
+type ToolCallRecord = Parameters<ToolCallStore["add"]>[0];
+type ToolCallKey = Parameters<ToolCallStore["move"]>[0];
+
+/** It forgets everything when the process ends. */
+export class MemoryToolCallStore implements ToolCallStore {
+  readonly calls = new Map<string, ToolCallRecord>();
+
+  add(call: ToolCallRecord): Effect.Effect<boolean> {
+    return Effect.sync(() => {
+      const key = keyOf(call);
+      if (this.calls.has(key)) {
+        return false;
+      }
+      this.calls.set(key, call);
+      return true;
+    });
+  }
+
+  move(
+    key: ToolCallKey,
+    from: ToolCallState,
+    to: ToolCallState,
+    result?: string,
+  ): Effect.Effect<boolean> {
+    return Effect.sync(() => {
+      const call = this.calls.get(keyOf(key));
+      if (call?.state !== from) {
+        return false;
+      }
+      this.calls.set(keyOf(key), {
+        ...call,
+        state: to,
+        ...(result === undefined ? {} : { result }),
+      });
+      return true;
+    });
+  }
+}
+
+function keyOf({ sessionId, callId }: ToolCallKey) {
+  return JSON.stringify([sessionId, callId]);
+}

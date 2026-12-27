@@ -60,7 +60,6 @@
       "includeEntryExports": true
     },
     "packages/providers": {
-      "entry": ["scripts/chat.ts!"],
       "project": ["**/*.ts!", "!src/**/testing/**!"]
     },
     "packages/oxlint-plugin": {

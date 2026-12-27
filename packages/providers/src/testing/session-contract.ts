@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import type { AiError } from "../errors.ts";
 import type { AgentSession, AiProvider, SessionEvent, UserMessage } from "../types.ts";
-import { MemoryToolCallStore } from "../tool-calls.ts";
+import { MemoryToolCallStore } from "./memory-tool-call-store.ts";
 import { type PromiseTool, toExecute } from "./promise-tool.ts";
 
 export type ModelStep =
