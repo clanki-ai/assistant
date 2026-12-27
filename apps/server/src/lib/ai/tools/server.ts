@@ -26,18 +26,21 @@ import {
   updateEntitySchema,
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
+import { deleteAppSchema, saveAppSchema } from "@clanki/contracts/apps/types";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
 import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
 import { RowSource } from "@clanki/ontology/write-context";
+import { deleteApp, describeApps } from "#/lib/apps.ts";
 
 import {
   connectedToolNameSchema,
   createConnectedTools,
   describeConnectedTool,
 } from "./connected.ts";
+import { saveApp } from "../app-writer.ts";
 import { defineTool } from "./define.ts";
 
 /** Vendors take nothing but an object. */
@@ -51,7 +54,7 @@ export const createAgentTools = Effect.fnUntraced(function* (
   const tools = [...createOwnTools(userId, modelChoice), ...(yield* createConnectedTools(userId))];
   return tools.map((tool): AgentTool => ({
     ...tool,
-    execute: (input) => Effect.provideContext(tool.execute(input), services),
+    execute: (input, turnEnd) => Effect.provideContext(tool.execute(input, turnEnd), services),
   }));
 });
 
@@ -183,6 +186,33 @@ Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "s
       inputSchema: toToolInput(automationIdSchema),
       needsApproval: true,
       run: ({ id }) => Effect.as(deleteAutomation(id, userId), { id, deleted: true }),
+    }),
+    defineTool({
+      name: "list_apps",
+      description:
+        "List the user's apps, which are pages that show their data: the name to use with the other tools, the title that the user sees, and what the app is for (null when nobody said).",
+      inputSchema: noInputSchema,
+      run: () => describeApps,
+    }),
+    defineTool({
+      name: "save_app",
+      description: `Create an app, or change an existing one. A separate writer makes the page from your brief, and a check follows before it is saved. This can take a few minutes.
+
+- action: "create" for a new app, "change" for one that list_apps gives. A change replaces the page.
+- name: lowercase words with hyphens, such as parcels-this-week. The user sees it as "Parcels this week".
+- brief: what the app should show, or what to change, in plain words. The user reads it before they approve. The writer gets only this, the names and types of all tables and columns, and the page as it is now. It sees no rows and nothing of this chat.
+
+When this fails, nothing was saved, and the answer says why.`,
+      inputSchema: toToolInput(saveAppSchema),
+      needsApproval: true,
+      run: (input, turnEnd) => saveApp(input, modelChoice, turnEnd),
+    }),
+    defineTool({
+      name: "delete_app",
+      description: "Permanently delete an app by its name from list_apps. The data it shows stays.",
+      inputSchema: toToolInput(deleteAppSchema),
+      needsApproval: true,
+      run: ({ name }) => Effect.as(deleteApp(name), { name, deleted: true }),
     }),
   ];
 }

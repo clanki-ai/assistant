@@ -509,8 +509,8 @@ export default defineConfig({
         rules: { "import/no-default-export": "off" },
       },
       {
-        // TanStack Router takes care of hot reload for the components of a route.
-        files: ["apps/web/src/routes/**"],
+        // The routers take care of hot reload for the components of a route.
+        files: ["apps/web/src/routes/**", "apps/mobile/src/app/**"],
         rules: { "react/only-export-components": "off" },
       },
       {

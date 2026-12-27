@@ -45,10 +45,18 @@ Open Settings in Clanki to:
 
 ## Apps
 
-An app is a page of your own that shows your data, such as the parcels that are on the way. This is an
-early version: you write the page yourself. Put it in the data folder as `apps/parcels/index.html`, with
-its name in `apps/parcels/app.json` as `{ "name": "Parcels" }` if you like, and open Apps in Clanki, also
-on your iPhone.
+An app is a page of your own that shows your data, such as the parcels that are on the way. Ask for one
+in a chat: "Make me an app with the parcels that arrive this week, grouped by carrier". You approve what
+it will show, in words. The AI then writes the page and checks it, which can take a few minutes, and you
+open it from the chat or under Apps, also on your iPhone. Ask in a chat to change or delete it as well. A
+change replaces the page, and Clanki keeps no earlier versions.
+
+The AI that writes the page gets those words and the names of your tables and columns, but none of what
+is in them. Nothing is saved when the check finds something that a page does not need, such as a
+link to a website.
+
+You can also write a page yourself. Put it in the data folder as `apps/parcels/index.html`, with its name
+in `apps/parcels/app.json` as `{ "name": "Parcels" }` if you like. Clanki does not check that page.
 
 ```html
 <ul id="list"></ul>
@@ -80,8 +88,8 @@ in it is `1` or `0`. The values for each `?` come in a list.
 
 An app can read everything under Data, and change nothing. It cannot load a script, font or image from
 elsewhere, and on the iPhone its links do nothing. In a browser and on the iPhone, a malicious app can
-still [send your data out](https://github.com/clanki-ai/assistant/issues/362), so only add pages that you
-trust.
+still [send your data out](https://github.com/clanki-ai/assistant/issues/362), and the check of the AI
+can miss that, so only add pages that you trust.
 
 ## Your data
 
@@ -92,6 +100,6 @@ trust.
 - Your messages to the assistant, and the data and mail that it or an automation reads with AI, go to
   the AI provider that you use.
 - The assistant cannot read other files or run programs on your computer. It asks you before it changes
-  your lists or automations themselves, but not before it adds, changes or deletes what is in a list.
+  your lists, automations or apps themselves, but not before it adds, changes or deletes what is in a list.
 
 [AGENTS.md](AGENTS.md) is for people and agents who work on the code.

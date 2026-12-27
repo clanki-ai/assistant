@@ -69,10 +69,10 @@ export function describeRest(parts: readonly string[]): string {
 
 const ACRONYMS = new Set(["id", "url"]);
 
-/** Turns the name of a table or column, such as `tracking_url`, into words. */
+/** Turns the name of a table, column or app, such as `tracking_url`, into words. */
 export function toReadableName(identifier: string): string {
   const text = identifier
-    .split("_")
+    .split(/[_-]/)
     .filter((word) => word !== "")
     .map((word) => (ACRONYMS.has(word) ? word.toUpperCase() : word))
     .join(" ");

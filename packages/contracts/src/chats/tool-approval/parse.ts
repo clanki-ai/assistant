@@ -1,3 +1,4 @@
+import { deleteAppSchema, saveAppSchema } from "../../apps/types.ts";
 import {
   automationIdSchema,
   createAutomationToolSchema,
@@ -40,6 +41,14 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
     case "delete_automation": {
       const parsed = parseOrNull(automationIdSchema, input);
       return parsed && { kind: "delete_automation", input: parsed };
+    }
+    case "save_app": {
+      const parsed = parseOrNull(saveAppSchema, input);
+      return parsed && { kind: "save_app", input: parsed };
+    }
+    case "delete_app": {
+      const parsed = parseOrNull(deleteAppSchema, input);
+      return parsed && { kind: "delete_app", input: parsed };
     }
     default:
       return null;

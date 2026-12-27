@@ -37,10 +37,10 @@ export type AgentTool = {
   /** Only to show and record it. */
   origin?: ToolOrigin | undefined;
   /**
-   * Nothing interrupts it, not even the end of the turn. A text goes to the model as it is, and
-   * anything else as JSON.
+   * Nothing interrupts it, not even the end of the turn. One that takes long should end by itself when
+   * `turnEnd` aborts. A text goes to the model as it is, and anything else as JSON.
    */
-  execute: (input: unknown) => Effect.Effect<unknown, ToolFailed>;
+  execute: (input: unknown, turnEnd: AbortSignal) => Effect.Effect<unknown, ToolFailed>;
 };
 
 export type SessionOptions = {

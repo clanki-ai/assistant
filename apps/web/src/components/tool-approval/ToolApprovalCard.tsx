@@ -1,10 +1,11 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -13,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 import {
   ApprovalBlocks,
@@ -161,6 +163,20 @@ function DecidedCall({ view, decision }: { view: ApprovalView; decision: string 
       >
         <ApprovalContent view={view} />
       </Fold>
+      {view.progress ? (
+        <p role="status" className="m-0 animate-pulse text-muted-foreground">
+          {view.progress}
+        </p>
+      ) : null}
+      {view.openApp === null ? null : (
+        <Link
+          to="/apps/$slug"
+          params={{ slug: view.openApp }}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
+          Open app
+        </Link>
+      )}
     </div>
   );
 }

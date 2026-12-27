@@ -146,7 +146,7 @@ export function describeSessions(vendor: FakeVendor): void {
         { type: "text", delta: "You need milk." },
         { type: "done", stopped: false },
       ]);
-      expect(listRows).toHaveBeenCalledExactlyOnceWith({ limit: 10 });
+      expect(listRows).toHaveBeenCalledExactlyOnceWith({ limit: 10 }, expect.any(AbortSignal));
       expect(vendor.received()).toContain("Milk");
     });
 
@@ -162,7 +162,7 @@ export function describeSessions(vendor: FakeVendor): void {
         "text",
         "done",
       ]);
-      expect(createRow).toHaveBeenCalledExactlyOnceWith({ name: "Eggs" });
+      expect(createRow).toHaveBeenCalledExactlyOnceWith({ name: "Eggs" }, expect.any(AbortSignal));
     });
 
     it("does not run a tool that the user declined, and goes on", async () => {

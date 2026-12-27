@@ -18,10 +18,14 @@ import { request } from "../request.ts";
 import { runAppQuery } from "./app-query.ts";
 import { isFollowing, mayHaveChanged, rowChangesQuery } from "./row-changes.ts";
 
-export const appsQuery = defineQuery(() => ({ load: request(appsApi, "GET") }));
+/** The assistant changes apps from a chat, so what was loaded can be old at once. */
+const staleAfter = 0;
+
+export const appsQuery = defineQuery(() => ({ load: request(appsApi, "GET"), staleAfter }));
 
 export const appQuery = defineQuery((slug: string) => ({
   load: request(appApi, "GET", { params: { slug } }),
+  staleAfter,
 }));
 
 export const reloadApps = reload(appsQuery());

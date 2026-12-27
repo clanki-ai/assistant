@@ -359,3 +359,12 @@ it("splits a long text without losing any of it, and says how much is left", () 
   expect(splitLongText(emoji).join("")).toBe(emoji);
   expect(splitLongText(emoji).every((part) => part.isWellFormed())).toBe(true);
 });
+
+it("shows all of what an app is made from, and whether it replaces one", () => {
+  const brief = Array.from({ length: 30 }, (_, line) => `Line ${line}`).join("\n");
+  const shown = view("save_app", { action: "change", name: "my-parcels", brief });
+
+  expect(shown.title).toBe("Change app “My parcels”");
+  expect(write(shown.summary)).toContain("replaces the one you have");
+  expect(shown.blocks).toMatchObject([{ text: brief, isWhole: true }]);
+});

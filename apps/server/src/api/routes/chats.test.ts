@@ -245,7 +245,7 @@ describe("a question of the assistant", () => {
 });
 
 describe("a tool call that needs approval", () => {
-  it("is any call that changes tables or automations", async () => {
+  it("is any call that changes tables, automations or apps", async () => {
     const { id: automationId } = await runEffect(createAutomation("user-1", notifyOnGroceries));
     const setup = await readSetup();
     const calls = [
@@ -255,6 +255,8 @@ describe("a tool call that needs approval", () => {
       ["create_automation", notifyOnGroceries],
       ["update_automation", { id: automationId, name: "Changed" }],
       ["delete_automation", { id: automationId }],
+      ["save_app", { action: "create", name: "shopping", brief: "Show my groceries" }],
+      ["delete_app", { name: "shopping" }],
     ] as const;
     runTurn.mockImplementationOnce(async ({ gate }) => {
       await Promise.all(calls.map(([name, args]) => gate.run({ id: name, name, args })));
