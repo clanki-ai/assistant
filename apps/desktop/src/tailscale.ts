@@ -29,7 +29,6 @@ const TAILSCALE_PROGRAMS: readonly string[] =
 const TIMEOUT_MS = 10_000;
 /** How long quitting waits. */
 const RELEASE_TIMEOUT_MS = 3_000;
-const MAX_OUTPUT_BYTES = 1_000_000;
 /** The one port that needs no number in the address. */
 const HTTPS_PORT = 443;
 
@@ -218,7 +217,6 @@ export function createTailscaleSwitch({
       timeout: timeoutMs,
       // It could ignore any other signal, and everything after it would wait.
       killSignal: "SIGKILL" as const,
-      maxBuffer: MAX_OUTPUT_BYTES,
       windowsHide: true,
       // The program of the Mac app otherwise opens its window.
       env: { ...env, TAILSCALE_BE_CLI: "1" },
