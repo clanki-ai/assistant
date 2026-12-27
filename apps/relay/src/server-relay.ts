@@ -1,12 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 import * as Base64Url from "effect/encoding/Base64Url";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
+import type { RelayedServer } from "@clanki/contracts/connect/account";
+import { readProof } from "@clanki/contracts/connect/proof";
 import {
   closeCodes,
   joinFrame,
   MAX_DATA_BYTES,
+  MAX_DEVICES,
   PING,
   PONG,
   proofText,
@@ -32,6 +34,7 @@ const attachmentSchema = Schema.Union([
   }),
   Schema.Struct({
     role: Schema.Literal("server"),
+    id: Schema.String,
     lastConnection: Schema.Int,
     /** The hashes of the tokens of those that may connect. Null until the server has sent them. */
     devices: Schema.NullOr(Schema.Array(Schema.String)),
@@ -61,20 +64,25 @@ function drop(socket: WebSocket, code: number, reason: string) {
 
 const send = (server: WebSocket, message: RelayMessage) => server.send(encodeMessage(message));
 
-const decode = (text: string) => Result.getOrThrow(Base64Url.decode(text));
 const encodeText = (text: string) => new TextEncoder().encode(text);
 
 const hash = async (bytes: Uint8Array) =>
   Base64Url.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 
 /** The relay of one server. It stores nothing: what it knows is attached to the open sockets. */
-export class ServerRelay extends DurableObject {
+export class ServerRelay extends DurableObject implements RelayedServer {
   /** The object cannot hibernate while one of these runs. */
   private readonly proofTimers = new WeakMap<WebSocket, ReturnType<typeof setTimeout>>();
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+    // Sockets stay open during a deploy, and an older version can have attached something else.
+    for (const socket of ctx.getWebSockets("server")) {
+      if (socket.readyState === WebSocket.OPEN && !attachmentOf(socket)) {
+        this.dropServer(socket, 1012, "The relay was updated");
+      }
+    }
   }
 
   override async fetch(request: Request) {
@@ -89,12 +97,29 @@ export class ServerRelay extends DurableObject {
     const nonce = Base64Url.encode(crypto.getRandomValues(new Uint8Array(32)));
     this.ctx.acceptWebSocket(socket, ["server"]);
     attach(socket, { role: "unproven", path, nonce });
-    send(socket, { type: "challenge", nonce });
+    const terms = {
+      needsAccount: this.env.ACCOUNTS !== undefined,
+      maxDevices: this.env.MAX_DEVICES ?? MAX_DEVICES,
+    };
+    send(socket, { type: "challenge", nonce, terms });
     this.proofTimers.set(
       socket,
       setTimeout(() => drop(socket, closeCodes.unproven, "No proof in time"), PROOF_TIMEOUT_MS),
     );
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  endAccount() {
+    const server = this.findServer();
+    if (server) {
+      this.dropServer(server.socket, closeCodes.noAccount, "No account");
+    }
+    return Promise.resolve();
+  }
+
+  /** Asks each time, because an account can end or move to another server at any moment. */
+  private async mayUseRelay(serverId: string) {
+    return this.env.ACCOUNTS === undefined || (await this.env.ACCOUNTS.hasServer(serverId));
   }
 
   private async acceptDevice(request: Request) {
@@ -105,6 +130,11 @@ export class ServerRelay extends DurableObject {
       return new Response(null, { status: 403 });
     }
     const device = await hash(encodeText(token));
+    const known = this.findServer();
+    if (known?.devices?.includes(device) && !(await this.mayUseRelay(known.id))) {
+      this.dropServer(known.socket, closeCodes.noAccount, "No account");
+    }
+    // Looks again, because another device can have connected during the check.
     const server = this.findServer();
     if (!server?.devices) {
       return new Response(null, { status: 503 });
@@ -113,9 +143,9 @@ export class ServerRelay extends DurableObject {
       return new Response(null, { status: 403 });
     }
 
-    const { devices } = server;
+    const { id, devices } = server;
     const connection = server.lastConnection + 1;
-    attach(server.socket, { role: "server", lastConnection: connection, devices });
+    attach(server.socket, { role: "server", id, lastConnection: connection, devices });
     const { 0: client, 1: socket } = new WebSocketPair();
     this.ctx.acceptWebSocket(socket, ["device", String(connection)]);
     attach(socket, { role: "device", connection, device });
@@ -175,8 +205,13 @@ export class ServerRelay extends DurableObject {
     message: string | ArrayBuffer,
   ) {
     const proof = parseOrNull(proveJsonSchema, message);
-    if (!proof || !(await isProven(proof, path, nonce))) {
+    const id = proof && (await readProof(proof, proofText(nonce)));
+    if (id === null || serverPath(id) !== path) {
       drop(socket, closeCodes.unproven, "Wrong proof");
+      return;
+    }
+    if (!(await this.mayUseRelay(id))) {
+      drop(socket, closeCodes.noAccount, "No account");
       return;
     }
     const old = this.findServer();
@@ -184,7 +219,8 @@ export class ServerRelay extends DurableObject {
       drop(old.socket, closeCodes.replaced, "Replaced by a new connection");
       this.dropDevices();
     }
-    attach(socket, { role: "server", lastConnection: 0, devices: null });
+    attach(socket, { role: "server", id, lastConnection: 0, devices: null });
+    send(socket, { type: "accepted" });
   }
 
   private receiveFromServer(
@@ -230,6 +266,10 @@ export class ServerRelay extends DurableObject {
   ) {
     switch (message.type) {
       case "devices": {
+        if (message.devices.length > (this.env.MAX_DEVICES ?? MAX_DEVICES)) {
+          this.dropServer(server, 1008, "Too many devices");
+          break;
+        }
         attach(server, { ...from, devices: message.devices });
         for (const { socket, connection, device } of this.listDevices()) {
           if (!message.devices.includes(device)) {
@@ -253,8 +293,7 @@ export class ServerRelay extends DurableObject {
     for (const socket of this.ctx.getWebSockets("server")) {
       const attachment = attachmentOf(socket);
       if (attachment?.role === "server" && socket.readyState === WebSocket.OPEN) {
-        const { lastConnection, devices } = attachment;
-        return { socket, lastConnection, devices };
+        return { ...attachment, socket };
       }
     }
     return null;
@@ -290,17 +329,4 @@ export class ServerRelay extends DurableObject {
       send(server.socket, { type: "close", connection });
     }
   }
-}
-
-async function isProven(
-  { publicKey, signature }: typeof proveSchema.Type,
-  path: string,
-  nonce: string,
-) {
-  const keyBytes = decode(publicKey);
-  if (serverPath(await hash(keyBytes)) !== path) {
-    return false;
-  }
-  const key = await crypto.subtle.importKey("raw", keyBytes, "Ed25519", false, ["verify"]);
-  return crypto.subtle.verify("Ed25519", key, decode(signature), encodeText(proofText(nonce)));
 }

@@ -94,6 +94,7 @@ async function connectServer(signer: Identity, id = signer.id, change = (nonce: 
   );
   return {
     ...socket,
+    terms: challenge.terms,
     say: (message: ServerMessage) => socket.send(JSON.stringify(message)),
     nextMessage: async () => parseMessage(await socket.next()),
   };
@@ -106,9 +107,21 @@ const requestDevice = (id: string, token: string) =>
 const connectDevice = (id: string, token: string) =>
   vi.waitFor(async () => open(await requestDevice(id, token)), { interval: 2 });
 
+/** Of the relay for one server, until it hibernates. */
+const changeSettings = (
+  id: string,
+  settings: Partial<Pick<Cloudflare.Env, "ACCOUNTS" | "MAX_DEVICES">>,
+) =>
+  runInDurableObject(env.SERVERS.getByName(id), (relay) => {
+    const { SERVERS, ATTEMPTS } = env;
+    Object.assign(relay, { env: { SERVERS, ATTEMPTS, ...settings } });
+  });
+const noAccounts = { hasServer: () => Promise.resolve(false) };
+
 async function setUp(...tokens: string[]) {
   const identity = await createIdentity();
   const server = await connectServer(identity);
+  expect(await server.nextMessage()).toStrictEqual({ type: "accepted" });
   const allow = async (...allowed: string[]) => {
     const devices = await Promise.all(allowed.map((token) => hash(encodeText(token))));
     server.say({ type: "devices", devices });
@@ -214,6 +227,7 @@ it("replaces the server socket and closes the devices of the old one", async () 
   expect(await device.next()).toStrictEqual({ code: closeCodes.serverGone });
   // It is no longer known who may connect, which is no reason to tell a device that it may not.
   expect((await requestDevice(id, "a")).status).toBe(503);
+  expect(await newServer.nextMessage()).toStrictEqual({ type: "accepted" });
   newServer.say({ type: "devices", devices: [await hash(encodeText("a"))] });
   await connectDevice(id, "a");
   expect(await newServer.nextMessage()).toMatchObject({ type: "open", connection: 1 });
@@ -236,13 +250,78 @@ it("closes the devices when the server goes, and refuses them until it is back",
   expect((await requestDevice(id, "a")).status).toBe(503);
 });
 
-it("allows a limited number of devices", async () => {
-  const tokens = Array.from({ length: MAX_DEVICES }, (_, index) => `device-${index}`);
+it("allows 6 devices, as its settings say", async () => {
+  const tokens = Array.from({ length: 6 }, (_, index) => `device-${index}`);
   const { id, server, allow } = await setUp(...tokens);
-  await connectDevice(id, `device-${MAX_DEVICES - 1}`);
+  expect(server.terms).toStrictEqual({ needsAccount: true, maxDevices: 6 });
+  await connectDevice(id, "device-5");
   await server.next();
-  await allow(...tokens, "one-too-many");
+  await allow(...tokens, "device-6");
   expect(await server.next()).toStrictEqual({ code: 1008 });
+});
+
+it("refuses a server without an account", async () => {
+  const identity = await createIdentity();
+  await changeSettings(identity.id, { ACCOUNTS: noAccounts });
+  const server = await connectServer(identity);
+  expect(await server.next()).toStrictEqual({ code: closeCodes.noAccount });
+});
+
+it("closes a server that lost its account when a device connects", async () => {
+  const { id, server } = await setUp("a", "b");
+  const a = await connectDevice(id, "a");
+  await server.next();
+  await changeSettings(id, { ACCOUNTS: noAccounts });
+  expect((await requestDevice(id, "b")).status).toBe(503);
+  expect(await server.next()).toStrictEqual({ code: closeCodes.noAccount });
+  expect(await a.next()).toStrictEqual({ code: closeCodes.serverGone });
+});
+
+it("closes the server and its devices at once when its account ends", async () => {
+  const { id, server } = await setUp("a");
+  const a = await connectDevice(id, "a");
+  await server.next();
+  await env.SERVERS.getByName(id).endAccount();
+  expect(await server.next()).toStrictEqual({ code: closeCodes.noAccount });
+  expect(await a.next()).toStrictEqual({ code: closeCodes.serverGone });
+});
+
+it("closes a server that an older version of the relay accepted, so that it connects again", async () => {
+  const { identity, id, server } = await setUp("a");
+  const a = await connectDevice(id, "a");
+  await server.next();
+  const relay = env.SERVERS.getByName(id);
+  await runInDurableObject(relay, (_, ctx) => {
+    ctx.getWebSockets("server")[0]?.serializeAttachment({ role: "server", devices: [] });
+  });
+  await evictDurableObject(relay);
+  expect((await requestDevice(id, "a")).status).toBe(503);
+  expect(await server.next()).toStrictEqual({ code: 1012 });
+  expect(await a.next()).toStrictEqual({ code: closeCodes.serverGone });
+  const again = await connectServer(identity);
+  expect(await again.nextMessage()).toStrictEqual({ type: "accepted" });
+});
+
+it("requires no account and allows 20 devices without settings", async () => {
+  const identity = await createIdentity();
+  await changeSettings(identity.id, {});
+  const server = await connectServer(identity);
+  expect(server.terms).toStrictEqual({ needsAccount: false, maxDevices: MAX_DEVICES });
+  expect(await server.nextMessage()).toStrictEqual({ type: "accepted" });
+  const tokens = Array.from({ length: MAX_DEVICES }, (_, index) => `device-${index}`);
+  const devices = await Promise.all(tokens.map((token) => hash(encodeText(token))));
+  server.say({ type: "devices", devices });
+  await connectDevice(identity.id, `device-${MAX_DEVICES - 1}`);
+  expect(await server.nextMessage()).toMatchObject({ type: "open" });
+});
+
+it("gives devices that connect at the same time numbers of their own", async () => {
+  const { id, server } = await setUp("a", "b");
+  await connectDevice(id, "a");
+  await server.next();
+  await Promise.all([connectDevice(id, "a"), connectDevice(id, "b")]);
+  const opened = [await server.nextMessage(), await server.nextMessage()];
+  expect(opened).toMatchObject([{ connection: 2 }, { connection: 3 }]);
 });
 
 it("closes a device that sends a frame over the limit", async () => {

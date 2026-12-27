@@ -1,9 +1,12 @@
 /** What the relay, the server and its devices say to each other. The relay cannot read the data itself. */
 import * as Schema from "effect/Schema";
 
+import { bytes32Schema, proofSchema } from "./proof.ts";
+
 /** A device sends its token as a second subprotocol, because every WebSocket client can do that. */
 export const SUBPROTOCOL = "clanki-connect.v1";
 
+/** Of any relay. Its settings can allow fewer. */
 export const MAX_DEVICES = 20;
 export const MAX_DATA_BYTES = 64 * 1024;
 
@@ -21,13 +24,12 @@ export const closeCodes = {
   serverGone: 4003,
   /** The server no longer allows this device. */
   revoked: 4004,
+  /** This relay requires an account, and the server belongs to none. */
+  noAccount: 4005,
 } as const;
 
-/** 32 bytes in base64url, without padding. */
-const bytes32Schema = Schema.String.check(Schema.isPattern(/^[\w-]{43}$/));
-
 /** The SHA-256 of the server's Ed25519 public key. */
-export const serverIdSchema = bytes32Schema;
+export { bytes32Schema as serverIdSchema } from "./proof.ts";
 /** The SHA-256 of a device token, as UTF-8 text. */
 const deviceSchema = bytes32Schema;
 /** Counts up for every device that connects, and is not used again on the same server socket. */
@@ -39,8 +41,20 @@ export const devicePath = (serverId: string) => `/device/${serverId}`;
 /** The UTF-8 text that the server signs, with the nonce as it was in the challenge. */
 export const proofText = (nonce: string) => `clanki-connect-server-v1${nonce}`;
 
+const relayTermsSchema = Schema.Struct({
+  needsAccount: Schema.Boolean,
+  maxDevices: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_DEVICES })),
+});
+
 export const relayMessageSchema = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("challenge"), nonce: bytes32Schema }),
+  Schema.Struct({
+    type: Schema.Literal("challenge"),
+    nonce: bytes32Schema,
+    /** Relays from before there were accounts do not send it, and send no `accepted` either. */
+    terms: Schema.optionalKey(relayTermsSchema),
+  }),
+  /** The proof was right, and the server may use this relay. */
+  Schema.Struct({ type: Schema.Literal("accepted") }),
   Schema.Struct({
     type: Schema.Literal("open"),
     connection: connectionSchema,
@@ -52,9 +66,7 @@ export type RelayMessage = typeof relayMessageSchema.Type;
 
 export const proveSchema = Schema.Struct({
   type: Schema.Literal("prove"),
-  publicKey: bytes32Schema,
-  /** 64 bytes in base64url. */
-  signature: Schema.String.check(Schema.isPattern(/^[\w-]{86}$/)),
+  ...proofSchema.fields,
 });
 
 export const serverMessageSchema = Schema.Union([

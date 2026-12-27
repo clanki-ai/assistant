@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "WRANGLER_SEND_METRICS=false wrangler dev"
+    "dev": "WRANGLER_SEND_METRICS=false wrangler dev --config wrangler.local.jsonc"
   },
   "dependencies": {
     "@clanki/contracts": "workspace:*",

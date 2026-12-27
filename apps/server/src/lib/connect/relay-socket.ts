@@ -88,6 +88,9 @@ function openSocket(answer: AnswerDevice) {
         tunnels.delete(message.connection);
         break;
       }
+      case "accepted": {
+        break;
+      }
     }
   };
 
