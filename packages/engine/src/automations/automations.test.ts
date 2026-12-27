@@ -75,7 +75,7 @@ describe("resolveRowValues", () => {
 });
 
 const validate = (definition: AutomationDefinition) =>
-  Effect.runSync(validateAutomationDefinition(definition));
+  Effect.runSync(validateAutomationDefinition(definition, new Map()));
 
 describe("validateAutomationDefinition", () => {
   const classifyStep = {

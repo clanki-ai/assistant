@@ -128,6 +128,24 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
   expect(notes.calls).toHaveLength(2);
 });
 
+const describeTool = (name: string) => callTool("get_connected_tool", { name });
+
+it("tells what an automation needs to call a tool, without calling it", async () => {
+  const inputSchema = { type: "object", properties: { text: { type: "string" } } };
+  const outputSchema = { type: "object", properties: { id: { type: "integer" } } };
+  notes.changeTool("create_note", { inputSchema, outputSchema });
+  const serverId = await connect();
+
+  expect(await describeTool("acme_notes__create_note")).toMatchObject({
+    serverId,
+    tool: "create_note",
+    inputSchema,
+    outputSchema,
+  });
+  expect(await describeTool("acme_notes__list_notebooks")).toMatchObject({ outputSchema: null });
+  expect(notes.calls).toStrictEqual([]);
+});
+
 it("offers only tools of the user's own servers that are connected", async () => {
   const own = await listToolNames();
   for (const status of ["connected", "expired", "error"] as const) {

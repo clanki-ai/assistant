@@ -48,6 +48,10 @@ export const STEP_VISUAL_STYLES: Record<AutomationStep["type"], StepVisualStyle>
     iconClassName: "bg-indigo-500/15 text-indigo-700 ring-indigo-500/25 dark:text-indigo-300",
     accentClassName: "text-indigo-700 dark:text-indigo-300",
   },
+  call_tool: {
+    iconClassName: "bg-teal-500/15 text-teal-700 ring-teal-500/25 dark:text-teal-300",
+    accentClassName: "text-teal-700 dark:text-teal-300",
+  },
 };
 
 export function formatWhenCondition(when: StepCondition): string {

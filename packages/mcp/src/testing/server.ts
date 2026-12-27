@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import { jsonRecordSchema, parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
-type Tool = { name: string; description?: string; inputSchema: object };
+type Tool = { name: string; description?: string; inputSchema: object; outputSchema?: object };
 
 const TOOLS: Tool[] = [
   { name: "search_notes", description: "Finds notes by their text.", inputSchema: {} },

@@ -1,7 +1,7 @@
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 
-import type { AutomationStep, RunContext } from "@clanki/contracts/automations/types";
+import type { AutomationStep, CallToolStep, RunContext } from "@clanki/contracts/automations/types";
 import { AiPermanentError, type AppError, isAppError } from "@clanki/contracts/errors";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import type { Db } from "@clanki/db/service";
@@ -10,9 +10,11 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { evaluateStepCondition } from "./conditions.ts";
+import { type CallTool, findToolSchemas } from "./connected-tools.ts";
 import { buildAgentContextPrompt } from "./context.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
 import { StepFailed } from "./errors.ts";
+import { readJsonSchema } from "./json-schema.ts";
 import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import {
@@ -20,6 +22,7 @@ import {
   resolveRowId,
   resolveRowValues,
   resolveTemplateString,
+  resolveToolInput,
 } from "./templates.ts";
 
 /** @internal Exported for its tests. */
@@ -38,7 +41,11 @@ export type SendNotification = (notification: {
 }) => Effect.Effect<number, never, Db>;
 
 /** What automations need from the app around them. */
-export type StepServices = { generate: GenerateStructured; sendNotification: SendNotification };
+export type StepServices = {
+  generate: GenerateStructured;
+  sendNotification: SendNotification;
+  callTool: CallTool;
+};
 
 type StepOptions = StepServices & {
   userId: string;
@@ -173,6 +180,49 @@ const runSendNotification = Effect.fnUntraced(function* (
   return { phones: yield* sendNotification({ id, title, message }) };
 });
 
+/** Many servers put JSON in the text, without a structured answer next to it. */
+function readJson(text: string): unknown {
+  const value = parseWebhookResponseBody(text);
+  return typeof value === "object" ? value : null;
+}
+
+/** Tries again only when the server did not get the call. */
+const runCallTool = Effect.fnUntraced(function* (
+  step: CallToolStep,
+  context: RunContext,
+  { userId, callTool }: StepOptions,
+) {
+  const { serverId, tool } = step;
+  const schemas = yield* findToolSchemas(userId, step);
+  if (!schemas) {
+    return yield* Effect.fail(
+      new NonRetryableJobError(
+        `The server of "${tool}" is not connected any more, or does not offer it any more`,
+      ),
+    );
+  }
+  const input = resolveToolInput(context, step.input);
+  const wrongInput = readJsonSchema(schemas.input).findProblem(input, "input");
+  if (wrongInput !== null) {
+    return yield* Effect.fail(
+      new NonRetryableJobError(`"${tool}" was not called, because ${wrongInput}`),
+    );
+  }
+
+  const { text, structured } = yield* callTool({ userId, serverId, tool, input });
+  const output = structured ?? readJson(text);
+  const wrongOutput =
+    schemas.output && readJsonSchema(schemas.output).findProblem(output, "output");
+  if (wrongOutput !== null) {
+    return yield* Effect.fail(
+      new NonRetryableJobError(
+        `"${tool}" ran, but its answer is not what the server promises: ${wrongOutput}`,
+      ),
+    );
+  }
+  return { output, text };
+});
+
 // Only waiting for others can be interrupted, not a write.
 export const executeAutomationStep = Effect.fn("executeAutomationStep")(function* (
   step: AutomationStep,
@@ -203,5 +253,7 @@ export const executeAutomationStep = Effect.fn("executeAutomationStep")(function
       return yield* runWebhook(step, context);
     case "send_notification":
       return yield* runSendNotification(step, context, options);
+    case "call_tool":
+      return yield* runCallTool(step, context, options);
   }
 }, Effect.uninterruptible);

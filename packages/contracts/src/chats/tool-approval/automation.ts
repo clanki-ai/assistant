@@ -1,6 +1,7 @@
 import { isObject } from "effect/Predicate";
 
 import { describeCron } from "../../automations/schedule.ts";
+import { listInputValues } from "../../automations/tool-input.ts";
 import type {
   AgentContextItem,
   AutomationDefinition,
@@ -8,6 +9,7 @@ import type {
   FilterClause,
   StepCondition,
 } from "../../automations/types.ts";
+import type { McpServerRecord } from "../../integrations/mcp.ts";
 import type { RowValues } from "../../ontology/types.ts";
 
 import type { ApprovalBlock, ApprovalChange, ApprovalValue, Inline } from "./types.ts";
@@ -21,8 +23,14 @@ export type ApprovalStep = {
   change?: ApprovalChange;
 };
 
+export type KnownServer = Pick<McpServerRecord, "id" | "name" | "host">;
+
 /** Without an entity, a schedule starts the automation. */
-type Scope = { entity: string | null; stepKeys: string[] };
+type Scope = {
+  entity: string | null;
+  stepKeys: string[];
+  servers: readonly KnownServer[];
+};
 
 const SCHEDULE_PATHS: Record<string, string> = {
   "trigger.scheduledAt": "the time in the schedule",
@@ -259,6 +267,30 @@ function describeStep(
         ],
       };
     }
+    case "call_tool": {
+      const server = scope.servers.find(({ id }) => id === step.serverId);
+      const values = listInputValues(step.input).map(({ name, value }) => ({
+        name,
+        value: describeValue(value, scope),
+      }));
+      return {
+        title: [
+          "Use ",
+          { code: step.tool },
+          ...(server
+            ? [" from ", { code: server.name }]
+            : [" from a server that is not connected"]),
+        ],
+        blocks: [
+          {
+            type: "text",
+            text: server ? ["Sends this to ", { code: server.host }] : ["Sends this"],
+          },
+          { type: "values", title: null, values },
+          { type: "warning", text: "Clanki does not ask you before each of these calls." },
+        ],
+      };
+    }
   }
 }
 
@@ -285,11 +317,15 @@ const startSentence = (text: Inline): Inline =>
       : piece,
   );
 
-export function describeDefinition({ trigger, steps }: AutomationDefinition): ApprovalStep[] {
+export function describeDefinition(
+  { trigger, steps }: AutomationDefinition,
+  servers: readonly KnownServer[],
+): ApprovalStep[] {
   const isScheduled = trigger.type === "schedule";
   const scope = {
     entity: isScheduled ? null : trigger.entity,
     stepKeys: steps.map(({ key }) => key),
+    servers,
   };
   const filters = isScheduled ? [] : (trigger.filter?.all ?? []);
   return [

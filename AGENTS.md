@@ -118,8 +118,11 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   which includes the tools of connected MCP servers. A tool that needs approval runs only after a
   recorded approval, once, with the recorded input. The tests must still prove this after an AI SDK
   upgrade.
-- The one exception is the web search of the vendor, in chats only, which is recorded and shown. The
-  AI must not open web addresses, because an address can carry the owner's data away.
+- An automation calls tools of MCP servers without the AI, so not through the gate. The owner approves
+  the automation instead, and the card names the server from what is connected, never from what the AI
+  says. A call that can have taken effect is never made again.
+- The AI has one tool outside the gate: the web search of the vendor, in chats only, which is recorded
+  and shown. The AI must not open web addresses, because an address can carry the owner's data away.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
 - `dependency-cruiser.config.ts` enforces which package may import which. Packages get settings and an

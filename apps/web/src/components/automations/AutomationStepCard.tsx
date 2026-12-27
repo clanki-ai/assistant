@@ -1,12 +1,26 @@
-import { Bell, Bot, Filter, Globe, Pencil, Plus, Replace, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  Bot,
+  Filter,
+  Globe,
+  Pencil,
+  Plug,
+  Plus,
+  Replace,
+  type LucideIcon,
+} from "lucide-react";
 
+import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
+import { useQuery } from "@clanki/client/react";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { StepSummary } from "#/components/automations/StepSummary.tsx";
 import {
   formatAgentContextSummary,
   formatWhenCondition,
   STEP_VISUAL_STYLES,
 } from "#/lib/automations/display.ts";
-import type { AutomationStep } from "@clanki/contracts/automations/types";
+import { listInputValues } from "@clanki/contracts/automations/tool-input";
+import type { AutomationStep, CallToolStep } from "@clanki/contracts/automations/types";
 import type { RowValues } from "@clanki/contracts/ontology/types";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -26,6 +40,7 @@ const STEP_ICONS: Record<AutomationStep["type"], LucideIcon> = {
   upsert_row: Replace,
   webhook: Globe,
   send_notification: Bell,
+  call_tool: Plug,
 };
 
 type AutomationStepCardProps = {
@@ -78,6 +93,7 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
         ) : null}
 
         {step.type === "send_notification" ? <NotificationDetails step={step} /> : null}
+        {step.type === "call_tool" ? <CallToolStepDetails step={step} /> : null}
       </CardContent>
     </Card>
   );
@@ -97,7 +113,38 @@ function WhenCondition({ condition }: { condition: NonNullable<AutomationStep["w
   );
 }
 
-function FieldMappingTable({ title, values }: { title: string; values: RowValues }) {
+function CallToolStepDetails({ step }: { step: CallToolStep }) {
+  const { data: servers, error } = useQuery(mcpServersQuery());
+  const server = servers?.find(({ id }) => id === step.serverId);
+  const input = listInputValues(step.input).map(({ name, value }) => [name, value] as const);
+
+  return (
+    <div className="space-y-3">
+      <ErrorAlert title="Could not load the connected servers" error={error} />
+      {server ? (
+        <p className="m-0 text-xs text-muted-foreground">
+          Sends this to <span className="text-foreground">{server.name}</span> at{" "}
+          <span className="font-mono text-foreground">{server.host}</span>
+        </p>
+      ) : servers ? (
+        <p className="m-0 text-xs text-destructive">
+          The server of this tool is not connected any more, so this step fails.
+        </p>
+      ) : null}
+      <FieldMappingTable title="Input" name="Field" values={Object.fromEntries(input)} />
+    </div>
+  );
+}
+
+function FieldMappingTable({
+  title,
+  name = "Column",
+  values,
+}: {
+  title: string;
+  name?: string;
+  values: RowValues;
+}) {
   const fields = Object.entries(values);
   if (fields.length === 0) {
     return null;
@@ -111,7 +158,7 @@ function FieldMappingTable({ title, values }: { title: string; values: RowValues
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="h-8 w-[38%] px-3 text-xs">Column</TableHead>
+            <TableHead className="h-8 w-[38%] px-3 text-xs">{name}</TableHead>
             <TableHead className="h-8 px-3 text-xs">Value</TableHead>
           </TableRow>
         </TableHeader>
