@@ -107,8 +107,15 @@ export default function ChatScreen() {
           inverted
           data={chat ? chat.messages.toReversed() : []}
           keyExtractor={({ id }) => String(id)}
-          renderItem={({ item }) =>
-            chat ? <ChatMessage chatId={chat.id} message={item} approvals={approvals} /> : null
+          renderItem={({ item, index }) =>
+            chat ? (
+              <ChatMessage
+                chatId={chat.id}
+                message={item}
+                isLatest={index === 0}
+                approvals={approvals}
+              />
+            ) : null
           }
           // Keeps the place of a user who reads back. From 1, because the answer itself grows.
           maintainVisibleContentPosition={isAtEnd ? undefined : { minIndexForVisible: 1 }}

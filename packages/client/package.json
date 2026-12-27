@@ -15,7 +15,8 @@
     "./questions": "./src/questions.ts",
     "./react": "./src/react.ts",
     "./relay": "./src/relay.ts",
-    "./saved": "./src/saved.ts"
+    "./saved": "./src/saved.ts",
+    "./server-offer": "./src/server-offer.ts"
   },
   "dependencies": {
     "@clanki/connect": "workspace:*",

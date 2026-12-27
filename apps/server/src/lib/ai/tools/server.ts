@@ -27,6 +27,7 @@ import {
   updateRowSchema,
 } from "@clanki/contracts/ontology/types";
 import { deleteAppSchema, saveAppSchema } from "@clanki/contracts/apps/types";
+import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrations/mcp";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { removeNoteSchema, saveNoteSchema } from "@clanki/contracts/notes/types";
 import { toToolInput } from "@clanki/contracts/tool-input";
@@ -41,6 +42,8 @@ import {
   connectedToolNameSchema,
   createConnectedTools,
   describeConnectedTool,
+  describeServers,
+  offerServer,
 } from "./connected.ts";
 import { saveApp } from "../app-writer.ts";
 import { defineTool } from "./define.ts";
@@ -157,6 +160,20 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
         "Get what a call_tool step of an automation needs to call a tool of a connected server: serverId, tool, and the JSON Schemas of its input and output (null when the server does not say). Does not call the tool.",
       inputSchema: toToolInput(connectedToolNameSchema),
       run: ({ name }) => describeConnectedTool(userId, name),
+    }),
+    defineTool({
+      name: "list_servers",
+      description:
+        "List the servers of others whose tools you can use: the connected ones, with their status (expired: the user has to sign in again, error: it did not work the last time), and the ones that Clanki knows and the user can connect.",
+      inputSchema: noInputSchema,
+      run: () => describeServers(userId),
+    }),
+    defineTool({
+      name: OFFER_SERVER_TOOL,
+      description:
+        "Show the user a card in this chat to connect a server, or to sign in to it again. This connects nothing: only the user can do that, in the card, which then has a button to go on. You get the tools of the server with their next message, so end your answer after this.",
+      inputSchema: toToolInput(offerServerSchema),
+      run: ({ server }) => offerServer(userId, server),
     }),
     defineTool({
       name: "create_automation",

@@ -10,12 +10,14 @@ import {
   SETUP_ERRORS,
   TOOL_STATE_LABELS,
 } from "@clanki/client/data/chats";
+import { getOfferedServer } from "@clanki/client/server-offer";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { QuestionCard } from "#/components/question-card.tsx";
+import { ServerOfferCard } from "#/components/server-offer-card.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
@@ -24,9 +26,14 @@ import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { ChatMessage as Message, ChatPart } from "@clanki/contracts/chats/types";
 
-type ChatMessageProps = { chatId: string; message: Message; approvals: Approvals };
+type ChatMessageProps = {
+  chatId: string;
+  message: Message;
+  isLatest: boolean;
+  approvals: Approvals;
+};
 
-export function ChatMessage({ chatId, message, approvals }: ChatMessageProps) {
+export function ChatMessage({ chatId, message, isLatest, approvals }: ChatMessageProps) {
   const isUser = message.role === "user";
   const activity = getAssistantActivity(message);
   const hasActivity =
@@ -38,8 +45,15 @@ export function ChatMessage({ chatId, message, approvals }: ChatMessageProps) {
     <View style={{ gap: 10, alignItems: isUser ? "flex-end" : "stretch" }}>
       {hasActivity ? <Activity label={getLabel(message, activity)} activity={activity} /> : null}
       {message.parts.map((part, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
-        <Part key={index} chatId={chatId} part={part} isUser={isUser} approvals={approvals} />
+        <Part
+          // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
+          key={index}
+          chatId={chatId}
+          part={part}
+          isUser={isUser}
+          isLatest={isLatest && message.status !== "running"}
+          approvals={approvals}
+        />
       ))}
       {message.status === "stopped" ? <BodyText isMuted>You stopped this answer.</BodyText> : null}
       <ErrorAlert
@@ -58,9 +72,15 @@ function getLabel({ parts }: Message, { isRunning, toolCalls }: AssistantActivit
   return isRunning && parts.at(-1)?.type !== "text" ? "Thinking…" : "Reasoning";
 }
 
-type PartProps = { chatId: string; part: ChatPart; isUser: boolean; approvals: Approvals };
+type PartProps = {
+  chatId: string;
+  part: ChatPart;
+  isUser: boolean;
+  isLatest: boolean;
+  approvals: Approvals;
+};
 
-function Part({ chatId, part, isUser, approvals }: PartProps) {
+function Part({ chatId, part, isUser, isLatest, approvals }: PartProps) {
   const colors = useColors();
   if (part.type === "image") {
     return <Attachment chatId={chatId} imageId={part.id} />;
@@ -70,6 +90,10 @@ function Part({ chatId, part, isUser, approvals }: PartProps) {
   }
   if (part.type === "tool-call" && isApprovalVisible(part)) {
     return <ToolApprovalCard call={part} approvals={approvals} />;
+  }
+  const offered = getOfferedServer(part);
+  if (offered !== null) {
+    return <ServerOfferCard chatId={chatId} offered={offered} isLatest={isLatest} />;
   }
   if (part.type !== "text" || part.text.trim() === "") {
     return null;

@@ -119,6 +119,8 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   which includes the tools of connected MCP servers. A tool that needs approval runs only after a
   recorded approval, once, with the recorded input. The tests must still prove this after an AI SDK
   upgrade.
+- The AI never connects an MCP server. `offer_server` only shows a card, and the owner connects there. It
+  takes no address, because connecting calls the address, which could carry data away.
 - An automation calls tools of MCP servers without the AI, so not through the gate. The owner approves
   the automation instead, and the card names the server from what is connected, never from what the AI
   says. A call that can have taken effect is never made again.
