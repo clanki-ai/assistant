@@ -38,10 +38,10 @@ export default function ProvidersScreen() {
   return (
     <Page>
       {!providers.data && !providers.error ? (
-        <ActivityIndicator accessibilityLabel="Loading the providers" />
+        <ActivityIndicator accessibilityLabel="Loading the AI" />
       ) : null}
       <LoadError
-        title="Could not load the AI providers"
+        title="Could not load the AI"
         error={providers.error}
         isRetrying={reload.isPending}
         onRetry={reload.run}

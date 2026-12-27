@@ -40,7 +40,7 @@ export default function SettingsScreen() {
   const forget = () =>
     Alert.alert(
       "Sign out only on this phone?",
-      "The server cannot be told. Also remove this phone from the list in the desktop app, under Settings, Account.",
+      "Clanki on your computer does not hear about this. Also remove this phone from the list in the desktop app, under Settings, Account.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Sign out", style: "destructive", onPress: () => leave.run() },
@@ -61,7 +61,7 @@ export default function SettingsScreen() {
           <ActionRow
             isLink
             icon="cpu"
-            title="Providers"
+            title="AI"
             {...providers}
             onPress={() => router.push("/settings/providers")}
           />

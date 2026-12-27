@@ -92,11 +92,15 @@ export function IntegrationsSection() {
   const serverProblems = (
     <>
       <ErrorAlert
-        title={servers ? "Could not refresh the servers" : "Could not load the servers"}
+        title={
+          servers
+            ? "Could not refresh the connected services"
+            : "Could not load the connected services"
+        }
         error={mcp.error}
         action={<RetryButton isBusy={mcp.isLoading} onRetry={refreshServers.run} />}
       />
-      <ErrorAlert title="Could not check the servers" error={check.error} />
+      <ErrorAlert title="Could not check the connected services" error={check.error} />
     </>
   );
 
@@ -140,7 +144,7 @@ export function IntegrationsSection() {
       {mailProblem}
       {serverProblems}
       {(!integrations && !mail.error) || (!servers && !mcp.error) ? (
-        <CollectionStatusCard message="Loading integrations…" />
+        <CollectionStatusCard message="Loading your services…" />
       ) : null}
       {isGmailConnected || hasServers ? (
         <IntegrationGroup title="Connected">
@@ -173,8 +177,8 @@ export function IntegrationsSection() {
       ) : null}
       {isDesktop ? null : (
         <p className="m-0 text-sm text-muted-foreground">
-          To connect other services or a server of your own, open the Clanki app on the computer
-          that it runs on.
+          To connect other services or an MCP server, open the Clanki app on the computer that runs
+          Clanki.
         </p>
       )}
     </>
@@ -194,7 +198,7 @@ function Details({ onBack, children }: { onBack: () => void; children: ReactNode
     <>
       <Button size="sm" variant="ghost" className="-ml-2 self-start" onClick={onBack}>
         <ArrowLeft aria-hidden />
-        All integrations
+        All services
       </Button>
       {children}
     </>

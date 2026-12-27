@@ -41,7 +41,7 @@ export function ProvidersSection() {
     <>
       {data?.some(({ status }) => status.state === "ready") ? <ModelSettings /> : null}
       <SettingsGroup
-        title="AI providers"
+        title="Available AI"
         action={
           <Button
             size="sm"
@@ -58,12 +58,12 @@ export function ProvidersSection() {
             Check again
           </Button>
         }
-        problem={<ErrorAlert title="Could not check the providers" error={error} />}
+        problem={<ErrorAlert title="Could not check the AI" error={error} />}
       >
         {data ? (
           data.map((provider) => <ProviderItem key={provider.name} provider={provider} />)
         ) : error ? null : (
-          <Item className="text-muted-foreground">Checking the providers on the server…</Item>
+          <Item className="text-muted-foreground">Checking…</Item>
         )}
       </SettingsGroup>
     </>
@@ -122,7 +122,7 @@ function ProviderItem({ provider }: { provider: ProviderInfo }) {
           {describeStatus(status)}
           {status.program ? (
             <span className="block">
-              {status.program.name} {status.program.version} on the server
+              {status.program.name} {status.program.version} on the computer that runs Clanki
             </span>
           ) : null}
         </ItemDescription>
@@ -176,11 +176,11 @@ function ProviderItem({ provider }: { provider: ProviderInfo }) {
       <ConfirmDialog
         open={confirmingSignOut}
         onOpenChange={setConfirmingSignOut}
-        title={`Sign out of ${displayName} on the server?`}
+        title={`Sign out of ${displayName}?`}
         action="Sign out"
         onConfirm={() => leave.run(name)}
       >
-        This also signs out {displayName}’s own program on the server.
+        This also signs out {displayName}’s own program on the computer that runs Clanki.
       </ConfirmDialog>
     </Item>
   );

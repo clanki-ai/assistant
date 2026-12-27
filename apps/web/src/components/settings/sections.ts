@@ -11,8 +11,13 @@ import { ProvidersSection } from "#/components/settings/ProvidersSection.tsx";
 export const SETTINGS_SECTIONS = [
   { id: "account", label: "Account", icon: UserRound, component: AccountSection },
   { id: "appearance", label: "Appearance", icon: Palette, component: AppearanceSection },
-  { id: "providers", label: "Providers", icon: Bot, component: ProvidersSection },
-  { id: "integrations", label: "Integrations", icon: PlugZap, component: IntegrationsSection },
+  { id: "providers", label: "AI", icon: Bot, component: ProvidersSection },
+  {
+    id: "integrations",
+    label: "Connected services",
+    icon: PlugZap,
+    component: IntegrationsSection,
+  },
   { id: "notes", label: "Notes", icon: NotebookText, component: NotesSection },
   { id: "about", label: "About", icon: Info, component: AboutSection },
 ] as const;

@@ -15,7 +15,6 @@ import {
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
 import type { QuestionPart, QuestionReply } from "@clanki/contracts/chats/questions";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
@@ -31,6 +30,7 @@ import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 import { defineQuery, forget, invalidate, optimistic, reload, show, update } from "../cache.ts";
 import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts";
+import { toToolWords } from "../tool-labels.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
@@ -71,8 +71,6 @@ export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
 
 const parseSearch = Schema.decodeUnknownOption(Schema.Struct({ query: Schema.String }));
 
-const splitCapitals = (name: string) => name.replaceAll(/([a-z0-9])([A-Z])/g, "$1_$2");
-
 export function formatToolLabel({
   name,
   origin,
@@ -81,7 +79,7 @@ export function formatToolLabel({
 }: Pick<ToolCallPart, "name" | "origin" | "input" | "state">): string {
   const end = state === "ready" || state === "running" ? "…" : "";
   if (origin) {
-    return `${origin.server}: ${toReadableName(splitCapitals(origin.tool))}${end}`;
+    return `${origin.server}: ${toToolWords(origin.tool)}${end}`;
   }
   const { doing, done } = getOwnToolLabel(name);
   const label = state === "finished" ? done : doing;
