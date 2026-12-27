@@ -51,6 +51,9 @@ Every build listens to one channel on expo.dev. Clanki dev has `development`, an
 it starts. The app from TestFlight has `production`: it downloads an update when it starts, and uses it
 from the start after that. Every merge into `main` publishes to both, so you do not have to.
 
+Settings, About shows the version of the build and the update that runs, by the start of its ID on
+expo.dev.
+
 So the app can be newer than your server. A screen that needs something your
 server does not have yet then shows "The server gave an answer that Clanki cannot read." or an error that
 the server gives. Update your server then. Issue #384 is about apps that work with an older server.

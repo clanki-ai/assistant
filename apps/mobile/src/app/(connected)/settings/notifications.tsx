@@ -8,10 +8,12 @@ import {
   turnOnNotifications,
 } from "@clanki/client/data/notifications";
 import { useMutation } from "@clanki/client/react";
+import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
-import { RowGroup, RowText, Section } from "#/components/section.tsx";
+import { Page } from "#/components/page.tsx";
+import { RowGroup, RowText } from "#/components/section.tsx";
 import { areNotificationsForbidden, getPushToken } from "#/lib/notifications.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
@@ -19,7 +21,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 type Registration = { isPending: boolean; error: Error | null };
 
-export function NotificationSettings() {
+export default function NotificationsScreen() {
   const colors = useColors();
   const isOnScreen = useIsOnScreen();
   const { data, error, isLoading } = useScreenQuery(notificationsQuery());
@@ -79,7 +81,7 @@ export function NotificationSettings() {
     isChecking || wanted === data?.isOn ? null : (registration.error ?? writeError);
 
   return (
-    <Section title="Notifications">
+    <Page>
       {!data && !error ? (
         <ActivityIndicator accessibilityLabel="Loading the notifications" />
       ) : null}
@@ -102,10 +104,7 @@ export function NotificationSettings() {
               backgroundColor: colors.card,
             }}
           >
-            <RowText
-              title="Notify this phone"
-              detail="When Clanki answers, has a question or needs your approval, or an automation has news"
-            />
+            <RowText title="Notify this phone" />
             <Switch
               accessibilityLabel="Notify this phone"
               value={isChanging ? wanted === true : data.isOn}
@@ -114,6 +113,11 @@ export function NotificationSettings() {
             />
           </View>
         </RowGroup>
+      ) : null}
+      {data ? (
+        <BodyText isMuted>
+          When Clanki answers, has a question or needs your approval, or an automation has news.
+        </BodyText>
       ) : null}
       {isForbidden && (data?.isOn || wanted) ? (
         <ErrorAlert
@@ -127,6 +131,6 @@ export function NotificationSettings() {
         error={changeError}
         action={<Button label="Try again" onPress={() => change(wanted === true)} />}
       />
-    </Section>
+    </Page>
   );
 }

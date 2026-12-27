@@ -4,5 +4,5 @@ import { Button } from "#/components/button.tsx";
 
 export function SetupHint() {
   const router = useRouter();
-  return <Button label="Open settings" onPress={() => router.push("/settings")} />;
+  return <Button label="Open settings" onPress={() => router.push("/settings/providers")} />;
 }

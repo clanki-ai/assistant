@@ -202,7 +202,7 @@ export default function ChatScreen() {
                   value={modelChoice}
                   isProviderFixed={chat !== undefined}
                   isCompact={isCompact}
-                  onOpenSettings={() => router.push("/settings")}
+                  onOpenSettings={() => router.push("/settings/providers")}
                   onChoose={(choice) =>
                     chat
                       ? changeModel.run({ chatId: chat.id, model: choice.model })

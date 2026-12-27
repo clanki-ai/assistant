@@ -11,6 +11,7 @@ import { useMutation } from "@clanki/client/react";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
+import { Page } from "#/components/page.tsx";
 import { RowGroup, RowText, Section } from "#/components/section.tsx";
 import { formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -19,7 +20,7 @@ import type { Device } from "@clanki/contracts/api/devices";
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-export function DeviceList() {
+export default function DevicesScreen() {
   const devices = useScreenQuery(devicesQuery());
   const reload = useMutation(reloadDevices);
   const remove = useMutation(removeDevice);
@@ -27,11 +28,13 @@ export function DeviceList() {
   const hasRemoveError =
     remove.isPending || (remove.error && devices.data?.some(({ id }) => id === removed));
 
-  const current = devices.data?.filter(({ isCurrent }) => isCurrent) ?? [];
-  const others = devices.data?.filter(({ isCurrent }) => !isCurrent) ?? [];
+  const groups = [
+    { title: "This phone", devices: devices.data?.filter(({ isCurrent }) => isCurrent) },
+    { title: "Other devices", devices: devices.data?.filter(({ isCurrent }) => !isCurrent) },
+  ];
 
   return (
-    <Section title="Devices with access">
+    <Page>
       {!devices.data && !devices.error ? (
         <ActivityIndicator accessibilityLabel="Loading the devices" />
       ) : null}
@@ -41,24 +44,28 @@ export function DeviceList() {
         isRetrying={reload.isPending}
         onRetry={reload.run}
       />
-      {devices.data ? (
-        <RowGroup>
-          {[...current, ...others].map((device) => (
-            <DeviceRow
-              key={device.id}
-              device={device}
-              isRemoving={remove.isPending && removed === device.id}
-              isDisabled={remove.isPending}
-              error={removed === device.id ? remove.error : null}
-              onRemove={() => {
-                setRemoved(device.id);
-                remove.run(device.id);
-              }}
-            />
-          ))}
-        </RowGroup>
-      ) : null}
-    </Section>
+      {groups.map(({ title, devices: shown }) =>
+        shown && shown.length > 0 ? (
+          <Section key={title} title={title}>
+            <RowGroup>
+              {shown.map((device) => (
+                <DeviceRow
+                  key={device.id}
+                  device={device}
+                  isRemoving={remove.isPending && removed === device.id}
+                  isDisabled={remove.isPending}
+                  error={removed === device.id ? remove.error : null}
+                  onRemove={() => {
+                    setRemoved(device.id);
+                    remove.run(device.id);
+                  }}
+                />
+              ))}
+            </RowGroup>
+          </Section>
+        ) : null,
+      )}
+    </Page>
   );
 }
 
@@ -91,7 +98,7 @@ function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRo
           title={name}
           detail={
             device.isCurrent
-              ? "This phone"
+              ? `Added ${formatTime(device.createdAt)}`
               : `Added ${formatTime(device.createdAt)}\nLast used ${day.format(device.lastUsedAt)}`
           }
         />
