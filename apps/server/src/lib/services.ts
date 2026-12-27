@@ -10,7 +10,6 @@ import { MailServer } from "@clanki/integrations/mail/connection";
 import { LoginLimit } from "@clanki/integrations/mail/login-limit";
 import { MailSync } from "@clanki/integrations/mail/mail-sync";
 import { AiRequests } from "#/lib/ai/requests.ts";
-import { AiProviders } from "#/lib/ai/service.ts";
 import { SignIns } from "#/lib/ai/sign-in.ts";
 import { FailureLimiter } from "#/lib/auth/limiter.ts";
 import { PhoneAddresses } from "#/lib/auth/phone-address.ts";
@@ -25,7 +24,6 @@ const layer = jobRunnerLayer.pipe(
   // What the jobs use, so it stops after them.
   Layer.provideMerge(
     Layer.mergeAll(
-      AiProviders.layer,
       AiRequests.layer,
       FailureLimiter.layer,
       PhoneAddresses.layer,

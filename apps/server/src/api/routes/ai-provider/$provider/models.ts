@@ -4,7 +4,7 @@ import { defineRoute } from "#/api/route.ts";
 import { modelsApi } from "@clanki/contracts/api/endpoints";
 
 import { untilStopped } from "#/lib/ai/requests.ts";
-import { AiProviders, requireProviderName } from "#/lib/ai/service.ts";
+import { getProvider, requireProviderName } from "#/lib/ai/service.ts";
 import { chooseAiModel } from "#/lib/ai/settings.ts";
 import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
@@ -23,8 +23,7 @@ export const modelsRoute = defineRoute(modelsApi, {
   GET: async ({ request, params }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {
-        const ai = yield* AiProviders;
-        const provider = yield* ai.get(params.provider);
+        const provider = yield* getProvider(params.provider);
         const models = yield* untilStopped(provider.models).pipe(
           Effect.catchDefect((error) => {
             captureUnexpectedError(error, { source: "ai_provider", provider: params.provider });

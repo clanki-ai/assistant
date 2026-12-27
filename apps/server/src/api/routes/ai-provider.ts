@@ -5,7 +5,7 @@ import { defineRoute } from "#/api/route.ts";
 import { aiProvidersApi } from "@clanki/contracts/api/endpoints";
 
 import { untilStopped } from "#/lib/ai/requests.ts";
-import { AiProviders, requireProviderName } from "#/lib/ai/service.ts";
+import { getProvider, requireProviderName } from "#/lib/ai/service.ts";
 import { chooseAiProvider, loadAiSettings } from "#/lib/ai/settings.ts";
 import { getSignInStep } from "#/lib/ai/sign-in.ts";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
@@ -17,10 +17,9 @@ export const aiProvidersRoute = defineRoute(aiProvidersApi, {
   GET: async ({ request }) =>
     runAuthenticatedApiEffect(request, () =>
       Effect.gen(function* () {
-        const ai = yield* AiProviders;
         const settings = yield* loadAiSettings;
         const describe = Effect.fnUntraced(function* (name: (typeof PROVIDER_NAMES)[number]) {
-          const provider = yield* ai.get(name);
+          const provider = yield* getProvider(name);
           const info: ProviderInfo = {
             name,
             displayName: provider.displayName,

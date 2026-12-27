@@ -11,7 +11,7 @@ import type { SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { AppError, isAppError } from "@clanki/contracts/errors";
 import { captureError } from "#/lib/sentry/capture.ts";
 
-import { AiProviders } from "./service.ts";
+import { getProvider } from "./service.ts";
 
 class SignInFailed extends AppError {
   readonly _tag = "SignInFailed";
@@ -75,8 +75,7 @@ function describeFailure(cause: Cause.Cause<AppError>): SignInFailed {
 /** Starts over when a sign-in was already going on. Returns the page that the user has to open. */
 export const startSignIn = Effect.fnUntraced(function* (name: ProviderName) {
   const { last, fibers } = yield* SignIns;
-  const ai = yield* AiProviders;
-  const provider = yield* ai.get(name);
+  const provider = yield* getProvider(name);
   yield* cancelSignIn(name);
 
   const page = yield* Deferred.make<SignInStepInfo, SignInFailed>();

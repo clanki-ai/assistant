@@ -8,16 +8,15 @@ import type { MailSettings } from "@clanki/integrations/mail/settings";
 import * as Effect from "effect/Effect";
 
 import { generateStructured } from "#/lib/ai/generate.ts";
-import type { AiProviders } from "#/lib/ai/service.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
 /** Everything that runs in the background. `startRuntime()` lets it begin. */
-export const jobRunnerLayer = JobRunner.layer<AiProviders | Db | MailSettings | MailSync>({
+export const jobRunnerLayer = JobRunner.layer<Db | MailSettings | MailSync>({
   handlers: [
     handleJob(automationRunJob, {
       run: Effect.fnUntraced(function* (job, context) {
-        const services = yield* Effect.context<AiProviders | Db>();
+        const services = yield* Effect.context<Db>();
         yield* executeAutomationRun(job, context, (options) =>
           Effect.provideContext(generateStructured(options), services),
         );
