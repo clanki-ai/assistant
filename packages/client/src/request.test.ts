@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
-import { defineApi, endpoint, noContent } from "@clanki/contracts/api/contract";
+import { defineApi, endpoint, noContent, readEndpoint } from "@clanki/contracts/api/contract";
 
 import { openSession } from "./data/session.ts";
 import { allowTime, request } from "./request.ts";
@@ -22,7 +22,10 @@ import {
 } from "./testing/server.ts";
 
 const filmsApi = defineApi("/api/films", {
-  GET: endpoint({ data: Schema.Array(Schema.Struct({ seenAt: Schema.DateFromString })) }),
+  GET: readEndpoint({
+    data: Schema.Array(Schema.Struct({ seenAt: Schema.DateFromString })),
+    topics: "none",
+  }),
   DELETE: endpoint({ data: noContent }),
 });
 const gone = { _tag: "Unreachable", message: "Is Clanki running?" };

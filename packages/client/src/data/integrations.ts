@@ -10,11 +10,7 @@ import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { defineQuery, invalidate, update } from "../cache.ts";
 import { request } from "../request.ts";
 
-export const integrationsQuery = defineQuery(() => ({
-  load: request(integrationsApi, "GET"),
-  // The server syncs by itself, and has no events that tell how it goes.
-  refreshEvery: () => "3 seconds",
-}));
+export const integrationsQuery = defineQuery(() => ({ load: request(integrationsApi, "GET") }));
 
 export const refreshIntegrations = invalidate(integrationsQuery());
 

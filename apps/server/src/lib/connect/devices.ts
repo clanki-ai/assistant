@@ -3,6 +3,8 @@ import { union } from "drizzle-orm/sqlite-core";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import { appSettings, oneTimeLinks, sessions } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
@@ -14,11 +16,12 @@ export const isConnectOn = Effect.map(
 );
 
 export const saveConnect = (isOn: boolean) =>
-  query(async (db) =>
-    isOn
+  query(async (db) => {
+    await (isOn
       ? db.insert(appSettings).values({ name: "connect", value: "on" }).onConflictDoNothing()
-      : db.delete(appSettings).where(isSetting),
-  );
+      : db.delete(appSettings).where(isSetting));
+    announce([topics.connect]);
+  });
 
 /**
  * The hashes of the tokens that the relay lets through: of open sessions and of unused links. Those

@@ -3,8 +3,10 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import { oneTimeLinks, sessions, user } from "@clanki/db/schema";
+import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
+import { topics } from "@clanki/contracts/topics";
 
 import { announceEnd, waitForEnd } from "./session-end.ts";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
@@ -39,8 +41,8 @@ export const createSession = Effect.fnUntraced(function* (
   const token = createToken();
   const now = yield* Clock.currentTimeMillis;
   const createdAt = new Date(now);
-  yield* query((db) =>
-    db.batch([
+  yield* query(async (db) => {
+    await db.batch([
       db.delete(sessions).where(lte(sessions.expiresAt, createdAt)),
       db.insert(sessions).values({
         id: token.id,
@@ -52,8 +54,9 @@ export const createSession = Effect.fnUntraced(function* (
         relayDevice,
         expiresAt: new Date(now + SESSION_LIFETIME_MS),
       }),
-    ]),
-  );
+    ]);
+    announce([topics.devices]);
+  });
   return formatToken(token);
 });
 
@@ -79,7 +82,11 @@ export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "b
   if (expiresAt.getTime() - session.expiresAt.getTime() < DAY_MS) {
     return session;
   }
-  yield* query((db) => db.update(sessions).set({ expiresAt }).where(eq(sessions.id, session.id)));
+  yield* query(async (db) => {
+    await db.update(sessions).set({ expiresAt }).where(eq(sessions.id, session.id));
+    // When a device was used last, which this tells once a day.
+    announce([topics.devices]);
+  });
   return { ...session, expiresAt };
 });
 
@@ -95,7 +102,10 @@ export const listSessions = Effect.gen(function* () {
 });
 
 export const deleteSession = Effect.fnUntraced(function* (id: string) {
-  yield* query((db) => db.delete(sessions).where(eq(sessions.id, id)));
+  yield* query(async (db) => {
+    await db.delete(sessions).where(eq(sessions.id, id));
+    announce([topics.devices]);
+  });
   yield* announceEnd(id);
 });
 
@@ -109,9 +119,13 @@ class DeviceNotFound extends AppError {
 
 export const deleteDeviceSession = Effect.fnUntraced(function* (id: string) {
   const isDevice = and(eq(sessions.id, id), ne(sessions.kind, "desktop"));
-  const deleted = yield* query((db) =>
-    db.delete(sessions).where(isDevice).returning({ id: sessions.id }),
-  );
+  const deleted = yield* query(async (db) => {
+    const devices = await db.delete(sessions).where(isDevice).returning({ id: sessions.id });
+    if (devices.length > 0) {
+      announce([topics.devices]);
+    }
+    return devices;
+  });
   if (deleted.length === 0) {
     return yield* Effect.fail(new DeviceNotFound());
   }

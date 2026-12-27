@@ -2,12 +2,15 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 
 import { AppError } from "@clanki/contracts/errors";
 import type { accountRequestSchema } from "@clanki/contracts/connect/account";
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
@@ -48,6 +51,16 @@ export class Connect extends Context.Service<
   );
 }
 
+/** Most of what the relay says, it said before. */
+function changeState(state: State, changes: Partial<State>) {
+  const before = { ...state };
+  Object.assign(state, changes);
+  // With a copy, because `Equal` remembers what it said about an object.
+  if (!Equal.equals(before, { ...state })) {
+    announce([topics.connect]);
+  }
+}
+
 /** Null once it has expired. */
 const findSignIn = Effect.gen(function* () {
   const { signIn } = (yield* Connect).state;
@@ -60,14 +73,14 @@ const stayConnected = Effect.gen(function* () {
   let pauseMs = FIRST_PAUSE_MS;
   const news = {
     onConnected: (needsAccount: boolean) => {
-      Object.assign(state, {
+      changeState(state, {
         isConnected: true,
         account: needsAccount ? "connected" : null,
         signIn: null,
-      } satisfies State);
+      });
     },
     onNoAccount: () => {
-      state.account = "missing";
+      changeState(state, { account: "missing" });
     },
   };
   for (;;) {
@@ -78,7 +91,7 @@ const stayConnected = Effect.gen(function* () {
       ),
       Effect.ensuring(
         Effect.sync(() => {
-          state.isConnected = false;
+          changeState(state, { isConnected: false });
         }),
       ),
     );
@@ -86,7 +99,9 @@ const stayConnected = Effect.gen(function* () {
     if ((yield* Clock.currentTimeMillis) - startedAt > LONGEST_PAUSE_MS) {
       pauseMs = FIRST_PAUSE_MS;
     }
-    yield* Effect.sleep((yield* findSignIn) ? SIGN_IN_PAUSE_MS : pauseMs);
+    const signIn = yield* findSignIn;
+    changeState(state, { signIn });
+    yield* Effect.sleep(signIn ? SIGN_IN_PAUSE_MS : pauseMs);
     pauseMs = Math.min(pauseMs * 2, LONGEST_PAUSE_MS);
   }
 });
@@ -127,7 +142,7 @@ export const switchConnect = Effect.fnUntraced(function* (isOn: boolean) {
         ? FiberHandle.run(connection, stayConnected, { onlyIfMissing: true })
         : Effect.andThen(
             stopConnect,
-            Effect.sync(() => Object.assign(state, NOT_CONNECTED)),
+            Effect.sync(() => changeState(state, NOT_CONNECTED)),
           );
     }),
   );
@@ -151,7 +166,7 @@ export const signInToConnect = Effect.gen(function* () {
       if (!(yield* isConnectOn)) {
         return yield* Effect.fail(new ConnectIsOff());
       }
-      state.signIn = yield* requestAccount;
+      changeState(state, { signIn: yield* requestAccount });
       yield* connectAgain;
     }),
   );
@@ -165,7 +180,7 @@ export const disconnectFromAccount = Effect.gen(function* () {
     turn,
     Effect.gen(function* () {
       yield* disconnectAccount;
-      state.account = "missing";
+      changeState(state, { account: "missing" });
       if (yield* isConnectOn) {
         yield* connectAgain;
       }

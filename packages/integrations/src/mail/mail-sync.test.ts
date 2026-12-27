@@ -15,7 +15,9 @@ import { beforeEach, vi } from "vite-plus/test";
 import type { ReportError } from "@clanki/contracts/errors";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { parseJsonRecord } from "@clanki/contracts/parse";
+import { topics } from "@clanki/contracts/topics";
 import type { Database } from "@clanki/db";
+import { announce } from "@clanki/db/changes";
 import { createCredentialStore } from "@clanki/db/credentials";
 import { integrations, integrationSyncRuns, jobs, storedCredentials } from "@clanki/db/schema";
 import { Db } from "@clanki/db/service";
@@ -36,6 +38,8 @@ import {
   syncMailboxNow,
 } from "./mail-sync.ts";
 import { MailSettings } from "./settings.ts";
+
+vi.mock(import("@clanki/db/changes"), { spy: true });
 
 const KEY = "abcdefghijklmnop";
 const INPUT = { type: "gmail", address: "ada@gmail.com", key: KEY } as const;
@@ -251,6 +255,23 @@ it.effect("connects again after a drop, and waits longer each time that fails", 
     yield* waitFor(async () =>
       expect(await listIntegrations()).toMatchObject([{ lastSyncError: "Unreachable" }]),
     );
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("tells open apps how a sync ended once, and not for each message", () =>
+  Effect.gen(function* () {
+    const integrationId = yield* connect;
+    vi.mocked(announce).mockClear();
+    yield* settle(syncMailboxNow(integrationId));
+    const told = vi.mocked(announce).mock.calls.flatMap(([changed]) => changed);
+    expect(told).toStrictEqual([
+      ...Array.from({ length: 3 }, () => topics.rows("email")),
+      topics.integrations,
+    ]);
+
+    vi.mocked(announce).mockClear();
+    yield* disconnectMailbox(integrationId);
+    expect(announce).toHaveBeenCalledExactlyOnceWith([topics.integrations]);
   }).pipe(Effect.provide(services)),
 );
 

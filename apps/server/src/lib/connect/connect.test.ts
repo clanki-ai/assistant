@@ -18,6 +18,8 @@ import {
   type RelayMessage,
 } from "@clanki/contracts/connect/relay";
 import { parseOrNull } from "@clanki/contracts/parse";
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import { oneTimeLinks } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
@@ -39,6 +41,7 @@ vi.mock(import("#/lib/runtime.ts"), () => ({
   startRuntime: () => Promise.resolve(),
   stopRuntime: () => Promise.resolve(),
 }));
+vi.mock(import("@clanki/db/changes"), { spy: true });
 const directory = mkdtempSync(join(tmpdir(), "clanki-connect-"));
 vi.stubEnv("CLANKI_HOME", directory);
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -183,6 +186,27 @@ it("connects to the relay only while the switch is on", async () => {
   expect(sockets).toHaveLength(1);
 });
 
+const countChanges = () =>
+  vi.mocked(announce).mock.calls.filter(([changed]) => changed.includes(topics.connect)).length;
+
+it("tells open apps when the relay is reached or lost, and not each time that it is asked", async () => {
+  await runEffect(switchConnect(true));
+  vi.mocked(announce).mockClear();
+  const socket = await connectServer();
+  const lookAgain = async () => {
+    socket.devices = null;
+    await runEffect(createConnectLink);
+    await eventually(() => expect(socket.devices).not.toBeNull());
+  };
+  await lookAgain();
+  await lookAgain();
+  expect(countChanges()).toBe(1);
+
+  socket.close();
+  await findSocket(2);
+  expect(countChanges()).toBe(2);
+});
+
 const challenge = {
   type: "challenge",
   nonce: "n".repeat(43),
@@ -250,6 +274,17 @@ it("asks for a sign-in when the relay requires an account, and notices when it i
     `disconnect ${serverId}`,
     `disconnect ${serverId}`,
   ]);
+});
+
+it("tells open apps when a sign-in that nobody confirmed has expired", async () => {
+  fakeAccounts();
+  await runEffect(switchConnect(true));
+  await runEffect(signInToConnect);
+  vi.setSystemTime("2100-01-01T00:00:01.000Z");
+  vi.mocked(announce).mockClear();
+  (await findSocket(2)).close();
+  await eventually(() => expect(announce).toHaveBeenCalledExactlyOnceWith([topics.connect]));
+  expect(await runEffect(getConnectState)).toMatchObject({ signIn: null });
 });
 
 it("keeps to 6 devices", async () => {

@@ -16,6 +16,7 @@ import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation, deleteAutomation } from "./registry.ts";
 import { listAutomationRuns } from "./runs.ts";
 
+const NOTHING = { getStatements: () => [], topics: [] };
 const userId = "user-1";
 const onError = vi.fn<ReportError>();
 const database = setUpTestDatabase();
@@ -137,16 +138,13 @@ it("saves the row and reports the error when automations cannot be read", async 
 it("saves the row when a matching automation is deleted just before", async () => {
   // Runs after the automations were looked up, and before the row is written.
   subscribeToRowEvents("deletion", () =>
-    deleteAutomation(automationId, userId).pipe(
-      Effect.orDie,
-      Effect.as(() => []),
-    ),
+    deleteAutomation(automationId, userId).pipe(Effect.orDie, Effect.as(NOTHING)),
   );
 
   try {
     await insertOrders({ type: "api", userId }, "book");
   } finally {
-    subscribeToRowEvents("deletion", () => Effect.succeed(() => []));
+    subscribeToRowEvents("deletion", () => Effect.succeed(NOTHING));
   }
 
   expect(await runWithDb(listRows("order"))).toHaveLength(1);

@@ -180,7 +180,7 @@ const writeWithEvents = Effect.fnUntraced(function* (
   getStatements: (db: Database) => Array<BatchItem<"sqlite">> = () => [],
 ) {
   const source = yield* RowSource;
-  const publish = yield* publishRowEvents(
+  const additions = yield* publishRowEvents(
     changes.map(({ external, ...change }) => ({
       id: crypto.randomUUID(),
       ...change,
@@ -191,9 +191,13 @@ const writeWithEvents = Effect.fnUntraced(function* (
     })),
   );
   const rows = yield* query(async (db) => {
-    const [written] = await db.batch([db.all(write), ...getStatements(db), ...publish(db)]);
+    const [written] = await db.batch([
+      db.all(write),
+      ...getStatements(db),
+      ...additions.getStatements(db),
+    ]);
     // In here, because an interruption waits for a query and no longer.
-    announce(changes.map(({ entity }) => topics.rows(entity)));
+    announce([...changes.map(({ entity }) => topics.rows(entity)), ...additions.topics]);
     return written;
   });
   return trustRows<SavedRow>(rows);

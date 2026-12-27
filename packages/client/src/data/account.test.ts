@@ -3,12 +3,21 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
-import { data, fakeServer, open, refusal, services, settle } from "../testing/server.ts";
+import { topics } from "@clanki/contracts/topics";
+
+import {
+  data,
+  eventStream,
+  fakeServer,
+  open,
+  refusal,
+  services,
+  settle,
+} from "../testing/server.ts";
 import {
   connectQuery,
   devicesQuery,
   disconnectFromAccount,
-  newDevicesQuery,
   removeDevice,
   signInToConnect,
   switchConnect,
@@ -66,17 +75,6 @@ it.effect("takes a device off the list that was gone already", () =>
   }).pipe(Effect.provide(services)),
 );
 
-it.effect("puts a phone on the list that connects while a screen waits for it", () =>
-  Effect.gen(function* () {
-    const server = fakeServer();
-    server.answer(DEVICES, data([]));
-    const devices = yield* open(devicesQuery());
-    server.answer(DEVICES, data([makeDevice("1")]));
-    yield* open(newDevicesQuery());
-    expect(devices.read().data).toMatchObject([{ id: "1" }]);
-  }).pipe(Effect.provide(services)),
-);
-
 it.effect("shows what turning the Tailscale switch did", () =>
   Effect.gen(function* () {
     const server = fakeServer();
@@ -90,16 +88,24 @@ it.effect("shows what turning the Tailscale switch did", () =>
   }).pipe(Effect.provide(services)),
 );
 
-it.effect("follows whether the server reaches the relay once Connect is on", () =>
+it.effect("hears that the server reaches the relay after Connect was turned on here", () =>
   Effect.gen(function* () {
     const server = fakeServer();
+    const changes = eventStream();
+    server.answer("GET /api/changes", changes.answer);
     server.answer("GET /api/connect", data(connectState({})));
     server.answer("PUT /api/connect", data(connectState({ isOn: true })));
     const connect = yield* open(connectQuery());
+    changes.send({ type: "following" });
+    yield* settle;
+    yield* TestClock.adjust("1 second");
+    yield* settle;
     server.answer("GET /api/connect", data(connectState({ isOn: true, isConnected: true })));
     yield* switchConnect(true);
     expect(connect.read().data).toMatchObject({ isOn: true, isConnected: false });
-    yield* TestClock.adjust("2 seconds");
+    changes.send({ type: "changed", topics: [topics.connect] });
+    yield* settle;
+    yield* TestClock.adjust("1 second");
     yield* settle;
     expect(connect.read().data).toMatchObject({ isOn: true, isConnected: true });
   }).pipe(Effect.provide(services)),

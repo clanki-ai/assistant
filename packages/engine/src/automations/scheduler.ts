@@ -8,7 +8,9 @@ import * as Layer from "effect/Layer";
 import type { ScheduleEvent } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
+import { topics } from "@clanki/contracts/topics";
 import type { Database } from "@clanki/db";
+import { announce } from "@clanki/db/changes";
 import { automations } from "@clanki/db/schema";
 import { query, type Db } from "@clanki/db/service";
 
@@ -51,7 +53,10 @@ const startDueRun = Effect.fnUntraced(function* (row: typeof automations.$inferS
     log.info("Skipping a scheduled run, because the previous one has not finished", {
       automationId: automation.id,
     });
-    yield* query(moveOn);
+    yield* query(async (db) => {
+      await moveOn(db);
+      announce([topics.automations]);
+    });
     return;
   }
 
@@ -65,9 +70,10 @@ const startDueRun = Effect.fnUntraced(function* (row: typeof automations.$inferS
     previousAt: previous?.type === "schedule" ? previous.scheduledAt : null,
   };
   // The run first, because it looks at the time that `moveOn` changes.
-  yield* query((db) =>
-    db.batch([...automationRunStatements(db, automation, event, isStillDue), moveOn(db)]),
-  );
+  yield* query(async (db) => {
+    await db.batch([...automationRunStatements(db, automation, event, isStillDue), moveOn(db)]);
+    announce([topics.automations, topics.automationRuns(automation.id)]);
+  });
 });
 
 const makeScheduler = Effect.fnUntraced(function* (onError: ReportError) {

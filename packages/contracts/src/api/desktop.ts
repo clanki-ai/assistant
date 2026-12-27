@@ -2,12 +2,12 @@
 import * as Schema from "effect/Schema";
 
 import { strictStruct } from "../schema.ts";
-import { defineApi, endpoint, noContent } from "./contract.ts";
+import { defineApi, endpoint, noContent, readEndpoint } from "./contract.ts";
 
 const linkSchema = strictStruct({ link: Schema.String });
 
 export const desktopConnectionApi = defineApi("/api/desktop-connection", {
-  GET: endpoint({
+  GET: readEndpoint({
     data: Schema.Struct({
       /** The link that opened the app. */
       link: Schema.NullOr(Schema.String),
@@ -16,6 +16,8 @@ export const desktopConnectionApi = defineApi("/api/desktop-connection", {
       /** Whether the app uses a server on another computer. */
       isElsewhere: Schema.Boolean,
     }),
+    // The page asks only when it opens.
+    topics: "none",
   }),
   /** Connects. */
   PUT: endpoint({ body: linkSchema, data: noContent }),

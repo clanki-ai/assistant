@@ -10,11 +10,28 @@ export const topics = {
   chats: "chats",
   /** Not each piece of an answer that is being written: the events of the chat have those. */
   chat: (chatId: string) => `chat:${chatId}` as const,
+  /** Which automations there are, what is in them, and when each runs next. */
+  automations: "automations",
+  /** Which runs an automation has, and the state of each. Not its steps, which no screen shows. */
+  automationRuns: (automationId: number | string) => `automation-runs:${automationId}` as const,
+  /** Which apps there are, and what they are called. */
+  apps: "apps",
+  /** The page of one app. */
+  app: (slug: string) => `app:${slug}` as const,
+  /** Also how their last sync went. Not how far one is that runs. */
+  integrations: "integrations",
+  /** Also their tools, and what the user chose for those. */
+  mcpServers: "mcp-servers",
+  notes: "notes",
+  aiSettings: "ai-settings",
+  /** Which devices have access. */
+  devices: "devices",
+  /** Whether Connect is on, and what this server knows of the relay. */
+  connect: "connect",
 } as const;
 
-export type Topic =
-  | (typeof topics)["entities" | "chats"]
-  | ReturnType<(typeof topics)["rows" | "chat"]>;
+type Topics = (typeof topics)[keyof typeof topics];
+export type Topic = Extract<Topics, string> | ReturnType<Exclude<Topics, string>>;
 
 /** `following` comes first. What changed before that is not told. */
 export const changeEventSchema = Schema.Union([

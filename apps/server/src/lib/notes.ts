@@ -6,7 +6,9 @@ import * as Semaphore from "effect/Semaphore";
 
 import { AppError } from "@clanki/contracts/errors";
 import type { SaveNoteInput } from "@clanki/contracts/notes/types";
+import { topics } from "@clanki/contracts/topics";
 import { notes } from "@clanki/db/schema";
+import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 
 /**
@@ -78,21 +80,26 @@ export const saveNote = Effect.fnUntraced(function* (
   if (length > MAX_CHARACTERS) {
     return yield* Effect.fail(new NotesFull(length));
   }
-  yield* query((db) =>
-    db
+  yield* query(async (db) => {
+    await db
       .insert(notes)
       .values({ userId, topic, text })
-      .onConflictDoUpdate({ target: [notes.userId, notes.topic], set: { text } }),
-  );
+      .onConflictDoUpdate({ target: [notes.userId, notes.topic], set: { text } });
+    announce([topics.notes]);
+  });
 }, Semaphore.withPermit(saving));
 
 export const removeNote = Effect.fnUntraced(function* (userId: string, topic: string) {
-  const removed = yield* query((db) =>
-    db
+  const removed = yield* query(async (db) => {
+    const deleted = await db
       .delete(notes)
       .where(and(eq(notes.userId, userId), eq(notes.topic, topic)))
-      .returning({ topic: notes.topic }),
-  );
+      .returning({ topic: notes.topic });
+    if (deleted.length > 0) {
+      announce([topics.notes]);
+    }
+    return deleted;
+  });
   if (removed.length === 0) {
     return yield* Effect.fail(new NoteNotFound(topic));
   }

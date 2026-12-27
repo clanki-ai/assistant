@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { defineApi, endpoint, notJson } from "@clanki/contracts/api/contract";
+import { defineApi, notJson, readEndpoint } from "@clanki/contracts/api/contract";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { testSession } from "#/test/session.ts";
 
@@ -15,7 +15,7 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
 }));
 
 const answer = (data: unknown) => Promise.resolve(apiSuccess(data));
-const GET = endpoint({ data: Schema.Unknown });
+const GET = readEndpoint({ data: Schema.Unknown, topics: "none" });
 const cancel = vi.fn<() => void>();
 const ticketSchema = Schema.Struct({
   seats: Schema.fromJsonString(Schema.Array(Schema.Finite)),
@@ -28,13 +28,16 @@ const app = createApp([
   defineRoute(defineApi("/api/films/$id/actors/$actor", { GET }), {
     GET: ({ params }) => answer(params),
   }),
-  defineRoute(defineApi("/api/tickets/$pages", { GET: endpoint({ data: ticketSchema }) }), {
-    GET: ({ params }) => {
-      const ticket = { seats: [1, 2], pages: Number(params.pages), secret: "a.b" };
-      return Promise.resolve(apiSuccess(ticket));
+  defineRoute(
+    defineApi("/api/tickets/$pages", { GET: readEndpoint({ data: ticketSchema, topics: "none" }) }),
+    {
+      GET: ({ params }) => {
+        const ticket = { seats: [1, 2], pages: Number(params.pages), secret: "a.b" };
+        return Promise.resolve(apiSuccess(ticket));
+      },
     },
-  }),
-  defineRoute(defineApi("/api/events", { GET: endpoint({ data: notJson }) }), {
+  ),
+  defineRoute(defineApi("/api/events", { GET: readEndpoint({ data: notJson, topics: "none" }) }), {
     GET: () =>
       Promise.resolve(
         new Response(new ReadableStream({ cancel }), { headers: { "x-kind": "events" } }),

@@ -48,7 +48,8 @@ export type QueryOptions<A> = {
     | ((current: A | undefined) => Effect.Effect<A, ClientError, ClientServices>);
   readonly staleAfter?: Duration.Input;
   readonly refreshOnReturn?: boolean;
-  readonly refreshEvery?: (data: A) => Duration.Input | null;
+  /** Only for what the server cannot announce. */
+  readonly refreshEvery?: Duration.Input;
   readonly live?: {
     readonly isNeeded: (data: A) => boolean;
     readonly follow: (
@@ -324,11 +325,10 @@ function makeEntry<A>(
         mustLoad = true;
       }
       if (!mustLoad && !isLive()) {
-        const pause = base === undefined ? null : (options.refreshEvery?.(base) ?? null);
-        if (pause === null) {
+        if (base === undefined || options.refreshEvery === undefined) {
           return;
         }
-        yield* Effect.sleep(pause);
+        yield* Effect.sleep(options.refreshEvery);
         yield* isActive.await;
         mustLoad = true;
       }

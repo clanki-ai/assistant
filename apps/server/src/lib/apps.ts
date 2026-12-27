@@ -15,6 +15,8 @@ import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { AppError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
 import { parseOrNull } from "@clanki/contracts/parse";
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import { getAppsFolder } from "@clanki/home";
 import { getConfig } from "#/config/index.ts";
 
@@ -163,6 +165,7 @@ async function putFiles(input: SaveAppInput, source: string) {
     await mkdir(join(getFolder(), name), { recursive: true });
     await rename(join(draft, "app.json"), getFile(name, "app.json"));
     await rename(join(draft, "index.html"), getFile(name, "index.html"));
+    announce([topics.apps, topics.app(name)]);
   } finally {
     await rm(draft, { recursive: true, force: true });
   }
@@ -195,6 +198,7 @@ export const deleteApp = Effect.fnUntraced(function* (slug: string) {
     // Gone at once, also when a file in it cannot be removed.
     const trash = await mkdtemp(join(getFolder(), ".deleted-"));
     await rename(join(getFolder(), slug), join(trash, slug));
+    announce([topics.apps, topics.app(slug)]);
     await rm(trash, { recursive: true, force: true });
   });
 }, Semaphore.withPermit(writing));

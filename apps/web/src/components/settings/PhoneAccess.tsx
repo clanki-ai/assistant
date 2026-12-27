@@ -6,7 +6,6 @@ import {
   createPairingLink,
   deletePairingLink,
   devicesQuery,
-  newDevicesQuery,
   tailscaleQuery,
 } from "@clanki/client/data/account";
 import { useQuery } from "@clanki/client/react";
@@ -105,9 +104,7 @@ function Preparation({ hasTailscale }: { hasTailscale: boolean }) {
 /** Without an address, the code is for Connect. */
 function Pairing({ address, known }: { address: string | null; known: Set<string> | null }) {
   const [attempt, setAttempt] = useState(1);
-  // Keeps the shared list up to date. Its own data can be from when this was open before.
-  const { error } = useQuery(newDevicesQuery());
-  const { data: devices } = useQuery(devicesQuery());
+  const { data: devices, error } = useQuery(devicesQuery());
   const added = devices?.find(({ id, kind }) => kind !== "desktop" && known?.has(id) === false);
 
   if (added) {

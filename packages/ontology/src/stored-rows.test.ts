@@ -28,12 +28,15 @@ beforeEach(() => {
   events = [];
   subscribeToRowEvents("test", (event) => {
     events.push(event);
-    return Effect.succeed(() => []);
+    return Effect.succeed({ getStatements: () => [], topics: [] });
   });
 });
 
 const failToStore = () =>
-  Effect.succeed((db: Database) => [db.run(sql`INSERT INTO missing_table VALUES (1)`)]);
+  Effect.succeed({
+    getStatements: (db: Database) => [db.run(sql`INSERT INTO missing_table VALUES (1)`)],
+    topics: [],
+  });
 
 const textColumn = (name: string) => ({ name, type: "text" as const, required: false });
 

@@ -9,6 +9,8 @@ import * as TestClock from "effect/testing/TestClock";
 import { assert, afterEach, beforeEach, describe, vi } from "vite-plus/test";
 
 import { AiPermanentError, isAppError, type ReportError } from "@clanki/contracts/errors";
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import { Db } from "@clanki/db/service";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
@@ -24,6 +26,9 @@ import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
 import { listAutomationRuns } from "./runs.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
+vi.mock(import("@clanki/db/changes"), { spy: true });
+
+const NOTHING = { getStatements: () => [], topics: [] };
 const database = setUpTestDatabase();
 let userId: string;
 let hits: string[];
@@ -78,6 +83,7 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   assert(run);
   const job = { automationId: automation.id, eventId: run.eventId };
   return {
+    topic: topics.automationRuns(automation.id),
     execute: executeAutomationRun(
       job,
       { checkpoint: Effect.void },
@@ -109,6 +115,24 @@ describe("executeAutomationRun", () => {
 
       expect(hits).toStrictEqual(["/first", "/second", "/second"]);
       expect(yield* loadRun).toMatchObject({ status: "success", error: null });
+    }).pipe(Effect.provide(Db.layer)),
+  );
+
+  it.effect("tells open apps when a run is saved, starts and ends, and not of its steps", () =>
+    Effect.gen(function* () {
+      vi.mocked(announce).mockClear();
+      const steps = [webhookStep("first"), webhookStep("second")];
+      const { execute, topic } = yield* triggerRun(steps);
+      const countChanges = () =>
+        vi.mocked(announce).mock.calls.filter(([changed]) => changed.includes(topic)).length;
+      expect(countChanges()).toBe(1);
+
+      failSecond = true;
+      yield* Effect.flip(execute);
+      expect(countChanges()).toBe(2);
+      failSecond = false;
+      yield* execute;
+      expect(countChanges()).toBe(3);
     }).pipe(Effect.provide(Db.layer)),
   );
 
@@ -153,7 +177,7 @@ describe("executeAutomationRun", () => {
       const writing = Promise.withResolvers<undefined>();
       subscribeToRowEvents("writing", () => {
         writing.resolve(undefined);
-        return Effect.succeed(() => []);
+        return Effect.succeed(NOTHING);
       });
       const running = yield* Effect.forkChild(execute);
       yield* Effect.promise(() => writing.promise);
@@ -167,7 +191,7 @@ describe("executeAutomationRun", () => {
       expect(hits).toStrictEqual(["/next"]);
     }).pipe(
       Effect.ensuring(
-        Effect.sync(() => subscribeToRowEvents("writing", () => Effect.succeed(() => []))),
+        Effect.sync(() => subscribeToRowEvents("writing", () => Effect.succeed(NOTHING))),
       ),
       Effect.provide(Db.layer),
     ),

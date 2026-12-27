@@ -6,6 +6,8 @@ import { createScriptedProvider } from "@clanki/providers/testing";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import { setUpTestDatabase } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows } from "@clanki/ontology/rows";
@@ -21,6 +23,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ generate: (options) => generate(options) });
   return { ...(await importOriginal()), createProvider: () => provider };
 });
+vi.mock(import("@clanki/db/changes"), { spy: true });
 setUpTestHome();
 setUpTestDatabase();
 
@@ -33,6 +36,7 @@ const readContents = () =>
 
 beforeEach(async () => {
   generate.mockReset();
+  vi.mocked(announce).mockClear();
   rmSync(getFolder(), { recursive: true, force: true });
   mkdirSync(getFolder());
   await runEffect(
@@ -80,6 +84,17 @@ it("saves a page that passed, with the brief, and lets a change replace it", asy
 
   await runEffect(deleteApp("my-parcels"));
   expect(readFiles()).toStrictEqual([]);
+});
+
+it("tells open apps of an app that is saved or deleted, and not of one that is refused", async () => {
+  const input = { ...create, action: "create" } as const;
+  await runEffect(writeApp(input, "one", null));
+  await expect(runEffect(writeApp(input, "two", null))).rejects.toThrow("already an app");
+  await runEffect(deleteApp("my-parcels"));
+
+  const told = vi.mocked(announce).mock.calls.filter(([changed]) => changed.includes(topics.apps));
+  const change = [[topics.apps, topics.app("my-parcels")]];
+  expect(told).toStrictEqual([change, change]);
 });
 
 it("gives the writer the brief and the columns, but no rows, and the audit only the page", async () => {

@@ -6,6 +6,8 @@ import { beforeEach, vi } from "vite-plus/test";
 
 import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import { jobs } from "@clanki/db/schema";
 import { Db, query } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
@@ -13,6 +15,8 @@ import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { createAutomation, requireAutomation, updateAutomation } from "./registry.ts";
 import { listAutomationRuns, markAutomationRunSuccess } from "./runs.ts";
 import { Scheduler } from "./scheduler.ts";
+
+vi.mock(import("@clanki/db/changes"), { spy: true });
 
 const database = setUpTestDatabase();
 const onError = vi.fn<ReportError>();
@@ -79,6 +83,11 @@ it.effect("skips a run while the previous one has not finished", () =>
     const busy = yield* runsAt(id, "2100-01-05T12:01:01Z");
     expect(busy.next).toBe("2100-01-05T12:02:00.000Z");
     expect(busy.runs).toHaveLength(1);
+    // The time of the next run is on the list of automations.
+    expect(vi.mocked(announce).mock.calls.slice(-2)).toStrictEqual([
+      [[topics.automations, topics.automationRuns(id)]],
+      [[topics.automations]],
+    ]);
 
     yield* markAutomationRunSuccess(first?.id ?? 0);
     const { runs } = yield* runsAt(id, "2100-01-05T12:02:01Z");

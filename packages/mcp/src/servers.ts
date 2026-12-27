@@ -17,8 +17,10 @@ import * as Semaphore from "effect/Semaphore";
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { parseJsonRecord } from "@clanki/contracts/parse";
+import { topics } from "@clanki/contracts/topics";
 import type { Database } from "@clanki/db";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
+import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 
 import { type Access, createAccess, type Grant, grantSchema } from "./access.ts";
@@ -237,8 +239,8 @@ export const saveSignedIn = Effect.fnUntraced(function* (
       lastError: null,
       credentialId: credential?.id ?? null,
     } as const;
-    yield* query((db) =>
-      db.batch([
+    yield* query(async (db) => {
+      await db.batch([
         removeOtherTools(db, serverId, tools),
         ...(credential ? [credential.insert(db)] : []),
         previous
@@ -253,8 +255,9 @@ export const saveSignedIn = Effect.fnUntraced(function* (
             }),
         ...saveTools(db, rows),
         ...(previous?.credentialId ? credentials.remove(db, previous.credentialId) : []),
-      ]),
-    );
+      ]);
+      announce([topics.mcpServers]);
+    });
     if (previous?.credentialId) {
       yield* eraseRemoved;
     }
@@ -296,8 +299,8 @@ const saveCheck = Effect.fnUntraced(function* (
     const rows =
       content && Result.isSuccess(content) ? yield* toToolRows(id, content.success.tools) : null;
     const outcome = content && describeOutcome(content);
-    yield* query((db) =>
-      db.batch([
+    yield* query(async (db) => {
+      await db.batch([
         db
           .update(mcpServers)
           .set(outcome ?? { status: current.status })
@@ -313,8 +316,12 @@ const saveCheck = Effect.fnUntraced(function* (
               ...(credentialId ? credentials.remove(db, credentialId) : []),
             ]
           : []),
-      ]),
-    );
+      ]);
+      // New tokens after a call show nowhere.
+      if (outcome) {
+        announce([topics.mcpServers]);
+      }
+    });
     if (credential) {
       yield* eraseRemoved;
     }
@@ -431,13 +438,17 @@ export const setToolApproval = Effect.fnUntraced(function* (
   { name, approval }: McpToolApproval,
 ) {
   yield* requireStoredServer(id, userId);
-  const changed = yield* query((db) =>
-    db
+  const changed = yield* query(async (db) => {
+    const tools = await db
       .update(mcpTools)
       .set({ approval, changedSinceAllowed: false })
       .where(and(eq(mcpTools.serverId, id), eq(mcpTools.name, name)))
-      .returning({ name: mcpTools.name }),
-  );
+      .returning({ name: mcpTools.name });
+    if (tools.length > 0) {
+      announce([topics.mcpServers]);
+    }
+    return tools;
+  });
   if (changed.length === 0) {
     return yield* Effect.fail(new McpToolNotFound());
   }
@@ -446,7 +457,10 @@ export const setToolApproval = Effect.fnUntraced(function* (
 
 export const renameServer = Effect.fnUntraced(function* (id: string, userId: string, name: string) {
   yield* requireStoredServer(id, userId);
-  yield* query((db) => db.update(mcpServers).set({ name }).where(eq(mcpServers.id, id)));
+  yield* query(async (db) => {
+    await db.update(mcpServers).set({ name }).where(eq(mcpServers.id, id));
+    announce([topics.mcpServers]);
+  });
   return yield* requireServer(id, userId);
 });
 
@@ -455,12 +469,13 @@ export const disconnectServer = Effect.fnUntraced(function* (id: string, userId:
   const { credentials } = yield* McpSettings;
   const disconnect = Effect.gen(function* () {
     const { credentialId } = yield* requireStoredServer(id, userId);
-    yield* query((db) =>
-      db.batch([
+    yield* query(async (db) => {
+      await db.batch([
         db.delete(mcpServers).where(eq(mcpServers.id, id)),
         ...(credentialId ? credentials.remove(db, credentialId) : []),
-      ]),
-    );
+      ]);
+      announce([topics.mcpServers]);
+    });
     if (credentialId) {
       yield* eraseRemoved;
     }

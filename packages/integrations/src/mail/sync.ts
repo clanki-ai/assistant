@@ -3,7 +3,9 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
+import { topics } from "@clanki/contracts/topics";
 import { integrations } from "@clanki/db/schema";
+import { announce } from "@clanki/db/changes";
 import { query, type Db } from "@clanki/db/service";
 import { deleteRowByExternalKey, upsertRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
@@ -157,7 +159,11 @@ export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMail
   const work = Effect.andThen(isRequested ? run.getId : Effect.void, session.sync);
   // An interruption while the success is saved comes too late to make it a failure.
   yield* Effect.uninterruptibleMask((restore) =>
-    Effect.andThen(restore(work), saveSuccess).pipe(Effect.onError(() => saveFailure)),
+    Effect.andThen(restore(work), saveSuccess).pipe(
+      Effect.onError(() => saveFailure),
+      // Once for all messages. A sync that failed can have left some out too.
+      Effect.ensuring(Effect.sync(() => announce([topics.integrations]))),
+    ),
   );
 });
 
