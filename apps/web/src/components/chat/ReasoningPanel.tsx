@@ -93,7 +93,7 @@ function ToolActivityList({ toolCalls }: { toolCalls: ToolCallPart[] }) {
               )}
               aria-hidden
             />
-            <span className="min-w-0 truncate">{formatToolLabel(call.name)}</span>
+            <span className="min-w-0 wrap-anywhere">{formatToolLabel(call)}</span>
             {label ? <span className="shrink-0 text-muted-foreground/80">· {label}</span> : null}
           </li>
         );

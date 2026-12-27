@@ -24,6 +24,11 @@ type TurnGate = {
   run: (call: VendorCall) => Promise<ToolResult>;
 };
 
+/** The name in the record. The vendors have their own names for it. */
+const WEB_SEARCH = "web_search";
+
+export type WebSearch = { id: string; query: string };
+
 export type Turn = {
   message: UserMessage;
   /** Fail with `SessionLost` when the vendor does not have the conversation. */
@@ -31,6 +36,8 @@ export type Turn = {
   gate: TurnGate;
   onText: (delta: string) => void;
   onReasoning: (delta: string) => void;
+  /** Records a search that the vendor runs itself, so nothing here can hold it back. */
+  onWebSearch: (search: WebSearch) => Promise<void>;
   block: Block;
 };
 
@@ -77,6 +84,13 @@ export function createSession({
       signal,
       block,
     });
+    const recordSearch = Effect.fnUntraced(function* ({ id: callId, query }: WebSearch) {
+      const call = { name: WEB_SEARCH, input: { query } };
+      if (yield* options.toolCalls.add({ ...call, sessionId: id, callId, state: "finished" })) {
+        emit({ type: "tool-call", ...call, id: callId, needsApproval: false });
+        emit({ type: "tool-finished", id: callId, outcome: "finished" });
+      }
+    });
     const runPromise = Effect.runPromiseWith(yield* Effect.context());
     const stop = Effect.suspend(() => {
       end(Exit.succeed({ stopped: true }));
@@ -103,6 +117,7 @@ export function createSession({
           block,
           onText: (delta) => emit({ type: "text", delta }),
           onReasoning: (delta) => emit({ type: "reasoning", delta }),
+          onWebSearch: (search) => runPromise(recordSearch(search)),
         }),
       ).pipe(Effect.as({ stopped: false }), (run) => runUntil(ended, run), Effect.exit);
       // Also after a normal end, so that the gate runs nothing more for this turn.

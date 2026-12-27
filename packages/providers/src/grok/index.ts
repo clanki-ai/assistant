@@ -152,9 +152,10 @@ function createCustomTools(
 }
 
 /**
- * Each layer holds on its own: `tools` offers no built-in tool, the empty `fs` replaces the disk
- * and removes the shell, `onToolApproval` refuses what still asks, and the guard ends the turn. The
- * SDK runs custom tools without asking anyone, so the user's approval is up to the gate.
+ * Each layer holds on its own: `tools` offers no built-in tool but web search, the empty `fs`
+ * replaces the disk and removes the shell, `onToolApproval` refuses what still asks, and the guard
+ * ends the turn. The SDK runs custom tools without asking anyone, so the user's approval is up to
+ * the gate.
  */
 function createAgentOptions(
   sdk: GrokSdk,
@@ -163,6 +164,7 @@ function createAgentOptions(
     model: ModelSelection;
     directory: string;
     tools: Record<string, SDKCustomTool>;
+    webSearch: boolean;
     store: Sdk.LocalAgentStore;
   },
 ): AgentOptions {
@@ -170,7 +172,10 @@ function createAgentOptions(
     apiKey: options.apiKey,
     model: options.model,
     mode: "agent",
-    tools: Object.keys(options.tools).length > 0 ? ["mcp"] : [],
+    tools: [
+      ...(Object.keys(options.tools).length > 0 ? ["mcp"] : []),
+      ...(options.webSearch ? ["webSearch"] : []),
+    ],
     local: {
       cwd: join(options.directory, "workspace"),
       store: options.store,
@@ -221,7 +226,9 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     systemPrompt: string;
     model: (apiKey: string, sdk: GrokSdk) => Effect.Effect<ModelSelection, AiError>;
     tools: Record<string, SDKCustomTool>;
-    turn: Pick<Turn, "mustExist" | "block" | "onText" | "onReasoning">;
+    turn: Pick<Turn, "mustExist" | "block" | "onText" | "onReasoning"> & {
+      onWebSearch?: Turn["onWebSearch"] | undefined;
+    };
     maxSteps?: number | undefined;
     schema?: Record<string, unknown>;
   }) {
@@ -239,12 +246,13 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       Effect.sync(() => new TurnStore(openStore(sdk, directory))),
       ({ close }) => close,
     );
-    const guard = new ToolGuard(new Set(Object.keys(input.tools)), turn.block);
+    const guard = new ToolGuard(new Set(Object.keys(input.tools)), turn.block, turn.onWebSearch);
     const agentOptions = createAgentOptions(sdk, {
       apiKey,
       model: yield* input.model(apiKey, sdk),
       directory,
       tools: input.tools,
+      webSearch: turn.onWebSearch !== undefined,
       store: guard.watchStore(turnStore.store),
     });
     const saved = yield* Effect.promise(() => turnStore.store.agents.get({ agentId: sessionId }));
@@ -391,7 +399,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
             }),
             tools: createCustomTools(session.tools, turn.gate),
             maxSteps: session.maxSteps,
-            turn,
+            turn: session.webSearch ? turn : { ...turn, onWebSearch: undefined },
           }).pipe(Effect.asVoid),
       });
     },

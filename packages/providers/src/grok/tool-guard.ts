@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { foreignToolError } from "../errors.ts";
-import type { Block } from "../session.ts";
+import type { Block, Turn, WebSearch } from "../session.ts";
 import type { InteractionUpdate, LocalAgentStore } from "./sdk.ts";
 
 const APP_TOOLS = "custom-user-tools";
@@ -9,6 +9,13 @@ const APP_TOOLS = "custom-user-tools";
 /** Only looks up the schemas of tools the model has already been given. */
 const DISCOVERY_TOOLS = new Set(["GetDynamicTools", "GetMcpTools"]);
 const CALL_TOOLS = new Set(["CallDynamicTool", "CallMcpTool"]);
+
+/** Strict, so that a call cannot name a second target, such as another tool of the vendor. */
+const webSearchCallSchema = z.strictObject({
+  namespace: z.literal("cursor"),
+  toolName: z.literal("WebSearch"),
+  arguments: z.object({ search_term: z.string() }),
+});
 
 /** Strict, so that a call cannot name a second target. */
 const callFields = {
@@ -32,21 +39,26 @@ const toolCallSchema = z.strictObject({
   providerOptions: z.unknown().optional(),
 });
 
+type SavedCall = { id: string; search?: WebSearch };
+
 /**
  * The backend can run tools itself, such as web search. The SDK leaves those out of its events, but
- * saves every message of the model, so they are checked in the store. Such a tool may have run by
- * then: this keeps it from going unnoticed, not from happening.
+ * saves every message of the model, so they are checked and recorded from the store. Such a tool may
+ * have run by then: this keeps it from going unnoticed, not from happening.
  */
 export class ToolGuard {
   private readonly checkedCalls = new Set<string>();
   private readonly appTools: ReadonlySet<string>;
   private readonly blockTurn: Block;
+  private readonly onWebSearch: Turn["onWebSearch"] | undefined;
   private reportedCalls = 0;
   private hasBlocked = false;
 
-  constructor(appTools: ReadonlySet<string>, blockTurn: Block) {
+  /** Without `onWebSearch`, a search ends the turn. */
+  constructor(appTools: ReadonlySet<string>, blockTurn: Block, onWebSearch?: Turn["onWebSearch"]) {
     this.appTools = appTools;
     this.blockTurn = blockTurn;
+    this.onWebSearch = onWebSearch;
   }
 
   watchStore(store: LocalAgentStore): LocalAgentStore {
@@ -63,8 +75,11 @@ export class ToolGuard {
           const calls = this.checkSaved(input.data);
           // A message from an earlier turn must not count for a call that this turn reported.
           if (calls.length > 0 && (await checkpoints.get(input)) === null) {
-            for (const id of calls) {
+            for (const { id, search } of calls) {
               this.checkedCalls.add(id);
+              if (search) {
+                await this.onWebSearch?.(search);
+              }
             }
           }
           await checkpoints.create(input);
@@ -117,7 +132,7 @@ export class ToolGuard {
   }
 
   /** Only messages are JSON. The SDK's binary format never starts with a bracket. */
-  private checkSaved(data: Uint8Array): string[] {
+  private checkSaved(data: Uint8Array): SavedCall[] {
     let json: unknown;
     try {
       json = JSON.parse(new TextDecoder().decode(data));
@@ -140,7 +155,7 @@ export class ToolGuard {
       return [];
     }
 
-    const calls: string[] = [];
+    const calls: SavedCall[] = [];
     for (const part of message.content) {
       if (message.role !== "assistant") {
         // These are the input of the model, which has other types, such as images.
@@ -156,11 +171,20 @@ export class ToolGuard {
     return calls;
   }
 
-  private checkCall(part: unknown): string[] {
+  private checkCall(part: unknown): SavedCall[] {
     const call = toolCallSchema.safeParse(part).data;
     if (!call) {
       this.block("unknown tool");
       return [];
+    }
+
+    const id = call.toolCallId;
+    const search =
+      this.onWebSearch && call.toolName === "CallDynamicTool"
+        ? webSearchCallSchema.safeParse(call.args).data
+        : undefined;
+    if (search) {
+      return [{ id, search: { id, query: search.arguments.search_term } }];
     }
 
     if (!DISCOVERY_TOOLS.has(call.toolName)) {
@@ -171,6 +195,6 @@ export class ToolGuard {
         this.block(call.toolName);
       }
     }
-    return [call.toolCallId];
+    return [{ id }];
   }
 }

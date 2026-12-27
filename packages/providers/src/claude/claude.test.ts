@@ -26,7 +26,16 @@ it.runIf(process.env.CI)("has Claude Code installed in CI, for the tests below",
   expect(claude).toBeDefined();
 });
 
-const toAnswer = (step: ModelStep): ApiAnswer => {
+const toAnswers = (step: ModelStep): ApiAnswer[] =>
+  step.type === "web-search"
+    ? [
+        { type: "tool_use", id: step.id, name: "WebSearch", input: { query: step.query } },
+        // Claude Code sends a request of its own to search.
+        { type: "text", text: "Results." },
+      ]
+    : [toAnswer(step)];
+
+const toAnswer = (step: Exclude<ModelStep, { type: "web-search" }>): ApiAnswer => {
   if (step.type === "call") {
     return {
       type: "tool_use",
@@ -73,7 +82,7 @@ describe.skipIf(!claude)("Claude", () => {
 
   describeSessions({
     createProvider,
-    script: (...steps) => api.script(...steps.map((step) => toAnswer(step))),
+    script: (...steps) => api.script(...steps.flatMap((step) => toAnswers(step))),
     scriptAnswer: (input) =>
       api.script(
         { type: "tool_use", id: "answer", name: "StructuredOutput", input },
@@ -162,6 +171,15 @@ describe.skipIf(!claude)("Claude", () => {
     expect(JSON.stringify(request)).toContain("You are a test.");
     expect(JSON.stringify(request)).not.toContain("PLANTED");
     await expect(stat(marker)).rejects.toThrow("ENOENT");
+  });
+
+  it("offers only web search next to our tools, in a session that has it", async () => {
+    api.script({ type: "text", text: "Hi." });
+
+    await collect(openSession({ webSearch: true }), { text: "Hello" });
+
+    const names = api.requests()[0]?.tools.map(({ name }) => name) ?? [];
+    expect(names.filter((name) => name !== "DeferredToolPlaceholder")).toStrictEqual(["WebSearch"]);
   });
 
   it("sends the earlier messages and images along", async () => {
