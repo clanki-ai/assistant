@@ -64,6 +64,7 @@ it("stores a run and its job for each matching row", async () => {
     { rowId: 1, source, row: { id: 1, title: "book" } },
     { rowId: 3, source, row: { id: 3, title: "notebook" } },
   ]);
+  expect(runs.map(({ startedAt }) => startedAt)).toStrictEqual([null, null]);
   expect(await database.db.$count(jobs)).toBe(2);
 });
 
