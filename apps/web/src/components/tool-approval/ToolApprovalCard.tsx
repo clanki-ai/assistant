@@ -12,9 +12,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import { ColumnList } from "./ColumnList.tsx";
 import { CreateEntityApprovalDetailsView } from "./CreateEntityApprovalDetails.tsx";
 import { CreateLinkApprovalDetailsView } from "./CreateLinkApprovalDetails.tsx";
-import { ModifyEntityApprovalDetailsView } from "./ModifyEntityApprovalDetails.tsx";
 
 type ToolApprovalCardProps = {
   call: ToolCallPart;
@@ -40,7 +40,9 @@ export function ToolApprovalCard({ call, disabled, onDecide }: ToolApprovalCardP
         ) : null}
 
         {details.kind === "modify_entity" ? (
-          <ModifyEntityApprovalDetailsView details={details} />
+          <div className="space-y-2">
+            <ColumnList title="New columns" columns={details.addColumns} />
+          </div>
         ) : null}
 
         {details.kind === "create_link" ? (

@@ -10,7 +10,6 @@ import type {
 } from "../../ontology/types.ts";
 
 export type CreateEntityApprovalDetails = { kind: "create_entity" } & CreateEntityInput;
-export type ModifyEntityApprovalDetails = { kind: "modify_entity" } & UpdateEntityInput;
 export type CreateLinkApprovalDetails = {
   kind: "create_link";
   columnName: string;
@@ -18,7 +17,7 @@ export type CreateLinkApprovalDetails = {
 
 export type ToolApprovalDetails =
   | CreateEntityApprovalDetails
-  | ModifyEntityApprovalDetails
+  | ({ kind: "modify_entity" } & UpdateEntityInput)
   | CreateLinkApprovalDetails
   | { kind: "create_automation"; input: CreateAutomationInput }
   | { kind: "update_automation"; input: typeof updateAutomationToolSchema.Type }
