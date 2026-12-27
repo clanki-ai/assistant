@@ -55,16 +55,10 @@ export function ToolApprovalCard({ call, disabled, onDecide }: ToolApprovalCardP
       </CardContent>
 
       <CardFooter className="gap-2">
-        <Button type="button" size="sm" disabled={disabled} onClick={() => onDecide(true)}>
+        <Button size="sm" disabled={disabled} onClick={() => onDecide(true)}>
           Approve
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onDecide(false)}
-        >
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onDecide(false)}>
           Deny
         </Button>
       </CardFooter>

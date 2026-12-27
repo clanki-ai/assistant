@@ -70,7 +70,6 @@ function ModelMenu({
       <DropdownMenuTrigger
         render={
           <Button
-            type="button"
             variant="ghost"
             className="min-w-0 shrink text-muted-foreground"
             aria-label={`Model: ${label}`}

@@ -12,9 +12,7 @@ function ErrorMessage({ reason, onRetry }: { reason?: string; onRetry: () => voi
         {reason ??
           "Something went wrong in the browser or on the server. If this keeps happening, the browser console or the server log may say why."}
       </p>
-      <Button type="button" onClick={onRetry}>
-        Try again
-      </Button>
+      <Button onClick={onRetry}>Try again</Button>
     </div>
   );
 }

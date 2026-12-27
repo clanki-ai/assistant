@@ -344,7 +344,6 @@ export function Chat({ chatId }: { chatId?: string }) {
 
             {!isAtEnd && messages.length > 0 ? (
               <Button
-                type="button"
                 size="sm"
                 variant="secondary"
                 className="absolute bottom-4 z-10 left-1/2 -translate-x-1/2 shadow-md"
