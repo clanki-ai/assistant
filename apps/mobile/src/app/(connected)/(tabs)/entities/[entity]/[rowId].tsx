@@ -1,7 +1,15 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 
-import { formatValue, linksQuery, reloadRow, rowQuery } from "@clanki/client/data/entities";
+import {
+  entitiesQuery,
+  formatValue,
+  getPageTitle,
+  getShownColumns,
+  linksQuery,
+  reloadRow,
+  rowQuery,
+} from "@clanki/client/data/entities";
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
@@ -11,50 +19,56 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function RowScreen() {
   const { entity: name, rowId } = useLocalSearchParams<{ entity: string; rowId: string }>();
-  const row = useScreenQuery(rowQuery(name, rowId));
+  const entities = useScreenQuery(entitiesQuery());
   const links = useScreenQuery(linksQuery());
+  const loaded = useScreenQuery(rowQuery(name, rowId));
   const reload = useMutation(reloadRow);
   const refresh = () => reload.run({ entity: name, rowId });
 
-  const targets = new Map(
-    links.data
-      ?.filter(({ source }) => source === name)
-      .map(({ columnName, target }) => [columnName, target]),
-  );
-  const pieces = Object.entries(row.data ?? {}).flatMap(([column, value]) =>
-    toPieces(formatValue(value)).map((text, index) => ({
-      key: `${column} ${index}`,
-      column: index === 0 ? column : null,
-      text,
-      target: value === null ? null : targets.get(column),
-    })),
-  );
-  const error = row.error ?? links.error;
+  const entity = entities.data?.find((candidate) => candidate.name === name);
+  const columns = entity && links.data && getShownColumns(entity, links.data);
+  const isMissing = loaded.data === null || (entities.data !== undefined && !entity);
+  const error = entities.error ?? links.error ?? loaded.error;
+
+  const row = loaded.data;
+  const pieces =
+    row && columns
+      ? columns.flatMap((column) => {
+          const value = row[column.name];
+          const { target } = column;
+          return toPieces(formatValue(row, column)).map((text, index) => ({
+            key: `${column.name} ${index}`,
+            label: index === 0 ? column.label : null,
+            text,
+            link: target !== null && typeof value === "number" ? { target, rowId: value } : null,
+          }));
+        })
+      : [];
 
   return (
     <>
-      <Stack.Screen options={{ title: `${name} #${rowId}` }} />
+      <Stack.Screen options={{ title: entity && row ? getPageTitle(entity, row) : "" }} />
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
         data={pieces}
         keyExtractor={({ key }) => key}
-        renderItem={({ item: { column, text, target } }) => (
-          <Piece column={column} text={text} target={target} />
+        renderItem={({ item: { label, text, link } }) => (
+          <Piece label={label} text={text} link={link} />
         )}
         refreshControl={<RefreshControl refreshing={reload.isPending} onRefresh={refresh} />}
         ListHeaderComponent={
           <View style={{ paddingTop: 20 }}>
-            {row.data === undefined && !row.error ? (
+            {!isMissing && !error && !(columns && row) ? (
               <ActivityIndicator accessibilityLabel="Loading" />
             ) : null}
             <LoadError
-              title={row.error ? "Could not load this row" : "Could not load the links of this row"}
+              title="Could not load this row"
               error={error}
               isRetrying={reload.isPending}
               onRetry={refresh}
             />
-            {row.data === null ? <BodyText isMuted>This row no longer exists.</BodyText> : null}
+            {isMissing ? <BodyText isMuted>This row no longer exists.</BodyText> : null}
           </View>
         }
       />
@@ -63,27 +77,27 @@ export default function RowScreen() {
 }
 
 type PieceProps = {
-  column: string | null;
+  label: string | null;
   text: string;
-  target: string | null | undefined;
+  link: { target: string; rowId: number } | null;
 };
 
-function Piece({ column, text, target }: PieceProps) {
+function Piece({ label, text, link }: PieceProps) {
   const colors = useColors();
   const router = useRouter();
   return (
-    <View style={{ gap: 2, paddingTop: column === null ? 0 : 16 }}>
-      {column === null ? null : (
-        <Text style={{ color: colors.mutedText, fontSize: 15 }}>{column}</Text>
+    <View style={{ gap: 2, paddingTop: label === null ? 0 : 16 }}>
+      {label === null ? null : (
+        <Text style={{ color: colors.mutedText, fontSize: 15 }}>{label}</Text>
       )}
-      {target ? (
+      {link ? (
         <Pressable
           accessibilityRole="link"
           hitSlop={10}
           onPress={() =>
             router.push({
               pathname: "/entities/[entity]/[rowId]",
-              params: { entity: target, rowId: text },
+              params: { entity: link.target, rowId: String(link.rowId) },
             })
           }
         >
@@ -95,7 +109,7 @@ function Piece({ column, text, target }: PieceProps) {
               textDecorationLine: "underline",
             }}
           >
-            {target} #{text}
+            {text}
           </Text>
         </Pressable>
       ) : (

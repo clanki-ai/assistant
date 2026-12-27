@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 
 import { entitiesQuery, reloadEntities } from "@clanki/client/data/entities";
 import { useMutation } from "@clanki/client/react";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -16,7 +17,7 @@ export default function EntitiesScreen() {
       getKey={({ name }) => name}
       renderItem={({ name }) => (
         <ListRow
-          title={name}
+          title={toReadableName(name)}
           onPress={() => router.push({ pathname: "/entities/[entity]", params: { entity: name } })}
         />
       )}

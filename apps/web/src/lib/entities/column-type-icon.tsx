@@ -1,20 +1,22 @@
-import { Hash, Sigma, ToggleLeft, Type } from "lucide-react";
+import { Hash, Link2, Sigma, ToggleLeft, Type } from "lucide-react";
 
+import type { ShownColumn } from "@clanki/client/data/entities";
 import type { ColumnType } from "@clanki/contracts/ontology/types";
 
-const columnTypeConfig = {
+const kinds = {
   text: { icon: Type, label: "Text" },
-  integer: { icon: Hash, label: "Integer" },
+  integer: { icon: Hash, label: "Whole number" },
   real: { icon: Sigma, label: "Number" },
-  boolean: { icon: ToggleLeft, label: "Boolean" },
-} as const satisfies Record<ColumnType, { icon: typeof Type; label: string }>;
+  boolean: { icon: ToggleLeft, label: "Yes or no" },
+  link: { icon: Link2, label: "Link" },
+} as const satisfies Record<ColumnType | "link", { icon: typeof Type; label: string }>;
 
 type ColumnTypeIconProps = {
-  type: ColumnType;
+  column: ShownColumn;
 };
 
-export function ColumnTypeIcon({ type }: ColumnTypeIconProps) {
-  const { icon: Icon, label } = columnTypeConfig[type];
+export function ColumnTypeIcon({ column }: ColumnTypeIconProps) {
+  const { icon: Icon, label } = kinds[column.target === null ? column.type : "link"];
 
   return (
     <span title={label} className="inline-flex shrink-0">

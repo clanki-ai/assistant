@@ -3,11 +3,10 @@ import type { ColumnShape } from "@clanki/contracts/ontology/types";
 
 const DETAIL_COUNT = 2;
 
-export function getListColumns(columns: readonly ColumnShape[]) {
+export function getListColumns<Column extends ColumnShape>(columns: readonly Column[]) {
   const title = findTitleColumn(columns);
   const details = columns
-    .map(({ name }) => name)
-    .filter((name) => name !== "id" && name !== title && !isLongColumn(name))
+    .filter(({ name }) => name !== title && !isLongColumn(name))
     .slice(0, DETAIL_COUNT);
   return { title, details };
 }
