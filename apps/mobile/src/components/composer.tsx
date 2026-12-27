@@ -1,13 +1,23 @@
-import { Pressable, Text, TextInput, View } from "react-native";
+import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { ReactNode } from "react";
+import { Image, Pressable, ScrollView, TextInput, View } from "react-native";
 
+import type { PickedImage } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
+import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
 
 type ComposerProps = {
   isRunning: boolean;
   isSending: boolean;
   isStopping: boolean;
+  isAttaching: boolean;
   text: string;
+  images: readonly PickedImage[];
+  modelPicker: ReactNode;
   onChangeText: (text: string) => void;
+  onAttach: () => void;
+  onRemoveImage: (image: PickedImage) => void;
   onSend: () => void;
   onStop: () => void;
 };
@@ -16,24 +26,47 @@ export function Composer({
   isRunning,
   isSending,
   isStopping,
+  isAttaching,
   text,
+  images,
+  modelPicker,
   onChangeText,
+  onAttach,
+  onRemoveImage,
   onSend,
   onStop,
 }: ComposerProps) {
   const colors = useColors();
+  // Before iOS 26 there is no glass.
+  const hasGlass = isGlassEffectAPIAvailable();
+  const Surface = hasGlass ? GlassView : View;
+  const isEmpty = text.trim() === "" && images.length === 0;
   return (
-    <View
+    <Surface
+      {...(hasGlass ? { isInteractive: true } : {})}
       style={{
-        flexDirection: "row",
-        alignItems: "flex-end",
-        gap: 8,
-        padding: 6,
         borderRadius: 26,
         borderCurve: "continuous",
-        backgroundColor: colors.card,
+        backgroundColor: hasGlass ? undefined : colors.card,
       }}
     >
+      {images.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingTop: 14 }}
+        >
+          {images.map((image) => (
+            <Thumbnail
+              key={image.uri}
+              uri={image.uri}
+              isDisabled={isSending}
+              onRemove={() => onRemoveImage(image)}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
       <TextInput
         placeholder="Message Clanki…"
         placeholderTextColor={colors.mutedText}
@@ -42,57 +75,121 @@ export function Composer({
         value={text}
         onChangeText={onChangeText}
         style={{
-          flex: 1,
           minHeight: 40,
           maxHeight: 160,
-          paddingTop: 9,
-          paddingBottom: 9,
-          paddingHorizontal: 12,
+          paddingTop: 14,
+          paddingBottom: 4,
+          paddingHorizontal: 18,
           fontSize: 17,
           color: colors.text,
         }}
       />
-      {isRunning ? (
-        <RoundButton label="Stop" symbol="■" isDisabled={isStopping} onPress={onStop} />
-      ) : (
-        <RoundButton
-          label="Send message"
-          symbol="↑"
-          isDisabled={isSending || text.trim() === ""}
-          onPress={onSend}
+      <View style={{ flexDirection: "row", alignItems: "center", padding: 4 }}>
+        <RowButton
+          label="Add photos"
+          symbol="plus"
+          isDisabled={isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
+          onPress={onAttach}
         />
-      )}
-    </View>
+        <View style={{ flex: 1, flexDirection: "row" }}>{modelPicker}</View>
+        {isRunning ? (
+          <RowButton
+            label="Stop"
+            symbol="stop.fill"
+            isFilled
+            isDisabled={isStopping}
+            onPress={onStop}
+          />
+        ) : (
+          <RowButton
+            label="Send message"
+            symbol="arrow.up"
+            isFilled
+            isDisabled={isSending || isAttaching || isEmpty}
+            onPress={onSend}
+          />
+        )}
+      </View>
+    </Surface>
   );
 }
 
-type RoundButtonProps = {
+type RowButtonProps = {
   label: string;
-  symbol: string;
+  symbol: SymbolViewProps["name"];
+  isFilled?: boolean;
   isDisabled: boolean;
   onPress: () => void;
 };
 
-function RoundButton({ label, symbol, isDisabled, onPress }: RoundButtonProps) {
+function RowButton({ label, symbol, isFilled = false, isDisabled, onPress }: RowButtonProps) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={isDisabled}
-      hitSlop={4}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: 40,
-        height: 40,
+        width: 44,
+        height: 44,
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: 20,
-        backgroundColor: colors.primary,
         opacity: isDisabled ? 0.4 : pressed ? 0.7 : 1,
       })}
     >
-      <Text style={{ color: colors.primaryText, fontSize: 20, fontWeight: "600" }}>{symbol}</Text>
+      <View
+        style={{
+          width: 34,
+          height: 34,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 17,
+          backgroundColor: isFilled ? colors.primary : undefined,
+        }}
+      >
+        <SymbolView
+          name={symbol}
+          size={isFilled ? 16 : 19}
+          weight={isFilled ? "semibold" : "medium"}
+          tintColor={isFilled ? colors.primaryText : colors.text}
+        />
+      </View>
     </Pressable>
+  );
+}
+
+type ThumbnailProps = { uri: string; isDisabled: boolean; onRemove: () => void };
+
+function Thumbnail({ uri, isDisabled, onRemove }: ThumbnailProps) {
+  const colors = useColors();
+  return (
+    <View>
+      <Image
+        accessibilityLabel="Photo to send"
+        source={{ uri }}
+        style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: colors.card }}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Remove photo"
+        disabled={isDisabled}
+        hitSlop={10}
+        onPress={onRemove}
+        style={{
+          position: "absolute",
+          top: 4,
+          right: 4,
+          width: 22,
+          height: 22,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 11,
+          backgroundColor: colors.background,
+        }}
+      >
+        <SymbolView name="xmark" size={10} weight="bold" tintColor={colors.text} />
+      </Pressable>
+    </View>
   );
 }

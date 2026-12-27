@@ -25,6 +25,8 @@ export function ErrorAlert({ title, error, action }: ErrorAlertProps) {
         borderCurve: "continuous",
         borderWidth: 1,
         borderColor: colors.error,
+        // In a chat, it lies on top of the messages.
+        backgroundColor: colors.background,
       }}
     >
       <Text selectable style={{ color: colors.error, fontSize: 17, fontWeight: "600" }}>

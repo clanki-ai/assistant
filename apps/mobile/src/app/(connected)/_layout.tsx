@@ -2,7 +2,6 @@ import { Stack } from "expo-router";
 
 import { ConnectionContext, useSession } from "#/lib/connection.ts";
 import { useNotifications } from "#/lib/notifications.ts";
-import { useColors } from "#/lib/theme.ts";
 
 function Notifications() {
   useNotifications();
@@ -11,7 +10,6 @@ function Notifications() {
 
 export default function ConnectedLayout() {
   const session = useSession();
-  const colors = useColors();
   if (!session) {
     return null;
   }
@@ -24,9 +22,9 @@ export default function ConnectedLayout() {
           name="chats/[chatId]"
           options={{
             title: "",
-            // iOS blurs the wrong end of a list that is upside down.
+            headerTransparent: true,
+            // iOS blurs the wrong end of a list that is upside down, so the screen has its own fade.
             scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
-            headerStyle: { backgroundColor: colors.background },
           }}
         />
         <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal" }} />
