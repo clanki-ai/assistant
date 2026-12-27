@@ -18,14 +18,11 @@ const STATUS: Record<MailProblem["code"], number> = {
 
 /**
  * The only errors that leave the mail connection. They never carry the original, because that may
- * hold the command with the key, or mail. `detail` is a code for the log.
+ * hold the command with the key, or mail.
  */
 abstract class MailFailure extends AppError {
-  readonly detail: string | undefined;
-
-  constructor({ code, message }: MailProblem, detail?: string) {
+  constructor({ code, message }: MailProblem) {
     super(message, code, STATUS[code]);
-    this.detail = detail;
   }
 }
 
@@ -63,8 +60,8 @@ const ERRORS = {
 
 export type MailError = InstanceType<(typeof ERRORS)[MailProblem["code"]]>;
 
-export const createMailError = (problem: MailProblem, detail?: string): MailError =>
-  new ERRORS[problem.code](problem, detail);
+export const createMailError = (problem: MailProblem): MailError =>
+  new ERRORS[problem.code](problem);
 
 export const isMailError = (error: unknown): error is MailError => error instanceof MailFailure;
 
@@ -98,8 +95,6 @@ const UNREADABLE = /^(?:ParserError\w*|MAX_IMAP_NESTING_REACHED|\w+TooLarge|TooM
 /** From OpenSSL, about the certificate or the handshake. */
 const INSECURE =
   /^(?:ERR_TLS|ERR_SSL|CERT_|DEPTH_ZERO|SELF_SIGNED|UNABLE_TO_|HOSTNAME_MISMATCH|EPROTO)/;
-/** Codes are single words. Anything else could be text from elsewhere. */
-const CODE = /^\w{1,60}$/;
 
 /**
  * Whether the library, the server or the network made this error. Another one is a mistake in code, and
@@ -117,33 +112,26 @@ export function toMailError(error: unknown, provider: MailProvider): MailError {
   }
   const { code = "", authenticationFailed = false, ...rest } = readLibraryError(error);
   const { serverResponseCode, response, responseText, reason } = rest;
-  const detail = [code, serverResponseCode].find((word) => word !== undefined && CODE.test(word));
   const answer = [serverResponseCode, response, responseText, reason].filter(Boolean).join(" ");
 
   const explained = provider.explainAnswer(answer, authenticationFailed);
   if (explained) {
-    return createMailError(explained, detail);
+    return createMailError(explained);
   }
   if (UNREADABLE.test(code)) {
-    return createMailError(
-      { code: "mail_message_unreadable", message: "This message could not be read." },
-      detail,
-    );
+    return createMailError({
+      code: "mail_message_unreadable",
+      message: "This message could not be read.",
+    });
   }
   if (INSECURE.test(code)) {
-    return createMailError(
-      {
-        code: "mail_not_secure",
-        message: `The connection to ${provider.name} is not secure, so Clanki did not send your app password. A virus scanner, company network or VPN may be reading along.`,
-      },
-      detail,
-    );
+    return createMailError({
+      code: "mail_not_secure",
+      message: `The connection to ${provider.name} is not secure, so Clanki did not send your app password. A virus scanner, company network or VPN may be reading along.`,
+    });
   }
-  return createMailError(
-    {
-      code: "mail_unreachable",
-      message: `Clanki could not reach ${provider.name}. Check your internet connection. Some networks and VPNs block mail programs (port ${provider.port}).`,
-    },
-    detail,
-  );
+  return createMailError({
+    code: "mail_unreachable",
+    message: `Clanki could not reach ${provider.name}. Check your internet connection. Some networks and VPNs block mail programs (port ${provider.port}).`,
+  });
 }
