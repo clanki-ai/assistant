@@ -4,6 +4,7 @@ import { unregisterForNotificationsAsync } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 
 import { type ServerSession, serverSessionSchema, type SessionEnd } from "@clanki/client/platform";
+import { log } from "@clanki/contracts/log";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 import { getServerName } from "#/lib/server-name.ts";
 
@@ -11,7 +12,7 @@ const KEY = "session";
 /** Never leaves this phone, also not in a backup. */
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
-type Notice = { title: string; error: Error | string };
+type Notice = { title: string; error: string };
 
 let session: ServerSession | null = null;
 let notice: Notice | null = null;
@@ -31,9 +32,11 @@ export function readSession(): void {
     // Without a type when an older version of the app saved it.
     session = parseOrNull(serverSessionSchema, { type: "token", ...saved });
   } catch (error) {
+    log.error(error);
     notice = {
       title: "Could not read the saved connection",
-      error: error instanceof Error ? error : "The keychain of this phone did not open.",
+      error:
+        "This phone could not open your saved sign-in. Close the app and open it again, or connect again.",
     };
   }
 }

@@ -59,7 +59,7 @@ function ChooseServerPage() {
           describe.run(link, { onSuccess: (found) => setServer(found.server) });
         }}
       >
-        <h1 className="font-heading text-lg font-semibold">Connect to a server</h1>
+        <h1 className="font-heading text-lg font-semibold">Connect to another computer</h1>
         <p>
           On the other computer, open Settings, choose “Connect a phone or another computer” under
           Account, and copy the link.
@@ -90,7 +90,7 @@ function ChooseServerPage() {
       <ConfirmDialog
         open={server !== null}
         onOpenChange={() => setServer(null)}
-        title="Connect to this server?"
+        title="Connect to the other computer?"
         action="Yes, connect"
         onConfirm={() => connect.run(link)}
       >

@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 
+import { log } from "@clanki/contracts/log";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 
@@ -28,7 +29,8 @@ export function CodeScanner({ onScan }: { onScan: (text: string) => void }) {
           barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
           onMountError={({ message }) => {
             setIsScanning(false);
-            setError(message);
+            log.error(message);
+            setError("Try again, or paste a link instead.");
           }}
           onBarcodeScanned={({ data }) => {
             setIsScanning(false);

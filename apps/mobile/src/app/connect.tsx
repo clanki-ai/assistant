@@ -28,9 +28,9 @@ function confirmServer({ server }: PairingLink): Promise<boolean> {
   const message =
     server.type === "token"
       ? new URL(server.origin).host
-      : `A computer that is reached through ${server.relay}. Only connect with a code or link that you just made on your own computer.`;
+      : "A computer that is reached with Connect. Only connect with a code or link that you just made on your own computer.";
   return new Promise((resolve) => {
-    Alert.alert("Connect to this server?", message, [
+    Alert.alert("Connect to this computer?", message, [
       { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
       { text: "Yes, connect", onPress: () => resolve(true) },
     ]);

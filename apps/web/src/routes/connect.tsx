@@ -87,11 +87,10 @@ function ConnectPage() {
                 In the Clanki app on your computer, open Settings and choose “Connect a phone”. Scan
                 the code with the camera of this device.
               </p>
-              <p>Without the app, run this in the folder of Clanki:</p>
-              <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
-                pnpm clanki link
-              </pre>
-              <p>Then open the link it prints in this browser. It works once, for 10 minutes.</p>
+              <p>
+                Without the app, start Clanki again in a terminal on your computer. Open the link
+                that it shows in this browser. It works once, for 10 minutes.
+              </p>
             </>
           )}
         </CardContent>

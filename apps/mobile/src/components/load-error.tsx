@@ -13,15 +13,17 @@ type LoadErrorProps = {
 };
 
 export function LoadError({ title, error, isRetrying, onRetry }: LoadErrorProps) {
-  const name = getServerName(useConnection());
+  const connection = useConnection();
   const isUnreachable = error instanceof Unreachable;
   return (
     <ErrorAlert
-      title={isUnreachable ? "Cannot reach your server" : title}
+      title={isUnreachable ? "Cannot reach your computer" : title}
       error={error}
       action={
         <>
-          {isUnreachable ? <BodyText isMuted>{name}</BodyText> : null}
+          {isUnreachable && connection.type === "token" ? (
+            <BodyText isMuted>{getServerName(connection)}</BodyText>
+          ) : null}
           <Button
             label={isRetrying ? "Trying…" : "Try again"}
             isDisabled={isRetrying}

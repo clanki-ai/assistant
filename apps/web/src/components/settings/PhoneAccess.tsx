@@ -43,7 +43,7 @@ export function PhoneAccess({
   const { data: tailscale, error: tailscaleError } = useQuery(isDesktop ? tailscaleQuery() : null);
   const { data: connect } = useQuery(isDesktop ? connectQuery() : null);
   const address = tailscale?.address ?? null;
-  // Without an account, the relay refuses this computer, so its code would not work.
+  // Without an account, Connect refuses this computer, so its code would not work.
   const usesConnect = connect?.isOn === true && connect.account !== "missing";
   const [known, setKnown] = useState<Set<string> | null>(null);
   const setIsConnecting = (isOpen: boolean) =>
@@ -145,8 +145,8 @@ function Pairing({ address, known }: { address: string | null; known: Set<string
         </DialogDescription>
       </DialogHeader>
       <p className="text-sm">
-        On another computer, choose “Connect to a server…” in the Server menu of the Clanki app, and
-        paste the link there.
+        On another computer, choose “Connect to another computer…” in the Connection menu of the
+        Clanki app, and paste the link there.
       </p>
       <ErrorAlert title="Could not check whether the device is connected" error={error} />
       <PairingCode key={attempt} onRenew={() => setAttempt(attempt + 1)} />

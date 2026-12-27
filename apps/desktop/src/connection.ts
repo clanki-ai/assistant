@@ -69,7 +69,7 @@ function toProblem(error: unknown): Problem {
   }
   if (error instanceof Refused && error.code === "relay_refused") {
     return {
-      title: "The relay does not let this computer in",
+      title: "Connect does not let this computer in",
       message:
         "It was probably removed on the computer that runs Clanki. Connect it again with a new link.",
     };
@@ -78,7 +78,7 @@ function toProblem(error: unknown): Problem {
     log.error(error);
   }
   return {
-    title: "Could not reach your server",
+    title: "Could not reach the other computer",
     message: isClientError(error) ? error.message : "Something went wrong in Clanki.",
   };
 }
@@ -166,7 +166,7 @@ export function createConnection({ vault, openSocket, onRefused }: ConnectionOpt
         log.error(error);
         return {
           title: "Could not read the saved connection",
-          message: "The keychain of this computer did not open. Try again, or use a new link.",
+          message: "This computer could not open your saved sign-in. Try again, or use a new link.",
         };
       }
       try {

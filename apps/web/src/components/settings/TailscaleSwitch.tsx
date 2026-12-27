@@ -1,42 +1,57 @@
+import { ExternalLink } from "lucide-react";
+
 import { checkTailscale, switchTailscale, tailscaleQuery } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
 import type { TailscaleProblem } from "@clanki/contracts/api/tailscale";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type Advice = { text: string; link?: { label: string; href: string } };
 
 const ADVICE: Record<TailscaleProblem, Advice> = {
   "not-installed": {
-    text: "Tailscale is not installed on this computer. Install it here and on your phone, and sign in to both with the same account.",
+    text: "Install Tailscale on this computer and on your phone, with the same account.",
     link: { label: "Download Tailscale", href: "https://tailscale.com/download" },
   },
   "signed-out": {
-    text: "Tailscale is not signed in on this computer. Open Tailscale and sign in.",
+    text: "Open Tailscale on this computer and sign in.",
   },
   stopped: {
-    text: "Tailscale is not running on this computer. Open Tailscale and connect it.",
+    text: "Open Tailscale on this computer and connect it.",
   },
   "https-off": {
-    text: "Your Tailscale network has HTTPS turned off. Turn on MagicDNS and HTTPS Certificates on the DNS page of Tailscale.",
-    link: { label: "Open the DNS page", href: "https://login.tailscale.com/admin/dns" },
+    text: "Turn on MagicDNS and HTTPS Certificates in Tailscale.",
+    link: { label: "Open Tailscale settings", href: "https://login.tailscale.com/admin/dns" },
   },
   "port-taken": {
-    text: "Something else on this computer already uses its Tailscale address. Free the address in Tailscale, or use Connect instead.",
+    text: "Another program on this computer uses Tailscale in the same way. Turn that off, or use Connect instead.",
+    link: {
+      label: "Read how to turn it off",
+      href: "https://tailscale.com/docs/features/tailscale-serve",
+    },
   },
   public: {
-    text: "Tailscale Funnel makes the address of this computer public, so Clanki does not use it. Turn off Funnel in Tailscale.",
+    text: "Turn off Funnel in Tailscale, because it lets anyone on the internet open Clanki.",
+    link: {
+      label: "Read about Funnel",
+      href: "https://tailscale.com/docs/features/tailscale-funnel",
+    },
   },
   "not-permitted": {
-    text: "Tailscale does not let Clanki change this. On Linux, this command allows it for your user.",
+    text: "Make your user the operator of Tailscale, so that Clanki can change this.",
+    link: {
+      label: "Read how to do this",
+      href: "https://tailscale.com/docs/reference/tailscale-cli#set",
+    },
   },
   "left-behind": {
-    text: "Tailscale still leads its address to this computer. Check again to have Clanki remove that.",
+    text: "Tailscale still lets your devices reach this computer. Check again to stop that.",
   },
   failed: {
-    text: "Tailscale did not do what Clanki asked. Check that Tailscale is up to date and connected.",
+    text: "Check that Tailscale is up to date and connected.",
   },
 };
 
@@ -51,7 +66,7 @@ export function TailscaleSwitch() {
       title="Reach Clanki from your phone over Tailscale"
       description={
         <>
-          This puts the name of this computer in a public list of certificates.
+          This makes the name of this computer public, but not your data.
           {state?.address ? (
             <span className="block break-words">Phones open {state.address}.</span>
           ) : null}
@@ -72,21 +87,32 @@ export function TailscaleSwitch() {
         <Alert>
           <AlertDescription className="min-w-0 space-y-2">
             <p>{advice.text}</p>
-            {state?.problem === "not-permitted" ? (
-              <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono select-all">
-                sudo tailscale set --operator=$USER
-              </pre>
-            ) : null}
-            {advice.link ? (
-              <a href={advice.link.href} target="_blank" rel="noopener noreferrer">
-                {advice.link.label}
-              </a>
-            ) : null}
-            {state?.isOn || state?.problem === "left-behind" ? (
-              <Button variant="outline" size="sm" disabled={isLoading} onClick={() => check.run()}>
-                Check again
-              </Button>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
+              {advice.link ? (
+                <a
+                  href={advice.link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "no-underline!",
+                  )}
+                >
+                  <ExternalLink aria-hidden />
+                  {advice.link.label}
+                </a>
+              ) : null}
+              {state?.isOn || state?.problem === "left-behind" ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoading}
+                  onClick={() => check.run()}
+                >
+                  Check again
+                </Button>
+              ) : null}
+            </div>
           </AlertDescription>
         </Alert>
       ) : null}
