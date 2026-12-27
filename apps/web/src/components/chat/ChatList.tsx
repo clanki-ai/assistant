@@ -68,7 +68,6 @@ export function ChatList({ onOpen }: { onOpen: () => void }) {
               <span>{chat.title}</span>
             </SidebarMenuButton>
             <SidebarMenuAction
-              showOnHover
               aria-label={`Delete ${chat.title}`}
               title="Delete chat"
               onClick={() => setDeleting(chat)}
