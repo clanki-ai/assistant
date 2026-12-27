@@ -11,10 +11,14 @@ import {
 import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { GmailCard, GmailDetails } from "#/components/settings/GmailIntegration.tsx";
-import { CardGroup, IconTile, IntegrationCard } from "#/components/settings/IntegrationCard.tsx";
+import { GmailItem, GmailDetails } from "#/components/settings/GmailIntegration.tsx";
+import {
+  IntegrationGroup,
+  IconTile,
+  IntegrationItem,
+} from "#/components/settings/IntegrationItem.tsx";
 import { McpConnectForm } from "#/components/settings/McpConnectForm.tsx";
-import { McpServerCard, McpServerDetails } from "#/components/settings/McpServer.tsx";
+import { McpServerItem, McpServerDetails } from "#/components/settings/McpServer.tsx";
 import { Button } from "@/components/ui/button";
 
 const route = getRouteApi("/_authenticated");
@@ -43,8 +47,8 @@ export function IntegrationsSection() {
     opened?.type === "server" ? servers?.find(({ id }) => id === opened.id) : undefined;
   const hasServers = servers !== undefined && servers.length > 0;
   const close = () => setOpened(null);
-  const gmailCard = integrations ? (
-    <GmailCard integration={gmail} onOpen={() => setOpened({ type: "gmail" })} />
+  const gmailItem = integrations ? (
+    <GmailItem integration={gmail} onOpen={() => setOpened({ type: "gmail" })} />
   ) : null;
 
   const mailProblem = (
@@ -96,22 +100,22 @@ export function IntegrationsSection() {
         <CollectionStatusCard message="Loading integrations…" />
       ) : null}
       {isGmailConnected || hasServers ? (
-        <CardGroup title="Connected">
-          {isGmailConnected ? gmailCard : null}
+        <IntegrationGroup title="Connected">
+          {isGmailConnected ? gmailItem : null}
           {servers?.map((connected) => (
-            <McpServerCard
+            <McpServerItem
               key={connected.id}
               server={connected}
               onOpen={() => setOpened({ type: "server", id: connected.id })}
             />
           ))}
-        </CardGroup>
+        </IntegrationGroup>
       ) : null}
       {(integrations && !isGmailConnected) || isDesktop ? (
-        <CardGroup title="Available">
-          {isGmailConnected ? null : gmailCard}
+        <IntegrationGroup title="Available">
+          {isGmailConnected ? null : gmailItem}
           {isDesktop ? (
-            <IntegrationCard
+            <IntegrationItem
               icon={
                 <IconTile>
                   <Plus className="size-5" aria-hidden />
@@ -122,7 +126,7 @@ export function IntegrationsSection() {
               onOpen={() => setOpened({ type: "custom" })}
             />
           ) : null}
-        </CardGroup>
+        </IntegrationGroup>
       ) : null}
       {isDesktop ? null : (
         <p className="m-0 text-sm text-muted-foreground">

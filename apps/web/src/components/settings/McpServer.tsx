@@ -11,7 +11,7 @@ import { useMutation } from "@clanki/client/react";
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
-import { IntegrationCard, LetterTile } from "#/components/settings/IntegrationCard.tsx";
+import { IntegrationItem, LetterTile } from "#/components/settings/IntegrationItem.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
 import { useMcpSignIn } from "#/lib/mcp-sign-in.ts";
 import { Badge } from "@/components/ui/badge";
@@ -42,10 +42,10 @@ function CustomBadge({ catalogId }: Pick<McpServerRecord, "catalogId">) {
   return catalogId === null ? <Badge variant="outline">Custom</Badge> : null;
 }
 
-export function McpServerCard({ server, onOpen }: { server: McpServerRecord; onOpen: () => void }) {
+export function McpServerItem({ server, onOpen }: { server: McpServerRecord; onOpen: () => void }) {
   const { name, host, catalogId, status } = server;
   return (
-    <IntegrationCard
+    <IntegrationItem
       icon={<LetterTile name={name} />}
       name={name}
       badge={<CustomBadge catalogId={catalogId} />}
@@ -165,43 +165,45 @@ function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
             : "Choose which ones the assistant can use without asking you first."}
         </p>
       </div>
-      <ItemGroup className="gap-2">
-        {tools.map(({ name, description, approval }) => {
-          const isWanted = wanted?.name === name;
-          const current = change.isPending && isWanted ? wanted.approval : approval;
-          return (
-            <Item key={name} role="listitem">
-              <ItemContent className="min-w-0 basis-60">
-                <ItemTitle className="break-all">{name}</ItemTitle>
-                {description ? <ItemDescription>{description}</ItemDescription> : null}
-              </ItemContent>
-              <ItemActions>
-                <ToggleGroup
-                  value={[current]}
-                  disabled={change.isPending}
-                  aria-label={`Approval for ${name}`}
-                >
-                  {APPROVALS.map(({ value, label }) => (
-                    <ToggleGroupItem
-                      key={value}
-                      value={value}
-                      onClick={() => {
-                        if (value !== current) {
-                          setWanted({ name, approval: value });
-                          change.run({ id, name, approval: value });
-                        }
-                      }}
-                    >
-                      {label}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </ItemActions>
-              <ErrorAlert title="Could not change this" error={isWanted ? change.error : null} />
-            </Item>
-          );
-        })}
-      </ItemGroup>
+      {tools.length === 0 ? null : (
+        <ItemGroup role="list">
+          {tools.map(({ name, description, approval }) => {
+            const isWanted = wanted?.name === name;
+            const current = change.isPending && isWanted ? wanted.approval : approval;
+            return (
+              <Item key={name} role="listitem">
+                <ItemContent className="min-w-0 basis-60">
+                  <ItemTitle className="break-all">{name}</ItemTitle>
+                  {description ? <ItemDescription>{description}</ItemDescription> : null}
+                </ItemContent>
+                <ItemActions>
+                  <ToggleGroup
+                    value={[current]}
+                    disabled={change.isPending}
+                    aria-label={`Approval for ${name}`}
+                  >
+                    {APPROVALS.map(({ value, label }) => (
+                      <ToggleGroupItem
+                        key={value}
+                        value={value}
+                        onClick={() => {
+                          if (value !== current) {
+                            setWanted({ name, approval: value });
+                            change.run({ id, name, approval: value });
+                          }
+                        }}
+                      >
+                        {label}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </ItemActions>
+                <ErrorAlert title="Could not change this" error={isWanted ? change.error : null} />
+              </Item>
+            );
+          })}
+        </ItemGroup>
+      )}
     </section>
   );
 }

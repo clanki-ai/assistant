@@ -7,7 +7,7 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
-import { IconTile, IntegrationCard } from "#/components/settings/IntegrationCard.tsx";
+import { IconTile, IntegrationItem } from "#/components/settings/IntegrationItem.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
@@ -25,7 +25,7 @@ const STATUS_BADGES: Record<IntegrationRecord["status"], GmailBadge | null> = {
   disconnected: null,
 };
 
-export function GmailCard({
+export function GmailItem({
   integration,
   onOpen,
 }: {
@@ -36,7 +36,7 @@ export function GmailCard({
   const badge =
     integration && integration.status !== "connected" ? STATUS_BADGES[integration.status] : null;
   return (
-    <IntegrationCard
+    <IntegrationItem
       icon={
         <IconTile>
           <Mail className="size-5" aria-hidden />
