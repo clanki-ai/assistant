@@ -8,6 +8,7 @@ import {
   providersQuery,
 } from "@clanki/client/data/ai-provider";
 import { useMutation, useQuery } from "@clanki/client/react";
+import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -29,9 +30,9 @@ type ModelPickerProps = {
 
 /** Chooses the model for the next messages, in every chat with this provider. */
 export function ModelPicker({ providerName, onErrorChange }: ModelPickerProps) {
-  const { data: providers } = useQuery(providersQuery());
+  const { data: providers, error } = useQuery(providersQuery());
   if (!providers) {
-    return null;
+    return <ErrorAlert title="Could not load the AI providers" error={error} />;
   }
 
   const provider = providers.find(({ name, isChosen }) =>
