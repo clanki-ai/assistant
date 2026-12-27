@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FiberHandle from "effect/FiberHandle";
 import * as FiberMap from "effect/FiberMap";
+import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -11,14 +12,14 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
+import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import type { Database } from "@clanki/db";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-import { createAccess, type Grant, grantSchema } from "./access.ts";
-import { type McpTool, readServer, type ServerContent } from "./connection.ts";
-import { type McpError, McpServerNotFound, McpSignInNeeded } from "./errors.ts";
+import { type Access, createAccess, type Grant, grantSchema } from "./access.ts";
+import { callServerTool, type McpTool, readServer, type ServerContent } from "./connection.ts";
+import { type McpError, McpServerNotFound, McpSignInNeeded, McpToolNotFound } from "./errors.ts";
 import { McpSettings } from "./settings.ts";
 
 const ERASE_RETRY = "30 seconds";
@@ -28,8 +29,10 @@ export class McpServers extends Context.Service<
   {
     /** For the steps of one change. Nothing waits for a server while it holds this. */
     readonly changes: Semaphore.Semaphore;
-    /** One for each server, because many give a refresh token that works only once. */
     readonly checks: FiberMap.FiberMap<string, unknown, never>;
+    readonly calls: FiberSet.FiberSet;
+    /** By server. Its access is used once at a time: many refresh tokens work only once. */
+    readonly turns: Map<string, Semaphore.Semaphore>;
     readonly eraser: FiberHandle.FiberHandle;
   }
 >()("@clanki/mcp/McpServers") {
@@ -38,6 +41,8 @@ export class McpServers extends Context.Service<
     Effect.all({
       changes: Semaphore.make(1),
       checks: FiberMap.make<string, unknown, never>(),
+      calls: FiberSet.make(),
+      turns: Effect.sync(() => new Map<string, Semaphore.Semaphore>()),
       eraser: FiberHandle.make(),
     }),
   );
@@ -55,7 +60,7 @@ export const requireStoredServer = Effect.fnUntraced(function* (id: string, user
   return server?.userId === userId ? server : yield* Effect.fail(new McpServerNotFound());
 });
 
-const listStoredServers = (userId: string) =>
+export const listStoredServers = (userId: string) =>
   query((db) =>
     db
       .select()
@@ -73,6 +78,7 @@ export const listServers = Effect.fnUntraced(function* (userId: string) {
         serverId: mcpTools.serverId,
         name: mcpTools.name,
         description: mcpTools.description,
+        approval: mcpTools.approval,
       })
       .from(mcpTools)
       .innerJoin(mcpServers, eq(mcpServers.id, mcpTools.serverId))
@@ -88,7 +94,7 @@ export const listServers = Effect.fnUntraced(function* (userId: string) {
     lastError,
     tools: tools
       .filter(({ serverId }) => serverId === id)
-      .map((tool) => ({ name: tool.name, description: tool.description })),
+      .map(({ name: tool, description, approval }) => ({ name: tool, description, approval })),
   }));
 });
 
@@ -203,12 +209,15 @@ function describeOutcome(content: Result.Result<ServerContent, McpError>) {
   } as const;
 }
 
-/** `content` is null when the check was interrupted, which can be after it got new tokens. */
+/** `content` is null when nothing is known about it, and then there can still be new tokens. */
 const saveCheck = Effect.fnUntraced(function* (
   checked: StoredServer,
   content: Result.Result<ServerContent, McpError> | null,
   grant: Grant | null,
 ) {
+  if (!content && !grant) {
+    return;
+  }
   const { changes } = yield* McpServers;
   const { credentials } = yield* McpSettings;
   const save = Effect.gen(function* () {
@@ -263,25 +272,45 @@ const readGrant = Effect.fnUntraced(function* (credentialId: string) {
   );
 });
 
+const takeTurn = <A, E, R>(serverId: string, work: Effect.Effect<A, E, R>) =>
+  McpServers.use(({ turns }) => {
+    const turn = turns.get(serverId) ?? Semaphore.makeUnsafe(1);
+    turns.set(serverId, turn);
+    return Semaphore.withPermit(turn, work);
+  });
+
 /** Saves new tokens whatever happens, because the previous ones may not work any more. */
-const checkServer = (server: StoredServer) =>
-  Effect.uninterruptibleMask((restore) =>
-    Effect.gen(function* () {
-      const { getRedirectUrl } = yield* McpSettings;
-      const grant = yield* Effect.result(
-        server.credentialId ? readGrant(server.credentialId) : Effect.succeed(null),
-      );
-      if (Result.isFailure(grant)) {
-        yield* saveCheck(server, Result.fail(grant.failure), null);
-        return;
-      }
-      const access = createAccess(getRedirectUrl(), "", grant.success);
-      const content = yield* restore(readServer(server.url, access)).pipe(
-        Effect.result,
-        Effect.onInterrupt(() => saveCheck(server, null, access.getNewGrant())),
-      );
-      yield* saveCheck(server, content, access.getNewGrant());
-    }),
+const withServer = <A, E>(
+  { id, userId }: Pick<StoredServer, "id" | "userId">,
+  use: (url: string, access: Access) => Effect.Effect<A, E>,
+  /** What this tells about the server, or null for nothing. */
+  toContent: (
+    result: Result.Result<A, E | McpSignInNeeded>,
+  ) => Result.Result<ServerContent, McpError> | null,
+) =>
+  takeTurn(
+    id,
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const { getRedirectUrl } = yield* McpSettings;
+        // Only now, because the previous turn can have changed its tokens.
+        const server = yield* requireStoredServer(id, userId);
+        const grant = yield* Effect.result(
+          server.credentialId ? readGrant(server.credentialId) : Effect.succeed(null),
+        );
+        if (Result.isFailure(grant)) {
+          yield* saveCheck(server, Result.fail(grant.failure), null);
+          return yield* Effect.fail(grant.failure);
+        }
+        const access = createAccess(getRedirectUrl(), "", grant.success);
+        const result = yield* restore(use(server.url, access)).pipe(
+          Effect.result,
+          Effect.onInterrupt(() => saveCheck(server, null, access.getNewGrant())),
+        );
+        yield* saveCheck(server, toContent(result), access.getNewGrant());
+        return yield* Effect.fromResult(result);
+      }),
+    ),
   );
 
 /** Connects to every server, to learn whether the access still works and which tools there are. */
@@ -294,10 +323,59 @@ export const checkServers = Effect.fnUntraced(function* (userId: string) {
     running.push(
       Option.isSome(other)
         ? other.value
-        : yield* FiberMap.run(checks, server.id, checkServer(server)),
+        : yield* FiberMap.run(
+            checks,
+            server.id,
+            withServer(server, readServer, (content) => content).pipe(
+              Effect.asVoid,
+              // The server has the outcome, unless the user disconnected it meanwhile.
+              Effect.catchTag(
+                ["McpSignInNeeded", "McpUnavailable", "McpSignInFailed", "McpServerNotFound"],
+                () => Effect.void,
+              ),
+            ),
+          ),
     );
   }
   yield* Fiber.joinAll(running);
+});
+
+/** Gives the text of the result. The owner must have approved the call, if the tool asks for that. */
+export const callTool = Effect.fnUntraced(function* (
+  server: Pick<StoredServer, "id" | "userId">,
+  name: string,
+  input: Record<string, unknown>,
+) {
+  const { calls } = yield* McpServers;
+  const call = withServer(
+    server,
+    (url, access) => callServerTool(url, access, name, input),
+    (result) =>
+      Result.isFailure(result) && result.failure instanceof McpSignInNeeded
+        ? Result.fail(result.failure)
+        : null,
+  );
+  // Apart, because the gate cannot be interrupted, and then the time limits would not work.
+  return yield* Fiber.join(yield* FiberSet.run(calls, call));
+});
+
+export const setToolApproval = Effect.fnUntraced(function* (
+  id: string,
+  userId: string,
+  { name, approval }: McpToolApproval,
+) {
+  yield* requireStoredServer(id, userId);
+  const changed = yield* query((db) =>
+    db
+      .update(mcpTools)
+      .set({ approval })
+      .where(and(eq(mcpTools.serverId, id), eq(mcpTools.name, name)))
+      .returning({ name: mcpTools.name }),
+  );
+  if (changed.length === 0) {
+    return yield* Effect.fail(new McpToolNotFound());
+  }
+  return yield* requireServer(id, userId);
 });
 
 export const renameServer = Effect.fnUntraced(function* (id: string, userId: string, name: string) {

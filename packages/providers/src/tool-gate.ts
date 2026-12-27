@@ -286,12 +286,13 @@ export function createToolGate(options: {
       );
     }
 
-    const { name, needsApproval } = tool;
+    const { name, needsApproval, origin } = tool;
+    const shown = { name, ...(origin && { origin }) };
     // Nobody else gets this copy, so what runs stays what was recorded and shown.
     const input = structuredClone(parsed.value);
     const state = needsApproval ? "waiting" : "ready";
     if (
-      !(yield* store.add({ sessionId, callId: id, name, input: structuredClone(input), state }))
+      !(yield* store.add({ sessionId, callId: id, ...shown, input: structuredClone(input), state }))
     ) {
       return yield* Effect.fail(
         new CallRefused("This call was already made. Check whether it took effect."),
@@ -309,7 +310,7 @@ export function createToolGate(options: {
     const started = yield* Deferred.make<boolean>();
     const call: OpenCall = { id, tool, input, approval, started };
     unstarted.set(id, call);
-    emit({ type: "tool-call", id, name, input: structuredClone(input), needsApproval });
+    emit({ type: "tool-call", id, ...shown, input: structuredClone(input), needsApproval });
     return call;
   });
 
@@ -327,11 +328,14 @@ export function createToolGate(options: {
 
 const execute = ({ tool, input }: OpenCall): Effect.Effect<ToolResult> =>
   Effect.suspend(() => tool.execute(input)).pipe(
-    Effect.map((result) => ({ text: limit(JSON.stringify(result ?? null)), isError: false })),
+    Effect.map((result) => ({
+      text: limit(typeof result === "string" ? result : JSON.stringify(result ?? null)),
+      isError: false,
+    })),
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause);
       return Effect.succeed({
-        text: error instanceof Error ? error.message : "The tool failed.",
+        text: error instanceof Error ? limit(error.message) : "The tool failed.",
         isError: true,
       });
     }),

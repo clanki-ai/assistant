@@ -58,7 +58,14 @@ export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
 
 const parseSearch = Schema.decodeUnknownOption(Schema.Struct({ query: Schema.String }));
 
-export function formatToolLabel({ name, input }: Pick<ToolCallPart, "name" | "input">): string {
+export function formatToolLabel({
+  name,
+  origin,
+  input,
+}: Pick<ToolCallPart, "name" | "origin" | "input">): string {
+  if (origin) {
+    return `${origin.server}: ${origin.tool}`;
+  }
   const search = name === "web_search" ? parseSearch(input) : Option.none();
   return Option.match(search, {
     onNone: () => name.replaceAll("_", " "),

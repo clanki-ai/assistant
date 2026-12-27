@@ -20,6 +20,7 @@ import {
   mcpServerRecordSchema,
   mcpSignInAnswerSchema,
   mcpSignInStepSchema,
+  mcpToolApprovalSchema,
   renameMcpServerSchema,
 } from "../integrations/mcp.ts";
 import { integrationRecordSchema } from "../integrations/types.ts";
@@ -190,6 +191,10 @@ export const mcpServersApi = defineApi("/api/mcp-servers", {
 export const mcpServerApi = defineApi("/api/mcp-servers/$id", {
   PATCH: endpoint({ body: renameMcpServerSchema, data: mcpServerRecordSchema }),
   DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
+});
+/** Of one tool. Its name is in the body, because it can have any character. */
+export const mcpServerToolsApi = defineApi("/api/mcp-servers/$id/tools", {
+  PATCH: endpoint({ body: mcpToolApprovalSchema, data: mcpServerRecordSchema }),
 });
 export const mcpServerSignInApi = defineApi("/api/mcp-servers/$id/sign-in", {
   POST: endpoint({ data: mcpSignInStepSchema }),

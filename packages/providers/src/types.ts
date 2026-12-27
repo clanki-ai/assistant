@@ -1,3 +1,4 @@
+import type { ToolOrigin } from "@clanki/contracts/chats/types";
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
@@ -30,7 +31,12 @@ export type AgentTool = {
   description: string;
   inputSchema: Pick<z.ZodType, "~standard">;
   needsApproval: boolean;
-  /** Nothing interrupts it, not even the end of the turn. */
+  /** Only to show and record it. */
+  origin?: ToolOrigin | undefined;
+  /**
+   * Nothing interrupts it, not even the end of the turn. A text goes to the model as it is, and
+   * anything else as JSON.
+   */
   execute: (input: unknown) => Effect.Effect<unknown, ToolFailed>;
 };
 
@@ -59,7 +65,14 @@ export type SessionEvent =
   | { type: "text"; delta: string }
   | { type: "reasoning"; delta: string }
   /** `input` is exactly what will run. */
-  | { type: "tool-call"; id: string; name: string; input: unknown; needsApproval: boolean }
+  | {
+      type: "tool-call";
+      id: string;
+      name: string;
+      origin?: ToolOrigin;
+      input: unknown;
+      needsApproval: boolean;
+    }
   | { type: "tool-running"; id: string }
   | { type: "tool-finished"; id: string; outcome: ToolOutcome }
   | { type: "done"; stopped: boolean };

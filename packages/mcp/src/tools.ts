@@ -1,0 +1,70 @@
+import { asc, eq } from "drizzle-orm";
+import * as Effect from "effect/Effect";
+
+import { parseJsonRecord } from "@clanki/contracts/parse";
+import { mcpServers, mcpTools } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
+
+import { listStoredServers } from "./servers.ts";
+
+/** Vendors take 64 characters, and Claude Code puts `mcp__clanki__` before the name. */
+const MAX_NAME_LENGTH = 51;
+const MAX_PREFIX_LENGTH = 20;
+
+function takeName(wanted: string, maxLength: number, taken: Set<string>): string {
+  let name = wanted.slice(0, maxLength);
+  for (let count = 2; taken.has(name); count += 1) {
+    const suffix = `-${count}`;
+    name = `${wanted.slice(0, maxLength - suffix.length)}${suffix}`;
+  }
+  taken.add(name);
+  return name;
+}
+
+/** Has no `__`, and does not end with `_`, so what follows `__` can never pass for a part of it. */
+const toPrefix = (serverName: string) =>
+  serverName
+    .normalize("NFKD")
+    .toLowerCase()
+    .replaceAll(/\p{Mark}/gu, "")
+    .replaceAll(/[^a-z0-9]+/g, "_")
+    .slice(0, MAX_PREFIX_LENGTH)
+    .replaceAll(/^_|_$/g, "") || "server";
+
+/** The tools of the servers that are connected, without asking those servers. */
+export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {
+  const servers = yield* listStoredServers(userId);
+  const tools = yield* query((db) =>
+    db
+      .select({ tool: mcpTools })
+      .from(mcpTools)
+      .innerJoin(mcpServers, eq(mcpServers.id, mcpTools.serverId))
+      .where(eq(mcpServers.userId, userId))
+      .orderBy(asc(mcpTools.name)),
+  );
+
+  const prefixes = new Set<string>();
+  return servers.flatMap(({ id, name: server, url, status }) => {
+    // Also for the others, so that a server does not get the names of one that has a problem.
+    const prefix = takeName(toPrefix(server), MAX_PREFIX_LENGTH, prefixes);
+    if (status !== "connected") {
+      return [];
+    }
+    const names = new Set<string>();
+    return tools
+      .filter(({ tool }) => tool.serverId === id)
+      .map(({ tool }) => ({
+        /** None of Clanki's own tools has `__` in its name. */
+        name: `${prefix}__${takeName(
+          tool.name.replaceAll(/[^a-zA-Z0-9_-]/g, "_"),
+          MAX_NAME_LENGTH - prefix.length - 2,
+          names,
+        )}`,
+        serverId: id,
+        origin: { server, host: new URL(url).host, tool: tool.name },
+        description: tool.description,
+        inputSchema: parseJsonRecord(tool.inputSchema),
+        needsApproval: tool.approval !== "allow",
+      }));
+  });
+});

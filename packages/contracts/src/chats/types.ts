@@ -25,9 +25,16 @@ const storedToolCallPartSchema = Schema.Struct({
   type: Schema.Literal("tool-call"),
   id: Schema.String,
 });
+/** Where a tool comes from that is not Clanki's own. */
+export const toolOriginSchema = Schema.Struct({
+  server: Schema.String,
+  host: Schema.String,
+  tool: Schema.String,
+});
 const toolCallPartSchema = Schema.Struct({
   ...storedToolCallPartSchema.fields,
   name: Schema.String,
+  origin: Schema.optionalKey(toolOriginSchema),
   /** Exactly what runs when the user approves the call. */
   input: Schema.Unknown,
   state: toolCallStateSchema,
@@ -119,6 +126,7 @@ export const updateChatSchema = Schema.Struct({ model: nonEmptyStringSchema });
 /** What runs is the recorded call, so there is no input here. */
 export const toolCallDecisionSchema = Schema.Struct({ approved: Schema.Boolean });
 
+export type ToolOrigin = typeof toolOriginSchema.Type;
 export type ToolCallPart = typeof toolCallPartSchema.Type;
 export type ChatPart = typeof chatPartSchema.Type;
 export type ChatMessage = typeof chatMessageSchema.Type;

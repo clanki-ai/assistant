@@ -114,8 +114,10 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - The web app and the phone app get and change data with `packages/client`. Follow `data/chats.ts`
   there. A write updates the queries it touches itself, because the user can leave before the answer.
 - Background jobs run at least once, so handlers must cope with repeats.
-- The AI may use only Clanki's own tools. A tool that needs approval runs only after a recorded
-  approval, once, with the recorded input. The tests must still prove this after an AI SDK upgrade.
+- The AI may use only tools that run through Clanki's gate (`packages/providers/src/tool-gate.ts`),
+  which includes the tools of connected MCP servers. A tool that needs approval runs only after a
+  recorded approval, once, with the recorded input. The tests must still prove this after an AI SDK
+  upgrade.
 - The one exception is the web search of the vendor, in chats only, which is recorded and shown. The
   AI must not open web addresses, because an address can carry the owner's data away.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.

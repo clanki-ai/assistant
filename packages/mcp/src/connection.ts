@@ -2,8 +2,8 @@ import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { ResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import type * as Duration from "effect/Duration";
+import { McpError as ProtocolError, ResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -11,10 +11,17 @@ import * as Schema from "effect/Schema";
 import { jsonRecordSchema, parseOrNull } from "@clanki/contracts/parse";
 
 import type { Access } from "./access.ts";
-import { type McpError, McpUnavailable, toMcpError } from "./errors.ts";
+import {
+  type McpError,
+  McpSignInNeeded,
+  McpToolFailed,
+  McpUnavailable,
+  toMcpError,
+} from "./errors.ts";
 
 const CONNECT_TIME = "20 seconds";
 const LIST_TIME = "20 seconds";
+const CALL_TIME = "1 minute";
 const SIGN_IN_TIME = "20 seconds";
 const CLOSE_TIME = "3 seconds";
 const MAX_NAME_LENGTH = 100;
@@ -32,6 +39,20 @@ const toolsPageSchema = Schema.Struct({
     }),
   ),
   nextCursor: Schema.optional(Schema.String),
+});
+
+const toolResultSchema = Schema.Struct({
+  content: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        type: Schema.String,
+        text: Schema.optional(Schema.String),
+        resource: Schema.optional(Schema.Struct({ text: Schema.optional(Schema.String) })),
+      }),
+    ),
+  ),
+  structuredContent: Schema.optional(jsonRecordSchema),
+  isError: Schema.optional(Schema.Boolean),
 });
 
 export type McpTool = (typeof toolsPageSchema.Type)["tools"][number];
@@ -95,7 +116,7 @@ const listTools = Effect.fnUntraced(function* (
 });
 
 /** Fails with `McpSignInNeeded` when `access` does not suffice, and then has the page to sign in. */
-export const readServer = Effect.fnUntraced(function* (url: string, access: Access) {
+const connect = Effect.fnUntraced(function* (url: string, access: Access) {
   const web = yield* openWeb;
   const { client, transport } = yield* Effect.acquireRelease(
     Effect.sync(() => ({
@@ -115,7 +136,11 @@ export const readServer = Effect.fnUntraced(function* (url: string, access: Acce
       }).pipe(Effect.timeoutOption(CLOSE_TIME)),
   );
   yield* web.ask(() => client.connect(transport), CONNECT_TIME);
+  return { client, web };
+});
 
+export const readServer = Effect.fnUntraced(function* (url: string, access: Access) {
+  const { client, web } = yield* connect(url, access);
   const info = parseOrNull(serverInfoSchema, client.getServerVersion());
   const names = [info?.title, info?.name].map((name) => name?.trim().slice(0, MAX_NAME_LENGTH));
   const tools = client.getServerCapabilities()?.tools
@@ -123,6 +148,68 @@ export const readServer = Effect.fnUntraced(function* (url: string, access: Acce
     : [];
   const content: ServerContent = { name: names.find(Boolean) ?? new URL(url).host, tools };
   return content;
+}, Effect.scoped);
+
+function readToolResult(result: unknown): Effect.Effect<string, McpToolFailed> {
+  const parsed = parseOrNull(toolResultSchema, result);
+  if (!parsed) {
+    return Effect.fail(new McpToolFailed("The server sent a result that Clanki cannot read."));
+  }
+  const { content = [], structuredContent, isError } = parsed;
+  const texts = content.flatMap(({ text, resource }) => text ?? resource?.text ?? []);
+  const leftOut = content.filter(({ text, resource }) => (text ?? resource?.text) === undefined);
+  if (texts.length === 0 && structuredContent) {
+    texts.push(JSON.stringify(structuredContent));
+  }
+  if (leftOut.length > 0) {
+    // First, because the end of a long result is cut off.
+    texts.unshift(
+      `[Left out, because it is not text: ${leftOut.map(({ type }) => type).join(", ")}.]`,
+    );
+  }
+  const text = texts.join("\n\n");
+  return isError
+    ? Effect.fail(new McpToolFailed(text || "The tool failed, and the server did not say why."))
+    : Effect.succeed(text || "The tool gave no result.");
+}
+
+/** Gives the text of the result. */
+export const callServerTool = Effect.fnUntraced(function* (
+  url: string,
+  access: Access,
+  name: string,
+  input: Record<string, unknown>,
+) {
+  const { client, web } = yield* connect(url, access);
+  const request = { method: "tools/call", params: { name, arguments: input } };
+  // Not `client.callTool()`, which compiles schemas too. Its own limit must not come before ours.
+  const options = { timeout: 2 * Duration.toMillis(CALL_TIME) };
+  const answer = yield* web
+    .ask(
+      () =>
+        client.request(request, ResultSchema, options).then(
+          (result) => ({ result }),
+          (error: unknown) => {
+            if (error instanceof ProtocolError) {
+              return { refusal: error.message };
+            }
+            throw error;
+          },
+        ),
+      CALL_TIME,
+    )
+    .pipe(
+      Effect.mapError((error) =>
+        error instanceof McpSignInNeeded
+          ? error
+          : new McpUnavailable(
+              "The server gave no usable answer to this call. It may still have taken effect.",
+            ),
+      ),
+    );
+  return yield* "refusal" in answer
+    ? Effect.fail(new McpToolFailed(answer.refusal))
+    : readToolResult(answer.result);
 }, Effect.scoped);
 
 /** Trades the code that the browser brought back for tokens, which `access` then has. */

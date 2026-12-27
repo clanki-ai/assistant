@@ -94,8 +94,7 @@ function describeUpdate(
 }
 
 function describe(
-  toolName: string,
-  input: unknown,
+  { name, input, origin }: ToolCallPart,
   details: ToolApprovalDetails,
   current: AutomationRecord | null,
   isWaiting: boolean,
@@ -147,8 +146,10 @@ function describe(
     case "fallback":
       return {
         ...EMPTY,
-        title: `Run ${toolName.replaceAll("_", " ")}`,
-        summary: [],
+        title: origin
+          ? `Use “${origin.tool}” from “${origin.server}”`
+          : `Run ${name.replaceAll("_", " ")}`,
+        summary: origin ? ["Sends this to ", { code: origin.host }, "."] : [],
         blocks: [
           { type: "long", title: null, text: JSON.stringify(input ?? null, null, 2), isCode: true },
         ],
@@ -158,13 +159,13 @@ function describe(
 
 /** Shows everything that decides what runs, the same on every device. */
 export function getApprovalView(
-  { name, input, state }: ToolCallPart,
+  call: ToolCallPart,
   details: ToolApprovalDetails,
   current: AutomationRecord | null,
 ): ApprovalView {
-  const isWaiting = state === "waiting";
-  const view = describe(name, input, details, current, isWaiting);
-  const hidden = countHidden(input);
+  const isWaiting = call.state === "waiting";
+  const view = describe(call, details, current, isWaiting);
+  const hidden = countHidden(call.input);
   return {
     ...view,
     warnings: [
