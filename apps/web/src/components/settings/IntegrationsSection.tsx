@@ -11,21 +11,12 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
+import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -156,32 +147,20 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
         </Button>
       </div>
 
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect Gmail?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Clanki deletes its app password and stops reading new mail. The mail that it imported
-              stays. The app password itself works until you{" "}
-              <a href={gmail.keyUrl} target="_blank" rel="noopener noreferrer">
-                delete it at Google
-              </a>
-              .
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setIsConfirming(false);
-                disconnect.run(id);
-              }}
-            >
-              Disconnect
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        title="Disconnect Gmail?"
+        action="Disconnect"
+        onConfirm={() => disconnect.run(id)}
+      >
+        Clanki deletes its app password and stops reading new mail. The mail that it imported stays.
+        The app password itself works until you{" "}
+        <a href={gmail.keyUrl} target="_blank" rel="noopener noreferrer">
+          delete it at Google
+        </a>
+        .
+      </ConfirmDialog>
     </>
   );
 }

@@ -16,19 +16,10 @@ import {
 } from "@clanki/client/data/ai-provider";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import type { ProviderInfo, SignInStepInfo } from "@clanki/contracts/api/schemas";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -185,28 +176,16 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         </CardFooter>
       )}
 
-      <AlertDialog open={confirmingSignOut} onOpenChange={setConfirmingSignOut}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Sign out of {displayName} on the server?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Clanki shares this sign-in with {displayName}’s own program. That is signed out too,
-              for everything else that uses it on the server.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmingSignOut(false);
-                leave.run(name);
-              }}
-            >
-              Sign out
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmingSignOut}
+        onOpenChange={setConfirmingSignOut}
+        title={`Sign out of ${displayName} on the server?`}
+        action="Sign out"
+        onConfirm={() => leave.run(name)}
+      >
+        Clanki shares this sign-in with {displayName}’s own program. That is signed out too, for
+        everything else that uses it on the server.
+      </ConfirmDialog>
     </Card>
   );
 }
