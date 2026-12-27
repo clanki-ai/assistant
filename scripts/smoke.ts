@@ -455,9 +455,10 @@ async function smoke(mode: Mode) {
     });
   }
 
+  const listener = await startReportListener();
+  // After the listener, which could otherwise get the same port and answer for the server.
   const port = await findFreePort();
   const origin = `http://127.0.0.1:${port}`;
-  const listener = await startReportListener();
   const server = run([mode], {
     PORT: String(port),
     DATA_DIR: join(home, mode),
