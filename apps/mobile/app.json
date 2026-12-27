@@ -1,5 +1,16 @@
 {
   "expo": {
-    "slug": "clanki"
+    "slug": "clanki",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "c28effd2-492f-4d86-ac07-34d2f325d8c4"
+      }
+    },
+    "owner": "ruudandriessen"
   }
 }
