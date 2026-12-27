@@ -28,9 +28,16 @@ export const webPreferences: WebPreferences = {
 const DEAD_PROXY = "http://127.0.0.1:1";
 const CLICK_LIFETIME_MS = 1_000;
 
-/** Call it before the app is ready. A lookup would tell a DNS server what a page asks for. */
+/** Where the app finds and downloads its updates. A release leads on to the second. */
+const UPDATE_HOSTS = ["github.com", "*.githubusercontent.com"];
+
+/**
+ * Call it before the app is ready. A lookup would tell a DNS server what a page asks for. The names
+ * of the updates tell nothing, and the pages still cannot reach them: `secureSession()` sees to that.
+ */
 export function blockNameLookups(app: App): void {
-  app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND , EXCLUDE 127.0.0.1");
+  const allowed = ["127.0.0.1", ...UPDATE_HOSTS].map((host) => `EXCLUDE ${host}`);
+  app.commandLine.appendSwitch("host-resolver-rules", ["MAP * ~NOTFOUND", ...allowed].join(", "));
 }
 
 /** Await it before the first page loads. */
