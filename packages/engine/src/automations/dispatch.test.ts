@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "@clanki/db/schema";
 import type { ReportError } from "@clanki/contracts/errors";
@@ -9,7 +9,7 @@ import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
 import { RowSource } from "@clanki/ontology/write-context";
-import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation, deleteAutomation } from "./registry.ts";
@@ -17,13 +17,12 @@ import { listAutomationRuns } from "./runs.ts";
 
 const userId = "user-1";
 const onError = vi.fn<ReportError>();
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 let automationId: number;
 
 beforeEach(async () => {
   onError.mockClear();
   subscribeAutomationsToRowEvents(onError);
-  database = await openTestDatabase();
   await createTestUser(database.db);
   await runWithDb(
     createEntity({ name: "order", columns: [{ name: "title", type: "text", required: true }] }),
@@ -45,7 +44,6 @@ beforeEach(async () => {
   );
   automationId = automation.id;
 });
-afterEach(() => database.dispose());
 
 const insertOrders = (source: OntologyEventSource, ...titles: string[]) =>
   runWithDb(

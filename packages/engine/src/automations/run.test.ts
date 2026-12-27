@@ -20,7 +20,7 @@ import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
-import { createTestUser, openTestDatabase, runWithDb } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
@@ -30,7 +30,7 @@ import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
 import { listAutomationRuns } from "./runs.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 let userId: string;
 let hits: string[];
 let failSecond: boolean;
@@ -54,7 +54,6 @@ const webhooks = createServer((request, response) => {
 beforeEach(async () => {
   hits = [];
   failSecond = false;
-  database = await openTestDatabase();
   userId = await createTestUser(database.db);
   subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   await runWithDb(createEntity({ name: "order", columns: [] }));
@@ -68,7 +67,6 @@ afterEach(async () => {
   webhooks.close();
   webhooks.closeAllConnections();
   await once(webhooks, "close");
-  database.dispose();
 });
 
 const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {

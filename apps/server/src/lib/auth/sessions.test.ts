@@ -4,10 +4,10 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-import { afterEach, beforeEach, vi } from "vite-plus/test";
+import { vi } from "vite-plus/test";
 
 import { Db } from "@clanki/db/service";
-import { openTestDatabase } from "@clanki/db/testing";
+import { setUpTestDatabase } from "@clanki/db/testing";
 
 import { SessionEnds } from "./session-end.ts";
 import {
@@ -22,11 +22,7 @@ import {
 
 const services = Layer.merge(Db.layer, SessionEnds.layer);
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
-beforeEach(async () => {
-  database = await openTestDatabase();
-});
-afterEach(() => database.dispose());
+setUpTestDatabase();
 
 const openSession = Effect.gen(function* () {
   const token = yield* createSession("browser");

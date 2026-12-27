@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { oneTimeLinks, sessions } from "@clanki/db/auth-schema";
-import { createTestUser, openTestDatabase } from "@clanki/db/testing";
+import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { runEffect, stopServices } from "#/lib/services.ts";
 
@@ -16,17 +16,15 @@ const TUNNEL = "https://tunnel.example";
 const SECRET = "the-local-secret";
 const auth = { baseUrl: PUBLIC, trustedOrigins: [PUBLIC, LOCAL, TUNNEL] };
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+const database = setUpTestDatabase();
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  database = await openTestDatabase();
   await createTestUser(database.db);
 });
 afterEach(async () => {
   await stopServices();
   vi.useRealTimers();
-  database.dispose();
 });
 
 type Options = { origin?: string; headers?: Record<string, string> };
