@@ -8,11 +8,13 @@ import {
   getApprovalView,
   getDecision,
   needsAutomation,
+  needsServers,
 } from "@clanki/contracts/chats/tool-approval/view";
 import type { Chat, ToolCallPart } from "@clanki/contracts/chats/types";
 
 import { automationsForApprovalQuery, automationsQuery } from "./data/automations.ts";
 import { decideToolCall } from "./data/chats.ts";
+import { mcpServersQuery } from "./data/mcp-servers.ts";
 import type { ClientError } from "./errors.ts";
 import { useMutation, useQuery } from "./react.ts";
 
@@ -85,13 +87,16 @@ export function useApprovalView(
   const query = isWaiting ? automationsForApprovalQuery(call.id) : automationsQuery();
   const { data, error } = useQuery(needsAutomation(details) ? query : null, { isPaused });
   const current = findAutomation(data, details);
+  const usesServers = needsServers(details, current);
+  const connected = useQuery(usesServers ? mcpServersQuery() : null, { isPaused });
+  const servers = usesServers ? connected.data : [];
   const isKnown = !needsAutomation(details) || !isWaiting || data !== undefined;
   return {
     details,
-    view: isKnown ? getApprovalView(call, details, current) : null,
+    view: isKnown && servers ? getApprovalView(call, details, current, servers) : null,
     decision,
     // The number of the automation is enough for a call that is over.
-    error: isWaiting ? error : null,
+    error: (isWaiting ? error : null) ?? connected.error,
   };
 }
 

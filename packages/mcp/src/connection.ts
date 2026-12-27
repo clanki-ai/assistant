@@ -12,6 +12,7 @@ import { jsonRecordSchema, parseOrNull } from "@clanki/contracts/parse";
 
 import type { Access } from "./access.ts";
 import {
+  McpCallUnanswered,
   type McpError,
   McpSignInNeeded,
   McpToolFailed,
@@ -36,6 +37,7 @@ const toolsPageSchema = Schema.Struct({
       name: Schema.String.check(Schema.isMinLength(1)),
       description: Schema.optional(Schema.String),
       inputSchema: jsonRecordSchema,
+      outputSchema: Schema.optional(Schema.NullOr(jsonRecordSchema)),
     }),
   ),
   nextCursor: Schema.optional(Schema.String),
@@ -150,7 +152,10 @@ export const readServer = Effect.fnUntraced(function* (url: string, access: Acce
   return content;
 }, Effect.scoped);
 
-function readToolResult(result: unknown): Effect.Effect<string, McpToolFailed> {
+/** `structured` is for programs, and most servers leave it out. */
+export type ToolAnswer = { text: string; structured: Record<string, unknown> | null };
+
+function readToolResult(result: unknown): Effect.Effect<ToolAnswer, McpToolFailed> {
   const parsed = parseOrNull(toolResultSchema, result);
   if (!parsed) {
     return Effect.fail(new McpToolFailed("The server sent a result that Clanki cannot read."));
@@ -170,10 +175,12 @@ function readToolResult(result: unknown): Effect.Effect<string, McpToolFailed> {
   const text = texts.join("\n\n");
   return isError
     ? Effect.fail(new McpToolFailed(text || "The tool failed, and the server did not say why."))
-    : Effect.succeed(text || "The tool gave no result.");
+    : Effect.succeed({
+        text: text || "The tool gave no result.",
+        structured: structuredContent ?? null,
+      });
 }
 
-/** Gives the text of the result. */
 export const callServerTool = Effect.fnUntraced(function* (
   url: string,
   access: Access,
@@ -200,11 +207,7 @@ export const callServerTool = Effect.fnUntraced(function* (
     )
     .pipe(
       Effect.mapError((error) =>
-        error instanceof McpSignInNeeded
-          ? error
-          : new McpUnavailable(
-              "The server gave no usable answer to this call. It may still have taken effect.",
-            ),
+        error instanceof McpSignInNeeded ? error : new McpCallUnanswered(),
       ),
     );
   return yield* "refusal" in answer

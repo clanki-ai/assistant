@@ -16,8 +16,10 @@ import type {
 } from "@clanki/contracts/automations/types";
 import { automationDefinitionSchema } from "@clanki/contracts/automations/types";
 import type { OntologyEventType } from "@clanki/contracts/ontology/types";
+import { findStepTools } from "./connected-tools.ts";
 import { InvalidAutomation } from "./errors.ts";
 import { nextRunTime, validateSchedule } from "./schedule.ts";
+import { validateToolInput } from "./tool-input-validation.ts";
 import { validateAutomationDefinition } from "./validation.ts";
 
 class AutomationNotFound extends AppError {
@@ -73,8 +75,17 @@ export const getAutomationByIdForExecution = Effect.fnUntraced(function* (id: nu
   return row ? toAutomationRecord(row) : null;
 });
 
-const checkDefinition = Effect.fnUntraced(function* (definition: AutomationDefinition) {
-  yield* validateAutomationDefinition(definition);
+const checkDefinition = Effect.fnUntraced(function* (
+  userId: string,
+  definition: AutomationDefinition,
+) {
+  const tools = yield* findStepTools(userId, definition);
+  yield* validateAutomationDefinition(definition, tools);
+  for (const step of definition.steps) {
+    if (step.type === "call_tool") {
+      yield* validateToolInput(step, definition, tools);
+    }
+  }
 
   const { trigger } = definition;
   if (trigger.type === "schedule") {
@@ -97,7 +108,7 @@ export const createAutomation = Effect.fnUntraced(function* (
   userId: string,
   input: CreateAutomationInput,
 ) {
-  yield* checkDefinition(input.definition);
+  yield* checkDefinition(userId, input.definition);
 
   const now = new Date();
   const rows = yield* query((db) =>
@@ -131,7 +142,7 @@ export const updateAutomation = Effect.fnUntraced(function* (
 
   const { definition } = input;
   if (definition) {
-    yield* checkDefinition(definition);
+    yield* checkDefinition(userId, definition);
   }
 
   const now = new Date();

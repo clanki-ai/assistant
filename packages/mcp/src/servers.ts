@@ -168,12 +168,20 @@ const toToolRows = Effect.fnUntraced(function* (serverId: string, tools: McpTool
   return tools.map(({ name, ...tool }): ToolRow => {
     const description = tool.description ?? null;
     const inputSchema = JSON.stringify(tool.inputSchema);
+    const outputSchema = tool.outputSchema ? JSON.stringify(tool.outputSchema) : null;
     const before = previous.get(name);
     const hasChanged =
       before !== undefined &&
       (before.description !== description ||
         !isDeepStrictEqual(parseJsonRecord(before.inputSchema), parseJsonRecord(inputSchema)));
-    return { serverId, name, description, inputSchema, changedSinceAllowed: hasChanged };
+    return {
+      serverId,
+      name,
+      description,
+      inputSchema,
+      outputSchema,
+      changedSinceAllowed: hasChanged,
+    };
   });
 });
 
@@ -192,6 +200,7 @@ const saveTools = (db: Database, rows: ToolRow[]) =>
               inputSchema: sql`excluded.input_schema`,
               approval: sql`iif(excluded.changed_since_allowed, 'ask', ${mcpTools.approval})`,
               changedSinceAllowed: sql`${mcpTools.changedSinceAllowed} or (excluded.changed_since_allowed and ${mcpTools.approval} = 'allow')`,
+              outputSchema: sql`excluded.output_schema`,
             },
           }),
       ];
@@ -397,7 +406,7 @@ export const checkServers = Effect.fnUntraced(function* (userId: string) {
   yield* Fiber.joinAll(running);
 });
 
-/** Gives the text of the result. The owner must have approved the call, if the tool asks for that. */
+/** The owner must have approved the call, if the tool asks for that. */
 export const callTool = Effect.fnUntraced(function* (
   server: Pick<StoredServer, "id" | "userId">,
   name: string,

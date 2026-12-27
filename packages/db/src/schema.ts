@@ -240,6 +240,8 @@ export const mcpTools = sqliteTable(
     name: text().notNull(),
     description: text(),
     inputSchema: text("input_schema").notNull(),
+    /** Null when the server does not say what the tool answers. */
+    outputSchema: text("output_schema"),
     approval: text({ enum: ["ask", "allow"] })
       .notNull()
       .default("ask"),

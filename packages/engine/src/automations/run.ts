@@ -1,5 +1,6 @@
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import { isObject } from "effect/Predicate";
 
 import { log } from "@clanki/contracts/log";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
@@ -27,6 +28,12 @@ function toStepError(step: AutomationStep, cause: unknown): NonRetryableJobError
     : new StepFailed(message, { cause });
 }
 
+/** Saved before the call of a tool, because nothing tells whether a call that was cut off worked. */
+const STARTED = { started: true };
+
+const wasCutOff = ({ type }: AutomationStep, result: unknown) =>
+  type === "call_tool" && isObject(result) && result.started === true;
+
 export const executeAutomationRun = Effect.fnUntraced(function* (
   job: AutomationRunJob,
   { checkpoint }: JobContext,
@@ -48,6 +55,10 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
 
   // An interruption between a step and the save of its result would do the step again.
   const runStep = Effect.fnUntraced(function* (step: AutomationStep) {
+    const isCall = step.type === "call_tool";
+    if (isCall) {
+      yield* persistAutomationRunStepResults(run.id, { ...stepResults, [step.key]: STARTED });
+    }
     stepResults[step.key] = yield* executeAutomationStep(
       step,
       { trigger: run.triggerSnapshot, steps: { ...stepResults } },
@@ -63,6 +74,11 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
           ? Effect.interrupt
           : Effect.fail(toStepError(step, Cause.squash(cause))),
       ),
+      Effect.tapError((error) =>
+        isCall && error instanceof StepFailed
+          ? persistAutomationRunStepResults(run.id, stepResults)
+          : Effect.void,
+      ),
     );
     yield* persistAutomationRunStepResults(run.id, stepResults);
     yield* checkpoint;
@@ -71,6 +87,11 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
   for (const step of run.definitionSnapshot.steps) {
     if (!Object.hasOwn(stepResults, step.key)) {
       yield* runStep(step);
+    } else if (wasCutOff(step, stepResults[step.key])) {
+      const cause = new NonRetryableJobError(
+        "Clanki stopped during the call. It may have taken effect, so it was not made again",
+      );
+      return yield* Effect.fail(toStepError(step, cause));
     }
   }
 

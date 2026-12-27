@@ -33,7 +33,11 @@ import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
 import { RowSource } from "@clanki/ontology/write-context";
 
-import { createConnectedTools } from "./connected.ts";
+import {
+  connectedToolNameSchema,
+  createConnectedTools,
+  describeConnectedTool,
+} from "./connected.ts";
 import { defineTool } from "./define.ts";
 
 /** Vendors take nothing but an object. */
@@ -139,6 +143,13 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice) {
       run: ({ id }) => requireAutomation(id, userId),
     }),
     defineTool({
+      name: "get_connected_tool",
+      description:
+        "Get what a call_tool step of an automation needs to call a tool of a connected server: serverId, tool, and the JSON Schemas of its input and output (null when the server does not say). Does not call the tool.",
+      inputSchema: toToolInput(connectedToolNameSchema),
+      run: ({ name }) => describeConnectedTool(userId, name),
+    }),
+    defineTool({
       name: "create_automation",
       description: `Create an automation that runs when entity rows change, or on a schedule.
 
@@ -151,6 +162,7 @@ Step types (each needs a unique lowercase key):
 - insert_row / update_row / upsert_row: write to user-managed entities only (not email or person). Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
 - webhook: POST/PUT/PATCH to a URL.
 - send_notification: notifies the user on their phones, with a message and an optional title. Both support the same templates as values. Keep them short, and put in only what the user needs, because Expo and Apple deliver the text. Only phones with the Clanki app get it, after the user turned on "Notify this phone" in the settings of the app: tell them so. Steps after it can use {{steps.<key>.phones}}, the number of phones.
+- call_tool: call a tool of a connected server directly, without an LLM: { "key": "notify", "type": "call_tool", "serverId": "…", "tool": "send_message", "input": { "text": "New parcel: {{trigger.row.carrier}}" } }. Call get_connected_tool first for serverId, tool and the schemas. input must match the input schema; templates work at any depth, and a value that is only a template keeps its type, and is left out when it is empty. Later steps can use {{steps.notify.output.field}} (the structured answer, or the JSON in its text; items of a list as {{steps.notify.output.items.0.id}}) and {{steps.notify.text}}. When the tool has no output schema, nobody knows the fields, so use run_agent on steps.notify.text, or fields you have seen in an answer.
 
 Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "schedule", cron, timeZone }, steps: [...] }.`,
       inputSchema: toToolInput(createAutomationToolSchema),

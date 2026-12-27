@@ -1,9 +1,13 @@
 import * as Effect from "effect/Effect";
 
+import type { StepTools } from "./connected-tools.ts";
 import { InvalidAutomation } from "./errors.ts";
+import { readJsonSchema } from "./json-schema.ts";
 import { resolvePropertyEntries } from "./output-schema.ts";
 import { extractTemplatePaths } from "./templates.ts";
+import { listInputValues } from "@clanki/contracts/automations/tool-input";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
+import type { RowValues } from "@clanki/contracts/ontology/types";
 
 type Reference = { path: string; location: string };
 
@@ -33,6 +37,7 @@ const OUTPUT_FIELDS = {
   upsert_row: ["row", "created", "skipped"],
   webhook: ["status", "body", "skipped"],
   send_notification: ["phones", "skipped"],
+  call_tool: ["output", "text", "skipped"],
 };
 
 const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));
@@ -63,6 +68,7 @@ const validateStepOutputPath = Effect.fnUntraced(function* (
   step: AutomationStep,
   [first, ...rest]: string[],
   location: string,
+  tools: StepTools,
 ) {
   if (first === undefined) {
     return;
@@ -74,6 +80,15 @@ const validateStepOutputPath = Effect.fnUntraced(function* (
       : OUTPUT_FIELDS[step.type];
   if (!fields.includes(first)) {
     return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);
+  }
+
+  if (step.type === "call_tool" && first === "output") {
+    const schema = tools.get(step.key)?.output ?? {};
+    return readJsonSchema(schema).findTypes(rest) === "nothing"
+      ? yield* refuse(
+          `The tool of step "${step.key}" does not answer with "${rest.join(".")}" in ${location}`,
+        )
+      : undefined;
   }
 
   const isRow = step.type !== "run_agent" && first === "row";
@@ -89,6 +104,7 @@ const validateReferencePath = Effect.fnUntraced(function* (
   currentStepIndex: number,
   { steps, trigger }: AutomationDefinition,
   location: string,
+  tools: StepTools,
 ) {
   const segments = path.split(".").filter(Boolean);
 
@@ -122,7 +138,7 @@ const validateReferencePath = Effect.fnUntraced(function* (
     return yield* refuse(`Step "${stepKey}" is referenced before it runs in ${location}`);
   }
 
-  yield* validateStepOutputPath(referencedStep, rest.slice(1), location);
+  yield* validateStepOutputPath(referencedStep, rest.slice(1), location, tools);
 });
 
 function collectTemplateReferences(value: string, location: string, references: Reference[]): void {
@@ -132,7 +148,7 @@ function collectTemplateReferences(value: string, location: string, references: 
 }
 
 function collectRecordTemplateReferences(
-  record: Record<string, string | number | boolean | null>,
+  record: RowValues,
   locationPrefix: string,
   references: Reference[],
 ): void {
@@ -188,6 +204,13 @@ function collectStepReferences(step: AutomationStep, references: Reference[]): v
       collectTemplateReferences(step.title ?? "", `title on step "${step.key}"`, references);
       collectTemplateReferences(step.message, `message on step "${step.key}"`, references);
       break;
+    case "call_tool":
+      for (const { name, value } of listInputValues(step.input)) {
+        if (typeof value === "string") {
+          collectTemplateReferences(value, `input "${name}" on step "${step.key}"`, references);
+        }
+      }
+      break;
     case "webhook":
       break;
   }
@@ -195,13 +218,20 @@ function collectStepReferences(step: AutomationStep, references: Reference[]): v
 
 export const validateAutomationReferences = Effect.fnUntraced(function* (
   definition: AutomationDefinition,
+  tools: StepTools,
 ) {
   for (const [stepIndex, step] of definition.steps.entries()) {
     const references: Reference[] = [];
     collectStepReferences(step, references);
 
     for (const reference of references) {
-      yield* validateReferencePath(reference.path, stepIndex, definition, reference.location);
+      yield* validateReferencePath(
+        reference.path,
+        stepIndex,
+        definition,
+        reference.location,
+        tools,
+      );
     }
   }
 });

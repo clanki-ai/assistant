@@ -2,12 +2,14 @@ import * as Effect from "effect/Effect";
 
 import { isCoreTypeName } from "@clanki/contracts/ontology/types";
 
+import type { StepTools } from "./connected-tools.ts";
 import { InvalidAutomation } from "./errors.ts";
 import { validateAutomationReferences } from "./reference-validation.ts";
 import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 
 export const validateAutomationDefinition = Effect.fnUntraced(function* (
   definition: AutomationDefinition,
+  tools: StepTools,
 ) {
   const stepKeys = new Set<string>();
 
@@ -35,5 +37,5 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
     }
   }
 
-  yield* validateAutomationReferences(definition);
+  yield* validateAutomationReferences(definition, tools);
 });

@@ -27,9 +27,11 @@ const definition = {
   steps: [agent, insert, webhook],
 };
 
+const notes = { id: "server-1", name: "Notes", host: "notes.example" };
+
 function view(name: string, input: unknown, current: AutomationRecord | null = null) {
   const call = { type: "tool-call", id: "1", name, input, state: "waiting" } as const;
-  return getApprovalView(call, parseToolApprovalDetails(name, input), current);
+  return getApprovalView(call, parseToolApprovalDetails(name, input), current, [notes]);
 }
 
 const write = (text: Inline) =>
@@ -100,6 +102,30 @@ it("tells what a new automation does, and where data goes", () => {
     "3 Send data to [hooks.example.com]",
     "POST [https://hooks.example.com/in]",
     "! This address gets the whole email, and the results of all earlier steps.",
+  ]);
+});
+
+it("names the server of a tool from what is connected, and shows all of the input", () => {
+  const call = {
+    key: "note",
+    type: "call_tool",
+    serverId: "server-1",
+    tool: "create_note",
+    input: { note: { title: "{{trigger.row.subject}}", tags: ["mail", 1] } },
+  };
+  const steps = [call, { ...call, key: "other", serverId: "Notes", input: {} }];
+  const input = { name: "Notes", definition: { ...definition, steps } };
+
+  expect(print(view("create_automation", input)).slice(1)).toStrictEqual([
+    "1 Use [create_note] from [Notes]",
+    "Sends this to [notes.example]",
+    "note.title: [subject] of the email",
+    "note.tags.0: “mail”",
+    "note.tags.1: 1",
+    "! Clanki does not ask you before each of these calls.",
+    "2 Use [create_note] from a server that is not connected",
+    "Sends this",
+    "! Clanki does not ask you before each of these calls.",
   ]);
 });
 
@@ -241,6 +267,7 @@ it("names the server that gets the input of a tool that is not Clanki's own", ()
     call,
     parseToolApprovalDetails(call.name, call.input),
     null,
+    [],
   );
 
   expect(title).toBe("Use “create_entity” from “Notes”");

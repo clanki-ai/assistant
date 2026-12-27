@@ -64,6 +64,7 @@ export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {
         origin: { server, host: new URL(url).host, tool: tool.name },
         description: tool.description,
         inputSchema: parseJsonRecord(tool.inputSchema),
+        outputSchema: tool.outputSchema === null ? null : parseJsonRecord(tool.outputSchema),
         needsApproval: tool.approval !== "allow",
       }));
   });

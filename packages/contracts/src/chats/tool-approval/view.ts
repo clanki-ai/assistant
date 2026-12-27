@@ -1,7 +1,16 @@
-import type { AutomationRecord, CreateAutomationToolInput } from "../../automations/types.ts";
+import type {
+  AutomationDefinition,
+  AutomationRecord,
+  CreateAutomationToolInput,
+} from "../../automations/types.ts";
 import type { ToolCallPart } from "../types.ts";
 
-import { type ApprovalStep, describeDefinition, describeTrigger } from "./automation.ts";
+import {
+  type ApprovalStep,
+  describeDefinition,
+  describeTrigger,
+  type KnownServer,
+} from "./automation.ts";
 import { compareSteps } from "./compare.ts";
 import { countHidden } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
@@ -22,6 +31,14 @@ const RUNS_ALONE = "Runs by itself from now on, without asking again.";
 /** Whether the card compares with, or names, an automation that exists. */
 export const needsAutomation = ({ kind }: ToolApprovalDetails) =>
   kind === "update_automation" || kind === "delete_automation";
+
+const callsTool = (definition: AutomationDefinition | undefined) =>
+  definition?.steps.some(({ type }) => type === "call_tool") ?? false;
+
+/** Whether the card names servers that are connected. */
+export const needsServers = (details: ToolApprovalDetails, current: AutomationRecord | null) =>
+  (details.kind === "create_automation" || details.kind === "update_automation") &&
+  (callsTool(details.input.definition) || callsTool(current?.definition));
 
 const status = (isEnabled: boolean) => (isEnabled ? "on" : "off");
 
@@ -53,10 +70,13 @@ function compareValue(name: string, before: string | undefined, after: string | 
   ];
 }
 
-function describeCreation({ description, enabled, definition }: CreateAutomationToolInput) {
+function describeCreation(
+  { description, enabled, definition }: CreateAutomationToolInput,
+  servers: readonly KnownServer[],
+) {
   return {
     summary: [enabled ? RUNS_ALONE : "Stays off until you turn it on."],
-    steps: describeDefinition(definition),
+    steps: describeDefinition(definition, servers),
     blocks: description ? [quoteBlock("Description", description)] : [],
   };
 }
@@ -66,6 +86,7 @@ type Update = Extract<ToolApprovalDetails, { kind: "update_automation" }>["input
 function describeUpdate(
   { name, description, enabled, definition }: Update,
   current: AutomationRecord | null,
+  servers: readonly KnownServer[],
 ) {
   const values = [
     ...compareValue("Name", current ? `“${current.name}”` : undefined, name && `“${name}”`),
@@ -79,9 +100,11 @@ function describeUpdate(
     ...(values.length > 0 ? [{ type: "values" as const, title: null, values }] : []),
     ...compareDescriptions(current?.description ?? null, description),
   ];
-  const after = definition ? describeDefinition(definition) : [];
+  const after = definition ? describeDefinition(definition, servers) : [];
   const steps =
-    current && definition ? compareSteps(describeDefinition(current.definition), after) : after;
+    current && definition
+      ? compareSteps(describeDefinition(current.definition, servers), after)
+      : after;
   if (!current) {
     return { summary: [], steps, blocks };
   }
@@ -97,6 +120,7 @@ function describe(
   { name, input, origin }: ToolCallPart,
   details: ToolApprovalDetails,
   current: AutomationRecord | null,
+  servers: readonly KnownServer[],
   isWaiting: boolean,
 ): ApprovalView {
   switch (details.kind) {
@@ -124,14 +148,14 @@ function describe(
       return {
         ...EMPTY,
         title: `Create automation “${details.input.name}”`,
-        ...describeCreation(details.input),
+        ...describeCreation(details.input, servers),
       };
     case "update_automation":
       return {
         ...EMPTY,
         title: `Change automation ${current ? `“${current.name}”` : `#${details.input.id}`}`,
         // Once it ran, there is nothing left to compare with.
-        ...describeUpdate(details.input, isWaiting ? current : null),
+        ...describeUpdate(details.input, isWaiting ? current : null, servers),
       };
     case "delete_automation":
       return {
@@ -162,9 +186,10 @@ export function getApprovalView(
   call: ToolCallPart,
   details: ToolApprovalDetails,
   current: AutomationRecord | null,
+  servers: readonly KnownServer[],
 ): ApprovalView {
   const isWaiting = call.state === "waiting";
-  const view = describe(call, details, current, isWaiting);
+  const view = describe(call, details, current, servers, isWaiting);
   const hidden = countHidden(call.input);
   return {
     ...view,

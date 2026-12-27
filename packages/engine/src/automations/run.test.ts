@@ -19,7 +19,7 @@ import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
-import type { GenerateStructured, SendNotification } from "./executor.ts";
+import type { GenerateStructured, SendNotification, StepServices } from "./executor.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
 import { listAutomationRuns } from "./runs.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
@@ -32,6 +32,7 @@ let webhookOrigin: string;
 
 const generate = vi.fn<GenerateStructured>();
 const sendNotification = vi.fn<SendNotification>(() => Effect.succeed(2));
+const callTool = vi.fn<StepServices["callTool"]>();
 
 const webhooks = createServer((request, response) => {
   hits.push(request.url ?? "");
@@ -77,7 +78,11 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   assert(run);
   const job = { automationId: automation.id, eventId: run.eventId };
   return {
-    execute: executeAutomationRun(job, { checkpoint: Effect.void }, { generate, sendNotification }),
+    execute: executeAutomationRun(
+      job,
+      { checkpoint: Effect.void },
+      { generate, sendNotification, callTool },
+    ),
     recordFailure: (error: Error) => recordAutomationRunFailure(job, error),
     loadRun,
   };

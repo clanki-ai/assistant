@@ -26,6 +26,19 @@ export class McpUnavailable extends AppError {
   }
 }
 
+/** Not `McpUnavailable`, because to try again could do the same thing twice. */
+export class McpCallUnanswered extends AppError {
+  readonly _tag = "McpCallUnanswered";
+
+  constructor() {
+    super(
+      "The server gave no usable answer to this call. It may still have taken effect.",
+      "mcp_call_unanswered",
+      502,
+    );
+  }
+}
+
 export class McpSignInFailed extends AppError {
   readonly _tag = "McpSignInFailed";
 

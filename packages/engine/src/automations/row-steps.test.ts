@@ -21,7 +21,11 @@ import { listAutomationRuns } from "./runs.ts";
 const textColumn = (name: string) => ({ name, type: "text" as const, required: false });
 
 const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
-const services: StepServices = { generate: notPartOfThis, sendNotification: notPartOfThis };
+const services: StepServices = {
+  generate: notPartOfThis,
+  sendNotification: notPartOfThis,
+  callTool: notPartOfThis,
+};
 
 const database = setUpTestDatabase();
 let userId: string;

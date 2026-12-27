@@ -204,6 +204,13 @@
       "when": 1798380845114,
       "tag": "0028_black_tattoo",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798381016893,
+      "tag": "0029_mcp_tool_output",
+      "breakpoints": true
     }
   ]
 }

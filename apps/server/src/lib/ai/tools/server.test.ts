@@ -31,6 +31,13 @@ const definition = {
     { key: "keep", type: "upsert_row", entity: "book", matchOn: { a: 1 }, values: { b: null } },
     { key: "tell", type: "webhook", url: "https://a.example", method: "PUT", headers: { a: "b" } },
     { key: "ring", type: "send_notification", title: "Sorted", message: "It is done" },
+    {
+      key: "note",
+      type: "call_tool",
+      serverId: "a",
+      tool: "add",
+      input: { text: "A", tags: ["b"] },
+    },
   ],
 };
 const automation = { name: "Sort", description: "Sorts books", enabled: false, definition };
@@ -47,6 +54,7 @@ const inputs = {
   delete_row: { entity: "book", rowId: 1 },
   list_automations: {},
   get_automation: { id: 1 },
+  get_connected_tool: { name: "notes__add" },
   create_automation: automation,
   update_automation: { id: 1, ...automation },
   delete_automation: { id: 1 },

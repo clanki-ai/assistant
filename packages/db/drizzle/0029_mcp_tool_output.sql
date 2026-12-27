@@ -1,0 +1,1 @@
+ALTER TABLE `mcp_tools` ADD `output_schema` text;

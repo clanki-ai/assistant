@@ -141,6 +141,17 @@ const sendNotificationStepSchema = Schema.Struct({
   message: nonEmptyStringSchema,
 });
 
+const callToolStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("call_tool"),
+  /** Not the name, which the user can change and give to another server. */
+  serverId: nonEmptyStringSchema,
+  /** As the server calls it. */
+  tool: nonEmptyStringSchema,
+  /** Text can have templates, at any depth. */
+  input: withDefault(jsonRecordSchema, {}),
+});
+
 /** @internal Exported for its tests. */
 export const automationStepSchema = unionBy("type", [
   runAgentStepSchema,
@@ -149,6 +160,7 @@ export const automationStepSchema = unionBy("type", [
   upsertRowStepSchema,
   webhookStepSchema,
   sendNotificationStepSchema,
+  callToolStepSchema,
 ]);
 
 const rowTriggerSchema = strictStruct({
@@ -220,6 +232,7 @@ export type FilterDSL = typeof filterSchema.Type;
 export type StepCondition = typeof stepConditionSchema.Type;
 export type AgentContextItem = typeof agentContextItemSchema.Type;
 export type AutomationStep = typeof automationStepSchema.Type;
+export type CallToolStep = typeof callToolStepSchema.Type;
 export type AutomationDefinition = typeof automationDefinitionSchema.Type;
 export type CreateAutomationInput = typeof createAutomationSchema.Type;
 export type CreateAutomationToolInput = typeof createAutomationToolSchema.Type;
