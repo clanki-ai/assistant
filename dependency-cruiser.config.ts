@@ -3,6 +3,7 @@ import type { IConfiguration, ICruiseOptions, IForbiddenRuleType } from "depende
 const mayImport: Record<string, string[]> = {
   "packages/home": [],
   "packages/contracts": [],
+  "packages/licenses": ["packages/contracts"],
   "packages/client": ["packages/connect", "packages/contracts"],
   "packages/connect": ["packages/contracts"],
   "packages/db": ["packages/contracts"],
@@ -30,9 +31,9 @@ const mayImport: Record<string, string[]> = {
   ],
   "apps/relay": ["packages/contracts"],
   "apps/account": ["packages/contracts"],
-  "apps/web": ["packages/client", "packages/contracts"],
+  "apps/web": ["packages/client", "packages/contracts", "packages/licenses"],
   "apps/desktop": ["packages/client", "packages/home", "packages/contracts"],
-  "apps/mobile": ["packages/client", "packages/contracts"],
+  "apps/mobile": ["packages/client", "packages/contracts", "packages/licenses"],
 };
 
 function inside(folders: string[]) {
@@ -85,8 +86,8 @@ const forbidden: IForbiddenRuleType[] = [
     comment: "The boundaries cannot be checked for an import that leads nowhere.",
     severity: "error",
     from: {},
-    // Only the runtime of Cloudflare and its tests have the first. The build of the web app makes the
-    // second, from `apps/web/licenses.ts`.
+    // Only the runtime of Cloudflare and its tests have the first. The builds of the web app and
+    // the phone app make the second, each from its own `licenses.ts`.
     to: { couldNotResolve: true, pathNot: ["^cloudflare:", "^virtual:licenses$"] },
   },
 ];

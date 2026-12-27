@@ -10,5 +10,5 @@ const licenseSchema = Schema.Struct({
 });
 export type License = typeof licenseSchema.Type;
 
-/** What the build puts in the module `virtual:licenses`. */
+/** What the builds of the apps put in the module `virtual:licenses`. */
 export const licensesSchema = Schema.Array(licenseSchema);

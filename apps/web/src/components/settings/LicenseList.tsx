@@ -2,8 +2,8 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import found from "virtual:licenses";
 
+import { licensesSchema } from "@clanki/contracts/licenses";
 import { parseUnknown } from "@clanki/contracts/parse";
-import { licensesSchema } from "#/lib/licenses.ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
