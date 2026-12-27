@@ -161,12 +161,13 @@ async function startOwnServer(): Promise<string> {
 
 async function start(): Promise<void> {
   Menu.setApplicationMenu(Menu.buildFromTemplate(getMenuTemplate(app.isPackaged)));
+  let address: string;
   try {
-    origin = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
-    await secureSession(session.defaultSession, origin);
+    address = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
+    await secureSession(session.defaultSession, address);
     await keepAccess({
       session: session.defaultSession,
-      origin,
+      origin: address,
       home,
       isServerRunning: () => !quitting && (server?.isRunning() ?? devServerUrl !== null),
       onRenewed: showStartPage,
@@ -176,7 +177,9 @@ async function start(): Promise<void> {
     await fail("Clanki could not start", error instanceof Error ? error.message : String(error));
     return;
   }
-  secureNavigation(app, origin, openExternal);
+  secureNavigation(app, address, openExternal);
+  // Only now, because a click on the Dock opens a window as soon as this is known.
+  origin = address;
   openWindow();
 }
 
