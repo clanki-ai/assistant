@@ -49,7 +49,7 @@ Describe every table and column that you make, in the user's language. When a de
 Read (use proactively, no approval needed):
 - list_entities: all entity tables and column definitions
 - list_links: relationships between entities (link columns are named {linkName}_id)
-- list_rows: read rows with optional exact-match filters, sort, and limit (default 100, max 1000)
+- list_rows: read rows with optional columns, exact-match filters, sort, limit (default 100, max 1000) and offset
 - list_automations: names and ids of the user's automations
 - get_automation: full automation definition by id (trigger, steps, enabled state)
 - list_automation_runs: when automations ran, whether that worked, and what each step gave

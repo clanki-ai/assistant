@@ -117,9 +117,11 @@ const isListRowsLimit = Schema.isBetween({ minimum: 1, maximum: 1000 });
 
 export const listRowsSchema = Schema.Struct({
   entity: identifierSchema,
+  columns: Schema.optionalKey(Schema.Array(identifierSchema)),
   sort: Schema.optionalKey(identifierSchema),
   order: withDefault(listRowsOrderSchema, "asc"),
   limit: withDefault(Schema.Int.check(isListRowsLimit), 100),
+  offset: withDefault(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), 0),
   filters: withDefault(rowValuesSchema, {}),
 });
 
@@ -141,7 +143,6 @@ export type CreateEntityInput = typeof createEntitySchema.Type;
 export type UpdateEntityInput = typeof updateEntitySchema.Type;
 export type CreateLinkInput = typeof createLinkSchema.Type;
 export type ListRowsOptions = Omit<typeof listRowsSchema.Encoded, "entity"> & {
-  columns?: string[];
   beforeId?: number;
 };
 export type RowValues = typeof rowValuesSchema.Type;

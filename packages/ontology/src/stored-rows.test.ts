@@ -106,6 +106,15 @@ describe("rows in the database", () => {
     );
   });
 
+  it("gives each row on one page only, also when they sort the same", async () => {
+    await runWithDb(createEntity({ name: "film", columns: [textColumn("title")] }));
+    await runWithDb(insertRows("film", [{ title: "M" }, { title: "M" }, { title: "A" }]));
+
+    const options = { sort: "title", order: "desc", limit: 2 } as const;
+    expect(await runWithDb(listRows("film", options))).toMatchObject([{ id: 2 }, { id: 1 }]);
+    expect(await runWithDb(listRows("film", { ...options, offset: 2 }))).toMatchObject([{ id: 3 }]);
+  });
+
   it("does not reuse the id of a deleted row", async () => {
     await runWithDb(createEntity({ name: "tick", columns: [] }));
     await runWithDb(insertRows("tick", [{}, {}]));
