@@ -214,23 +214,36 @@ describe("executeAutomationRun", () => {
 
   it.effect("saves the answer of an AI step when it has the requested shape", () =>
     Effect.gen(function* () {
-      const { execute, loadRun } = yield* triggerRun([askStep]);
+      const sender = { type: "object", properties: { name: { type: "string" } } };
+      const outputSchema = { label: { type: "string" }, senders: { type: "array", items: sender } };
+      const { execute, loadRun } = yield* triggerRun([{ ...askStep, outputSchema }]);
 
-      generate.mockReturnValueOnce(Effect.succeed({ label: 7 }));
-      expect((yield* Effect.flip(execute)).message).toMatch(/"ask"/);
+      const senders = [{ name: "Acme" }];
+      generate.mockReturnValueOnce(Effect.succeed({ label: 7, senders }));
+      expect((yield* Effect.flip(execute)).message).toMatch(/"ask".*output\.label must be string/);
 
-      generate.mockReturnValueOnce(Effect.succeed({ label: "bill" }));
+      const extra = [{ name: "Acme", phone: "1" }];
+      generate.mockReturnValueOnce(Effect.succeed({ label: "bill", senders: extra }));
+      expect((yield* Effect.flip(execute)).message).toMatch(/output\.senders\.0\.phone does not/);
+
+      generate.mockReturnValueOnce(Effect.succeed({ label: "bill", senders }));
       yield* execute;
 
-      expect(yield* loadRun).toMatchObject({ stepResults: { ask: { label: "bill" } } });
+      expect(yield* loadRun).toMatchObject({ stepResults: { ask: { label: "bill", senders } } });
       expect(generate.mock.lastCall?.[0].modelChoice).toStrictEqual({
         provider: "claude",
         model: null,
       });
       expect(generate.mock.lastCall?.[0].schema).toStrictEqual({
         type: "object",
-        properties: { label: { type: "string" } },
-        required: ["label"],
+        properties: {
+          label: { type: "string" },
+          senders: {
+            type: "array",
+            items: { ...sender, required: ["name"], additionalProperties: false },
+          },
+        },
+        required: ["label", "senders"],
         additionalProperties: false,
       });
     }).pipe(Effect.provide(Db.layer)),

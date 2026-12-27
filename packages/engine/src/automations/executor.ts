@@ -15,7 +15,7 @@ import { buildAgentContextPrompt } from "./context.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
 import { StepFailed } from "./errors.ts";
 import { readJsonSchema } from "./json-schema.ts";
-import { parseAgentOutput, toStructuredOutputJsonSchema } from "./output-schema.ts";
+import { toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
 import {
   isMissingValue,
@@ -74,12 +74,13 @@ const runAgent = Effect.fnUntraced(function* (
     );
   }
 
+  const schema = toStructuredOutputJsonSchema(outputSchema);
   const contextBlock = yield* buildAgentContextPrompt(context, step.context);
   const answer = yield* generate({
     modelChoice,
     systemPrompt: "You extract structured data from trigger events.",
     prompt: contextBlock ? `${step.prompt}\n\n${contextBlock}` : step.prompt,
-    schema: toStructuredOutputJsonSchema(outputSchema),
+    schema,
   }).pipe(
     Effect.interruptible,
     Effect.catchCause((cause) =>
@@ -88,7 +89,8 @@ const runAgent = Effect.fnUntraced(function* (
         : Effect.fail(toAnswerError(Cause.squash(cause))),
     ),
   );
-  return yield* parseAgentOutput(answer, outputSchema);
+  const problem = readJsonSchema(schema).findProblem(answer, "output");
+  return problem === null ? answer : yield* Effect.fail(new StepFailed(problem));
 });
 
 const runInsertRow = Effect.fnUntraced(function* (
