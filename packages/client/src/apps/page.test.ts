@@ -17,20 +17,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Runs the binding library as on the phone, where it needs no frame. */
+/** Runs the binding library as in the frame of the web and phone app. */
 async function openPage() {
   const [, binding] = /<script>(.*)<\/script>/s.exec(composeAppPage("")) ?? [];
   const page = new EventTarget();
   const messages: string[] = [];
   const clanki: Clanki = { sql: () => Promise.resolve(null), live: () => () => undefined };
-  const window = {
-    clanki,
-    ReactNativeWebView: { postMessage: (message: string) => messages.push(message) },
-  };
+  const window = { clanki };
+  const parent = { postMessage: (message: string) => messages.push(message) };
   const document = {
     createElement: () => ({ setAttribute: () => undefined }),
   };
   vi.stubGlobal("window", window);
+  vi.stubGlobal("parent", parent);
   vi.stubGlobal("document", document);
   vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
   // The same text again would not run again.
@@ -42,7 +41,7 @@ async function openPage() {
     answer: (answer: object) => {
       const { id } = parseMessage(messages.at(-1));
       const data = JSON.stringify({ ...answer, id });
-      page.dispatchEvent(new MessageEvent("message", { data }));
+      page.dispatchEvent(Object.assign(new Event("message"), { source: parent, data }));
     },
   };
 }

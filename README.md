@@ -47,7 +47,8 @@ Open Settings in Clanki to:
 
 An app is a page of your own that shows your data, such as the parcels that are on the way. This is an
 early version: you write the page yourself. Put it in the data folder as `apps/parcels/index.html`, with
-its name in `apps/parcels/app.json` as `{ "name": "Parcels" }` if you like, and open Apps in Clanki.
+its name in `apps/parcels/app.json` as `{ "name": "Parcels" }` if you like, and open Apps in Clanki, also
+on your iPhone.
 
 ```html
 <ul id="list"></ul>
@@ -78,8 +79,8 @@ in it is `1` or `0`. The values for each `?` come in a list.
 - `await clanki.sql(query, values)` gives the rows once, and throws an error that says why it failed.
 
 An app can read everything under Data, and change nothing. It cannot load a script, font or image from
-elsewhere. In a browser, a malicious app can still
-[send your data out](https://github.com/clanki-ai/assistant/issues/362), so only add pages that you
+elsewhere, and on the iPhone its links do nothing. In a browser and on the iPhone, a malicious app can
+still [send your data out](https://github.com/clanki-ai/assistant/issues/362), so only add pages that you
 trust.
 
 ## Your data

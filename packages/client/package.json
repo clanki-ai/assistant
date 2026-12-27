@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./approvals": "./src/approvals.ts",
-    "./apps/page": "./src/apps/page.ts",
+    "./apps/phone-page": "./src/apps/phone-page.ts",
     "./cache": "./src/cache.ts",
     "./client": "./src/client.ts",
     "./data/*": "./src/data/*.ts",

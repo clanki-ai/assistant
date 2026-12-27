@@ -5,15 +5,10 @@ import { APP_PAGE_POLICY } from "@clanki/contracts/apps/frame";
  * all that the web view of a phone can send.
  */
 const BINDING = `(() => {
-  const phone = window.ReactNativeWebView;
-  const send = (message) => {
-    const text = JSON.stringify(message);
-    if (phone) phone.postMessage(text);
-    else parent.postMessage(text, "*");
-  };
+  const send = (message) => parent.postMessage(JSON.stringify(message), "*");
   const calls = new Map();
   addEventListener("message", ({ source, data }) => {
-    if (!phone && source !== parent) return;
+    if (source !== parent) return;
     const { id, type, value, message } = JSON.parse(data);
     const call = calls.get(id);
     if (!call) return;
@@ -70,11 +65,13 @@ const BINDING = `(() => {
   send({ type: "start" });
 })();`;
 
-const STYLE = ":root { color-scheme: light dark; font-family: system-ui, sans-serif; }";
+/** Without the last one, an iPhone enlarges text when it is on its side. */
+const STYLE =
+  ":root { color-scheme: light dark; font-family: system-ui, sans-serif; -webkit-text-size-adjust: 100%; }";
 
 /**
  * The complete page of an app. What comes before the source also holds when that has a `<html>` and
- * `<head>` of its own, which the browser then merges. On the phone the policy is only here.
+ * `<head>` of its own, which the browser then merges.
  */
 export function composeAppPage(source: string): string {
   return `<!doctype html>
