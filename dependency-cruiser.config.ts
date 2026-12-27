@@ -28,7 +28,7 @@ const mayImport: Record<string, string[]> = {
   ],
   "apps/relay": ["packages/contracts"],
   "apps/web": ["packages/client", "packages/contracts"],
-  "apps/desktop": ["packages/home", "packages/contracts"],
+  "apps/desktop": ["packages/client", "packages/home", "packages/contracts"],
   "apps/mobile": ["packages/client", "packages/contracts"],
 };
 

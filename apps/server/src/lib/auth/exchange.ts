@@ -45,7 +45,7 @@ class TokenForBrowser extends AppError {
   readonly _tag = "TokenForBrowser";
 
   constructor() {
-    super("Only the phone app can ask for a token", "forbidden", 403);
+    super("Only the apps can ask for a token", "forbidden", 403);
   }
 }
 

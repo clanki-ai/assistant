@@ -1,6 +1,21 @@
 import type { MenuItemConstructorOptions } from "electron";
 
-export function getMenuTemplate(isPackaged: boolean): MenuItemConstructorOptions[] {
+type MenuOptions = {
+  isPackaged: boolean;
+  /** Not while a development server gives the pages. */
+  canConnect: boolean;
+  isElsewhere: boolean;
+  onConnect: () => void;
+  onReturn: () => void;
+};
+
+export function getMenuTemplate({
+  isPackaged,
+  canConnect,
+  isElsewhere,
+  onConnect,
+  onReturn,
+}: MenuOptions): MenuItemConstructorOptions[] {
   return [
     { role: process.platform === "darwin" ? "appMenu" : "fileMenu" },
     { role: "editMenu" },
@@ -15,6 +30,13 @@ export function getMenuTemplate(isPackaged: boolean): MenuItemConstructorOptions
         { role: "zoomOut" },
         { type: "separator" },
         { role: "togglefullscreen" },
+      ],
+    },
+    {
+      label: "Server",
+      submenu: [
+        { label: "Connect to a server…", enabled: canConnect, click: onConnect },
+        { label: "Use this computer", enabled: canConnect && isElsewhere, click: onReturn },
       ],
     },
     { role: "windowMenu" },

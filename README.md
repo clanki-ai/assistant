@@ -40,7 +40,7 @@ your own devices, on both the computer and the phone.
 
 1. Sign in to Tailscale on both, with the same account.
 2. In the desktop app, open Settings and turn on "Reach Clanki from your phone over Tailscale".
-3. Choose "Connect a phone" and scan the code with the camera of the phone. It works once, for 2
+3. Choose "Connect a phone or another computer" and scan the code with the camera of the phone. It works once, for 2
    minutes.
 
 Tailscale gets a certificate for the address, which puts the name of your computer in a public list.
@@ -51,6 +51,19 @@ To use another route, turn the switch off and enter an `https://` address that l
 Clanki. With `pnpm start`, set up the address yourself (`tailscale serve --bg <port>`), set
 `PUBLIC_URL` to it and use `pnpm clanki link`, which then prints a code too. Settings also shows
 every device that has access, and removes them.
+
+### On another computer
+
+The desktop app can use the Clanki of another computer, such as a Mac mini, instead of its own.
+
+1. On the computer that runs Clanki, open Settings in the desktop app and turn on Connect or Tailscale.
+2. Choose "Connect a phone or another computer" and copy the link. Without a screen,
+   `pnpm clanki link --connect` prints one, once Connect is on.
+3. On the other computer, choose "Connect to a server…" in the Server menu and paste the link.
+
+Clanki then stops on that other computer. "Use this computer" in the same menu goes back to the
+Clanki and the data there. The connection is kept in a file that only the keychain can open. On Linux,
+this needs a keyring, such as GNOME Keyring or KWallet.
 
 ## Data
 

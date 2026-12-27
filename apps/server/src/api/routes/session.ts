@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { defineRoute } from "#/api/route.ts";
 import { sessionApi } from "@clanki/contracts/api/endpoints";
+import { API_VERSION } from "@clanki/contracts/api/schemas";
 
 import { getConfig, getLocalSecret } from "#/config/index.ts";
 import { runApiEffect } from "#/lib/api/effect.ts";
@@ -18,7 +19,7 @@ export const sessionRoute = defineRoute(sessionApi, {
     runApiEffect(
       Effect.map(getSessionFromRequest(request), (session) =>
         session
-          ? apiSuccess({ kind: session.kind })
+          ? apiSuccess({ kind: session.kind, apiVersion: API_VERSION })
           : apiError("unauthorized", "This browser has no access yet", 401),
       ),
     ),

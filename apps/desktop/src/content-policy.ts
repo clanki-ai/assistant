@@ -20,8 +20,10 @@ const CONTENT_SECURITY_POLICY = [
   "form-action 'self'",
 ].join("; ");
 
+/** Without `origin`, which Node does not know of the app's own scheme, and which `blob:` also has. */
 export function isAppUrl(url: string, appOrigin: string): boolean {
-  return URL.parse(url)?.origin === appOrigin && /^https?:/i.test(url);
+  const parsed = URL.parse(url);
+  return parsed !== null && `${parsed.protocol}//${parsed.host}` === appOrigin;
 }
 
 export function isAllowedRequest(url: string, appOrigin: string): boolean {

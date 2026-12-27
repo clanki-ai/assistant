@@ -1,12 +1,26 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  type BrowserWindowConstructorOptions,
+  dialog,
+  Menu,
+  protocol,
+  type Session,
+  session,
+  shell,
+} from "electron";
 
+import { APP_ORIGIN, registerAppScheme, serveApp } from "./app-protocol.ts";
+import { createConnection, type Problem } from "./connection.ts";
 import { parseEnvironment } from "./environment.ts";
 import { stayHidden } from "./hidden.ts";
 import { getMenuTemplate } from "./menu.ts";
+import { findLink, isConnectLink, type PairingLink } from "./pairing-link.ts";
 import { loadOrPickPort } from "./port.ts";
+import { createRelaySocket } from "./relay-socket.ts";
 import {
   blockNameLookups,
   cutOff,
@@ -16,8 +30,11 @@ import {
 } from "./security.ts";
 import { keepAccess } from "./access.ts";
 import { readLastLines, startServer, type Server } from "./server.ts";
+import { webBuild } from "./server-location.ts";
+import { createSetup } from "./setup.ts";
 import { log } from "@clanki/contracts/log";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
+import { createVault, hasKeychain } from "./vault.ts";
 
 // Before anything can fail, also reading the environment.
 if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
@@ -25,11 +42,27 @@ if (process.env.CLANKI_DESKTOP_HIDDEN === "1") {
 }
 const { home, profile, hidden, devServerUrl } = parseEnvironment(process.env, app.isPackaged);
 const logFile = join(home, "logs", "desktop-server.log");
+mkdirSync(home, { recursive: true, mode: 0o700 });
+if (profile) {
+  mkdirSync(profile, { recursive: true, mode: 0o700 });
+  app.setPath("userData", profile);
+}
+
+/** What the window shows: the server on this computer, or the one on another computer. */
+type Source = { origin: string; session: Session };
 
 let window: BrowserWindow | undefined;
+/** Small, for choosing a server. */
+let setupWindow: BrowserWindow | undefined;
+let source: Source | undefined;
+/** Why there is no source while the app is connected to another computer. */
+let problem: Problem | null = null;
+/** That opened the app, for the setup window. */
+let openedLink: string | null = findLink(process.argv) ?? null;
+let hasStarted = false;
+let isSwitching = false;
 let server: Server | undefined;
 let tailscale: ReturnType<typeof createTailscaleSwitch> | undefined;
-let origin: string | undefined;
 let quitting = false;
 let failing = false;
 
@@ -38,29 +71,57 @@ const TITLE_BAR_HEIGHT = 48;
 /** The window buttons are 14 high. */
 const WINDOW_BUTTONS_INSET = (TITLE_BAR_HEIGHT - 14) / 2;
 
-function openWindow(): void {
-  if (!origin) {
+function createWindow(
+  { origin, session: windowSession }: Source,
+  options: BrowserWindowConstructorOptions,
+): BrowserWindow {
+  const created = new BrowserWindow({
+    title: "Clanki",
+    show: false,
+    autoHideMenuBar: true,
+    ...options,
+    // Without offscreen rendering, Linux does not draw a hidden window and screenshots of it hang.
+    webPreferences: { ...webPreferences, session: windowSession, offscreen: hidden },
+  });
+  if (!hidden) {
+    created.once("ready-to-show", () => created.show());
+  }
+  load(created, origin);
+  return created;
+}
+
+function load(target: BrowserWindow | undefined, url: string): void {
+  target?.loadURL(url).catch((error: unknown) => log.error(error));
+}
+
+function focus(target: BrowserWindow): void {
+  if (hidden) {
     return;
   }
-  if (window) {
-    if (!hidden) {
-      if (window.isMinimized()) {
-        window.restore();
-      }
-      window.show();
-      window.focus();
+  if (target.isMinimized()) {
+    target.restore();
+  }
+  target.show();
+  target.focus();
+}
+
+function openWindow(): void {
+  const open = window ?? setupWindow;
+  if (open) {
+    focus(open);
+    return;
+  }
+  if (!source) {
+    if (problem) {
+      openSetup();
     }
     return;
   }
-
-  window = new BrowserWindow({
+  const created = createWindow(source, {
     width: 1200,
     height: 800,
     minWidth: 360,
     minHeight: 480,
-    title: "Clanki",
-    show: false,
-    autoHideMenuBar: true,
     // `styles.css` keeps the space of the window buttons free.
     ...(process.platform === "darwin"
       ? {
@@ -69,22 +130,55 @@ function openWindow(): void {
           trafficLightPosition: { x: WINDOW_BUTTONS_INSET, y: WINDOW_BUTTONS_INSET },
         }
       : {}),
-    // Without offscreen rendering, Linux does not draw a hidden window and screenshots of it hang.
-    webPreferences: { ...webPreferences, offscreen: hidden },
   });
-  if (!hidden) {
-    window.once("ready-to-show", () => window?.show());
-  }
-  window.once("closed", () => {
-    window = undefined;
+  window = created;
+  created.once("closed", () => {
+    if (window === created) {
+      window = undefined;
+    }
   });
-  showStartPage();
 }
 
-function showStartPage(): void {
-  if (origin) {
-    window?.loadURL(origin).catch((error: unknown) => log.error(error));
+/** The page asks for the link and the problem when it loads. */
+function openSetup(): void {
+  const url = `${APP_ORIGIN}/choose-server`;
+  if (setupWindow) {
+    load(setupWindow, url);
+    focus(setupWindow);
+    return;
   }
+  setupWindow = createWindow(
+    { origin: url, session: session.fromPartition("setup") },
+    { width: 480, height: 640, minWidth: 360, minHeight: 480 },
+  );
+  setupWindow.once("closed", () => {
+    setupWindow = undefined;
+    openedLink = null;
+  });
+}
+
+/** Opens the new window first, because the app quits on some systems once the last one is closed. */
+function showSource(next: Source): void {
+  const previous = window;
+  const setup = setupWindow;
+  source = next;
+  problem = null;
+  window = undefined;
+  setupWindow = undefined;
+  updateMenu();
+  openWindow();
+  previous?.destroy();
+  setup?.destroy();
+}
+
+function showProblem(found: Problem): void {
+  const previous = window;
+  source = undefined;
+  problem = found;
+  window = undefined;
+  updateMenu();
+  openSetup();
+  previous?.destroy();
 }
 
 function openExternal(url: string): void {
@@ -118,12 +212,19 @@ async function fail(message: string, reason: string): Promise<void> {
   app.exit(1);
 }
 
-/** The server last: once it is gone, its port is anyone's. */
 async function quitServer(): Promise<void> {
   quitting = true;
+  await stopOwnServer();
+}
+
+/** The server last: once it is gone, its port is anyone's. */
+async function stopOwnServer(): Promise<void> {
+  const stopping = server;
+  server = undefined;
   cutOff(session.defaultSession);
   await tailscale?.release();
-  await server?.stop();
+  tailscale = undefined;
+  await stopping?.stop();
 }
 
 async function startOwnServer(): Promise<string> {
@@ -145,7 +246,7 @@ async function startOwnServer(): Promise<string> {
   server = started;
   void started.exited.then(() => {
     cutOff(session.defaultSession);
-    if (!quitting) {
+    if (server === started) {
       void release();
       void fail(
         "Clanki stopped unexpectedly",
@@ -156,28 +257,138 @@ async function startOwnServer(): Promise<string> {
   return started.origin;
 }
 
-async function start(): Promise<void> {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(getMenuTemplate(app.isPackaged)));
-  let address: string;
+async function openOwnServer(): Promise<void> {
+  const own = session.defaultSession;
+  let origin: string;
   try {
-    address = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
-    await secureSession(session.defaultSession, address);
+    origin = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
+    await secureSession(own, origin);
     await keepAccess({
-      session: session.defaultSession,
-      origin: address,
+      session: own,
+      origin,
       home,
       isServerRunning: () => !quitting && (server?.isRunning() ?? devServerUrl !== null),
-      onRenewed: showStartPage,
+      onRenewed: () => load(window, origin),
       onFailed: (reason) => void fail("Clanki could not open your data", reason),
     });
   } catch (error) {
     await fail("Clanki could not start", error instanceof Error ? error.message : String(error));
     return;
   }
-  secureNavigation(app, address, openExternal);
-  // Only now, because a click on the Dock opens a window as soon as this is known.
-  origin = address;
-  openWindow();
+  showSource({ origin, session: own });
+}
+
+const connection = createConnection({
+  vault: createVault(join(app.getPath("userData"), "server-connection")),
+  openSocket: createRelaySocket(!app.isPackaged),
+  onRefused: (found) => {
+    // Several requests can find out.
+    if (source?.origin === APP_ORIGIN) {
+      showProblem(found);
+    }
+  },
+});
+
+async function openConnection(): Promise<void> {
+  const found = await connection.check();
+  if (found) {
+    showProblem(found);
+  } else {
+    showSource({ origin: APP_ORIGIN, session: session.fromPartition("persist:connected") });
+  }
+}
+
+async function connect(link: PairingLink): Promise<void> {
+  if (!(await hasKeychain())) {
+    throw new Error("This computer has no keychain in which Clanki can keep the connection safe.");
+  }
+  const leavePrevious = await connection.open(link);
+  // Its page belongs to the previous server, and must not send anything to the new one.
+  source = undefined;
+  window?.destroy();
+  await leavePrevious();
+  await stopOwnServer();
+  await openConnection();
+}
+
+async function returnToOwnServer(): Promise<void> {
+  connection.forget();
+  await openOwnServer();
+}
+
+/** One at a time, because each of them can stop or start the server of this computer. */
+async function switchServer(change: () => Promise<void>): Promise<void> {
+  if (isSwitching) {
+    throw new Error("Clanki is still busy with the previous choice.");
+  }
+  isSwitching = true;
+  try {
+    await change();
+  } finally {
+    isSwitching = false;
+  }
+}
+
+function updateMenu(): void {
+  const template = getMenuTemplate({
+    isPackaged: app.isPackaged,
+    canConnect: devServerUrl === null,
+    isElsewhere: connection.exists(),
+    onConnect: openSetup,
+    onReturn: () => {
+      switchServer(returnToOwnServer).catch((error: unknown) => log.warn(error));
+    },
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function prepareAppPages(): Promise<void> {
+  const connected = session.fromPartition("persist:connected");
+  const setup = session.fromPartition("setup");
+  await secureSession(connected, APP_ORIGIN);
+  await secureSession(setup, APP_ORIGIN);
+  serveApp(connected.protocol, webBuild, async (request) =>
+    source ? connection.answer(request) : Response.error(),
+  );
+  serveApp(
+    setup.protocol,
+    webBuild,
+    createSetup({
+      allowLocal: !app.isPackaged,
+      getState: () => ({ link: openedLink, problem, isElsewhere: connection.exists() }),
+      connect: (link) => switchServer(() => connect(link)),
+      retry: () => switchServer(openConnection),
+      returnToOwnServer: () => switchServer(returnToOwnServer),
+    }),
+  );
+}
+
+async function start(): Promise<void> {
+  updateMenu();
+  secureNavigation(
+    app,
+    (contents) =>
+      contents.session === session.defaultSession ? (source?.origin ?? "") : APP_ORIGIN,
+    openExternal,
+  );
+  if (devServerUrl) {
+    await switchServer(openOwnServer);
+    return;
+  }
+  await prepareAppPages();
+  await switchServer(connection.exists() ? openConnection : openOwnServer);
+  hasStarted = true;
+  if (openedLink) {
+    openSetup();
+  }
+}
+
+/** Only shows the link: the page asks before anything uses it. */
+function receiveLink(link: string): void {
+  openedLink = link;
+  if (hasStarted) {
+    openSetup();
+  }
 }
 
 app.setAboutPanelOptions({
@@ -186,17 +397,31 @@ app.setAboutPanelOptions({
   applicationVersion: app.isPackaged ? app.getVersion() : "from source",
   version: `Electron ${process.versions.electron}`,
 });
-mkdirSync(home, { recursive: true, mode: 0o700 });
-if (profile) {
-  mkdirSync(profile, { recursive: true, mode: 0o700 });
-  app.setPath("userData", profile);
-}
 app.enableSandbox();
+registerAppScheme(protocol);
+if (app.isPackaged) {
+  // From source, the system would open Electron itself, without this app.
+  app.setAsDefaultProtocolClient("clanki");
+}
 blockNameLookups(app);
 
 // The lock belongs to the profile, so copies with their own home run next to each other.
 if (app.requestSingleInstanceLock()) {
-  app.on("second-instance", openWindow);
+  app.on("second-instance", (_event, argv) => {
+    const link = findLink(argv);
+    if (link) {
+      receiveLink(link);
+    } else {
+      openWindow();
+    }
+  });
+  // How macOS passes a link on.
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    if (isConnectLink(url)) {
+      receiveLink(url);
+    }
+  });
   app.on("activate", openWindow);
   app.on("window-all-closed", () => {
     // On macOS, the automations keep running without a window.

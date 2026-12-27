@@ -63,8 +63,8 @@ export function AccountSection() {
           Sign out everywhere
         </Button>
         <p className="text-sm text-muted-foreground">
-          Every browser and phone then needs a new link. The desktop app on the computer that runs
-          Clanki opens again by itself.
+          Every browser, phone and other computer then needs a new link. The desktop app on the
+          computer that runs Clanki opens again by itself.
         </p>
       </div>
     </div>

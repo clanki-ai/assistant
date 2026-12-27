@@ -1,4 +1,4 @@
-import type { App, InputEvent, Session, WebPreferences } from "electron";
+import type { App, InputEvent, Session, WebContents, WebPreferences } from "electron";
 
 import {
   isAllowedRequest,
@@ -74,17 +74,16 @@ function canOpenLink(input: InputEvent): boolean {
 
 export function secureNavigation(
   app: App,
-  appOrigin: string,
+  getAppOrigin: (contents: WebContents) => string,
   openExternal: (url: string) => void,
 ): void {
-  const stayInApp = (event: { url: string; preventDefault: () => void }) => {
-    if (!isAppUrl(event.url, appOrigin)) {
-      event.preventDefault();
-      log.warn(`Blocked navigation to ${event.url}`);
-    }
-  };
-
   app.on("web-contents-created", (_created, contents) => {
+    const stayInApp = (event: { url: string; preventDefault: () => void }) => {
+      if (!isAppUrl(event.url, getAppOrigin(contents))) {
+        event.preventDefault();
+        log.warn(`Blocked navigation to ${event.url}`);
+      }
+    };
     contents.on("will-frame-navigate", stayInApp);
     contents.on("will-redirect", stayInApp);
     contents.on("will-attach-webview", (event) => event.preventDefault());
@@ -101,7 +100,7 @@ export function secureNavigation(
     });
 
     contents.setWindowOpenHandler(({ url }) => {
-      const externalUrl = toExternalUrl(url, appOrigin);
+      const externalUrl = toExternalUrl(url, getAppOrigin(contents));
       if (externalUrl && performance.now() - clickedAt < CLICK_LIFETIME_MS) {
         clickedAt = -Infinity;
         openExternal(externalUrl);
