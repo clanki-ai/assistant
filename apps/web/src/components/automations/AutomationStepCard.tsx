@@ -4,11 +4,10 @@ import { StepSummary } from "#/components/automations/StepSummary.tsx";
 import {
   formatAgentContextSummary,
   formatWhenCondition,
-  getStepFieldMappingGroups,
   STEP_VISUAL_STYLES,
-  type StepFieldMappingGroup,
 } from "#/lib/automations/display.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
+import type { RowValues } from "@clanki/contracts/ontology/types";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -35,7 +34,6 @@ type AutomationStepCardProps = {
 export function AutomationStepCard({ step }: AutomationStepCardProps) {
   const visual = STEP_VISUAL_STYLES[step.type];
   const Icon = STEP_ICONS[step.type];
-  const fieldGroups = getStepFieldMappingGroups(step);
 
   return (
     <Card size="sm">
@@ -69,13 +67,10 @@ export function AutomationStepCard({ step }: AutomationStepCardProps) {
           </p>
         ) : null}
 
-        {fieldGroups.length > 0 ? (
-          <div className="space-y-3">
-            {fieldGroups.map((group) => (
-              <FieldMappingTable key={group.title} group={group} />
-            ))}
-          </div>
+        {step.type === "upsert_row" ? (
+          <FieldMappingTable title="Match on" values={step.matchOn} />
         ) : null}
+        {"values" in step ? <FieldMappingTable title="Set values" values={step.values} /> : null}
 
         {step.type === "webhook" ? (
           <p className="m-0 break-all font-mono text-xs text-muted-foreground">{step.url}</p>
@@ -99,15 +94,16 @@ function WhenCondition({ condition }: { condition: NonNullable<AutomationStep["w
   );
 }
 
-function FieldMappingTable({ group }: { group: StepFieldMappingGroup }) {
-  if (group.mappings.length === 0) {
+function FieldMappingTable({ title, values }: { title: string; values: RowValues }) {
+  const fields = Object.entries(values);
+  if (fields.length === 0) {
     return null;
   }
 
   return (
     <div className="overflow-hidden rounded-lg border border-border">
       <div className="border-b border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-        {group.title}
+        {title}
       </div>
       <Table>
         <TableHeader>
@@ -117,13 +113,13 @@ function FieldMappingTable({ group }: { group: StepFieldMappingGroup }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {group.mappings.map((mapping) => (
-            <TableRow key={`${group.title}-${mapping.field}`}>
+          {fields.map(([field, value]) => (
+            <TableRow key={field}>
               <TableCell className="px-3 py-2 align-top font-mono text-xs whitespace-normal text-foreground md:whitespace-nowrap">
-                {mapping.field}
+                {field}
               </TableCell>
               <TableCell className="px-3 py-2 align-top font-mono text-xs whitespace-normal text-muted-foreground md:whitespace-nowrap md:break-all">
-                {mapping.value}
+                {String(value)}
               </TableCell>
             </TableRow>
           ))}
