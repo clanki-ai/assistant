@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import {
@@ -330,43 +330,30 @@ export function createTailscaleSwitch({
     } finally {
       save({ isOn: false });
     }
-    rmSync(file, { force: true });
   }
 
   /** Only turning it off still works from then on. */
   let isReleased = false;
 
   async function answer(action: TailscaleRequest["action"]): Promise<TailscaleState> {
-    const off = { isOn: false, address: null };
-    const { isOn: wasOn, claimed } = readRecord();
+    const { isOn: wasOn } = readRecord();
     if (isReleased && action !== "off") {
       return { isOn: wasOn, address: null, problem: null };
     }
-    if (action === "check" && !wasOn && claimed === null) {
-      return { ...off, problem: null };
-    }
-
-    if (action === "off" || (!wasOn && action === "check")) {
-      try {
-        // A check also tries again to remove what is still there.
-        await turnOff();
-        return { ...off, problem: null };
-      } catch (error) {
-        const problem = getReason(error);
-        log.warn(`Tailscale: ${problem}`);
-        return { ...off, problem };
-      }
-    }
     try {
+      // A check also tries again to remove what is still there.
+      if (action === "off" || (action === "check" && !wasOn)) {
+        await turnOff();
+        return { isOn: false, address: null, problem: null };
+      }
       return { isOn: true, address: await turnOn(), problem: null };
     } catch (error) {
       const problem = getReason(error);
       log.warn(`Tailscale: ${problem}`);
       if (problem === "public") {
         await turnOff().catch(() => {});
-        return { ...off, problem };
       }
-      return { isOn: wasOn, address: null, problem };
+      return { isOn: readRecord().isOn, address: null, problem };
     }
   }
 
