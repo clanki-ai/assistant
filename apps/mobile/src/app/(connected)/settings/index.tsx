@@ -8,7 +8,6 @@ import { notesQuery } from "@clanki/client/data/notes";
 import { notificationsQuery } from "@clanki/client/data/notifications";
 import { leaveSession, reloadSession, sessionQuery, signOut } from "@clanki/client/data/session";
 import { useMutation } from "@clanki/client/react";
-import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
@@ -32,12 +31,7 @@ export default function SettingsScreen() {
   const devices = useScreenQuery(devicesQuery());
   const providers = useProvidersValue();
 
-  const askToSignOut = () =>
-    Alert.alert("Sign out?", "To connect this phone again, you need a new code or link.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => end.run({}) },
-    ]);
-  const forget = () =>
+  const askToForget = () =>
     Alert.alert(
       "Sign out only on this phone?",
       "Clanki on your computer does not hear about this. Also remove this phone from the list in the desktop app, under Settings, Account.",
@@ -46,6 +40,15 @@ export default function SettingsScreen() {
         { text: "Sign out", style: "destructive", onPress: () => leave.run() },
       ],
     );
+  const askToSignOut = () =>
+    Alert.alert("Sign out?", "To connect this phone again, you need a new code or link.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out",
+        style: "destructive",
+        onPress: () => end.run({}, { onError: askToForget }),
+      },
+    ]);
 
   return (
     <Page>
@@ -94,11 +97,7 @@ export default function SettingsScreen() {
       <Section title={isConnected ? `Connected to ${name}` : "Connection"}>
         <View style={{ gap: 12 }}>
           {/* Below the rows, it would be off the screen. */}
-          <ErrorAlert
-            title="Could not sign out"
-            error={end.error}
-            action={<Button label="Sign out only on this phone" onPress={forget} />}
-          />
+          <ErrorAlert title="Could not sign out" error={end.error} />
           <RowGroup>
             <ActionRow
               isLink
@@ -111,7 +110,8 @@ export default function SettingsScreen() {
               icon="rectangle.portrait.and.arrow.right"
               title={end.isPending ? "Signing out…" : "Sign out"}
               isDisabled={end.isPending}
-              onPress={askToSignOut}
+              // Without the computer, signing out there can only fail.
+              onPress={error ? askToForget : askToSignOut}
             />
           </RowGroup>
         </View>
