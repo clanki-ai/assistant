@@ -196,7 +196,11 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
 
   const describeFailure = (error: string) => {
     // The SDK passes on the code only when there is a text as well.
-    const details = protocol.ErrorDetails.fromJson({ error, details: { title: "No" } });
+    // Without `isRetryable`, which the SDK sets on its own errors, it tries again for 15 seconds.
+    const details = protocol.ErrorDetails.fromJson({
+      error,
+      details: { title: "No", isRetryable: false },
+    });
     const value = Buffer.from(details.toBinary()).toString("base64");
     return {
       error: {
