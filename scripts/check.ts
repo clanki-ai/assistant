@@ -49,11 +49,16 @@ mkdirSync(dirname(LOG), { recursive: true });
 writeFileSync(LOG, "");
 
 const tests = process.argv.includes("--changed") ? "check:changed-tests" : "check:tests";
-const results = [
-  ...(await Promise.all(["check:code", "check:boundaries", "check:deps"].map((name) => run(name)))),
+const results = await Promise.all(
+  ["check:code", "check:boundaries", "check:deps"].map((name) => run(name)),
+);
+if (results.every(({ passed }) => passed)) {
   // Not next to the others, which would slow down tests that depend on time.
-  await run(tests, ["--reporter=agent"]),
-];
+  results.push(await run(tests, ["--reporter=agent"]));
+} else {
+  // They take most of the time, and have to run again after the fix.
+  console.info(`skipped ${tests}: fix the checks above first`);
+}
 
 const failed = results.filter(({ passed }) => !passed);
 for (const { name, output } of failed) {
