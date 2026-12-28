@@ -19,7 +19,13 @@ import { JobRunner } from "@clanki/engine/jobs";
 import { listEntities } from "@clanki/ontology/entities";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import type * as Store from "#/lib/chats/store.ts";
-import { endInterruptedAnswers, listTaskRows, saveAnswer } from "#/lib/chats/store.ts";
+import {
+  endInterruptedAnswers,
+  leaveQuestionsOpen,
+  listTaskRows,
+  saveAnswer,
+  saveAnswerParts,
+} from "#/lib/chats/store.ts";
 import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
 import { listNotes } from "#/lib/notes.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
@@ -811,6 +817,34 @@ it("does not let a question hold a message from before it", async () => {
 
   const { messages } = await settled(chatId, 4);
   expect(messages.at(-1)).toMatchObject({ parts: [{ text: "Ok." }] });
+});
+
+it("leaves two questions of one answer open, also when it leaves them while the second arrives", async () => {
+  const actual = await vi.importActual<typeof Store>("#/lib/chats/store.ts");
+  const areLeft: PromiseWithResolvers<void> = Promise.withResolvers();
+  vi.mocked(leaveQuestionsOpen).mockImplementationOnce((...args) =>
+    Effect.tap(actual.leaveQuestionsOpen(...args), () => Effect.sync(areLeft.resolve)),
+  );
+  vi.mocked(saveAnswerParts)
+    .mockImplementationOnce(actual.saveAnswerParts)
+    .mockImplementationOnce((answer) =>
+      Effect.tap(
+        actual.saveAnswerParts(answer),
+        Effect.promise(() => areLeft.promise),
+      ),
+    );
+  const start: PromiseWithResolvers<void> = Promise.withResolvers();
+  script.set("Plan a trip", async ({ ask }) => {
+    await start.promise;
+    await Promise.all([ask("ask-1", [DATE]), ask("ask-2", [DATE])]);
+  });
+  const chatId = await startChat("Plan a trip");
+  await send(chatId, "In May");
+  start.resolve();
+
+  const { messages } = await settled(chatId, 4);
+  expect(messages[1]?.parts).toMatchObject([{ state: "open" }, { state: "open" }]);
+  expect((await answerQuestion(chatId, "ask-1")).status).toBe(200);
 });
 
 it("closes an open question when the user skips it, and when a new one comes", async () => {

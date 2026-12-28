@@ -1,5 +1,5 @@
 import type { ToolCallStore } from "@clanki/providers";
-import { and, asc, eq, inArray, max, min, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, max, min, not, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -321,8 +321,15 @@ const closeQuestions = (db: Database, chatId: string) =>
     .where(isOpenQuestion(chatId))
     .returning({ id: toolCalls.callId });
 
-export const closeOpenQuestions = (chatId: string) =>
-  query((db) => closeQuestions(db, chatId)).pipe(Effect.map((closed) => closed.length > 0));
+/** Those of earlier answers. The user can still answer those in `asked`, also when they are left open. */
+export const closeOlderQuestions = (chatId: string, asked: readonly string[]) =>
+  query((db) =>
+    db
+      .update(toolCalls)
+      .set({ state: "cancelled" })
+      .where(and(isOpenQuestion(chatId), not(inArray(toolCalls.callId, asked))))
+      .returning({ id: toolCalls.callId }),
+  ).pipe(Effect.map((closed) => closed.length > 0));
 
 export const loadChat = Effect.fnUntraced(function* ({
   id,
