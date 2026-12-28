@@ -1,3 +1,4 @@
+import { API_VERSION, API_VERSION_HEADER } from "@clanki/contracts/api/schemas";
 import { apiError, handleApiError } from "#/lib/api/response.ts";
 import { isApiPath, isProtectedApiRequest } from "#/lib/auth-policy.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
@@ -24,11 +25,7 @@ async function withoutBody(response: Response): Promise<Response> {
 
 /** Checks the session also for a path without a route. Null when the path is not of the API. */
 export function createApp(routes: ApiRoute[]) {
-  return async (request: Request): Promise<Response | null> => {
-    const { pathname } = new URL(request.url);
-    if (!isApiPath(pathname)) {
-      return null;
-    }
+  const answer = async (request: Request, pathname: string): Promise<Response> => {
     const refusal = isProtectedApiRequest(request) ? await refuseWithoutSession(request) : null;
     if (refusal) {
       return refusal;
@@ -51,5 +48,15 @@ export function createApp(routes: ApiRoute[]) {
     }
     const response = await found.route.handle(method, { request, params: found.params });
     return isHead ? withoutBody(response) : response;
+  };
+
+  return async (request: Request): Promise<Response | null> => {
+    const { pathname } = new URL(request.url);
+    if (!isApiPath(pathname)) {
+      return null;
+    }
+    const response = await answer(request, pathname);
+    response.headers.set(API_VERSION_HEADER, String(API_VERSION));
+    return response;
   };
 }

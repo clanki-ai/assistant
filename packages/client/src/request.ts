@@ -14,11 +14,16 @@ import {
   type PathParams,
 } from "@clanki/contracts/api/contract";
 import type { Answer } from "@clanki/connect/app";
-import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
+import {
+  API_VERSION,
+  API_VERSION_HEADER,
+  apiFailureSchema,
+  apiSuccessSchema,
+} from "@clanki/contracts/api/schemas";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 import { AskedTopics, Cache, NotedChange, type ClientServices } from "./cache.ts";
-import { Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
+import { OtherVersion, Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
 import { type Connection, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
@@ -66,17 +71,36 @@ const prepare = Effect.fnUntraced(function* (
   return send;
 });
 
-/** Whatever goes wrong here means that the server did not answer, unless the relay refused us. */
+/** Whatever goes wrong here means that the server did not answer, unless the relay knows better. */
 const reach = <A>(connection: Connection, call: (signal: AbortSignal) => PromiseLike<A>) =>
   Effect.flatMap(Platform, ({ unreachable }) =>
     Effect.tryPromise({
       try: call,
       catch: (cause) =>
-        cause instanceof Refused
+        cause instanceof Refused || cause instanceof OtherVersion
           ? cause
           : new Unreachable({ message: unreachable(connection), cause }),
     }),
+  ).pipe(
+    Effect.tapErrorTag("OtherVersion", ({ older }) =>
+      Effect.map(Session, ({ setOlderSide }) => setOlderSide(older)),
+    ),
   );
+
+/** Does not fail: what the server did is done, and the app shows what to update instead. */
+const compareVersion = Effect.fnUntraced(function* ({
+  ok,
+  headers,
+}: Pick<Answer, "ok" | "headers">) {
+  const version = headers.get(API_VERSION_HEADER);
+  // A proxy can refuse a request too, and a server from before the header gives good answers without.
+  if (version === null && !ok) {
+    return;
+  }
+  const difference = Number(version) - API_VERSION;
+  const { setOlderSide } = yield* Session;
+  setOlderSide(difference === 0 ? null : difference < 0 ? "server" : "app");
+});
 
 const LongerTimeout = Context.Reference<Duration.Input | null>("@clanki/client/LongerTimeout", {
   defaultValue: () => null,
@@ -140,12 +164,14 @@ const ask = Effect.fnUntraced(function* <A>(
   const asking = Effect.flatMap(prepare(connection, path, options), (send) =>
     reach(connection, async (signal) => {
       const answer = await send(signal);
-      return answer.ok
-        ? { ok: true as const, result: await read(answer) }
-        : { ok: false as const, status: answer.status, text: await answer.text() };
+      const { ok, status, headers } = answer;
+      return ok
+        ? { ok, headers, result: await read(answer) }
+        : { ok, headers, status, text: await answer.text() };
     }),
   );
   const outcome = yield* timeout === null ? asking : waitFor(connection, longer ?? timeout)(asking);
+  yield* compareVersion(outcome);
   return outcome.ok
     ? outcome.result
     : yield* Effect.fail(yield* toRefusal(connection, outcome.status, outcome.text));
@@ -248,6 +274,7 @@ export const requestEvents = <Path extends string, Event>(
       Effect.flatMap((send) => reach(connection, () => send(gone.signal))),
       waitFor(connection, platform.timeout ?? SILENCE),
     );
+    yield* compareVersion(response);
     if (!response.ok || !response.body) {
       const text = yield* reach(connection, () => response.text());
       return yield* Effect.fail(yield* toRefusal(connection, response.status, text));

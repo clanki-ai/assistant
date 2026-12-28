@@ -103,13 +103,21 @@ export const open = <A>(query: Query<A>) =>
     return { read: entry.getState, close };
   });
 
+type FakeRelay = {
+  /** One for each socket that was opened. Without `isTold`, the app does not hear of it. */
+  breaks: Array<(options: { isTold: boolean }) => void>;
+  refuses: boolean;
+  /** Set for a server with another handshake, which then only says this. */
+  channelVersion: number | null;
+};
+
 /** Stands before `server`, which gets the requests for `https://mac.example`. */
 export function fakeRelay(server: ReturnType<typeof fakeServer>) {
   const keys = createKeyPair();
-  const relay = {
-    /** One for each socket that was opened. Without `isTold`, the app does not hear of it. */
-    breaks: new Array<(options: { isTold: boolean }) => void>(),
+  const relay: FakeRelay = {
+    breaks: [],
     refuses: false,
+    channelVersion: null,
   };
   const openSocket: OpenSocket = (_address, on) => {
     let isBroken = false;
@@ -123,7 +131,9 @@ export function fakeRelay(server: ReturnType<typeof fakeServer>) {
       send: (message) =>
         queueMicrotask(() => {
           if (!isBroken) {
-            on.message(message);
+            on.message(
+              relay.channelVersion === null ? message : Uint8Array.of(relay.channelVersion),
+            );
           }
         }),
       close: reportError,

@@ -52,6 +52,9 @@
     "./tool-input": "./src/tool-input.ts",
     "./topics": "./src/topics.ts"
   },
+  "scripts": {
+    "check:api-version": "node scripts/check-api-version.ts"
+  },
   "dependencies": {
     "cronstrue": "^3.71.0",
     "effect": "catalog:"

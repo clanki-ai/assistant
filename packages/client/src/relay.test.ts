@@ -105,3 +105,17 @@ it.effect("keeps the session when the relay refuses this device, and tries again
     expect(yield* loadFilms).toStrictEqual(["Amélie"]);
   }).pipe(Effect.provide(services));
 });
+
+it.effect.each([
+  [0, "server"],
+  [255, "app"],
+] as const)("knows which side to update when the server has channel %s", ([version, older]) => {
+  const server = fakeServer();
+  const { relay, services } = fakeRelay(server);
+  relay.channelVersion = version;
+  return Effect.gen(function* () {
+    const session = yield* Session;
+    expect(yield* Effect.flip(loadFilms)).toMatchObject({ _tag: "OtherVersion", older });
+    expect(session.olderSide()).toBe(older);
+  }).pipe(Effect.provide(services));
+});

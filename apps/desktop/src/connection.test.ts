@@ -3,7 +3,7 @@ import { createServer, type IncomingHttpHeaders } from "node:http";
 
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { API_VERSION } from "@clanki/contracts/api/schemas";
+import { API_VERSION, API_VERSION_HEADER } from "@clanki/contracts/api/schemas";
 
 import { createConnection } from "./connection.ts";
 
@@ -18,6 +18,7 @@ let received: Array<{
   body: string;
 }>;
 let session: { status: number; body: unknown };
+let versionHeader: Record<string, string>;
 let server: ReturnType<typeof createServer>;
 const onRefused = vi.fn<(problem: { title: string }) => void>();
 
@@ -55,7 +56,8 @@ beforeEach(async () => {
   nextToken = TOKEN;
   saved = null;
   received = [];
-  session = { status: 200, body: { data: { kind: "app", apiVersion: API_VERSION } } };
+  session = { status: 200, body: { data: { kind: "app" } } };
+  versionHeader = { [API_VERSION_HEADER]: String(API_VERSION) };
   onRefused.mockClear();
   server = createServer((request, response) => {
     void request.toArray().then((chunks: Buffer[]) => {
@@ -65,6 +67,7 @@ beforeEach(async () => {
       response.writeHead(isOpening ? 200 : session.status, {
         "content-type": "application/json",
         "set-cookie": "a=b",
+        ...versionHeader,
       });
       response.end(JSON.stringify(isOpening ? { data: { token: nextToken } } : session.body));
     });
@@ -105,12 +108,12 @@ it("is still connected after a restart", async () => {
 });
 
 it.each([
-  [API_VERSION + 1, "Clanki is older on this computer"],
-  [API_VERSION - 1, "Clanki is older on the other computer"],
-  [undefined, "Clanki is older on the other computer"],
-])("says which side to update when the server has version %s", async (apiVersion, title) => {
+  ["a newer version", String(API_VERSION + 1), "Clanki is older on this computer"],
+  ["an older version", String(API_VERSION - 1), "Clanki is older on the other computer"],
+  ["no version", null, "Clanki is older on the other computer"],
+])("says which side to update when the server has %s", async (_, version, title) => {
   const opened = await connect();
-  session.body = { data: { kind: "app", apiVersion } };
+  versionHeader = version === null ? {} : { [API_VERSION_HEADER]: version };
   expect(await opened.check()).toMatchObject({ title });
 });
 

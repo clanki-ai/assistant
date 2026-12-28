@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import { defineApi, notJson, readEndpoint } from "@clanki/contracts/api/contract";
+import { API_VERSION, API_VERSION_HEADER } from "@clanki/contracts/api/schemas";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { testSession } from "#/test/session.ts";
 
@@ -75,6 +76,14 @@ describe("an API path", () => {
     },
   );
 });
+
+it.each(["/api/films/Alien", "/api/events", "/api/nothing"])(
+  "says at %s which version the API has",
+  async (path) => {
+    const response = await ask(path);
+    expect(response?.headers.get(API_VERSION_HEADER)).toBe(String(API_VERSION));
+  },
+);
 
 it("answers HEAD like GET, and stops what GET would send", async () => {
   const response = await ask("/api/events", "HEAD");

@@ -19,14 +19,16 @@ export function apiSuccessSchema<Data>(dataSchema: Schema.Codec<Data, unknown>) 
 }
 
 /**
- * Raise it with a change of the API that the desktop app, or the server on another computer that it
- * uses, does not understand when only one of the two is updated.
+ * An app and a server only understand each other when they have the same one. `pnpm pr:check` says
+ * when to raise it: with the first change of the API after a release.
  */
-export const API_VERSION = 2;
+export const API_VERSION = 3;
+/** On every answer, so that an app also notices when the server is updated while it runs. */
+export const API_VERSION_HEADER = "clanki-api-version";
 
 export const sessionInfoSchema = Schema.Struct({
   kind: Schema.Literals(["desktop", "browser", "app"]),
-  /** Servers from before there was a version do not send it. */
+  /** For desktop apps up to 0.1.5, which do not know the header. */
   apiVersion: Schema.optionalKey(Schema.Int),
 });
 

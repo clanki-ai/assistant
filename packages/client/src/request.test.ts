@@ -7,6 +7,8 @@ import { afterEach, vi } from "vite-plus/test";
 
 import { defineApi, endpoint, noContent, readEndpoint } from "@clanki/contracts/api/contract";
 
+import { API_VERSION, API_VERSION_HEADER } from "@clanki/contracts/api/schemas";
+
 import { openSession } from "./data/session.ts";
 import { allowTime, request } from "./request.ts";
 import { Session } from "./session.ts";
@@ -78,6 +80,28 @@ describe("request", () => {
       const session = yield* Session;
       expect(error).toMatchObject({ _tag: "Refused", message: "The server says why" });
       expect(session.hasEnded()).toBe(false);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("knows which side to update, until both have the same version", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      const session = yield* Session;
+      const loadFrom = (init: ResponseInit) => {
+        server.answer("GET /api/films", () => Response.json({ data: [] }, init));
+        return Effect.map(Effect.exit(loadFilms), session.olderSide);
+      };
+      const withVersion = (version: number, status = 200) =>
+        loadFrom({ status, headers: { [API_VERSION_HEADER]: String(version) } });
+
+      expect(yield* withVersion(API_VERSION - 1)).toBe("server");
+      expect(yield* withVersion(API_VERSION)).toBeNull();
+      // Such as an address that an older app asks for, and that the server no longer has.
+      expect(yield* withVersion(API_VERSION + 1, 404)).toBe("app");
+      // A proxy, which does not know.
+      expect(yield* loadFrom({ status: 502 })).toBe("app");
+      // A server from before it said its version.
+      expect(yield* loadFrom({})).toBe("server");
     }).pipe(Effect.provide(services)),
   );
 

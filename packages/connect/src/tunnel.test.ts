@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { openTunnel } from "./app.ts";
 import type { Incoming } from "./channel.ts";
 import { createKeyPair, type KeyPair, formatPublicKey, parsePublicKey } from "./keys.ts";
+import { CHANNEL_VERSION } from "./noise.ts";
 import { serveTunnel } from "./server.ts";
 
 type Handler = (request: Request) => Response | Promise<Response>;
@@ -232,6 +233,20 @@ describe("the tunnel", () => {
     await expect(app.request("/")).rejects.toThrow("The encrypted connection was closed");
     expect(signals[0]?.aborted).toBe(true);
   });
+});
+
+it("tells an app with another handshake which version the server has", () => {
+  const send = vi.fn<(message: Uint8Array) => void>();
+  const server = serveTunnel({
+    keys: createKeyPair(),
+    origin: "http://clanki.test",
+    handle: () => Promise.reject(new Error("Not reached")),
+    onError: vi.fn<(error: unknown) => void>(),
+    send,
+    close: vi.fn<(error: Error) => void>(),
+  });
+  server.receive(new Uint8Array(48).fill(7));
+  expect(send).toHaveBeenCalledExactlyOnceWith(Uint8Array.of(CHANNEL_VERSION));
 });
 
 describe("what is not from the other end", () => {

@@ -27,6 +27,11 @@ export default defineConfig({
       "check:boundaries": "depcruise --config dependency-cruiser.config.ts apps packages",
       "check:deps": "knip --no-config-hints && knip --production",
       "check:tests": "vp test run",
+      "check:api": {
+        command: "pnpm --filter @clanki/contracts check:api-version",
+        // The result depends on the last release.
+        cache: false,
+      },
       "check:changed-tests": {
         command: "vp test run --changed origin/main",
         // The result depends on the state of git, which the cache does not follow.

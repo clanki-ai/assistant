@@ -45,6 +45,7 @@ jobs:
       - run: pnpm vp run check:code
       - run: pnpm vp run check:boundaries
       - run: pnpm vp run check:deps
+      - run: pnpm vp run check:api
       - if: github.event_name == 'pull_request'
         run: pnpm vp run check:tests --changed HEAD^1
       - if: github.event_name != 'pull_request'

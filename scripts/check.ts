@@ -50,7 +50,9 @@ writeFileSync(LOG, "");
 
 const tests = process.argv.includes("--changed") ? "check:changed-tests" : "check:tests";
 const results = [
-  ...(await Promise.all(["check:code", "check:boundaries", "check:deps"].map((name) => run(name)))),
+  ...(await Promise.all(
+    ["check:code", "check:boundaries", "check:deps", "check:api"].map((name) => run(name)),
+  )),
   // Not next to the others, which would slow down tests that depend on time.
   await run(tests, ["--reporter=agent"]),
 ];

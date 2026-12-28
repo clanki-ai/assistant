@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 
+import { useOlderSide } from "@clanki/client/react";
 import { SidebarLayout } from "#/components/sidebar.tsx";
+import { UpdateNotice } from "#/components/update-notice.tsx";
 import { CHAT_HEADER } from "#/lib/chat-header.ts";
 import { ConnectionContext, useSession } from "#/lib/connection.ts";
 import { useAppsWidget } from "#/lib/apps-widget.ts";
@@ -21,8 +23,12 @@ function AppsWidget() {
 
 export default function ConnectedLayout() {
   const session = useSession();
+  const olderSide = useOlderSide();
   if (!session) {
     return null;
+  }
+  if (olderSide) {
+    return <UpdateNotice older={olderSide} />;
   }
   return (
     <ConnectionContext value={session}>
