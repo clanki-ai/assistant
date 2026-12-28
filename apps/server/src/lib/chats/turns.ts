@@ -106,6 +106,16 @@ import type {
   UserMessageInput,
 } from "@clanki/contracts/chats/types";
 
+type EndedBy =
+  /** Nothing stopped it: it is done, or it failed. */
+  | "itself"
+  /** The user stopped it, or the assistant when it is a task. */
+  | "stop"
+  /** Another answer takes its place at once, so nobody hears that this one ended. */
+  | "replacement"
+  /** The server stops. */
+  | "server";
+
 type Turn = {
   session: AgentSession;
   answer: ChatMessage;
@@ -113,10 +123,8 @@ type Turn = {
   listeners: Set<(event: ChatStreamEvent) => void>;
   /** How often the other messages of the chat have changed. */
   otherChanges: number;
-  /** False when it ends because the server stops. */
-  isStopRequested: boolean;
-  /** Another answer takes its place at once, so nobody hears that this one ended. */
-  isReplaced: boolean;
+  /** Set as soon as something stops it. It can still be done or fail before it notices. */
+  endedBy: EndedBy;
   /** The user wrote something or had to approve something, so the assistant cannot stay silent. */
   mustAnswer: boolean;
   /** It already is the second try after a usage limit. */
@@ -576,8 +584,9 @@ const replaceAnswer = Effect.fnUntraced(function* (
   turn: Turn,
   message: NewMessage | null,
 ) {
-  turn.isReplaced = true;
-  yield* stopTurn(chat.id).pipe(
+  const { fibers } = yield* Turns;
+  turn.endedBy = "replacement";
+  yield* FiberMap.remove(fibers, chat.id).pipe(
     Effect.andThen(goOn(chat, message)),
     Effect.onError(() =>
       Effect.andThen(
@@ -664,8 +673,7 @@ const startTurn = Effect.fnUntraced(function* ({
     known,
     listeners: new Set(),
     otherChanges: 0,
-    isStopRequested: false,
-    isReplaced: false,
+    endedBy: "itself",
     mustAnswer: asked.some(({ role }) => role === "user"),
     isRetry,
     approvalIds: new Set(),
@@ -976,17 +984,17 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
   const ended: EndedAnswer = { ...applyTurnEvent(turn.answer, end), status: end.status };
   const { notes } = turn.known;
   // The vendor's copy can miss the message or the calls of an answer that ended early.
-  const isComplete = ended.status === "done" && !turn.isReplaced;
+  const isComplete = ended.status === "done" && turn.endedBy !== "replacement";
   const reported = yield* saveAnswer(chat, ended, {
     isSaved: turn.session.isSaved,
     needsHandover: chat.needsHandover && !isComplete,
     notesHash: notes && isComplete ? hashNotes(notes) : null,
-    isReplaced: turn.isReplaced,
+    isReplaced: turn.endedBy === "replacement",
     retryAt,
   }).pipe(Effect.catchCause((cause) => Effect.as(report(Cause.squash(cause)), null)));
   // From here on nobody can replace it, so the check has to follow at once.
   running.delete(chatId);
-  if (turn.isReplaced) {
+  if (turn.endedBy === "replacement") {
     publish(turn, end);
   } else {
     yield* givePlaceBack(chat);
@@ -1006,7 +1014,7 @@ type TurnEnd = TurnEvent & { type: "end" };
 /** Only for a task, and once. Not every provider tells when its limit resets. */
 function planRetry({ parentId }: TurnChat, turn: Turn, end: TurnEnd) {
   const { error } = end;
-  const isOver = turn.isRetry || turn.isReplaced || turn.isStopRequested;
+  const isOver = turn.isRetry || turn.endedBy === "stop" || turn.endedBy === "replacement";
   if (parentId === null || isOver || error?.code !== "limit-reached" || !error.resetsAt) {
     return { end, retryAt: null };
   }
@@ -1018,14 +1026,19 @@ function planRetry({ parentId }: TurnChat, turn: Turn, end: TurnEnd) {
 }
 
 /** Nobody may read or hear that the user stopped it when the server did, or their next message. */
-function describeStop({ isStopRequested, answer }: Turn, end: TurnEnd): TurnEnd {
+function describeStop({ endedBy, answer }: Turn, end: TurnEnd): TurnEnd {
   if (end.status !== "stopped") {
     return end;
   }
-  if (!isStopRequested) {
-    return failure(INTERRUPTED.code, INTERRUPTED.message);
+  switch (endedBy) {
+    case "itself":
+    case "stop":
+      return end;
+    case "replacement":
+      return isLeftAtQuestion(answer) ? { ...end, status: "done" } : end;
+    case "server":
+      return failure(INTERRUPTED.code, INTERRUPTED.message);
   }
-  return isLeftAtQuestion(answer) ? { ...end, status: "done" } : end;
 }
 
 function failure(code: string, message: string, resetsAt?: Date): TurnEnd {
@@ -1046,7 +1059,13 @@ const readAnswer = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, mess
   );
   // Goes on reading after an interruption: the session still tells how its calls ended.
   yield* Effect.interruptible(Fiber.await(reading)).pipe(
-    Effect.onInterrupt(() => session.stop),
+    Effect.onInterrupt(() => {
+      // Whoever else stops an answer says so first.
+      if (turn.endedBy === "itself") {
+        turn.endedBy = "server";
+      }
+      return session.stop;
+    }),
     Effect.exit,
   );
   return yield* Fiber.join(reading).pipe(Effect.flatMap(endOfAnswer), Effect.catch(endByError));
@@ -1282,7 +1301,7 @@ const stopTurn = (chatId: string) =>
   Turns.use(({ running, fibers }) => {
     const turn = running.get(chatId);
     if (turn) {
-      turn.isStopRequested = true;
+      turn.endedBy = "stop";
     }
     return FiberMap.remove(fibers, chatId);
   });
