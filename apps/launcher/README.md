@@ -27,3 +27,5 @@ belongs to your user.
 
 Publishing a release on GitHub starts "Server release", which builds and tries the archive on every
 system and adds them to the release. When that fails, run it again from the Actions tab with the tag.
+A pull request tries only Linux x64. After a change to `service-files.ts` or anything else that differs
+between systems, run it on your branch without a tag: this tries every system and publishes nothing.
