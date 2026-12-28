@@ -30,7 +30,7 @@ import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
-import { isSilent } from "@clanki/contracts/chats/silence";
+import { withoutSilence } from "@clanki/contracts/chats/silence";
 import type { Chat as ChatData, ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
@@ -243,10 +243,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const { data: chat, error: loadError } = useQuery(chatId ? chatQuery(chatId) : null);
   const isRunning = chat !== undefined && isChatRunning(chat);
   // Not as empty rows: the list would not notice that one shrinks, and go on offering "Latest".
-  const messages = useMemo(
-    () => chat?.messages.filter((message) => !isSilent(message)) ?? NO_MESSAGES,
-    [chat?.messages],
-  );
+  const messages = useMemo(() => withoutSilence(chat?.messages ?? NO_MESSAGES), [chat?.messages]);
   const hasMessages = messages.length > 0;
 
   const send = useMutation(sendMessage);

@@ -19,3 +19,30 @@ export const isSilent = ({ parts }: Pick<ChatMessage, "parts">) =>
     (part) =>
       part.type === "tool-call" && part.name === STAY_SILENT_TOOL && part.state === "finished",
   ) && !parts.some(isForUser);
+
+const isReportOfDoneTask = ({ role, parts }: Pick<ChatMessage, "role" | "parts">) =>
+  role === "clanki" &&
+  parts.length > 0 &&
+  parts.every((part) => part.type === "report" && part.status === "done");
+
+/**
+ * The messages for the user to see: without the answers that stayed silent, and without the reports
+ * of finished tasks that those were about. A task that failed or was stopped keeps its line.
+ */
+export function withoutSilence<Message extends Pick<ChatMessage, "role" | "parts">>(
+  messages: readonly Message[],
+) {
+  let isBeforeSilence = false;
+  return messages
+    .toReversed()
+    .filter((message) => {
+      if (isSilent(message)) {
+        isBeforeSilence = true;
+        return false;
+      }
+      // Silence answers only what Clanki added, so anything else ends what it was about.
+      isBeforeSilence &&= message.role === "clanki";
+      return !(isBeforeSilence && isReportOfDoneTask(message));
+    })
+    .toReversed();
+}
