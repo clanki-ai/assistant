@@ -49,6 +49,13 @@ import { pairingLinksRoute } from "./routes/pairing-links.ts";
 import { pairingLinkRoute } from "./routes/pairing-links/$id.ts";
 import { sessionRoute } from "./routes/session.ts";
 import { sessionsRoute } from "./routes/sessions.ts";
+import { spacesRoute } from "./routes/spaces.ts";
+import { spaceRoute } from "./routes/spaces/$id.ts";
+import { spaceAppRoute } from "./routes/spaces/$id/apps/$slug.ts";
+import { spaceMembersRoute } from "./routes/spaces/$id/members.ts";
+import { spaceMemberRoute } from "./routes/spaces/$id/members/$memberId.ts";
+import { spaceInviteRoute } from "./routes/spaces/$id/members/$memberId/invite.ts";
+import { spaceTableRoute } from "./routes/spaces/$id/tables/$entity.ts";
 import { tailscaleRoute } from "./routes/tailscale.ts";
 import { threadRoute } from "./routes/thread.ts";
 import type { ApiRoute } from "./route.ts";
@@ -105,6 +112,13 @@ export const routes: ApiRoute[] = [
   pairingLinkRoute,
   sessionRoute,
   sessionsRoute,
+  spacesRoute,
+  spaceRoute,
+  spaceTableRoute,
+  spaceAppRoute,
+  spaceMembersRoute,
+  spaceMemberRoute,
+  spaceInviteRoute,
   tailscaleRoute,
   threadRoute,
 ];

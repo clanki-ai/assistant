@@ -1,9 +1,34 @@
 import { posix } from "node:path";
 
-import { mcpSignInCallbackApi } from "@clanki/contracts/api/endpoints";
+import type { Method } from "@clanki/contracts/api/contract";
+import {
+  appApi,
+  appQueryApi,
+  appsApi,
+  changesApi,
+  entitiesApi,
+  mcpSignInCallbackApi,
+  rowsApi,
+} from "@clanki/contracts/api/endpoints";
 
 /** Opens, shows and ends sessions, so it checks them itself. */
 const SESSION_API_PATH = "/api/session";
+
+/**
+ * What a guest may reach of all that needs a session, where the handler gives them only what is in
+ * their space. Every other route answers a guest as it answers someone without a session.
+ */
+const OPEN_TO_GUESTS = new Set([
+  `GET ${appsApi.path}`,
+  `GET ${appApi.path}`,
+  `POST ${appQueryApi.path}`,
+  `GET ${entitiesApi.path}`,
+  `GET ${rowsApi.path}`,
+  `GET ${changesApi.path}`,
+]);
+
+export const isOpenToGuests = (method: Method, routePath: string) =>
+  OPEN_TO_GUESTS.has(`${method} ${routePath}`);
 
 /**
  * Where requests through Connect go to. The server gives it to them itself, so a device cannot claim

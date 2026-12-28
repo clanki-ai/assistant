@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
@@ -21,6 +21,7 @@ import {
   entityTableSql,
 } from "./ddl.ts";
 import { getEntityColumns } from "./introspect.ts";
+import { isInReach, type Reach } from "./reach.ts";
 
 export class EntityNotFound extends AppError {
   readonly _tag = "EntityNotFound";
@@ -95,9 +96,13 @@ const withColumns = (entity: typeof ontologyEntities.$inferSelect) =>
     columns,
   }));
 
-export const listEntities = Effect.fnUntraced(function* () {
+export const listEntities = Effect.fnUntraced(function* (reach: Reach = "everything") {
   const entities = yield* query((db) =>
-    db.select().from(ontologyEntities).orderBy(asc(ontologyEntities.name)),
+    db
+      .select()
+      .from(ontologyEntities)
+      .where(isInReach(db, reach))
+      .orderBy(asc(ontologyEntities.name)),
   );
   return yield* Effect.forEach(entities, withColumns);
 });
@@ -119,11 +124,18 @@ export const findManagedEntity = (managedBy: string) =>
     (rows) => rows.at(0),
   );
 
-export const requireEntityByName = Effect.fnUntraced(function* (name: string) {
-  return (
-    (yield* getEntityByName(name)) ??
-    (yield* Effect.fail(new EntityNotFound(`Table "${name}" not found`)))
+/** Says the same of a table out of reach as of one that does not exist. */
+export const requireEntityByName = Effect.fnUntraced(function* (
+  name: string,
+  reach: Reach = "everything",
+) {
+  const [entity] = yield* query((db) =>
+    db
+      .select()
+      .from(ontologyEntities)
+      .where(and(eq(ontologyEntities.name, name), isInReach(db, reach))),
   );
+  return entity ?? (yield* Effect.fail(new EntityNotFound(`Table "${name}" not found`)));
 });
 
 const checkNewColumnNames = Effect.fnUntraced(function* (columns: readonly EntityColumn[]) {

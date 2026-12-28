@@ -44,6 +44,7 @@ import {
   updateRowBodySchema,
 } from "../ontology/types.ts";
 import { noteSchema } from "../notes/types.ts";
+import { inviteSchema, spaceNameSchema, spaceSchema } from "../spaces/types.ts";
 import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { unionBy } from "../schema.ts";
@@ -251,7 +252,41 @@ export const linksApi = defineApi("/api/links", {
   GET: readEndpoint({ data: Schema.Array(linkRecordSchema), topics: () => [topics.entities] }),
 });
 
-/** Says which topics have changed, of all that there are. */
+/** Those that change a space answer with all of them, because a table or app can come from another one. */
+export const spacesApi = defineApi("/api/spaces", {
+  GET: readEndpoint({
+    data: Schema.Array(spaceSchema),
+    // Apps for their names, and devices for when a member was last there.
+    topics: () => [topics.spaces, topics.apps, topics.devices],
+  }),
+  POST: endpoint({ body: spaceNameSchema, data: spaceSchema }),
+});
+export const spaceApi = defineApi("/api/spaces/$id", {
+  PATCH: endpoint({ body: spaceNameSchema, data: Schema.Array(spaceSchema) }),
+  /** Its tables and apps stay, and only the owner can see them then. */
+  DELETE: endpoint({ data: Schema.Array(spaceSchema) }),
+});
+/** `PUT` takes it out of the space that it was in. */
+export const spaceTableApi = defineApi("/api/spaces/$id/tables/$entity", {
+  PUT: endpoint({ data: Schema.Array(spaceSchema) }),
+  DELETE: endpoint({ data: Schema.Array(spaceSchema) }),
+});
+export const spaceAppApi = defineApi("/api/spaces/$id/apps/$slug", {
+  PUT: endpoint({ data: Schema.Array(spaceSchema) }),
+  DELETE: endpoint({ data: Schema.Array(spaceSchema) }),
+});
+export const spaceMembersApi = defineApi("/api/spaces/$id/members", {
+  POST: endpoint({ body: spaceNameSchema, data: inviteSchema }),
+});
+export const spaceMemberApi = defineApi("/api/spaces/$id/members/$memberId", {
+  DELETE: endpoint({ data: Schema.Array(spaceSchema) }),
+});
+/** Makes a new link for a member. The one before, if nobody used it, then works no more. */
+export const spaceInviteApi = defineApi("/api/spaces/$id/members/$memberId/invite", {
+  POST: endpoint({ data: inviteSchema }),
+});
+
+/** Says which topics have changed. A guest hears only of what is in their space. */
 export const changesApi = defineApi("/api/changes", {
   GET: readEndpoint({ data: notJson, topics: "none" }),
 });
@@ -261,7 +296,7 @@ export const notesApi = defineApi("/api/notes", {
   GET: readEndpoint({ data: Schema.Array(noteSchema), topics: () => [topics.notes] }),
 });
 
-/** For the page of an app, which may read the rows of every entity and nothing else. */
+/** For the page of an app, which may read the rows of every entity, or for a guest those of the space. */
 export const appQueryApi = defineApi("/api/app-query", {
   POST: endpoint({ body: appQuerySchema, data: appQueryAnswerSchema }),
 });

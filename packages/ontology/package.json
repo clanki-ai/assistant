@@ -9,6 +9,7 @@
     "./events": "./src/events.ts",
     "./introspect": "./src/introspect.ts",
     "./links": "./src/links.ts",
+    "./reach": "./src/reach.ts",
     "./rows": "./src/rows.ts",
     "./write-context": "./src/write-context.ts"
   },

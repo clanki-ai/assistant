@@ -23,12 +23,39 @@ export const user = sqliteTable("user", {
     .notNull(),
 });
 
+/** What the owner shares with others: whole tables and apps. What is in none is private. */
+export const spaces = sqliteTable("spaces", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  createdAt: int("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/** Someone whom the owner invited. They can have no session yet, or several. */
+export const spaceMembers = sqliteTable(
+  "space_members",
+  {
+    id: text().primaryKey(),
+    spaceId: text("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    createdAt: int("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("space_members_space").on(table.spaceId)],
+);
+
 export const sessions = sqliteTable("sessions", {
   id: text().primaryKey(),
   secretHash: text("secret_hash").notNull(),
   userId: text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
+  /** Null for the owner. Any other session may only reach the space of its member. */
+  memberId: text("member_id").references(() => spaceMembers.id, { onDelete: "cascade" }),
   kind: text({ enum: ["desktop", "browser", "app"] }).notNull(),
   device: text(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -43,7 +70,8 @@ export const oneTimeLinks = sqliteTable("one_time_links", {
   id: text().primaryKey(),
   secretHash: text("secret_hash").notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-  /** Goes to the session that the link opens. */
+  // Both go to the session that the link opens.
+  memberId: text("member_id").references(() => spaceMembers.id, { onDelete: "cascade" }),
   relayDevice: text("relay_device"),
 });
 
@@ -83,6 +111,24 @@ export const ontologyEntities = sqliteTable("ontology_entities", {
   createdAt: int("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
+});
+
+/** The key allows a table only one space. */
+export const spaceTables = sqliteTable("space_tables", {
+  entityId: int("entity_id")
+    .primaryKey()
+    .references(() => ontologyEntities.id, { onDelete: "cascade" }),
+  spaceId: text("space_id")
+    .notNull()
+    .references(() => spaces.id, { onDelete: "cascade" }),
+});
+
+/** Not in the `app.json` of the app, because whoever writes an app must not decide who sees it. */
+export const spaceApps = sqliteTable("space_apps", {
+  slug: text().primaryKey(),
+  spaceId: text("space_id")
+    .notNull()
+    .references(() => spaces.id, { onDelete: "cascade" }),
 });
 
 /** What SQLite does not know of a column. Those from before migration 0032 have no row. */

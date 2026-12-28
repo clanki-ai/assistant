@@ -1,4 +1,4 @@
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, isNull, lte } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
@@ -10,11 +10,15 @@ import { createToken, formatToken, hashSecret, matchesHash, parseToken } from ".
 export const LINK_LIFETIME_MINUTES = 10;
 /** Short, because others can see a link that is on screen. */
 export const PAIRING_LINK_LIFETIME_MINUTES = 2;
+/** Long, because the owner sends it to someone else. */
+export const INVITE_LIFETIME_MINUTES = 24 * 60;
+
+export type Redeemed = Pick<typeof oneTimeLinks.$inferSelect, "relayDevice" | "memberId">;
 
 /** `relayDevice` is what the relay of Connect knows the device by that will use the token. */
 export const saveOneTimeToken = Effect.fnUntraced(function* (
   lifetimeMinutes: number,
-  relayDevice: string | null,
+  { relayDevice, memberId }: Redeemed,
 ) {
   const token = createToken();
   const now = yield* Clock.currentTimeMillis;
@@ -27,6 +31,7 @@ export const saveOneTimeToken = Effect.fnUntraced(function* (
         secretHash: hashSecret(token.secret),
         expiresAt,
         relayDevice,
+        memberId,
       }),
     ]),
   );
@@ -38,7 +43,10 @@ export const createOneTimeLink = Effect.fnUntraced(function* (
   baseUrl: string,
   lifetimeMinutes: number = LINK_LIFETIME_MINUTES,
 ) {
-  const { id, token, expiresAt } = yield* saveOneTimeToken(lifetimeMinutes, null);
+  const { id, token, expiresAt } = yield* saveOneTimeToken(lifetimeMinutes, {
+    relayDevice: null,
+    memberId: null,
+  });
   const link = new URL("/connect", baseUrl);
   link.hash = token;
   return { id, href: link.href, expiresAt };
@@ -47,10 +55,13 @@ export const createOneTimeLink = Effect.fnUntraced(function* (
 export const deleteLink = (id: string) =>
   query((db) => db.delete(oneTimeLinks).where(eq(oneTimeLinks.id, id)));
 
-/** While the server was down, another program could take its address and receive a link. */
-export const deleteUnusedLinks = query((db) => db.delete(oneTimeLinks));
-
-export type Redeemed = Pick<typeof oneTimeLinks.$inferSelect, "relayDevice">;
+/**
+ * While the server was down, another program could take its address and receive a link. Not that of
+ * a member, which goes through Connect to whoever has the key of this server.
+ */
+export const deleteUnusedLinks = query((db) =>
+  db.delete(oneTimeLinks).where(isNull(oneTimeLinks.memberId)),
+);
 
 /** Null when the link cannot be used. */
 export const redeemLink = Effect.fnUntraced(function* (text: string) {
@@ -67,7 +78,10 @@ export const redeemLink = Effect.fnUntraced(function* (text: string) {
   }
   // Of several simultaneous attempts, only one deletes the row.
   const used = yield* query((db) =>
-    db.delete(oneTimeLinks).where(isUsable).returning({ relayDevice: oneTimeLinks.relayDevice }),
+    db
+      .delete(oneTimeLinks)
+      .where(isUsable)
+      .returning({ relayDevice: oneTimeLinks.relayDevice, memberId: oneTimeLinks.memberId }),
   );
   return used.at(0) ?? null;
 });

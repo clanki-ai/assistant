@@ -7,6 +7,7 @@ export const testSession: Session = {
   userId: "user-1",
   kind: "browser",
   device: null,
+  guest: null,
   createdAt: now,
   expiresAt: new Date(now.getTime() + 60_000),
 };

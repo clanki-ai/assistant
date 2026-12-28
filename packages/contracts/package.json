@@ -50,6 +50,7 @@
     "./providers/status": "./src/providers/status.ts",
     "./report": "./src/report.ts",
     "./schema": "./src/schema.ts",
+    "./spaces/types": "./src/spaces/types.ts",
     "./tool-input": "./src/tool-input.ts",
     "./topics": "./src/topics.ts"
   },

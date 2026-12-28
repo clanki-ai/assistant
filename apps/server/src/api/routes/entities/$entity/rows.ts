@@ -3,15 +3,21 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { rowsApi } from "@clanki/contracts/api/endpoints";
 
-import { runAuthenticatedApiEffect, whileSenderWaits } from "#/lib/api/effect.ts";
+import {
+  runAuthenticatedApiEffect,
+  runSpaceApiEffect,
+  whileSenderWaits,
+} from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
+import { requireEntityByName } from "@clanki/ontology/entities";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
 export const rowsRoute = defineRoute(rowsApi, {
   GET: async ({ request, params, readQuery }) =>
-    runAuthenticatedApiEffect(request, () =>
+    runSpaceApiEffect(request, (reach) =>
       Effect.gen(function* () {
+        yield* requireEntityByName(params.entity, reach);
         const { id, columns, filters, ...options } = yield* readQuery();
         const reading = listRows(params.entity, {
           ...options,

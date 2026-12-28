@@ -11,7 +11,8 @@ import * as TestClock from "effect/testing/TestClock";
 import { beforeEach } from "vite-plus/test";
 
 import { EntityQueries } from "@clanki/db/entity-queries";
-import { Db } from "@clanki/db/service";
+import { spaces, spaceTables } from "@clanki/db/schema";
+import { Db, query as queryDatabase } from "@clanki/db/service";
 import { runWithDb, setUpTestDatabase } from "@clanki/db/testing";
 
 import { createEntity } from "./entities.ts";
@@ -39,7 +40,7 @@ beforeEach(async () => {
 });
 
 const run = (query: string, ...params: Array<string | number | boolean>) =>
-  runEntityQuery({ sql: query, params });
+  runEntityQuery({ sql: query, params }, "everything");
 
 const NOT_AN_ENTITY = "It may read only the tables of entities";
 const ONLY_READS = "The query may only read rows";
@@ -86,6 +87,32 @@ const refused: Array<[what: string, query: string, message: string]> = [
     "more than 5000 rows",
   ],
   ["too much text", "SELECT hex(zeroblob(2000000)) AS x", "more than 2000000 characters"],
+];
+
+/** The space has `film` and not `maker`. */
+const outOfReach: Array<[what: string, query: string]> = [
+  ["a table outside the space", "SELECT name FROM entity_maker"],
+  ["it in a join", "SELECT name FROM entity_film JOIN entity_maker AS m ON m.id = maker_id"],
+  [
+    "it in a join that names no column",
+    "SELECT released FROM entity_film NATURAL JOIN entity_maker",
+  ],
+  ["it in a subquery", "SELECT (SELECT max(name) FROM entity_maker) AS x FROM entity_film"],
+  ["it in a condition", "SELECT id FROM entity_film WHERE EXISTS (SELECT 1 FROM entity_maker)"],
+  [
+    "it under the name of a table of the space",
+    "WITH entity_film AS (SELECT name FROM entity_maker) SELECT * FROM entity_film",
+  ],
+  [
+    "it in a join that SQLite leaves out",
+    "SELECT released FROM entity_film LEFT JOIN ENTITY_MAKER AS m ON m.id = maker_id",
+  ],
+  [
+    "it in such a join that names its column with USING",
+    "SELECT released FROM entity_film LEFT JOIN entity_maker USING (id)",
+  ],
+  ["it after a UNION", "SELECT released FROM entity_film UNION ALL SELECT name FROM entity_maker"],
+  ["who is in the space", "SELECT name FROM space_members"],
 ];
 
 // One process answers all of these, as in the app.
@@ -162,6 +189,33 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it
       const error = yield* Effect.flip(run(query));
       expect(error).toMatchObject({ _tag: "QueryFailed", status: 400 });
       expect(error.message).toContain(message);
+    }),
+  );
+
+  const shareFilm = queryDatabase((db) =>
+    db.batch([
+      db.insert(spaces).values({ id: "home", name: "Home" }),
+      db.insert(spaceTables).values({ entityId: 2, spaceId: "home" }),
+    ]),
+  );
+
+  it.effect("lets a guest read the tables of their space", () =>
+    Effect.gen(function* () {
+      yield* shareFilm;
+      const films = "SELECT count(*) AS films FROM entity_film WHERE maker_id = 1";
+      const answer = yield* runEntityQuery({ sql: films, params: [] }, { spaceId: "home" });
+      expect(answer).toStrictEqual({ rows: [{ films: 2 }], entities: ["film"] });
+      const other = runEntityQuery({ sql: films, params: [] }, { spaceId: "work" });
+      expect((yield* Effect.flip(other)).message).toContain(NOT_AN_ENTITY);
+    }),
+  );
+
+  it.effect.each(outOfReach)("refuses a guest %s", ([, statement]) =>
+    Effect.gen(function* () {
+      yield* shareFilm;
+      yield* run(statement.replace("space_members", "entity_maker"));
+      const asking = runEntityQuery({ sql: statement, params: [] }, { spaceId: "home" });
+      expect((yield* Effect.flip(asking)).message).toContain(NOT_AN_ENTITY);
     }),
   );
 

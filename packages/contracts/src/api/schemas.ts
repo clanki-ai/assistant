@@ -28,6 +28,8 @@ export const sessionInfoSchema = Schema.Struct({
   kind: Schema.Literals(["desktop", "browser", "app"]),
   /** Servers from before there was a version do not send it. */
   apiVersion: Schema.optionalKey(Schema.Int),
+  /** Only for a guest: what the owner called them, and the name of the space. */
+  guest: Schema.optionalKey(Schema.Struct({ name: Schema.String, space: Schema.String })),
 });
 
 export const credentialSchema = Schema.Union([

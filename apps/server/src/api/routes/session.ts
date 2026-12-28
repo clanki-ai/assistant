@@ -13,15 +13,23 @@ import { formatSessionCookie } from "#/lib/auth/cookie.ts";
 import { exchangeForSession } from "#/lib/auth/exchange.ts";
 import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { deleteSession } from "#/lib/auth/sessions.ts";
+import { describeGuest } from "#/lib/spaces/members.ts";
 
 export const sessionRoute = defineRoute(sessionApi, {
   GET: ({ request }) =>
     runApiEffect(
-      Effect.map(getSessionFromRequest(request), (session) =>
-        session
-          ? apiSuccess({ kind: session.kind, apiVersion: API_VERSION })
-          : apiError("unauthorized", "This browser has no access yet", 401),
-      ),
+      Effect.gen(function* () {
+        const session = yield* getSessionFromRequest(request);
+        if (!session) {
+          return apiError("unauthorized", "This browser has no access yet", 401);
+        }
+        const guest = session.guest && (yield* describeGuest(session.guest));
+        return apiSuccess({
+          kind: session.kind,
+          apiVersion: API_VERSION,
+          ...(guest && { guest }),
+        });
+      }),
     ),
   POST: ({ request }) =>
     runApiEffect(

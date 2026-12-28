@@ -134,7 +134,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
       run: (input, turnEnd) =>
         untilAborted(
           turnEnd,
-          Effect.map(runEntityQuery(input), ({ rows }) => rows),
+          Effect.map(runEntityQuery(input, "everything"), ({ rows }) => rows),
           () => new QueryStopped(),
         ),
     }),

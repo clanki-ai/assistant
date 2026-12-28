@@ -22,6 +22,8 @@ export const topics = {
   apps: "apps",
   /** The page of one app. */
   app: (slug: string) => `app:${slug}` as const,
+  /** Which spaces there are, and what and who is in them. */
+  spaces: "spaces",
   /** Also how their last sync went. Not how far one is that runs. */
   integrations: "integrations",
   /** Also their tools, and what the user chose for those. */

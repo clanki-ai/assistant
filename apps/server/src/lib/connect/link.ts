@@ -7,7 +7,11 @@ import { MAX_DEVICES } from "@clanki/contracts/connect/relay";
 import { AppError } from "@clanki/contracts/errors";
 
 import { getConfig } from "#/config/index.ts";
-import { PAIRING_LINK_LIFETIME_MINUTES, saveOneTimeToken } from "#/lib/auth/links.ts";
+import {
+  INVITE_LIFETIME_MINUTES,
+  PAIRING_LINK_LIFETIME_MINUTES,
+  saveOneTimeToken,
+} from "#/lib/auth/links.ts";
 import { createToken } from "#/lib/auth/tokens.ts";
 
 import { listRelayDevices } from "./devices.ts";
@@ -18,23 +22,27 @@ class TooManyDevices extends AppError {
 
   constructor() {
     super(
-      `Connect allows ${MAX_DEVICES} devices. Remove one first, or wait until unused codes have expired.`,
+      `Connect allows ${MAX_DEVICES} devices, with those of guests. Remove one first, or wait until unused links have expired.`,
       "too_many_devices",
       409,
     );
   }
 }
 
-/** Not `https://`, because a page on the domain of the relay could read what is behind the `#`. */
-export const createConnectLink = Effect.gen(function* () {
+export const requireRoomForDevice = Effect.gen(function* () {
   if ((yield* listRelayDevices).length >= MAX_DEVICES) {
     return yield* Effect.fail(new TooManyDevices());
   }
+});
+
+/** Not `https://`, because a page on the domain of the relay could read what is behind the `#`. */
+const createLink = Effect.fnUntraced(function* (lifetimeMinutes: number, memberId: string | null) {
+  yield* requireRoomForDevice;
   const { secret: deviceToken } = createToken();
-  const { id, token, expiresAt } = yield* saveOneTimeToken(
-    PAIRING_LINK_LIFETIME_MINUTES,
-    createHash("sha256").update(deviceToken).digest("base64url"),
-  );
+  const { id, token, expiresAt } = yield* saveOneTimeToken(lifetimeMinutes, {
+    relayDevice: createHash("sha256").update(deviceToken).digest("base64url"),
+    memberId,
+  });
   const { channel, identity } = getConnectKeys();
   const link = new URL("clanki://connect");
   link.search = new URLSearchParams({
@@ -45,3 +53,8 @@ export const createConnectLink = Effect.gen(function* () {
   link.hash = `${deviceToken}.${token}`;
   return { id, href: link.href, expiresAt };
 });
+
+export const createConnectLink = createLink(PAIRING_LINK_LIFETIME_MINUTES, null);
+
+/** Opens a session that reaches only the space of this member. */
+export const createInviteLink = (memberId: string) => createLink(INVITE_LIFETIME_MINUTES, memberId);

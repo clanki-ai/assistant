@@ -31,7 +31,10 @@
     },
     "packages/client": {
       "includeEntryExports": true,
-      "project": ["**/*.ts!", "!src/testing/**!"]
+      "project": ["**/*.ts!", "!src/testing/**!"],
+      "ignoreIssues": {
+        "src/data/spaces.ts": ["exports"]
+      }
     },
     "packages/contracts": {
       "includeEntryExports": true
