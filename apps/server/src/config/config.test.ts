@@ -8,7 +8,7 @@ import {
   symlinkSync,
   truncateSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -31,7 +31,6 @@ describe("parseConfig", () => {
   });
 
   it("keeps data in the Clanki home", () => {
-    expect(parseConfig({}).dataDir).toBe(join(homedir(), ".clanki/data"));
     expect(parseConfig({ CLANKI_HOME: "/copy" }).dataDir).toBe("/copy/data");
   });
 

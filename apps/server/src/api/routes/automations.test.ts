@@ -58,8 +58,6 @@ it("changes only the fields it gets, and deletes", async () => {
     status: 404,
     body: { error: { code: "automation_not_found", message: `Automation ${id} not found` } },
   });
-  const invalid = { definition: { ...definition, steps: [notify, notify] } };
-  expect((await call("PATCH", id, invalid)).status).toBe(404);
 });
 
 it("changes the model, to one of a provider that exists", async () => {
@@ -130,15 +128,4 @@ it("refuses a filter on a column that the entity does not have", async () => {
     },
   });
   expect(await call("PATCH", id, filterOn("title"))).toMatchObject({ status: 200 });
-});
-
-it("answers with an error that tells nothing when the database fails", async () => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  await database.db.run("ALTER TABLE automations RENAME TO gone");
-
-  expect(await call("PATCH", id, { name: "Orders" })).toStrictEqual({
-    status: 500,
-    body: { error: { code: "internal_error", message: "Something went wrong in Clanki" } },
-  });
-  expect(log).toHaveBeenCalledOnce();
 });

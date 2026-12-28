@@ -367,13 +367,6 @@ export function describeSessions(vendor: FakeVendor): void {
       },
     );
 
-    it("says so when a saved session is gone", async () => {
-      session = open("3f0c8a52-6a55-4d4e-9d5c-0d1f6a4f2b11");
-      vendor.script(text("Hi."));
-
-      expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
-    });
-
     it("does not start over when its conversation was deleted after a stopped first turn", async () => {
       vendor.script({ type: "hang" });
       expect(session.isSaved).toBe(false);

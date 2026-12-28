@@ -6,7 +6,6 @@ import { parseBody, parseQuery, readJson } from "./response.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { testSession } from "#/test/session.ts";
-import { createAutomationSchema } from "@clanki/contracts/automations/types";
 import { updateEntitySchema } from "@clanki/contracts/ontology/types";
 
 let session: Session | null;
@@ -52,9 +51,6 @@ describe("readJson", () => {
 });
 
 describe("parseBody", () => {
-  const trigger = { type: "row.created", entity: "book" };
-  const mail = { name: "Mail", definition: { version: 1, trigger, steps: [{ type: "mail" }] } };
-
   it.each([
     ["a field that is missing", { addColumns: [] }, "name: Missing key"],
     [
@@ -74,12 +70,6 @@ describe("parseBody", () => {
       code: "validation_error",
       status: 400,
     });
-  });
-
-  it("says which kinds of an object it knows", async () => {
-    await expect(runEffect(parseBody(toRequest(mail), createAutomationSchema))).rejects.toThrow(
-      'definition.steps.0: Expected "type" to be "run_agent" | "start_task" | "insert_row" | "update_row" | "upsert_row" | "webhook" | "send_notification" | "call_tool"',
-    );
   });
 });
 

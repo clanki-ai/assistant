@@ -96,7 +96,9 @@ it.each(everyMethod.filter(({ method }) => method !== "GET"))(
     session = testSession;
     const path = fill(route.path);
     expect((await send(method, path, { origin: "http://evil.example" })).status).toBe(403);
+    expect((await send(method, path, { origin: "null" })).status).toBe(403);
     expect((await send(method, path, { "sec-fetch-site": "cross-site" })).status).toBe(403);
+    expect((await send(method, path, { "sec-fetch-site": "same-site" })).status).toBe(403);
   },
 );
 

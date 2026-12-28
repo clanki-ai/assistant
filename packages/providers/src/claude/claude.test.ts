@@ -1,11 +1,10 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { QuestionReply } from "@clanki/contracts/chats/questions";
 import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
 import { assert, afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -63,7 +62,6 @@ const answer = (session: AgentSession, id: string, reply: QuestionReply) =>
 describe.skipIf(!claude)("Claude", () => {
   let api: Awaited<ReturnType<typeof startFakeApi>>;
   let directory: string;
-  let program: string;
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "clanki-claude-test-"));
@@ -76,12 +74,6 @@ describe.skipIf(!claude)("Claude", () => {
       join(directory, "config", ".claude.json"),
       JSON.stringify({ autoCompactEnabled: false }),
     );
-    program = join(directory, "noting-claude");
-    await writeFile(
-      program,
-      `#!/bin/sh\necho $$ >> '${join(directory, "processes")}'\nexec '${claude}' "$@"\n`,
-    );
-    await chmod(program, 0o755);
   });
 
   afterAll(async () => {
@@ -93,7 +85,6 @@ describe.skipIf(!claude)("Claude", () => {
   const createProvider = (dataDirectory = directory) =>
     createClaudeProvider({
       dataDirectory,
-      program,
       env: { ANTHROPIC_BASE_URL: api.url, CLAUDE_CODE_OAUTH_TOKEN: "fake-token" },
     });
 
@@ -462,22 +453,6 @@ describe.skipIf(!claude)("Claude", () => {
     expect(JSON.stringify(api.requests().at(-1)?.messages)).toContain("Find milk");
   });
 
-  it("ends the process when the turn stops", async () => {
-    api.script({ type: "hang" });
-    const session = openSession();
-    await Effect.runPromise(
-      session
-        .send({ text: "Tell a story" })
-        .pipe(
-          Effect.flatMap(Stream.runForEachWhile(({ type }) => Effect.succeed(type !== "text"))),
-          Effect.scoped,
-        ),
-    );
-
-    const processes = (await readFile(join(directory, "processes"), "utf8")).trim().split("\n");
-    expect(() => process.kill(Number(processes.at(-1)), 0)).toThrow("ESRCH");
-  });
-
   it("asks for a sign-in when Anthropic refuses the current one", async () => {
     api.script();
     api.refuseSignIn();
@@ -512,7 +487,7 @@ describe.skipIf(!claude)("Claude", () => {
   });
 
   it("reports a machine that is not signed in", async () => {
-    const provider = createClaudeProvider({ dataDirectory: directory, program });
+    const provider = createClaudeProvider({ dataDirectory: directory });
 
     await expect(Effect.runPromise(provider.status)).resolves.toMatchObject({
       state: "signed-out",

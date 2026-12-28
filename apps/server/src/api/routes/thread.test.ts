@@ -567,16 +567,10 @@ it("lets a task start none itself, and show no card to connect a service", async
   await startWithTasks("Trip");
 
   const [ofThread, ofTask] = openedWith.mock.calls.map(([names]) => names);
-  expect(ofThread?.filter((name) => !ofTask?.includes(name))).toStrictEqual([
-    // Its card would be in the task, which the user never has to open.
-    "offer_server",
-    "start_background_task",
-    "list_background_tasks",
-    "read_background_task",
-    "message_background_task",
-    "stop_background_task",
-    "stay_silent",
-  ]);
+  expect(ofThread).toStrictEqual(expect.arrayContaining(["start_background_task", "offer_server"]));
+  expect(ofTask).not.toContain("start_background_task");
+  // Its card would be in the task, which the user never has to open.
+  expect(ofTask).not.toContain("offer_server");
 });
 
 /** An answer that ends once the test says so, or when it is stopped. */

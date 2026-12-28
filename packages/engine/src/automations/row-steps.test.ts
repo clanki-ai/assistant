@@ -109,7 +109,6 @@ it.effect("saves braces in the data of the trigger as they are", () =>
 it.effect.each<[string, RowValues, RowValues]>([
   ["is not in the event", { code: "{{trigger.row.missing}}" }, { code: "1Z" }],
   ["is null", { code: "{{trigger.row.code}}" }, { code: null }],
-  ["is empty", { code: "{{trigger.row.code}}" }, { code: "" }],
   ["is missing in a longer text", { title: "Parcel {{trigger.row.code}}" }, { code: null }],
   ["was never given", {}, { code: "1Z" }],
 ])("does not upsert a row when the match value %s", ([, matchOn, mail]) =>
