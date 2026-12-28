@@ -1,7 +1,6 @@
 import { useNavigation } from "expo-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
 import { composePhonePage } from "@clanki/client/apps/phone-page";
@@ -42,7 +41,6 @@ export function AppView({ source }: { source: string }) {
  * other address, so a link does nothing.
  */
 function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
-  const { left, right } = useSafeAreaInsets();
   const navigation = useNavigation();
   const webView = useRef<WebView<object>>(null);
   const receiver = useRef<((message: string) => void) | null>(null);
@@ -103,8 +101,9 @@ function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
       allowsLinkPreview={false}
       incognito
       onContentProcessDidTerminate={onStop}
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: "transparent", marginLeft: left, marginRight: right }}
+      // The page reaches the edges of the screen, and keeps the app away from them itself.
+      contentInsetAdjustmentBehavior="never"
+      style={{ backgroundColor: "transparent" }}
     />
   );
 }
