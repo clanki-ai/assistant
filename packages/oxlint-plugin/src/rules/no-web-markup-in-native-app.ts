@@ -27,8 +27,8 @@ function parentElement(node: ESTree.Node): ESTree.JSXElement | null {
   return null;
 }
 
-/** The label of a native tab is not a view, but tells iOS what to write. */
-const TAKES_TEXT = /Text$|^NativeTabs\.Trigger\.Label$/;
+/** An item of a native menu is not a view, but tells iOS what to write. */
+const TAKES_TEXT = /Text$|^Stack\.Toolbar\.MenuAction$/;
 
 export const noWebMarkupInNativeApp = defineRule({
   meta: {

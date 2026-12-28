@@ -8,8 +8,8 @@ ruleTester.run("no-web-markup-in-native-app", noWebMarkupInNativeApp, {
       code: `const a = <View><BodyText>Hello {ok ? "you" : "all"}</BodyText></View>;`,
     },
     {
-      name: "the label of a native tab",
-      code: "const a = <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>;",
+      name: "an item of a native menu",
+      code: "const a = <Stack.Toolbar.MenuAction>Apps</Stack.Toolbar.MenuAction>;",
     },
     {
       name: "text of a prop",
