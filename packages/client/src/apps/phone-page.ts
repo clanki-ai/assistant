@@ -18,7 +18,14 @@ const REPORT_BACKGROUND = `<script>(() => {
 })();</script>
 `;
 
-/** The answers of the phone app have no source. */
+/** What the web view tells the phone app once the owner can see the page of the app. */
+export const PAINTED = "painted";
+
+/**
+ * The answers of the phone app have no source.
+ *
+ * WebKit draws the second frame only after the first one, with the loaded app, is on the screen.
+ */
 const RELAY = `(() => {
   const app = document.querySelector("iframe").contentWindow;
   addEventListener("message", ({ source, data }) => {
@@ -26,6 +33,11 @@ const RELAY = `(() => {
       if (typeof data === "string") window.ReactNativeWebView.postMessage(data);
       else document.documentElement.style.backgroundColor = data.background;
     } else if (source === null) app.postMessage(data, "*");
+  });
+  addEventListener("load", () => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => window.ReactNativeWebView.postMessage("${PAINTED}"));
+    });
   });
 })();`;
 
