@@ -106,7 +106,7 @@ function describePath(path: string, scope: Scope): Inline {
       ];
 }
 
-/** Text is in quotes, so that it cannot pass for a reference. */
+/** Text next to a reference is in quotes, so that it cannot pass for the words around that. */
 function describeValue(value: RowValues[string] | undefined, scope: Scope): Inline {
   if (value === null || value === undefined || value === "") {
     return ["empty"];
@@ -122,6 +122,9 @@ function describeValue(value: RowValues[string] | undefined, scope: Scope): Inli
     }
     pieces.push(...describePath(path.trim(), scope), " + ");
     end = index + template.length;
+  }
+  if (pieces.length === 0) {
+    return [value];
   }
   return end < value.length ? [...pieces, `“${value.slice(end)}”`] : pieces.slice(0, -1);
 }
@@ -282,7 +285,7 @@ function describeField(
     return null;
   }
   const isOptional = !isRequired || listed.includes("null");
-  const ending = `${isOptional ? ", can be missing" : ""}${description ? `: “${description}”` : ""}`;
+  const ending = `${isOptional ? ", can be missing" : ""}${description ? `: ${description}` : ""}`;
   const { name } = nameInside(path);
   const { items, enum: choices, ...others } = rest;
 
@@ -413,7 +416,7 @@ function describeStep(
                   title: "Sent along with the data",
                   values: Object.entries(step.headers).map(([name, value]) => ({
                     name,
-                    value: [`“${value}”`],
+                    value: [value],
                   })),
                 },
               ]

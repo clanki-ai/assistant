@@ -136,7 +136,7 @@ it("names the server of a tool from what is connected, and shows all of the inpu
     "1 Use [Create note] from [Notes]",
     "Sends this to [notes.example]",
     "Note › Title: [Subject] of the [table Email] row",
-    "Note › Tags › 0: “mail”",
+    "Note › Tags › 0: mail",
     "Note › Tags › 1: 1",
     "! Clanki does not ask you before each of these calls.",
     "2 Use [Create note] from a service that is not connected",
@@ -187,7 +187,7 @@ it("shows the text of a notification, and who else gets it", () => {
 
   expect(print(view("create_automation", input)).slice(-4)).toStrictEqual([
     "2 Send a notification to your phones",
-    "Title: “New parcel”",
+    "Title: New parcel",
     "Message: “From ” + [Carrier] from step 1",
     "! Expo and Apple deliver this text, so they can read it.",
   ]);
@@ -239,7 +239,7 @@ it("says in words which row a step changes, and which conditions it has", () => 
     "Reads [Subject] of the [table Email] row",
     "Find the carrier.",
     "Is parcel: yes or no",
-    "Weight: a number, can be missing: “In grams”",
+    "Weight: a number, can be missing: In grams",
     "Shops: a list",
     "Shops › Each: several values",
     "Shops › Each › Name: text",
@@ -258,10 +258,20 @@ it("says in words which row a step changes, and which conditions it has", () => 
 });
 
 it("never shows two different names as the same words", () => {
-  const names = ["order_id", "order__id", "order-id", "Order ID", "orderId", "order.id"];
+  const names = [
+    "order_id",
+    "order__id",
+    "order-id",
+    "Order ID",
+    "orderId",
+    "order.id",
+    "order",
+    "Order",
+  ];
 
   expect(new Set(names.map((name) => toClearName(name))).size).toBe(names.length);
   expect(toClearName("order_id")).toBe("Order ID");
+  expect(toClearName("pageId")).toBe("pageId");
 });
 
 it("shows the whole output schema when a list of fields would leave something out", () => {
@@ -280,7 +290,7 @@ it("shows only what an update changes", () => {
   expect(update([agent, { ...insert, values }, webhook], [agent, insert, webhook])).toStrictEqual([
     "2 Add a row to [table Parcel]",
     "- Note: “From ” + [Subject] of the [table Email] row",
-    "+ Note: “None”",
+    "+ Note: None",
   ]);
 });
 
@@ -341,8 +351,8 @@ it("shows a new name and status next to the old ones", () => {
   const input = { id: 12, name: "Parcels", enabled: false };
 
   expect(print(view("update_automation", input, record([agent])))).toStrictEqual([
-    "- Name: “Track parcels”",
-    "+ Name: “Parcels”",
+    "- Name: Track parcels",
+    "+ Name: Parcels",
     "- Status: on",
     "+ Status: off",
   ]);
@@ -410,10 +420,7 @@ it("shows every description that the AI gives, in full", () => {
   });
   for (const { blocks } of [created, changed]) {
     expect(blocks[1]).toMatchObject({ text: description, isWhole: true });
-    expect(print({ steps: [], blocks })).toStrictEqual([
-      "Eta: “A date, as 2026-12-31”",
-      description,
-    ]);
+    expect(print({ steps: [], blocks })).toStrictEqual(["Eta: A date, as 2026-12-31", description]);
   }
 });
 
@@ -586,7 +593,7 @@ it("tells what an automation does to a calendar", () => {
   ).toStrictEqual([
     "1 Change an event in your iCloud calendar",
     "Event: the number of the [table Email] row",
-    "Title: “Busy”",
+    "Title: Busy",
     "! When the event repeats, this changes all its times.",
     "! Clanki does not ask you before each of these.",
   ]);

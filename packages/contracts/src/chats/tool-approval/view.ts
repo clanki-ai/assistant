@@ -86,7 +86,7 @@ function quoteDescriptions(
   columns: ReadonlyArray<readonly [name: string, description: string | undefined]>,
 ): ApprovalBlock[] {
   const values = columns.flatMap(([name, text]) =>
-    text === undefined ? [] : [{ name: toClearName(name), value: [`“${text}”`] }],
+    text === undefined ? [] : [{ name: toClearName(name), value: [text] }],
   );
   return [
     ...(values.length > 0 ? [{ type: "values" as const, title: null, values }] : []),
@@ -205,7 +205,7 @@ function describeUpdate(
   servers: readonly KnownServer[],
 ) {
   const values = [
-    ...compareValue("Name", current ? `“${current.name}”` : undefined, name && `“${name}”`),
+    ...compareValue("Name", current?.name, name),
     ...compareValue(
       "Status",
       current ? status(current.enabled) : undefined,
