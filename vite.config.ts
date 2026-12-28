@@ -22,7 +22,8 @@ export default defineConfig({
   // `vp run` caches these. Commands run directly are not cached.
   run: {
     tasks: {
-      "check:code": "vp check && effect-tsgo oxlint --config effect.oxlintrc.json --deny-warnings",
+      "check:code":
+        "vp check --continue-on-error && effect-tsgo oxlint --config effect.oxlintrc.json --deny-warnings",
       "check:boundaries": "depcruise --config dependency-cruiser.config.ts apps packages",
       "check:deps": "knip --no-config-hints && knip --production",
       "check:tests": "vp test run",
