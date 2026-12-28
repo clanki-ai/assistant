@@ -11,6 +11,8 @@ import type {
   ApprovalBlock,
   ApprovalChange,
   ApprovalValue,
+  DiffPart,
+  DiffPiece,
   Inline,
 } from "@clanki/contracts/chats/tool-approval/types";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
@@ -19,6 +21,7 @@ import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
 const PARTS_PER_PRESS = 10;
 /** iOS draws nothing at all for a text that is too high. */
 const MAX_LENGTH = 1_000;
+const MAX_DIFF_SIZE = 4_000;
 const TEXT = { fontSize: 15, lineHeight: 22 };
 const CODE = { fontFamily: "Menlo", fontSize: 13 };
 
@@ -177,6 +180,83 @@ function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { ty
   );
 }
 
+/** Each fits in one text that iOS can draw. */
+function splitPieces(pieces: readonly DiffPiece[]): DiffPiece[][] {
+  const groups: DiffPiece[][] = [[]];
+  let size = 0;
+  for (const { text: whole, change } of pieces) {
+    for (const text of splitLongText(whole)) {
+      // A line break takes as much room as a line of text.
+      const added = text.length + text.split("\n").length * 40;
+      if (size > 0 && size + added > MAX_DIFF_SIZE) {
+        groups.push([]);
+        size = 0;
+      }
+      groups.at(-1)?.push({ text, change });
+      size += added;
+    }
+  }
+  return groups;
+}
+
+/** The next text starts on a new line already. */
+const withoutLastBreak = (pieces: DiffPiece[]) =>
+  pieces.map((piece, index) =>
+    index === pieces.length - 1 && !piece.change
+      ? { ...piece, text: piece.text.replace(/\n$/, "") }
+      : piece,
+  );
+
+function DiffPartText({ pieces, isFolded, isCode }: DiffPart & { isCode: boolean }) {
+  const colors = useColors();
+  const [isOpen, setIsOpen] = useState(!isFolded);
+
+  if (!isOpen) {
+    return (
+      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setIsOpen(true)}>
+        <Text style={{ ...TEXT, color: colors.link, fontWeight: "600" }}>
+          {describeRest(
+            pieces.map(({ text }) => text),
+            "unchanged",
+          )}
+        </Text>
+      </Pressable>
+    );
+  }
+  return splitPieces(pieces).map((group, groupIndex) => (
+    <Text
+      // oxlint-disable-next-line react/no-array-index-key -- the groups never move
+      key={groupIndex}
+      selectable
+      accessibilityLabel={group
+        .map(({ text, change }) => (change ? `${CHANGE_LABELS[change]}: ${text}.` : text))
+        .join(" ")}
+      style={{ ...TEXT, ...(isCode ? CODE : null), color: colors.text }}
+    >
+      {withoutLastBreak(group).map(({ text, change }, index) => (
+        // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+        <Fragment key={index}>
+          {change === "added" && group[index - 1]?.change === "removed" ? " " : null}
+          <Text
+            style={
+              change && {
+                backgroundColor: colors[change],
+                textDecorationLine: change === "removed" ? "line-through" : "none",
+              }
+            }
+          >
+            <VisibleText
+              // A change of only line breaks would show nothing.
+              text={change && text.trim() === "" ? text.replaceAll("\n", "↵\n") : text}
+              keepLines
+            />
+          </Text>
+        </Fragment>
+      ))}
+    </Text>
+  ));
+}
+
 function Value({ name, value, change }: ApprovalValue) {
   const changeStyle = useChangeStyle(change);
   return (
@@ -208,6 +288,18 @@ function Block({ block }: { block: ApprovalBlock }) {
         <View style={{ gap: 4 }}>
           {block.title ? <InlineText text={[block.title]} isMuted /> : null}
           <LongText {...block} />
+        </View>
+      );
+    case "diff":
+      return (
+        <View style={{ gap: 4 }}>
+          {block.title ? <InlineText text={[block.title]} isMuted /> : null}
+          <Box>
+            {block.parts.map((part, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- the parts never move
+              <DiffPartText key={index} {...part} isCode={block.isCode} />
+            ))}
+          </Box>
         </View>
       );
     case "values":

@@ -3,6 +3,7 @@ import { expect, it } from "vite-plus/test";
 import type { AutomationRecord } from "../../automations/types.ts";
 
 import { summarizeTrigger } from "./automation.ts";
+import { compareTexts } from "./diff.ts";
 import { parseToolApprovalDetails } from "./parse.ts";
 import { describeRest, splitHidden, splitLongText, toClearName } from "./text.ts";
 import type { Inline } from "./types.ts";
@@ -52,6 +53,13 @@ const printBlock = (block: ApprovalView["blocks"][number]) => {
       return block.values.map(
         ({ name, value, change }) => `${change ? signs[change] : ""}${name}: ${write(value)}`,
       );
+    case "diff":
+      return block.parts.map(({ pieces, isFolded }) => {
+        const text = pieces.map(({ text: piece, change }) =>
+          change ? `{${signs[change]}${piece}}` : piece,
+        );
+        return isFolded ? `(${describeRest(text, "unchanged")})` : text.join("");
+      });
     default: {
       const text = typeof block.text === "string" ? block.text : write(block.text);
       return [`${block.change ? signs[block.change] : ""}${text}`];
@@ -280,6 +288,59 @@ it("shows only what an update changes", () => {
     "- Note: “From ” + [Subject] of the [Email] row",
     "+ Note: “None”",
   ]);
+});
+
+const countRules = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => `Rule ${from + index}.\n`).join("");
+
+it("marks the words that change in a long prompt, and folds what is far from them", () => {
+  const before = {
+    ...agent,
+    prompt: `${countRules(1, 20)}Send it at nine.\n${countRules(21, 40)}`,
+  };
+  const after = { ...agent, prompt: before.prompt.replace("nine", "half past ten") };
+
+  expect(update([after], [before])).toStrictEqual([
+    "1 Ask the AI",
+    "(Show 19 unchanged lines)",
+    "Rule 20.\nSend it at {- nine}{+ half past ten}.\nRule 21.\n",
+    "(Show 19 unchanged lines)",
+  ]);
+});
+
+it("folds the rest of a paragraph around a change", () => {
+  const filler = "word ".repeat(100);
+  const before = { ...agent, prompt: `${filler}old ${filler}` };
+  const after = { ...agent, prompt: `${filler}new ${filler}` };
+  const [, start, middle, end] = update([after], [before]);
+
+  expect(start).toBe("(Show 345 unchanged characters)");
+  expect(middle).toBe(`${"word ".repeat(31)}{- old}{+ new} ${"word ".repeat(31)}`);
+  expect(end).toMatch(/unchanged characters/);
+});
+
+it("shows both texts when they have little in common", () => {
+  const after = { ...agent, prompt: "Write a poem about rain" };
+
+  expect(update([after], [agent])).toStrictEqual([
+    "1 Ask the AI",
+    "- Find the carrier.",
+    "+ Write a poem about rain",
+  ]);
+});
+
+it.each([
+  ["a\nb\nc", "a\nc\nd\n"],
+  [`${countRules(1, 30)}Keep  this `, `${countRules(3, 28)}\n\nKeep this`],
+  ["One 😀 two\r\nthree four", "One 😁 two\nthree\tfour\u200B five"],
+  [`${"x".repeat(900)} old ${"😀".repeat(400)}`, `${"x".repeat(900)} new ${"😀".repeat(400)}`],
+])("leaves nothing out of a text that changes", (before, after) => {
+  const pieces = (compareTexts(before, after) ?? []).flatMap((part) => part.pieces);
+  const read = (hidden: string) =>
+    pieces.flatMap(({ text, change }) => (change === hidden ? [] : text)).join("");
+
+  expect(read("added")).toBe(before);
+  expect(read("removed")).toBe(after);
 });
 
 it("shows a new name and status next to the old ones", () => {

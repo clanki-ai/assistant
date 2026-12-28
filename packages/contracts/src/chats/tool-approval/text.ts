@@ -35,7 +35,7 @@ const FIRST_PART: Size = { lines: 6, characters: 600 };
 /** iOS draws nothing at all for a text that is too high. */
 const NEXT_PART: Size = { lines: 50, characters: 2_000 };
 
-function takePart(text: string, { lines, characters }: Size): string {
+export function takePart(text: string, { lines, characters }: Size): string {
   const end = text.split("\n", lines).join("\n").length + 1;
   if (end <= characters || text.length <= characters) {
     return text.slice(0, end);
@@ -61,10 +61,13 @@ export function splitLongText(text: string): string[] {
   return parts;
 }
 
-export function describeRest(parts: readonly string[]): string {
+export function describeRest(
+  parts: readonly string[],
+  kind: "more" | "unchanged" = "more",
+): string {
   const rest = parts.join("").replace(/\n$/, "");
   const lines = rest.split("\n").length;
-  return lines > 1 ? `Show ${lines} more lines` : `Show ${rest.length} more characters`;
+  return lines > 1 ? `Show ${lines} ${kind} lines` : `Show ${rest.length} ${kind} characters`;
 }
 
 const ACRONYMS = new Set(["html", "id", "url"]);
