@@ -91,6 +91,7 @@ const app: ExpoConfig = {
                 title: "Apps",
                 description: "Choose the apps that it opens.",
                 parameters: {
+                  showNames: { title: "Show names", type: "boolean", default: true },
                   app1: appParameter("App 1"),
                   app2: appParameter("App 2"),
                   app3: appParameter("App 3"),

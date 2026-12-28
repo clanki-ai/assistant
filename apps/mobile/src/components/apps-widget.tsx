@@ -1,5 +1,6 @@
 import { HStack, Image, type ImageProps, Link, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityLabel,
   background,
   containerBackground,
   font,
@@ -21,7 +22,9 @@ type WidgetApp = {
 };
 export type AppsWidgetProps = { apps: WidgetApp[] };
 type Place = `app${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
-export type AppsWidgetConfiguration = Partial<Record<Place, string>>;
+export type AppsWidgetConfiguration = Partial<Record<Place, string>> & {
+  showNames: boolean;
+};
 
 /** Runs outside of the app, so it can use nothing else of this file. */
 export function AppsWidget(
@@ -49,7 +52,14 @@ export function AppsWidget(
   const rows = isOneRow
     ? [[...filled, ...empty].slice(0, half)]
     : [places.slice(0, half), places.slice(half)];
-  const size = isOneRow ? 60 : 44;
+  const { showNames } = configuration;
+  const [size, symbolSize, cornerRadius] = isOneRow
+    ? showNames
+      ? [60, 28, 16]
+      : [68, 32, 18]
+    : showNames
+      ? [44, 21, 12]
+      : [58, 27, 16];
   const isDark = colorScheme === "dark";
   // iOS then makes every color the same, which would hide the symbol.
   const isTinted = widgetRenderingMode === "accented";
@@ -77,24 +87,27 @@ export function AppsWidget(
                     <Image
                       systemName={app.symbol}
                       modifiers={[
-                        font({ size: isOneRow ? 28 : 21 }),
+                        font({ size: symbolSize }),
                         foregroundStyle("#ffffff"),
                         frame({ width: size, height: size }),
                         background(
                           isTinted ? "#ffffff33" : app.color,
-                          shapes.roundedRectangle({ cornerRadius: isOneRow ? 16 : 12 }),
+                          shapes.roundedRectangle({ cornerRadius }),
                         ),
+                        accessibilityLabel(app.name),
                       ]}
                     />
-                    <Text
-                      modifiers={[
-                        font({ size: isOneRow ? 12 : 10, weight: "medium" }),
-                        foregroundStyle(isDark ? "#ffffff" : "#000000"),
-                        lineLimit(1),
-                      ]}
-                    >
-                      {app.name}
-                    </Text>
+                    {showNames && (
+                      <Text
+                        modifiers={[
+                          font({ size: isOneRow ? 12 : 10, weight: "medium" }),
+                          foregroundStyle(isDark ? "#ffffff" : "#000000"),
+                          lineLimit(1),
+                        ]}
+                      >
+                        {app.name}
+                      </Text>
+                    )}
                   </VStack>
                 </Link>
               ) : (
