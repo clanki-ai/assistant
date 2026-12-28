@@ -9,6 +9,14 @@ export const taskBriefSchema = trimmed({ minLength: 1, maxLength: 20_000 });
 export const startTaskSchema = Schema.Struct({
   title: trimmed({ minLength: 1, maxLength: 100 }),
   brief: taskBriefSchema,
+  /** Without it, the task starts at once. */
+  startAt: Schema.optionalKey(
+    Schema.Struct({
+      /** On the clock of the time zone, so that the AI does not have to know its offset. */
+      time: Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)),
+      timeZone: nonEmptyStringSchema,
+    }),
+  ),
 });
 
 export const taskIdSchema = Schema.Struct({ id: nonEmptyStringSchema });
@@ -30,6 +38,17 @@ export const taskSchema = Schema.Struct({
   state: taskStateSchema,
 });
 
+/** A task that starts later, once. Until then there is no chat for it. */
+export const scheduledTaskSchema = Schema.Struct({
+  /** The task keeps it when it starts. */
+  id: Schema.String,
+  /** Of the call that planned it. */
+  callId: Schema.String,
+  title: Schema.String,
+  brief: Schema.String,
+  startsAt: Schema.DateFromString,
+});
+
 /** How an answer of a task ended, as the chat that started it got it. */
 export const taskReportSchema = Schema.Struct({
   type: Schema.Literal("report"),
@@ -41,6 +60,7 @@ export const taskReportSchema = Schema.Struct({
 });
 
 export type Task = typeof taskSchema.Type;
+export type ScheduledTask = typeof scheduledTaskSchema.Type;
 export type TaskReport = typeof taskReportSchema.Type;
 export type StartTaskInput = typeof startTaskSchema.Type;
 export type MessageTaskInput = typeof messageTaskSchema.Type;

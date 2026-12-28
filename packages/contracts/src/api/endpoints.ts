@@ -10,7 +10,7 @@ import {
   updateAutomationSchema,
 } from "../automations/types.ts";
 import { questionReplySchema } from "../chats/questions.ts";
-import { taskSchema } from "../chats/tasks.ts";
+import { scheduledTaskSchema, taskSchema } from "../chats/tasks.ts";
 import {
   chatSchema,
   toolCallDecisionSchema,
@@ -155,6 +155,16 @@ export const chatTasksApi = defineApi("/api/chats/$chatId/tasks", {
     data: Schema.Array(taskSchema),
     topics: (getParam) => [topics.tasks(getParam("chatId"))],
   }),
+});
+/** Not below a chat, because they stay when the user starts a new thread. */
+export const scheduledTasksApi = defineApi("/api/scheduled-tasks", {
+  GET: readEndpoint({
+    data: Schema.Array(scheduledTaskSchema),
+    topics: () => [topics.scheduledTasks],
+  }),
+});
+export const scheduledTaskApi = defineApi("/api/scheduled-tasks/$taskId", {
+  DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
 });
 export const chatStopApi = defineApi("/api/chats/$chatId/stop", {
   POST: endpoint({ data: Schema.Struct({ stopped: isTrue }) }),

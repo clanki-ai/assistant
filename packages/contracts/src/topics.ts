@@ -12,6 +12,8 @@ export const topics = {
   chat: (chatId: string) => `chat:${chatId}` as const,
   /** Which background tasks a chat has, and the state of each. */
   tasks: (chatId: string) => `tasks:${chatId}` as const,
+  /** Which tasks start later. */
+  scheduledTasks: "scheduled-tasks",
   /** Which automations there are, what is in them, and when each runs next. */
   automations: "automations",
   /** Which runs an automation has, and the state of each. Not its steps, which no screen shows. */

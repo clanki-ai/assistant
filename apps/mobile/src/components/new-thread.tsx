@@ -15,7 +15,7 @@ export function NewThread() {
   const confirm = () =>
     Alert.alert(
       "Start a new thread?",
-      "You cannot open this chat again, and its background tasks stop. Clanki keeps your notes and everything it made for you.",
+      "You cannot open this chat again, and its background tasks stop. Clanki keeps your notes, everything it made for you, and the tasks that start later.",
       [
         { text: "Cancel", style: "cancel" },
         {

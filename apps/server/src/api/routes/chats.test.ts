@@ -402,13 +402,13 @@ describe("notes", () => {
     const { id, text } = await answerWith(null, ({ gate }) => gate.run(save("Dutch")));
     expect(text).toContain("There are no notes.");
     // The chat that saved it knows it already.
-    expect((await answerWith(id)).text).toBe("Go on");
+    expect((await answerWith(id)).text).toMatch(/^\[Note [^\]]* now [^\]]*\]\n\nGo on$/);
 
     await runEffect(saveNote("user-1", { topic: "mail language", text: "English" }));
     expect((await answerWith(id)).text).toMatch(
-      /^<notes>[^<]*- mail language: English\n<\/notes>\n\nGo on$/,
+      /\]\n\n<notes>[^<]*- mail language: English\n<\/notes>\n\nGo on$/,
     );
-    expect((await answerWith(id)).text).toBe("Go on");
+    expect((await answerWith(id)).text).toMatch(/^\[Note [^\]]* now [^\]]*\]\n\nGo on$/);
     await runEffect(removeNote("user-1", "mail language"));
     expect((await answerWith(id)).text).toContain("There are no notes.");
     expect(new Set(systemPrompt.mock.calls.flat()).size).toBe(1);
@@ -431,7 +431,7 @@ describe("notes", () => {
     });
 
     expect((await answerWith(id)).text).toContain(DUTCH);
-    expect((await answerWith(id)).text).toBe("Go on");
+    expect((await answerWith(id)).text).toMatch(/^\[Note [^\]]* now [^\]]*\]\n\nGo on$/);
   });
 
   it("are not sent again when the vendor took them right after the summary", async () => {
@@ -444,7 +444,7 @@ describe("notes", () => {
     });
 
     expect(recalled).toContain(DUTCH);
-    expect((await answerWith(id)).text).toBe("Go on");
+    expect((await answerWith(id)).text).toMatch(/^\[Note [^\]]* now [^\]]*\]\n\nGo on$/);
   });
 
   it("are sent again after an answer that ended early, which the vendor may not have", async () => {

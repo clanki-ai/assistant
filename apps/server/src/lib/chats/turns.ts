@@ -45,6 +45,7 @@ import {
   findChatRow,
   findOpenQuestions,
   findThreadRow,
+  hasChat,
   hasWaitingMessages,
   leaveQuestionsOpen,
   listChatsWithWaitingMessages,
@@ -63,6 +64,12 @@ import {
   saveModelChoice,
   saveWaitingMessage,
 } from "./store.ts";
+import {
+  cancelScheduledTask,
+  describeNow,
+  listScheduledTasks,
+  scheduleTask,
+} from "./scheduled-tasks.ts";
 import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
 import { notifyPhones } from "#/lib/notifications.ts";
 import { announce } from "@clanki/db/changes";
@@ -641,6 +648,7 @@ const startTurn = Effect.fnUntraced(function* ({
     chat.id,
     runTurn(chat, turn, {
       text: [
+        yield* describeNow,
         news,
         isTask ? describeUnfinishedWork(history) : undefined,
         ...(chat.needsHandover
@@ -682,18 +690,43 @@ const describeReport = ({ taskId, title, status, error, text }: TaskReport) =>
     "</task_report>",
   ].join("\n");
 
+const findScheduledTask = ({ userId }: Pick<TurnChat, "userId">, taskId: string) =>
+  Effect.map(listScheduledTasks(userId), (tasks) => tasks.find(({ id }) => id === taskId));
+
 const createParentTools = Effect.fnUntraced(function* (parent: TurnChat) {
   const services = yield* Effect.context<TurnServices>();
   const tools = createTaskTools<TurnServices>({
-    start: (input, callId) => startTask(parent, input, callId),
-    list: () =>
-      Effect.map(listTasks(parent.id), (tasks) =>
-        tasks.map(({ id, title, state }) => ({ id, title, state })),
-      ),
-    read: (taskId) => readTask(parent, taskId),
+    start: ({ startAt, ...task }, callId) =>
+      startAt
+        ? scheduleTask(parent.userId, { ...task, callId }, startAt)
+        : startTask(parent, { ...task, callId, id: crypto.randomUUID() }),
+    list: Effect.fnUntraced(function* () {
+      const tasks = yield* listTasks(parent.id);
+      const scheduled = yield* listScheduledTasks(parent.userId);
+      return [
+        ...tasks.map(({ id, title, state }) => ({ id, title, state })),
+        ...scheduled.map(({ id, title, startsAt }) => ({
+          id,
+          title,
+          state: "scheduled",
+          startsAt,
+        })),
+      ];
+    }),
+    read: Effect.fnUntraced(function* (taskId) {
+      const scheduled = yield* findScheduledTask(parent, taskId);
+      return scheduled ? { ...scheduled, state: "scheduled" } : yield* readTask(parent, taskId);
+    }),
     message: (input) => messageTask(parent, input),
-    stop: (taskId) => stopTask(parent, taskId),
     staySilent: () => staySilent(parent),
+    stop: Effect.fnUntraced(function* (taskId) {
+      const scheduled = yield* findScheduledTask(parent, taskId);
+      if (!scheduled) {
+        return yield* stopTask(parent, taskId);
+      }
+      yield* cancelScheduledTask(parent.userId, taskId);
+      return { ...scheduled, state: "cancelled" };
+    }),
   });
   return tools.map((tool): AgentTool => ({
     ...tool,
@@ -707,15 +740,20 @@ const requirePlace = <E, R>(chat: Pick<ChatRow, "parentId">, start: Effect.Effec
     hasStarted ? Effect.void : Effect.fail(new NoRoomForTask()),
   );
 
+type NewTask = Pick<StartTaskInput, "title" | "brief"> & {
+  id: string;
+  /** Of the thread, which shows a card there. */
+  callId: string | null;
+};
+
 const startTask = (
   parent: Pick<TurnChat, "id" | "userId" | "provider" | "model">,
-  { title, brief }: StartTaskInput,
-  callId: string | null,
+  { id, callId, title, brief }: NewTask,
 ): Effect.Effect<{ id: string; title: string; state: "running" }, AppError, TurnServices> =>
   Effect.gen(function* () {
     const { userId, provider, model } = parent;
     const task = {
-      id: crypto.randomUUID(),
+      id,
       userId,
       provider,
       model,
@@ -741,23 +779,29 @@ const startTask = (
 /**
  * Starts a task from outside an answer of the thread, which gets the report. Makes the thread when
  * there is none, such as after the user started a new one. Fails with `NoRoomForTask` when the most
- * tasks run already, and the caller then has to try again later.
+ * tasks run already, and the caller then has to try again later. Starts a task with the same ID only
+ * once.
  */
 export const startThreadTask = Effect.fnUntraced(function* (
   userId: string,
-  modelChoice: ModelChoice,
-  task: StartTaskInput,
+  /** Null for that of the thread. */
+  modelChoice: ModelChoice | null,
+  task: NewTask,
 ) {
   const start = Effect.gen(function* () {
-    let thread: Pick<ChatRow, "id"> | null = yield* findThreadRow(userId);
+    if (yield* hasChat(task.id)) {
+      return task.id;
+    }
+    let thread: Pick<ChatRow, "id" | "provider" | "model"> | null = yield* findThreadRow(userId);
     if (!thread) {
       const created = createThread(userId, yield* getModelForNewThread, task.title);
       yield* saveEmptyThread(created);
       announce([topics.thread]);
       thread = created;
     }
-    const { id } = yield* startTask({ id: thread.id, userId, ...modelChoice }, task, null);
-    return id;
+    const { provider, model } = modelChoice ?? thread;
+    yield* startTask({ id: thread.id, userId, provider, model }, task);
+    return task.id;
   });
   return yield* alone(userId, start);
 });

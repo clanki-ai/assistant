@@ -3,6 +3,8 @@ import * as Schema from "effect/Schema";
 
 import {
   START_TASK_TOOL,
+  type StartTaskInput,
+  type ScheduledTask,
   startTaskSchema,
   type Task,
   type TaskReport,
@@ -22,14 +24,25 @@ export const TASK_STATE_LABELS: Record<Task["state"], string> = {
 /** Those that run or wait for the user. One that ended is found in the thread. */
 export const isAtWork = ({ state }: Task) => state === "running" || state === "waiting";
 
+const start = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** When a task starts that is planned for later. */
+export const formatStart = ({ startsAt }: ScheduledTask) => start.format(startsAt);
+
 export const REPORT_LABELS: Record<TaskReport["status"], string> = {
   done: "Background task done",
   failed: "Background task failed",
   stopped: "Background task stopped",
 };
 
-/** The title of the task that the AI started here, or null when this is something else. */
-export function getStartedTask(part: ChatPart): string | null {
+/** The task that the AI started or planned here, or null when this is something else. */
+export function getStartedTask(part: ChatPart): StartTaskInput | null {
   if (
     part.type !== "tool-call" ||
     part.name !== START_TASK_TOOL ||
@@ -38,5 +51,5 @@ export function getStartedTask(part: ChatPart): string | null {
   ) {
     return null;
   }
-  return Option.getOrNull(parseStart(part.input))?.title ?? null;
+  return Option.getOrNull(parseStart(part.input));
 }
