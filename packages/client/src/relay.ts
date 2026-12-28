@@ -109,8 +109,9 @@ export function makeRelay(openSocket: OpenSocket): Relay {
             ? new Refused({
                 // Not `unauthorized`: only the server itself can end the session.
                 code: "relay_refused",
-                message:
-                  "Connect does not let this phone in. Its link was used or is too old, or the phone was removed on your computer. If it was removed, sign out in Settings.",
+                message: address.space
+                  ? "This link was used already or is too old. Ask for a new one."
+                  : "Connect does not let this phone in. Its link was used or is too old, or the phone was removed on your computer. If it was removed, sign out in Settings.",
               })
             : error;
         }

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, Keyboard, TextInput, View } from "react-native";
 
 import { openSession } from "@clanki/client/data/session";
+import { getSpace } from "@clanki/client/platform";
 import {
   type PairingLink,
   type PairingLinkProblem,
@@ -19,22 +20,33 @@ import { useColors } from "#/lib/theme.ts";
 
 const LINK_ERRORS: Record<PairingLinkProblem, string> = {
   "not-a-link":
-    "This is not a link that connects a phone. Get one in the desktop app, under Settings, Account.",
+    "This is not a link that connects a phone. Get one in the desktop app, under Settings, Account, or ask the person who invited you.",
   "not-secure": "This link is not secure. Clanki only connects to an address with https://.",
 };
 
+const ask = (title: string, message: string, yes: string) =>
+  new Promise<boolean>((resolve) => {
+    Alert.alert(title, message, [
+      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+      { text: yes, onPress: () => resolve(true) },
+    ]);
+  });
+
 /** Whoever makes a code chooses the server, and that server then sees everything the user does. */
 function confirmServer({ server }: PairingLink): Promise<boolean> {
+  const space = getSpace(server);
+  if (space !== null) {
+    return ask(
+      `Open “${space}”?`,
+      "Someone shares this with you from their own computer. You will see the apps and data that they put in it, and cannot change anything. Only open it if you know who sent you the link.",
+      "Yes, open",
+    );
+  }
   const message =
     server.type === "token"
       ? new URL(server.origin).host
       : "A computer that is reached with Connect. Only connect with a code or link that you just made on your own computer.";
-  return new Promise((resolve) => {
-    Alert.alert("Connect to this computer?", message, [
-      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-      { text: "Yes, connect", onPress: () => resolve(true) },
-    ]);
-  });
+  return ask("Connect to this computer?", message, "Yes, connect");
 }
 
 const openLink = ({ server, token }: PairingLink) =>
@@ -43,6 +55,7 @@ const openLink = ({ server, token }: PairingLink) =>
 export default function ConnectScreen() {
   const colors = useColors();
   const [notice, setNotice] = useState(getNotice);
+  const wasGuest = getNotice()?.isForGuest === true;
   const [text, setText] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const pairing = useMutation(openLink);
@@ -70,7 +83,19 @@ export default function ConnectScreen() {
   return (
     <Page>
       <ErrorAlert title={notice?.title ?? ""} error={notice?.error} />
-      <BodyText>On your computer, open Settings in Clanki and choose “Connect a phone”.</BodyText>
+      {wasGuest ? (
+        <BodyText>Do you have a new link? Open it on this phone, or scan its code.</BodyText>
+      ) : (
+        <>
+          <BodyText>
+            On your computer, open Settings in Clanki and choose “Connect a phone”.
+          </BodyText>
+          <BodyText isMuted>
+            Did someone invite you to see what they share? Open their link on this phone, or scan
+            its code.
+          </BodyText>
+        </>
+      )}
       <CodeScanner onScan={(code) => void connect(code)} />
       <View style={{ gap: 12 }}>
         <BodyText isMuted>Or paste a link</BodyText>

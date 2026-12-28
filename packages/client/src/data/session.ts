@@ -35,6 +35,12 @@ export const openSession = Effect.fnUntraced(function* (credential: Credential, 
 
 export const leaveSession = endSession("signed-out");
 
+/** The phone of a guest forgets the space also when the owner's computer cannot be told. */
+export const leaveSpace = request(sessionApi, "DELETE").pipe(
+  Effect.catchTag(["Unreachable", "Refused", "Unreadable", "SessionEnded"], () => Effect.void),
+  Effect.andThen(leaveSession),
+);
+
 export const signOut = Effect.fnUntraced(
   function* ({ everywhere = false }: { everywhere?: boolean }) {
     yield* everywhere ? request(sessionsApi, "DELETE") : request(sessionApi, "DELETE");

@@ -17,12 +17,14 @@ import { BodyText } from "#/components/body-text.tsx";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { MoreFooter } from "#/components/more-footer.tsx";
 import { Page } from "#/components/page.tsx";
+import { useSpace } from "#/lib/connection.ts";
 import { getListColumns } from "#/lib/row-display.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function RowsScreen() {
   const { entity: name } = useLocalSearchParams<{ entity: string }>();
   const router = useRouter();
+  const isGuest = useSpace() !== null;
   const entities = useScreenQuery(entitiesQuery());
   const entity = entities.data?.find((candidate) => candidate.name === name);
   const links = useScreenQuery(linksQuery());
@@ -52,7 +54,9 @@ export default function RowsScreen() {
     return (
       <Page>
         {title}
-        <BodyText isMuted>This table no longer exists.</BodyText>
+        <BodyText isMuted>
+          {isGuest ? "This is not shared with you any more." : "This table no longer exists."}
+        </BodyText>
       </Page>
     );
   }

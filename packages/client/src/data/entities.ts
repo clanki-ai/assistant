@@ -12,6 +12,7 @@ import {
 } from "@clanki/contracts/ontology/types";
 
 import { defineQuery, preload, reload } from "../cache.ts";
+import { getSpace, Platform } from "../platform.ts";
 import { request } from "../request.ts";
 import { loadNewest, loadOlder } from "./pages.ts";
 
@@ -30,8 +31,14 @@ export const preloadEntity = Effect.fnUntraced(function* (name: string) {
   }
 });
 
+/** The server does not tell a guest which columns link to another table. */
+const loadLinks = Effect.gen(function* () {
+  const { connection } = yield* Platform;
+  return getSpace(yield* connection) === null ? yield* request(linksApi, "GET") : [];
+});
+
 export const linksQuery = defineQuery(() => ({
-  load: request(linksApi, "GET"),
+  load: loadLinks,
   saved: { name: "links", schema: linksApi.endpoints.GET.data },
 }));
 

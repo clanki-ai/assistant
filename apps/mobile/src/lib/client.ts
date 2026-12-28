@@ -3,7 +3,7 @@ import * as Layer from "effect/Layer";
 
 import { makeClient } from "@clanki/client/client";
 import { SessionEnded } from "@clanki/client/errors";
-import { type Connection, Platform } from "@clanki/client/platform";
+import { type Connection, getSpace, Platform } from "@clanki/client/platform";
 import { makeRelay } from "@clanki/client/relay";
 import { SavedAnswers } from "@clanki/client/saved";
 import { log } from "@clanki/contracts/log";
@@ -22,10 +22,14 @@ const platform = Layer.succeed(Platform, {
   forget: forgetSession,
   // The `fetch` of Expo waits forever by itself.
   timeout: "10 seconds",
-  unreachable: ({ type }) =>
-    type === "relay"
+  unreachable: (connection) => {
+    if (getSpace(connection) !== null) {
+      return "The computer that shares this with you is asleep or off, or this phone is not online. Try again later.";
+    }
+    return connection.type === "relay"
       ? "Check that this phone is online, and that the computer with Clanki is on and online."
-      : "Check that Tailscale is connected on this phone, and that the computer with Clanki is on.",
+      : "Check that Tailscale is connected on this phone, and that the computer with Clanki is on.";
+  },
   relay: makeRelay(openRelaySocket),
   reportError: (error) => log.error(error),
 });

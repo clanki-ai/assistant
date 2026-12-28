@@ -1,3 +1,4 @@
+import { getSpace } from "@clanki/client/platform";
 import { readAppLink } from "#/lib/app-link.ts";
 import { receiveLink } from "#/lib/opened-link.ts";
 import { getSession } from "#/lib/session.ts";
@@ -8,7 +9,10 @@ import { getSession } from "#/lib/session.ts";
  * the others.
  */
 export function redirectSystemPath({ path }: { path: string }): string | null {
-  if (path.startsWith("clanki://connect?") && getSession() === null) {
+  const session = getSession();
+  // A guest who was removed only finds out after they opened their new link, which then waits.
+  const canConnect = session === null || getSpace(session) !== null;
+  if (path.startsWith("clanki://connect?") && canConnect) {
     receiveLink(path);
   }
   return readAppLink(path);

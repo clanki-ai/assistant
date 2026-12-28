@@ -1,7 +1,7 @@
 import { createContext, use, useSyncExternalStore } from "react";
 
 import { client } from "#/lib/client.ts";
-import type { ServerSession } from "@clanki/client/platform";
+import { getSpace, type ServerSession } from "@clanki/client/platform";
 import { getSession } from "#/lib/session.ts";
 
 export const useSession = () => useSyncExternalStore(client.session.subscribe, getSession);
@@ -15,3 +15,6 @@ export function useConnection(): ServerSession {
   }
   return session;
 }
+
+/** The name of the space that this phone is a guest of, or null when it is the owner's. */
+export const useSpace = () => getSpace(useConnection());

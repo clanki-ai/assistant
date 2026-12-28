@@ -14,6 +14,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
+import { useSpace } from "#/lib/connection.ts";
 import { formatTime } from "#/lib/format-time.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -22,6 +23,7 @@ const SHORT_ID = 8;
 
 export default function AboutScreen() {
   const router = useRouter();
+  const isGuest = useSpace() !== null;
   return (
     <Page>
       <Section title="This phone">
@@ -31,7 +33,7 @@ export default function AboutScreen() {
           <UpdateRow />
         </RowGroup>
       </Section>
-      <ComputerSection />
+      {isGuest ? null : <ComputerSection />}
       <Section title="Legal">
         <RowGroup>
           <ActionRow

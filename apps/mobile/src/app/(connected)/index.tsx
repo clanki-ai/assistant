@@ -7,11 +7,18 @@ import { useMutation } from "@clanki/client/react";
 import { ChatView } from "#/components/chat-view.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
+import { SpaceView } from "#/components/space-view.tsx";
+import { useSpace } from "#/lib/connection.ts";
 import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import menuIcon from "../../../assets/menu.png";
 
-export default function ThreadScreen() {
+export default function HomeScreen() {
+  const space = useSpace();
+  return space === null ? <ThreadScreen /> : <SpaceView savedName={space} />;
+}
+
+function ThreadScreen() {
   const openSidebar = use(OpenSidebarContext);
   const { data: thread, error } = useScreenQuery(threadQuery());
   const retry = useMutation(reloadThread);

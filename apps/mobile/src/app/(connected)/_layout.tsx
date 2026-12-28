@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 
+import { getSpace } from "@clanki/client/platform";
 import { SidebarLayout } from "#/components/sidebar.tsx";
 import { CHAT_HEADER } from "#/lib/chat-header.ts";
 import { ConnectionContext, useSession } from "#/lib/connection.ts";
@@ -19,6 +20,8 @@ function AppsWidget() {
   return null;
 }
 
+const withBackButton = { headerBackButtonDisplayMode: "minimal" } as const;
+
 export default function ConnectedLayout() {
   const session = useSession();
   if (!session) {
@@ -26,32 +29,72 @@ export default function ConnectedLayout() {
   }
   return (
     <ConnectionContext value={session}>
-      <Notifications />
       <AppsWidget />
+      {getSpace(session) === null ? <OwnerScreens /> : <GuestScreens />}
+    </ConnectionContext>
+  );
+}
+
+const openApp = (
+  <Stack.Screen
+    name="open-app/[slug]"
+    options={{ title: "", headerShown: false }}
+    // Or the owner would go back through each app that they opened from the Home Screen.
+    dangerouslySingular={() => "open-app"}
+  />
+);
+
+const about = [
+  <Stack.Screen key="about" name="settings/about" options={{ title: "About" }} />,
+  <Stack.Screen key="licenses" name="settings/licenses/index" options={{ title: "Licenses" }} />,
+  <Stack.Screen key="notice" name="settings/licenses/notice" options={{ title: "" }} />,
+];
+
+function OwnerScreens() {
+  return (
+    <>
+      <Notifications />
       <SidebarLayout>
-        <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
+        <Stack screenOptions={withBackButton}>
           <Stack.Screen name="index" options={{ title: "Chat", ...CHAT_HEADER }} />
           <Stack.Screen name="chats/[chatId]" options={{ title: "", ...CHAT_HEADER }} />
           <Stack.Screen name="entities/index" options={{ title: "Data" }} />
           <Stack.Screen name="automations/index" options={{ title: "Automations" }} />
           <Stack.Screen name="automations/[id]/runs" options={{ title: "Recent runs" }} />
           <Stack.Screen name="scheduled-tasks/[taskId]" options={{ title: "Starts later" }} />
-          <Stack.Screen
-            name="open-app/[slug]"
-            options={{ title: "", headerShown: false }}
-            // Or the owner would go back through each app that they opened from the Home Screen.
-            dangerouslySingular={() => "open-app"}
-          />
+          {openApp}
           <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
           <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
           <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />
           <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
           <Stack.Screen name="settings/devices" options={{ title: "Devices with access" }} />
-          <Stack.Screen name="settings/about" options={{ title: "About" }} />
-          <Stack.Screen name="settings/licenses/index" options={{ title: "Licenses" }} />
-          <Stack.Screen name="settings/licenses/notice" options={{ title: "" }} />
+          {about}
         </Stack>
       </SidebarLayout>
-    </ConnectionContext>
+    </>
+  );
+}
+
+/** To ask the server for what is on the other screens would end the session. */
+function GuestScreens() {
+  return (
+    <Stack screenOptions={withBackButton}>
+      <Stack.Screen name="index" options={{ title: "", headerLargeTitleEnabled: true }} />
+      {openApp}
+      {about}
+      <Stack.Protected guard={false}>
+        <Stack.Screen name="chats/[chatId]" />
+        <Stack.Screen name="entities/index" />
+        <Stack.Screen name="automations/index" />
+        <Stack.Screen name="automations/[id]/index" />
+        <Stack.Screen name="automations/[id]/runs" />
+        <Stack.Screen name="scheduled-tasks/[taskId]" />
+        <Stack.Screen name="settings/index" />
+        <Stack.Screen name="settings/providers" />
+        <Stack.Screen name="settings/notes" />
+        <Stack.Screen name="settings/notifications" />
+        <Stack.Screen name="settings/devices" />
+      </Stack.Protected>
+    </Stack>
   );
 }
