@@ -3,6 +3,10 @@ web:
   - changed-files:
       - any-glob-to-any-file: [apps/web/**, packages/client/**]
 
+site:
+  - changed-files:
+      - any-glob-to-any-file: apps/site/**
+
 mobile:
   - changed-files:
       - any-glob-to-any-file: [apps/mobile/**, packages/client/**]
