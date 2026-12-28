@@ -8,7 +8,7 @@ import { parseOrNull } from "@clanki/contracts/parse";
 import { readReleaseNotes } from "./release-notes.ts";
 
 const FIRST_CHECK_MS = 15_000;
-const CHECK_EVERY_MS = 4 * 60 * 60_000;
+const CHECK_EVERY_MS = 60 * 60_000;
 
 /** The notes are a list only when the updater is asked for those of every version in between. */
 type UpdateInfo = { version: string; releaseNotes?: string | unknown[] | null };
