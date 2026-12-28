@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
 
@@ -42,11 +42,18 @@ export function RowGroup({ children }: { children: ReactNode }) {
   );
 }
 
-export function RowText({ title, detail }: { title: string; detail?: string | undefined }) {
+type RowTextProps = {
+  title: string;
+  detail?: string | undefined;
+  /** Gray, while the user cannot use the row yet. */
+  isMuted?: boolean;
+};
+
+export function RowText({ title, detail, isMuted = false }: RowTextProps) {
   const colors = useColors();
   return (
     <View style={{ flex: 1, gap: 2 }}>
-      <Text style={{ color: colors.text, fontSize: 17 }}>{title}</Text>
+      <Text style={{ color: isMuted ? colors.mutedText : colors.text, fontSize: 17 }}>{title}</Text>
       {detail ? <Text style={{ color: colors.mutedText, fontSize: 15 }}>{detail}</Text> : null}
     </View>
   );
@@ -57,9 +64,17 @@ type RowContent = {
   detail?: string | undefined;
   /** The current state, on the right. */
   value?: string | undefined;
+  /** Whether the state is still loading. */
+  isLoading?: boolean;
 };
 
-export function InfoRow({ title, detail, value, children }: RowContent & { children?: ReactNode }) {
+export function InfoRow({
+  title,
+  detail,
+  value,
+  isLoading = false,
+  children,
+}: RowContent & { children?: ReactNode }) {
   const colors = useColors();
   return (
     <View
@@ -71,8 +86,9 @@ export function InfoRow({ title, detail, value, children }: RowContent & { child
       }}
     >
       <View accessible style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <RowText title={title} detail={detail} />
+        <RowText title={title} detail={detail} isMuted={isLoading} />
         {value ? <Text style={{ color: colors.mutedText, fontSize: 15 }}>{value}</Text> : null}
+        {isLoading ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
       </View>
       {children}
     </View>
@@ -94,6 +110,7 @@ export function ActionRow({
   title,
   detail,
   value,
+  isLoading = false,
   isAlert = false,
   isLink = false,
   isDisabled = false,
@@ -103,7 +120,7 @@ export function ActionRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, detail, value].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, detail, isLoading ? "Loading" : value].filter(Boolean).join(", ")}
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -138,6 +155,7 @@ export function ActionRow({
           {value}
         </Text>
       ) : null}
+      {isLoading ? <ActivityIndicator /> : null}
       {isLink ? (
         <SymbolView name="chevron.right" size={12} weight="semibold" tintColor={colors.mutedText} />
       ) : null}

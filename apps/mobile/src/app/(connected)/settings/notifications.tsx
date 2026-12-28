@@ -80,11 +80,10 @@ export default function NotificationsScreen() {
   const changeError =
     isChecking || wanted === data?.isOn ? null : (registration.error ?? writeError);
 
+  const isFirstLoad = !data && !error;
+
   return (
     <Page>
-      {!data && !error ? (
-        <ActivityIndicator accessibilityLabel="Loading the notifications" />
-      ) : null}
       <LoadError
         title="Could not load whether notifications are on"
         // One error is enough, below the switch.
@@ -92,7 +91,7 @@ export default function NotificationsScreen() {
         isRetrying={reload.isPending}
         onRetry={reload.run}
       />
-      {data ? (
+      {data || isFirstLoad ? (
         <RowGroup>
           <View
             style={{
@@ -104,17 +103,18 @@ export default function NotificationsScreen() {
               backgroundColor: colors.card,
             }}
           >
-            <RowText title="Notify this phone" />
+            <RowText title="Notify this phone" isMuted={isFirstLoad} />
+            {isFirstLoad ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
             <Switch
               accessibilityLabel="Notify this phone"
-              value={isChanging ? wanted === true : data.isOn}
-              disabled={isChanging}
+              value={isChanging ? wanted === true : data?.isOn === true}
+              disabled={isChanging || isFirstLoad}
               onValueChange={change}
             />
           </View>
         </RowGroup>
       ) : null}
-      {data ? (
+      {data || isFirstLoad ? (
         <BodyText isMuted>
           When Clanki answers, has a question or needs your approval, or an automation has news.
         </BodyText>

@@ -1,6 +1,6 @@
 import { nativeApplicationVersion } from "expo-application";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Alert, View } from "react-native";
+import { Alert, View } from "react-native";
 
 import { devicesQuery } from "@clanki/client/data/account";
 import { aiSettingsQuery, providersQuery } from "@clanki/client/data/ai-provider";
@@ -49,7 +49,6 @@ export default function SettingsScreen() {
 
   return (
     <Page>
-      {!info && !error ? <ActivityIndicator accessibilityLabel="Connecting" /> : null}
       <LoadError
         title="Could not check the connection"
         error={error}
@@ -69,7 +68,7 @@ export default function SettingsScreen() {
             isLink
             icon="note.text"
             title="Notes"
-            value={describe(notes, ({ length }) => String(length))}
+            {...describe(notes, ({ length }) => String(length))}
             onPress={() => router.push("/settings/notes")}
           />
         </RowGroup>
@@ -80,7 +79,7 @@ export default function SettingsScreen() {
             isLink
             icon="bell"
             title="Notifications"
-            value={describe(notifications, ({ isOn }) => (isOn ? "On" : "Off"))}
+            {...describe(notifications, ({ isOn }) => (isOn ? "On" : "Off"))}
             onPress={() => router.push("/settings/notifications")}
           />
           <ActionRow
@@ -105,7 +104,7 @@ export default function SettingsScreen() {
               isLink
               icon="laptopcomputer.and.iphone"
               title="Devices with access"
-              value={describe(devices, ({ length }) => String(length))}
+              {...describe(devices, ({ length }) => String(length))}
               onPress={() => router.push("/settings/devices")}
             />
             <ActionRow
@@ -122,16 +121,17 @@ export default function SettingsScreen() {
 }
 
 type Loaded<A> = { data: A | undefined; error: Error | null };
+type RowState = { value?: string; isLoading?: boolean; isAlert?: boolean };
 
 /** The page behind the row says what went wrong. */
-function describe<A>({ data, error }: Loaded<A>, toText: (data: A) => string) {
+function describe<A>({ data, error }: Loaded<A>, toText: (data: A) => string): RowState {
   if (error) {
-    return "Could not load";
+    return { value: "Could not load" };
   }
-  return data === undefined ? undefined : toText(data);
+  return data === undefined ? { isLoading: true } : { value: toText(data) };
 }
 
-function useProvidersValue(): { value: string | undefined; isAlert?: boolean } {
+function useProvidersValue(): RowState {
   const { data: providers, error } = useScreenQuery(providersQuery());
   const settings = useScreenQuery(aiSettingsQuery());
   const model = useModelName(providers ?? [], settings.data?.chat ?? null);
@@ -140,11 +140,11 @@ function useProvidersValue(): { value: string | undefined; isAlert?: boolean } {
     return { value: "Could not load" };
   }
   if (!providers) {
-    return { value: undefined };
+    return { isLoading: true };
   }
   const states = new Set(providers.map(({ status }) => status.state));
   if (states.has("ready")) {
-    return { value: describe(settings, () => model ?? "Choose a model") };
+    return describe(settings, () => model ?? "Choose a model");
   }
   return states.has("signed-out")
     ? { value: "Sign in needed", isAlert: true }
