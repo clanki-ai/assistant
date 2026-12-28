@@ -36,7 +36,7 @@ one, which ends after a year.
 
 ## Updates
 
-An installed app looks for a newer release shortly after it starts, every four hours and when the
+An installed app looks for a newer release shortly after it starts, every hour and when the
 Mac wakes. It downloads one without asking, and installs it when the app quits. The button at the
 bottom of the sidebar shows the notes of the release and restarts to install it, and "Restart to
 Update" in the menu does that right away. Until then a check

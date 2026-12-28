@@ -40,12 +40,12 @@ function start(feed: string | null = null) {
   return { updater, updates, wake, onDownloaded, download };
 }
 
-it("checks after the start, every few hours and when the Mac wakes", async () => {
+it("checks after the start, every hour and when the Mac wakes", async () => {
   const { updater, wake } = start();
   expect(updater.checkForUpdates).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(15_000);
   expect(updater.checkForUpdates).toHaveBeenCalledOnce();
-  await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+  await vi.advanceTimersByTimeAsync(60 * 60_000);
   expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
   wake.check();
   expect(updater.checkForUpdates).toHaveBeenCalledTimes(3);
