@@ -1,9 +1,9 @@
 import { useNavigation } from "expo-router";
 import { useLayoutEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
-import { composePhonePage } from "@clanki/client/apps/phone-page";
+import { composePhonePage, PAINTED } from "@clanki/client/apps/phone-page";
 import { serveApp } from "@clanki/client/data/apps";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -44,6 +44,7 @@ function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
   const navigation = useNavigation();
   const webView = useRef<WebView<object>>(null);
   const receiver = useRef<((message: string) => void) | null>(null);
+  const [isPainted, setIsPainted] = useState(false);
 
   // Before the page can send its first message.
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- answers the page while it is open
@@ -87,23 +88,39 @@ function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
   }, [source, navigation]);
 
   return (
-    <WebView<object>
-      ref={webView}
-      source={{ html: composePhonePage(source) }}
-      onMessage={({ nativeEvent }) => receiver.current?.(nativeEvent.data)}
-      injectedJavaScriptBeforeContentLoaded={WITHOUT_WEBRTC}
-      // Or the page still has it, which is in a frame itself.
-      injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
-      // By default, it asks iOS to open what is not a web address, such as a mail, in another app.
-      originWhitelist={["*"]}
-      onShouldStartLoadWithRequest={({ url }) => OWN_PAGES.has(url)}
-      // Or holding a link loads its address.
-      allowsLinkPreview={false}
-      incognito
-      onContentProcessDidTerminate={onStop}
-      // The page reaches the edges of the screen, and keeps the app away from them itself.
-      contentInsetAdjustmentBehavior="never"
-      style={{ backgroundColor: "transparent" }}
-    />
+    <View style={{ flex: 1 }}>
+      <WebView<object>
+        ref={webView}
+        source={{ html: composePhonePage(source) }}
+        onMessage={({ nativeEvent: { data } }) => {
+          if (data === PAINTED) {
+            setIsPainted(true);
+          } else {
+            receiver.current?.(data);
+          }
+        }}
+        injectedJavaScriptBeforeContentLoaded={WITHOUT_WEBRTC}
+        // Or the page still has it, which is in a frame itself.
+        injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
+        // By default, it asks iOS to open what is not a web address, such as a mail, in another app.
+        originWhitelist={["*"]}
+        onShouldStartLoadWithRequest={({ url }) => OWN_PAGES.has(url)}
+        // Or holding a link loads its address.
+        allowsLinkPreview={false}
+        incognito
+        onContentProcessDidTerminate={onStop}
+        // The page reaches the edges of the screen, and keeps the app away from them itself.
+        contentInsetAdjustmentBehavior="never"
+        style={{ backgroundColor: "transparent" }}
+      />
+      {/* The web view is empty while WebKit starts, which can take seconds. */}
+      {isPainted ? null : (
+        <View style={StyleSheet.absoluteFill}>
+          <Page>
+            <ActivityIndicator accessibilityLabel="Loading" />
+          </Page>
+        </View>
+      )}
+    </View>
   );
 }
