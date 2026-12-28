@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { taskSchema } from "@clanki/contracts/chats/tasks";
+import { isSilent } from "@clanki/contracts/chats/silence";
 import { chatSchema, chatStreamEventSchema, threadSchema } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
@@ -198,6 +199,90 @@ it("notifies the phone when the chat answered a report, and not of the task itse
   expect(await database.db.select().from(jobs)).toMatchObject([
     { type: "notification", payload: JSON.stringify({ chatId, about: "answer" }) },
   ]);
+});
+
+it("stays silent about a report that adds nothing, without a notification", async () => {
+  const { finish } = scriptTask("Trip");
+  const chatId = await startWithTasks("Trip");
+  await database.db.delete(jobs);
+  script.set("<task_report>", async (turn) => {
+    await call(turn, "stay_silent", {});
+    turn.onText("I stayed silent.");
+  });
+  finish();
+
+  const { messages } = await settled(chatId, 4);
+  expect(messages.map(isSilent)).toStrictEqual([false, false, false, true]);
+  expect(messages[3]).toMatchObject({ status: "done", error: null });
+  expect(await findTask(chatId, "Trip")).toMatchObject({ state: "done" });
+  expect(await database.db.select().from(jobs)).toStrictEqual([]);
+});
+
+/** Returns whether the assistant could stay silent, after it did this work. */
+async function tryToStaySilent(turn: Turn, work?: Promise<unknown>) {
+  await work;
+  const { isError } = await call(turn, "stay_silent", {});
+  turn.onText("Here it is.");
+  return !isError;
+}
+
+it("does not stay silent when the user wrote something as well", async () => {
+  const { finish } = scriptTask("Trip");
+  const chatId = await startWithTasks("Trip");
+  const busy = holdAnswer("Hold");
+  await send(chatId, "Hold");
+  await send(chatId, "And tomorrow?");
+  finish();
+  await waitForState(chatId, "Trip", "done");
+  let wasSilent: boolean | undefined;
+  script.set("<task_report>", async (turn) => {
+    wasSilent = await tryToStaySilent(turn);
+  });
+  busy.finish();
+
+  const { messages } = await settled(chatId, 7);
+  expect(wasSilent).toBe(false);
+  expect(messages.some(isSilent)).toBe(false);
+});
+
+it.each([
+  [
+    "started a task",
+    async (turn: Turn, chatId: string) => {
+      await startTask(turn, "Next");
+      // A real assistant takes longer to go on than the server to save this.
+      await vi.waitFor(async () =>
+        expect((await load(chatId)).messages.at(-1)?.parts).toMatchObject([{ state: "finished" }]),
+      );
+    },
+  ],
+  [
+    "had something approved",
+    async ({ gate }: Turn, chatId: string) => {
+      const creating = gate.run(createEntity("call-1", "books"));
+      await vi.waitFor(async () =>
+        expect(await loadThread()).toMatchObject({ activity: "waiting" }),
+      );
+      await callApi(toolCallRoute, "POST", {
+        params: { chatId, callId: "call-1" },
+        body: { approved: true },
+      });
+      await creating;
+    },
+  ],
+])("does not stay silent about a report when it %s", async (_name, work) => {
+  const { finish } = scriptTask("Trip");
+  scriptTask("Next");
+  const chatId = await startWithTasks("Trip");
+  let wasSilent: boolean | undefined;
+  script.set("<task_report>", async (turn) => {
+    wasSilent = await tryToStaySilent(turn, work(turn, chatId));
+  });
+  finish();
+
+  const { messages } = await settled(chatId, 4);
+  expect(wasSilent).toBe(false);
+  expect(messages.some(isSilent)).toBe(false);
 });
 
 it("shows that a task needs the user, who approves in the task, and tells open apps", async () => {
@@ -414,6 +499,7 @@ it("lets a task start none itself", async () => {
     "read_background_task",
     "message_background_task",
     "stop_background_task",
+    "stay_silent",
   ]);
 });
 

@@ -19,6 +19,7 @@
     "./automations/types": "./src/automations/types.ts",
     "./chats/images": "./src/chats/images.ts",
     "./chats/questions": "./src/chats/questions.ts",
+    "./chats/silence": "./src/chats/silence.ts",
     "./chats/tasks": "./src/chats/tasks.ts",
     "./chats/tool-approval/automation": "./src/chats/tool-approval/automation.ts",
     "./chats/tool-approval/parse": "./src/chats/tool-approval/parse.ts",
