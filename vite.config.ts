@@ -18,14 +18,26 @@ function restrictRunning(message: string) {
   ];
 }
 
+/** The checks skip what `pnpm build` writes, so a build must not make them run again. */
+const withoutBuilds = { input: [{ auto: true }, "!apps/*/dist", "!apps/*/dist/**"] };
+
 export default defineConfig({
   // `vp run` caches these. Commands run directly are not cached.
   run: {
     tasks: {
-      "check:code":
-        "vp check --continue-on-error && effect-tsgo oxlint --config effect.oxlintrc.json --deny-warnings",
-      "check:boundaries": "depcruise --config dependency-cruiser.config.ts apps packages",
-      "check:deps": "knip --no-config-hints && knip --production",
+      "check:code": {
+        command:
+          "vp check --continue-on-error && effect-tsgo oxlint --config effect.oxlintrc.json --deny-warnings",
+        cache: withoutBuilds,
+      },
+      "check:boundaries": {
+        command: "depcruise --config dependency-cruiser.config.ts apps packages",
+        cache: withoutBuilds,
+      },
+      "check:deps": {
+        command: "knip --no-config-hints && knip --production",
+        cache: withoutBuilds,
+      },
       "check:tests": "vp test run",
       "check:changed-tests": {
         command: "vp test run --changed origin/main",
