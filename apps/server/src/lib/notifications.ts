@@ -31,6 +31,8 @@ const RECEIPT_DELAY_MS = 15 * 60_000;
 const notificationFields = {
   chatId: Schema.String,
   about: Schema.Literals(["answer", "approval", "question"]),
+  /** The background task that asks, in the thread. */
+  taskId: Schema.optionalKey(Schema.String),
 };
 const notificationSchema = Schema.Struct(notificationFields);
 type Notification = typeof notificationSchema.Type;
@@ -227,7 +229,8 @@ const describeNotification = (notification: PhoneNotification) =>
     : {
         body: TEXTS[notification.about],
         data: { chatId: notification.chatId },
-        collapseId: notification.chatId,
+        // The next answer of the thread must not take the place of what a task still waits for.
+        collapseId: notification.taskId ?? notification.chatId,
       };
 
 /** Null when the user turned notifications off, or removed the phone. */

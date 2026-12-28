@@ -14,21 +14,30 @@ import {
   type QuestionPart,
 } from "@clanki/contracts/chats/questions";
 
-type QuestionCardProps = { chatId: string; part: QuestionPart };
+type QuestionCardProps = {
+  chatId: string;
+  part: QuestionPart;
+  /** Not for a background task, which can ask while the user writes. */
+  hidesKeyboard?: boolean;
+};
 
-export function QuestionCard({ chatId, part }: QuestionCardProps) {
+export function QuestionCard({ chatId, part, hidesKeyboard = true }: QuestionCardProps) {
   return canAnswer(part) ? (
-    <OpenQuestion chatId={chatId} part={part} />
+    <OpenQuestion chatId={chatId} part={part} hidesKeyboard={hidesKeyboard} />
   ) : (
     <ClosedQuestion part={part} />
   );
 }
 
-function OpenQuestion({ chatId, part }: QuestionCardProps) {
+function OpenQuestion({ chatId, part, hidesKeyboard }: Required<QuestionCardProps>) {
   const colors = useColors();
   const form = useQuestionForm(chatId, part);
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- the keyboard would push the question off the screen
-  useEffect(() => Keyboard.dismiss(), []);
+  useEffect(() => {
+    if (hidesKeyboard) {
+      Keyboard.dismiss();
+    }
+  }, [hidesKeyboard]);
 
   return (
     <View

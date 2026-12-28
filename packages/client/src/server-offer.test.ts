@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import type { ToolCallPart } from "@clanki/contracts/chats/types";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 
 import { getContinueMessage, getOfferedServer, getServerOffer } from "./server-offer.ts";

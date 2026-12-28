@@ -1,6 +1,7 @@
 import { describeAnswer, isSkipped, type QuestionPart } from "@clanki/contracts/chats/questions";
 import { isSilent } from "@clanki/contracts/chats/silence";
-import type { ChatMessage, ChatPart, ToolCallPart } from "@clanki/contracts/chats/types";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
+import type { ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
 
 /**
  * In characters: about 10,000 tokens of English, or some 25 questions with their answers. In a script

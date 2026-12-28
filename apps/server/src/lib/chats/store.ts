@@ -27,12 +27,12 @@ import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
 import { isSilent } from "@clanki/contracts/chats/silence";
 import type { TaskReport } from "@clanki/contracts/chats/tasks";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
+import { toolOriginSchema } from "@clanki/contracts/chats/tool-calls";
 import {
   type Chat,
   type ChatMessage,
   type ChatPart,
   storedPartSchema,
-  toolOriginSchema,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 

@@ -10,7 +10,13 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-export function OngoingTasks({ threadId }: { threadId: string }) {
+type OngoingTasksProps = {
+  threadId: string;
+  /** Goes to what a task asks, in the thread. */
+  onShowRequests: () => void;
+};
+
+export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
   const router = useRouter();
   const colors = useColors();
   const [isOpen, setIsOpen] = useState(false);
@@ -37,13 +43,13 @@ export function OngoingTasks({ threadId }: { threadId: string }) {
           {work.type === "needs-user" ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => open(work.task.id)}
+              onPress={onShowRequests}
               style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 }}
             >
               <Text numberOfLines={2} style={{ flex: 1, color: colors.text, fontSize: 15 }}>
                 <Text style={{ fontWeight: "600" }}>{work.task.title}</Text> needs you
               </Text>
-              <Text style={{ color: colors.link, fontSize: 15, fontWeight: "600" }}>Open</Text>
+              <Text style={{ color: colors.link, fontSize: 15, fontWeight: "600" }}>Show</Text>
             </Pressable>
           ) : null}
           {work.type === "one" ? (

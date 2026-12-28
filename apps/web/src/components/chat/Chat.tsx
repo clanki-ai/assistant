@@ -7,11 +7,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   changeChatModel,
   chatQuery,
+  chatTasksQuery,
   findWish,
   getText,
   reloadChat,
   getCurrentStep,
   getStepsTaken,
+  isRequest,
   isRunning as isChatRunning,
   sendMessage,
   SETUP_ERRORS,
@@ -24,6 +26,7 @@ import { type Approvals, isApprovalVisible, useApprovals } from "@clanki/client/
 import { getOfferedServer } from "@clanki/client/server-offer";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatEntityDate } from "#/lib/entities/display.ts";
+import { getRequestingTasks } from "@clanki/client/tasks";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
@@ -43,6 +46,7 @@ import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
 import { OngoingTasks } from "./OngoingTasks.tsx";
 import { ServerOfferCard } from "./ServerOfferCard.tsx";
 import { TaskBrief, TaskReportLine } from "./TaskMessages.tsx";
+import { TaskRequests } from "./TaskRequests.tsx";
 
 const SCROLL_END_THRESHOLD = 80;
 
@@ -124,10 +128,13 @@ function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: Chat
   const { id: chatId, parentId } = chat;
   const step = getCurrentStep(message);
   const isUser = message.role === "user";
+  const visibleParts = message.parts.filter(
+    (part) => isVisiblePart(part) && (parentId === null || !isRequest(part)),
+  );
 
   return (
     <article className={`flex flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}>
-      {message.parts.filter(isVisiblePart).map((part, index) => {
+      {visibleParts.map((part, index) => {
         switch (part.type) {
           case "text":
             return message.role === "clanki" ? (
@@ -165,7 +172,7 @@ function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: Chat
           case "tool-call": {
             const offered = getOfferedServer(part);
             return offered === null ? (
-              <ToolApprovalCard key={part.id} call={part} approvals={approvals} />
+              <ToolApprovalCard key={part.id} chatId={chatId} call={part} approvals={approvals} />
             ) : (
               <ServerOfferCard
                 key={part.id}
@@ -212,6 +219,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
   const [returned, setReturned] = useState<{ text: string } | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const visibleArea = useVisibleArea();
   const { data: chat, error: loadError } = useQuery(chatId ? chatQuery(chatId) : null);
@@ -222,7 +230,9 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
 
   const send = useMutation(sendMessage);
   const reload = useMutation(reloadChat);
-  const approvals = useApprovals(chat, () => {
+  // `OngoingTasks` says so when these did not load.
+  const { data: tasks } = useQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
+  const approvals = useApprovals(chat, tasks, () => {
     if (chatId) {
       reload.run(chatId);
     }
@@ -277,25 +287,44 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
     }
   }, [hasMessages, virtualizer]);
 
-  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- keeps the end in view when the list shrinks
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- keeps the end in view when the list or its content changes size
   useEffect(() => {
     const list = parentRef.current;
-    let height = list?.clientHeight ?? 0;
-    const observer = new ResizeObserver(() => {
-      if (!list) {
-        return;
+    const content = contentRef.current;
+    if (!list || !content) {
+      return () => {};
+    }
+    let isFollowing = true;
+    let lastTop = list.scrollTop;
+    const handleScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = list;
+      if (scrollHeight - scrollTop - clientHeight <= SCROLL_END_THRESHOLD) {
+        isFollowing = true;
+      } else if (scrollTop < lastTop) {
+        // Only the user goes back. The virtualizer goes forward, not always as far as the end.
+        isFollowing = false;
       }
-      const wasAtEnd = list.scrollHeight - list.scrollTop - height <= SCROLL_END_THRESHOLD;
-      height = list.clientHeight;
-      if (wasAtEnd) {
+      lastTop = scrollTop;
+    };
+    // The virtualizer knows only the messages, and not what the tasks ask below them.
+    const observer = new ResizeObserver(() => {
+      if (isFollowing) {
         list.scrollTo({ top: list.scrollHeight });
       }
     });
-    if (list) {
-      observer.observe(list);
-    }
-    return () => observer.disconnect();
+    list.addEventListener("scroll", handleScroll, { passive: true });
+    observer.observe(list);
+    observer.observe(content);
+    return () => {
+      list.removeEventListener("scroll", handleScroll);
+      observer.disconnect();
+    };
   }, []);
+
+  const showWish = () => {
+    const index = messages.findIndex(({ id }) => id === wish?.messageId);
+    virtualizer.scrollToIndex(index, { align: "end" });
+  };
 
   const composer = (
     <div className="flex flex-col gap-2">
@@ -307,26 +336,21 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
       <ErrorAlert title="Could not take the message back" error={takeBack.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
-      {chat?.parentId === null ? <OngoingTasks threadId={chat.id} /> : null}
+      {chat?.parentId === null ? (
+        <OngoingTasks threadId={chat.id} onShowRequests={() => virtualizer.scrollToEnd()} />
+      ) : null}
       {wish === null ? null : (
         <div className="flex items-center gap-2 px-4 text-sm text-muted-foreground">
-          <p className="m-0 min-w-0 flex-1">
-            {wish.about === "approval"
-              ? "Clanki needs your approval first. What you write waits until then."
-              : "Clanki has a question for you. Answer it whenever you like."}
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              virtualizer.scrollToIndex(
-                messages.findIndex(({ id }) => id === wish.messageId),
-                { align: "end" },
-              )
-            }
-          >
-            Show
-          </Button>
+          <p className="m-0 min-w-0 flex-1">{wish.text}</p>
+          {wish.messageId === null ? (
+            <Link to="/" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Go to the chat
+            </Link>
+          ) : (
+            <Button size="sm" variant="outline" onClick={showWish}>
+              Show
+            </Button>
+          )}
         </div>
       )}
       <ChatComposer
@@ -399,7 +423,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
               <h2 className="m-0 text-center text-2xl font-medium">What can I do for you?</h2>
             </div>
           )}
-          <div className="mx-auto max-w-2xl px-4 py-6 empty:hidden">
+          <div ref={contentRef} className={`mx-auto max-w-2xl px-4 py-6 ${chatId ? "" : "hidden"}`}>
             {chat ? (
               <div ref={virtualizer.containerRef} className="relative w-full">
                 {virtualItems.map((virtualItem) => {
@@ -431,6 +455,11 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
                 })}
               </div>
             ) : null}
+            <div className="flex w-full flex-col gap-4">
+              {getRequestingTasks(tasks ?? []).map((task) => (
+                <TaskRequests key={task.id} task={task} approvals={approvals} />
+              ))}
+            </div>
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 import type { AppIcon } from "../../apps/icon.ts";
 import type { AutomationRecord, CreateAutomationToolInput } from "../../automations/types.ts";
 import type { EntityColumn } from "../../ontology/types.ts";
-import type { ToolCallPart } from "../types.ts";
+import type { ToolCallPart } from "../tool-calls.ts";
 
 import {
   type ApprovalStep,

@@ -7,7 +7,7 @@ import { useQuery } from "@clanki/client/react";
 import { getOngoingWork } from "@clanki/client/tasks";
 import type { Task } from "@clanki/contracts/chats/tasks";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { ActivityDot } from "./ActivityDot.tsx";
@@ -15,7 +15,13 @@ import { ActivityDot } from "./ActivityDot.tsx";
 const LINE =
   "touch-target flex max-w-full items-center gap-2 self-start text-left text-xs text-muted-foreground transition-colors hover:text-foreground";
 
-export function OngoingTasks({ threadId }: { threadId: string }) {
+type OngoingTasksProps = {
+  threadId: string;
+  /** Goes to what a task asks, in the thread. */
+  onShowRequests: () => void;
+};
+
+export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
   const { data: tasks, error } = useQuery(chatTasksQuery(threadId));
   const work = tasks ? getOngoingWork(tasks) : null;
   return (
@@ -31,13 +37,9 @@ export function OngoingTasks({ threadId }: { threadId: string }) {
           <p className="m-0 min-w-0 flex-1 wrap-anywhere">
             <span className="font-medium">{work.task.title}</span> needs you
           </p>
-          <Link
-            to="/chats/$chatId"
-            params={{ chatId: work.task.id }}
-            className={buttonVariants({ size: "sm" })}
-          >
-            Open
-          </Link>
+          <Button size="sm" onClick={onShowRequests}>
+            Show
+          </Button>
         </div>
       ) : null}
       {work?.type === "one" ? (

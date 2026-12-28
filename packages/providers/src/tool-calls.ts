@@ -1,6 +1,6 @@
 import type * as Effect from "effect/Effect";
 
-import type { ToolCallPart, ToolOrigin } from "@clanki/contracts/chats/types";
+import type { ToolCallPart, ToolOrigin } from "@clanki/contracts/chats/tool-calls";
 
 /** Nothing goes back to an earlier state, so a call runs at most once. */
 export type ToolCallState = ToolCallPart["state"];

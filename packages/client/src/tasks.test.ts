@@ -4,7 +4,13 @@ import type { Task } from "@clanki/contracts/chats/tasks";
 
 import { getOngoingWork } from "./tasks.ts";
 
-const toTask = (id: string, state: Task["state"]): Task => ({ id, callId: id, title: id, state });
+const toTask = (id: string, state: Task["state"]): Task => ({
+  id,
+  callId: id,
+  title: id,
+  state,
+  requests: [],
+});
 
 it("says one thing about the background tasks, first of all that one needs the user", () => {
   const running = [toTask("a", "running"), toTask("b", "running")];
