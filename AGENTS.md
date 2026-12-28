@@ -44,6 +44,10 @@ a server change with requests to a running server, a change the user sees in a h
 desktop change in the desktop app, and a native app change in the iOS Simulator. Say in the pull
 request what you ran and what it showed.
 
+Wait for what you need, never for a fixed time: `--retry-connrefused` of `curl`, `wait` of `device` and
+`agent-browser`, or a background command, which reports by itself when it ends. A guessed `sleep` is
+either too long or too short.
+
 `pnpm try` starts a server with an empty database in the background and prints its address, a one-time
 link, a file with cookies and its log. Look at a page in a headless browser, or make requests:
 
