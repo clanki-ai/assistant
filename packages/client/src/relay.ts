@@ -3,11 +3,11 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Latch from "effect/Latch";
 
-import { openTunnel, type Tunnel } from "@clanki/connect/app";
+import { OtherChannel, openTunnel, type Tunnel } from "@clanki/connect/app";
 import { parsePublicKey } from "@clanki/connect/keys";
 import { PING } from "@clanki/contracts/connect/relay";
 
-import { Refused } from "./errors.ts";
+import { OtherVersion, Refused } from "./errors.ts";
 import type { Relay, RelayAddress } from "./platform.ts";
 
 type RelaySocket = {
@@ -105,6 +105,9 @@ export function makeRelay(openSocket: OpenSocket): Relay {
         try {
           return await tunnel.request(path, options);
         } catch (error) {
+          if (error instanceof OtherChannel) {
+            throw new OtherVersion(error.isServerOlder ? "server" : "app");
+          }
           throw wasRefused
             ? new Refused({
                 // Not `unauthorized`: only the server itself can end the session.

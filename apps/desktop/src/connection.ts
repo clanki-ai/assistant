@@ -3,11 +3,16 @@ import * as Layer from "effect/Layer";
 
 import { makeClient } from "@clanki/client/client";
 import { checkSession, openSession } from "@clanki/client/data/session";
-import { isClientError, Refused, SessionEnded } from "@clanki/client/errors";
+import {
+  isClientError,
+  type OlderSide,
+  OtherVersion,
+  Refused,
+  SessionEnded,
+} from "@clanki/client/errors";
 import type { PairingLink } from "@clanki/client/pairing-link";
 import { Platform, type ServerSession, serverSessionSchema } from "@clanki/client/platform";
 import { makeRelay, type OpenSocket } from "@clanki/client/relay";
-import { API_VERSION } from "@clanki/contracts/api/schemas";
 import { log } from "@clanki/contracts/log";
 import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
 
@@ -50,13 +55,15 @@ const pick = (headers: Headers, names: string[]) =>
     }),
   );
 
-const UPDATE_SERVER: Problem = {
-  title: "Clanki is older on the other computer",
-  message: "Update Clanki on the computer that runs it, and try again.",
-};
-const UPDATE_APP: Problem = {
-  title: "Clanki is older on this computer",
-  message: "Update Clanki on this computer to use the newer one on the other computer.",
+const UPDATE: Record<OlderSide, Problem> = {
+  server: {
+    title: "Clanki is older on the other computer",
+    message: "Update Clanki on the computer that runs it, and try again.",
+  },
+  app: {
+    title: "Clanki is older on this computer",
+    message: "Update Clanki on this computer to use the newer one on the other computer.",
+  },
 };
 
 function toProblem(error: unknown): Problem {
@@ -66,6 +73,9 @@ function toProblem(error: unknown): Problem {
       message:
         "It was signed out, removed on the computer that runs Clanki, or not used for 30 days. Connect it again with a new link.",
     };
+  }
+  if (error instanceof OtherVersion) {
+    return UPDATE[error.older];
   }
   if (error instanceof Refused && error.code === "relay_refused") {
     return {
@@ -144,7 +154,7 @@ export function createConnection({ vault, openSocket, onRefused }: ConnectionOpt
       } catch (error) {
         // A server from before this mode does not know the name of this app.
         throw error instanceof Refused && error.code === "validation_error"
-          ? new Error(`${UPDATE_SERVER.title}. ${UPDATE_SERVER.message}`, { cause: error })
+          ? new Error(`${UPDATE.server.title}. ${UPDATE.server.message}`, { cause: error })
           : new Error(toProblem(error).message, { cause: error });
       }
       return async () => {
@@ -174,11 +184,8 @@ export function createConnection({ vault, openSocket, onRefused }: ConnectionOpt
         if (!info) {
           return toProblem(new SessionEnded());
         }
-        const { apiVersion = 0 } = info;
-        if (apiVersion !== API_VERSION) {
-          return apiVersion < API_VERSION ? UPDATE_SERVER : UPDATE_APP;
-        }
-        return null;
+        const older = client.session.olderSide();
+        return older && UPDATE[older];
       } catch (error) {
         return toProblem(error);
       }

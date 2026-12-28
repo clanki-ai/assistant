@@ -17,8 +17,9 @@ import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import { createKeyPair, type KeyPair } from "./keys.ts";
 
 const PROTOCOL_NAME = "Noise_NK_25519_ChaChaPoly_SHA256";
-/** Change the version when the handshake or the frames change: the two ends then refuse each other. */
-const PROLOGUE = utf8ToBytes("clanki-connect-channel-v1");
+/** Raise it when the handshake or the frames change: the two ends then refuse each other. */
+export const CHANNEL_VERSION = 1;
+const PROLOGUE = utf8ToBytes(`clanki-connect-channel-v${CHANNEL_VERSION}`);
 const EMPTY = new Uint8Array();
 
 const KEY_LENGTH = 32;

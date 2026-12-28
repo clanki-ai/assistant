@@ -6,7 +6,7 @@ import { createContext, use, useEffect, useRef, useState, useSyncExternalStore }
 
 import { type ClientServices, NOTHING, type Query, type QueryState } from "./cache.ts";
 import type { Client } from "./client.ts";
-import type { ClientError } from "./errors.ts";
+import type { ClientError, OlderSide } from "./errors.ts";
 
 export const ClientContext = createContext<Client | null>(null);
 
@@ -21,6 +21,12 @@ function useClient(): Client {
 export function useSessionEnded(): boolean {
   const { session } = useClient();
   return useSyncExternalStore(session.subscribe, session.hasEnded);
+}
+
+/** Which one the user has to update, before the app can work with this server. */
+export function useOlderSide(): OlderSide | null {
+  const { session } = useClient();
+  return useSyncExternalStore(session.subscribe, session.olderSide);
 }
 
 const doNothing = () => () => undefined;

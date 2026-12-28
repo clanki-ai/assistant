@@ -1,7 +1,7 @@
 import { createChannel, type Incoming, type Transport } from "./channel.ts";
 import { decodeHead, encodeHead, type Frame, requestHeadSchema, splitBody } from "./frames.ts";
 import type { KeyPair } from "./keys.ts";
-import { answerHandshake } from "./noise.ts";
+import { answerHandshake, CHANNEL_VERSION } from "./noise.ts";
 
 type ServerEnd = Transport & {
   keys: KeyPair;
@@ -117,9 +117,15 @@ export function serveTunnel({ keys, origin, handle, onError, ...transport }: Ser
 
   const channel = createChannel(transport, {
     finishHandshake(message) {
-      const handshake = answerHandshake(keys, message);
-      channel.send(handshake.answer);
-      return handshake.ciphers;
+      try {
+        const handshake = answerHandshake(keys, message);
+        channel.send(handshake.answer);
+        return handshake.ciphers;
+      } catch (error) {
+        // An app with another version cannot read more than this, which is not encrypted.
+        channel.send(Uint8Array.of(CHANNEL_VERSION));
+        throw error;
+      }
     },
     onFrame,
     onClosed(error) {

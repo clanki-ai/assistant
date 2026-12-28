@@ -19,6 +19,16 @@ export type Incoming = {
   closed: () => void;
 };
 
+/** Nobody signed what this says, so only use it to tell the user what to update. */
+export class OtherChannel extends Error {
+  readonly isServerOlder: boolean;
+
+  constructor(isServerOlder: boolean) {
+    super("The other end has another version of the encrypted connection");
+    this.isServerOlder = isServerOlder;
+  }
+}
+
 type End = {
   /** Gets the first message, and throws when it is not from the right other end. */
   finishHandshake: (message: Uint8Array) => Ciphers;
@@ -76,7 +86,10 @@ export function createChannel(transport: Transport, end: End) {
       try {
         read(message);
       } catch (error_) {
-        const error = new Error("The encrypted connection was refused", { cause: error_ });
+        const error =
+          error_ instanceof OtherChannel
+            ? error_
+            : new Error("The encrypted connection was refused", { cause: error_ });
         stop(error);
         transport.close(error);
       }

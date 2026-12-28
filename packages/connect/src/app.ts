@@ -1,6 +1,8 @@
-import { createChannel, type Incoming, type Transport } from "./channel.ts";
+import { createChannel, type Incoming, OtherChannel, type Transport } from "./channel.ts";
 import { answerHeadSchema, decodeHead, encodeHead, type Frame, splitBody } from "./frames.ts";
-import { startHandshake } from "./noise.ts";
+import { CHANNEL_VERSION, startHandshake } from "./noise.ts";
+
+export { OtherChannel } from "./channel.ts";
 
 type RequestOptions = {
   method?: string;
@@ -111,7 +113,13 @@ export function openTunnel({
 
   const handshake = startHandshake(serverKey);
   const channel = createChannel(transport, {
-    finishHandshake: (message) => handshake.finish(message).ciphers,
+    finishHandshake(message) {
+      const [version] = message;
+      if (message.length === 1 && version !== undefined && version !== CHANNEL_VERSION) {
+        throw new OtherChannel(version < CHANNEL_VERSION);
+      }
+      return handshake.finish(message).ciphers;
+    },
     onFrame,
     onClosed(error) {
       for (const id of exchanges.keys()) {
