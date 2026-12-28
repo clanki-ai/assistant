@@ -1,7 +1,8 @@
 /** Keeps entities apart from the tables of Clanki and SQLite, which may not start with this. */
 const PREFIX = "entity_";
 
-export function entityTableName(entityName: string): string {
+/** How SQL of an app or the AI calls an entity. A new entity also gets a table with this name. */
+export function entityNameInSql(entityName: string): string {
   return `${PREFIX}${entityName}`;
 }
 

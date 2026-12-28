@@ -7,7 +7,7 @@ import { AppError } from "@clanki/contracts/errors";
 import { parseOrNull } from "@clanki/contracts/parse";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import { entityTableName } from "@clanki/db/raw-sql";
+import { entityNameInSql } from "@clanki/db/raw-sql";
 import { listEntities, requireEntityByName } from "@clanki/ontology/entities";
 import { listLinks } from "@clanki/ontology/links";
 import { readCurrentSource, writeApp } from "#/lib/apps.ts";
@@ -113,10 +113,10 @@ const describeTables = Effect.fnUntraced(function* (allowed: readonly string[]) 
         const link = links.find(
           ({ source, columnName }) => source === name && columnName === column.name,
         );
-        const target = link ? `, the id of a row in ${entityTableName(link.target)}` : "";
+        const target = link ? `, the id of a row in ${entityNameInSql(link.target)}` : "";
         return `- ${column.name}: ${column.type}${column.required ? ", required" : ""}${target}${describe(column.description)}`;
       });
-      return [`${entityTableName(name)}${describe(description)}`, ...lines].join("\n");
+      return [`${entityNameInSql(name)}${describe(description)}`, ...lines].join("\n");
     })
     .join("\n\n");
 });

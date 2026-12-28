@@ -105,6 +105,8 @@ export const jobs = sqliteTable(
 export const ontologyEntities = sqliteTable("ontology_entities", {
   id: int().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
+  /** Holds its rows. Never derive it from the name, or tell anyone: a query knows only the name. */
+  tableName: text("table_name").notNull().unique(),
   description: text(),
   /** The integration that fills the table. */
   managedBy: text("managed_by"),

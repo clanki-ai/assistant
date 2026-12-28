@@ -11,14 +11,10 @@ import type {
 import { topics } from "@clanki/contracts/topics";
 import { type Database, query } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
+import { entityNameInSql, quoteIdentifier } from "@clanki/db/raw-sql";
 import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
 
-import {
-  buildAddColumnSql,
-  buildCreateIndexSql,
-  buildCreateTableSql,
-  entityTableSql,
-} from "./ddl.ts";
+import { buildAddColumnSql, buildCreateIndexSql, buildCreateTableSql } from "./ddl.ts";
 import { getEntityColumns } from "./introspect.ts";
 import { isInReach, type Reach } from "./reach.ts";
 
@@ -56,7 +52,7 @@ class InvalidEntity extends AppError {
 
 /** SQLite cannot add one to a table with rows, and an integration would not know to fill it. */
 export const refuseRequiredColumn = Effect.fnUntraced(function* (
-  { name: entityName, managedBy }: Pick<typeof ontologyEntities.$inferSelect, "name" | "managedBy">,
+  { name: entityName, tableName, managedBy }: typeof ontologyEntities.$inferSelect,
   columnName: string,
 ) {
   if (managedBy) {
@@ -68,7 +64,7 @@ export const refuseRequiredColumn = Effect.fnUntraced(function* (
     );
   }
   const rows = yield* query((db) =>
-    db.all(sql.raw(`SELECT 1 FROM ${entityTableSql(entityName)} LIMIT 1`)),
+    db.all(sql.raw(`SELECT 1 FROM ${quoteIdentifier(tableName)} LIMIT 1`)),
   );
   if (rows.length > 0) {
     return yield* Effect.fail(
@@ -80,7 +76,9 @@ export const refuseRequiredColumn = Effect.fnUntraced(function* (
   }
 });
 
-export type EntityWithColumns = typeof ontologyEntities.$inferSelect & { columns: ColumnRecord[] };
+export type EntityWithColumns = Omit<typeof ontologyEntities.$inferSelect, "tableName"> & {
+  columns: ColumnRecord[];
+};
 
 export type CreateEntityOptions = {
   managedBy?: string;
@@ -89,7 +87,7 @@ export type CreateEntityOptions = {
   indexes?: readonly string[];
 };
 
-const withColumns = (entity: typeof ontologyEntities.$inferSelect) =>
+const withColumns = ({ tableName: _tableName, ...entity }: typeof ontologyEntities.$inferSelect) =>
   Effect.map(getEntityColumns(entity.name), (columns): EntityWithColumns => ({
     ...entity,
     columns,
@@ -182,18 +180,21 @@ export const createEntity = Effect.fnUntraced(function* (
 
   yield* checkNewColumnNames(input.columns);
 
+  // Free when the name is, as long as entities keep theirs. If not, nothing is saved.
+  const tableName = entityNameInSql(input.name);
   const [[entity]] = yield* query(async (db) => {
     const saved = await db.batch([
       db
         .insert(ontologyEntities)
         .values({
           name: input.name,
+          tableName,
           description: input.description ?? null,
           managedBy: options.managedBy ?? null,
           contractVersion: options.contractVersion ?? null,
         })
         .returning(),
-      db.run(sql.raw(buildCreateTableSql(input.name, input.columns))),
+      db.run(sql.raw(buildCreateTableSql(tableName, input.columns))),
       ...input.columns.map(({ name, description }) =>
         describeColumn(db, input.name, {
           name,
@@ -202,7 +203,7 @@ export const createEntity = Effect.fnUntraced(function* (
         }),
       ),
       ...(options.indexes ?? []).map((column) =>
-        db.run(sql.raw(buildCreateIndexSql(input.name, column))),
+        db.run(sql.raw(buildCreateIndexSql(tableName, column))),
       ),
     ]);
     announce([topics.entities]);
@@ -216,7 +217,7 @@ export const createEntity = Effect.fnUntraced(function* (
 
 /** Gives the table of an integration the descriptions and indexes of a newer contract. */
 export const updateManagedEntity = Effect.fnUntraced(function* (
-  { id, name }: typeof ontologyEntities.$inferSelect,
+  { id, name, tableName }: typeof ontologyEntities.$inferSelect,
   { description, columns }: Pick<CreateEntityInput, "description" | "columns">,
   { contractVersion, indexes }: Required<Pick<CreateEntityOptions, "contractVersion" | "indexes">>,
 ) {
@@ -233,7 +234,7 @@ export const updateManagedEntity = Effect.fnUntraced(function* (
           isManaged: true,
         }),
       ),
-      ...indexes.map((column) => db.run(sql.raw(buildCreateIndexSql(name, column)))),
+      ...indexes.map((column) => db.run(sql.raw(buildCreateIndexSql(tableName, column)))),
     ]);
     announce([topics.entities]);
   });
@@ -294,7 +295,7 @@ export const updateEntity = Effect.fnUntraced(function* (input: UpdateEntityInpu
     await db.batch([
       db.update(ontologyEntities).set({ description }).where(eq(ontologyEntities.id, entity.id)),
       ...input.addColumns.flatMap((column) => [
-        db.run(sql.raw(buildAddColumnSql(entity.name, column))),
+        db.run(sql.raw(buildAddColumnSql(entity.tableName, column))),
         describeColumn(db, entity.name, column),
       ]),
       ...Object.entries(input.columnDescriptions).map(([name, text]) =>

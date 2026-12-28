@@ -2,42 +2,85 @@ import { once } from "node:events";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { expect, layer } from "@effect/vitest";
-import { sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Pool from "effect/Pool";
 import * as TestClock from "effect/testing/TestClock";
-import { beforeEach } from "vite-plus/test";
 
 import { EntityQueries } from "@clanki/db/entity-queries";
-import { spaces, spaceTables } from "@clanki/db/schema";
+import { ontologyEntities, spaces, spaceTables } from "@clanki/db/schema";
 import { Db, query as queryDatabase } from "@clanki/db/service";
-import { runWithDb, setUpTestDatabase } from "@clanki/db/testing";
+import { setUpTestDatabase } from "@clanki/db/testing";
 
 import { createEntity } from "./entities.ts";
 import { runEntityQuery } from "./entity-query.ts";
 import { createLink } from "./links.ts";
 import { insertRows, listRows } from "./rows.ts";
 
-const database = setUpTestDatabase();
+setUpTestDatabase();
 
-beforeEach(async () => {
-  await runWithDb(
-    Effect.gen(function* () {
-      const column = { type: "text", required: false } as const;
-      yield* createEntity({ name: "maker", columns: [{ ...column, name: "name" }] });
-      yield* createEntity({ name: "film", columns: [{ ...column, name: "released" }] });
-      yield* createLink({ source: "film", target: "maker", linkName: "maker", required: false });
-    }),
+const nameEntity = (id: number, name: string) =>
+  queryDatabase((db) =>
+    db.update(ontologyEntities).set({ name }).where(eq(ontologyEntities.id, id)),
   );
-  await database.db.batch([
-    database.db.run(sql`INSERT INTO entity_maker (name) VALUES ('Ada'), ('Bo')`),
-    database.db.run(
-      sql`INSERT INTO entity_film (released, maker_id) VALUES ('1999-01-02', 1), ('2004-05-06', 1), ('2010-07-08', 2)`,
-    ),
+
+/** With `isSwapped`, each entity has the table that the name of the other one stands for. */
+const addFilms = Effect.fnUntraced(function* (isSwapped: boolean) {
+  const [maker, film] = isSwapped ? ["film", "maker"] : ["maker", "film"];
+  const column = { type: "text", required: false } as const;
+  const { id: makerId } = yield* createEntity({
+    name: maker,
+    columns: [{ ...column, name: "name" }],
+  });
+  const { id: filmId } = yield* createEntity({
+    name: film,
+    columns: [{ ...column, name: "released" }],
+  });
+  yield* createLink({ source: film, target: maker, linkName: "maker", required: false });
+  if (isSwapped) {
+    yield* nameEntity(makerId, "other");
+    yield* nameEntity(filmId, "film");
+    yield* nameEntity(makerId, "maker");
+  }
+  yield* insertRows("maker", [{ name: "Ada" }, { name: "Bo" }]);
+  yield* insertRows("film", [
+    { released: "1999-01-02", maker_id: 1 },
+    { released: "2004-05-06", maker_id: 1 },
+    { released: "2010-07-08", maker_id: 2 },
   ]);
+  return filmId;
 });
+
+const shareFilms = (filmId: number) =>
+  queryDatabase((db) =>
+    db.batch([
+      db.insert(spaces).values({ id: "home", name: "Home" }),
+      db.insert(spaceTables).values({ entityId: filmId, spaceId: "home" }),
+    ]),
+  );
+
+const askGuestAbout = (name: string) =>
+  Effect.map(
+    Effect.flip(
+      runEntityQuery(
+        { sql: `SELECT 1 AS x FROM entity_film NATURAL LEFT JOIN ${name}`, params: [] },
+        { spaceId: "home" },
+      ),
+    ),
+    ({ message }) => message.replace(name, "?"),
+  );
+
+const both: Array<[tables: string, isSwapped: boolean]> = [
+  ["in the table of its name", false],
+  ["in the table that another name stands for", true],
+];
+
+const withBoth = <Rest extends unknown[]>(cases: Array<[what: string, ...Rest]>) =>
+  both.flatMap(([tables, isSwapped]) =>
+    cases.map(([what, ...rest]) => [`${what}, ${tables}`, isSwapped, ...rest] as const),
+  );
 
 const run = (query: string, ...params: Array<string | number | boolean>) =>
   runEntityQuery({ sql: query, params }, "everything");
@@ -89,6 +132,30 @@ const refused: Array<[what: string, query: string, message: string]> = [
   ["too much text", "SELECT hex(zeroblob(2000000)) AS x", "more than 2000000 characters"],
 ];
 
+/** `film` is called `movie` here, and still has the table `entity_film`. */
+const byTable: Array<[what: string, query: string]> = [
+  ["its table", "SELECT released FROM entity_film"],
+  ["it in capitals, with the database", "SELECT released FROM main.ENTITY_FILM"],
+  [
+    "it next to the name",
+    "SELECT m.id FROM entity_movie AS m JOIN entity_film AS f ON f.id = m.id",
+  ],
+  [
+    "it in a join that names its column with USING",
+    "SELECT id FROM entity_movie JOIN entity_film USING (id)",
+  ],
+  [
+    "it in a join that names no column",
+    "SELECT id FROM entity_movie NATURAL JOIN main.entity_film",
+  ],
+  [
+    "it in a join that SQLite leaves out",
+    "SELECT m.id FROM entity_movie AS m LEFT JOIN entity_film AS f ON f.id = m.id",
+  ],
+  ["it in a subquery", "SELECT (SELECT max(released) FROM entity_film) AS x FROM entity_movie"],
+  ["it in a WITH", "WITH mine AS (SELECT id FROM entity_film) SELECT id FROM mine"],
+];
+
 /** The space has `film` and not `maker`. */
 const outOfReach: Array<[what: string, query: string]> = [
   ["a table outside the space", "SELECT name FROM entity_maker"],
@@ -117,15 +184,16 @@ const outOfReach: Array<[what: string, query: string]> = [
 
 // One process answers all of these, as in the app.
 layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it) => {
-  it.effect("gives the rows of entities, and says which it read", () =>
+  it.effect.each(both)("gives the rows of entities, and says which it read, %s", ([, isSwapped]) =>
     Effect.gen(function* () {
+      yield* addFilms(isSwapped);
       const answer = yield* run(
         `WITH counted AS (
-         SELECT maker_id, count(*) AS films, max(strftime('%Y', released)) AS latest
-         FROM entity_film WHERE id >= ? GROUP BY maker_id
-       )
-       SELECT name, films, latest, (SELECT count(*) FROM counted) AS makers, ? || ' films' AS label
-       FROM counted JOIN ENTITY_MAKER AS maker ON maker.id = maker_id ORDER BY films DESC`,
+           SELECT maker_id, count(*) AS films, max(strftime('%Y', released)) AS latest
+           FROM entity_film WHERE id >= ? GROUP BY maker_id
+         )
+         SELECT name, films, latest, (SELECT count(*) FROM counted) AS makers, ? || ' films' AS label
+         FROM counted JOIN ENTITY_MAKER AS maker ON maker.id = maker_id ORDER BY films DESC`,
         1,
         7,
       );
@@ -139,37 +207,47 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it
     }),
   );
 
-  it.effect("says that it read an entity of which the query only names a column to join by", () =>
-    Effect.gen(function* () {
-      const answer = yield* run(
-        "SELECT count(released) AS films FROM entity_film JOIN entity_maker USING (id)",
-      );
-      expect(answer).toStrictEqual({ rows: [{ films: 2 }], entities: ["film", "maker"] });
-    }),
+  it.effect.each(both)(
+    "says that it read an entity of which the query only names a column to join by, %s",
+    ([, isSwapped]) =>
+      Effect.gen(function* () {
+        yield* addFilms(isSwapped);
+        const answer = yield* run(
+          "SELECT count(released) AS films FROM entity_film JOIN entity_maker USING (id)",
+        );
+        expect(answer).toStrictEqual({ rows: [{ films: 2 }], entities: ["film", "maker"] });
+      }),
   );
 
-  it.effect("says which entity it read when an index already has the answer", () =>
-    Effect.gen(function* () {
-      const answer = yield* run("SELECT count(*) AS films FROM entity_film WHERE maker_id = 1");
-      expect(answer).toStrictEqual({ rows: [{ films: 2 }], entities: ["film"] });
-    }),
+  it.effect.each(both)(
+    "says which entity it read when an index already has the answer, %s",
+    ([, isSwapped]) =>
+      Effect.gen(function* () {
+        yield* addFilms(isSwapped);
+        const answer = yield* run("SELECT count(*) AS films FROM entity_film WHERE maker_id = 1");
+        expect(answer).toStrictEqual({ rows: [{ films: 2 }], entities: ["film"] });
+      }),
   );
 
-  it.effect("joins an entity with every row of a list in the query", () =>
-    Effect.gen(function* () {
-      const answer = yield* run(
-        "WITH wanted(id) AS (VALUES (1), (9)) SELECT id, name FROM wanted FULL JOIN entity_maker USING (id) ORDER BY id",
-      );
-      expect(answer.rows).toStrictEqual([
-        { id: 1, name: "Ada" },
-        { id: 2, name: "Bo" },
-        { id: 9, name: null },
-      ]);
-    }),
+  it.effect.each(both)(
+    "joins an entity with every row of a list in the query, %s",
+    ([, isSwapped]) =>
+      Effect.gen(function* () {
+        yield* addFilms(isSwapped);
+        const answer = yield* run(
+          "WITH wanted(id) AS (VALUES (1), (9)) SELECT id, name FROM wanted FULL JOIN entity_maker USING (id) ORDER BY id",
+        );
+        expect(answer.rows).toStrictEqual([
+          { id: 1, name: "Ada" },
+          { id: 2, name: "Bo" },
+          { id: 9, name: null },
+        ]);
+      }),
   );
 
-  it.effect("reads the list in a JSON value", () =>
+  it.effect.each(both)("reads the list in a JSON value, %s", ([, isSwapped]) =>
     Effect.gen(function* () {
+      yield* addFilms(isSwapped);
       const answer = yield* run(
         "SELECT name, value FROM entity_maker JOIN json_each(?) WHERE entity_maker.id = 1",
         '["a", 2]',
@@ -184,24 +262,18 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it
     }),
   );
 
-  it.effect.each(refused)("refuses %s", ([, query, message]) =>
+  it.effect.each(withBoth(refused))("refuses %s", ([, isSwapped, query, message]) =>
     Effect.gen(function* () {
+      yield* addFilms(isSwapped);
       const error = yield* Effect.flip(run(query));
       expect(error).toMatchObject({ _tag: "QueryFailed", status: 400 });
       expect(error.message).toContain(message);
     }),
   );
 
-  const shareFilm = queryDatabase((db) =>
-    db.batch([
-      db.insert(spaces).values({ id: "home", name: "Home" }),
-      db.insert(spaceTables).values({ entityId: 2, spaceId: "home" }),
-    ]),
-  );
-
-  it.effect("lets a guest read the tables of their space", () =>
+  it.effect.each(both)("lets a guest read the tables of their space, %s", ([, isSwapped]) =>
     Effect.gen(function* () {
-      yield* shareFilm;
+      yield* shareFilms(yield* addFilms(isSwapped));
       const films = "SELECT count(*) AS films FROM entity_film WHERE maker_id = 1";
       const answer = yield* runEntityQuery({ sql: films, params: [] }, { spaceId: "home" });
       expect(answer).toStrictEqual({ rows: [{ films: 2 }], entities: ["film"] });
@@ -210,17 +282,48 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it
     }),
   );
 
-  it.effect.each(outOfReach)("refuses a guest %s", ([, statement]) =>
+  it.effect.each(withBoth(outOfReach))("refuses a guest %s", ([, isSwapped, statement]) =>
     Effect.gen(function* () {
-      yield* shareFilm;
+      yield* shareFilms(yield* addFilms(isSwapped));
       yield* run(statement.replace("space_members", "entity_maker"));
       const asking = runEntityQuery({ sql: statement, params: [] }, { spaceId: "home" });
       expect((yield* Effect.flip(asking)).message).toContain(NOT_AN_ENTITY);
     }),
   );
 
+  it.effect.each(both)("tells a guest the same of a hidden table as of none, %s", ([, isSwapped]) =>
+    Effect.gen(function* () {
+      yield* shareFilms(yield* addFilms(isSwapped));
+      expect(yield* askGuestAbout("entity_maker")).toBe(yield* askGuestAbout("entity_nope"));
+      expect(yield* askGuestAbout("main.entity_maker")).toBe(
+        yield* askGuestAbout("main.entity_nope"),
+      );
+    }),
+  );
+
+  it.effect.each(byTable)("refuses %s, when an entity has another name", ([, statement]) =>
+    Effect.gen(function* () {
+      yield* nameEntity(yield* addFilms(false), "movie");
+      yield* run(statement.replaceAll(/(main\.)?entity_film/giu, "entity_movie"));
+      expect((yield* Effect.flip(run(statement))).message).toContain(NOT_AN_ENTITY);
+    }),
+  );
+
+  it.effect("gives the rows of the name, and not of a table that is called so", () =>
+    Effect.gen(function* () {
+      yield* addFilms(true);
+      expect((yield* run("SELECT * FROM entity_maker WHERE id = 1")).rows).toStrictEqual([
+        { id: 1, name: "Ada" },
+      ]);
+      expect((yield* Effect.flip(run("SELECT * FROM main.entity_maker"))).message).toContain(
+        NOT_AN_ENTITY,
+      );
+    }),
+  );
+
   it.effect("ends the process of a query that takes too long, and answers the next one", () =>
     Effect.gen(function* () {
+      yield* addFilms(false);
       const { processes } = yield* EntityQueries;
       const child = yield* Pool.use(processes, (idle) => Effect.succeed(idle));
       const exited = once(child, "exit");
@@ -248,6 +351,7 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it
 
   it.effect("names the entity when listing its rows takes too long", () =>
     Effect.gen(function* () {
+      yield* addFilms(false);
       const { processes } = yield* EntityQueries;
       yield* Pool.use(processes, (idle) => Effect.sync(() => idle.kill("SIGSTOP")));
 
@@ -265,6 +369,7 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it
 
   it.effect("lists a row that is longer than the answer to a query may be", () =>
     Effect.gen(function* () {
+      yield* addFilms(false);
       const name = "x".repeat(2_100_000);
       yield* insertRows("maker", [{ name }]);
 

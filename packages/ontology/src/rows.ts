@@ -14,11 +14,10 @@ import type {
 import { topics } from "@clanki/contracts/topics";
 import { type Database, query } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
-import { queryEntityTables } from "@clanki/db/entity-queries";
-import { entityTableName, quoteIdentifier, trustRows } from "@clanki/db/raw-sql";
+import { queryEntities } from "@clanki/db/entity-queries";
+import { entityNameInSql, quoteIdentifier, trustRows } from "@clanki/db/raw-sql";
 import { integrationExternalIds } from "@clanki/db/schema";
 
-import { entityTableSql } from "./ddl.ts";
 import { getEntityByName, requireEntityByName } from "./entities.ts";
 import { publishRowEvents } from "./events.ts";
 import { getEntityColumns } from "./introspect.ts";
@@ -109,10 +108,10 @@ export const checkColumnsUnmanaged = Effect.fnUntraced(function* (
 });
 
 const loadRowMutationContext = Effect.fnUntraced(function* (entityName: string) {
-  yield* requireEntityByName(entityName);
+  const { tableName } = yield* requireEntityByName(entityName);
   const columns = yield* getEntityColumns(entityName);
   const foreignKeys = (yield* listLinks).filter(({ source }) => source === entityName);
-  return { columns, foreignKeys };
+  return { tableName, columns, foreignKeys };
 });
 
 type Links = Effect.Success<typeof listLinks>;
@@ -158,26 +157,23 @@ const assertForeignKeyTargetsExist = Effect.fnUntraced(function* (
 });
 
 /** Only for a write, which has to know the current state. All else reads with `listRows()`. */
-const findRow = (entityName: string, values: RowRecord) => {
+const findRow = Effect.fnUntraced(function* (entityName: string, values: RowRecord) {
+  const { tableName } = yield* requireEntityByName(entityName);
   const matches = Object.entries(values).map(
     ([name, value]) => sql`${sql.raw(quoteIdentifier(name))} IS ${value}`,
   );
-  return Effect.map(
-    query((db) =>
-      db.all(
-        sql`SELECT * FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.join(matches, sql` AND `)} ORDER BY id LIMIT 1`,
-      ),
+  const rows = yield* query((db) =>
+    db.all(
+      sql`SELECT * FROM ${sql.identifier(tableName)} WHERE ${sql.join(matches, sql` AND `)} ORDER BY id LIMIT 1`,
     ),
-    (rows) => trustRows<SavedRow>(rows).at(0),
   );
-};
+  return trustRows<SavedRow>(rows).at(0);
+});
 
 /** Like SQLite itself, it never reuses the id of a deleted row. */
-const getNextRowId = (entityName: string) =>
+const getNextRowId = (tableName: string) =>
   Effect.map(
-    query((db) =>
-      db.all(sql`SELECT seq FROM sqlite_sequence WHERE name = ${entityTableName(entityName)}`),
-    ),
+    query((db) => db.all(sql`SELECT seq FROM sqlite_sequence WHERE name = ${tableName}`)),
     (sequences) => (trustRows<{ seq: number }>(sequences).at(0)?.seq ?? 0) + 1,
   );
 
@@ -237,7 +233,7 @@ export const listRows = Effect.fnUntraced(function* (
   entityName: string,
   options: ListRowsOptions = {},
 ) {
-  yield* requireEntityByName(entityName);
+  const { tableName } = yield* requireEntityByName(entityName);
   const { filters, beforeId, columns, sortColumn, order, limit } = yield* validateListRowsOptions(
     yield* getEntityColumns(entityName),
     options,
@@ -251,15 +247,15 @@ export const listRows = Effect.fnUntraced(function* (
   }
   // By id too, so that rows with the same value always come in the same order.
   const sorted = [sortColumn, "id"].map((name) => `${quoteIdentifier(name)} ${order}`).join(", ");
-  const { rows } = yield* queryEntityTables({
+  const { rows } = yield* queryEntities({
     sql: [
       `SELECT ${columns?.map((name) => quoteIdentifier(name)).join(", ") ?? "*"}`,
-      `FROM ${entityTableSql(entityName)}`,
+      `FROM ${quoteIdentifier(entityNameInSql(entityName))}`,
       ...(conditions.length > 0 ? [`WHERE ${conditions.join(" AND ")}`] : []),
       `ORDER BY ${sorted} LIMIT ?`,
     ].join(" "),
     params: [...params, limit],
-    tables: [entityTableName(entityName)],
+    entities: [{ name: entityName, tableName }],
     maxCharacters: MAX_CHARACTERS,
   }).pipe(Effect.catchTag("QueryTooSlow", () => Effect.fail(new RowsTooSlow(entityName))));
   return trustRows<SavedRow>([...rows]);
@@ -291,11 +287,11 @@ const writeNewRows = Effect.fnUntraced(function* (
   if (!externalKey) {
     yield* checkRowsUnmanaged(entityName);
   }
-  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName);
+  const { tableName, columns, foreignKeys } = yield* loadRowMutationContext(entityName);
   const normalized = yield* validateRowsForInsert(columns, foreignKeys, rows);
 
   // Ids are chosen here instead of by SQLite, so that events can carry the complete row.
-  const nextId = yield* getNextRowId(entityName);
+  const nextId = yield* getNextRowId(tableName);
   const columnNames = columns.map((column) => column.name);
   const newRows = normalized.map((values, index): SavedRow => ({ ...values, id: nextId + index }));
   const valueGroups = newRows.map(
@@ -307,7 +303,7 @@ const writeNewRows = Effect.fnUntraced(function* (
   );
 
   return yield* writeWithEvents(
-    sql`INSERT INTO ${sql.raw(entityTableSql(entityName))} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
+    sql`INSERT INTO ${sql.identifier(tableName)} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
     newRows.map((row) => ({
       type: "row.created",
       entity: entityName,
@@ -332,7 +328,7 @@ const writeRowChanges = Effect.fnUntraced(function* (
   if (!externalKey) {
     yield* checkColumnsUnmanaged(entityName, Object.keys(values));
   }
-  const { columns, foreignKeys } = yield* loadRowMutationContext(entityName);
+  const { tableName, columns, foreignKeys } = yield* loadRowMutationContext(entityName);
   const changes = yield* validatePartialRowValues(columns, values);
   yield* assertForeignKeyTargetsExist(changes, foreignKeys);
 
@@ -343,7 +339,7 @@ const writeRowChanges = Effect.fnUntraced(function* (
     ([column, value]) => sql`${sql.raw(quoteIdentifier(column))} = ${value}`,
   );
   const [row] = yield* writeWithEvents(
-    sql`UPDATE ${sql.raw(entityTableSql(entityName))} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
+    sql`UPDATE ${sql.identifier(tableName)} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
     [
       {
         type: "row.updated",
@@ -356,9 +352,14 @@ const writeRowChanges = Effect.fnUntraced(function* (
   return row ?? (yield* Effect.die(new Error("The row was not returned after it was updated")));
 });
 
-const writeRowDeletion = (entityName: string, row: SavedRow, external?: ExternalKey) =>
-  writeWithEvents(
-    sql`DELETE FROM ${sql.raw(entityTableSql(entityName))} WHERE ${sql.raw(quoteIdentifier("id"))} = ${row.id} RETURNING *`,
+const writeRowDeletion = Effect.fnUntraced(function* (
+  entityName: string,
+  row: SavedRow,
+  external?: ExternalKey,
+) {
+  const { tableName } = yield* requireEntityByName(entityName);
+  yield* writeWithEvents(
+    sql`DELETE FROM ${sql.identifier(tableName)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${row.id} RETURNING *`,
     [{ type: "row.deleted", entity: entityName, row, external }],
     (db) => [
       db
@@ -371,6 +372,7 @@ const writeRowDeletion = (entityName: string, row: SavedRow, external?: External
         ),
     ],
   );
+});
 
 export const insertRows = (entityName: string, rows: readonly RowValues[]) =>
   oneAtATime(writeNewRows(entityName, rows));

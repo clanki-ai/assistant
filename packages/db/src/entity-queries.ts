@@ -121,8 +121,8 @@ const ask = (child: ChildProcess, message: EntityQuery) =>
     });
   });
 
-/** Runs one statement that may read `tables` and nothing else. */
-export const queryEntityTables = Effect.fnUntraced(function* ({
+/** Runs one statement that may read `entities` and nothing else. */
+export const queryEntities = Effect.fnUntraced(function* ({
   maxCharacters = MAX_CHARACTERS,
   ...input
 }: Omit<EntityQuery, "file" | "maxCharacters"> & { maxCharacters?: number }) {

@@ -13,7 +13,7 @@ import {
   type EntityQueryAnswer,
   entityQuerySchema,
 } from "./entity-query-messages.ts";
-import { entityTableName } from "./raw-sql.ts";
+import { entityNameInSql, quoteIdentifier } from "./raw-sql.ts";
 
 const MAX_ROWS = 5_000;
 const MAX_MEMORY_BYTES = 100_000_000;
@@ -30,38 +30,31 @@ new Worker(
 
 class Refusal extends Error {}
 
-const ENTITY_PREFIX = entityTableName("");
+type Entities = EntityQuery["entities"];
 
-/**
- * Refuses all but reading. Which tables is for `findTables()`, except for an entity that the query
- * names and SQLite then leaves out of its plan, which would tell that it exists.
- */
-function restrict(db: DatabaseSync, tables: ReadonlySet<string>) {
+/** Of one value or row. Node 26 has only this one, because its SQLite does not count its memory. */
+const limits = { length: MAX_MEMORY_BYTES };
+
+/** Refuses all but reading. Which tables is for `checkNames()` and `findEntities()`. */
+function restrict(db: DatabaseSync) {
   const unsafeFunctions = new Set(
     db
       .prepare("SELECT name FROM pragma_function_list WHERE flags & ?")
       .all(SQLITE_DIRECTONLY)
       .map(({ name }) => name),
   );
-  // The authorizer gives a name as the query spells it.
-  const allowed = new Set([...tables].map((table) => table.toLowerCase()));
   const outcome = { refusal: "" };
   const refuse = (reason: string) => {
     outcome.refusal ||= reason;
     return constants.SQLITE_DENY;
   };
 
-  db.setAuthorizer((action, first, name) => {
+  db.setAuthorizer((action, _, name) => {
     switch (action) {
       case constants.SQLITE_SELECT:
       case constants.SQLITE_RECURSIVE:
+      case constants.SQLITE_READ:
         return constants.SQLITE_OK;
-      case constants.SQLITE_READ: {
-        const table = (first ?? "").toLowerCase();
-        return table.startsWith(ENTITY_PREFIX) && !allowed.has(table)
-          ? refuse(describeRefusal(`"${table}"`))
-          : constants.SQLITE_OK;
-      }
       case constants.SQLITE_FUNCTION:
         return unsafeFunctions.has((name ?? "").toLowerCase())
           ? refuse(`The query may not use the function "${name}".`)
@@ -71,6 +64,56 @@ function restrict(db: DatabaseSync, tables: ReadonlySet<string>) {
     }
   });
   return outcome;
+}
+
+/** Prepares a query, and says what is wrong with it when that fails. */
+function prepare(db: DatabaseSync, sql: string): StatementSync {
+  const outcome = restrict(db);
+  try {
+    return db.prepare(sql);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const [, unknown] = /^no such table: (.*)$/su.exec(message) ?? [];
+    throw new Refusal(
+      outcome.refusal || (unknown === undefined ? message : describeRefusal(`"${unknown}"`)),
+      { cause: error },
+    );
+  }
+}
+
+const hasOwnName = ({ name, tableName }: Entities[number]) => tableName === entityNameInSql(name);
+
+/**
+ * Lets SQLite read the query in an empty database, where only the names of `entities` exist. A query
+ * that names anything else fails there, in the same way whether that exists or not. The plan cannot
+ * tell the name of an entity from that of its table, and it leaves out a table that adds nothing.
+ */
+function checkNames(db: DatabaseSync, sql: string, entities: Entities): void {
+  const readColumns = db.prepare("SELECT name FROM pragma_table_info(?)");
+  const names = new DatabaseSync(":memory:", { limits });
+  try {
+    for (const entity of entities) {
+      const columns = readColumns
+        .all(entity.tableName)
+        .map(({ name }) => quoteIdentifier(String(name)));
+      // In the same place as in the real database, so that both find the same with "main.".
+      const place = hasOwnName(entity) ? "main" : "temp";
+      const name = quoteIdentifier(entityNameInSql(entity.name));
+      names.exec(`CREATE TABLE ${place}.${name} (${columns.join(", ")})`);
+    }
+    prepare(names, sql);
+  } finally {
+    names.close();
+  }
+}
+
+/** Only where they differ, because a view has no `rowid`, which older apps can use. */
+function nameTables(db: DatabaseSync, entities: Entities): void {
+  for (const { name, tableName } of entities.filter((entity) => !hasOwnName(entity))) {
+    db.exec(
+      `CREATE TEMP VIEW ${quoteIdentifier(entityNameInSql(name))} AS SELECT * FROM main.${quoteIdentifier(tableName)}`,
+    );
+  }
 }
 
 type Values = Array<string | number | bigint | null>;
@@ -87,17 +130,18 @@ const describeRefusal = (what: string) =>
   `The query may not read ${what}. It may read only the tables of entities, which are named "entity_" and then the name of the entity.`;
 
 /**
- * Finds the tables that a query reads by what its plan opens, and refuses all that it does not know.
- * The authorizer cannot do this: SQLite does not tell it of a table when a query only names its
- * columns in USING, or not at all with NATURAL JOIN.
+ * Finds the entities that a query reads by the tables that its plan opens, also through a view, and
+ * refuses all other tables. The authorizer cannot do this: SQLite does not tell it of a table when a
+ * query only names its columns in USING, or not at all with NATURAL JOIN.
  */
-function findTables(
+function findEntities(
   db: DatabaseSync,
-  { sql, values, tables }: { sql: string; values: Values; tables: ReadonlySet<string> },
+  { sql, values, entities }: { sql: string; values: Values; entities: Entities },
 ): string[] {
   const roots = db.prepare("SELECT rootpage, tbl_name FROM sqlite_schema WHERE rootpage > 0").all();
   // The plan names a table by the page where it or one of its indexes begins.
   const tableAt = new Map(roots.map(({ rootpage, tbl_name: name }) => [rootpage, String(name)]));
+  const names = new Map(entities.map(({ name, tableName }) => [tableName, name]));
   // SQLite makes these from a value, such as a list in a column. The plan has their address in memory.
   const jsonTables = new Set(
     explainOpens(db, "SELECT * FROM json_each('[]'), json_tree('[]')").map(({ p4 }) => p4),
@@ -110,10 +154,11 @@ function findTables(
       case "ReopenIdx": {
         // Database 0 is ours, and 1 has the temporary tables.
         const table = database === 0 ? tableAt.get(page) : undefined;
-        if (table === undefined || !tables.has(table)) {
-          throw new Refusal(describeRefusal(table === undefined ? "the schema" : `"${table}"`));
+        const name = table === undefined ? undefined : names.get(table);
+        if (name === undefined) {
+          throw new Refusal(describeRefusal(table === undefined ? "the schema" : "that table"));
         }
-        found.add(table);
+        found.add(name);
         break;
       }
       case "VOpen":
@@ -173,8 +218,7 @@ function readRows(statement: StatementSync, values: Values, maxCharacters: numbe
   return rows;
 }
 
-function runQuery({ file, sql, params, maxCharacters, ...input }: EntityQuery): unknown {
-  const tables = new Set(input.tables);
+function runQuery({ file, sql, params, maxCharacters, entities }: EntityQuery): unknown {
   // SQLite gets a number of JavaScript as 1.0, and `7 || ' days'` would be "7.0 days".
   const values = params.map((value) =>
     typeof value === "boolean" || Number.isSafeInteger(value) ? BigInt(Number(value)) : value,
@@ -182,22 +226,22 @@ function runQuery({ file, sql, params, maxCharacters, ...input }: EntityQuery): 
   const db = new DatabaseSync(file, {
     readOnly: true,
     timeout: BUSY_TIMEOUT_MS,
-    // Of one value or row. Node 26 has only this one, because its SQLite does not count its memory.
-    limits: { length: MAX_MEMORY_BYTES },
+    limits,
   });
   try {
     db.exec(`PRAGMA hard_heap_limit = ${MAX_MEMORY_BYTES}`);
     // The tables cannot change between the look at the plan and the query.
     db.exec("BEGIN");
-    const outcome = restrict(db, tables);
     try {
-      const statement = db.prepare(sql);
+      checkNames(db, sql, entities);
+      nameTables(db, entities);
+      const statement = prepare(db, sql);
       checkStatement(statement, sql);
-      const found = findTables(db, { sql, values, tables });
-      return { rows: readRows(statement, values, maxCharacters), tables: found };
+      const found = findEntities(db, { sql, values, entities });
+      return { rows: readRows(statement, values, maxCharacters), entities: found };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return { refusal: outcome.refusal || message } satisfies EntityQueryAnswer;
+      return { refusal: message } satisfies EntityQueryAnswer;
     }
   } finally {
     db.close();

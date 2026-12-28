@@ -3,11 +3,11 @@ import * as Effect from "effect/Effect";
 import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@clanki/db/service";
-import { integrationExternalIds, integrations } from "@clanki/db/schema";
+import { integrationExternalIds, integrations, ontologyEntities } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
 import { trustRows } from "@clanki/db/raw-sql";
 
-import { createEntity, updateEntity } from "./entities.ts";
+import { createEntity, getEntityByName, updateEntity } from "./entities.ts";
 import { subscribeToRowEvents } from "./events.ts";
 import { getEntityColumns } from "./introspect.ts";
 import { createLink } from "./links.ts";
@@ -369,6 +369,58 @@ describe("descriptions", () => {
 });
 
 describe("names of entities", () => {
+  it("can change without the table, its rows and its links", async () => {
+    await runWithDb(createEntity({ name: "author", columns: [textColumn("name")] }));
+    await runWithDb(createEntity({ name: "book", columns: [textColumn("title")] }));
+    const link = { source: "book", target: "author", linkName: "written_by", required: false };
+    await runWithDb(createLink(link));
+    await runWithDb(insertRows("author", [{ name: "Ada" }]));
+    await runWithDb(insertRows("book", [{ title: "One", written_by_id: 1 }, { title: "Two" }]));
+    await runWithDb(deleteRow("book", 2));
+
+    await database.db.update(ontologyEntities).set({ name: sql`'my_' || name` });
+
+    const added = { name: "note", type: "text" as const, required: false };
+    const changed = await runWithDb(
+      updateEntity({ name: "my_book", addColumns: [added], columnDescriptions: { title: "Its" } }),
+    );
+    expect(changed).not.toHaveProperty("tableName");
+    expect(changed.columns.map(({ name, description }) => [name, description])).toStrictEqual([
+      ["id", null],
+      ["title", "Its"],
+      ["written_by_id", null],
+      ["note", null],
+    ]);
+    await runWithDb(updateRow("my_book", 1, { note: "Good" }));
+    await runWithDb(insertRows("my_book", [{ title: "Three", written_by_id: 1 }]));
+    await runWithDb(createEntity({ name: "shop", columns: [] }));
+    await runWithDb(
+      createLink({ source: "my_book", target: "shop", linkName: "shop", required: false }),
+    );
+    expect(await runWithDb(listRows("my_book"))).toStrictEqual([
+      { id: 1, title: "One", written_by_id: 1, note: "Good", shop_id: null },
+      { id: 3, title: "Three", written_by_id: 1, note: null, shop_id: null },
+    ]);
+    await expect(runWithDb(deleteRow("my_author", 1))).rejects.toMatchObject({
+      code: "row_referenced",
+      message: "Row with id 1 is referenced by my_book.written_by_id",
+    });
+    await expect(runWithDb(listRows("book"))).rejects.toMatchObject({ code: "entity_not_found" });
+  });
+
+  it("give a new entity no table that exists already", async () => {
+    await runWithDb(createEntity({ name: "book", columns: [textColumn("title")] }));
+    await runWithDb(insertRows("book", [{ title: "One" }]));
+    await database.db.update(ontologyEntities).set({ name: "novel" });
+
+    await expect(runWithDb(createEntity({ name: "book", columns: [] }))).rejects.toThrow(
+      /ontology_entities.table_name/,
+    );
+
+    expect(await runWithDb(getEntityByName("book"))).toBeUndefined();
+    expect(await runWithDb(listRows("novel"))).toStrictEqual([{ id: 1, title: "One" }]);
+  });
+
   it("can be those of internal tables, without reaching them", async () => {
     const { db } = database;
     const tables = await db.all(

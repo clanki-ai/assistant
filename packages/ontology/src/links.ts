@@ -50,8 +50,14 @@ export const listLinks = query((db) =>
 
 /** For links from before they got one when they were created. */
 export const createMissingLinkIndexes = Effect.gen(function* () {
-  for (const { source, columnName } of yield* listLinks) {
-    yield* query((db) => db.run(sql.raw(buildCreateIndexSql(source, columnName))));
+  const links = yield* query((db) =>
+    db
+      .select({ tableName: ontologyEntities.tableName, columnName: ontologyLinks.columnName })
+      .from(ontologyLinks)
+      .innerJoin(ontologyEntities, eq(ontologyEntities.id, ontologyLinks.sourceEntityId)),
+  );
+  for (const { tableName, columnName } of links) {
+    yield* query((db) => db.run(sql.raw(buildCreateIndexSql(tableName, columnName))));
   }
 });
 
@@ -84,9 +90,9 @@ export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
   }
 
   const alterTableSql = buildAddForeignKeyColumnSql(
-    sourceEntity.name,
+    sourceEntity.tableName,
     columnName,
-    targetEntity.name,
+    targetEntity.tableName,
     input.required,
   );
   const [[created]] = yield* query(async (db) => {
@@ -101,7 +107,7 @@ export const createLink = Effect.fnUntraced(function* (input: CreateLinkInput) {
         })
         .returning(),
       db.run(sql.raw(alterTableSql)),
-      db.run(sql.raw(buildCreateIndexSql(sourceEntity.name, columnName))),
+      db.run(sql.raw(buildCreateIndexSql(sourceEntity.tableName, columnName))),
     ]);
     announce([topics.entities]);
     return saved;
