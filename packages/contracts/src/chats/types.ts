@@ -48,12 +48,20 @@ const toolCallPartSchema = Schema.Struct({
   state: toolCallStateSchema,
 });
 
+/** From this message on, another provider answers. */
+const switchPartSchema = Schema.Struct({
+  type: Schema.Literal("switch"),
+  /** The name of the provider for the user. */
+  to: Schema.String,
+});
+
 const chatPartSchema = Schema.Union([
   textPartSchema,
   imagePartSchema,
   toolCallPartSchema,
   questionPartSchema,
   taskReportSchema,
+  switchPartSchema,
 ]);
 
 export const storedPartSchema = Schema.Union([
@@ -62,6 +70,7 @@ export const storedPartSchema = Schema.Union([
   storedToolCallPartSchema,
   storedQuestionPartSchema,
   taskReportSchema,
+  switchPartSchema,
 ]);
 
 const messageErrorSchema = Schema.Struct({
@@ -84,6 +93,7 @@ const chatMessageSchema = Schema.Struct({
 export const chatSchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
+  /** What answers the next message of the user. */
   provider: Schema.String,
   /** Null for the default of the provider. */
   model: Schema.NullOr(Schema.String),
@@ -162,8 +172,10 @@ export const threadMessageSchema = Schema.Struct({
   modelChoice: Schema.optionalKey(modelChoiceSchema),
 }).check(isNotEmpty);
 
-/** The provider has the conversation, so it cannot change. */
-export const updateChatSchema = Schema.Struct({ model: nonEmptyStringSchema });
+export const updateChatSchema = Schema.Struct({
+  provider: Schema.String,
+  model: nonEmptyStringSchema,
+});
 
 /** What runs is the recorded call, so there is no input here. */
 export const toolCallDecisionSchema = Schema.Struct({ approved: Schema.Boolean });

@@ -224,7 +224,12 @@ export async function startFakeBackend(script: (run: BackendRun) => Promise<void
       usageRequests.push(request.headers);
       json(usage);
     } else if (url.includes("/v1/models")) {
-      json({ items: [{ id: "grok-test", displayName: "Grok Test" }] });
+      json({
+        items: [
+          { id: "grok-test", displayName: "Grok Test" },
+          { id: "grok-other", displayName: "Grok Other" },
+        ],
+      });
     } else if (url.endsWith("/RunSSE")) {
       const { requestId } = requestIdSchema.parse(
         protocol.RequestId.fromBinary(body.subarray(5)).toJson(),

@@ -25,6 +25,7 @@ import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
 import { isSilent } from "@clanki/contracts/chats/silence";
 import type { TaskReport } from "@clanki/contracts/chats/tasks";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 import {
   type Chat,
   type ChatMessage,
@@ -34,16 +35,17 @@ import {
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 
-export const chatToolCallStore = Effect.gen(function* () {
+/** Not by the id of the session, because a chat that moved to another provider has a new one. */
+export const createToolCallStore = Effect.fnUntraced(function* (chatId: string) {
   const db = yield* Db;
   const store: ToolCallStore = {
-    add: ({ sessionId, callId, name, origin, input, state }) =>
+    add: ({ callId, name, origin, input, state }) =>
       db
         .query((database) =>
           database
             .insert(toolCalls)
             .values({
-              chatId: sessionId,
+              chatId,
               callId,
               name,
               origin: origin ? JSON.stringify(origin) : null,
@@ -56,7 +58,7 @@ export const chatToolCallStore = Effect.gen(function* () {
         .pipe(Effect.map((added) => added.length > 0)),
 
     // One statement, so two answers that arrive together cannot both succeed.
-    move: ({ sessionId, callId }, from, to, result) =>
+    move: ({ callId }, from, to, result) =>
       db
         .query((database) =>
           database
@@ -64,7 +66,7 @@ export const chatToolCallStore = Effect.gen(function* () {
             .set({ state: to, ...(result === undefined ? {} : { result }) })
             .where(
               and(
-                eq(toolCalls.chatId, sessionId),
+                eq(toolCalls.chatId, chatId),
                 eq(toolCalls.callId, callId),
                 eq(toolCalls.state, from),
               ),
@@ -294,31 +296,44 @@ export const findOpenQuestions = Effect.fnUntraced(function* (chatId: string, id
   return call ? toQuestionPart(call).questions : null;
 });
 
+/** Also of one that was open until this reply moved the chat to another provider. */
 export const saveLateReply = (chatId: string, id: string, reply: QuestionReply) =>
   query((db) =>
     db
       .update(toolCalls)
       .set({ state: "finished", result: JSON.stringify(reply) })
-      .where(and(isOpenQuestion(chatId), eq(toolCalls.callId, id))),
+      .where(
+        and(
+          eq(toolCalls.chatId, chatId),
+          eq(toolCalls.callId, id),
+          inArray(toolCalls.state, ["open", "cancelled"]),
+        ),
+      ),
   );
+
+const closeQuestions = (db: Database, chatId: string) =>
+  db
+    .update(toolCalls)
+    .set({ state: "cancelled" })
+    .where(isOpenQuestion(chatId))
+    .returning({ id: toolCalls.callId });
 
 /** Tells whether there were any. */
 export const closeOpenQuestions = (chatId: string) =>
-  query((db) =>
-    db
-      .update(toolCalls)
-      .set({ state: "cancelled" })
-      .where(isOpenQuestion(chatId))
-      .returning({ id: toolCalls.callId }),
-  ).pipe(Effect.map((closed) => closed.length > 0));
+  query((db) => closeQuestions(db, chatId)).pipe(Effect.map((closed) => closed.length > 0));
 
 export const loadChat = Effect.fnUntraced(function* ({
   id,
   title,
   provider,
   model,
+  nextProvider,
+  nextModel,
   parentId,
-}: Pick<ChatRow, "id" | "title" | "provider" | "model" | "parentId">) {
+}: Pick<
+  ChatRow,
+  "id" | "title" | "provider" | "model" | "nextProvider" | "nextModel" | "parentId"
+>) {
   const [messageRows, callRows] = yield* query((db) =>
     db.batch([
       db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
@@ -330,8 +345,7 @@ export const loadChat = Effect.fnUntraced(function* ({
   const chat: Chat = {
     id,
     title,
-    provider,
-    model,
+    ...(nextProvider === null ? { provider, model } : { provider: nextProvider, model: nextModel }),
     parentId,
     messages: messageRows.map((row): ChatMessage => {
       const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
@@ -417,24 +431,40 @@ export const saveWaitingMessage = Effect.fnUntraced(function* (
   return saved;
 });
 
+/** What an answer can change in a chat that exists. */
+export type ChatChange = Pick<
+  ChatRow,
+  | "id"
+  | "provider"
+  | "model"
+  | "nextProvider"
+  | "nextModel"
+  | "sessionId"
+  | "needsHandover"
+  | "isSaved"
+>;
+
 /**
  * Starts an answer to the waiting messages and the new one. They stop waiting in the same batch, so
- * the AI gets none of them twice.
+ * the AI gets none of them twice. With `switchedTo`, they are the first ones for another provider.
  */
 export const saveAnswerStart = Effect.fnUntraced(function* (
-  chat: { id: string } | typeof chats.$inferInsert,
+  chat: ChatChange | typeof chats.$inferInsert,
   waiting: readonly ChatMessage[],
   message: NewMessage | null,
+  switchedTo: string | null,
 ) {
   const chatId = chat.id;
   const added = message && toMessage(chatId, message);
+  const [firstWaiting] = waiting;
+  const switched: ChatPart[] = switchedTo === null ? [] : [{ type: "switch", to: switchedTo }];
   const results = yield* query((db) =>
     db.batch([
       "userId" in chat
         ? db.insert(chats).values(chat)
         : db
             .update(chats)
-            .set({ notesHash: null, updatedAt: new Date() })
+            .set({ ...chat, notesHash: null, updatedAt: new Date() })
             .where(eq(chats.id, chatId)),
       db
         .update(messages)
@@ -445,6 +475,15 @@ export const saveAnswerStart = Effect.fnUntraced(function* (
             waiting.map(({ id }) => id),
           ),
         ),
+      ...(switchedTo === null ? [] : [closeQuestions(db, chatId)]),
+      ...(firstWaiting && switchedTo !== null
+        ? [
+            db
+              .update(messages)
+              .set({ parts: toStoredParts([...switched, ...firstWaiting.parts]) })
+              .where(eq(messages.id, firstWaiting.id)),
+          ]
+        : []),
       ...(added
         ? [
             ...added.storedImages.map((image) => db.insert(chatImages).values(image)),
@@ -452,7 +491,7 @@ export const saveAnswerStart = Effect.fnUntraced(function* (
               chatId,
               role: added.role,
               status: "done",
-              parts: toStoredParts(added.parts),
+              parts: toStoredParts(firstWaiting ? added.parts : [...switched, ...added.parts]),
             }),
           ]
         : []),
@@ -541,7 +580,10 @@ export type EndedAnswer = ChatMessage & { status: TaskReport["status"] };
 export const saveAnswer = Effect.fnUntraced(function* (
   chat: Pick<ChatRow, "id" | "title" | "parentId">,
   answer: EndedAnswer,
-  { isReplaced, ...saved }: Pick<ChatRow, "isSaved" | "notesHash"> & { isReplaced: boolean },
+  {
+    isReplaced,
+    ...saved
+  }: Pick<ChatRow, "isSaved" | "notesHash" | "needsHandover"> & { isReplaced: boolean },
 ) {
   const { id: chatId, parentId } = chat;
   const { status, error, parts } = answer;
@@ -618,8 +660,10 @@ export const endInterruptedAnswers = Effect.fnUntraced(function* (chatId?: strin
   );
 });
 
-export const saveChatModel = (chatId: string, model: string) =>
-  query((db) => db.update(chats).set({ model }).where(eq(chats.id, chatId)));
+export const saveModelChoice = (chatId: string, { provider, model }: ModelChoice) =>
+  query((db) =>
+    db.update(chats).set({ nextProvider: provider, nextModel: model }).where(eq(chats.id, chatId)),
+  );
 
 export const findChatImage = Effect.fnUntraced(function* (chatId: string, imageId: string) {
   const images = yield* query((db) =>

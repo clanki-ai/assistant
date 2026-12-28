@@ -49,7 +49,7 @@ export const findModelId = (
 export const getOfferedProviders = (
   providers: readonly ProviderInfo[],
   choice: ModelChoice | null,
-  /** For a chat that exists, because its provider has the conversation. */
+  /** For a background task, which stays with the provider that it started with. */
   { isProviderFixed }: { isProviderFixed: boolean },
 ) =>
   providers.filter(

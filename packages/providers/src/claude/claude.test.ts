@@ -139,6 +139,19 @@ describe.skipIf(!claude)("Claude", () => {
     expect(await findTranscripts()).toStrictEqual([]);
   });
 
+  it("goes on with the conversation when another model is chosen", async () => {
+    const { id } = openSession();
+    api.script({ type: "text", text: "Hi Kim." });
+    await collect(openSession({ id, model: "sonnet" }), { text: "I am Kim" });
+
+    api.script({ type: "text", text: "Kim." });
+    await collect(openSession({ id, mustExist: true, model: "haiku" }), { text: "Who am I?" });
+
+    const [request] = api.requests();
+    expect(request?.model).toContain("haiku");
+    expect(JSON.stringify(request?.messages)).toContain("I am Kim");
+  });
+
   it("gives the model only our tools, and nothing from the user's own set-up", async () => {
     const config = join(directory, "config");
     const workspace = join(directory, "claude", "workspace");

@@ -23,18 +23,18 @@ function SettingsLink() {
 }
 
 export function ChatModelPicker({
-  chat: { provider, model },
+  chat: { provider, model, parentId },
   onChoose,
 }: {
   chat: Chat;
-  onChoose: (model: string) => void;
+  onChoose: (choice: { provider: string; model: string }) => void;
 }) {
   return (
     <ModelPicker
       label="Model"
       value={{ provider, model }}
-      isProviderFixed
-      onChoose={(choice) => onChoose(choice.model)}
+      isProviderFixed={parentId !== null}
+      onChoose={onChoose}
     >
       <SettingsLink />
     </ModelPicker>

@@ -260,6 +260,13 @@
       "when": 1798408971743,
       "tag": "0036_one_thread",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1798450056364,
+      "tag": "0037_wide_siren",
+      "breakpoints": true
     }
   ]
 }

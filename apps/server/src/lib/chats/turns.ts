@@ -21,18 +21,24 @@ import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import { getModelForNewThread, getProvider, requireModelChoice } from "#/lib/ai/service.ts";
+import {
+  getModelForNewThread,
+  getProvider,
+  requireModelChoice,
+  requireProviderName,
+} from "#/lib/ai/service.ts";
 import { AGENT_MAX_STEPS, createSystemPrompt } from "#/lib/ai/tools/index.ts";
 import { createAgentTools, type ToolServices } from "#/lib/ai/tools/server.ts";
 import { createTaskTools } from "#/lib/ai/tools/tasks.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
+import { describeHandover, describeOutcome } from "./handover.ts";
 import {
-  chatToolCallStore,
   type ChatRow,
   closeOpenQuestions,
   closeThread,
+  createToolCallStore,
   dropWaitingReports,
   type EndedAnswer,
   endInterruptedAnswers,
@@ -52,9 +58,9 @@ import {
   saveAnswer,
   saveAnswerParts,
   saveAnswerStart,
-  saveChatModel,
   saveEmptyThread,
   saveLateReply,
+  saveModelChoice,
   saveWaitingMessage,
 } from "./store.ts";
 import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
@@ -106,7 +112,16 @@ type Turn = {
 };
 type TurnChat = Pick<
   ChatRow,
-  "id" | "userId" | "title" | "provider" | "model" | "isSaved" | "notesHash" | "parentId"
+  | "id"
+  | "userId"
+  | "title"
+  | "provider"
+  | "model"
+  | "sessionId"
+  | "isSaved"
+  | "needsHandover"
+  | "notesHash"
+  | "parentId"
 >;
 type Lock = { semaphore: Semaphore.Semaphore; users: number };
 
@@ -172,6 +187,14 @@ class TaskNotFound extends AppError {
 
   constructor() {
     super("This chat started no background task with this id", "task_not_found", 404);
+  }
+}
+
+class TaskKeepsProvider extends AppError {
+  readonly _tag = "TaskKeepsProvider";
+
+  constructor() {
+    super("A background task cannot move to another AI", "task_keeps_provider", 409);
   }
 }
 
@@ -367,7 +390,9 @@ const createThread = (userId: string, { provider, model }: ModelChoice, title: s
   model,
   title,
   isThread: true,
+  sessionId: null,
   isSaved: false,
+  needsHandover: false,
   notesHash: null,
   parentId: null,
 });
@@ -411,16 +436,50 @@ export const endThread = Effect.fnUntraced(function* (userId: string) {
   yield* alone(userId, end);
 });
 
-/** From the next answer on. */
+/** From the next message of the user on. */
 export const changeChatModel = Effect.fnUntraced(function* (
   chatId: string,
   userId: string,
-  model: string,
+  choice: ModelChoice,
 ) {
-  yield* findChatRow(chatId, userId);
-  yield* saveChatModel(chatId, model);
-  announce([topics.chat(chatId)]);
+  yield* requireProviderName(choice.provider);
+  const change = Effect.gen(function* () {
+    const chat = yield* findChatRow(chatId, userId);
+    if (chat.parentId !== null && choice.provider !== chat.provider) {
+      return yield* Effect.fail(new TaskKeepsProvider());
+    }
+    yield* saveModelChoice(chatId, choice);
+    yield* announceHistory(chat);
+  });
+  // An answer that starts takes the choice that it read.
+  yield* alone(chatId, change);
 });
+
+/**
+ * With another provider, the conversation there is always a new one. An older one would miss what was
+ * said in between.
+ */
+function applyChoice(chat: ChatRow, history: readonly ChatMessage[]): ChatRow {
+  if (chat.nextProvider === null) {
+    return chat;
+  }
+  const chosen: ChatRow = {
+    ...chat,
+    provider: chat.nextProvider,
+    model: chat.nextModel,
+    nextProvider: null,
+    nextModel: null,
+  };
+  return chosen.provider === chat.provider || history.length === 0
+    ? chosen
+    : {
+        ...chosen,
+        sessionId: crypto.randomUUID(),
+        isSaved: false,
+        needsHandover: true,
+        notesHash: null,
+      };
+}
 
 /** Starts an answer, or keeps the message until that is possible. */
 const addMessage = Effect.fnUntraced(function* (chat: ChatRow, message: NewMessage) {
@@ -462,14 +521,21 @@ const goOn = Effect.fnUntraced(function* (
   message: NewMessage | null,
 ) {
   yield* endInterruptedAnswers(id);
-  const chat = yield* findChatRow(id, userId);
-  const { messages } = yield* loadChat(chat);
+  const current = yield* findChatRow(id, userId);
+  const { messages } = yield* loadChat(current);
+  const waiting = messages.filter(({ status }) => status === "waiting");
+  const history = messages.filter(({ status }) => status !== "waiting");
+  const isAskedByUser = [...waiting, message].some((asked) => asked?.role === "user");
+  // The report of a task still goes to the provider that the chat is with.
+  const chat = isAskedByUser ? applyChoice(current, history) : current;
+  const { provider, model, nextProvider, nextModel, sessionId, needsHandover, isSaved } = chat;
   yield* startTurn({
     chat,
-    values: { id },
+    values: { id, provider, model, nextProvider, nextModel, sessionId, needsHandover, isSaved },
+    isSwitch: sessionId !== current.sessionId,
     message,
-    waiting: messages.filter(({ status }) => status === "waiting"),
-    history: messages.filter(({ status }) => status !== "waiting"),
+    waiting,
+    history,
   });
 });
 
@@ -509,12 +575,15 @@ export type TurnServices = Turns | ToolServices;
 const startTurn = Effect.fnUntraced(function* ({
   chat,
   values,
+  isSwitch = false,
   message,
   waiting,
   history,
 }: {
   chat: TurnChat;
   values: Parameters<typeof saveAnswerStart>[0];
+  /** Whether another provider had the chat until now. */
+  isSwitch?: boolean;
   message: NewMessage | null;
   waiting: readonly ChatMessage[];
   history: readonly ChatMessage[];
@@ -536,18 +605,23 @@ const startTurn = Effect.fnUntraced(function* ({
   // In a message, because a new note in the system prompt would make every chat miss the vendor's cache.
   const news = hashNotes(notes) === chat.notesHash ? undefined : describeNotes(notes);
   const session = provider.openSession({
-    id: chat.id,
+    id: chat.sessionId ?? chat.id,
     mustExist: chat.isSaved,
     systemPrompt: createSystemPrompt(tools, { isTask }),
     tools,
-    toolCalls: yield* chatToolCallStore,
+    toolCalls: yield* createToolCallStore(chat.id),
     webSearch: true,
     questions: true,
     maxSteps: AGENT_MAX_STEPS,
     recall: recallNotes(chat.userId, known).pipe(Effect.provideService(Db, db)),
     ...(chat.model === null ? {} : { model: chat.model }),
   });
-  const { answerId: id, asked } = yield* saveAnswerStart(values, waiting, message);
+  const { answerId: id, asked } = yield* saveAnswerStart(
+    values,
+    waiting,
+    message,
+    isSwitch ? provider.displayName : null,
+  );
   const images = yield* loadImages(asked);
 
   const turn: Turn = {
@@ -569,8 +643,9 @@ const startTurn = Effect.fnUntraced(function* ({
       text: [
         news,
         isTask ? describeUnfinishedWork(history) : undefined,
-        describeUnfinishedCalls(history.at(-1)),
-        describeLeftQuestions(history.at(-1)),
+        ...(chat.needsHandover
+          ? [describeHandover(history)]
+          : [describeUnfinishedCalls(history.at(-1)), describeLeftQuestions(history.at(-1))]),
         ...asked.map(describeMessage),
       ]
         .filter(Boolean)
@@ -645,7 +720,9 @@ const startTask = (
       provider,
       model,
       title,
+      sessionId: null,
       isSaved: false,
+      needsHandover: false,
       notesHash: null,
       parentId: parent.id,
       parentCallId: callId,
@@ -801,10 +878,12 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
   const end = describeStop(turn, outcome);
   const ended: EndedAnswer = { ...applyTurnEvent(turn.answer, end), status: end.status };
   const { notes } = turn.known;
+  // The vendor's copy can miss the message or the calls of an answer that ended early.
+  const isComplete = ended.status === "done" && !turn.isReplaced;
   const reported = yield* saveAnswer(chat, ended, {
     isSaved: turn.session.isSaved,
-    // The vendor's copy can miss the message or the calls of an answer that ended early.
-    notesHash: notes && ended.status === "done" && !turn.isReplaced ? hashNotes(notes) : null,
+    needsHandover: chat.needsHandover && !isComplete,
+    notesHash: notes && isComplete ? hashNotes(notes) : null,
     isReplaced: turn.isReplaced,
   }).pipe(Effect.catchCause((cause) => Effect.as(report(Cause.squash(cause)), null)));
   // From here on nobody can replace it, so the check has to follow at once.
@@ -976,13 +1055,7 @@ function describeUnfinishedCalls(previous: ChatMessage | undefined): string | un
     if (call.type === "question") {
       return `question to the user: ${call.state === "answered" ? "answered" : "not answered"}`;
     }
-    const { name, state } = call;
-    if (state === "finished") {
-      return `${name}: done`;
-    }
-    return state === "failed"
-      ? `${name}: failed, or may still take effect. Check before you try again`
-      : `${name}: did not run`;
+    return `${call.name}: ${describeOutcome(call.state)}`;
   });
   return `[Note from Clanki: your previous answer ended early. Your tool calls in it: ${outcomes.join("; ")}.]`;
 }

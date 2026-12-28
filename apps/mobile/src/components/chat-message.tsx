@@ -136,6 +136,9 @@ function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps)
       </Fold>
     );
   }
+  if (part.type === "switch") {
+    return <SwitchLine to={part.to} />;
+  }
   if (part.type !== "text" || part.text.trim() === "") {
     return null;
   }
@@ -163,6 +166,18 @@ function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps)
     </View>
   ) : (
     <Markdown text={part.text} />
+  );
+}
+
+function SwitchLine({ to }: { to: string }) {
+  const colors = useColors();
+  const line = { flex: 1, height: 1, backgroundColor: colors.border };
+  return (
+    <View style={{ alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={line} />
+      <Text style={{ color: colors.mutedText, fontSize: 13 }}>Switched to {to}</Text>
+      <View style={line} />
+    </View>
   );
 }
 

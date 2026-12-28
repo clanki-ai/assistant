@@ -324,10 +324,17 @@ export const chats = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The AI provider has the conversation, so it cannot move to another one. */
+    /** The AI provider that has the conversation. */
     provider: text().notNull(),
     /** Null for the default of the provider. */
     model: text(),
+    /** What the user chose since, which counts from their next message on. Null when they did not. */
+    nextProvider: text("next_provider"),
+    nextModel: text("next_model"),
+    /** Of the conversation at the provider. Null for the id of the chat, until it moves to another one. */
+    sessionId: text("session_id"),
+    /** Whether the provider may still miss what was said before it took the chat over. */
+    needsHandover: integer("needs_handover", { mode: "boolean" }).notNull().default(false),
     title: text().notNull(),
     /** Whether it is the thread that the user talks to. The others are from before, and stay as they are. */
     isThread: integer("is_thread", { mode: "boolean" }).notNull().default(false),
