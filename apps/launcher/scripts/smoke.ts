@@ -4,19 +4,24 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 assert.ok(process.env.CI, "This installs a service, so it only runs in CI.");
 
 const output = join(import.meta.dirname, "../../../dist/server");
-const home = join(homedir(), ".clanki");
+// Not the default, so that everything has to find it.
+const home = join(homedir(), "clanki data");
 const program = join(home, "server");
 const PORT = 23_460;
 const origin = `http://127.0.0.1:${PORT}`;
 const RESTART_TIMEOUT_MS = 30_000;
+const UPDATE_TIMEOUT_MS = 60_000;
+/** Longer than the system takes to start the launcher again. */
+const BUSY_MS = 8_000;
 
 function clanki(...args: string[]) {
   const { status, stdout, stderr } = spawnSync(join(homedir(), ".local/bin/clanki"), args, {
@@ -33,11 +38,21 @@ const getStatus = (path: string) =>
   );
 
 execFileSync("sh", [join(output, "install.sh")], {
-  env: { ...process.env, CLANKI_DOWNLOAD_URL: `file://${output}` },
+  env: { ...process.env, CLANKI_HOME: home, CLANKI_DOWNLOAD_URL: `file://${output}` },
   stdio: "inherit",
 });
 // Nothing listens there, because CI has no account to sign in with.
 writeFileSync(join(home, ".env"), `PORT=${PORT}\nCONNECT_RELAY=ws://127.0.0.1:9\n`);
+
+// Later releases, which only this machine sees.
+const releases = mkdtempSync(join(tmpdir(), "clanki-releases-"));
+const url = `file://${releases}`;
+process.env.CLANKI_DOWNLOAD_URL = url;
+if (process.platform === "darwin") {
+  execFileSync("launchctl", ["setenv", "CLANKI_DOWNLOAD_URL", url]);
+} else {
+  execFileSync("systemctl", ["--user", "set-environment", `CLANKI_DOWNLOAD_URL=${url}`]);
+}
 
 const setup = clanki("setup");
 assert.match(setup.stdout, /is running/);
@@ -49,21 +64,111 @@ const link = new URL(clanki("link").stdout.trim());
 const session = await fetch(`${origin}/api/session`, {
   method: "POST",
   headers: { "content-type": "application/json" },
-  body: JSON.stringify({ link: link.hash.slice(1) }),
+  // Only an app may update the server.
+  body: JSON.stringify({ link: link.hash.slice(1), app: "iPhone" }),
 });
-assert.equal(session.status, 204);
+assert.equal(session.status, 200);
+const token = /"token":"([^"]+)"/.exec(await session.text())?.[1];
+assert.ok(token);
 
 const findServer = () =>
   spawnSync("pgrep", ["-f", `${program}/.*/host.mjs`], { encoding: "utf8" }).stdout.trim();
-const killed = findServer();
-assert.ok(killed);
-execFileSync("pkill", ["-KILL", "-f", `${program}/.*/host.mjs`]);
-// By its process, because the system can be so quick that there is no moment without an answer.
-const deadline = Date.now() + RESTART_TIMEOUT_MS;
-while (["", killed].includes(findServer()) || (await getStatus("/connect")) !== 200) {
-  assert.ok(Date.now() < deadline, "the system did not start the server again");
-  await sleep(250);
+
+/** The system then starts the launcher again. */
+async function kill(file = "host.mjs") {
+  const killed = findServer();
+  assert.ok(killed);
+  execFileSync("pkill", ["-KILL", "-f", `${program}/.*/${file}`]);
+  // By its process, because the system can be so quick that there is no moment without an answer.
+  const deadline = Date.now() + RESTART_TIMEOUT_MS;
+  while (["", killed].includes(findServer()) || (await getStatus("/connect")) !== 200) {
+    assert.ok(Date.now() < deadline, "the system did not start the server again");
+    await sleep(250);
+  }
 }
+
+const builtVersion = readdirSync(output, { withFileTypes: true }).find((entry) =>
+  entry.isDirectory(),
+)?.name;
+assert.ok(builtVersion);
+const archive = `clanki-server-${process.platform}-${process.arch}.tar.gz`;
+
+/** The same as the build but for its version, and with another server when `source` has one. */
+function publish(version: string, source?: string) {
+  const folder = join(releases, version);
+  cpSync(join(output, builtVersion ?? ""), folder, { recursive: true });
+  if (source !== undefined) {
+    writeFileSync(join(folder, "server/dist/installed.mjs"), source);
+  }
+  execFileSync("tar", ["--gzip", "-cf", archive, version], { cwd: releases });
+  const hash = createHash("sha256")
+    .update(readFileSync(join(releases, archive)))
+    .digest("hex");
+  writeFileSync(join(releases, `${archive}.sha256`), `${hash}  ${archive}\n`);
+  writeFileSync(
+    join(releases, "clanki-server.json"),
+    JSON.stringify({ version, notes: "<ul><li>Faster</li></ul>" }),
+  );
+}
+
+const askUpdate = (method = "GET") =>
+  fetch(`${origin}/api/desktop-update`, {
+    method,
+    headers: { authorization: `Bearer ${token}` },
+  }).then(
+    (response) => response.text(),
+    () => "",
+  );
+async function waitForUpdate(expected: RegExp) {
+  const end = Date.now() + UPDATE_TIMEOUT_MS;
+  let answer = "";
+  while (!expected.test(answer)) {
+    assert.ok(Date.now() < end, `the server did not answer ${expected}, but: ${answer}`);
+    await sleep(500);
+    answer = await askUpdate();
+  }
+  console.info(answer);
+}
+async function startUpdate(version: string) {
+  // It looks for a version soon after it starts.
+  await kill();
+  await waitForUpdate(new RegExp(`"version":"${version}","notes":"• Faster"`));
+  assert.match(await askUpdate("POST"), new RegExp(version));
+}
+
+// It breaks the database first. The session is in there, so an answer shows that the copy is back.
+const BREAK = 'import { writeFileSync } from "node:fs"; writeFileSync("data/clanki.db", "broken");';
+const hasFailed = new RegExp(`"current":"${builtVersion}".*"hasFailed":true`);
+publish("99.0.0", `${BREAK} process.exit(1);`);
+await startUpdate("99.0.0");
+await waitForUpdate(hasFailed);
+
+// The launcher dies while the new version is busy, which must not go on after the copy is back.
+const busyFile = join(home, "busy");
+publish(
+  "99.0.1",
+  `import { mkdirSync } from "node:fs"; mkdirSync(${JSON.stringify(busyFile)});
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${BUSY_MS}); ${BREAK}`,
+);
+await startUpdate("99.0.1");
+while (!existsSync(busyFile)) {
+  await sleep(50);
+}
+await kill("launcher.mjs");
+await waitForUpdate(hasFailed);
+await sleep(BUSY_MS);
+assert.match(await askUpdate(), hasFailed);
+
+publish("99.0.2");
+await startUpdate("99.0.2");
+await waitForUpdate(/"current":"99.0.2","version":null/);
+// From the link to the version in use.
+await kill();
+assert.match(await askUpdate(), /"current":"99.0.2"/);
+assert.deepEqual(
+  readdirSync(join(home, "data")).filter((name) => name.includes("update")),
+  [],
+);
 
 assert.equal(clanki("uninstall").status, 0);
 assert.equal(await getStatus("/connect"), null, "the server still runs");

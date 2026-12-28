@@ -7,14 +7,14 @@ import {
   type DesktopUpdateRequest,
 } from "@clanki/contracts/api/desktop-update";
 
-import { askDesktopApp, type DesktopAppError } from "./desktop-app.ts";
+import { askParent, type ParentError } from "./parent.ts";
 
-/** `install` stops this server, after the answer. Without a desktop app there is nothing to update. */
+/** `install` stops this server, after the answer. Only an installed Clanki has updates. */
 export const runDesktopUpdate = (
   action: DesktopUpdateRequest["action"],
-): Effect.Effect<DesktopUpdate | null, DesktopAppError> =>
-  getConfig().isDesktopApp
-    ? askDesktopApp(
+): Effect.Effect<DesktopUpdate | null, ParentError> =>
+  getConfig().hasUpdates
+    ? askParent(
         desktopUpdateReplySchema,
         (id) => ({ type: "update", id, action }) satisfies DesktopUpdateRequest,
         "10 seconds",

@@ -76,4 +76,10 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" *.tar.gz *.sha256 install.sh
+        # The JSON last, because installed servers download the archives once it is there.
+        run: |
+          gh api -H "Accept: application/vnd.github.html+json" \
+            "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+            --jq '{version: (.tag_name | ltrimstr("v")), notes: .body_html}' > clanki-server.json
+          gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" *.tar.gz *.sha256 install.sh
+          gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" clanki-server.json

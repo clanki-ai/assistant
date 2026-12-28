@@ -321,9 +321,15 @@ importers:
 
   apps/launcher:
     dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@clanki/server-process':
         specifier: workspace:*
         version: link:../../packages/server-process
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
     devDependencies:
       '@clanki/bundle':
         specifier: workspace:*
@@ -978,10 +984,17 @@ importers:
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
 
   packages/server-process:
+    dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
     devDependencies:
       '@types/node':
         specifier: ^26.0.1
         version: 26.0.1
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
 
 packages:
 

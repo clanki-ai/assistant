@@ -4,39 +4,47 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 
+import { getConfig } from "#/config/index.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { parseOrNull } from "@clanki/contracts/parse";
 
-class DesktopAppGone extends AppError {
-  readonly _tag = "DesktopAppGone";
+class ParentGone extends AppError {
+  readonly _tag = "ParentGone";
 
   constructor() {
-    super("The desktop app is gone", "unavailable", 503);
+    super("The program that started Clanki is gone", "unavailable", 503);
   }
 }
 
-class DesktopAppSilent extends AppError {
-  readonly _tag = "DesktopAppSilent";
+class ParentSilent extends AppError {
+  readonly _tag = "ParentSilent";
 
   constructor() {
-    super("The desktop app did not answer", "timeout", 504);
+    super("The program that started Clanki did not answer", "timeout", 504);
   }
 }
 
-export type DesktopAppError = DesktopAppGone | DesktopAppSilent;
+export type ParentError = ParentGone | ParentSilent;
+
+/** `@clanki/server-process` reads these. */
+export function tellParent(message: "migrating" | "migrated"): void {
+  if (getConfig().hasUpdates && process.connected) {
+    process.send?.(message);
+  }
+}
 
 let lastId = 0;
 
-/** Asks the desktop app that started this server, and waits for the reply with the same `type`. */
-export function askDesktopApp<State>(
+/** Asks the desktop app or launcher that started this server, and waits for the reply with the same `type`. */
+export function askParent<State>(
   replySchema: Schema.Codec<{ readonly id: number; readonly state: State }, unknown>,
   makeRequest: (id: number) => Serializable,
   timeout: Duration.Input,
-): Effect.Effect<State, DesktopAppError> {
+): Effect.Effect<State, ParentError> {
   return Effect.suspend(() => {
     if (!process.connected) {
       // Sending would end this process.
-      return Effect.fail(new DesktopAppGone());
+      return Effect.fail(new ParentGone());
     }
     lastId += 1;
     const id = lastId;
@@ -55,7 +63,7 @@ export function askDesktopApp<State>(
   }).pipe(
     Effect.timeoutOrElse({
       duration: timeout,
-      orElse: () => Effect.fail(new DesktopAppSilent()),
+      orElse: () => Effect.fail(new ParentSilent()),
     }),
   );
 }

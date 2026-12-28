@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { answerUpdateRequest, watchForUpdates } from "./updates.ts";
+import { answerUpdateRequest } from "@clanki/server-process/updates";
+
+import { watchForUpdates } from "./updates.ts";
 
 vi.mock(import("@clanki/contracts/log"));
 

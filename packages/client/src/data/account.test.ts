@@ -164,6 +164,19 @@ it.effect("waits until the computer is back with the new version", () =>
   }).pipe(Effect.provide(services)),
 );
 
+it.effect("stops waiting when the computer went back to the version it had", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const { update, updating } = yield* startUpdate(server);
+    server.answer(UPDATE, null);
+    yield* wait("3 seconds");
+    server.answer(UPDATE, data({ ...downloaded, hasFailed: true }));
+    yield* wait("3 seconds");
+    expect(yield* Fiber.join(updating)).toMatchObject({ _tag: "Success" });
+    expect(update.read().data).toMatchObject({ current: "1.0.0", hasFailed: true });
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect("says so when the computer does not come back from an update", () =>
   Effect.gen(function* () {
     const server = fakeServer();
@@ -173,6 +186,6 @@ it.effect("says so when the computer does not come back from an update", () =>
       yield* wait("3 seconds");
     }
     const error = yield* Effect.flip(Effect.flatten(Fiber.join(updating)));
-    expect(error.message).toContain("Open Clanki on your computer");
+    expect(error.message).toContain("has not come back yet");
   }).pipe(Effect.provide(services)),
 );

@@ -1,11 +1,5 @@
-import {
-  desktopUpdateRequestSchema,
-  type DesktopUpdateReply,
-} from "@clanki/contracts/api/desktop-update";
 import { log } from "@clanki/contracts/log";
-import { parseOrNull } from "@clanki/contracts/parse";
-
-import { readReleaseNotes } from "./release-notes.ts";
+import { readReleaseNotes } from "@clanki/server-process/updates";
 
 const FIRST_CHECK_MS = 15_000;
 const CHECK_EVERY_MS = 60 * 60_000;
@@ -67,31 +61,6 @@ export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options
       if (version !== null) {
         updater.quitAndInstall();
       }
-    },
-  };
-}
-
-/** Without updates, which is from source, the answer is that there is none. */
-export function answerUpdateRequest(
-  message: unknown,
-  current: string | null,
-  updates: Updates | null,
-): DesktopUpdateReply | null {
-  const request = parseOrNull(desktopUpdateRequestSchema, message);
-  if (!request) {
-    return null;
-  }
-  if (request.action === "install" && updates) {
-    // After the reply, because this quits the app.
-    setImmediate(updates.install);
-  }
-  return {
-    type: "update",
-    id: request.id,
-    state: {
-      current,
-      version: updates?.getVersion() ?? null,
-      notes: updates?.getNotes() ?? null,
     },
   };
 }

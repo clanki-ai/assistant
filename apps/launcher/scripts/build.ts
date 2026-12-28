@@ -30,6 +30,7 @@ await Promise.all([
 // The one that runs this, which pnpm downloaded in the version that we test.
 cpSync(process.execPath, join(folder, "node"));
 cpSync(join(dirname(process.execPath), "../LICENSE"), join(folder, "LICENSE.node"));
+cpSync(join(launcher, "install.sh"), join(folder, "launcher/install.sh"));
 writeFileSync(join(folder, "clanki"), COMMAND);
 chmodSync(join(folder, "clanki"), 0o755);
 

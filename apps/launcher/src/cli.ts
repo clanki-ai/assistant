@@ -1,18 +1,10 @@
 /** The command `clanki` of an installed server. */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 
-import {
-  command,
-  currentVersion,
-  home,
-  programFolder,
-  serverCommands,
-  serverLog,
-  versionsFolder,
-} from "./paths.ts";
+import { command, home, ownVersion, programFolder, serverCommands, serverLog } from "./paths.ts";
 import { service } from "./service.ts";
 
 const START_TIMEOUT_MS = 60_000;
@@ -53,13 +45,7 @@ async function setUp(): Promise<number | null> {
       `Clanki has not started yet. The end of ${serverLog}:\n\n${readEndOfLog()}\n\nIt keeps trying. Run \`clanki setup\` again once this is solved.`,
     );
   }
-  const version = basename(realpathSync(currentVersion));
-  for (const other of readdirSync(versionsFolder)) {
-    if (other !== version) {
-      rmSync(join(versionsFolder, other), { recursive: true, force: true });
-    }
-  }
-  console.info(`Clanki ${version} is running, and starts again with this computer.`);
+  console.info(`Clanki ${ownVersion} is running, and starts again with this computer.`);
   return runServerCommand(["connect", "--first"]);
 }
 

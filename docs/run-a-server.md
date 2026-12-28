@@ -32,9 +32,17 @@ find `clanki`, use `~/.local/bin/clanki`.
 | `clanki setup`     | Starts Clanki again, for example after you changed a setting |
 | `clanki uninstall` | Removes Clanki, but not your data                            |
 
-Your data is in `~/.clanki`, with Clanki itself in the folder `server` there. A backup can leave that folder
-out. For another place, set `CLANKI_HOME` when you run the install script. To update, run the two commands from [Install](#install) again. Your devices
-stay connected.
+Your data is in `~/.clanki`, with Clanki itself in the folder `server` there. A backup can leave that
+folder out. For another place, set `CLANKI_HOME` when you run the install script.
+
+## Update
+
+Clanki downloads new versions by itself. To install one, open Settings → About in the Clanki app on your
+phone and tap "Restart to update". When the new version does not start, Clanki goes back to the one you
+had, with your data as it was. You can also run the two commands from [Install](#install) again. Your
+devices stay connected.
+
+## Settings and problems
 
 Clanki uses port 3000 on that computer. To change that, write `PORT=3001` in `~/.clanki/.env` and run
 `clanki setup`. [.env.example](../.env.example) has the other settings. When something does not work,

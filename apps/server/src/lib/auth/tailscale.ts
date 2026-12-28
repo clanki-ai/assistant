@@ -12,7 +12,7 @@ import {
   type TailscaleRequest,
   type TailscaleState,
 } from "@clanki/contracts/api/tailscale";
-import { askDesktopApp, type DesktopAppError } from "#/lib/desktop-app.ts";
+import { askParent, type ParentError } from "#/lib/parent.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { PhoneAddress } from "./phone-address.ts";
@@ -44,10 +44,10 @@ export class Tailscale extends Context.Service<
 }
 
 type Action = TailscaleRequest["action"];
-type Ask = (action: Action) => Effect.Effect<TailscaleState, DesktopAppError, Tailscale>;
+type Ask = (action: Action) => Effect.Effect<TailscaleState, ParentError, Tailscale>;
 
 const askForTailscale: Ask = (action) =>
-  askDesktopApp(
+  askParent(
     tailscaleReplySchema,
     (id) => ({ type: "tailscale", id, action }) satisfies TailscaleRequest,
     TIMEOUT,
@@ -79,7 +79,7 @@ const retryLater = Effect.fnUntraced(function* (ask: Ask) {
 export const runTailscale: (
   action: Action,
   ask?: Ask,
-) => Effect.Effect<TailscaleState | null, DesktopAppError, Tailscale | PhoneAddress> =
+) => Effect.Effect<TailscaleState | null, ParentError, Tailscale | PhoneAddress> =
   Effect.fnUntraced(function* (action, ask = askForTailscale) {
     if (!getConfig().isDesktopApp) {
       return null;

@@ -117,6 +117,7 @@ const envSchema = Schema.Struct({
     "https://account.clanki.ai",
   ),
   DESKTOP_APP: optionalText,
+  LAUNCHER: optionalText,
   SENTRY_DSN: optionalText,
   SENTRY_RELEASE: optionalText,
   NODE_ENV: optionalText,
@@ -146,6 +147,8 @@ export type AppConfig = {
     environment: "production" | "development";
   };
   isDesktopApp: boolean;
+  /** Whether the program that started this server can also replace it with a new version. */
+  hasUpdates: boolean;
 };
 
 /** @internal Exported for its tests. */
@@ -166,6 +169,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   const clankiHome = getClankiHome(env);
   const dataDir = join(clankiHome, "data");
   const localOrigin = getLocalOrigin(values.HOST, values.PORT);
+  const isDesktopApp = values.DESKTOP_APP === "1" && process.send !== undefined;
   const baseUrl = values.PUBLIC_URL ?? values.PORTLESS_URL ?? localOrigin;
 
   return {
@@ -196,7 +200,8 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
       release: values.SENTRY_RELEASE,
       environment: values.NODE_ENV === "production" ? "production" : "development",
     },
-    isDesktopApp: values.DESKTOP_APP === "1" && process.send !== undefined,
+    isDesktopApp,
+    hasUpdates: isDesktopApp || (values.LAUNCHER === "1" && process.send !== undefined),
   };
 }
 

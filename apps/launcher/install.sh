@@ -8,7 +8,8 @@ fail() {
   exit 1
 }
 
-# In a function, so that a download of this script that is cut off runs nothing.
+# In a function, so that a download of this script that is cut off runs nothing. The launcher runs it
+# with `--download`, which leaves the version in use as it is.
 main() {
   machine="$(uname -m)"
   # Under Rosetta, `uname` says that an Apple chip is one of Intel.
@@ -54,6 +55,9 @@ main() {
   version="$(ls "$temporary/versions")"
   # The same version can be running from there.
   [ -e "$program/versions/$version" ] || mv "$temporary/versions/$version" "$program/versions/$version"
+  if [ "${1:-}" = --download ]; then
+    return
+  fi
   ln -sfn "versions/$version" "$program/current"
   ln -sf "$program/current/clanki" "$HOME/.local/bin/clanki"
 
@@ -65,4 +69,4 @@ main() {
   esac
 }
 
-main
+main "$@"

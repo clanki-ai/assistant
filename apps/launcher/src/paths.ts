@@ -1,16 +1,22 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
-/** One version, as `scripts/build.ts` puts it together: this file is in the bundle in `launcher`. */
-const version = join(import.meta.dirname, "..");
-export const serverHost = join(version, "server/dist/host.mjs");
-export const serverEntry = join(version, "server/dist/installed.mjs");
-export const serverCommands = join(version, "server/dist/clanki.mjs");
+/** The version of this file, which is in the bundle in `launcher`. */
+const own = join(import.meta.dirname, "..");
+export const ownVersion = basename(own);
+export const serverCommands = join(own, "server/dist/clanki.mjs");
 
 /** Where `install.sh` puts everything, next to the data that it is for. */
-export const programFolder = join(version, "../..");
+export const programFolder = join(own, "../..");
 export const home = join(programFolder, "..");
 export const versionsFolder = join(programFolder, "versions");
+/** An older launcher starts newer versions, so `scripts/build.ts` must keep these where they are. */
+export const describeVersion = (version: string) => ({
+  node: join(versionsFolder, version, "node"),
+  host: join(versionsFolder, version, "server/dist/host.mjs"),
+  entry: join(versionsFolder, version, "server/dist/installed.mjs"),
+  installScript: join(versionsFolder, version, "launcher/install.sh"),
+});
 /** A link to the version in use, so that the service needs no change for a new one. */
 export const currentVersion = join(programFolder, "current");
 export const command = join(homedir(), ".local/bin/clanki");
