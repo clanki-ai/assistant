@@ -49,14 +49,15 @@ pnpm --filter @clanki/mobile publish:update development
 
 Every build listens to one channel on expo.dev. Clanki dev has `development`, and lists its updates when
 it starts. The app from TestFlight has `production`: it downloads an update when it starts, and uses it
-from the start after that. Every merge into `main` publishes to both, so you do not have to.
+from the start after that. Every merge into `main` publishes to both, so you do not have to. Only when
+it changed the API, `production` waits for the next desktop release, because servers get the new API with
+that.
 
 Settings, About shows the version of the build and the update that runs, by the start of its ID on
 expo.dev.
 
-So the app can be newer than your server. A screen that needs something your
-server does not have yet then shows "The server gave an answer that Clanki cannot read." or an error that
-the server gives. Update your server then. Issue #384 is about apps that work with an older server.
+The app and your server must have the same `API_VERSION`. When they do not, the app says which of the two
+to update. CI fails when the API changed since the last release and the number did not.
 
 An app only takes updates with its own major and minor version, which Expo calls the runtime version. Raise
 the minor version when the native app changes: a package with native code, `app.json`, or anything in
@@ -152,7 +153,7 @@ Updates need no setup: the channels, the address and the runtime version are in 
   development build of it. Each push updates both. Keep the label until you close the pull request,
   which also cleans up at Expo.
 - **A merge into `main` that changes the app** sends its JavaScript to Clanki dev and to the app from
-  TestFlight. When the native app differs from that of the last update, it also makes a development
+  TestFlight, which waits for the next desktop release when the API changed. When the native app differs from that of the last update, it also makes a development
   build, and the summary of the run says that TestFlight needs a new build. Run `release:ios` for that:
   until then, the app from TestFlight gets no updates.
 - **"iPhone development build"** under Actions makes a development build of any branch, and shows the

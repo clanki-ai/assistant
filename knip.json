@@ -34,6 +34,7 @@
       "project": ["**/*.ts!", "!src/testing/**!"]
     },
     "packages/contracts": {
+      "entry": ["scripts/*.ts!"],
       "includeEntryExports": true
     },
     "packages/db": {

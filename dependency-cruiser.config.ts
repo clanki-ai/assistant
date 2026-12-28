@@ -69,7 +69,10 @@ const forbidden: IForbiddenRuleType[] = [
     name: "client-code-without-node",
     comment: "The browser or the phone uses these, and does not have what Node provides.",
     severity: "error",
-    from: { path: "^packages/(client|connect|contracts)/" },
+    from: {
+      path: "^packages/(client|connect|contracts)/",
+      pathNot: "^packages/contracts/scripts/",
+    },
     to: { dependencyTypes: ["core"] },
   },
   {

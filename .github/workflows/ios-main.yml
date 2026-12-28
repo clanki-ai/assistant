@@ -62,8 +62,14 @@ jobs:
           COMMIT: ${{ steps.published.outputs.commit }}
         run: pnpm --filter @clanki/mobile check:runtime-version "$COMMIT"
       - run: pnpm --filter @clanki/mobile publish:update development
-      # Assumes that the server is as new as the app (issue #384).
-      - run: pnpm --filter @clanki/mobile publish:update production
+      # Servers only get a new API with a release. `desktop-release.yml` then sends what waited for it.
+      - id: api
+        run: pnpm --filter @clanki/contracts check:api-version
+      - if: steps.api.outputs.released == 'true'
+        run: pnpm --filter @clanki/mobile publish:update production
+      - if: steps.api.outputs.released != 'true'
+        run: |
+          echo "The API changed since the last release. The app from TestFlight gets this update after the next one." >> "$GITHUB_STEP_SUMMARY"
       - if: steps.native.outputs.native == 'true'
         run: |
           echo "The native app changed. The app from TestFlight gets no updates until you run \`pnpm --filter @clanki/mobile release:ios\` on your Mac." >> "$GITHUB_STEP_SUMMARY"

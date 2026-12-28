@@ -84,3 +84,26 @@ jobs:
         run: |
           gh release upload "$TAG" --clobber *.dmg *.zip *.blockmap
           gh release upload "$TAG" --clobber latest-mac.yml
+
+  # What waited for a server with the same API. From `main`, which can be newer than the release.
+  phone:
+    needs: installer
+    if: vars.IOS_UPDATES == 'on'
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    permissions:
+      contents: read
+    concurrency: ios-updates
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: useblacksmith/checkout@v1
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - id: api
+        run: pnpm --filter @clanki/contracts check:api-version
+      - if: steps.api.outputs.released == 'true'
+        run: pnpm --filter @clanki/mobile publish:update production
