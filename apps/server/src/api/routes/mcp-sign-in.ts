@@ -3,14 +3,15 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { mcpSignInApi } from "@clanki/contracts/api/endpoints";
 
-import { runAppApiEffect, runDesktopApiEffect } from "#/lib/api/effect.ts";
+import { runAppApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
+import { getPhone } from "#/lib/mcp.ts";
 import { cancelSignIn, completeOnPhone, waitForSignIn } from "@clanki/mcp/sign-in";
 
 export const mcpSignInRoute = defineRoute(mcpSignInApi, {
   GET: ({ request }) =>
-    runDesktopApiEffect(request, (userId) =>
-      Effect.map(waitForSignIn(userId), (server) => apiSuccess(server)),
+    runAppApiEffect(request, (userId, session) =>
+      Effect.map(waitForSignIn(userId, getPhone(session)), (server) => apiSuccess(server)),
     ),
   /** Finds no sign-in when another session began it. */
   POST: ({ request, readBody }) =>
@@ -20,5 +21,7 @@ export const mcpSignInRoute = defineRoute(mcpSignInApi, {
       }),
     ),
   DELETE: ({ request }) =>
-    runDesktopApiEffect(request, () => Effect.as(cancelSignIn, apiSuccess({ cancelled: true }))),
+    runAppApiEffect(request, (_userId, session) =>
+      Effect.as(cancelSignIn(getPhone(session)), apiSuccess({ cancelled: true })),
+    ),
 });

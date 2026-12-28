@@ -5,18 +5,34 @@ import { Platform } from "react-native";
 import {
   addMcpServer,
   completeMcpSignIn,
+  keepWaitingForMcpSignIn,
   signInToMcpServer,
 } from "@clanki/client/data/mcp-servers";
 import { MCP_RETURN_URL } from "@clanki/contracts/connect/account";
+import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
 import { mcpSignInAnswerSchema, type McpSignInStep } from "@clanki/contracts/integrations/mcp";
 import { parseOrNull } from "@clanki/contracts/parse";
 
-/** Older versions of iOS cannot give an https address to an app. */
-export const canSignInHere = Number.parseFloat(String(Platform.Version)) >= 17.4;
+/** Older versions of iOS cannot give an https address to an app. A sign-in with a code needs none. */
+export const canSignInHere = (catalogId: string | null) =>
+  Number.parseFloat(String(Platform.Version)) >= 17.4 ||
+  mcpCatalog.some(({ id, app }) => id === catalogId && app !== undefined);
+
+export type SignInCode = Extract<McpSignInStep, { type: "code" }>;
+/** Gets null once the code is of no use any more. */
+type ShowCode = (code: SignInCode | null) => void;
 
 /** Gives whether the server is connected, because the user can also close the page. */
-const follow = Effect.fnUntraced(function* (step: McpSignInStep) {
+const follow = Effect.fnUntraced(function* (step: McpSignInStep, showCode: ShowCode) {
   if (step.type === "connected") {
+    return true;
+  }
+  if (step.type === "code") {
+    showCode(step);
+    yield* Effect.ensuring(
+      keepWaitingForMcpSignIn,
+      Effect.sync(() => showCode(null)),
+    );
     return true;
   }
   const result = yield* Effect.promise(() =>
@@ -34,7 +50,8 @@ const follow = Effect.fnUntraced(function* (step: McpSignInStep) {
   return true;
 });
 
-export const connectMcpServer = (catalogId: string) =>
-  Effect.flatMap(addMcpServer({ catalogId }), follow);
+export const connectMcpServer = (catalogId: string) => (showCode: ShowCode) =>
+  Effect.flatMap(addMcpServer({ catalogId }), (step) => follow(step, showCode));
 
-export const signInAgain = (id: string) => Effect.flatMap(signInToMcpServer(id), follow);
+export const signInAgain = (id: string) => (showCode: ShowCode) =>
+  Effect.flatMap(signInToMcpServer(id), (step) => follow(step, showCode));

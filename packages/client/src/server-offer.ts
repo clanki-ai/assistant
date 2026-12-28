@@ -44,6 +44,10 @@ export function getServerOffer(offered: string, servers: readonly McpServerRecor
   return entry ? { type: "available", entry } : { type: "gone" };
 }
 
+/** Where the user chooses what Clanki can read there, or null when signing in was enough. */
+export const getAccessUrl = ({ catalogId }: Pick<McpServerRecord, "catalogId">) =>
+  mcpCatalog.find(({ id }) => id === catalogId)?.app?.accessUrl ?? null;
+
 /** Sent as the words of the user, so without a name that the server chose itself. */
 export function getContinueMessage({ catalogId }: McpServerRecord) {
   const entry = mcpCatalog.find(({ id }) => id === catalogId);

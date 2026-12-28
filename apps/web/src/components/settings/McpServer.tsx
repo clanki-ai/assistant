@@ -12,6 +12,7 @@ import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integra
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { IntegrationItem, LetterTile } from "#/components/settings/IntegrationItem.tsx";
+import { McpAccess } from "#/components/settings/McpAccess.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
 import { useMcpSignInAgain } from "#/lib/mcp-sign-in.ts";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +97,7 @@ export function McpServerDetails({
         </div>
       </div>
 
-      {signIn.url === null ? (
+      {signIn.page === null ? (
         <>
           <ErrorAlert title={`Clanki cannot use ${name} now`} error={lastError} />
           <ErrorAlert title="Could not sign in" error={signIn.error} />
@@ -130,9 +131,11 @@ export function McpServerDetails({
           ) : null}
         </>
       ) : (
-        <McpSignInSteps url={signIn.url} onCancel={signIn.cancel} />
+        <McpSignInSteps page={signIn.page} onCancel={signIn.cancel} />
       )}
       <ErrorAlert title="Could not cancel the sign-in" error={signIn.cancelError} />
+
+      <McpAccess server={server} />
 
       <RenameForm key={name} server={server} />
 

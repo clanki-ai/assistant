@@ -206,3 +206,74 @@ it("does not call an address that a phone chose", async () => {
   session = { ...testSession, kind: "app" };
   expect(await add(notes.url)).toMatchObject({ status: 403 });
 });
+
+const codeStepSchema = Schema.Struct({
+  type: Schema.Literal("code"),
+  url: Schema.String,
+  code: Schema.String,
+});
+
+async function startCodeServer() {
+  await notes.close();
+  notes = await startNotesServer({ clientId: "clanki-app" });
+  catalog.push({
+    id: "notes",
+    name: "My Notes",
+    description: "",
+    url: notes.url,
+    app: { clientId: "clanki-app", accessUrl: "https://notes.example/access" },
+  });
+}
+const waitForServer = () => ask("GET", mcpSignInApi.path);
+
+it("signs in with a code, renews that access, and signs in with a new code", async () => {
+  await startCodeServer();
+  const step = parseData(codeStepSchema, (await choose({ catalogId: "notes" })).text);
+  expect(step.code).toBe("ABCD-1234");
+  const waiting = waitForServer();
+  expect(await list()).toStrictEqual([]);
+  notes.answerCodes("");
+  const server = parseData(mcpSignInApi.endpoints.GET.data, (await waiting).text);
+  expect(server).toMatchObject({ name: "My Notes", catalogId: "notes", status: "connected" });
+
+  notes.endAccess();
+  await ask("POST", mcpCheckApi.path);
+  expect(await list()).toStrictEqual([server]);
+  notes.revoke();
+  await ask("POST", mcpCheckApi.path);
+  expect(await list()).toMatchObject([{ status: "expired" }]);
+
+  const again = await ask("POST", `/api/mcp-servers/${server.id}/sign-in`);
+  parseData(codeStepSchema, again.text);
+  notes.answerCodes("");
+  await waitForServer();
+  expect(await list()).toStrictEqual([server]);
+  const leaked = notes.secrets.filter((secret) => answers.some((text) => text.includes(secret)));
+  expect(leaked).toStrictEqual([]);
+});
+
+it("tells when the user refuses the code or cancels", async () => {
+  await startCodeServer();
+  await choose({ catalogId: "notes" });
+  notes.answerCodes("access_denied");
+  expect((await waitForServer()).text).toContain("did not let Clanki in");
+
+  await choose({ catalogId: "notes" });
+  await ask("DELETE", mcpSignInApi.path);
+  notes.answerCodes("");
+  expect((await waitForServer()).text).toContain("cancelled");
+  expect(await list()).toStrictEqual([]);
+});
+
+it("lets only the phone that asked for a code wait for it or cancel it", async () => {
+  await startCodeServer();
+  session = { ...testSession, kind: "app", id: "phone" };
+  await choose({ catalogId: "notes" });
+  session = { ...testSession, kind: "app", id: "other-phone" };
+  expect(await waitForServer()).toMatchObject({ status: 409 });
+  await ask("DELETE", mcpSignInApi.path);
+
+  session = { ...testSession, kind: "app", id: "phone" };
+  notes.answerCodes("");
+  expect(await waitForServer()).toMatchObject({ status: 200 });
+});
