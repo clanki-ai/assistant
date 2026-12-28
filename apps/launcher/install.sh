@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs or updates Clanki for the current user:
-#   curl -fsSL https://github.com/clanki-ai/assistant/releases/latest/download/install.sh | sh
+#   curl -fsSL https://clanki.ai/server.sh | sh
 set -eu
 
 fail() {
