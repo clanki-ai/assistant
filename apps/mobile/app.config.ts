@@ -8,6 +8,18 @@ import { toRuntimeVersion } from "./scripts/runtime-version.ts";
 /** Development has its own id, and so its own data and keychain. */
 const isRelease = process.env.CLANKI_RELEASE === "1";
 
+const bundleIdentifier = isRelease ? "ai.clanki.app" : "ai.clanki.app.dev";
+
+/** One of the four places in the widget. The phone app fills in the apps of the owner. */
+const appParameter = (title: string) => ({
+  title,
+  type: "enum" as const,
+  dynamic: true,
+  values: [{ name: "Automatic", value: "Automatic" }],
+  // iOS shows this as it is until the owner chooses.
+  default: "Automatic",
+});
+
 /**
  * The development client asks for the local network, and means to take that out of a release build
  * itself, but does not.
@@ -30,7 +42,7 @@ const app: ExpoConfig = {
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
   ios: {
-    bundleIdentifier: isRelease ? "ai.clanki.app" : "ai.clanki.app.dev",
+    bundleIdentifier,
     config: { usesNonExemptEncryption: false },
     // For `MCP_RETURN_URL`. The account service names these apps in return.
     associatedDomains: ["webcredentials:account.clanki.ai"],
@@ -61,6 +73,35 @@ const app: ExpoConfig = {
       },
     ],
     "expo-notifications",
+    [
+      "expo-widgets",
+      {
+        bundleIdentifier: `${bundleIdentifier}.widgets`,
+        groupIdentifier: `group.${bundleIdentifier}`,
+        widgets: [
+          {
+            name: "AppsWidget",
+            displayName: "Apps",
+            description: "Opens your apps.",
+            ios: {
+              supportedFamilies: ["systemSmall"],
+              // It has its own, because four icons with a name need the room.
+              contentMarginsDisabled: true,
+              configuration: {
+                title: "Apps",
+                description: "Choose the apps that it opens.",
+                parameters: {
+                  topLeft: appParameter("Top left"),
+                  topRight: appParameter("Top right"),
+                  bottomLeft: appParameter("Bottom left"),
+                  bottomRight: appParameter("Bottom right"),
+                },
+              },
+            },
+          },
+        ],
+      },
+    ],
     ["expo-dev-client", { toolsButton: false, addGeneratedScheme: !isRelease }],
   ],
   experiments: { reactCompiler: true },

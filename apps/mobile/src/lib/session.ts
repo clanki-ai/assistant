@@ -6,6 +6,7 @@ import * as SecureStore from "expo-secure-store";
 import { type ServerSession, serverSessionSchema, type SessionEnd } from "@clanki/client/platform";
 import { log } from "@clanki/contracts/log";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
+import { clearAppsWidget } from "#/lib/apps-widget.ts";
 import { getServerName } from "#/lib/server-name.ts";
 
 const KEY = "session";
@@ -49,6 +50,7 @@ export const keepSession = (opened: ServerSession) =>
 
 export const forgetSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   yield* Effect.promise(() => SecureStore.deleteItemAsync(KEY));
+  clearAppsWidget();
   // The server cannot always be told, and must not reach this phone any more.
   yield* Effect.promise(() => unregisterForNotificationsAsync());
   // Several requests can find out, and only the first knows the server.
