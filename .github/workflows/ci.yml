@@ -57,5 +57,4 @@ jobs:
           path: node_modules/.vite/task-cache
           key: ${{ steps.task-cache.outputs.cache-primary-key }}
 
-      - run: pnpm smoke dev
-      - run: pnpm smoke start
+      - run: pnpm smoke
