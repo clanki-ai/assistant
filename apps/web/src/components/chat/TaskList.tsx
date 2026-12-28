@@ -4,7 +4,13 @@ import { chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
 import { useQuery } from "@clanki/client/react";
 import { isAtWork, TASK_STATE_LABELS } from "@clanki/client/tasks";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import {
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
 
 import { ActivityDot } from "./ActivityDot.tsx";
 
@@ -12,10 +18,14 @@ export function TaskList({ onOpen }: { onOpen: () => void }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { data: thread } = useQuery(threadQuery());
   const { data: tasks, error } = useQuery(thread ? chatTasksQuery(thread.id) : null);
-  const atWork = tasks?.filter((task) => isAtWork(task));
+  const atWork = tasks?.filter((task) => isAtWork(task)) ?? [];
 
+  if (atWork.length === 0 && !error) {
+    return null;
+  }
   return (
-    <>
+    <SidebarGroup>
+      <SidebarGroupLabel>Background tasks</SidebarGroupLabel>
       <div className="pb-2 empty:hidden">
         <ErrorAlert
           title={
@@ -24,11 +34,8 @@ export function TaskList({ onOpen }: { onOpen: () => void }) {
           error={error}
         />
       </div>
-      {thread === null || atWork?.length === 0 ? (
-        <p className="m-0 px-3 text-sm text-muted-foreground">None at work</p>
-      ) : null}
       <SidebarMenu>
-        {atWork?.map(({ id, title, state }) => (
+        {atWork.map(({ id, title, state }) => (
           <SidebarMenuItem key={id}>
             <SidebarMenuButton
               isActive={pathname === `/chats/${id}`}
@@ -41,6 +48,6 @@ export function TaskList({ onOpen }: { onOpen: () => void }) {
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
-    </>
+    </SidebarGroup>
   );
 }

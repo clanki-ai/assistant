@@ -1,6 +1,5 @@
 import { getRouteApi, Link, useLocation } from "@tanstack/react-router";
 import {
-  AppWindow,
   ArrowDownToLine,
   CircleCheck,
   Bug,
@@ -13,6 +12,7 @@ import {
 import { threadQuery } from "@clanki/client/data/chats";
 import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
+import { AppList } from "#/components/apps/AppList.tsx";
 import { ActivityDot } from "#/components/chat/ActivityDot.tsx";
 import { TaskList } from "#/components/chat/TaskList.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -23,8 +23,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -34,7 +32,6 @@ import {
 } from "@/components/ui/sidebar";
 
 const PAGES = [
-  { to: "/apps", label: "Apps", icon: AppWindow },
   { to: "/data", label: "Data", icon: Database },
   { to: "/automations", label: "Automations", icon: Workflow },
 ] as const;
@@ -83,51 +80,56 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="pl-[env(safe-area-inset-left)]">
-        <SidebarGroup>
-          <SidebarGroupLabel>Background tasks</SidebarGroupLabel>
-          <TaskList onOpen={closeSheet} />
-        </SidebarGroup>
+        <AppList onOpen={closeSheet} />
+        <TaskList onOpen={closeSheet} />
       </SidebarContent>
 
-      <SidebarFooter className="pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <SidebarFooter className="border-t pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <ErrorAlert title="Could not look for an update" error={update.error} />
         <ErrorAlert title="Could not start the update" error={install.error} />
-        <div className="flex items-center justify-between gap-1">
-          <nav aria-label="Pages" className="flex items-center gap-1">
-            <FooterLink
-              label="Settings"
-              render={<Link to="." search={{ settings: "account" }} onClick={closeSheet} />}
-            >
-              <Settings aria-hidden />
-            </FooterLink>
+        <nav aria-label="Pages" className="[--radius:var(--radius-xl)]">
+          <SidebarMenu>
             {PAGES.map(({ to, label, icon: Icon }) => (
-              <FooterLink
-                key={to}
-                label={label}
-                isActive={pathname === to || pathname.startsWith(`${to}/`)}
-                render={<Link to={to} onClick={closeSheet} />}
-              >
-                <Icon aria-hidden />
-              </FooterLink>
+              <SidebarMenuItem key={to}>
+                <SidebarMenuButton
+                  isActive={pathname === to || pathname.startsWith(`${to}/`)}
+                  render={<Link to={to} onClick={closeSheet} />}
+                >
+                  <Icon aria-hidden />
+                  <span>{label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             ))}
-            {import.meta.env.VITE_SENTRY_DSN ? (
-              <FooterLink
-                label="Report issue"
-                onClick={() => {
-                  closeSheet();
-                  void openReportIssueDialog();
-                }}
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="." search={{ settings: "account" }} onClick={closeSheet} />}
               >
-                <Bug aria-hidden />
-              </FooterLink>
-            ) : null}
-          </nav>
+                <Settings aria-hidden />
+                <span>Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </nav>
+        <div className="flex items-center gap-1 empty:hidden">
+          {import.meta.env.VITE_SENTRY_DSN ? (
+            <SidebarMenuButton
+              aria-label="Report issue"
+              title="Report issue"
+              className="w-8 justify-center p-0 text-sidebar-foreground/70 pointer-coarse:w-11 has-[>svg:first-child]:pl-0 has-[>svg:last-child]:pr-0 [&_svg]:size-[1.125rem]"
+              onClick={() => {
+                closeSheet();
+                void openReportIssueDialog();
+              }}
+            >
+              <Bug aria-hidden />
+            </SidebarMenuButton>
+          ) : null}
           {newVersion === null && currentVersion !== null ? (
             <span
               role="img"
               aria-label={`Clanki ${currentVersion} is up to date`}
               title={`Clanki ${currentVersion} is up to date`}
-              className="flex size-7 items-center justify-center text-sidebar-foreground/50 [&_svg]:size-[1.125rem]"
+              className="ml-auto flex size-7 items-center justify-center text-sidebar-foreground/50 [&_svg]:size-[1.125rem]"
             >
               <CircleCheck aria-hidden />
             </span>
@@ -138,7 +140,7 @@ export function AppSidebar() {
                 render={
                   <Button
                     size="icon-sm"
-                    className="rounded-full"
+                    className="ml-auto rounded-full"
                     aria-label={`Update to ${newVersion}`}
                     title={`Update to ${newVersion}`}
                   />
@@ -163,20 +165,5 @@ export function AppSidebar() {
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
-  );
-}
-
-/** Only an icon, so the label is its name and its tooltip. */
-function FooterLink({
-  label,
-  ...props
-}: React.ComponentProps<typeof SidebarMenuButton> & { label: string }) {
-  return (
-    <SidebarMenuButton
-      aria-label={label}
-      title={label}
-      className="w-8 justify-center p-0 [&_svg]:size-[1.125rem] text-sidebar-foreground/70 pointer-coarse:w-11 has-[>svg:first-child]:pl-0 has-[>svg:last-child]:pr-0"
-      {...props}
-    />
   );
 }

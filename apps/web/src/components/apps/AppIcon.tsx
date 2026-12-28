@@ -82,6 +82,7 @@ import {
   type AppIcon as AppIconValue,
   type AppSymbol,
 } from "@clanki/contracts/apps/icon";
+import { cn } from "@/lib/utils";
 
 const SYMBOLS: Record<AppSymbol, LucideIcon> = {
   app: LayoutGrid,
@@ -161,15 +162,25 @@ const SYMBOLS: Record<AppSymbol, LucideIcon> = {
   shield: Shield,
 };
 
-export function AppIcon({ icon: { symbol, color } }: { icon: AppIconValue }) {
+export function AppIcon({
+  icon: { symbol, color },
+  isSmall = false,
+}: {
+  icon: AppIconValue;
+  isSmall?: boolean;
+}) {
   const Drawing = SYMBOLS[symbol];
   return (
     <span
-      className="flex size-9 shrink-0 items-center justify-center rounded-[10px] text-white"
+      className={cn(
+        "flex shrink-0 items-center justify-center text-white",
+        isSmall ? "size-5 rounded-[6px]" : "size-9 rounded-[10px]",
+      )}
       style={{ backgroundColor: APP_COLOR_VALUES[color] }}
       aria-hidden
     >
-      <Drawing className="size-5" />
+      {/* A row of the sidebar sets the size of its icons. */}
+      <Drawing className={isSmall ? "size-3.5!" : "size-5"} />
     </span>
   );
 }
