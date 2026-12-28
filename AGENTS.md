@@ -24,7 +24,7 @@ pnpm smoke             # `pnpm smoke dev` and `pnpm smoke start` run one half ea
 
 Run `pnpm pr:check` before every commit and push, and fix what fails. It includes uncommitted and new
 files. Run it without a pipe, which hides the exit code: its output is short, and names a log with the
-rest. CI runs `pnpm smoke` on every pull request, so run it yourself only when you change how the app
+rest. Give it 10 minutes, because its tests wait while two other worktrees run theirs. CI runs `pnpm smoke` on every pull request, so run it yourself only when you change how the app
 builds, starts or signs in, or `scripts/smoke.ts`.
 Extend `scripts/smoke.ts` when a change adds something that every user depends on.
 

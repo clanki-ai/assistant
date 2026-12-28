@@ -26,9 +26,9 @@ export default defineConfig({
       "check:code": "vp check && effect-tsgo oxlint --config effect.oxlintrc.json --deny-warnings",
       "check:boundaries": "depcruise --config dependency-cruiser.config.ts apps packages",
       "check:deps": "knip --no-config-hints && knip --production",
-      "check:tests": "vp test run",
+      "check:tests": "node scripts/take-turn.ts vp test run",
       "check:changed-tests": {
-        command: "vp test run --changed origin/main",
+        command: "node scripts/take-turn.ts vp test run --changed origin/main",
         // The result depends on the state of git, which the cache does not follow.
         cache: false,
       },
