@@ -1,0 +1,79 @@
+name: Server release
+
+on:
+  release:
+    types: [published]
+  # To build again for a release of which the build failed.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of an existing release, such as v0.4.0
+        required: true
+  # Only builds and tries it, on every system. Nothing else runs it as a service.
+  pull_request:
+    paths:
+      - .github/workflows/server-release.yml
+      - apps/launcher/**
+      - packages/{bundle,server-process}/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-release-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The archive is for the system that builds it. macOS is Apple Silicon.
+        runner:
+          - macos-latest
+          - blacksmith-2vcpu-ubuntu-2604
+          - blacksmith-2vcpu-ubuntu-2604-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      # pnpm downloads the Node version of `devEngines`.
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm server:archive
+        env:
+          CLANKI_VERSION: ${{ env.TAG }}
+      - if: runner.os == 'Linux'
+        run: sudo loginctl enable-linger "$USER"
+      - run: pnpm --filter @clanki/launcher smoke
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.runner }}
+          path: |
+            dist/server/*.tar.gz
+            dist/server/*.sha256
+            dist/server/install.sh
+          compression-level: 0
+
+  # Once all of them work, so that a release never has only some.
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: archive
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" *.tar.gz *.sha256 install.sh

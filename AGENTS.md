@@ -15,6 +15,7 @@ pnpm try               # runs your change in the background, to look at it; see 
 pnpm desktop           # `pnpm desktop:dev` for hot reload
 pnpm desktop:installer # the `.dmg` in `dist/desktop`; `--dir` for only the app, `--signed` to notarize
 pnpm desktop:notes     # has Claude write what the notes of the next release would say
+pnpm server:archive    # the server without the desktop app, in `dist/server`; see `apps/launcher`
 pnpm db:generate       # after changing the database schema
 pnpm generate-routes   # after changing routes while no dev server runs
 pnpm pr:check          # what your changes since `origin/main` need; `pnpm fix` corrects what it can

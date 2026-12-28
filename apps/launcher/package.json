@@ -1,0 +1,17 @@
+{
+  "name": "@clanki/launcher",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "archive": "node scripts/build.ts",
+    "smoke": "node scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@clanki/server-process": "workspace:*"
+  },
+  "devDependencies": {
+    "@clanki/bundle": "workspace:*",
+    "@types/node": "^26.0.1",
+    "vite-plus": "catalog:"
+  }
+}
