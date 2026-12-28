@@ -100,7 +100,8 @@ Xcode 26 or later, fastlane and CocoaPods on your Mac (`brew install fastlane co
      to both.
    - to make an App Store Connect API key, with which later uploads need no Apple sign-in: yes.
 
-   It then registers `ai.clanki.app` and makes the app in App Store Connect. It also makes a group
+   It then registers `ai.clanki.app`, and `ai.clanki.app.widgets` for the widget on the Home Screen,
+   and makes the app in App Store Connect. It also makes a group
    for internal testers, "Team (Expo)", with the admins of your Apple team, so with you in it.
 
 4. Install [TestFlight](https://apps.apple.com/app/testflight/id899247664) on your iPhone, signed in

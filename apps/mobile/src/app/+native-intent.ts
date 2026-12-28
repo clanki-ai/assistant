@@ -1,13 +1,15 @@
+import { readAppLink } from "#/lib/app-link.ts";
 import { receiveLink } from "#/lib/opened-link.ts";
 import { getSession } from "#/lib/session.ts";
 
 /**
  * Every app and website can open our links. One to an unknown screen crashes a release build, so
- * none opens a screen, and only the pairing screen gets to see them.
+ * only that of an app on the Home Screen opens a screen, and only the pairing screen gets to see
+ * the others.
  */
-export function redirectSystemPath({ path }: { path: string }): null {
+export function redirectSystemPath({ path }: { path: string }): string | null {
   if (path.startsWith("clanki://connect?") && getSession() === null) {
     receiveLink(path);
   }
-  return null;
+  return readAppLink(path);
 }
