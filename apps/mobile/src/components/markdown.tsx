@@ -1,4 +1,5 @@
 import type { ListItem, Nodes, PhrasingContent, Table } from "mdast";
+import { openBrowserAsync, WebBrowserPresentationStyle } from "expo-web-browser";
 import { createContext, type ReactNode, use } from "react";
 import { Alert, Linking, ScrollView, Text, type TextStyle, View } from "react-native";
 
@@ -30,7 +31,10 @@ function ParagraphText({ children, style }: { children: ReactNode; style?: TextS
 function askToOpen(link: string) {
   const { host } = new URL(link);
   const open = () =>
-    Linking.openURL(link).catch(() => Alert.alert("Could not open the link", link));
+    (host
+      ? openBrowserAsync(link, { presentationStyle: WebBrowserPresentationStyle.PAGE_SHEET })
+      : Linking.openURL(link)
+    ).catch(() => Alert.alert("Could not open the link", link));
   Alert.alert(host ? `Open ${host}?` : "Write a mail?", link, [
     { text: "Cancel", style: "cancel" },
     { text: "Open", onPress: () => void open() },
