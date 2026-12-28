@@ -25,6 +25,7 @@ import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { createSession, deleteSession, findSession } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
+import { findInviteNeed } from "#/lib/spaces/members.ts";
 import { answerDevice } from "#/server.ts";
 
 import { readAccountEmail } from "./account.ts";
@@ -248,6 +249,7 @@ it("asks for a sign-in when the relay requires an account, and notices when it i
     account: "missing",
     signIn: null,
   });
+  expect(await runEffect(findInviteNeed)).toBe("sign-in-to-connect");
 
   expect(await runEffect(signInToConnect)).toMatchObject({ account: "missing", signIn: request });
   const waiting = await findSocket(2);

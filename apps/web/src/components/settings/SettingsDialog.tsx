@@ -38,12 +38,12 @@ export function SettingsDialog() {
           <DialogTitle className="flex h-10 items-center px-3 max-md:pl-[max(0.75rem,calc(var(--window-buttons-width)-0.5rem))]">
             Settings
           </DialogTitle>
-          <SidebarMenu className="-m-1 w-auto p-1 max-md:grid max-md:auto-cols-fr max-md:grid-flow-col">
+          <SidebarMenu className="-m-1 w-auto p-1 max-md:grid max-md:auto-cols-[minmax(min-content,1fr)] max-md:grid-flow-col">
             {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
               <SidebarMenuItem key={id}>
                 <SidebarMenuButton
                   isActive={id === shown}
-                  className="max-md:h-14 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-0 max-md:text-xs max-md:has-[>svg:first-child]:pl-0 max-md:pointer-coarse:h-14"
+                  className="max-md:h-14 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-0 max-md:text-xs max-md:py-1 max-md:has-[>svg:first-child]:pl-0 max-md:pointer-coarse:h-14"
                   render={
                     <Link
                       ref={id === shown ? currentLink : undefined}
@@ -55,7 +55,9 @@ export function SettingsDialog() {
                   }
                 >
                   <Icon aria-hidden />
-                  <span>{label}</span>
+                  <span className="max-md:text-center max-md:leading-tight max-md:wrap-normal max-md:whitespace-normal!">
+                    {label}
+                  </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}

@@ -44,7 +44,7 @@ import {
   updateRowBodySchema,
 } from "../ontology/types.ts";
 import { noteSchema } from "../notes/types.ts";
-import { inviteSchema, spaceNameSchema, spaceSchema } from "../spaces/types.ts";
+import { inviteNeedSchema, inviteSchema, spaceNameSchema, spaceSchema } from "../spaces/types.ts";
 import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { unionBy } from "../schema.ts";
@@ -284,6 +284,10 @@ export const spaceMemberApi = defineApi("/api/spaces/$id/members/$memberId", {
 /** Makes a new link for a member. The one before, if nobody used it, then works no more. */
 export const spaceInviteApi = defineApi("/api/spaces/$id/members/$memberId/invite", {
   POST: endpoint({ data: inviteSchema }),
+});
+/** For every device of the owner, while only the desktop app may see and change Connect itself. */
+export const inviteNeedApi = defineApi("/api/invite-need", {
+  GET: readEndpoint({ data: inviteNeedSchema, topics: () => [topics.connect] }),
 });
 
 /** Says which topics have changed. A guest hears only of what is in their space. */

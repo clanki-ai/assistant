@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import {
+  inviteNeedApi,
   spaceApi,
   spaceAppApi,
   spaceInviteApi,
@@ -11,13 +12,14 @@ import {
 } from "@clanki/contracts/api/endpoints";
 import type { Member, Space } from "@clanki/contracts/spaces/types";
 
-import { defineQuery, reload, show, update } from "../cache.ts";
+import { defineQuery, show, update } from "../cache.ts";
 import { request } from "../request.ts";
 
 /** What the owner shares, and with whom. The server refuses all of this to a guest. */
 export const spacesQuery = defineQuery(() => ({ load: request(spacesApi, "GET") }));
 
-export const reloadSpaces = reload(spacesQuery());
+/** What the owner has to do before they can invite anybody. */
+export const inviteNeedQuery = defineQuery(() => ({ load: request(inviteNeedApi, "GET") }));
 
 const showSpaces = (spaces: readonly Space[]) => show(spacesQuery(), spaces);
 
@@ -47,12 +49,15 @@ export const shareApp = (params: { id: string; slug: string }) =>
 export const unshareApp = (params: { id: string; slug: string }) =>
   request(spaceAppApi, "DELETE", { params }).pipe(Effect.tap(showSpaces));
 
+const putMember = (members: readonly Member[], member: Member) =>
+  members.some(({ id }) => id === member.id)
+    ? members.map((other) => (other.id === member.id ? member : other))
+    : [...members, member];
+
 const showMember = (spaceId: string, member: Member) =>
   update(spacesQuery(), (spaces) =>
     spaces.map((space) =>
-      space.id === spaceId
-        ? { ...space, members: [...space.members.filter(({ id }) => id !== member.id), member] }
-        : space,
+      space.id === spaceId ? { ...space, members: putMember(space.members, member) } : space,
     ),
   );
 

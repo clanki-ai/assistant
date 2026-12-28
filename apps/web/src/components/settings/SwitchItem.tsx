@@ -13,7 +13,7 @@ export function SwitchItem({
   children,
 }: {
   title: string;
-  description: ReactNode;
+  description?: ReactNode;
   /** Undefined while it is not known. */
   isOn: boolean | undefined;
   isChanging: boolean;
@@ -30,14 +30,16 @@ export function SwitchItem({
         <ItemTitle className="line-clamp-none">
           <label htmlFor={id}>{title}</label>
         </ItemTitle>
-        <ItemDescription id={`${id}-description`} className="line-clamp-none">
-          {description}
-        </ItemDescription>
+        {description === undefined ? null : (
+          <ItemDescription id={`${id}-description`} className="line-clamp-none">
+            {description}
+          </ItemDescription>
+        )}
       </ItemContent>
       <ItemActions>
         <Switch
           id={id}
-          aria-describedby={`${id}-description`}
+          aria-describedby={description === undefined ? undefined : `${id}-description`}
           checked={isChanging ? wanted : (isOn ?? false)}
           disabled={isOn === undefined || isChanging}
           onCheckedChange={(next) => {

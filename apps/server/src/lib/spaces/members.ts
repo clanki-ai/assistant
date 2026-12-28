@@ -5,7 +5,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
-import type { Member } from "@clanki/contracts/spaces/types";
+import type { InviteNeed, Member } from "@clanki/contracts/spaces/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import { oneTimeLinks, sessions, spaceMembers, spaces } from "@clanki/db/schema";
@@ -15,6 +15,7 @@ import { announceEnd } from "#/lib/auth/session-end.ts";
 import { getLastUse, type Guest } from "#/lib/auth/sessions.ts";
 import { isConnectOn } from "#/lib/connect/devices.ts";
 import { createInviteLink, requireRoomForDevice } from "#/lib/connect/link.ts";
+import { getConnectState } from "#/lib/connect/service.ts";
 
 class MemberNotFound extends AppError {
   readonly _tag = "MemberNotFound";
@@ -40,6 +41,14 @@ const requireConnect = Effect.gen(function* () {
   if (!(yield* isConnectOn)) {
     return yield* Effect.fail(new InviteNeedsConnect());
   }
+});
+
+/** Without the account that the relay may require, a link would lead nowhere. */
+export const findInviteNeed = Effect.map(getConnectState, ({ isOn, account }): InviteNeed => {
+  if (!isOn) {
+    return "turn-on-connect";
+  }
+  return account === "missing" ? "sign-in-to-connect" : null;
 });
 
 /** Of all spaces, each with the ID of its space. */
