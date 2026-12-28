@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clanki-site",
+  "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "clanki.ai", "custom_domain": true },
+    { "pattern": "www.clanki.ai", "custom_domain": true },
+  ],
+  // Only the domains above.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "public" },
+  "send_metrics": false,
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clanki: your own assistant, on your own Mac</title>
+    <meta
+      name="description"
+      content="Clanki keeps track of what matters to you, answers questions about it, and does the routine work. It runs on your own Mac."
+    />
+    <link rel="canonical" href="https://clanki.ai/" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/copy.js"></script>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <div class="top">
+          <b>Clanki</b><a href="https://github.com/clanki-ai/assistant">GitHub</a>
+        </div>
+        <div class="stage">
+          <div>
+            <h1>Your own assistant, on your own Mac</h1>
+            <p class="lead">
+              Clanki keeps track of what matters to you, answers questions about it, and does the
+              routine work.
+            </p>
+            <div class="get">
+              <a class="download" href="https://github.com/clanki-ai/assistant/releases/latest"
+                >Download for Mac</a
+              >
+              <p class="needs">For Macs with an Apple chip (M1 or newer) and macOS 13 or newer.</p>
+            </div>
+          </div>
+          <div
+            class="demo"
+            role="img"
+            aria-label="Example: someone asks which parcels come this week, and Clanki answers with a list of three."
+          >
+            <p class="ask">Which parcels come this week?</p>
+            <div class="answer">
+              <p>Three. The lamp comes tomorrow.</p>
+              <table>
+                <tr>
+                  <td>Desk lamp<span>PostNL</span></td>
+                  <td>Tuesday</td>
+                </tr>
+                <tr>
+                  <td>Running shoes<span>DHL</span></td>
+                  <td>Thursday</td>
+                </tr>
+                <tr>
+                  <td>Coffee beans<span>PostNL</span></td>
+                  <td>Friday</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section>
+        <h2>Just say what you need</h2>
+        <dl class="says">
+          <div>
+            <dt>“Keep a list of the books I lent out, and who has them.”</dt>
+            <dd>
+              Clanki makes lists for anything: books, parcels, people. It links them to each other,
+              so you can ask who still has your book.
+            </dd>
+          </div>
+          <div>
+            <dt>“When a mail with a tracking number arrives, save the parcel.”</dt>
+            <dd>
+              That becomes an automation, which runs by itself once you approve it. Clanki reads
+              your Gmail, and never sends or deletes mail.
+            </dd>
+          </div>
+          <div>
+            <dt>“Make me an app with the parcels that arrive this week.”</dt>
+            <dd>
+              You get a page of your own that shows your data the way you want it. You see what it
+              will show before Clanki makes it.
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section class="split">
+        <h2>Your data stays on your computer</h2>
+        <div>
+          <p>
+            Everything Clanki keeps is in one folder on your Mac. It asks you before it makes or
+            changes a list, an automation or an app.
+          </p>
+          <p>
+            Your messages, and the data and mail that the assistant or an automation reads, go to
+            the AI company that you use: Claude or Grok, with your own plan.
+          </p>
+        </div>
+      </section>
+      <section class="split">
+        <h2>Install it from the terminal</h2>
+        <div>
+          <p>
+            This downloads Clanki, puts it in Applications and opens it. After that, it keeps itself
+            up to date.
+          </p>
+          <div class="command">
+            <code tabindex="0">curl -fsSL https://clanki.ai/install.sh | sh</code
+            ><button type="button">Copy</button>
+          </div>
+        </div>
+      </section>
+      <footer class="soft">
+        <a href="https://github.com/clanki-ai/assistant">GitHub</a
+        ><a href="https://account.clanki.ai">Your account</a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -24,6 +24,10 @@
       "entry": ["bin/{start,dev,desktop}.ts!", "scripts/clanki.ts!"],
       "project": ["**/*.ts!", "!src/test/**!"]
     },
+    "apps/site": {
+      "entry": ["public/*.{js,css}!"],
+      "project": ["public/*.{js,css}!"]
+    },
     "apps/web": {
       "entry": ["src/styles.css!", "public/service-worker.js!", "licenses.ts!"],
       "project": ["**/*.{js,ts,tsx,css}!"],

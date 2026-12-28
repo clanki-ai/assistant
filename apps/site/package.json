@@ -1,0 +1,11 @@
+{
+  "name": "@clanki/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "WRANGLER_SEND_METRICS=false wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

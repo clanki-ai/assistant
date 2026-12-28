@@ -1,0 +1,233 @@
+@font-face {
+  font-family: Nunito Sans;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/nunito-sans.woff2") format("woff2");
+}
+:root {
+  color-scheme: light dark;
+  --orange: #bb4d00;
+  --cream: #fffbeb;
+  --deep: #8f3a00;
+  --ink: light-dark(#0b1214, #f8fbfb);
+  --soft: light-dark(#5d6b70, #a3afb3);
+  --line: light-dark(#e2e7e8, #ffffff24);
+  --quote: light-dark(#a84500, #ff9a4d);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  background: light-dark(#fff, #0b1214);
+  font:
+    1.0625rem/1.6 "Nunito Sans",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.wrap {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding-inline: 1.5rem;
+}
+
+.hero {
+  background: var(--orange);
+  color: var(--cream);
+}
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block: 1.5rem;
+}
+.top b {
+  font-size: 1.375rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.stage {
+  display: grid;
+  gap: 3rem;
+  padding-block: 2.5rem 4rem;
+}
+h1 {
+  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 4.5rem);
+  line-height: 1.02;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.lead {
+  margin-top: 1.25rem;
+  max-width: 32rem;
+  font-size: 1.1875rem;
+}
+.get {
+  margin-top: 2rem;
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+.download {
+  background: var(--cream);
+  color: var(--deep);
+  font-weight: 800;
+  text-decoration: none;
+  padding: 0.8rem 1.5rem;
+  border-radius: 1rem;
+}
+.download:hover {
+  background: #fff;
+}
+.needs {
+  font-size: 0.9375rem;
+}
+
+.demo {
+  display: grid;
+  gap: 0.875rem;
+  align-content: center;
+}
+.ask {
+  justify-self: end;
+  background: var(--deep);
+  padding: 0.7rem 1.1rem;
+  border-radius: 1.25rem 1.25rem 0.3rem 1.25rem;
+  font-weight: 600;
+}
+.answer {
+  background: #fff;
+  color: #0b1214;
+  border-radius: 1.25rem 1.25rem 1.25rem 0.3rem;
+  padding: 1.125rem 1.25rem 0.5rem;
+}
+.answer table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.75rem;
+  font-size: 1rem;
+}
+.answer td {
+  padding: 0.625rem 0;
+  border-top: 1px solid #e2e7e8;
+}
+.answer td:first-child {
+  font-weight: 700;
+}
+.answer td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.answer span {
+  display: block;
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: #5d6b70;
+}
+
+section {
+  padding-top: 4.5rem;
+}
+h2 {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.says {
+  margin-top: 2rem;
+}
+.says > div {
+  display: grid;
+  gap: 0.5rem 3rem;
+  padding-block: 1.75rem;
+  border-top: 1px solid var(--line);
+}
+.says dt {
+  font-size: 1.3125rem;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--quote);
+  text-wrap: balance;
+}
+.says dd {
+  max-width: 34rem;
+}
+.split {
+  display: grid;
+  gap: 1.5rem 3rem;
+}
+.split > * {
+  min-width: 0;
+}
+.split p + p {
+  margin-top: 1rem;
+}
+.soft {
+  color: var(--soft);
+}
+.command {
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: light-dark(#0b1214, #232b2e);
+  color: #f8fbfb;
+  border-radius: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+}
+.command code {
+  flex: 1;
+  overflow-x: auto;
+  white-space: nowrap;
+  font:
+    0.9375rem/2 ui-monospace,
+    Menlo,
+    monospace;
+}
+.command button {
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #0b1214;
+  background: #f8fbfb;
+  border: 0;
+  border-radius: 0.7rem;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+footer {
+  margin-top: 5rem;
+  padding-block: 1.5rem 2rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 1.5rem;
+}
+@media (min-width: 44rem) {
+  .says > div,
+  .split {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 60rem) {
+  .stage {
+    grid-template-columns: 1.15fr 1fr;
+    gap: 4rem;
+    padding-block: 4rem 6rem;
+  }
+  section {
+    padding-top: 6rem;
+  }
+}
