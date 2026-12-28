@@ -19,6 +19,7 @@ import {
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
 import { canAnswer, type QuestionReply } from "@clanki/contracts/chats/questions";
+import { START_TASK_TOOL, startTaskSchema } from "@clanki/contracts/chats/tasks";
 import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
@@ -42,24 +43,34 @@ export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
 export const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
-export type AssistantActivity = {
-  isRunning: boolean;
-  thinking: string;
-  toolCalls: ToolCallPart[];
-};
+const getToolCalls = ({ parts }: ChatMessage) => parts.filter((part) => part.type === "tool-call");
 
-export function getAssistantActivity({ status, parts }: ChatMessage): AssistantActivity | null {
-  const thinking = parts
-    .flatMap((part) => (part.type === "reasoning" ? part.text.trim() || [] : []))
-    .join("\n\n");
-  const toolCalls = parts.filter((part) => part.type === "tool-call");
-  // While the assistant waits for an answer, it does nothing.
-  const isAsking = parts.some((part) => part.type === "question" && part.state === "waiting");
-  const activity = { isRunning: status === "running" && !isAsking, thinking, toolCalls };
-  return activity.isRunning || thinking || toolCalls.length > 0 ? activity : null;
+/** What the assistant does right now. Null while it writes, waits for the user or is done. */
+export function getCurrentStep(message: ChatMessage): string | null {
+  if (message.status !== "running") {
+    return null;
+  }
+  const calls = getToolCalls(message);
+  const active = calls.findLast(({ state }) => state === "ready" || state === "running");
+  if (active) {
+    return formatToolLabel(active);
+  }
+  const isWaiting =
+    calls.some(({ state }) => state === "waiting") ||
+    message.parts.some((part) => part.type === "question" && part.state === "waiting");
+  return isWaiting || message.parts.at(-1)?.type === "text" ? null : "Thinking…";
 }
 
-export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
+/** What the assistant did for an answer that has ended. */
+export const getStepsTaken = (message: ChatMessage): Array<{ id: string; label: string }> =>
+  message.status === "running"
+    ? []
+    : getToolCalls(message).map((call) => ({
+        id: call.id,
+        label: [formatToolLabel(call), TOOL_STATE_LABELS[call.state]].filter(Boolean).join(" · "),
+      }));
+
+const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
   waiting: "waiting for your approval",
   // The label says so itself.
   ready: null,
@@ -71,6 +82,27 @@ export const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
 };
 
 const parseSearch = Schema.decodeUnknownOption(Schema.Struct({ query: Schema.String }));
+const parseStart = Schema.decodeUnknownOption(startTaskSchema);
+
+/** With what the call is about, when its input tells. */
+function getOwnLabel(name: string, input: unknown) {
+  const label = getOwnToolLabel(name);
+  const search = name === "web_search" ? Option.getOrNull(parseSearch(input)) : null;
+  const task = name === START_TASK_TOOL ? Option.getOrNull(parseStart(input)) : null;
+  if (search) {
+    return {
+      doing: `${label.doing} for “${search.query}”`,
+      done: `${label.done} for “${search.query}”`,
+    };
+  }
+  if (task) {
+    const { doing, done } = task.startAt
+      ? { doing: "Planning a task for later", done: "Planned a task for later" }
+      : label;
+    return { doing: `${doing}: ${task.title}`, done: `${done}: ${task.title}` };
+  }
+  return label;
+}
 
 export function formatToolLabel({
   name,
@@ -82,13 +114,8 @@ export function formatToolLabel({
   if (origin) {
     return `${origin.server}: ${toToolWords(origin.tool)}${end}`;
   }
-  const { doing, done } = getOwnToolLabel(name);
-  const label = state === "finished" ? done : doing;
-  const search = name === "web_search" ? parseSearch(input) : Option.none();
-  return Option.match(search, {
-    onNone: () => `${label}${end}`,
-    onSome: ({ query }) => `${label} for “${query}”${end}`,
-  });
+  const { doing, done } = getOwnLabel(name, input);
+  return `${state === "finished" ? done : doing}${end}`;
 }
 
 /** The chat that the user is looking at, unless they opened a task. Its data is null before the first message. */

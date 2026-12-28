@@ -19,9 +19,12 @@ import DrawerLayout, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { appsQuery, reloadApps } from "@clanki/client/data/apps";
+import { scheduledTasksQuery } from "@clanki/client/data/chats";
 import { useMutation } from "@clanki/client/react";
+import { formatStart } from "@clanki/client/tasks";
 import { AppIcon } from "#/components/app-icon.tsx";
 import { BodyText } from "#/components/body-text.tsx";
+import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -73,6 +76,7 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
   const { top, bottom } = useSafeAreaInsets();
   const { data: apps, error } = useScreenQuery(appsQuery());
   const retry = useMutation(reloadApps);
+  const scheduled = useScreenQuery(scheduledTasksQuery());
 
   const go = (to: Parameters<typeof router.push>[0]) => {
     router.push(to);
@@ -90,18 +94,7 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
       }}
     >
       <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingVertical: 12 }}>
-        <Text
-          accessibilityRole="header"
-          style={{
-            paddingHorizontal: 12,
-            paddingBottom: 8,
-            color: colors.mutedText,
-            fontSize: 15,
-            fontWeight: "500",
-          }}
-        >
-          Apps
-        </Text>
+        <SidebarHeader title="Apps" />
         {apps?.map(({ slug, name, icon }) => (
           <SidebarRow
             key={slug}
@@ -124,6 +117,25 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
             onRetry={retry.run}
           />
         </View>
+        {scheduled.error || (scheduled.data && scheduled.data.length > 0) ? (
+          <View style={{ paddingTop: 20 }}>
+            <SidebarHeader title="Scheduled tasks" />
+            {scheduled.data?.map((task) => (
+              <SidebarRow
+                key={task.id}
+                icon={<PageIcon name="clock" />}
+                title={task.title}
+                detail={`Starts ${formatStart(task)}`}
+                onPress={() =>
+                  go({ pathname: "/scheduled-tasks/[taskId]", params: { taskId: task.id } })
+                }
+              />
+            ))}
+            <View style={{ paddingHorizontal: 12 }}>
+              <ErrorAlert title="Could not load the scheduled tasks" error={scheduled.error} />
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
       <View
         style={{
@@ -153,6 +165,23 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
   );
 }
 
+function SidebarHeader({ title }: { title: string }) {
+  return (
+    <Text
+      accessibilityRole="header"
+      style={{
+        paddingHorizontal: 12,
+        paddingBottom: 8,
+        color: useColors().mutedText,
+        fontSize: 15,
+        fontWeight: "500",
+      }}
+    >
+      {title}
+    </Text>
+  );
+}
+
 /** As wide as the icon of an app, so that all titles start at the same place. */
 function PageIcon({ name }: { name: SymbolViewProps["name"] }) {
   return (
@@ -165,14 +194,15 @@ function PageIcon({ name }: { name: SymbolViewProps["name"] }) {
   );
 }
 
-type SidebarRowProps = { icon: ReactElement; title: string; onPress: () => void };
+type SidebarRowProps = { icon: ReactElement; title: string; detail?: string; onPress: () => void };
 
-function SidebarRow({ icon, title, onPress }: SidebarRowProps) {
+function SidebarRow({ icon, title, detail, onPress }: SidebarRowProps) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
+      accessibilityValue={detail === undefined ? undefined : { text: detail }}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: 52,
@@ -186,9 +216,16 @@ function SidebarRow({ icon, title, onPress }: SidebarRowProps) {
       })}
     >
       {icon}
-      <Text numberOfLines={1} style={{ flex: 1, color: colors.text, fontSize: 17 }}>
-        {title}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17 }}>
+          {title}
+        </Text>
+        {detail === undefined ? null : (
+          <Text numberOfLines={1} style={{ color: colors.mutedText, fontSize: 14 }}>
+            {detail}
+          </Text>
+        )}
+      </View>
     </Pressable>
   );
 }

@@ -28,8 +28,8 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LatestButton } from "#/components/latest-button.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
+import { OngoingTasks } from "#/components/ongoing-tasks.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
-import { TaskStrip } from "#/components/task-card.tsx";
 import { type PickedImage, pickImages } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useChat } from "#/lib/use-chat.ts";
@@ -186,7 +186,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
             paddingBottom: bottomSpace,
           }}
         >
-          {chatId === null || chat?.parentId === null ? <TaskStrip threadId={chatId} /> : null}
+          {chat?.parentId === null ? <OngoingTasks threadId={chat.id} /> : null}
           <LoadError
             title="Could not load the chat"
             error={sendError ? null : error}

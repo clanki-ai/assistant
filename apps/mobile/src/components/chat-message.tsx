@@ -3,17 +3,16 @@ import { Image, Pressable, Text, View } from "react-native";
 
 import { type Approvals, isApprovalVisible } from "@clanki/client/approvals";
 import {
-  type AssistantActivity,
   chatImageQuery,
-  formatToolLabel,
-  getAssistantActivity,
+  getCurrentStep,
+  getStepsTaken,
   SETUP_ERRORS,
-  TOOL_STATE_LABELS,
 } from "@clanki/client/data/chats";
 import { getOfferedServer } from "@clanki/client/server-offer";
-import { getStartedTask, REPORT_LABELS } from "@clanki/client/tasks";
+import { useSteadyText } from "@clanki/client/steady-text";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
+import { ActivityDot } from "#/components/activity-dot.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatTime } from "#/lib/format-time.ts";
@@ -22,7 +21,7 @@ import { Markdown } from "#/components/markdown.tsx";
 import { QuestionCard } from "#/components/question-card.tsx";
 import { ServerOfferCard } from "#/components/server-offer-card.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
-import { TaskCard } from "#/components/task-card.tsx";
+import { TaskReportLine } from "#/components/task-report-line.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { useConnection } from "#/lib/connection.ts";
@@ -48,15 +47,9 @@ export function ChatMessage({
 }: ChatMessageProps) {
   const colors = useColors();
   const isUser = message.role === "user";
-  const activity = getAssistantActivity(message);
-  const hasActivity =
-    activity !== null &&
-    (activity.thinking !== "" ||
-      activity.toolCalls.length > 0 ||
-      message.parts.at(-1)?.type !== "text");
+  const step = getCurrentStep(message);
   return (
     <View style={{ gap: 10, alignItems: isUser ? "flex-end" : "stretch" }}>
-      {hasActivity ? <Activity label={getLabel(message, activity)} activity={activity} /> : null}
       {message.parts.map((part, index) => (
         <Part
           // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
@@ -69,6 +62,8 @@ export function ChatMessage({
           approvals={approvals}
         />
       ))}
+      {step === null ? null : <CurrentStep step={step} />}
+      <StepsTaken message={message} />
       {isUser && message.status === "waiting" ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <BodyText isMuted>Waiting</BodyText>
@@ -92,13 +87,6 @@ export function ChatMessage({
   );
 }
 
-function getLabel({ parts }: Message, { isRunning, toolCalls }: AssistantActivity): string {
-  if (toolCalls.some(({ state }) => state === "waiting")) {
-    return "Waiting for your approval";
-  }
-  return isRunning && parts.at(-1)?.type !== "text" ? "Thinking…" : "Thinking";
-}
-
 type PartProps = {
   chatId: string;
   part: ChatPart;
@@ -119,22 +107,12 @@ function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps)
   if (part.type === "tool-call" && isApprovalVisible(part)) {
     return <ToolApprovalCard call={part} approvals={approvals} />;
   }
-  const started = getStartedTask(part);
-  if (part.type === "tool-call" && started !== null) {
-    return <TaskCard chatId={chatId} callId={part.id} started={started} />;
-  }
   const offered = getOfferedServer(part);
   if (offered !== null) {
     return <ServerOfferCard chatId={chatId} offered={offered} isLatest={isLatest} />;
   }
   if (part.type === "report") {
-    const { title, status, error, text } = part;
-    return (
-      <Fold title={`${REPORT_LABELS[status]}: ${title}`}>
-        {error === null ? null : <BodyText isMuted>{error}</BodyText>}
-        <Markdown text={text} />
-      </Fold>
-    );
+    return <TaskReportLine report={part} />;
   }
   if (part.type === "switch") {
     return <SwitchLine to={part.to} />;
@@ -218,26 +196,31 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
   );
 }
 
-function Activity({
-  label,
-  activity: { thinking, toolCalls },
-}: {
-  label: string;
-  activity: AssistantActivity;
-}) {
+function CurrentStep({ step }: { step: string }) {
   const colors = useColors();
-  const style = { color: colors.mutedText, fontSize: 15, lineHeight: 21 };
   return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <ActivityDot />
+      <Text
+        numberOfLines={1}
+        accessibilityLiveRegion="polite"
+        style={{ flexShrink: 1, color: colors.mutedText, fontSize: 15, lineHeight: 21 }}
+      >
+        {useSteadyText(step)}
+      </Text>
+    </View>
+  );
+}
+
+function StepsTaken({ message }: { message: Message }) {
+  const colors = useColors();
+  const steps = getStepsTaken(message);
+  return steps.length === 0 ? null : (
     <View style={{ gap: 6 }}>
-      <Fold title={label}>
-        {thinking ? (
-          <Text selectable style={style}>
-            {thinking}
-          </Text>
-        ) : null}
-        {toolCalls.map((call) => (
-          <Text key={call.id} style={style}>
-            • {[formatToolLabel(call), TOOL_STATE_LABELS[call.state]].filter(Boolean).join(" · ")}
+      <Fold title="What I did">
+        {steps.map(({ id, label }) => (
+          <Text key={id} style={{ color: colors.mutedText, fontSize: 15, lineHeight: 21 }}>
+            • {label}
           </Text>
         ))}
       </Fold>

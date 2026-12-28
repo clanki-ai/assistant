@@ -14,7 +14,7 @@ import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/ac
 import { useMutation, useQuery } from "@clanki/client/react";
 import { AppList } from "#/components/apps/AppList.tsx";
 import { ActivityDot } from "#/components/chat/ActivityDot.tsx";
-import { TaskList } from "#/components/chat/TaskList.tsx";
+import { ScheduledTaskList } from "#/components/chat/ScheduledTaskList.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import { Button } from "@/components/ui/button";
@@ -81,7 +81,7 @@ export function AppSidebar() {
 
       <SidebarContent className="pl-[env(safe-area-inset-left)]">
         <AppList onOpen={closeSheet} />
-        <TaskList onOpen={closeSheet} />
+        <ScheduledTaskList />
       </SidebarContent>
 
       <SidebarFooter className="border-t pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
