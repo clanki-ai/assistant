@@ -20,6 +20,8 @@ overrides:
   # the first that works with 8. Remove both with electron-builder 27.
   "app-builder-lib>tar": ^8.0.2
   "@electron/rebuild>node-gyp": ^13.2.0
+  # electron-updater, which is part of the desktop app, pins a vulnerable 7.7.
+  semver@7: ^7.8.6
 
 allowBuilds:
   "@sentry/cli": true
