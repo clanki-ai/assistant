@@ -1,8 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import type { RowValues } from "@clanki/contracts/ontology/types";
-import { queryEntityTables } from "@clanki/db/entity-queries";
-import { entityTableName } from "@clanki/db/raw-sql";
+import { queryEntities } from "@clanki/db/entity-queries";
 import { ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
@@ -21,10 +20,11 @@ export const runEntityQuery = Effect.fnUntraced(function* (
   allowed?: readonly string[],
 ) {
   const reachable = yield* query((db) =>
-    db.select({ name: ontologyEntities.name }).from(ontologyEntities).where(isInReach(db, reach)),
+    db
+      .select({ name: ontologyEntities.name, tableName: ontologyEntities.tableName })
+      .from(ontologyEntities)
+      .where(isInReach(db, reach)),
   );
   const entities = reachable.filter(({ name }) => allowed?.includes(name) ?? true);
-  const names = new Map(entities.map(({ name }) => [entityTableName(name), name]));
-  const { rows, tables } = yield* queryEntityTables({ ...input, tables: [...names.keys()] });
-  return { rows, entities: tables.map((table) => names.get(table) ?? table) };
+  return yield* queryEntities({ ...input, entities });
 });

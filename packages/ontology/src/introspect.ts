@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import type { ColumnRecord } from "@clanki/contracts/ontology/types";
-import { entityTableName, trustRows } from "@clanki/db/raw-sql";
+import { trustRows } from "@clanki/db/raw-sql";
 import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
@@ -26,10 +26,11 @@ export const getEntityColumns = (entityName: string) =>
     query((db) =>
       db.all(sql`
         SELECT info.name, info.type, info."notnull", known.description, known.is_managed
-        FROM pragma_table_info(${entityTableName(entityName)}) AS info
-        LEFT JOIN ${ontologyEntities} AS entity ON entity.name = ${entityName}
+        FROM ${ontologyEntities} AS entity
+        JOIN pragma_table_info(entity.table_name) AS info
         LEFT JOIN ${ontologyColumns} AS known
           ON known.entity_id = entity.id AND known.name = info.name
+        WHERE entity.name = ${entityName}
         ORDER BY info.cid`),
     ),
     (rows) =>

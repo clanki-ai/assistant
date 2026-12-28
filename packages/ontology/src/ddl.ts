@@ -1,9 +1,5 @@
 import type { ColumnType, EntityColumn } from "@clanki/contracts/ontology/types";
-import { entityTableName, quoteIdentifier } from "@clanki/db/raw-sql";
-
-export function entityTableSql(entityName: string): string {
-  return quoteIdentifier(entityTableName(entityName));
-}
+import { quoteIdentifier } from "@clanki/db/raw-sql";
 
 const SQL_TYPES: Record<ColumnType, string> = {
   text: "TEXT",
@@ -21,38 +17,38 @@ function columnSql(column: EntityColumn): string {
   ].join(" ");
 }
 
-export function buildCreateTableSql(entityName: string, columns: readonly EntityColumn[]): string {
+export function buildCreateTableSql(tableName: string, columns: readonly EntityColumn[]): string {
   const columnDefs = [
     `${quoteIdentifier("id")} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL`,
     ...columns.map((column) => columnSql(column)),
   ];
 
-  return `CREATE TABLE ${entityTableSql(entityName)} (${columnDefs.join(", ")})`;
+  return `CREATE TABLE ${quoteIdentifier(tableName)} (${columnDefs.join(", ")})`;
 }
 
-export function buildAddColumnSql(entityName: string, column: EntityColumn): string {
-  return `ALTER TABLE ${entityTableSql(entityName)} ADD COLUMN ${columnSql(column)}`;
+export function buildAddColumnSql(tableName: string, column: EntityColumn): string {
+  return `ALTER TABLE ${quoteIdentifier(tableName)} ADD COLUMN ${columnSql(column)}`;
 }
 
 export function buildAddForeignKeyColumnSql(
-  sourceEntity: string,
+  sourceTable: string,
   columnName: string,
-  targetEntity: string,
+  targetTable: string,
   required: boolean,
 ): string {
   const parts = [
     quoteIdentifier(columnName),
     "INTEGER",
     ...(required ? ["NOT NULL"] : []),
-    `REFERENCES ${entityTableSql(targetEntity)}(${quoteIdentifier("id")})`,
+    `REFERENCES ${quoteIdentifier(targetTable)}(${quoteIdentifier("id")})`,
   ];
 
-  return `ALTER TABLE ${entityTableSql(sourceEntity)} ADD COLUMN ${parts.join(" ")}`;
+  return `ALTER TABLE ${quoteIdentifier(sourceTable)} ADD COLUMN ${parts.join(" ")}`;
 }
 
-/** Quotes both names within its own, because old entities can have any name. So no two are the same. */
-export function buildCreateIndexSql(entityName: string, columnName: string): string {
-  const table = entityTableSql(entityName);
+/** Quotes both names within its own, because the tables of old entities can have any name. So no two are the same. */
+export function buildCreateIndexSql(tableName: string, columnName: string): string {
+  const table = quoteIdentifier(tableName);
   const column = quoteIdentifier(columnName);
   return `CREATE INDEX IF NOT EXISTS ${quoteIdentifier(`${table}.${column}`)} ON ${table} (${column})`;
 }

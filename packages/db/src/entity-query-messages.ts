@@ -7,16 +7,16 @@ export const entityQuerySchema = Schema.Struct({
   file: Schema.String,
   sql: Schema.String,
   params: Schema.Array(rowValueSchema),
-  /** The only ones that the query may read. */
-  tables: Schema.Array(Schema.String),
+  /** The only ones that exist for the query, which knows their names and not their tables. */
+  entities: Schema.Array(Schema.Struct({ name: Schema.String, tableName: Schema.String })),
   maxCharacters: Schema.Finite,
 });
 
 export const entityQueryAnswerSchema = Schema.Union([
   Schema.Struct({
     rows: Schema.Array(Schema.Record(Schema.String, rowValueSchema)),
-    /** The ones that the query read. */
-    tables: Schema.Array(Schema.String),
+    /** The names of the ones that the query read. */
+    entities: Schema.Array(Schema.String),
   }),
   Schema.Struct({ refusal: Schema.String }),
 ]);
