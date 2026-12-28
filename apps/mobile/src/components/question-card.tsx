@@ -7,12 +7,17 @@ import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { useColors } from "#/lib/theme.ts";
-import type { Question, QuestionAnswer, QuestionPart } from "@clanki/contracts/chats/questions";
+import {
+  canAnswer,
+  type Question,
+  type QuestionAnswer,
+  type QuestionPart,
+} from "@clanki/contracts/chats/questions";
 
 type QuestionCardProps = { chatId: string; part: QuestionPart };
 
 export function QuestionCard({ chatId, part }: QuestionCardProps) {
-  return part.state === "waiting" ? (
+  return canAnswer(part) ? (
     <OpenQuestion chatId={chatId} part={part} />
   ) : (
     <ClosedQuestion part={part} />
@@ -77,11 +82,12 @@ function QuestionField({ question, answer, isDisabled, onToggle, onWrite }: Ques
       >
         {question.question}
       </Text>
-      {question.options.map(({ label, description }) => (
+      {question.options.map(({ label, description, isRecommended = false }) => (
         <Choice
           key={label}
           label={label}
           description={description}
+          isRecommended={isRecommended}
           isMultiple={question.multiSelect}
           isChosen={answer?.choices.includes(label) ?? false}
           isDisabled={isDisabled}
@@ -112,20 +118,29 @@ function QuestionField({ question, answer, isDisabled, onToggle, onWrite }: Ques
 type ChoiceProps = {
   label: string;
   description: string;
+  isRecommended: boolean;
   isMultiple: boolean;
   isChosen: boolean;
   isDisabled: boolean;
   onPress: () => void;
 };
 
-function Choice({ label, description, isMultiple, isChosen, isDisabled, onPress }: ChoiceProps) {
+function Choice({
+  label,
+  description,
+  isRecommended,
+  isMultiple,
+  isChosen,
+  isDisabled,
+  onPress,
+}: ChoiceProps) {
   const colors = useColors();
   const shape = isMultiple ? "square" : "circle";
   const chosenSymbol = isMultiple ? "checkmark.square.fill" : "checkmark.circle.fill";
   return (
     <Pressable
       accessibilityRole={isMultiple ? "checkbox" : "radio"}
-      accessibilityLabel={label}
+      accessibilityLabel={isRecommended ? `${label}, recommended` : label}
       accessibilityHint={description}
       accessibilityState={{ checked: isChosen, disabled: isDisabled }}
       disabled={isDisabled}
@@ -151,6 +166,9 @@ function Choice({ label, description, isMultiple, isChosen, isDisabled, onPress 
       />
       <View style={{ flex: 1 }}>
         <Text style={{ color: colors.text, fontSize: 16, lineHeight: 22 }}>{label}</Text>
+        {isRecommended ? (
+          <Text style={{ color: colors.primary, fontSize: 14, lineHeight: 19 }}>Recommended</Text>
+        ) : null}
         {description ? (
           <Text style={{ color: colors.mutedText, fontSize: 14, lineHeight: 19 }}>
             {description}

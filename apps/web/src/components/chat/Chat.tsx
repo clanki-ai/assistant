@@ -5,11 +5,9 @@ import { ArrowDown, ChevronLeft } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
-  answerQuestion,
   changeChatModel,
   chatQuery,
-  findOpenQuestion,
-  getObstacle,
+  findWish,
   getText,
   reloadChat,
   getAssistantActivity,
@@ -242,9 +240,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
       reload.run(chatId);
     }
   });
-  const openQuestion = chat && findOpenQuestion(chat);
-  const obstacle = chat ? getObstacle(chat) : null;
-  const answer = useMutation(answerQuestion);
+  const wish = chat ? findWish(chat) : null;
   const stop = useMutation(stopChat);
   const changeModel = useMutation(changeChatModel);
   // Not in the message, which is gone once this worked.
@@ -321,23 +317,22 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
         error={loadError}
       />
       <AnswerError title="Could not send the message" error={send.error} />
-      <ErrorAlert title="Could not send your answer" error={answer.error} />
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
       <ErrorAlert title="Could not take the message back" error={takeBack.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
-      {obstacle === null ? null : (
+      {wish === null ? null : (
         <div className="flex items-center gap-2 px-4 text-sm text-muted-foreground">
           <p className="m-0 min-w-0 flex-1">
-            {obstacle === "approval"
+            {wish.about === "approval"
               ? "Clanki needs your approval first. What you write waits until then."
-              : "Clanki has a question for you. What you write here answers it."}
+              : "Clanki has a question for you. Answer it whenever you like."}
           </p>
           <Button
             size="sm"
             variant="outline"
             onClick={() =>
               virtualizer.scrollToIndex(
-                messages.findIndex(({ status }) => status === "running"),
+                messages.findIndex(({ id }) => id === wish.messageId),
                 { align: "end" },
               )
             }
@@ -359,23 +354,10 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
           )
         }
         isRunning={isRunning}
-        isAsking={openQuestion !== undefined}
-        isSending={send.isPending || answer.isPending}
+        isSending={send.isPending}
         isStopping={stop.isPending}
         onSend={(message, onSent) => {
           stop.reset();
-          answer.reset();
-          if (chatId && openQuestion) {
-            answer.run(
-              {
-                chatId,
-                questionId: openQuestion.id,
-                reply: { type: "message", text: message.text },
-              },
-              { onSuccess: onSent, onError: () => reload.run(chatId) },
-            );
-            return;
-          }
           send.run(
             { chatId, message, modelChoice: newChatChoice ?? undefined },
             {

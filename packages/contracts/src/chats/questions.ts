@@ -8,7 +8,12 @@ const questionSchema = Schema.Struct({
   /** A few words, to tell questions apart. */
   header: Schema.String,
   options: Schema.Array(
-    Schema.Struct({ label: nonEmptyStringSchema, description: Schema.String }),
+    Schema.Struct({
+      label: nonEmptyStringSchema,
+      description: Schema.String,
+      /** The one that the AI would take. */
+      isRecommended: Schema.optionalKey(Schema.Literal(true)),
+    }),
   ).check(Schema.isMinLength(1)),
   multiSelect: Schema.Boolean,
 });
@@ -21,13 +26,17 @@ const answerSchema = Schema.Struct({
   choices: Schema.Array(Schema.String),
   text: trimmed({ maxLength: MAX_ANSWER_LENGTH }),
 });
-export const questionReplySchema = Schema.Union([
-  /** One for each question, in the same order. */
-  Schema.Struct({ type: Schema.Literal("answers"), answers: Schema.Array(answerSchema) }),
-  /** What the user wrote instead of answering the questions one by one. */
+/** One for each question, in the same order. */
+export const questionReplySchema = Schema.Struct({
+  type: Schema.Literal("answers"),
+  answers: Schema.Array(answerSchema),
+});
+export const storedReplySchema = Schema.Union([
+  questionReplySchema,
+  /** Of before a message left the questions open. */
   Schema.Struct({
     type: Schema.Literal("message"),
-    text: trimmed({ minLength: 1, maxLength: MAX_ANSWER_LENGTH }),
+    text: Schema.String,
   }),
 ]);
 
@@ -35,8 +44,9 @@ export const questionPartSchema = Schema.Struct({
   type: Schema.Literal("question"),
   id: Schema.String,
   questions: questionsSchema,
-  state: Schema.Literals(["waiting", "answered", "cancelled"]),
-  reply: Schema.NullOr(questionReplySchema),
+  /** The AI waits until the user answers. Once they write something else it goes on, and leaves it `open`. */
+  state: Schema.Literals(["waiting", "open", "answered", "cancelled"]),
+  reply: Schema.NullOr(storedReplySchema),
 });
 
 export type Question = typeof questionSchema.Type;
@@ -46,18 +56,22 @@ export type QuestionPart = typeof questionPartSchema.Type;
 
 export const isSkipped = ({ choices, text }: QuestionAnswer) => choices.length === 0 && text === "";
 
+export const canAnswer = ({ state }: QuestionPart) => state === "waiting" || state === "open";
+
+export const describeAnswer = ({ choices, text }: QuestionAnswer) =>
+  [...choices, text].filter(Boolean).join(", ");
+
 export function fitsQuestions(reply: QuestionReply, questions: readonly Question[]): boolean {
   return (
-    reply.type === "message" ||
-    (reply.answers.length === questions.length &&
-      questions.every(({ options, multiSelect }, index) => {
-        const { choices, text } = reply.answers[index] ?? { choices: [], text: "" };
-        const labels = new Set(options.map(({ label }) => label));
-        return (
-          new Set(choices).size === choices.length &&
-          choices.every((choice) => labels.has(choice)) &&
-          (multiSelect || choices.length + (text ? 1 : 0) <= 1)
-        );
-      }))
+    reply.answers.length === questions.length &&
+    questions.every(({ options, multiSelect }, index) => {
+      const { choices, text } = reply.answers[index] ?? { choices: [], text: "" };
+      const labels = new Set(options.map(({ label }) => label));
+      return (
+        new Set(choices).size === choices.length &&
+        choices.every((choice) => labels.has(choice)) &&
+        (multiSelect || choices.length + (text ? 1 : 0) <= 1)
+      );
+    })
   );
 }

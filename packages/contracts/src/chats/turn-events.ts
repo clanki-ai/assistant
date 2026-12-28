@@ -56,6 +56,13 @@ export function applyTurnEvent(message: ChatMessage, event: TurnEvent): ChatMess
             : part,
         ),
       };
+    case "question-left":
+      return {
+        ...message,
+        parts: parts.map((part) =>
+          part.type === "question" && part.id === event.id ? { ...part, state: "open" } : part,
+        ),
+      };
     default:
       return {
         ...message,

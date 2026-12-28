@@ -12,10 +12,8 @@ import {
   reloadProviders,
 } from "@clanki/client/data/ai-provider";
 import {
-  answerQuestion,
   changeChatModel,
-  findOpenQuestion,
-  getObstacle,
+  findWish,
   getText,
   isRunning as isChatRunning,
   takeMessageBack,
@@ -77,9 +75,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
   );
 
   const approvals = useApprovals(chat, load);
-  const openQuestion = chat && findOpenQuestion(chat);
-  const obstacle = chat ? getObstacle(chat) : null;
-  const answer = useMutation(answerQuestion);
+  const wish = chat ? findWish(chat) : null;
   // Not in the message, which is gone once this worked.
   const takeBack = useMutation(takeMessageBack);
   const handleTakeBack = (message: Message) => {
@@ -194,7 +190,6 @@ export function ChatView({ chatId }: { chatId: string | null }) {
               ) : null
             }
           />
-          <ErrorAlert title="Could not send your answer" error={answer.error} />
           <ErrorAlert title="Could not stop the answer" error={stop.error} />
           <LoadError
             title="Could not load the AI"
@@ -212,7 +207,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
           <ErrorAlert title="Could not take the message back" error={takeBack.error} />
           <ErrorAlert title="Could not change the model" error={changeModel.error} />
           <ErrorAlert title="Could not add the photos" error={attachError} />
-          {obstacle === null ? null : (
+          {wish === null ? null : (
             <View
               style={{
                 paddingVertical: 8,
@@ -223,16 +218,15 @@ export function ChatView({ chatId }: { chatId: string | null }) {
               }}
             >
               <BodyText isMuted>
-                {obstacle === "approval"
+                {wish.about === "approval"
                   ? "Clanki needs your approval first. What you write waits until then."
-                  : "Clanki has a question for you. What you write here answers it."}
+                  : "Clanki has a question for you. Answer it whenever you like."}
               </BodyText>
             </View>
           )}
           <Composer
             isRunning={isRunning}
-            isAsking={openQuestion !== undefined}
-            isSending={isSending || answer.isPending}
+            isSending={isSending}
             isStopping={stop.isPending}
             isAttaching={isAttaching}
             text={draft}
@@ -260,19 +254,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
             onChangeText={setDraft}
             onSend={() => {
               stop.reset();
-              answer.reset();
               const text = draft.trim();
-              if (chat && openQuestion) {
-                answer.run(
-                  {
-                    chatId: chat.id,
-                    questionId: openQuestion.id,
-                    reply: { type: "message", text },
-                  },
-                  { onSuccess: () => setDraft(""), onError: load },
-                );
-                return;
-              }
               setDraft("");
               send({ text, images: images.map(({ image }) => image) }, newChatChoice ?? undefined);
             }}

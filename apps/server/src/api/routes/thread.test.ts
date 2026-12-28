@@ -25,6 +25,7 @@ import { chatRoute } from "./chats/$chatId.ts";
 import { chatEventsRoute } from "./chats/$chatId/events.ts";
 import { chatMessagesRoute } from "./chats/$chatId/messages.ts";
 import { chatMessageRoute } from "./chats/$chatId/messages/$messageId.ts";
+import { chatQuestionRoute } from "./chats/$chatId/questions/$questionId.ts";
 import { chatStopRoute } from "./chats/$chatId/stop.ts";
 import { chatTasksRoute } from "./chats/$chatId/tasks.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
@@ -515,6 +516,133 @@ it("holds a message while an approval is open", async () => {
   });
 
   expect(textsOf(await settled(chatId, 4)).slice(2)).toStrictEqual([["And then?"], ["Ok."]]);
+});
+
+const DATE = {
+  question: "Which weekend?",
+  header: "Weekend",
+  multiSelect: false,
+  options: [{ label: "The first", description: "" }],
+};
+const FIRST = { choices: ["The first"], text: "" };
+const answerQuestion = (chatId: string, id: string, answer = FIRST) =>
+  callApi(chatQuestionRoute, "POST", {
+    params: { chatId, questionId: id },
+    body: { type: "answers", answers: [answer] },
+  });
+const scriptQuestion = (text: string, id = "ask-1") =>
+  script.set(text, async ({ ask }) => {
+    await ask(id, [DATE]);
+  });
+const waitForQuestion = (chatId: string, id = "ask-1") =>
+  vi.waitFor(async () =>
+    expect((await load(chatId)).messages.at(-1)?.parts).toMatchObject([{ id, state: "waiting" }]),
+  );
+
+it("answers a message at once while a question is open, which stays open for later", async () => {
+  scriptQuestion("Plan a trip");
+  const chatId = await startChat("Plan a trip");
+  await waitForQuestion(chatId);
+  await database.db.delete(jobs);
+
+  await send(chatId, "My dog comes too");
+
+  const { messages } = await settled(chatId, 4);
+  expect(messages.slice(1)).toMatchObject([
+    { status: "done", parts: [{ type: "question", state: "open", reply: null }] },
+    { role: "user", status: "done", parts: [{ text: "My dog comes too" }] },
+    { status: "done", parts: [{ text: "Ok." }] },
+  ]);
+  expect(heard.at(-1)).toMatch(/did not answer them[^]*- Which weekend\?[^]*My dog comes too$/);
+  // Only of the answer to the message.
+  expect(await database.db.select().from(jobs)).toHaveLength(1);
+
+  await stopServices();
+  await startServer();
+  expect((await answerQuestion(chatId, "ask-1")).status).toBe(200);
+
+  const { messages: later } = await settled(chatId, 6);
+  expect(later[1]?.parts).toMatchObject([
+    { state: "answered", reply: { type: "answers", answers: [FIRST] } },
+  ]);
+  expect(later[4]).toMatchObject({ role: "user" });
+  expect(heard.at(-1)).toBe("Which weekend? **The first**");
+  expect((await answerQuestion(chatId, "ask-1")).status).toBe(409);
+});
+
+it("does not let a question hold a message from before it", async () => {
+  const start: PromiseWithResolvers<void> = Promise.withResolvers();
+  script.set("Plan a trip", async ({ ask }) => {
+    await start.promise;
+    await ask("ask-1", [DATE]);
+  });
+  const chatId = await startChat("Plan a trip");
+  await send(chatId, "In May");
+  start.resolve();
+
+  const { messages } = await settled(chatId, 4);
+  expect(messages.at(-1)).toMatchObject({ parts: [{ text: "Ok." }] });
+});
+
+it("closes an open question when the user skips it, and when a new one comes", async () => {
+  scriptQuestion("Plan a trip");
+  scriptQuestion("Plan a party", "ask-2");
+  scriptQuestion("Plan a dinner", "ask-3");
+  const chatId = await startChat("Plan a trip");
+  await waitForQuestion(chatId);
+  await send(chatId, "Plan a party");
+  await waitForQuestion(chatId, "ask-2");
+  const [, trip] = (await load(chatId)).messages;
+  expect(trip?.parts).toMatchObject([{ state: "cancelled" }]);
+
+  await send(chatId, "Wait");
+  await settled(chatId, 6);
+  expect((await answerQuestion(chatId, "ask-2", { choices: [], text: "" })).status).toBe(200);
+
+  const { messages } = await settled(chatId, 6);
+  expect(messages[3]?.parts).toMatchObject([{ state: "answered" }]);
+});
+
+it("tells whoever follows an answer that an older question was answered", async () => {
+  scriptQuestion("Plan a trip");
+  const chatId = await startChat("Plan a trip");
+  await waitForQuestion(chatId);
+  const busy: PromiseWithResolvers<void> = Promise.withResolvers();
+  script.set("Talk on", () => busy.promise);
+  await send(chatId, "Talk on");
+  await vi.waitFor(async () => expect((await load(chatId)).messages).toHaveLength(4));
+  const events = await callApi(chatEventsRoute, "GET", { params: { chatId } });
+
+  await answerQuestion(chatId, "ask-1");
+  busy.resolve();
+
+  const chats = (await events.text())
+    .split("\n\n")
+    .flatMap((line) => (line.startsWith("data: ") ? parseEvent(line.slice("data: ".length)) : []))
+    .flatMap((event) => (event.type === "chat" ? event.chat : []));
+  expect(chats.map(({ messages }) => messages[1]?.parts)).toMatchObject([
+    [{ state: "open" }],
+    [{ state: "answered" }],
+  ]);
+});
+
+it("lets a task go on without an answer, in its own place and without a report", async () => {
+  scriptQuestion("Brief of Trip");
+  const chatId = await startWithTasks("Trip");
+  const { id } = await waitForState(chatId, "Trip", "waiting");
+  // Before the brief, which the message repeats.
+  const others = [...script];
+  script.clear();
+  script.set("By train", ({ onText }) => onText("Result by train"));
+  for (const [text, work] of others) {
+    script.set(text, work);
+  }
+
+  await send(id, "By train");
+
+  const { messages } = await settled(chatId, 4);
+  expect(messages[2]?.parts).toMatchObject([{ status: "done", text: "Result by train" }]);
+  expect(heard.find((text) => text.includes("By train"))).toContain("Brief of Trip");
 });
 
 it("answers a waiting message after the server started again", async () => {

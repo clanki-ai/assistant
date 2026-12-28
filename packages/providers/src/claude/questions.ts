@@ -1,5 +1,6 @@
 import type { PermissionResult } from "@anthropic-ai/claude-agent-sdk";
 import {
+  describeAnswer,
   isSkipped,
   type Question,
   type QuestionAnswer,
@@ -17,19 +18,23 @@ const parseInput = Schema.decodeUnknownOption(Schema.Struct({ questions: questio
 const NO_ANSWER = "[No preference]";
 
 const toText = (answer: QuestionAnswer | undefined) =>
-  !answer || isSkipped(answer)
-    ? NO_ANSWER
-    : [...answer.choices, answer.text].filter(Boolean).join(", ");
+  !answer || isSkipped(answer) ? NO_ANSWER : describeAnswer(answer);
 
-function toClaudeAnswers(questions: readonly Question[], reply: QuestionReply) {
-  return reply.type === "message"
-    ? { answers: {}, response: reply.text }
-    : {
-        answers: Object.fromEntries(
-          questions.map(({ question }, index) => [question, toText(reply.answers[index])]),
-        ),
-      };
-}
+const toClaudeAnswers = (questions: readonly Question[], { answers }: QuestionReply) =>
+  Object.fromEntries(questions.map(({ question }, index) => [question, toText(answers[index])]));
+
+/** Claude Code tells the model to add this to the label of the choice that it would take. */
+const RECOMMENDED = /\s*\(recommended\)$/i;
+
+const markRecommended = (question: Question): Question => ({
+  ...question,
+  options: question.options.map((option) => {
+    const label = option.label.replace(RECOMMENDED, "");
+    return label === "" || label === option.label
+      ? option
+      : { ...option, label, isRecommended: true };
+  }),
+});
 
 /** Claude Code calls its own tool with the input from here, which holds the answers of the user. */
 export async function askThroughClaude(
@@ -41,9 +46,10 @@ export async function askThroughClaude(
   if (!input) {
     return { behavior: "deny", message: "These questions do not have the right shape." };
   }
-  const reply = await turn.ask(id, input.questions);
+  const questions = input.questions.map(markRecommended);
+  const reply = await turn.ask(id, questions);
   return {
     behavior: "allow",
-    updatedInput: { ...args, ...toClaudeAnswers(input.questions, reply) },
+    updatedInput: { ...args, answers: toClaudeAnswers(questions, reply) },
   };
 }

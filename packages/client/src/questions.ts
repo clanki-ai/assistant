@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import {
+  describeAnswer,
   isSkipped,
   type Question,
   type QuestionAnswer,
@@ -92,10 +93,10 @@ export function describeAnswers({ questions, reply }: QuestionPart): {
 } {
   const given = reply?.type === "answers" ? reply.answers : [];
   return {
-    answers: questions.map(({ question }, index) => {
-      const { choices, text } = given[index] ?? EMPTY;
-      return { question, answer: [...choices, text].filter(Boolean).join(", ") || null };
-    }),
+    answers: questions.map(({ question }, index) => ({
+      question,
+      answer: describeAnswer(given[index] ?? EMPTY) || null,
+    })),
     message: reply?.type === "message" ? reply.text : null,
   };
 }

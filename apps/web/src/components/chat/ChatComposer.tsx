@@ -18,8 +18,6 @@ type ChatComposerProps = {
   /** A message that the user took back, to go on writing it. */
   returned: { text: string } | null;
   isRunning: boolean;
-  /** A message then answers the question. */
-  isAsking: boolean;
   isSending: boolean;
   isStopping: boolean;
   onSend: (message: UserMessageInput, onSent: () => void) => void;
@@ -30,7 +28,6 @@ export function ChatComposer({
   modelPicker,
   returned,
   isRunning,
-  isAsking,
   isSending,
   isStopping,
   onSend,
@@ -128,7 +125,7 @@ export function ChatComposer({
             }
           }}
           aria-label="Message"
-          placeholder={isAsking ? "Choose above, or write your answer…" : "Message Clanki…"}
+          placeholder="Message Clanki…"
           enterKeyHint="send"
           rows={2}
           // Not disabled, which would take the focus away from a user who goes on typing.
@@ -151,7 +148,7 @@ export function ChatComposer({
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
-            disabled={isSending || isAsking || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
+            disabled={isSending || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
             aria-label="Attach image"
             title="Attach image"
             onClick={() => fileInputRef.current?.click()}
