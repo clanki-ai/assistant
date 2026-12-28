@@ -12,7 +12,8 @@ import * as Effect from "effect/Effect";
 
 import { generateStructured } from "#/lib/ai/generate.ts";
 import { scheduledTaskJob } from "#/lib/chats/scheduled-tasks.ts";
-import { NoRoomForTask, startThreadTask, type TurnServices } from "#/lib/chats/turns.ts";
+import { taskRetryJob } from "#/lib/chats/task-retries.ts";
+import { NoRoomForTask, retryTask, startThreadTask, type TurnServices } from "#/lib/chats/turns.ts";
 import {
   checkReceipt,
   notificationJob,
@@ -64,6 +65,14 @@ export const jobRunnerLayer = JobRunner.layer<TurnServices | MailSettings | Mail
           // Also without an AI, so that it is not lost before the user has set one up.
           Effect.mapError((error) => new JobPostponed(error.message)),
           Effect.andThen(Effect.sync(() => announce([topics.scheduledTasks]))),
+        ),
+    }),
+    handleJob(taskRetryJob, {
+      run: (retry) =>
+        retryTask(retry).pipe(
+          Effect.mapError((error) =>
+            error instanceof NoRoomForTask ? new JobPostponed(error.message) : error,
+          ),
         ),
     }),
     handleJob(mailSyncJob, { run: runMailSyncJob }),

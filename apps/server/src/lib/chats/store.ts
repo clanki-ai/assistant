@@ -21,6 +21,7 @@ import {
   questionsSchema,
   storedReplySchema,
 } from "@clanki/contracts/chats/questions";
+import { planTaskRetry } from "./task-retries.ts";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
 import { isSilent } from "@clanki/contracts/chats/silence";
@@ -581,12 +582,16 @@ export type EndedAnswer = ChatMessage & { status: TaskReport["status"] };
 
 /** Returns the report that now waits in the thread, or null when there is none. */
 export const saveAnswer = Effect.fnUntraced(function* (
-  chat: Pick<ChatRow, "id" | "title" | "parentId">,
+  chat: Pick<ChatRow, "id" | "userId" | "title" | "parentId">,
   answer: EndedAnswer,
   {
     isReplaced,
+    retryAt,
     ...saved
-  }: Pick<ChatRow, "isSaved" | "notesHash" | "needsHandover"> & { isReplaced: boolean },
+  }: Pick<ChatRow, "isSaved" | "notesHash" | "needsHandover"> & {
+    isReplaced: boolean;
+    retryAt: Date | null;
+  },
 ) {
   const { id: chatId, parentId } = chat;
   const { status, error, parts } = answer;
@@ -614,6 +619,9 @@ export const saveAnswer = Effect.fnUntraced(function* (
       // The answer to the report of a task notifies instead.
       ...(status === "done" && parentId === null && !isReplaced && !isSilent(answer)
         ? [notifyPhones(db, { chatId, about: "answer" })]
+        : []),
+      ...(retryAt
+        ? [planTaskRetry(db, { taskId: chatId, userId: chat.userId, answerId: answer.id }, retryAt)]
         : []),
       ...(report ? [insertReport(db, report.threadId, report.part)] : []),
     ]),
