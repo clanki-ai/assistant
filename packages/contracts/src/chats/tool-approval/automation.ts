@@ -6,9 +6,11 @@ import type {
   AgentContextItem,
   AutomationDefinition,
   AutomationStep,
+  CallToolStep,
   FilterClause,
   StepCondition,
 } from "../../automations/types.ts";
+import { ICLOUD_SERVICE } from "../../integrations/icloud-events.ts";
 import type { McpServerRecord } from "../../integrations/mcp.ts";
 import type { RowValues } from "../../ontology/types.ts";
 
@@ -430,6 +432,9 @@ function describeStep(
       };
     }
     case "call_tool": {
+      if (step.serverId === ICLOUD_SERVICE.id) {
+        return describeCalendarStep(step, scope);
+      }
       const server = scope.servers.find(({ id }) => id === step.serverId);
       const values = listInputValues(step.input).map(({ name, value }) => ({
         ...nameInside(name.split(".")),
@@ -454,6 +459,40 @@ function describeStep(
       };
     }
   }
+}
+
+const CALENDAR_TITLES: Record<string, string> = {
+  add_event: "Add an event to your iCloud calendar",
+  change_event: "Change an event in your iCloud calendar",
+  delete_event: "Delete an event from your iCloud calendar",
+};
+
+function describeCalendarStep(
+  { tool, input }: CallToolStep,
+  scope: Scope,
+): Pick<ApprovalStep, "title" | "blocks"> {
+  const title = CALENDAR_TITLES[tool];
+  const values = listInputValues(input).map(({ name, value }) => ({
+    ...nameInside(name.split(".")),
+    value: describeValue(value, scope),
+  }));
+  return {
+    title: title === undefined ? ["Use ", nameOf(tool), " from iCloud"] : [title],
+    blocks: [
+      { type: "values", title: null, values },
+      ...(tool === "add_event"
+        ? []
+        : [
+            {
+              type: "warning" as const,
+              text: [
+                `When the event repeats, this ${tool === "delete_event" ? "deletes" : "changes"} all its times.`,
+              ],
+            },
+          ]),
+      { type: "warning", text: ["Clanki does not ask you before each of these."] },
+    ],
+  };
 }
 
 const TRIGGER_WORDS = {

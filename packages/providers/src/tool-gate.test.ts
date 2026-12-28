@@ -6,11 +6,11 @@ import * as Fiber from "effect/Fiber";
 import { beforeEach, describe, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import type { AiError } from "./errors.ts";
+import { type AiError, ToolFailed } from "./errors.ts";
 import { MemoryToolCallStore } from "./testing/memory-tool-call-store.ts";
 import { type PromiseTool, toExecute } from "./testing/promise-tool.ts";
 import { createToolGate, type ToolGate, type VendorCall } from "./tool-gate.ts";
-import type { SessionEvent } from "./types.ts";
+import type { AgentTool, SessionEvent } from "./types.ts";
 
 const call = (id: string | undefined, rowId: unknown = "row-1", name = "delete_row") => ({
   id,
@@ -51,6 +51,8 @@ describe("ToolGate", () => {
   let controller: AbortController;
   const deleteRow = vi.fn<PromiseTool>();
 
+  let prepare: AgentTool["prepare"];
+
   const createGate = () => {
     controller = new AbortController();
     const { signal } = controller;
@@ -63,6 +65,7 @@ describe("ToolGate", () => {
           description: "Deletes a row",
           inputSchema: z.object({ id: z.string() }),
           needsApproval: true,
+          prepare: (...args) => prepare?.(...args) ?? Effect.succeed(args[0]),
           execute: toExecute(deleteRow),
         },
       ],
@@ -97,6 +100,7 @@ describe("ToolGate", () => {
   beforeEach(() => {
     store = new MemoryToolCallStore();
     events = [];
+    prepare = undefined;
     deleteRow.mockReset().mockResolvedValue(null);
     gate = createGate();
   });
@@ -163,6 +167,24 @@ describe("ToolGate", () => {
     });
     expect([...store.calls.values()].map((record) => record.input)).toStrictEqual([input]);
     expect(deleteRow).toHaveBeenCalledExactlyOnceWith(input, expect.any(AbortSignal), "call-1");
+  });
+
+  it("shows, records and runs what the tool made of the input", async () => {
+    prepare = (input) => Effect.succeed({ input, title: "Milk" });
+    await runApproved("call-1");
+
+    const plan = { input: { id: "row-1" }, title: "Milk" };
+    expect(events[0]).toMatchObject({ type: "tool-call", input: plan });
+    expect([...store.calls.values()].map(({ input }) => input)).toStrictEqual([plan]);
+    expect(deleteRow).toHaveBeenCalledExactlyOnceWith(plan, expect.any(AbortSignal), "call-1");
+  });
+
+  it("does not ask the user about a call that the tool refuses at first sight", async () => {
+    prepare = () => Effect.fail(new ToolFailed("No such row"));
+
+    expect(await gate.run(call("call-1"))).toStrictEqual({ text: "No such row", isError: true });
+    expect(events).toStrictEqual([]);
+    expect(deleteRow).not.toHaveBeenCalled();
   });
 
   it("does not take a foreign tool for the approved call whose id it has", async () => {

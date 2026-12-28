@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./automations/connected-tools": "./src/automations/connected-tools.ts",
     "./automations/dispatch": "./src/automations/dispatch.ts",
     "./automations/executor": "./src/automations/executor.ts",
     "./automations/job": "./src/automations/job.ts",

@@ -11,6 +11,7 @@ import {
   type KnownServer,
   tableOf,
 } from "./automation.ts";
+import { describeEventChange, describeEventDeletion, describeNewEvent } from "./calendar.ts";
 import { compareLong, compareSteps } from "./compare.ts";
 import { countHidden, toClearName, toReadableName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
@@ -288,6 +289,12 @@ function describe(
         approveLabel: "Delete",
         isDestructive: true,
       };
+    case "add_event":
+      return { ...EMPTY, ...describeNewEvent(details.plan) };
+    case "change_event":
+      return { ...EMPTY, ...describeEventChange(details.plan) };
+    case "delete_event":
+      return { ...EMPTY, ...describeEventDeletion(details.plan), isDestructive: true };
     case "fallback": {
       const text = JSON.stringify(input ?? null, null, 2);
       return origin

@@ -73,6 +73,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
         userId: automation.userId,
         automationName: automation.name,
         automationRunId: run.id,
+        stepId: `${run.eventId}/${automation.id}/${step.key}`,
         modelChoice: automation.modelChoice,
         ...services,
       },

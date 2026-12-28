@@ -14,6 +14,7 @@ import type {
   ChooseCalendarInput,
   ConnectIcloudInput,
 } from "@clanki/contracts/integrations/icloud";
+import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import { icloudAccounts, icloudCalendars, icloudEvents, integrations } from "@clanki/db/schema";
@@ -26,20 +27,39 @@ import { createCredential, eraseRemoved } from "../credentials.ts";
 import { createIntegration, findIntegration } from "../integrations.ts";
 import { ensureIntegrationTable } from "../schema.ts";
 import { downloadEvents, listCalendars, type Calendar, type IcloudLogin } from "./caldav.ts";
-import { CalendarNotFound, IcloudExists, IcloudNotConnected, IcloudRefused } from "./errors.ts";
+import {
+  CalendarNotFound,
+  IcloudExists,
+  IcloudNotConnected,
+  IcloudNotReached,
+  IcloudRefused,
+} from "./errors.ts";
 import { getPeriod, readEvents, type CalendarContent, type EventRow } from "./read.ts";
 import { IcloudSettings } from "./settings.ts";
 
 const SYNC_INTERVAL = "15 minutes";
 
 type Events = Map<string, EventRow & { calendar: string }>;
-type Download = { version: string | undefined; day: string; content: CalendarContent };
+type Download = {
+  version: string | undefined;
+  day: string;
+  /** By the address of the event, which is needed to change it. */
+  content: Map<string, CalendarContent>;
+};
+
+/** At the start of the ID of an event that an automation added. */
+export const AUTOMATION_UID = "clanki-automation-";
 
 export class IcloudSync extends Context.Service<
   IcloudSync,
   {
     /** Only for writing, so that a slow answer of Apple does not hold up a disconnect. */
     readonly changes: Semaphore.Semaphore;
+    /**
+     * For a whole sync, and for a change of an event with what is saved of it. Otherwise a sync could
+     * save what it read before the change, or see the change first and start automations for it.
+     */
+    readonly exchanges: Semaphore.Semaphore;
     /** By the ID of the integration, like `downloads`. */
     readonly polling: FiberMap.FiberMap<number>;
     /** By the address of the calendar, so that only calendars that changed are downloaded. */
@@ -51,6 +71,7 @@ export class IcloudSync extends Context.Service<
     this,
     Effect.all({
       changes: Semaphore.make(1),
+      exchanges: Semaphore.make(1),
       polling: FiberMap.make<number>(),
       downloads: Effect.sync(() => new Map<number, ReadonlyMap<string, Download>>()),
       eraser: FiberHandle.make(),
@@ -58,7 +79,7 @@ export class IcloudSync extends Context.Service<
   );
 }
 
-const findAccounts = query((db) =>
+export const findAccounts = query((db) =>
   db
     .select({
       integrationId: icloudAccounts.integrationId,
@@ -71,7 +92,7 @@ const findAccounts = query((db) =>
     .innerJoin(integrations, eq(integrations.id, icloudAccounts.integrationId)),
 );
 
-type Account = Effect.Success<typeof findAccounts>[number];
+export type Account = Effect.Success<typeof findAccounts>[number];
 
 const findAccount = Effect.fnUntraced(function* (integrationId: number) {
   return (yield* findAccounts).find((account) => account.integrationId === integrationId);
@@ -88,7 +109,7 @@ const readLogin = Effect.fnUntraced(function* ({ integrationId, address, credent
   return { address, key };
 });
 
-const listStored = (integrationId: number) =>
+export const listIcloudCalendars = (integrationId: number) =>
   query((db) =>
     db
       .select({
@@ -132,7 +153,7 @@ const download = Effect.fnUntraced(function* (integrationId: number, login: Iclo
   // The period moves on, so what did not change is still downloaded once a day.
   const day = new Date(now).toDateString();
   const calendars = yield* listCalendars(login);
-  const stored = yield* listStored(integrationId);
+  const stored = yield* listIcloudCalendars(integrationId);
   const ignored = new Set(stored.flatMap(({ url, isSynced }) => (isSynced ? [] : [url])));
   const previous = downloads.get(integrationId);
   const current = new Map<string, Download>();
@@ -144,14 +165,19 @@ const download = Effect.fnUntraced(function* (integrationId: number, login: Iclo
     const isCurrent = version !== undefined && known?.version === version && known.day === day;
     const content = isCurrent
       ? known.content
-      : readEvents(yield* downloadEvents(login, url, getPeriod(now)), now);
+      : new Map(
+          (yield* downloadEvents(login, url, getPeriod(now))).map((event) => [
+            event.url,
+            readEvents([event.text], now),
+          ]),
+        );
     current.set(url, { version, day, content });
   }
   return { calendars, downloads: current };
 });
 
 /** An invitation has the same ID in each calendar that it is in. */
-const getIdPrefix = (url: string) => `${url}#`;
+export const getIdPrefix = (url: string) => `${url}#`;
 
 /** Only of the calendars that the user wants now, which can have changed during the download. */
 const collectEvents = Effect.fnUntraced(function* (
@@ -160,11 +186,13 @@ const collectEvents = Effect.fnUntraced(function* (
 ) {
   const events: Events = new Map();
   let unreadable = 0;
-  for (const { url, name, isSynced } of yield* listStored(integrationId)) {
-    const content = isSynced ? downloads.get(url)?.content : undefined;
-    unreadable += content?.unreadable ?? 0;
-    for (const [id, event] of content?.events ?? []) {
-      events.set(`${getIdPrefix(url)}${id}`, { calendar: name, ...event });
+  for (const { url, name, isSynced } of yield* listIcloudCalendars(integrationId)) {
+    const contents = isSynced ? downloads.get(url)?.content.values() : undefined;
+    for (const content of contents ?? []) {
+      unreadable += content.unreadable;
+      for (const [id, event] of content.events) {
+        events.set(`${getIdPrefix(url)}${id}`, { calendar: name, ...event });
+      }
     }
   }
   return { events, unreadable };
@@ -176,13 +204,17 @@ const toKey = (integrationId: number, externalId: string) => ({
   externalId,
 });
 
+const toSource = ({ userId, integrationId }: Account): OntologyEventSource => ({
+  type: "integration",
+  userId,
+  integrationId,
+});
+
 /** An interruption between a row and its hash would write the row again, which starts automations. */
 const writeAs =
-  ({ userId, integrationId }: Account) =>
+  (source: OntologyEventSource) =>
   <A, E>(work: Effect.Effect<A, E, Db>) =>
-    Effect.uninterruptible(
-      Effect.provideService(work, RowSource, { type: "integration", userId, integrationId }),
-    );
+    Effect.uninterruptible(Effect.provideService(work, RowSource, source));
 
 const listSaved = (integrationId: number) =>
   query((db) =>
@@ -207,12 +239,19 @@ const deleteEvent = (table: string, integrationId: number, externalId: string) =
     Effect.catchTag("RowReferenced", () => Effect.void),
   );
 
-const saveEvents = Effect.fnUntraced(function* (account: Account, events: Events) {
-  const { integrationId } = account;
+const saveEvents = Effect.fnUntraced(function* (
+  integrationId: number,
+  events: Events,
+  source: OntologyEventSource,
+  /** Without it, all that is saved and not in `events` is gone. */
+  previous?: ReadonlySet<string>,
+) {
   const table = yield* ensureIntegrationTable(icloudContract);
   const saved = yield* listSaved(integrationId);
   const hashes = new Map(saved.map(({ externalId, hash }) => [externalId, hash]));
-  const write = writeAs(account);
+  const write = writeAs(source);
+  // Such as one that comes into the period, or whose change was cut off before its row was saved.
+  const writeSilently = writeAs({ type: "system" });
 
   for (const [externalId, row] of events) {
     const hash = createHash("sha256").update(JSON.stringify(row)).digest("base64");
@@ -220,7 +259,9 @@ const saveEvents = Effect.fnUntraced(function* (account: Account, events: Events
       continue;
     }
     const state = { hash, endsAt: new Date(row.ends_at) };
-    yield* write(
+    const isOfAutomation = !hashes.has(externalId) && externalId.includes(`#${AUTOMATION_UID}`);
+    const save = isOfAutomation && source.type === "integration" ? writeSilently : write;
+    yield* save(
       Effect.andThen(
         upsertRow(table, row, toKey(integrationId, externalId)),
         query((db) =>
@@ -239,7 +280,8 @@ const saveEvents = Effect.fnUntraced(function* (account: Account, events: Events
   const { from } = getPeriod(yield* Clock.currentTimeMillis);
   for (const { externalId, endsAt } of saved) {
     // Older events were not asked for, so nothing is known about them.
-    if (!events.has(externalId) && endsAt >= from) {
+    const canBeGone = previous?.has(externalId) ?? endsAt >= from;
+    if (!events.has(externalId) && canBeGone) {
       yield* write(deleteEvent(table, integrationId, externalId));
     }
   }
@@ -257,7 +299,10 @@ const describeUnreadable = (count: number) =>
 const withPermit = <A, E, R>(work: Effect.Effect<A, E, R>) =>
   IcloudSync.use(({ changes }) => Semaphore.withPermit(changes, work));
 
-export const syncIcloud = Effect.fn("syncIcloud")(function* (integrationId: number) {
+const withExchange = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  IcloudSync.use(({ exchanges }) => Semaphore.withPermit(exchanges, work));
+
+const sync = Effect.fn("syncIcloud")(function* (integrationId: number) {
   const { downloads } = yield* IcloudSync;
   const account =
     (yield* findAccount(integrationId)) ?? (yield* Effect.fail(new IcloudNotConnected()));
@@ -284,7 +329,7 @@ export const syncIcloud = Effect.fn("syncIcloud")(function* (integrationId: numb
     const { calendars, downloads: downloaded } = answer.success;
     yield* saveCalendars(integrationId, calendars);
     const { events, unreadable } = yield* collectEvents(integrationId, downloaded);
-    yield* saveEvents(account, events);
+    yield* saveEvents(integrationId, events, toSource(account));
     downloads.set(integrationId, downloaded);
     yield* saveState(integrationId, {
       status: "connected",
@@ -299,6 +344,94 @@ export const syncIcloud = Effect.fn("syncIcloud")(function* (integrationId: numb
     ),
   );
   yield* withPermit(save);
+});
+
+export const syncIcloud = (integrationId: number) => withExchange(sync(integrationId));
+
+const rejectLogin = Effect.fnUntraced(function* (
+  { integrationId, credentialId }: Account,
+  { message }: IcloudRefused,
+) {
+  // The user can have entered another password in the meantime.
+  if ((yield* findAccount(integrationId))?.credentialId === credentialId) {
+    yield* saveState(integrationId, { status: "error", lastSyncError: message });
+  }
+});
+
+/**
+ * For work on the events in iCloud, while no sync runs. Its `find` gives the address of an event from
+ * the ID that its rows have.
+ */
+export const withIcloud = Effect.fnUntraced(function* <A, E, R>(
+  userId: string,
+  work: (icloud: {
+    account: Account;
+    login: IcloudLogin;
+    find: (externalId: string) => string | undefined;
+  }) => Effect.Effect<A, E, R>,
+) {
+  const account =
+    (yield* findAccounts).find((candidate) => candidate.userId === userId) ??
+    (yield* Effect.fail(new IcloudNotConnected()));
+  const { integrationId, status } = account;
+  // Apple can lock an account that keeps sending a password that it refused.
+  if (status === "error") {
+    return yield* Effect.fail(new IcloudRefused());
+  }
+  const { downloads } = yield* IcloudSync;
+  const login = yield* readLogin(account);
+  return yield* withExchange(
+    Effect.gen(function* () {
+      if (!downloads.has(integrationId)) {
+        yield* sync(integrationId).pipe(
+          Effect.catchTag("IcloudUnreachable", () => Effect.fail(new IcloudNotReached())),
+        );
+      }
+      const find = (externalId: string) => {
+        const [calendar = "", ...id] = externalId.split("#");
+        const content = downloads.get(integrationId)?.get(calendar)?.content ?? [];
+        return [...content].find(([, { events }]) => events.has(id.join("#")))?.[0];
+      };
+      return yield* work({ account, login, find });
+    }),
+  ).pipe(
+    Effect.tapError((error) =>
+      error instanceof IcloudRefused ? rejectLogin(account, error) : Effect.void,
+    ),
+  );
+});
+
+/** Saves the rows of one event after a change of Clanki, or deletes them when `text` is null. */
+export const saveEvent = Effect.fnUntraced(function* (
+  account: Account,
+  { calendar, url, text }: { calendar: string; url: string; text: string | null },
+  source: OntologyEventSource,
+) {
+  const { downloads } = yield* IcloudSync;
+  const { integrationId, credentialId } = account;
+  const save = Effect.gen(function* () {
+    const content = downloads.get(integrationId)?.get(calendar)?.content;
+    const current = yield* findAccount(integrationId);
+    const stored = (yield* listIcloudCalendars(integrationId)).find((one) => one.url === calendar);
+    // The user can have disconnected it or turned the calendar off in the meantime.
+    if (!content || current?.credentialId !== credentialId || !stored?.isSynced) {
+      return;
+    }
+    const toId = (id: string) => `${getIdPrefix(calendar)}${id}`;
+    const previous = new Set(Array.from(content.get(url)?.events.keys() ?? [], toId));
+    const events: Events = new Map();
+    if (text === null) {
+      content.delete(url);
+    } else {
+      const read = readEvents([text], yield* Clock.currentTimeMillis);
+      content.set(url, read);
+      for (const [id, event] of read.events) {
+        events.set(toId(id), { calendar: stored.name, ...event });
+      }
+    }
+    yield* saveEvents(integrationId, events, source, previous);
+  });
+  yield* withPermit(Effect.uninterruptible(save));
 });
 
 const startPolling = Effect.fnUntraced(function* (integrationId: number) {
@@ -388,8 +521,6 @@ export const connectIcloud = Effect.fn("connectIcloud")(function* (
   return yield* withPermit(Effect.uninterruptible(save));
 });
 
-export const listIcloudCalendars = listStored;
-
 /** Events of a calendar that is turned off are deleted. One that is turned on is read at once. */
 export const chooseCalendar = Effect.fn("chooseCalendar")(function* (
   integrationId: number,
@@ -412,7 +543,7 @@ export const chooseCalendar = Effect.fn("chooseCalendar")(function* (
       yield* startPolling(integrationId);
     } else {
       const table = yield* ensureIntegrationTable(icloudContract);
-      const write = writeAs(account);
+      const write = writeAs(toSource(account));
       for (const { externalId } of yield* listSaved(integrationId)) {
         if (externalId.startsWith(getIdPrefix(url))) {
           yield* write(deleteEvent(table, integrationId, externalId));
@@ -434,7 +565,7 @@ export const disconnectIcloud = Effect.fn("disconnectIcloud")(function* (integra
       return;
     }
     const table = yield* ensureIntegrationTable(icloudContract);
-    const write = writeAs(account);
+    const write = writeAs(toSource(account));
     for (const { externalId } of yield* listSaved(integrationId)) {
       yield* write(deleteEvent(table, integrationId, externalId));
     }

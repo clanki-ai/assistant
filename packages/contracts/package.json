@@ -37,6 +37,7 @@
     "./connect/relay": "./src/connect/relay.ts",
     "./errors": "./src/errors.ts",
     "./integrations/icloud": "./src/integrations/icloud.ts",
+    "./integrations/icloud-events": "./src/integrations/icloud-events.ts",
     "./integrations/mail/provider": "./src/integrations/mail/provider.ts",
     "./integrations/mail/types": "./src/integrations/mail/types.ts",
     "./integrations/mcp": "./src/integrations/mcp.ts",

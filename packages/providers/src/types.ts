@@ -43,6 +43,11 @@ export type AgentTool = {
   /** Only to show and record it. */
   origin?: ToolOrigin | undefined;
   /**
+   * Turns the input into what `execute` gets, before it is recorded and shown. For what the user has to
+   * see but the model does not say, such as what an event is now. When it fails, nobody is asked.
+   */
+  prepare?: AgentTool["execute"] | undefined;
+  /**
    * Nothing interrupts it, not even the end of the turn. One that takes long should end by itself when
    * `turnEnd` aborts. A text goes to the model as it is, and anything else as JSON.
    */
