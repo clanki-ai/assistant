@@ -20,25 +20,36 @@ type WidgetApp = {
   color: string;
 };
 export type AppsWidgetProps = { apps: WidgetApp[] };
-export type AppsWidgetConfiguration = {
-  topLeft?: string;
-  topRight?: string;
-  bottomLeft?: string;
-  bottomRight?: string;
-};
+type Place = `app${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
+export type AppsWidgetConfiguration = Partial<Record<Place, string>>;
 
 /** Runs outside of the app, so it can use nothing else of this file. */
 export function AppsWidget(
   { apps }: AppsWidgetProps,
-  { configuration, colorScheme, widgetRenderingMode }: WidgetEnvironment<AppsWidgetConfiguration>,
+  {
+    configuration,
+    colorScheme,
+    widgetFamily,
+    widgetRenderingMode,
+  }: WidgetEnvironment<AppsWidgetConfiguration>,
 ) {
   "widget";
-  const chosen = (["topLeft", "topRight", "bottomLeft", "bottomRight"] as const).map((place) => ({
+  const isWide = widgetFamily === "systemMedium";
+  const all = ["app1", "app2", "app3", "app4", "app5", "app6", "app7", "app8"] as const;
+  const chosen = all.slice(0, isWide ? 8 : 4).map((place) => ({
     place,
     app: apps.find(({ slug }) => slug === configuration[place]),
   }));
   const others = apps.filter((app) => !chosen.some((other) => other.app === app));
   const places = chosen.map(({ place, app }) => ({ place, app: app ?? others.shift() }));
+  const half = places.length / 2;
+  const filled = places.filter(({ app }) => app);
+  const empty = places.filter(({ app }) => !app);
+  const isOneRow = isWide && filled.length <= half;
+  const rows = isOneRow
+    ? [[...filled, ...empty].slice(0, half)]
+    : [places.slice(0, half), places.slice(half)];
+  const size = isOneRow ? 60 : 44;
   const isDark = colorScheme === "dark";
   // iOS then makes every color the same, which would hide the symbol.
   const isTinted = widgetRenderingMode === "accented";
@@ -57,27 +68,27 @@ export function AppsWidget(
           Open Clanki to see your apps here
         </Text>
       ) : (
-        [places.slice(0, 2), places.slice(2)].map((row) => (
+        rows.map((row) => (
           <HStack key={row[0]?.place} spacing={4} modifiers={[fill]}>
             {row.map(({ place, app }) =>
               app ? (
                 <Link key={place} destination={app.link}>
-                  <VStack spacing={3} modifiers={[fill]}>
+                  <VStack spacing={isOneRow ? 6 : 3} modifiers={[fill]}>
                     <Image
                       systemName={app.symbol}
                       modifiers={[
-                        font({ size: 21 }),
+                        font({ size: isOneRow ? 28 : 21 }),
                         foregroundStyle("#ffffff"),
-                        frame({ width: 44, height: 44 }),
+                        frame({ width: size, height: size }),
                         background(
                           isTinted ? "#ffffff33" : app.color,
-                          shapes.roundedRectangle({ cornerRadius: 12 }),
+                          shapes.roundedRectangle({ cornerRadius: isOneRow ? 16 : 12 }),
                         ),
                       ]}
                     />
                     <Text
                       modifiers={[
-                        font({ size: 10, weight: "medium" }),
+                        font({ size: isOneRow ? 12 : 10, weight: "medium" }),
                         foregroundStyle(isDark ? "#ffffff" : "#000000"),
                         lineLimit(1),
                       ]}

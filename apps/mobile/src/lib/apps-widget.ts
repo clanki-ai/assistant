@@ -17,7 +17,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 const widget = createWidget<AppsWidgetProps, AppsWidgetConfiguration>("AppsWidget", AppsWidget, {
   apps: [],
 });
-const PLACES = ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
+const PLACES = ["app1", "app2", "app3", "app4", "app5", "app6", "app7", "app8"] as const;
 /** No app has this name, because it has a capital. */
 const AUTOMATIC = { name: "Automatic", value: "Automatic" };
 
