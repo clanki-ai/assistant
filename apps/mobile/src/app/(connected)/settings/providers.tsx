@@ -35,25 +35,25 @@ export default function ProvidersScreen() {
     }
   }, [isOnScreen]);
 
+  const isFirstLoad = !providers.data && !providers.error;
+
   return (
     <Page>
-      {!providers.data && !providers.error ? (
-        <ActivityIndicator accessibilityLabel="Loading the AI" />
-      ) : null}
       <LoadError
         title="Could not load the AI"
         error={providers.error}
         isRetrying={reload.isPending}
         onRetry={reload.run}
       />
-      {providers.data ? (
+      {isFirstLoad || providers.data ? (
         <>
-          {providers.data.some(({ status }) => status.state === "ready") ? (
+          {isFirstLoad || providers.data?.some(({ status }) => status.state === "ready") ? (
             <ModelSettings providers={providers.data} />
           ) : null}
           <Section title="Accounts">
             <RowGroup>
-              {providers.data.map(({ name, displayName, status }) => (
+              {isFirstLoad ? <InfoRow isLoading title="Checking…" /> : null}
+              {providers.data?.map(({ name, displayName, status }) => (
                 <InfoRow
                   key={name}
                   title={displayName}
@@ -79,29 +79,34 @@ function describeStatus(displayName: string, status: ProviderInfo["status"]): st
     : status.message;
 }
 
-function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
+type ModelSettingsProps = {
+  /** Undefined while they load. */
+  providers: readonly ProviderInfo[] | undefined;
+};
+
+function ModelSettings({ providers }: ModelSettingsProps) {
   const colors = useColors();
   const { data: settings, error } = useScreenQuery(aiSettingsQuery());
   const reload = useMutation(reloadAiSettings);
   const change = useMutation(chooseModelForNewChats);
 
-  if (!settings) {
-    return error ? (
+  if (!settings && error) {
+    return (
       <LoadError
         title="Could not load the chosen model"
         error={error}
         isRetrying={reload.isPending}
         onRetry={reload.run}
       />
-    ) : (
-      <ActivityIndicator accessibilityLabel="Loading the chosen model" />
     );
   }
+  const isLoading = !settings || !providers;
   return (
     <Section title="New chats">
       <RowGroup>
         <View
           style={{
+            minHeight: 52,
             flexDirection: "row",
             alignItems: "center",
             gap: 12,
@@ -111,16 +116,20 @@ function ModelSettings({ providers }: { providers: readonly ProviderInfo[] }) {
             backgroundColor: colors.card,
           }}
         >
-          <RowText title="Model" />
-          <ModelPicker
-            label="Model for new chats"
-            providers={providers}
-            value={settings.chat}
-            onChoose={(choice) =>
-              // The server can have made the change when only its answer got lost.
-              change.run(choice, { onError: () => reload.run() })
-            }
-          />
+          <RowText title="Model" isMuted={isLoading} />
+          {isLoading ? (
+            <ActivityIndicator accessibilityLabel="Loading" style={{ marginRight: 6 }} />
+          ) : (
+            <ModelPicker
+              label="Model for new chats"
+              providers={providers}
+              value={settings.chat}
+              onChoose={(choice) =>
+                // The server can have made the change when only its answer got lost.
+                change.run(choice, { onError: () => reload.run() })
+              }
+            />
+          )}
         </View>
       </RowGroup>
       <ErrorAlert title="Could not change the model" error={change.error} />
