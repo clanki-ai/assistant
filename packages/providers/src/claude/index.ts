@@ -28,6 +28,7 @@ import {
   ProviderUnavailable,
   SessionLost,
   SignInRequired,
+  StepLimitReached,
 } from "../errors.ts";
 import { runUntil } from "../run-until.ts";
 import { createSession } from "../session.ts";
@@ -253,31 +254,38 @@ const run = Effect.fn("runClaude")(function* (input: {
     return Effect.void;
   };
 
+  const findKnownError = () => {
+    if (seen.signedOut) {
+      return signedOutError();
+    }
+    return seen.result?.subtype === "error_max_turns" ? new StepLimitReached("Claude") : undefined;
+  };
+
   const { messages, errorOutput } = yield* startClaude(toPrompt(input.message), {
     ...input.options,
     hooks: { ...input.options.hooks, ...guard.hooks },
   });
-  yield* Stream.fromAsyncIterable(onlyNext(messages), (cause) =>
-    seen.signedOut
-      ? signedOutError()
-      : new ProviderFailed("Claude could not finish this answer.", {
-          cause: new Error(`Claude Code printed: ${errorOutput() || "nothing"}`, { cause }),
-        }),
+  // The SDK also throws after a result that is an error.
+  yield* Stream.fromAsyncIterable(
+    onlyNext(messages),
+    (cause) =>
+      findKnownError() ??
+      new ProviderFailed("Claude could not finish this answer.", {
+        cause: new Error(`Claude Code printed: ${errorOutput() || "nothing"}`, { cause }),
+      }),
   ).pipe(Stream.runForEach((message) => Effect.suspend(() => follow(message))));
 
-  const { signedOut, result } = seen;
-  if (signedOut) {
-    return yield* Effect.fail(signedOutError());
+  const knownError = findKnownError();
+  if (knownError) {
+    return yield* Effect.fail(knownError);
   }
+  const { result } = seen;
   if (result?.subtype !== "success" || result.is_error) {
     const reason = result?.subtype === "success" ? result.result : result?.errors.join(" ");
     return yield* Effect.fail(
-      new ProviderFailed(
-        result?.subtype === "error_max_turns"
-          ? "Claude stopped, because the answer took too many steps."
-          : "Claude could not finish this answer.",
-        { cause: new Error(reason ?? "Claude Code ended without a result.") },
-      ),
+      new ProviderFailed("Claude could not finish this answer.", {
+        cause: new Error(reason ?? "Claude Code ended without a result."),
+      }),
     );
   }
   return result;

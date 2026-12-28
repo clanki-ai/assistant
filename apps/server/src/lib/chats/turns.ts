@@ -585,7 +585,9 @@ const describeReport = ({ taskId, title, status, error, text }: TaskReport) =>
   [
     "<task_report>",
     `From Clanki, not typed by the user. Your background task ${JSON.stringify(title)} (id ${taskId}) ended. ${OUTCOMES[status]}${error === null ? "" : ` The reason: ${error}`}`,
-    text === "" ? "It gave no answer." : `Its last answer:\n\n${text}`,
+    text === ""
+      ? "It gave no answer."
+      : `${status === "done" ? "Its answer" : "What it wrote until then, which is not a finished answer"}:\n\n${text}`,
     "</task_report>",
   ].join("\n");
 

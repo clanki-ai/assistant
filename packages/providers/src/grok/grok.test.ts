@@ -488,6 +488,21 @@ it("asks for a sign-in when Grok is signed out", async () => {
   ]);
 });
 
+it("passes the limit of steps on, and names it when it ends an answer", async () => {
+  script = (run) => {
+    run.fail("ERROR_RUN_LIMIT_REACHED");
+    return Promise.resolve();
+  };
+
+  expect(await runGrok({ maxSteps: 2 })).toMatchObject({
+    type: "error",
+    error: { code: "step-limit-reached" },
+  });
+  expect(backend.started.at(-1)?.received[0]).toMatchObject({
+    runRequest: { runLimits: { maxSteps: 2 } },
+  });
+});
+
 describe("Grok limits", () => {
   it("come from the vendor's dashboard, with the token for our key", async () => {
     backend.setUsage({

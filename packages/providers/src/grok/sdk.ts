@@ -15,6 +15,7 @@ export {
   emptyFs,
   FileCredentialStore,
   JsonlLocalAgentStore,
+  RUN_LIMIT_REACHED_CODE,
 } from "@cursor/sdk";
 export const { auth, models } = Cursor;
 

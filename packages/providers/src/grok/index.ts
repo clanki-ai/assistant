@@ -17,6 +17,7 @@ import {
   ProviderUnavailable,
   SessionLost,
   SignInRequired,
+  StepLimitReached,
 } from "../errors.ts";
 import { runUntil } from "../run-until.ts";
 import { createSession, type Turn } from "../session.ts";
@@ -345,6 +346,9 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
     guard.checkAllReported();
     if (USAGE_LIMIT_CODES.has(result.error?.code ?? "")) {
       return yield* Effect.fail(new LimitReached("Grok"));
+    }
+    if (result.error?.code === sdk.RUN_LIMIT_REACHED_CODE) {
+      return yield* Effect.fail(new StepLimitReached("Grok"));
     }
     if (result.status !== "finished") {
       return yield* Effect.fail(

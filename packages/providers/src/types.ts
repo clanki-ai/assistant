@@ -65,6 +65,7 @@ export type SessionOptions = {
   /** A UUID. */
   id?: string;
   mustExist?: boolean;
+  /** How often the model may be called for one message. It can call many tools in one such step. */
   maxSteps?: number;
   /**
    * What the model must hear again once the vendor replaced the conversation with a summary. The
