@@ -19,7 +19,6 @@ export type CalendarContent = {
   unreadable: number;
 };
 
-/** The time that events are read for. */
 export const getPeriod = (now: number) => ({
   from: new Date(now - DAYS_BACK * DAY_MS),
   to: new Date(now + DAYS_AHEAD * DAY_MS),

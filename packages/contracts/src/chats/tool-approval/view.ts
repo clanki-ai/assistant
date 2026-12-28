@@ -19,7 +19,6 @@ export type ApprovalView = {
   /** Whose tool it is, unless it is Clanki's own. Then the blocks are only for who wants to look. */
   server: string | null;
   title: Inline;
-  /** The icon that an app gets. */
   icon: AppIcon | null;
   summary: Inline;
   /** The new columns without a description, in words. */

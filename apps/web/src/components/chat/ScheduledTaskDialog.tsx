@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-/** What a task will do that starts later. */
 export function ScheduledTaskDialog({
   task: { id, title, brief, startsAt },
   open,

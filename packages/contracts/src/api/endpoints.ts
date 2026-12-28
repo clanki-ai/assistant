@@ -156,7 +156,6 @@ export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
 export const chatMessageApi = defineApi("/api/chats/$chatId/messages/$messageId", {
   DELETE: endpoint({ data: Schema.Struct({ removed: isTrue }) }),
 });
-/** The background tasks that this chat started. */
 export const chatTasksApi = defineApi("/api/chats/$chatId/tasks", {
   GET: readEndpoint({
     data: Schema.Array(taskSchema),

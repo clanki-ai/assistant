@@ -62,7 +62,6 @@ export function getCurrentStep(message: ChatMessage): string | null {
   return isWaiting || message.parts.at(-1)?.type === "text" ? null : "Thinking…";
 }
 
-/** What the assistant did for an answer that has ended. */
 export const getStepsTaken = (message: ChatMessage): Array<{ id: string; label: string }> =>
   message.status === "running"
     ? []
@@ -143,7 +142,6 @@ const isWaitingCall = (part: ChatPart) => part.type === "tool-call" && part.stat
 export const isRequest = (part: ChatPart) =>
   isWaitingCall(part) || (part.type === "question" && canAnswer(part));
 
-/** What the assistant of this chat would like from the user. */
 export function findWish(chat: Chat): Wish | null {
   const running = findRunningMessage(chat);
   if (chat.parentId !== null) {

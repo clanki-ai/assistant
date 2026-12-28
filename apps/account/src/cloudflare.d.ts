@@ -9,7 +9,6 @@ declare global {
     interface Env {
       readonly DB: D1Database;
       readonly ATTEMPTS: RateLimit;
-      /** The objects of the relay, by server ID. */
       readonly SERVERS: { getByName: (serverId: string) => RelayedServer };
       /** Where users open this Worker, such as `https://account.clanki.ai`. */
       readonly ORIGIN: string;

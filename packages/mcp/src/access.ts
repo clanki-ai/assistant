@@ -119,7 +119,6 @@ export function createAccess(
         ? parseOrNull(namesItselfSchema, discovery?.authorizationServerMetadata) === null
         : discovery !== undefined &&
           withoutSlash(iss) === withoutSlash(discovery.authorizationServerUrl),
-    /** Null when there is nothing new to save. */
     getNewGrant: (): Grant | null =>
       isChanged
         ? Option.getOrNull(

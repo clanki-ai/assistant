@@ -18,7 +18,6 @@ function stop(message: string): never {
   process.exit(1);
 }
 
-/** Runs EAS and the other tools for the development app or for the app that people install. */
 export function easFor(variant: "development" | "release") {
   const env = {
     ...process.env,
@@ -55,7 +54,6 @@ export function easFor(variant: "development" | "release") {
     }
   }
 
-  /** Builds the app on this Mac and gives its path. */
   function build(profile: Profile, file: string) {
     read("xcodebuild", ["-version"], "Install Xcode from the App Store, and open it once.");
     read("fastlane", ["--version"], "Install fastlane: `brew install fastlane`.");

@@ -4,7 +4,6 @@ import { Pressable, Text } from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
 
-/** Shows only the title until the user opens it. */
 export function Fold({
   title,
   label,

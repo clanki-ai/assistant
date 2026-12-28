@@ -17,7 +17,6 @@ export function formatPublicKey(publicKey: Uint8Array): string {
   return Base64Url.encode(publicKey);
 }
 
-/** Null for text that is not a public key. */
 export function parsePublicKey(text: string): Uint8Array | null {
   const bytes = Result.getOrNull(Base64Url.decode(text));
   return bytes?.length === x25519.lengths.publicKey ? bytes : null;
