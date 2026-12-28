@@ -81,8 +81,25 @@ export const listMembers = Effect.gen(function* () {
   });
 });
 
+/** For the guest themselves. */
+export const describeGuest = (memberId: string) =>
+  Effect.map(
+    query((db) =>
+      db
+        .select({ name: spaceMembers.name, space: spaces.name })
+        .from(spaceMembers)
+        .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+        .where(eq(spaceMembers.id, memberId)),
+    ),
+    (found) => found.at(0),
+  );
+
 const createInvite = Effect.fnUntraced(function* (memberId: string) {
-  const { href } = yield* createInviteLink(memberId);
+  const guest = yield* describeGuest(memberId);
+  if (!guest) {
+    return yield* Effect.fail(new MemberNotFound());
+  }
+  const { href } = yield* createInviteLink(memberId, guest.space);
   yield* Effect.sync(() => announce([topics.spaces]));
   const found = (yield* listMembers).find(({ member }) => member.id === memberId);
   const { member } = found ?? (yield* Effect.fail(new MemberNotFound()));
@@ -127,16 +144,3 @@ export const removeMember = Effect.fnUntraced(function* (guest: Guest) {
     return yield* Effect.fail(new MemberNotFound());
   }
 });
-
-/** For the guest themselves. */
-export const describeGuest = ({ memberId }: Guest) =>
-  Effect.map(
-    query((db) =>
-      db
-        .select({ name: spaceMembers.name, space: spaces.name })
-        .from(spaceMembers)
-        .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
-        .where(eq(spaceMembers.id, memberId)),
-    ),
-    (found) => found.at(0),
-  );
