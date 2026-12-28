@@ -105,63 +105,61 @@ export function AppSidebar() {
                 render={<Link to="." search={{ settings: "account" }} onClick={closeSheet} />}
               >
                 <Settings aria-hidden />
-                <span>Settings</span>
+                <span className="flex-1">Settings</span>
+                {newVersion === null && currentVersion !== null ? (
+                  <span
+                    role="img"
+                    aria-label={`Clanki ${currentVersion} is up to date`}
+                    title={`Clanki ${currentVersion} is up to date`}
+                    className="text-sidebar-foreground/50"
+                  >
+                    <CircleCheck aria-hidden />
+                  </span>
+                ) : null}
               </SidebarMenuButton>
+              {newVersion === null ? null : (
+                <Popover>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        size="icon-xs"
+                        className="absolute inset-y-0 right-2 my-auto rounded-full"
+                        aria-label={`Update to ${newVersion}`}
+                        title={`Update to ${newVersion}`}
+                      />
+                    }
+                  >
+                    <ArrowDownToLine aria-hidden />
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-80 gap-3 p-4">
+                    <h2 className="font-heading font-medium">Version {newVersion}</h2>
+                    {update.data?.notes ? (
+                      <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
+                        {update.data.notes}
+                      </p>
+                    ) : null}
+                    <Button disabled={install.isPending} onClick={() => install.run()}>
+                      Restart to update
+                    </Button>
+                  </PopoverContent>
+                </Popover>
+              )}
             </SidebarMenuItem>
           </SidebarMenu>
         </nav>
-        <div className="flex items-center gap-1 empty:hidden">
-          {import.meta.env.VITE_SENTRY_DSN ? (
-            <SidebarMenuButton
-              aria-label="Report issue"
-              title="Report issue"
-              className="w-8 justify-center p-0 text-sidebar-foreground/70 pointer-coarse:w-11 has-[>svg:first-child]:pl-0 has-[>svg:last-child]:pr-0 [&_svg]:size-[1.125rem]"
-              onClick={() => {
-                closeSheet();
-                void openReportIssueDialog();
-              }}
-            >
-              <Bug aria-hidden />
-            </SidebarMenuButton>
-          ) : null}
-          {newVersion === null && currentVersion !== null ? (
-            <span
-              role="img"
-              aria-label={`Clanki ${currentVersion} is up to date`}
-              title={`Clanki ${currentVersion} is up to date`}
-              className="ml-auto flex size-7 items-center justify-center text-sidebar-foreground/50 [&_svg]:size-[1.125rem]"
-            >
-              <CircleCheck aria-hidden />
-            </span>
-          ) : null}
-          {newVersion === null ? null : (
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    className="ml-auto rounded-full"
-                    aria-label={`Update to ${newVersion}`}
-                    title={`Update to ${newVersion}`}
-                  />
-                }
-              >
-                <ArrowDownToLine aria-hidden />
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-80 gap-3 p-4">
-                <h2 className="font-heading font-medium">Version {newVersion}</h2>
-                {update.data?.notes ? (
-                  <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
-                    {update.data.notes}
-                  </p>
-                ) : null}
-                <Button disabled={install.isPending} onClick={() => install.run()}>
-                  Restart to update
-                </Button>
-              </PopoverContent>
-            </Popover>
-          )}
-        </div>
+        {import.meta.env.VITE_SENTRY_DSN ? (
+          <SidebarMenuButton
+            aria-label="Report issue"
+            title="Report issue"
+            className="w-8 justify-center p-0 text-sidebar-foreground/70 pointer-coarse:w-11 has-[>svg:first-child]:pl-0 has-[>svg:last-child]:pr-0 [&_svg]:size-[1.125rem]"
+            onClick={() => {
+              closeSheet();
+              void openReportIssueDialog();
+            }}
+          >
+            <Bug aria-hidden />
+          </SidebarMenuButton>
+        ) : null}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
