@@ -10,7 +10,7 @@ const directory = mkdtempSync(join(tmpdir(), "clanki-site-"));
 mkdirSync(join(directory, "assets"));
 writeFileSync(
   join(directory, "index.html"),
-  '<script>theme()</script><script type="module" src="/assets/app.js"></script>',
+  '<script>theme()</script><script type="importmap">{}</script><script type="module" src="/assets/app.js"></script>',
 );
 writeFileSync(join(directory, "assets/app.js"), "app()");
 afterAll(() => rmSync(directory, { recursive: true }));
@@ -23,7 +23,7 @@ const get = (path: string, accept?: string, method = "GET") =>
 const HTML = "text/html,*/*;q=0.8";
 
 it("finds the scripts inside the page", () => {
-  expect(site.inlineScripts).toStrictEqual(["theme()"]);
+  expect(site.inlineScripts).toStrictEqual(["theme()", "{}"]);
 });
 
 it.each(["/", "/index.html", "/connect", "/nope"])(

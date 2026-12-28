@@ -380,7 +380,8 @@ async function tryApp(
       await page.getByText("Page not found").waitFor();
       for (const headers of [response?.headers(), missing?.headers()]) {
         const policy = headers?.["content-security-policy"] ?? "";
-        assert.match(policy, /script-src 'self' 'sha256-[^']+';/);
+        // For the theme and the import map.
+        assert.match(policy, /script-src 'self'(?: 'sha256-[^']+'){2};/);
         assert.match(policy, /img-src 'self' data: blob:;/);
         assert.match(policy, /frame-ancestors 'none'/);
       }

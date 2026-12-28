@@ -27,7 +27,9 @@ export function createBuiltSite(directory: string): Site {
   const sendFile = staticMiddleware({ dir: directory, renderHTML: sendPage });
 
   return {
-    inlineScripts: [...html.matchAll(/<script>(.*?)<\/script>/gs)].map(([, script = ""]) => script),
+    inlineScripts: [...html.matchAll(/<script(?: type="importmap")?>(.*?)<\/script>/gs)].map(
+      ([, script = ""]) => script,
+    ),
     answer: async (request) => {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
