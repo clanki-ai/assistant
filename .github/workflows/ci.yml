@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  test:
     runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       # A pull request is compared with the first parent of its merge into main.
@@ -56,5 +56,24 @@ jobs:
           path: node_modules/.vite/task-cache
           key: ${{ steps.task-cache.outputs.cache-primary-key }}
 
+  smoke:
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    steps:
+      - uses: useblacksmith/checkout@v1
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
       - run: pnpm smoke dev
       - run: pnpm smoke start
+
+  # The one that `main` requires. Without `always()` it would be skipped after a failure, which counts
+  # as passed.
+  check:
+    needs: [test, smoke]
+    if: always()
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    steps:
+      - run: test "$RESULTS" = "success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
