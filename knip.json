@@ -15,7 +15,7 @@
     },
     "apps/launcher": {
       "entry": ["scripts/*.ts!", "src/{launcher,cli}.ts!"],
-      "ignoreBinaries": ["pkill"]
+      "ignoreBinaries": ["pgrep", "pkill"]
     },
     "packages/server-process": {
       "entry": ["src/host.ts!"]

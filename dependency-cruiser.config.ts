@@ -42,7 +42,7 @@ const mayImport: Record<string, string[]> = {
     "packages/contracts",
     "packages/server-process",
   ],
-  "apps/launcher": ["packages/bundle", "packages/home", "packages/server-process"],
+  "apps/launcher": ["packages/bundle", "packages/server-process"],
   "apps/mobile": ["packages/client", "packages/contracts", "packages/licenses"],
 };
 

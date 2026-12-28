@@ -13,11 +13,13 @@ mobile:
 
 desktop:
   - changed-files:
-      - any-glob-to-any-file: apps/desktop/**
+      - any-glob-to-any-file: [apps/desktop/**, packages/server-process/**]
 
 server:
   - changed-files:
-      - any-glob-to-any-file: [apps/server/**, packages/contracts/**, packages/home/**]
+      - any-glob-to-any-file:
+          - apps/{launcher,server}/**
+          - packages/{contracts,home,server-process}/**
 
 connect:
   - changed-files:
@@ -61,7 +63,7 @@ tooling:
       - any-glob-to-any-file:
           - .github/**
           - scripts/**
-          - packages/{licenses,oxlint-plugin}/**
+          - packages/{bundle,licenses,oxlint-plugin}/**
           - "*.config.ts"
           - "{effect.oxlintrc,knip,tsconfig,tsconfig.base}.json"
 

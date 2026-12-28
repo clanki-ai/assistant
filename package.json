@@ -11,6 +11,7 @@
     "desktop:dev": "pnpm --filter @clanki/desktop dev",
     "desktop:installer": "pnpm --filter @clanki/desktop installer",
     "desktop:notes": "pnpm --filter @clanki/desktop notes",
+    "server:archive": "pnpm --filter @clanki/launcher archive",
     "clanki": "node apps/server/scripts/clanki.ts",
     "check": "node scripts/check.ts",
     "pr:check": "node scripts/check.ts --changed",
