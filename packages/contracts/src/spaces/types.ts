@@ -31,5 +31,11 @@ export const inviteSchema = Schema.Struct({
   href: Schema.String,
 });
 
+/** What the owner has to do before they can make a link for anybody. Null when there is nothing. */
+export const inviteNeedSchema = Schema.NullOr(
+  Schema.Literals(["turn-on-connect", "sign-in-to-connect"]),
+);
+
+export type InviteNeed = typeof inviteNeedSchema.Type;
 export type Member = typeof memberSchema.Type;
 export type Space = typeof spaceSchema.Type;

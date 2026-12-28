@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { Bot, Info, NotebookText, Palette, PlugZap, UserRound } from "lucide-react";
+import { Bot, Info, NotebookText, Palette, PlugZap, UserRound, UsersRound } from "lucide-react";
 
 import { AboutSection } from "#/components/settings/AboutSection.tsx";
 import { AccountSection } from "#/components/settings/AccountSection.tsx";
@@ -7,6 +7,7 @@ import { AppearanceSection } from "#/components/settings/AppearanceSection.tsx";
 import { IntegrationsSection } from "#/components/settings/IntegrationsSection.tsx";
 import { NotesSection } from "#/components/settings/NotesSection.tsx";
 import { ProvidersSection } from "#/components/settings/ProvidersSection.tsx";
+import { SharingSection } from "#/components/settings/SharingSection.tsx";
 
 export const SETTINGS_SECTIONS = [
   { id: "account", label: "Account", icon: UserRound, component: AccountSection },
@@ -18,6 +19,7 @@ export const SETTINGS_SECTIONS = [
     icon: PlugZap,
     component: IntegrationsSection,
   },
+  { id: "sharing", label: "Sharing", icon: UsersRound, component: SharingSection },
   { id: "notes", label: "Notes", icon: NotebookText, component: NotesSection },
   { id: "about", label: "About", icon: Info, component: AboutSection },
 ] as const;

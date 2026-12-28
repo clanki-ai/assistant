@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { apiSuccessSchema } from "@clanki/contracts/api/schemas";
-import { inviteSchema, spaceSchema } from "@clanki/contracts/spaces/types";
+import { inviteNeedSchema, inviteSchema, spaceSchema } from "@clanki/contracts/spaces/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
@@ -178,7 +178,10 @@ it("invites someone once, for 24 hours", async () => {
 
 it("adds nobody while Connect is off", async () => {
   const space = await createSpace();
+  const getNeed = () => read(send(owner, "GET /api/invite-need"), inviteNeedSchema);
+  expect(await getNeed()).toBeNull();
   await runEffect(saveConnect(false));
+  expect(await getNeed()).toBe("turn-on-connect");
   const answer = await send(owner, `POST /api/spaces/${space}/members`, { name: "Bo" });
   expect(answer.status).toBe(409);
   expect(await answer.text()).toContain("Turn on Connect first");

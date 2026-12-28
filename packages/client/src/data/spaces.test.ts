@@ -13,31 +13,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.effect("shows where a table went, and a member once however often they are invited", () =>
-  Effect.gen(function* () {
-    const server = fakeServer();
-    server.answer("GET /api/spaces", data([home, work]));
-    const spaces = yield* open(spacesQuery());
-    const getSpaces = () => spaces.read().data;
+it.effect(
+  "shows where a table went, and a member in the same place however often they are invited",
+  () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer("GET /api/spaces", data([home, work]));
+      const spaces = yield* open(spacesQuery());
+      const getSpaces = () => spaces.read().data;
 
-    const moved = [
-      { ...home, tables: [] },
-      { ...work, tables: ["chore"] },
-    ];
-    server.answer("PUT /api/spaces/work/tables/chore", data(moved));
-    yield* shareTable({ id: "work", entity: "chore" });
-    expect(getSpaces()).toStrictEqual(moved);
+      const moved = [
+        { ...home, tables: [] },
+        { ...work, tables: ["chore"] },
+      ];
+      server.answer("PUT /api/spaces/work/tables/chore", data(moved));
+      yield* shareTable({ id: "work", entity: "chore" });
+      expect(getSpaces()).toStrictEqual(moved);
 
-    server.answer("POST /api/spaces/home/members", data({ member: bo, href: "clanki://1" }));
-    yield* addMember({ id: "home", name: "Bo" });
-    const later = { ...bo, invitedUntil: "2026-01-03T09:00:00.000Z" };
-    const again = data({ member: later, href: "clanki://2" });
-    server.answer("POST /api/spaces/home/members/bo/invite", again);
-    expect((yield* inviteAgain({ id: "home", memberId: "bo" })).href).toBe("clanki://2");
-    expect(getSpaces()).toMatchObject([
-      { members: [{ id: "bo", invitedUntil: new Date(later.invitedUntil) }] },
-      { members: [] },
-    ]);
-    spaces.close();
-  }).pipe(Effect.provide(services)),
+      server.answer("POST /api/spaces/home/members", data({ member: bo, href: "clanki://1" }));
+      yield* addMember({ id: "home", name: "Bo" });
+      const sam = { ...bo, id: "sam", name: "Sam" };
+      server.answer("POST /api/spaces/home/members", data({ member: sam, href: "clanki://3" }));
+      yield* addMember({ id: "home", name: "Sam" });
+      const later = { ...bo, invitedUntil: "2026-01-03T09:00:00.000Z" };
+      const again = data({ member: later, href: "clanki://2" });
+      server.answer("POST /api/spaces/home/members/bo/invite", again);
+      expect((yield* inviteAgain({ id: "home", memberId: "bo" })).href).toBe("clanki://2");
+      expect(getSpaces()).toMatchObject([
+        { members: [{ id: "bo", invitedUntil: new Date(later.invitedUntil) }, { id: "sam" }] },
+        { members: [] },
+      ]);
+      spaces.close();
+    }).pipe(Effect.provide(services)),
 );

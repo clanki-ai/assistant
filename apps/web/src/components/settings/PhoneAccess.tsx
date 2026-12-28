@@ -1,4 +1,4 @@
-import { Copy, Smartphone } from "lucide-react";
+import { Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -11,7 +11,7 @@ import {
 import { useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConnectSwitch } from "#/components/settings/ConnectSwitch.tsx";
-import { QrCode } from "#/components/settings/QrCode.tsx";
+import { LinkCode } from "#/components/settings/LinkCode.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { TailscaleSwitch } from "#/components/settings/TailscaleSwitch.tsx";
 import { client } from "#/lib/client.ts";
@@ -154,26 +154,10 @@ function Pairing({ address, known }: { address: string | null; known: Set<string
   );
 }
 
-/** The desktop app refuses its page the clipboard API, because the page shows mail of strangers. */
-function copyText(text: string): boolean {
-  let hasCopied = false;
-  const onCopy = (event: ClipboardEvent) => {
-    event.preventDefault();
-    event.clipboardData?.setData("text/plain", text);
-    hasCopied = event.clipboardData !== null;
-  };
-  document.addEventListener("copy", onCopy, { once: true, capture: true });
-  // oxlint-disable-next-line typescript/no-deprecated -- the desktop app denies what replaces it
-  document.execCommand("copy");
-  document.removeEventListener("copy", onCopy, { capture: true });
-  return hasCopied;
-}
-
 function PairingCode({ onRenew }: { onRenew: () => void }) {
   const [link, setLink] = useState<PairingLink | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [hasExpired, setHasExpired] = useState(false);
-  const [copied, setCopied] = useState<boolean | null>(null);
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- holds a link on the server while its code is on screen
   useEffect(() => {
@@ -221,21 +205,14 @@ function PairingCode({ onRenew }: { onRenew: () => void }) {
   return (
     <div className="flex min-h-64 flex-col items-center gap-3">
       {link ? (
-        <>
-          <QrCode text={link.href} label="Code that connects a device" />
-          <p className="text-muted-foreground">
-            Works until{" "}
-            {link.expiresAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.
-          </p>
-          <Button variant="outline" size="sm" onClick={() => setCopied(copyText(link.href))}>
-            <Copy aria-hidden />
-            {copied ? "Copied" : "Copy link"}
-          </Button>
-          <ErrorAlert
-            title="Could not copy the link"
-            error={copied === false ? "Scan the code instead." : null}
-          />
-        </>
+        <LinkCode
+          href={link.href}
+          label="Code that connects a device"
+          worksUntil={link.expiresAt.toLocaleTimeString(undefined, {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        />
       ) : null}
     </div>
   );

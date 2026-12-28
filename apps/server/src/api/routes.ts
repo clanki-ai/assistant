@@ -35,6 +35,7 @@ import { integrationsRoute } from "./routes/integrations.ts";
 import { integrationRoute } from "./routes/integrations/$id.ts";
 import { integrationCalendarsRoute } from "./routes/integrations/$id/calendars.ts";
 import { integrationSyncRoute } from "./routes/integrations/$id/sync.ts";
+import { inviteNeedRoute } from "./routes/invite-need.ts";
 import { linksRoute } from "./routes/links.ts";
 import { mcpCheckRoute } from "./routes/mcp-check.ts";
 import { mcpServersRoute } from "./routes/mcp-servers.ts";
@@ -119,6 +120,7 @@ export const routes: ApiRoute[] = [
   spaceMembersRoute,
   spaceMemberRoute,
   spaceInviteRoute,
+  inviteNeedRoute,
   tailscaleRoute,
   threadRoute,
 ];
