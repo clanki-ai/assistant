@@ -9,6 +9,9 @@ import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
 
 /** Between the height of one line and of two, with the padding. */
 const TWO_LINES = 50;
+const ROW_HEIGHT = 52;
+const BUTTON_SIZE = 44;
+const ROW_PADDING = 4;
 
 type ComposerProps = {
   isRunning: boolean;
@@ -44,7 +47,11 @@ export function Composer({
   const hasGlass = isGlassEffectAPIAvailable();
   const Surface = hasGlass ? GlassView : View;
   const [hasMoreLines, setHasMoreLines] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const isEmpty = text.trim() === "" && images.length === 0;
+  // One line until the user writes, so that the chat gets the room.
+  const isOpen = isFocused || text !== "" || images.length > 0;
+  const buttonsAfterText = isRunning ? 2 : 1;
   return (
     <Surface
       {...(hasGlass ? { isInteractive: true } : {})}
@@ -77,27 +84,57 @@ export function Composer({
         multiline
         value={text}
         onChangeText={onChangeText}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
         onContentSizeChange={({ nativeEvent }) =>
           setHasMoreLines(nativeEvent.contentSize.height > TWO_LINES)
         }
-        style={{
-          minHeight: 40,
-          maxHeight: 160,
-          paddingTop: 14,
-          paddingBottom: 4,
-          paddingHorizontal: 18,
-          fontSize: 17,
-          color: colors.text,
-        }}
+        style={[
+          { paddingTop: 16, fontSize: 17, color: colors.text },
+          isOpen
+            ? {
+                minHeight: 40,
+                maxHeight: 160,
+                marginBottom: ROW_HEIGHT,
+                paddingBottom: 4,
+                paddingHorizontal: 18,
+              }
+            : {
+                height: ROW_HEIGHT,
+                marginLeft: ROW_PADDING + BUTTON_SIZE,
+                marginRight: ROW_PADDING + buttonsAfterText * BUTTON_SIZE,
+              },
+        ]}
       />
-      <View style={{ flexDirection: "row", alignItems: "center", padding: 4 }}>
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          flexDirection: "row",
+          alignItems: "center",
+          padding: ROW_PADDING,
+        }}
+      >
         <RowButton
           label="Add photos"
           symbol="plus"
           isDisabled={isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
           onPress={onAttach}
         />
-        <View style={{ flex: 1, flexDirection: "row", justifyContent: "flex-end" }}>
+        {/* Hidden and not left out, because its sheet closes the keyboard and must stay. */}
+        <View
+          pointerEvents={isOpen ? "auto" : "none"}
+          accessibilityElementsHidden={!isOpen}
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            justifyContent: "flex-end",
+            opacity: isOpen ? 1 : 0,
+          }}
+        >
           {renderModelPicker(!hasMoreLines)}
         </View>
         {isRunning ? (
@@ -132,8 +169,8 @@ function RowButton({ label, symbol, isFilled = false, isDisabled, onPress }: Row
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: 44,
-        height: 44,
+        width: BUTTON_SIZE,
+        height: BUTTON_SIZE,
         alignItems: "center",
         justifyContent: "center",
         opacity: isDisabled ? 0.4 : pressed ? 0.7 : 1,
