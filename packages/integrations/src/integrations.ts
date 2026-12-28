@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, sql, type SQL } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { icloudAccounts, imapMailboxes, imapMessages, integrations } from "@clanki/db/schema";
@@ -28,7 +28,7 @@ const findIntegrations = (where: SQL | undefined) =>
           imapMessages,
           and(
             eq(imapMessages.integrationId, integrations.id),
-            isNotNull(imapMessages.failedAt),
+            ne(imapMessages.state, "imported"),
             isNotNull(imapMessages.uid),
           ),
         ),

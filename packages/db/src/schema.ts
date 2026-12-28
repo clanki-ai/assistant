@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
   blob,
+  check,
   index,
   int,
   integer,
@@ -268,13 +269,23 @@ export const imapMessages = sqliteTable(
     externalId: text("external_id").notNull(),
     /** Null for a message in the bin or in spam. */
     uid: int(),
+    /** `MessageState` in the integrations package explains these, and what the others hold in each. */
+    state: text({ enum: ["imported", "failed", "lastTry", "refused"] }).notNull(),
     failedAt: int("failed_at", { mode: "timestamp_ms" }),
-    /** The `READER_VERSION` that can never read it. */
     refusedBy: int("refused_by"),
   },
   (table) => [
     primaryKey({ columns: [table.integrationId, table.externalId] }),
     index("imap_messages_uid").on(table.integrationId, table.uid),
+    check(
+      "imap_messages_state",
+      sql`case ${table.state}
+        when 'imported' then ${table.failedAt} is null and ${table.refusedBy} is null
+        when 'failed' then ${table.failedAt} is not null and ${table.refusedBy} is null
+        when 'lastTry' then ${table.failedAt} is null and ${table.refusedBy} is null
+        when 'refused' then ${table.failedAt} is not null and ${table.refusedBy} is not null
+        else false end`,
+    ),
   ],
 );
 
