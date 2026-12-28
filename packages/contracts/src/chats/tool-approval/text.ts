@@ -104,9 +104,19 @@ export const toReadableName = (identifier: string): string => toWords(identifier
 
 const PLAIN_NAME = /^[a-z0-9]+(?:[_-][a-z0-9]+)*$/;
 
-/** In words too, but names that differ never look the same, for what the user approves. */
-export const toClearName = (name: string): string =>
-  PLAIN_NAME.test(name) ? toWords(name, /_/) : JSON.stringify(name);
+const SIMPLE_NAME = /^[\w-]+$/;
+
+/**
+ * In words too, but names that differ never look the same, for what the user approves. So `Title` is
+ * in quotes, because `title` looks like that in words.
+ */
+export function toClearName(name: string): string {
+  if (PLAIN_NAME.test(name)) {
+    return toWords(name, /_/);
+  }
+  const isClear = SIMPLE_NAME.test(name) && toWords(name.toLowerCase(), /_/) !== name;
+  return isClear ? name : JSON.stringify(name);
+}
 
 /** Also finds the plural, and the name in words: `phone_call` in "Phone calls". */
 const toTablePattern = (table: string) =>
