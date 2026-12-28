@@ -9,7 +9,7 @@ who know their way around a terminal.
 Run this as the user that Clanki should run as, not as root:
 
 ```bash
-curl -fsSL https://github.com/clanki-ai/assistant/releases/latest/download/install.sh | sh
+curl -fsSL https://clanki.ai/server.sh | sh
 clanki setup
 ```
 

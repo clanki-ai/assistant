@@ -172,7 +172,8 @@ h2 {
 .split > * {
   min-width: 0;
 }
-.split p + p {
+.split p + p,
+.command + p {
   margin-top: 1rem;
 }
 .soft {

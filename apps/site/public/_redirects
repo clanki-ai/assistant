@@ -1,2 +1,4 @@
 # The script itself, so that a change to it is live once it is merged.
 /install.sh https://raw.githubusercontent.com/clanki-ai/assistant/main/scripts/install.sh 302
+# The one of the latest release, which belongs to the archives next to it.
+/server.sh https://github.com/clanki-ai/assistant/releases/latest/download/install.sh 302
