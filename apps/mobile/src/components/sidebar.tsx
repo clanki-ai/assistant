@@ -1,0 +1,194 @@
+import { usePathname, useRouter } from "expo-router";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { type ReactElement, type ReactNode, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import DrawerLayout, {
+  DrawerKeyboardDismissMode,
+  type DrawerLayoutMethods,
+  DrawerLockMode,
+  DrawerType,
+} from "react-native-gesture-handler/ReanimatedDrawerLayout";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { appsQuery, reloadApps } from "@clanki/client/data/apps";
+import { useMutation } from "@clanki/client/react";
+import { AppIcon } from "#/components/app-icon.tsx";
+import { BodyText } from "#/components/body-text.tsx";
+import { LoadError } from "#/components/load-error.tsx";
+import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
+import { useColors } from "#/lib/theme.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
+
+const MAX_WIDTH = 340;
+/** More than a list needs to start scrolling, so that a table in the chat scrolls instead. */
+const MIN_SWIPE = 15;
+
+/** Lies next to the whole navigation, because nothing inside a screen can cover its header. */
+export function SidebarLayout({ children }: { children: ReactNode }) {
+  const drawer = useRef<DrawerLayoutMethods>(null);
+  const { width } = useWindowDimensions();
+  const colors = useColors();
+  const [isOpen, setIsOpen] = useState(false);
+  // On the other screens, the same swipe goes back.
+  const isOnChat = usePathname() === "/";
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <DrawerLayout
+        ref={drawer}
+        drawerWidth={Math.min(width * 0.82, MAX_WIDTH)}
+        drawerType={DrawerType.SLIDE}
+        drawerBackgroundColor={colors.background}
+        drawerLockMode={isOnChat ? DrawerLockMode.UNLOCKED : DrawerLockMode.LOCKED_CLOSED}
+        edgeWidth={width}
+        minSwipeDistance={MIN_SWIPE}
+        keyboardDismissMode={DrawerKeyboardDismissMode.ON_DRAG}
+        overlayColor="rgba(0, 0, 0, 0.3)"
+        onDrawerStateChanged={(_, willShow) => setIsOpen(willShow)}
+        renderNavigationView={() => (
+          // It stays there when it is closed, where VoiceOver would still find it.
+          <View style={{ flex: 1 }} accessibilityElementsHidden={!isOpen}>
+            <Sidebar onLeave={() => drawer.current?.closeDrawer()} />
+          </View>
+        )}
+      >
+        <OpenSidebarContext value={() => drawer.current?.openDrawer()}>
+          {children}
+        </OpenSidebarContext>
+      </DrawerLayout>
+    </GestureHandlerRootView>
+  );
+}
+
+function Sidebar({ onLeave }: { onLeave: () => void }) {
+  const router = useRouter();
+  const colors = useColors();
+  const { top, bottom } = useSafeAreaInsets();
+  const { data: apps, error } = useScreenQuery(appsQuery());
+  const retry = useMutation(reloadApps);
+
+  const go = (to: Parameters<typeof router.push>[0]) => {
+    router.push(to);
+    onLeave();
+  };
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        paddingTop: top,
+        paddingBottom: Math.max(bottom, 12),
+        borderRightWidth: 1,
+        borderRightColor: colors.border,
+      }}
+    >
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingVertical: 12 }}>
+        <Text
+          accessibilityRole="header"
+          style={{
+            paddingHorizontal: 12,
+            paddingBottom: 8,
+            color: colors.mutedText,
+            fontSize: 15,
+            fontWeight: "500",
+          }}
+        >
+          Apps
+        </Text>
+        {apps?.map(({ slug, name, icon }) => (
+          <SidebarRow
+            key={slug}
+            icon={<AppIcon icon={icon} />}
+            title={name}
+            onPress={() => go({ pathname: "/apps/[slug]", params: { slug } })}
+          />
+        ))}
+        <View style={{ paddingHorizontal: 12, gap: 12 }}>
+          {apps?.length === 0 ? (
+            <BodyText isMuted>
+              No apps yet. An app is a page that shows your data. Ask for one in the chat.
+            </BodyText>
+          ) : null}
+          {!apps && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+          <LoadError
+            title="Could not load the apps"
+            error={error}
+            isRetrying={retry.isPending}
+            onRetry={retry.run}
+          />
+        </View>
+      </ScrollView>
+      <View
+        style={{
+          paddingHorizontal: 8,
+          paddingTop: 8,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        }}
+      >
+        <SidebarRow
+          icon={<PageIcon name="tablecells" />}
+          title="Data"
+          onPress={() => go("/entities")}
+        />
+        <SidebarRow
+          icon={<PageIcon name="bolt" />}
+          title="Automations"
+          onPress={() => go("/automations")}
+        />
+        <SidebarRow
+          icon={<PageIcon name="gearshape" />}
+          title="Settings"
+          onPress={() => go("/settings")}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** As wide as the icon of an app, so that all titles start at the same place. */
+function PageIcon({ name }: { name: SymbolViewProps["name"] }) {
+  return (
+    <SymbolView
+      name={name}
+      size={22}
+      tintColor={useColors().mutedText}
+      style={{ width: 36, height: 24 }}
+    />
+  );
+}
+
+type SidebarRowProps = { icon: ReactElement; title: string; onPress: () => void };
+
+function SidebarRow({ icon, title, onPress }: SidebarRowProps) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 52,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        paddingHorizontal: 12,
+        borderRadius: 14,
+        borderCurve: "continuous",
+        backgroundColor: pressed ? colors.card : undefined,
+      })}
+    >
+      {icon}
+      <Text numberOfLines={1} style={{ flex: 1, color: colors.text, fontSize: 17 }}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
