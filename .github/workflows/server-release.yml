@@ -3,18 +3,18 @@ name: Server release
 on:
   release:
     types: [published]
-  # To build again for a release of which the build failed.
+  # To build again for a release of which the build failed, or to try a branch on every system.
   workflow_dispatch:
     inputs:
       tag:
-        description: The tag of an existing release, such as v0.4.0
-        required: true
-  # Only builds and tries it, on every system. Nothing else runs it as a service.
+        description: The tag of an existing release, such as v0.4.0. Without one, nothing is published.
+  # Only builds and tries it. Nothing else runs it as a service.
   pull_request:
     paths:
       - .github/workflows/server-release.yml
       - apps/launcher/**
       - packages/{bundle,server-process}/**
+      - "!**/*.md"
 
 permissions:
   contents: read
@@ -27,15 +27,14 @@ env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
-  archive:
+  install:
+    name: server install (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
-        # The archive is for the system that builds it. macOS is Apple Silicon.
-        runner:
-          - macos-latest
-          - blacksmith-2vcpu-ubuntu-2604
-          - blacksmith-2vcpu-ubuntu-2604-arm
+        # The archive is for the system that builds it. A pull request tries only one, because this is
+        # slow, and a release is not published before all of them work.
+        runner: ${{ fromJSON(github.event_name == 'pull_request' && '["blacksmith-2vcpu-ubuntu-2604"]' || '["macos-latest", "blacksmith-2vcpu-ubuntu-2604", "blacksmith-2vcpu-ubuntu-2604-arm"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
@@ -53,7 +52,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo loginctl enable-linger "$USER"
       - run: pnpm --filter @clanki/launcher smoke
-      - if: github.event_name != 'pull_request'
+      - if: env.TAG
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.runner }}
@@ -65,8 +64,8 @@ jobs:
 
   # Once all of them work, so that a release never has only some.
   publish:
-    if: github.event_name != 'pull_request'
-    needs: archive
+    if: github.event.release.tag_name || inputs.tag
+    needs: install
     runs-on: blacksmith-2vcpu-ubuntu-2604
     permissions:
       contents: write
