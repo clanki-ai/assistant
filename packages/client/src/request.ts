@@ -17,7 +17,7 @@ import type { Answer } from "@clanki/connect/app";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
-import { AskedTopics, Cache, type ClientServices } from "./cache.ts";
+import { AskedTopics, Cache, NotedChange, type ClientServices } from "./cache.ts";
 import { Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
 import { type Connection, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
@@ -169,9 +169,11 @@ export const requestAt = <
     const text = yield* ask(connection, path, init, async (answer) => answer.text());
     const { [method]: endpoint } = contract.endpoints;
     const body = text === "" ? { data: undefined } : parseJsonRecord(text);
-    const { data } = yield* Schema.decodeUnknownEffect(apiSuccessSchema(endpoint.data))(body).pipe(
-      Effect.mapError(() => new Unreadable()),
-    );
+    const { data, change } = yield* Schema.decodeUnknownEffect(apiSuccessSchema(endpoint.data))(
+      body,
+    ).pipe(Effect.mapError(() => new Unreadable()));
+    const noteChange = yield* NotedChange;
+    noteChange(change ?? 0);
     return data;
   });
 

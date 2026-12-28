@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { announce } from "@clanki/db/changes";
+import { announce, followChanges } from "@clanki/db/changes";
 import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { saveNote } from "#/lib/notes.ts";
@@ -21,7 +21,7 @@ import {
   chatStreamEventSchema,
   chatSummarySchema,
 } from "@clanki/contracts/chats/types";
-import { topics } from "@clanki/contracts/topics";
+import { type ChangeEvent, topics } from "@clanki/contracts/topics";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
 import { callApi } from "#/test/api.ts";
 import { setUpTestHome } from "#/test/home.ts";
@@ -39,6 +39,7 @@ import { notesRoute } from "./notes.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
 
 const parseChat = Schema.decodeUnknownSync(chatSchema);
+const parseNumbered = Schema.decodeUnknownSync(Schema.Struct({ change: Schema.Int }));
 const parseStreamEvent = Schema.decodeUnknownSync(chatStreamEventSchema);
 
 const runTurn = vi.fn<(turn: Turn, signal: AbortSignal) => Promise<void>>();
@@ -675,6 +676,30 @@ describe("chats", () => {
       { type: "tool-state", id: "call-1", state: "cancelled" },
       { type: "end", status: "stopped" },
     ]);
+  });
+
+  it("has the last change of a chat in what a browser loads when the answer ends", async () => {
+    const changes: ChangeEvent[] = [];
+    const gone = new AbortController();
+    const following = runEffect(
+      followChanges((event) => void changes.push(event)),
+      { signal: gone.signal },
+    ).catch(() => undefined);
+    const { id } = await startChat();
+    await follow(id);
+
+    const response = await callApi(chatRoute, "GET", { params: { chatId: id } });
+
+    const { change } = parseNumbered(await response.json());
+    await vi.waitFor(() =>
+      expect(changes.at(-1)).toStrictEqual({
+        type: "changed",
+        topics: [topics.chats, topics.chat(id)],
+        change,
+      }),
+    );
+    gone.abort();
+    await following;
   });
 
   it("goes on after an answer whose last state could not be saved", async () => {

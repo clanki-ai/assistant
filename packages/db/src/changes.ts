@@ -8,8 +8,15 @@ const PAUSE = "200 millis";
 
 const followers = new Set<(topics: readonly Topic[]) => void>();
 
+/** Goes up with every announcement, and starts again with the server. */
+let lastChange = 0;
+
+/** What is read after this has every change up to that number. */
+export const getLastChange = () => lastChange;
+
 /** Only for what is saved, because whoever hears of it reads it again. */
 export function announce(topics: readonly Topic[]): void {
+  lastChange += 1;
   for (const follower of followers) {
     follower(topics);
   }
@@ -34,7 +41,7 @@ export const followChanges = Effect.fnUntraced(function* (send: (event: ChangeEv
   for (;;) {
     yield* news.await;
     news.closeUnsafe();
-    send({ type: "changed", topics: [...changed] });
+    send({ type: "changed", topics: [...changed], change: lastChange });
     changed.clear();
     yield* Effect.sleep(PAUSE);
   }

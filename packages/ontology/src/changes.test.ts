@@ -4,7 +4,7 @@ import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 
 import { type ChangeEvent, topics } from "@clanki/contracts/topics";
-import { followChanges } from "@clanki/db/changes";
+import { followChanges, getLastChange } from "@clanki/db/changes";
 import { Db } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 
@@ -22,6 +22,7 @@ layer(Db.layer)((it) => {
         name: "maker",
         columns: [{ name: "name", type: "text", required: true }],
       });
+      const start = getLastChange();
       const events: ChangeEvent[] = [];
       const following = yield* Effect.forkChild(followChanges((event) => void events.push(event)));
       yield* Effect.yieldNow;
@@ -30,7 +31,9 @@ layer(Db.layer)((it) => {
       yield* Effect.flip(insertRows("maker", [{}]));
       yield* insertRows("film", [{}, {}]);
       yield* Effect.yieldNow;
-      expect(events.splice(0)).toStrictEqual([{ type: "changed", topics: [topics.rows("film")] }]);
+      expect(events.splice(0)).toStrictEqual([
+        { type: "changed", topics: [topics.rows("film")], change: start + 1 },
+      ]);
 
       yield* insertRows("maker", [{ name: "Ada" }]);
       yield* updateRow("maker", 1, { name: "Bo" });
@@ -38,7 +41,7 @@ layer(Db.layer)((it) => {
       expect(events).toStrictEqual([]);
       yield* TestClock.adjust("200 millis");
       expect(events.splice(0)).toStrictEqual([
-        { type: "changed", topics: [topics.rows("maker"), topics.rows("film")] },
+        { type: "changed", topics: [topics.rows("maker"), topics.rows("film")], change: start + 4 },
       ]);
 
       yield* Fiber.interrupt(following);
@@ -63,7 +66,7 @@ layer(Db.layer)((it) => {
         events.length = 0;
         yield* write;
         yield* TestClock.adjust("200 millis");
-        expect(events).toStrictEqual([{ type: "changed", topics: [topics.entities] }]);
+        expect(events).toMatchObject([{ type: "changed", topics: [topics.entities] }]);
       }
     }),
   );

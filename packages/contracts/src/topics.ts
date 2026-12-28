@@ -39,7 +39,12 @@ export type Topic = Extract<Topics, string> | ReturnType<Exclude<Topics, string>
 export const changeEventSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("following") }),
   // Of any name, because the server can be newer than the app.
-  Schema.Struct({ type: Schema.Literal("changed"), topics: Schema.Array(Schema.String) }),
+  Schema.Struct({
+    type: Schema.Literal("changed"),
+    topics: Schema.Array(Schema.String),
+    /** The number of the last of these changes. An answer with it or a higher one has them all. */
+    change: Schema.optionalKey(Schema.Int),
+  }),
 ]);
 
 export type ChangeEvent = typeof changeEventSchema.Type;
