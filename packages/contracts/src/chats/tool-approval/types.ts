@@ -5,6 +5,11 @@ import type {
   updateAutomationToolSchema,
 } from "../../automations/types.ts";
 import type {
+  AddEventPlan,
+  ChangeEventPlan,
+  DeleteEventPlan,
+} from "../../integrations/icloud-events.ts";
+import type {
   CreateEntityInput,
   CreateLinkInput,
   UpdateEntityInput,
@@ -19,6 +24,9 @@ export type ToolApprovalDetails =
   | { kind: "delete_automation"; input: typeof automationIdSchema.Type }
   | { kind: "save_app"; input: SaveAppInput }
   | { kind: "delete_app"; input: typeof deleteAppSchema.Type }
+  | { kind: "add_event"; plan: AddEventPlan }
+  | { kind: "change_event"; plan: ChangeEventPlan }
+  | { kind: "delete_event"; plan: DeleteEventPlan }
   | { kind: "fallback" };
 
 export type ApprovalChange = "added" | "removed";

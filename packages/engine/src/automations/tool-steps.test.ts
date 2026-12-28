@@ -150,8 +150,12 @@ it.effect("sends values with their own type, and uses the answer in the next cal
 
     yield* execute;
 
-    const call = { userId, serverId: "notes", tool: "create_note" };
-    expect(callTool.mock.calls).toStrictEqual([
+    const call = {
+      userId,
+      serverId: "notes",
+      tool: "create_note",
+    };
+    expect(callTool.mock.calls).toMatchObject([
       [{ ...call, input: { title: "Milk", count: 1, tags: ["from mail"] } }],
       [{ ...call, tool: "ping", input: {} }],
       [{ ...call, input: { title: "n1, 7" } }],
@@ -217,6 +221,9 @@ it.effect("tries again only when the server did not get the call", () =>
     const cutOff = yield* Effect.flip(execute);
     expect(cutOff).toBeInstanceOf(NonRetryableJobError);
     expect(cutOff.message).toMatch(/may have taken effect/);
+    // So that a service can see that it is the same call.
+    const [first, second] = callTool.mock.calls.map(([{ id }]) => id);
+    expect(first).toBe(second);
     expect(callTool).toHaveBeenCalledTimes(2);
   }).pipe(Effect.provide(testServices)),
 );

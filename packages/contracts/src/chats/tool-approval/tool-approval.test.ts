@@ -526,3 +526,68 @@ it("finds the tables that a text names, and keeps the text as it is", () => {
   );
   expect(markTables("My email", [])).toStrictEqual(["My email"]);
 });
+
+const when = {
+  start: "2026-04-10T14:00",
+  end: "2026-04-10T15:00",
+  isWholeDays: false,
+  timeZone: "Europe/Amsterdam",
+};
+const before = { title: "Dentist", when, location: "Main St 1", notes: null };
+const planned = { event: 3, calendar: "Home", version: "1", repeats: false, before };
+
+it("says which event is added, and to which calendar", () => {
+  const trip = { start: "2026-04-10", end: "2026-04-13", isWholeDays: true, timeZone: "UTC" };
+  const plan = { calendar: "Home", title: "Trip", when: trip, location: null, notes: "Bring food" };
+  const added = view("icloud__add_event", plan);
+
+  expect(added).toMatchObject({ title: ["Add “Trip” to your calendar"], server: null });
+  expect(print(added)).toStrictEqual([
+    "Calendar: Home",
+    "Title: Trip",
+    "When: Fri 10 April 2026 to Sun 12 April 2026, whole days",
+    "Bring food",
+  ]);
+});
+
+it("shows what changes in an event, and that all times of a repeating one do", () => {
+  const after = {
+    when: { ...when, start: "2026-04-10T16:30", end: "2026-04-10T17:30" },
+    location: null,
+  };
+  const changed = view("icloud__change_event", { ...planned, repeats: true, after });
+
+  expect(changed).toMatchObject({ title: ["Change “Dentist” in your calendar"] });
+  expect(print(changed)).toStrictEqual([
+    "! This event repeats. All its times change, not only this one.",
+    "Calendar: Home",
+    "- When: Fri 10 April 2026, 14:00 to 15:00 (Europe/Amsterdam)",
+    "- Location: Main St 1",
+    "+ When: Fri 10 April 2026, 16:30 to 17:30 (Europe/Amsterdam)",
+    "+ Location: empty",
+  ]);
+  expect(print(view("icloud__delete_event", { ...planned, repeats: true }))[0]).toBe(
+    "! This event repeats. All its times are deleted, not only this one.",
+  );
+});
+
+it("tells what an automation does to a calendar", () => {
+  const step = {
+    key: "block",
+    type: "call_tool",
+    serverId: "icloud",
+    tool: "change_event",
+    input: { event: "{{trigger.rowId}}", title: "Busy" },
+  };
+  const steps = { ...definition, steps: [step] };
+
+  expect(
+    print(view("create_automation", { name: "Block", definition: steps })).slice(1),
+  ).toStrictEqual([
+    "1 Change an event in your iCloud calendar",
+    "Event: the number of the [table Email] row",
+    "Title: “Busy”",
+    "! When the event repeats, this changes all its times.",
+    "! Clanki does not ask you before each of these.",
+  ]);
+});

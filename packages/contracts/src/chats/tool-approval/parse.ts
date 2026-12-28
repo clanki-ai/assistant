@@ -4,6 +4,12 @@ import {
   createAutomationToolSchema,
   updateAutomationToolSchema,
 } from "../../automations/types.ts";
+import {
+  addEventPlanSchema,
+  changeEventPlanSchema,
+  deleteEventPlanSchema,
+  ICLOUD_PREFIX,
+} from "../../integrations/icloud-events.ts";
 import { createEntitySchema, createLinkSchema, updateEntitySchema } from "../../ontology/types.ts";
 import { parseOrNull } from "../../parse.ts";
 
@@ -42,6 +48,18 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
     case "delete_app": {
       const parsed = parseOrNull(deleteAppSchema, input);
       return parsed && { kind: "delete_app", input: parsed };
+    }
+    case `${ICLOUD_PREFIX}__add_event`: {
+      const plan = parseOrNull(addEventPlanSchema, input);
+      return plan && { kind: "add_event", plan };
+    }
+    case `${ICLOUD_PREFIX}__change_event`: {
+      const plan = parseOrNull(changeEventPlanSchema, input);
+      return plan && { kind: "change_event", plan };
+    }
+    case `${ICLOUD_PREFIX}__delete_event`: {
+      const plan = parseOrNull(deleteEventPlanSchema, input);
+      return plan && { kind: "delete_event", plan };
     }
     default:
       return null;

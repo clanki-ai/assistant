@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { defineTool } from "./define.ts";
+import { describeIcloudTool } from "./icloud.ts";
 
 const anyObject = toToolInput(jsonRecordSchema)["~standard"];
 
@@ -29,6 +30,10 @@ export const connectedToolNameSchema = Schema.Struct({
 });
 
 export const describeConnectedTool = Effect.fnUntraced(function* (userId: string, name: string) {
+  const icloudTool = yield* describeIcloudTool(userId, name);
+  if (icloudTool) {
+    return icloudTool;
+  }
   const tools = yield* listConnectedTools(userId);
   const tool = tools.find((candidate) => candidate.name === name);
   if (!tool) {

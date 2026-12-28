@@ -30,6 +30,8 @@ import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrat
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { removeNoteSchema, saveNoteSchema } from "@clanki/contracts/notes/types";
 import { toToolInput } from "@clanki/contracts/tool-input";
+import type { IcloudSync } from "@clanki/integrations/icloud/icloud-sync";
+import type { IcloudSettings } from "@clanki/integrations/icloud/settings";
 import type { EntityQueries } from "@clanki/db/entity-queries";
 import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
@@ -44,6 +46,7 @@ import {
   describeServers,
   offerServer,
 } from "./connected.ts";
+import { createIcloudTools } from "./icloud.ts";
 import { saveApp } from "../app-writer.ts";
 import { describeAutomationRuns } from "./automation-runs.ts";
 import { untilAborted } from "../until-aborted.ts";
@@ -60,7 +63,13 @@ class QueryStopped extends AppError {
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
 
-export type ToolServices = Db | EntityQueries | McpServers | McpSettings;
+export type ToolServices =
+  | Db
+  | EntityQueries
+  | IcloudSettings
+  | IcloudSync
+  | McpServers
+  | McpSettings;
 
 export const createAgentTools = Effect.fnUntraced(function* (
   userId: string,
@@ -72,13 +81,21 @@ export const createAgentTools = Effect.fnUntraced(function* (
     ...createOwnTools(userId, modelChoice, known),
     ...(yield* createConnectedTools(userId)),
   ];
-  return tools.map((tool): AgentTool => ({
-    ...tool,
-    execute: (...args) => {
-      const work: Effect.Effect<unknown, ToolFailed, ToolServices> = tool.execute(...args);
-      return Effect.provideContext(work, services);
-    },
-  }));
+  type Execute = (
+    ...args: Parameters<AgentTool["execute"]>
+  ) => Effect.Effect<unknown, ToolFailed, ToolServices>;
+  const withServices =
+    (execute: Execute): AgentTool["execute"] =>
+    (...args) =>
+      Effect.provideContext(execute(...args), services);
+  return [
+    ...tools.map((tool): AgentTool => ({ ...tool, execute: withServices(tool.execute) })),
+    ...(yield* createIcloudTools(userId)).map(({ prepare, execute, ...tool }): AgentTool => ({
+      ...tool,
+      prepare: withServices(prepare),
+      execute: withServices(execute),
+    })),
+  ];
 });
 
 /** @internal Exported for its tests. */

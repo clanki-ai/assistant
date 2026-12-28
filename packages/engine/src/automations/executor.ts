@@ -60,6 +60,8 @@ type StepOptions = StepServices & {
   userId: string;
   automationName: string;
   automationRunId: number;
+  /** Unlike the number of the run, no other database has the same. */
+  stepId: string;
   modelChoice: ModelChoice;
 };
 
@@ -217,7 +219,7 @@ function readJson(text: string): unknown {
 const runCallTool = Effect.fnUntraced(function* (
   step: CallToolStep,
   context: RunContext,
-  { userId, callTool }: StepOptions,
+  { userId, automationRunId, stepId, callTool }: StepOptions,
 ) {
   const { serverId, tool } = step;
   const schemas = yield* findToolSchemas(userId, step);
@@ -236,7 +238,14 @@ const runCallTool = Effect.fnUntraced(function* (
     );
   }
 
-  const { text, structured } = yield* callTool({ userId, serverId, tool, input });
+  const { text, structured } = yield* callTool({
+    userId,
+    serverId,
+    tool,
+    input,
+    id: stepId,
+    automationRunId,
+  });
   const output = structured ?? readJson(text);
   const wrongOutput =
     schemas.output && readJsonSchema(schemas.output).findProblem(output, "output");

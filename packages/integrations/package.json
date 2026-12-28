@@ -4,8 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./icloud/errors": "./src/icloud/errors.ts",
+    "./icloud/events": "./src/icloud/events.ts",
     "./icloud/icloud-sync": "./src/icloud/icloud-sync.ts",
     "./icloud/settings": "./src/icloud/settings.ts",
+    "./icloud/tool-inputs": "./src/icloud/tool-inputs.ts",
+    "./icloud/tools": "./src/icloud/tools.ts",
     "./integrations": "./src/integrations.ts",
     "./mail/job": "./src/mail/job.ts",
     "./mail/connection": "./src/mail/connection.ts",

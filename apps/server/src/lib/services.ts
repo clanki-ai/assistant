@@ -9,6 +9,7 @@ import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
 import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { IcloudSync } from "@clanki/integrations/icloud/icloud-sync";
+import { icloudStepTools } from "@clanki/integrations/icloud/tools";
 import { MailServer } from "@clanki/integrations/mail/connection";
 import { LoginLimit } from "@clanki/integrations/mail/login-limit";
 import { MailSync } from "@clanki/integrations/mail/mail-sync";
@@ -47,6 +48,7 @@ const layer = jobRunnerLayer.pipe(
       mailSettings,
       IcloudSync.layer,
       icloudSettings,
+      icloudStepTools,
       McpServers.layer,
       McpSignIns.layer,
       mcpSettings,

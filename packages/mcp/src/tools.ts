@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
+import { ICLOUD_PREFIX } from "@clanki/contracts/integrations/icloud-events";
 import { parseJsonRecord } from "@clanki/contracts/parse";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
@@ -56,7 +57,7 @@ export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {
       .orderBy(asc(mcpTools.name)),
   );
 
-  const prefixes = new Set<string>();
+  const prefixes = new Set<string>([ICLOUD_PREFIX]);
   return servers.flatMap(({ id, name: server, url, status }) => {
     // Also for the others, so that a server does not get the names of one that has a problem.
     const prefix = takeName(toPrefix(server), MAX_PREFIX_LENGTH, prefixes);

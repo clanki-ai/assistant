@@ -18,10 +18,22 @@ const AI_FAILURES: Explanations = [
 ];
 
 const SERVICE_FAILURES: Explanations = [
+  [
+    /app-specific password/,
+    "iCloud does not accept the password any more. Enter a new one in Settings, under Connected services",
+  ],
+  [/has guests/, "The event has guests. Apple may mail them, so Clanki leaves such an event alone"],
+  [/changed somewhere else/, "The event was changed somewhere else in the meantime"],
+  [/did not accept this change/, "iCloud did not accept this. Maybe the calendar can only be read"],
+  [/not in your calendars any more/, "The event does not exist any more"],
   [/not connected any more/, "The service that it uses is not connected any more"],
   [
     /access to this server has ended/,
     "The access to the service has ended. Sign in again in Settings, under Connected services",
+  ],
+  [
+    /input\.calendar must be one of/,
+    "The calendar is turned off in Settings, under Connected services, or does not exist any more",
   ],
   [/was not called/, "The service was not used, because the data did not fit"],
   [/ran, but its answer/, "The service did its work, but gave an answer that does not fit"],

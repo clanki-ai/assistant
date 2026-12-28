@@ -1,10 +1,19 @@
 import type { OwnToolName } from "@clanki/contracts/chats/tool-labels";
-import type { AppError } from "@clanki/contracts/errors";
+import { AppError } from "@clanki/contracts/errors";
 import type { toToolInput } from "@clanki/contracts/tool-input";
 import { type AgentTool, ToolFailed } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 
+import { untilAborted } from "../until-aborted.ts";
 import { runAgentTool } from "./run.ts";
+
+class TurnOver extends AppError {
+  readonly _tag = "TurnOver";
+
+  constructor() {
+    super("This was not done, because the answer was stopped.", "turn_over", 409);
+  }
+}
 
 type ToolInput<Input> = {
   "~standard": Omit<ReturnType<typeof toToolInput<Input>>["~standard"], "jsonSchema"> &
@@ -45,4 +54,27 @@ export function defineTool<Input, R>(
       return yield* runAgentTool(run(parsed.value, turnEnd, callId));
     }),
   };
+}
+
+/** `prepare` turns the input into the plan that the user sees and approves, and only that runs. */
+export function definePlannedTool<Input, Plan, R1, R2>({
+  inputSchema,
+  prepare,
+  planSchema,
+  run,
+  ...tool
+}: ToolName & {
+  description: string;
+  inputSchema: ToolInput<Input>;
+  prepare: (input: Input) => Effect.Effect<Plan, AppError, R1>;
+  planSchema: ToolInput<Plan>;
+  run: (plan: Plan) => Effect.Effect<unknown, AppError, R2>;
+}) {
+  const planned = defineTool({
+    ...tool,
+    inputSchema,
+    run: (input: Input, turnEnd) => untilAborted(turnEnd, prepare(input), () => new TurnOver()),
+  });
+  const { execute } = defineTool({ ...tool, inputSchema: planSchema, run });
+  return { ...planned, needsApproval: true, prepare: planned.execute, execute };
 }

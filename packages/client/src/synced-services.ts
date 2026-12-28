@@ -60,7 +60,8 @@ export const syncedServices: SyncedServiceInfo[] = [
     name: "iCloud Calendar",
     vendor: "Apple",
     summary: "Imports your events",
-    description: "Imports the events of your iCloud calendars, up to a year ahead.",
+    description:
+      "Imports the events of your iCloud calendars, up to a year ahead. Clanki can also add, change and delete events, but only after you approve.",
     content: "events",
     accountLabel: "Apple Account",
     addressLabel: "The email address of your Apple Account",
