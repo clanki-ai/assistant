@@ -36,7 +36,7 @@ import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { describeHandover, describeOutcome } from "./handover.ts";
 import {
   type ChatRow,
-  closeOpenQuestions,
+  closeOlderQuestions,
   closeThread,
   createToolCallStore,
   dropWaitingReports,
@@ -1092,9 +1092,12 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
   if (describeActivity(chat, turn) !== activity) {
     announceChat(chat);
   }
-  if (event.type === "question" && (yield* closeOpenQuestions(chatId))) {
-    // The user can start over meanwhile, which closes the chat.
-    yield* announceHistory(chat).pipe(Effect.catchTag("ChatNotFound", () => Effect.void));
+  if (event.type === "question") {
+    const asked = turn.answer.parts.flatMap((part) => (part.type === "question" ? part.id : []));
+    if (yield* closeOlderQuestions(chatId, asked)) {
+      // The user can start over meanwhile, which closes the chat.
+      yield* announceHistory(chat).pipe(Effect.catchTag("ChatNotFound", () => Effect.void));
+    }
   }
   if (isAtQuestion(turn)) {
     // The user can have written something before it asked.
