@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import {
@@ -13,6 +14,7 @@ import {
 import type { Device } from "@clanki/contracts/api/devices";
 
 import { defineQuery, invalidate, reload, show, update } from "../cache.ts";
+import { Unreachable } from "../errors.ts";
 import { request } from "../request.ts";
 
 export const getDeviceName = ({ kind, device }: Device) =>
@@ -74,11 +76,45 @@ export const createPairingLink = request(pairingLinksApi, "POST");
 export const deletePairingLink = (id: string) =>
   request(pairingLinkApi, "DELETE", { params: { id }, keepalive: true });
 
-/** The desktop app looks for updates itself. This only asks whether one is ready. */
+/**
+ * The desktop app looks for updates itself. This only asks whether one is ready, which the phone app
+ * may do too.
+ */
 export const desktopUpdateQuery = defineQuery(() => ({
   load: request(desktopUpdateApi, "GET"),
   refreshEvery: "1 minute",
 }));
 
+export const reloadDesktopUpdate = reload(desktopUpdateQuery());
+
 /** The app closes after the answer, and opens again as the new version. */
 export const installDesktopUpdate = request(desktopUpdateApi, "POST");
+
+const ASK_AGAIN_AFTER = "3 seconds";
+/** Installing has taken more than a minute on a Mac. */
+const LONGEST_UPDATE_MS = 3 * 60_000;
+
+/** For a phone, which stays open while the desktop app is away. Ends once the new version answers. */
+export const updateComputer = Effect.gen(function* () {
+  const before = yield* installDesktopUpdate;
+  yield* show(desktopUpdateQuery(), before);
+  if (!before?.version) {
+    return;
+  }
+  const startedAt = yield* Clock.currentTimeMillis;
+  // The clock is read after asking, because a phone that slept comes back long after the time is up.
+  do {
+    yield* Effect.sleep(ASK_AGAIN_AFTER);
+    const now = yield* request(desktopUpdateApi, "GET").pipe(
+      // A server that is stopping can still refuse.
+      Effect.catchTag(["Unreachable", "Refused"], () => Effect.succeed(null)),
+    );
+    if (now && now.current !== before.current) {
+      yield* show(desktopUpdateQuery(), now);
+      return;
+    }
+  } while ((yield* Clock.currentTimeMillis) - startedAt < LONGEST_UPDATE_MS);
+  return yield* Effect.fail(
+    new Unreachable({ message: "The new version did not start. Open Clanki on your computer." }),
+  );
+});

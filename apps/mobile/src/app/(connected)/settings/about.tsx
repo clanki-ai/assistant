@@ -1,10 +1,21 @@
 import { nativeApplicationVersion, nativeBuildVersion } from "expo-application";
 import { useRouter } from "expo-router";
 import { createdAt, isEmbeddedLaunch, updateId } from "expo-updates";
+import { ActivityIndicator, Alert, View } from "react-native";
 
+import {
+  desktopUpdateQuery,
+  reloadDesktopUpdate,
+  updateComputer,
+} from "@clanki/client/data/account";
+import { Refused } from "@clanki/client/errors";
+import { useMutation } from "@clanki/client/react";
+import { ErrorAlert } from "#/components/error-alert.tsx";
+import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
 import { formatTime } from "#/lib/format-time.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 /** Enough to find it on expo.dev. */
 const SHORT_ID = 8;
@@ -13,13 +24,14 @@ export default function AboutScreen() {
   const router = useRouter();
   return (
     <Page>
-      <Section title="Version">
+      <Section title="This phone">
         <RowGroup>
           {/* Not the version in the configuration, which an update brings along. */}
           <InfoRow title="App" value={`${nativeApplicationVersion} (${nativeBuildVersion})`} />
           <UpdateRow />
         </RowGroup>
       </Section>
+      <ComputerSection />
       <Section title="Legal">
         <RowGroup>
           <ActionRow
@@ -31,6 +43,79 @@ export default function AboutScreen() {
         </RowGroup>
       </Section>
     </Page>
+  );
+}
+
+function ComputerSection() {
+  const { data: update, error } = useScreenQuery(desktopUpdateQuery());
+  const reload = useMutation(reloadDesktopUpdate);
+  const install = useMutation(updateComputer);
+
+  // A server without the desktop app, which its owner updates in another way.
+  if (update === null) {
+    return null;
+  }
+  const ask = () =>
+    Alert.alert(
+      "Restart Clanki on your computer?",
+      "It is away for a minute or two. Chats and automations that are running will stop.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Restart", onPress: () => install.run() },
+      ],
+    );
+  // It can still come back later, and then has no newer version any more.
+  const updateError = update?.version ? install.error : null;
+  // Before 0.1.6, only the desktop app itself could ask.
+  const isTooOld = error instanceof Refused && error.code === "forbidden";
+
+  return (
+    <Section title="Your computer">
+      <View style={{ gap: 12 }}>
+        {!update && !error ? <ActivityIndicator accessibilityLabel="Loading the version" /> : null}
+        {/* While it restarts, it cannot be reached. */}
+        {install.isPending || updateError || isTooOld ? null : (
+          <LoadError
+            title="Could not load the version"
+            error={error}
+            isRetrying={reload.isPending}
+            onRetry={reload.run}
+          />
+        )}
+        <ErrorAlert title="Could not finish the update" error={updateError} />
+        {isTooOld ? (
+          <RowGroup>
+            <InfoRow
+              title="Update Clanki on your computer"
+              detail="After that, you can also update it from here."
+            />
+          </RowGroup>
+        ) : null}
+        {update ? (
+          <RowGroup>
+            <InfoRow
+              title="App"
+              detail={update.current && !update.version ? "Up to date" : undefined}
+              value={update.current ?? "From source"}
+            />
+            {update.version ? (
+              <>
+                <InfoRow
+                  title={`Version ${update.version} is ready`}
+                  detail={update.notes ?? undefined}
+                />
+                <ActionRow
+                  icon="arrow.down.circle"
+                  title={install.isPending ? "Updating…" : "Restart to update"}
+                  isDisabled={install.isPending}
+                  onPress={ask}
+                />
+              </>
+            ) : null}
+          </RowGroup>
+        ) : null}
+      </View>
+    </Section>
   );
 }
 
