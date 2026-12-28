@@ -19,16 +19,28 @@ const write = (folder: string, files: Record<string, string>) => {
   }
 };
 
-it.effect("lists the folders that have a page, by the name in app.json if that can be read", () =>
+const plain = { symbol: "app", color: "gray" };
+
+it.effect("lists the folders that have a page, by what app.json says if that can be read", () =>
   Effect.gen(function* () {
     expect(yield* listApps).toStrictEqual([]);
     write("apps/parcels", { "index.html": "<p>", "app.json": '{"name":"My parcels"}' });
     write("apps/books", { "index.html": "<p>", "app.json": "{name:" });
+    write("apps/trips", {
+      "index.html": "<p>",
+      "app.json": '{"name":"Trips","icon":{"symbol":"plane","color":"teal"}}',
+    });
+    write("apps/wine", {
+      "index.html": "<p>",
+      "app.json": '{"name":"Wine","icon":{"symbol":"nothing","color":"teal"}}',
+    });
     write("apps/no-page", { "app.json": '{"name":"Nothing"}' });
     write("apps/Not a slug", { "index.html": "<p>" });
     expect(yield* listApps).toStrictEqual([
-      { slug: "books", name: "books" },
-      { slug: "parcels", name: "My parcels" },
+      { slug: "books", name: "books", icon: plain },
+      { slug: "parcels", name: "My parcels", icon: plain },
+      { slug: "trips", name: "Trips", icon: { symbol: "plane", color: "teal" } },
+      { slug: "wine", name: "Wine", icon: plain },
     ]);
   }),
 );

@@ -32,6 +32,7 @@ const OWN_TOOL_LABELS = {
   offer_server: { doing: "Offering to connect a service", done: "Offered to connect a service" },
   list_apps: { doing: "Looking at your apps", done: "Looked at your apps" },
   save_app: { doing: "Working on an app", done: "Saved an app" },
+  set_app_icon: { doing: "Changing the icon of an app", done: "Changed the icon of an app" },
   delete_app: { doing: "Deleting an app", done: "Deleted an app" },
   save_note: { doing: "Saving a note", done: "Saved a note" },
   remove_note: { doing: "Removing a note", done: "Removed a note" },

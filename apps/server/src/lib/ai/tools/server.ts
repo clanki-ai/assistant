@@ -24,7 +24,7 @@ import {
   updateEntitySchema,
 } from "@clanki/contracts/ontology/types";
 import { appQuerySchema } from "@clanki/contracts/apps/query";
-import { deleteAppSchema, saveAppSchema } from "@clanki/contracts/apps/types";
+import { deleteAppSchema, saveAppSchema, setAppIconSchema } from "@clanki/contracts/apps/types";
 import { AppError } from "@clanki/contracts/errors";
 import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrations/mcp";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
@@ -34,7 +34,7 @@ import type { EntityQueries } from "@clanki/db/entity-queries";
 import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
-import { deleteApp, describeApps } from "#/lib/apps.ts";
+import { deleteApp, describeApps, setAppIcon } from "#/lib/apps.ts";
 import { type KnownNotes, removeNote, saveNote } from "#/lib/notes.ts";
 
 import {
@@ -221,7 +221,7 @@ Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "s
     defineTool({
       name: "list_apps",
       description:
-        "List the user's apps, which are pages that show their data: the name to use with the other tools, the title that the user sees, and what the app is for (null when nobody said).",
+        "List the user's apps, which are pages that show their data: the name to use with the other tools, the title that the user sees, and what the app is for (null when nobody said), and its icon.",
       inputSchema: noInputSchema,
       run: () => describeApps,
     }),
@@ -232,11 +232,19 @@ Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "s
 - action: "create" for a new app, "change" for one that list_apps gives. A change replaces the page.
 - name: lowercase words with hyphens, such as parcels-this-week. The user sees it as "Parcels this week".
 - brief: what the app should show, or what to change, in plain words. The user reads it before they approve. The writer gets only this, the names, types and descriptions of all tables and columns, and the page as it is now. It sees no rows and nothing of this chat.
+- icon: the symbol and color that the user knows the app by. Always choose one that fits for a new app, with another color than the other apps when you can. Leave it out of a change to keep the icon.
 
 When this fails, nothing was saved, and the answer says why.`,
       inputSchema: toToolInput(saveAppSchema),
       needsApproval: true,
       run: (input, turnEnd) => saveApp(input, modelChoice, turnEnd),
+    }),
+    defineTool({
+      name: "set_app_icon",
+      description:
+        "Give an app from list_apps another icon. Its page stays as it is. Only when the user asks for it.",
+      inputSchema: toToolInput(setAppIconSchema),
+      run: (input) => Effect.as(setAppIcon(input), { ...input, saved: true }),
     }),
     defineTool({
       name: "delete_app",

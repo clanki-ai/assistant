@@ -5,11 +5,13 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import { PLAIN_ICON } from "@clanki/contracts/apps/icon";
 import {
   type AppManifest,
   appManifestSchema,
   appSlugSchema,
   type SaveAppInput,
+  type SetAppIconInput,
 } from "@clanki/contracts/apps/types";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { AppError } from "@clanki/contracts/errors";
@@ -88,13 +90,19 @@ async function readManifest(slug: string): Promise<AppManifest | null> {
   return manifest;
 }
 
+const summarize = (slug: string, manifest: AppManifest | null) => ({
+  slug,
+  name: manifest?.name ?? slug,
+  icon: manifest?.icon ?? PLAIN_ICON,
+});
+
 async function findApp(slug: string) {
   const page = await unlessMissing(stat(getFile(slug, "index.html")));
   if (!page?.isFile()) {
     return null;
   }
   const manifest = await readManifest(slug);
-  return { slug, name: manifest?.name ?? slug, description: manifest?.description ?? null };
+  return { ...summarize(slug, manifest), description: manifest?.description ?? null };
 }
 
 const findApps = Effect.promise(async () => {
@@ -104,16 +112,17 @@ const findApps = Effect.promise(async () => {
 });
 
 export const listApps = Effect.map(findApps, (apps) =>
-  apps.map(({ slug, name }) => ({ slug, name })),
+  apps.map(({ slug, name, icon }) => ({ slug, name, icon })),
 );
 
 const MAX_LINE = 500;
 
 /** For the assistant, which calls an app by the name of its folder. */
 export const describeApps = Effect.map(findApps, (apps) =>
-  apps.map(({ slug, name, description }) => ({
+  apps.map(({ slug, name, icon, description }) => ({
     name: slug,
     title: name,
+    icon,
     description: description?.replaceAll(/\s+/g, " ").slice(0, MAX_LINE) ?? null,
   })),
 );
@@ -127,7 +136,7 @@ export const readApp = Effect.fnUntraced(function* (slug: string) {
     return yield* Effect.fail(new AppNotFound(slug));
   }
   const manifest = yield* Effect.promise(() => readManifest(slug));
-  return { slug, name: manifest?.name ?? slug, source };
+  return { ...summarize(slug, manifest), source };
 });
 
 /** The page that a change starts from, or null for a new app. */
@@ -142,29 +151,36 @@ export const readCurrentSource = Effect.fnUntraced(function* ({ action, name }: 
   return source;
 });
 
-const describeSaved = (current: AppManifest | null, { name, brief }: SaveAppInput) => ({
+const describeSaved = (
+  current: AppManifest | null,
+  { name, brief, icon }: SaveAppInput,
+): AppManifest => ({
   name: current?.name ?? toReadableName(name),
   // What an app is for is in the first brief, which a change does not repeat.
   description: current?.description ? `${current.description}\nChanged later: ${brief}` : brief,
+  icon: icon ?? current?.icon ?? PLAIN_ICON,
 });
 
 /** One write at a time, so that no other comes between looking at an app and replacing it. */
 const writing = Semaphore.makeUnsafe(1);
 
 /** Each file appears at once and complete. The page comes last, because it makes a folder an app. */
-async function putFiles(input: SaveAppInput, source: string) {
-  const { action, name } = input;
-  const current = action === "change" ? await readManifest(name) : null;
+async function putFiles(name: string, manifest: AppManifest, source: string | null) {
+  const files = [
+    ["app.json", `${JSON.stringify(manifest, null, 2)}\n`],
+    ...(source === null ? [] : [["index.html", source] as const]),
+  ] as const;
   await mkdir(getFolder(), { recursive: true });
   // Not the name of an app, so it is never shown.
   const draft = await mkdtemp(join(getFolder(), ".draft-"));
   try {
-    const manifest = `${JSON.stringify(describeSaved(current, input), null, 2)}\n`;
-    await writeFile(join(draft, "app.json"), manifest);
-    await writeFile(join(draft, "index.html"), source);
+    for (const [file, text] of files) {
+      await writeFile(join(draft, file), text);
+    }
     await mkdir(join(getFolder(), name), { recursive: true });
-    await rename(join(draft, "app.json"), getFile(name, "app.json"));
-    await rename(join(draft, "index.html"), getFile(name, "index.html"));
+    for (const [file] of files) {
+      await rename(join(draft, file), getFile(name, file));
+    }
     announce([topics.apps, topics.app(name)]);
   } finally {
     await rm(draft, { recursive: true, force: true });
@@ -180,7 +196,7 @@ export const writeApp = Effect.fnUntraced(function* (
   source: string,
   began: string | null,
 ) {
-  const { name } = input;
+  const { action, name } = input;
   const current = yield* readSource(name);
   if (current !== began) {
     return yield* Effect.fail(
@@ -189,7 +205,18 @@ export const writeApp = Effect.fnUntraced(function* (
         : new AppChanged(name, current === null ? "deleted" : "changed"),
     );
   }
-  yield* Effect.promise(() => putFiles(input, source));
+  yield* Effect.promise(async () => {
+    const manifest = action === "change" ? await readManifest(name) : null;
+    await putFiles(name, describeSaved(manifest, input), source);
+  });
+}, Semaphore.withPermit(writing));
+
+export const setAppIcon = Effect.fnUntraced(function* ({ name: slug, icon }: SetAppIconInput) {
+  const { name } = yield* readApp(slug);
+  yield* Effect.promise(async () => {
+    const manifest = await readManifest(slug);
+    await putFiles(slug, { ...manifest, name, icon }, null);
+  });
 }, Semaphore.withPermit(writing));
 
 export const deleteApp = Effect.fnUntraced(function* (slug: string) {

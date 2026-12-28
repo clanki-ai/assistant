@@ -70,10 +70,12 @@ function Separator() {
 }
 
 export function ListRow({
+  icon,
   title,
   details,
   onPress,
 }: {
+  icon?: ReactElement | undefined;
   title: string;
   details?: readonly string[] | undefined;
   onPress: () => void;
@@ -87,19 +89,23 @@ export function ListRow({
         minHeight: 56,
         paddingVertical: 14,
         paddingHorizontal: 20,
-        justifyContent: "center",
-        gap: 2,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
         backgroundColor: pressed ? colors.card : colors.background,
       })}
     >
-      <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17 }}>
-        {title}
-      </Text>
-      {details?.map((detail) => (
-        <Text key={detail} numberOfLines={1} style={{ color: colors.mutedText, fontSize: 15 }}>
-          {detail}
+      {icon}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17 }}>
+          {title}
         </Text>
-      ))}
+        {details?.map((detail) => (
+          <Text key={detail} numberOfLines={1} style={{ color: colors.mutedText, fontSize: 15 }}>
+            {detail}
+          </Text>
+        ))}
+      </View>
     </Pressable>
   );
 }
