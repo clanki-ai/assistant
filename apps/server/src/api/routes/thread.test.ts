@@ -18,7 +18,8 @@ import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { JobRunner } from "@clanki/engine/jobs";
 import { listEntities } from "@clanki/ontology/entities";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
-import { endInterruptedAnswers } from "#/lib/chats/store.ts";
+import type * as Store from "#/lib/chats/store.ts";
+import { endInterruptedAnswers, listTaskRows, saveAnswer } from "#/lib/chats/store.ts";
 import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
 import { listNotes } from "#/lib/notes.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
@@ -79,6 +80,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
   };
 });
 vi.mock(import("@clanki/db/changes"), { spy: true });
+vi.mock(import("#/lib/chats/store.ts"), { spy: true });
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => Effect.succeed({ ...testSession, userId: "user-1" }),
 }));
@@ -525,6 +527,76 @@ it("updates a task that runs, in its own place, and reports only the new answer"
   expect(messages[4]?.parts).toMatchObject([
     { taskId: id, status: "done", text: "Result by train" },
   ]);
+});
+
+/** Pauses the next answer that ends, before it is saved. */
+async function holdNextEnd() {
+  const { saveAnswer: save } = await vi.importActual<typeof Store>("#/lib/chats/store.ts");
+  const reached: PromiseWithResolvers<void> = Promise.withResolvers();
+  const pause: PromiseWithResolvers<void> = Promise.withResolvers();
+  vi.mocked(saveAnswer).mockImplementationOnce((...given) => {
+    reached.resolve();
+    return Effect.andThen(
+      Effect.promise(() => pause.promise),
+      save(...given),
+    );
+  });
+  return { reached: reached.promise, goOn: () => pause.resolve() };
+}
+
+/** Sends a message, and waits until the assistant stops or updates the task because of it. */
+async function sendForTask(chatId: string, text: string, taskId: string) {
+  vi.mocked(listTaskRows).mockClear();
+  await send(chatId, text);
+  await vi.waitFor(() => expect(listTaskRows).toHaveBeenCalled());
+  // The database answers in order, so the call is past its own query then.
+  await load(taskId);
+}
+
+it("stops a task that the user stops while the assistant updates it", async () => {
+  scriptTask("Trip");
+  const chatId = await startWithTasks("Trip");
+  const { id } = await findTask(chatId, "Trip");
+  script.set("Change it", (turn) =>
+    call(turn, "message_background_task", { id, message: "By train" }),
+  );
+  const { reached, goOn } = await holdNextEnd();
+
+  await send(chatId, "Change it");
+  await reached;
+  const stopping = stop(id);
+  // The database answers in order, so the stop is past its own query then.
+  await load(id);
+  goOn();
+  expect((await stopping).status).toBe(200);
+
+  const { messages } = await settled(chatId, 6);
+  expect(await findTask(chatId, "Trip")).toMatchObject({ state: "stopped" });
+  expect(messages[4]).toMatchObject({ parts: [{ taskId: id, status: "stopped" }] });
+});
+
+it("shows the report of a task that ended just before the assistant updates it", async () => {
+  const { finish } = scriptTask("Trip");
+  const chatId = await startWithTasks("Trip");
+  const { id } = await findTask(chatId, "Trip");
+  const busy: PromiseWithResolvers<void> = Promise.withResolvers();
+  script.set("Change it", async (turn) => {
+    await call(turn, "message_background_task", { id, message: "By train" });
+    await busy.promise;
+  });
+  const { reached, goOn } = await holdNextEnd();
+  finish();
+  await reached;
+
+  await sendForTask(chatId, "Change it", id);
+  const events = await callApi(chatEventsRoute, "GET", { params: { chatId } });
+  // The first event has the chat as it is when the stream begins.
+  await events.clone().body?.getReader().read();
+  goOn();
+  await vi.waitFor(async () => expect((await load(id)).messages).toHaveLength(4));
+  busy.resolve();
+
+  expect(await events.text()).toContain("Result of Trip");
 });
 
 const createEntity = (id: string, name: string) => ({
@@ -1242,6 +1314,26 @@ it("goes on with a task by itself when the usage limit has reset", async () => {
   await settled(chatId, 6);
   expect(await findTask(chatId, "Garage")).toMatchObject({ id: taskId, state: "done" });
   expect(reportsIn(heard).at(-1)).toContain("They replied.");
+});
+
+it("does not retry a task that the assistant stops just as it reaches the limit", async () => {
+  const limit: PromiseWithResolvers<void> = Promise.withResolvers();
+  script.set("Brief of Garage", async () => {
+    await limit.promise;
+    throw new LimitReached("Claude", RESETS_AT);
+  });
+  const chatId = await startWithTasks("Garage");
+  const { id } = await findTask(chatId, "Garage");
+  script.set("Stop it", (turn) => call(turn, "stop_background_task", { id }));
+  const { reached, goOn } = await holdNextEnd();
+  limit.resolve();
+  await reached;
+
+  await sendForTask(chatId, "Stop it", id);
+  goOn();
+
+  await settled(chatId, 4);
+  expect(await listRetries()).toStrictEqual([]);
 });
 
 it("does not try a third time when the limit is reached again", async () => {

@@ -897,8 +897,8 @@ const messageTask = (
 
 const stopTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
   const task = yield* findTask(parent, taskId);
-  yield* dropTaskRetry(task.id);
-  yield* stopTurn(task.id);
+  // In this order, because an answer that just reached the limit still plans a retry.
+  yield* alone(task.id, Effect.andThen(stopTurn(task.id), dropTaskRetry(task.id)));
   for (const id of yield* dropWaitingReports(task)) {
     yield* announceWaiting(parent.id, { type: "message-removed", id });
   }
@@ -988,11 +988,12 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
   running.delete(chatId);
   if (turn.isReplaced) {
     publish(turn, end);
-    return;
+  } else {
+    yield* givePlaceBack(chat);
+    publish(turn, end);
+    announceChat(chat);
   }
-  yield* givePlaceBack(chat);
-  publish(turn, end);
-  announceChat(chat);
+  // Also when it was replaced only after it had ended by itself.
   if (reported) {
     const { threadId, message: added } = reported;
     yield* announceWaiting(threadId, { type: "message-added", message: added });
@@ -1273,9 +1274,10 @@ export const answerQuestion = Effect.fnUntraced(function* (
 
 export const stopChat = Effect.fnUntraced(function* (chatId: string, userId: string) {
   yield* findChatRow(chatId, userId);
-  yield* stopTurn(chatId);
+  yield* alone(chatId, stopTurn(chatId));
 });
 
+/** Only with `alone()`, so that it also stops an answer that is about to take the place of another. */
 const stopTurn = (chatId: string) =>
   Turns.use(({ running, fibers }) => {
     const turn = running.get(chatId);
