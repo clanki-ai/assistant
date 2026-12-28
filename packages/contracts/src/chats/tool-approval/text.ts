@@ -67,7 +67,7 @@ export function describeRest(parts: readonly string[]): string {
   return lines > 1 ? `Show ${lines} more lines` : `Show ${rest.length} more characters`;
 }
 
-const ACRONYMS = new Set(["id", "url"]);
+const ACRONYMS = new Set(["html", "id", "url"]);
 
 function toWords(identifier: string, separator: RegExp): string {
   const text = identifier
