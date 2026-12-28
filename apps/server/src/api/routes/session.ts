@@ -23,7 +23,7 @@ export const sessionRoute = defineRoute(sessionApi, {
         if (!session) {
           return apiError("unauthorized", "This browser has no access yet", 401);
         }
-        const guest = session.guest && (yield* describeGuest(session.guest));
+        const guest = session.guest && (yield* describeGuest(session.guest.memberId));
         return apiSuccess({
           kind: session.kind,
           apiVersion: API_VERSION,

@@ -107,7 +107,9 @@ const listSpaces = () => read(send(owner, "GET /api/spaces"), Schema.Array(space
 
 it("shows a guest the tables and apps of their space, and nothing else", async () => {
   const space = await createSpace();
-  const guest = await enter((await invite(space)).href);
+  const { href } = await invite(space);
+  expect(new URL(href).searchParams.get("space")).toBe("Home");
+  const guest = await enter(href);
 
   expect(await (await send(guest, "GET /api/session")).json()).toMatchObject({
     data: { kind: "app", guest: { name: "Bo", space: "Home" } },
