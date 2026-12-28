@@ -122,13 +122,14 @@ export const exchangeForSession = Effect.fnUntraced(function* (
   }
 
   if (app) {
-    return apiSuccess({ token: yield* createSession("app", app, redeemed?.relayDevice) });
+    return apiSuccess({ token: yield* createSession("app", app, redeemed) });
   }
 
   const previous = yield* findSession(readSessionCookie(request, auth.trustedOrigins), "cookie");
   const token = yield* createSession(
     usesSecret ? "desktop" : "browser",
     describeDevice(request.headers.get("user-agent")),
+    redeemed,
   );
   if (previous) {
     yield* deleteSession(previous.id);

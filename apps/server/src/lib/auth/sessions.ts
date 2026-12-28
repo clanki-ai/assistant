@@ -1,37 +1,46 @@
-import { and, desc, eq, gt, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lte, ne } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import { oneTimeLinks, sessions, user } from "@clanki/db/schema";
+import { oneTimeLinks, sessions, spaceMembers, user } from "@clanki/db/schema";
 import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 
+import type { Redeemed } from "./links.ts";
 import { announceEnd, waitForEnd } from "./session-end.ts";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * DAY_MS;
 
+export type Guest = { readonly memberId: string; readonly spaceId: string };
+
 export type Session = Omit<
   typeof sessions.$inferSelect,
-  "secretHash" | "pushToken" | "relayDevice"
->;
+  "secretHash" | "pushToken" | "relayDevice" | "memberId"
+> & {
+  /** Null for the owner. */
+  guest: Guest | null;
+};
+
+export const getLastUse = (expiresAt: Date) => new Date(expiresAt.getTime() - SESSION_LIFETIME_MS);
 
 function withoutPrivate({
   secretHash: _secretHash,
   pushToken: _pushToken,
   relayDevice: _relayDevice,
+  memberId: _memberId,
   ...session
-}: typeof sessions.$inferSelect): Session {
+}: typeof sessions.$inferSelect) {
   return session;
 }
 
 export const createSession = Effect.fnUntraced(function* (
   kind: Session["kind"],
   device: Session["device"] = null,
-  relayDevice: string | null = null,
+  redeemed: Redeemed | null = null,
 ) {
   const owner = (yield* query((db) => db.select({ id: user.id }).from(user).limit(1))).at(0);
   if (!owner) {
@@ -48,10 +57,11 @@ export const createSession = Effect.fnUntraced(function* (
         id: token.id,
         secretHash: hashSecret(token.secret),
         userId: owner.id,
+        memberId: redeemed?.memberId ?? null,
         kind,
         device,
         createdAt,
-        relayDevice,
+        relayDevice: redeemed?.relayDevice ?? null,
         expiresAt: new Date(now + SESSION_LIFETIME_MS),
       }),
     ]);
@@ -66,9 +76,14 @@ export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "b
   if (!token) {
     return null;
   }
-  const row = (yield* query((db) =>
-    db.select().from(sessions).where(eq(sessions.id, token.id)),
-  )).at(0);
+  const { row, member } =
+    (yield* query((db) =>
+      db
+        .select({ row: sessions, member: spaceMembers })
+        .from(sessions)
+        .leftJoin(spaceMembers, eq(spaceMembers.id, sessions.memberId))
+        .where(eq(sessions.id, token.id)),
+    )).at(0) ?? {};
   const now = yield* Clock.currentTimeMillis;
   if (!row || row.expiresAt.getTime() <= now || !matchesHash(token.secret, row.secretHash)) {
     return null;
@@ -77,7 +92,13 @@ export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "b
     return null;
   }
 
-  const session = withoutPrivate(row);
+  // Never the session of the owner instead.
+  if (row.memberId !== null && !member) {
+    return null;
+  }
+
+  const guest: Guest | null = member ? { memberId: member.id, spaceId: member.spaceId } : null;
+  const session: Session = { ...withoutPrivate(row), guest };
   const expiresAt = new Date(now + SESSION_LIFETIME_MS);
   if (expiresAt.getTime() - session.expiresAt.getTime() < DAY_MS) {
     return session;
@@ -90,14 +111,19 @@ export const findSession = Effect.fnUntraced(function* (text: string, sentAs: "b
   return { ...session, expiresAt };
 });
 
+/** Of the owner. Those of guests belong to the members of a space. */
 export const listSessions = Effect.gen(function* () {
   const now = new Date(yield* Clock.currentTimeMillis);
   const rows = yield* query((db) =>
-    db.select().from(sessions).where(gt(sessions.expiresAt, now)).orderBy(desc(sessions.createdAt)),
+    db
+      .select()
+      .from(sessions)
+      .where(and(isNull(sessions.memberId), gt(sessions.expiresAt, now)))
+      .orderBy(desc(sessions.createdAt)),
   );
   return rows.map((row) => ({
     ...withoutPrivate(row),
-    lastUsedAt: new Date(row.expiresAt.getTime() - SESSION_LIFETIME_MS),
+    lastUsedAt: getLastUse(row.expiresAt),
   }));
 });
 

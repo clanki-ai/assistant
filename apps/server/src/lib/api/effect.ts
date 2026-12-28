@@ -1,14 +1,16 @@
 import * as Effect from "effect/Effect";
 
 import {
+  requireAnySession,
   requireAppSession,
   requireDesktopSession,
   requireSession,
 } from "#/lib/api/authenticated.ts";
-import { handleApiError, type ApiErrorResponse } from "#/lib/api/response.ts";
+import { ApiResponse, handleApiError, type ApiErrorResponse } from "#/lib/api/response.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect, type Services } from "#/lib/services.ts";
 import type { AppError } from "@clanki/contracts/errors";
+import type { Reach } from "@clanki/ontology/reach";
 
 /** Not a plain `AppError`: in a union it hides the other errors, so that `catchTag()` cannot find them. */
 type TaggedAppError = AppError & { readonly _tag: string };
@@ -42,7 +44,7 @@ export const whileSenderWaits = <A, E, R>(request: Request, work: Effect.Effect<
 
 type Handler<Answer, E> = (userId: string, session: Session) => Effect.Effect<Answer, E, Services>;
 
-/** Checks the session itself, so a gap in the request middleware does not expose data. */
+/** Checks the session itself, so a gap in the request middleware does not expose data. Refuses guests. */
 export async function runAuthenticatedApiEffect<Answer extends Response, E extends TaggedAppError>(
   request: Request,
   handler: Handler<Answer, E>,
@@ -68,5 +70,28 @@ export async function runAppApiEffect<Answer extends Response, E extends TaggedA
 ): Promise<Answer | ApiErrorResponse> {
   return runApiEffect(
     Effect.flatMap(requireAppSession(request), (session) => handler(session.userId, session)),
+  );
+}
+
+/**
+ * For what a guest may read too, which `auth-policy.ts` lists. The handler must keep to `reach`, which
+ * is everything for the owner and one space for a guest.
+ */
+export async function runSpaceApiEffect<Answer extends Response, E extends TaggedAppError>(
+  request: Request,
+  handler: (reach: Reach, session: Session) => Effect.Effect<Answer, E, Services>,
+): Promise<Answer | ApiErrorResponse> {
+  return runApiEffect(
+    Effect.gen(function* () {
+      const session = yield* requireAnySession(request);
+      if (session.guest === null) {
+        return yield* handler("everything", session);
+      }
+      const answer = yield* handler({ spaceId: session.guest.spaceId }, session);
+      if (answer instanceof ApiResponse) {
+        answer.tellsChange = false;
+      }
+      return answer;
+    }),
   );
 }

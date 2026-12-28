@@ -1,15 +1,20 @@
 import { apiError, handleApiError } from "#/lib/api/response.ts";
-import { isApiPath, isProtectedApiRequest } from "#/lib/auth-policy.ts";
+import { isApiPath, isOpenToGuests, isProtectedApiRequest } from "#/lib/auth-policy.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect } from "#/lib/services.ts";
 
 import { findRoute, type ApiRoute } from "./route.ts";
 
-async function refuseWithoutSession(request: Request): Promise<Response | null> {
+async function refuseWithoutSession(
+  request: Request,
+  allowsGuests: boolean,
+): Promise<Response | null> {
   try {
     const session: Session | null = await runEffect(getSessionFromRequest(request));
-    return session ? null : apiError("unauthorized", "Sign in required", 401);
+    return session && (session.guest === null || allowsGuests)
+      ? null
+      : apiError("unauthorized", "Sign in required", 401);
   } catch (error) {
     return handleApiError(error);
   }
@@ -29,23 +34,25 @@ export function createApp(routes: ApiRoute[]) {
     if (!isApiPath(pathname)) {
       return null;
     }
-    const refusal = isProtectedApiRequest(request) ? await refuseWithoutSession(request) : null;
-    if (refusal) {
-      return refusal;
+    const found = findRoute(routes, pathname);
+    const isHead = request.method === "HEAD";
+    const method = found?.route.methods.find((name) => name === (isHead ? "GET" : request.method));
+    if (isProtectedApiRequest(request)) {
+      const allowsGuests = found && method ? isOpenToGuests(method, found.route.path) : false;
+      const refusal = await refuseWithoutSession(request, allowsGuests);
+      if (refusal) {
+        return refusal;
+      }
     }
 
-    const found = findRoute(routes, pathname);
     if (!found) {
       return apiError("not_found", "The API has no such address", 404);
     }
-    const { methods } = found.route;
-    const isHead = request.method === "HEAD";
-    const method = methods.find((name) => name === (isHead ? "GET" : request.method));
     if (!method) {
       const response = apiError("method_not_allowed", "This address has no such method", 405);
       response.headers.set(
         "allow",
-        methods.flatMap((name) => (name === "GET" ? ["GET", "HEAD"] : name)).join(", "),
+        found.route.methods.flatMap((name) => (name === "GET" ? ["GET", "HEAD"] : name)).join(", "),
       );
       return response;
     }

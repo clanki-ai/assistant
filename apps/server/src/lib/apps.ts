@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -19,10 +20,12 @@ import { log } from "@clanki/contracts/log";
 import { parseOrNull } from "@clanki/contracts/parse";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
+import { spaceApps } from "@clanki/db/schema";
+import { query } from "@clanki/db/service";
 import { getAppsFolder } from "@clanki/home";
 import { getConfig } from "#/config/index.ts";
 
-class AppNotFound extends AppError {
+export class AppNotFound extends AppError {
   readonly _tag = "AppNotFound";
 
   constructor(slug: string) {
@@ -187,6 +190,10 @@ async function putFiles(name: string, manifest: AppManifest, source: string | nu
   }
 }
 
+/** Or the guests of a space would also see the next app with this name. */
+const takeOutOfSpace = (slug: string) =>
+  query((db) => db.delete(spaceApps).where(eq(spaceApps.slug, slug)));
+
 /**
  * Saves a page, unless the app is no longer what it was when the page was begun, minutes ago. `began`
  * is what `readCurrentSource` gave then.
@@ -205,6 +212,10 @@ export const writeApp = Effect.fnUntraced(function* (
         : new AppChanged(name, current === null ? "deleted" : "changed"),
     );
   }
+  if (action === "create") {
+    // The owner can have deleted the folder of the one before.
+    yield* takeOutOfSpace(name);
+  }
   yield* Effect.promise(async () => {
     const manifest = action === "change" ? await readManifest(name) : null;
     await putFiles(name, describeSaved(manifest, input), source);
@@ -221,6 +232,7 @@ export const setAppIcon = Effect.fnUntraced(function* ({ name: slug, icon }: Set
 
 export const deleteApp = Effect.fnUntraced(function* (slug: string) {
   yield* readApp(slug);
+  yield* takeOutOfSpace(slug);
   yield* Effect.promise(async () => {
     // Gone at once, also when a file in it cannot be removed.
     const trash = await mkdtemp(join(getFolder(), ".deleted-"));

@@ -29,10 +29,20 @@ class DesktopOrPhoneAppOnly extends AppError {
 }
 
 // Both outcomes have their type, because a failure without `yield*` would be returned like a session.
-export const requireSession = Effect.fnUntraced(function* (request: Request) {
+
+/** Of the owner or of a guest. Only for what then keeps to what a guest may reach. */
+export const requireAnySession = Effect.fnUntraced(function* (request: Request) {
   const found: Session | null = yield* getSessionFromRequest(request);
   const session: Session = found ?? (yield* Effect.fail(new SignInRequired()));
   return session;
+});
+
+/** Of the owner. A guest hears the same as someone without a session. */
+export const requireSession = Effect.fnUntraced(function* (request: Request) {
+  const session = yield* requireAnySession(request);
+  const owner: Session =
+    session.guest === null ? session : yield* Effect.fail(new SignInRequired());
+  return owner;
 });
 
 export const requireDesktopSession = Effect.fnUntraced(function* (request: Request) {

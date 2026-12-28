@@ -32,6 +32,8 @@ vi.mock(import("#/lib/api/effect.ts"), async (importOriginal) => {
     runAuthenticatedApiEffect: (request) => original.runAuthenticatedApiEffect(request, beginWork),
     runDesktopApiEffect: (request) => original.runDesktopApiEffect(request, beginWork),
     runAppApiEffect: (request) => original.runAppApiEffect(request, beginWork),
+    runSpaceApiEffect: (request) =>
+      original.runSpaceApiEffect(request, (_reach, { userId }) => beginWork(userId)),
   };
 });
 // No database is open, so a handler that does anything before its checks fails in another way.
@@ -190,6 +192,47 @@ it("begins the work of every route for the user of the desktop app", async () =>
     isOpen.map(() => testSession.userId),
   );
 });
+
+// Before a route joins this list, its handler must keep to the space of the guest.
+it.each(["app", "browser", "desktop"] as const)(
+  "lets a guest with the session of a %s begin only this, in the app and in its handler",
+  async (kind) => {
+    session = { ...testSession, kind, guest: { memberId: "member-1", spaceId: "space-1" } };
+    const answers = await Promise.all(
+      everyMethod
+        .filter(({ route }) => isProtected(route))
+        .map(async ({ route, method }) => {
+          const path = fill(route.path);
+          const params = Object.fromEntries(
+            [...route.path.matchAll(/\$(\w+)/g)].map(([, name = ""]) => [name, "1"]),
+          );
+          const handled = await route.handle(method, {
+            request: createRequest(method, path),
+            params,
+          });
+          return {
+            name: `${method} ${route.path}`,
+            statuses: [(await send(method, path)).status, handled.status],
+          };
+        }),
+    );
+    const refused = answers.filter(({ statuses }) => statuses.every((status) => status === 401));
+    const begun = answers.filter(({ statuses }) =>
+      statuses.every((status) => status === WORK_BEGINS),
+    );
+    expect(begun.map(({ name }) => name).toSorted()).toStrictEqual([
+      "GET /api/apps",
+      "GET /api/apps/$slug",
+      "GET /api/changes",
+      "GET /api/entities",
+      "GET /api/entities/$entity/rows",
+      "POST /api/app-query",
+    ]);
+    expect(refused).toHaveLength(answers.length - begun.length);
+    expect((await send("GET", "/api/nope")).status).toBe(401);
+    expect((await send("PUT", "/api/apps")).status).toBe(401);
+  },
+);
 
 // Asks every route, so that this list cannot miss one that only the desktop app may use.
 it.each(["browser", "app"] as const)("refuses the session of a %s only here", async (kind) => {

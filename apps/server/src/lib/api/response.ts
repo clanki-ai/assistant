@@ -4,12 +4,14 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 import { AppError, isAppError } from "@clanki/contracts/errors";
-import { requireSession } from "#/lib/api/authenticated.ts";
+import { requireAnySession } from "#/lib/api/authenticated.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 /** Holds its data, so that the compiler can compare it with the contract of the route. */
 export class ApiResponse<Data> extends Response {
   readonly data: Data;
+  /** False for a guest, because the number of the last change counts those that they may not see. */
+  tellsChange = true;
 
   constructor(data: Data, init: ResponseInit) {
     super(null, init);
@@ -18,7 +20,7 @@ export class ApiResponse<Data> extends Response {
 }
 
 export function writeAnswer<Data>(
-  { data, status, headers }: ApiResponse<Data>,
+  { data, status, headers, tellsChange }: ApiResponse<Data>,
   schema: Schema.Codec<Data, unknown>,
   change?: number,
 ): Response {
@@ -27,7 +29,10 @@ export function writeAnswer<Data>(
   }
   const encoded = Schema.encodeResult(schema)(data);
   return Result.isSuccess(encoded)
-    ? Response.json({ data: encoded.success, change }, { status, headers })
+    ? Response.json(
+        { data: encoded.success, change: tellsChange ? change : undefined },
+        { status, headers },
+      )
     : handleApiError(new Error(`The answer does not match its schema: ${encoded.failure.message}`));
 }
 
@@ -97,14 +102,15 @@ export const readSmallBody = Effect.fnUntraced(function* (request: Request, maxB
 });
 
 /**
- * For routes that need a session. It can end while the sender holds back the rest of the body.
+ * For routes that need a session. It can end while the sender holds back the rest of the body. Whose
+ * it may be, the route has checked before.
  * @internal Exported for its tests.
  */
 export const readJson = Effect.fnUntraced(function* (request: Request, maxBytes?: number) {
   const body = yield* maxBytes === undefined
     ? Effect.promise(() => request.text())
     : readSmallBody(request, maxBytes);
-  yield* requireSession(request);
+  yield* requireAnySession(request);
   return yield* Effect.try({
     try: (): unknown => JSON.parse(body),
     catch: (cause) => new InvalidJson(cause),

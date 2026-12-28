@@ -13,6 +13,7 @@ import {
   type EntityQueryAnswer,
   entityQuerySchema,
 } from "./entity-query-messages.ts";
+import { entityTableName } from "./entity-tables.ts";
 
 const MAX_ROWS = 5_000;
 const MAX_MEMORY_BYTES = 100_000_000;
@@ -29,26 +30,38 @@ new Worker(
 
 class Refusal extends Error {}
 
-/** Refuses all but reading. Which tables is for `findTables()`. */
-function restrict(db: DatabaseSync) {
+const ENTITY_PREFIX = entityTableName("");
+
+/**
+ * Refuses all but reading. Which tables is for `findTables()`, except for an entity that the query
+ * names and SQLite then leaves out of its plan, which would tell that it exists.
+ */
+function restrict(db: DatabaseSync, tables: ReadonlySet<string>) {
   const unsafeFunctions = new Set(
     db
       .prepare("SELECT name FROM pragma_function_list WHERE flags & ?")
       .all(SQLITE_DIRECTONLY)
       .map(({ name }) => name),
   );
+  // The authorizer gives a name as the query spells it.
+  const allowed = new Set([...tables].map((table) => table.toLowerCase()));
   const outcome = { refusal: "" };
   const refuse = (reason: string) => {
     outcome.refusal ||= reason;
     return constants.SQLITE_DENY;
   };
 
-  db.setAuthorizer((action, _first, name) => {
+  db.setAuthorizer((action, first, name) => {
     switch (action) {
       case constants.SQLITE_SELECT:
       case constants.SQLITE_RECURSIVE:
-      case constants.SQLITE_READ:
         return constants.SQLITE_OK;
+      case constants.SQLITE_READ: {
+        const table = (first ?? "").toLowerCase();
+        return table.startsWith(ENTITY_PREFIX) && !allowed.has(table)
+          ? refuse(describeRefusal(`"${table}"`))
+          : constants.SQLITE_OK;
+      }
       case constants.SQLITE_FUNCTION:
         return unsafeFunctions.has((name ?? "").toLowerCase())
           ? refuse(`The query may not use the function "${name}".`)
@@ -176,7 +189,7 @@ function runQuery({ file, sql, params, maxCharacters, ...input }: EntityQuery): 
     db.exec(`PRAGMA hard_heap_limit = ${MAX_MEMORY_BYTES}`);
     // The tables cannot change between the look at the plan and the query.
     db.exec("BEGIN");
-    const outcome = restrict(db);
+    const outcome = restrict(db, tables);
     try {
       const statement = db.prepare(sql);
       checkStatement(statement, sql);

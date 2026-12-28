@@ -92,6 +92,10 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 
 - Every API route needs a session and passes the Host and Origin checks. The only place for exceptions
   is `apps/server/src/lib/auth-policy.ts`.
+- A session is of the owner, or of a guest: a member of a space, who may only read what the owner put in
+  it. Every route refuses guests, unless `auth-policy.ts` lists it and its handler uses
+  `runSpaceApiEffect` and keeps to the `reach` that it gets. Tell a guest nothing of what is outside, not
+  even that it exists.
 - Parse unknown data (JSON, requests, responses, storage) with a schema and infer the types. No casts.
   Use Effect Schema. Only the desktop app and `packages/providers` still have schemas in Zod.
 - Show errors with `ErrorAlert`, next to what failed, with a title that names it. Data that failed to

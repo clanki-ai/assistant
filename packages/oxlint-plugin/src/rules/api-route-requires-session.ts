@@ -4,6 +4,7 @@ const sessionChecks = new Map([
   ["runAppApiEffect", "#/lib/api/effect.ts"],
   ["runAuthenticatedApiEffect", "#/lib/api/effect.ts"],
   ["runDesktopApiEffect", "#/lib/api/effect.ts"],
+  ["runSpaceApiEffect", "#/lib/api/effect.ts"],
 ]);
 
 /** Under another name, a check of any session could look like that of the desktop app. */

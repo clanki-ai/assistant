@@ -3,14 +3,14 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { entitiesApi } from "@clanki/contracts/api/endpoints";
 
-import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
+import { runAuthenticatedApiEffect, runSpaceApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
 
 export const entitiesRoute = defineRoute(entitiesApi, {
   GET: async ({ request }) =>
-    runAuthenticatedApiEffect(request, () =>
-      Effect.map(listEntities(), (entities) => apiSuccess(entities)),
+    runSpaceApiEffect(request, (reach) =>
+      Effect.map(listEntities(reach), (entities) => apiSuccess(entities)),
     ),
   POST: async ({ request, readBody }) =>
     runAuthenticatedApiEffect(request, () =>
