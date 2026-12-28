@@ -56,6 +56,8 @@ export async function startNotesServer({
   let answerCall = (call: ToolCall): Record<string, unknown> => ({
     result: { content: [{ type: "text", text: `Did ${String(call.name)}` }] },
   });
+  /** What a request that is signed in waits for. */
+  let holdAnswer: (() => Promise<unknown>) | null = null;
   let origin = "";
 
   const issue = (kind: string, valid: Set<string>) => {
@@ -73,6 +75,7 @@ export async function startNotesServer({
       sendJson(response, 401, { error: "invalid_token" });
       return;
     }
+    await holdAnswer?.();
     if (request.method !== "POST") {
       response.writeHead(405).end();
       return;
@@ -233,6 +236,9 @@ export async function startNotesServer({
     },
     onCall: (next: typeof answerCall) => {
       answerCall = next;
+    },
+    onSignedInRequest: (next: () => Promise<unknown>) => {
+      holdAnswer = next;
     },
     /** What the user does with every code: `""` lets the app in, and otherwise it is the error. */
     answerCodes: (refusal: string) => {

@@ -4,6 +4,8 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FiberHandle from "effect/FiberHandle";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
@@ -15,11 +17,10 @@ import type {
   McpSignInStep,
 } from "@clanki/contracts/integrations/mcp";
 import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
-import type { Db } from "@clanki/db/service";
 
 import { type Access, createAccess } from "./access.ts";
 import { askForAccess, requestCode, type SignInCode } from "./code.ts";
-import { exchangeCode, readServer } from "./connection.ts";
+import { exchangeCode, readServer, type ServerContent } from "./connection.ts";
 import {
   McpAlreadyConnected,
   McpCatalogEntryNotFound,
@@ -33,7 +34,6 @@ import {
   findCatalogEntry,
   getCatalogId,
   listStoredServers,
-  type McpServers,
   requireServer,
   requireStoredServer,
   saveSignedIn,
@@ -48,6 +48,13 @@ const SLOWER = Duration.seconds(5);
 /** The session of the phone that signs in, or null for a browser on this computer. */
 type Phone = string | null;
 
+type SignInStage =
+  /** The user is still in the browser. */
+  | { readonly type: "open" }
+  /** Clanki reads the server and saves it. An interrupt stops the reading, but not the save. */
+  | { readonly type: "completing"; readonly work: Fiber.Fiber<unknown> }
+  | { readonly type: "ended" };
+
 type SignIn = {
   readonly target: SignInTarget;
   /** Only who began the sign-in can complete it. */
@@ -55,10 +62,9 @@ type SignIn = {
   /** Only the page that the user signs in on gets it, and it works once. */
   readonly state: string;
   readonly access: Access;
-  /** Whether the browser can still come back. */
-  isOpen: boolean;
+  stage: SignInStage;
   /** With the id of the server. */
-  readonly ended: Deferred.Deferred<string, McpError | McpServerNotFound>;
+  readonly outcome: Deferred.Deferred<string, McpError | McpServerNotFound>;
 };
 
 export class McpSignIns extends Context.Service<
@@ -81,17 +87,40 @@ export class McpSignIns extends Context.Service<
   );
 }
 
-const endSignIn = Effect.fnUntraced(function* (reason: string) {
-  const { signIn } = (yield* McpSignIns).current;
-  if (signIn?.isOpen) {
-    signIn.isOpen = false;
-    yield* Deferred.fail(signIn.ended, new McpSignInFailed(reason));
+/** Changes nothing about a server that is saved already, or is being saved. */
+const endSignIn = Effect.fnUntraced(function* (signIn: SignIn, reason: string) {
+  switch (signIn.stage.type) {
+    case "open":
+      break;
+    case "completing": {
+      yield* Fiber.interrupt(signIn.stage.work);
+      break;
+    }
+    case "ended":
+      return;
+  }
+  signIn.stage = { type: "ended" };
+  yield* Deferred.fail(signIn.outcome, new McpSignInFailed(reason));
+});
+
+/** Not while Clanki completes it, because the user did their part in time. */
+const expireSignIn = Effect.fnUntraced(function* (signIn: SignIn) {
+  if (signIn.stage.type === "open") {
+    yield* endSignIn(signIn, "The sign-in took too long. Try again.");
   }
 });
 
+/** Fails when the server is connected after all. */
 export const cancelSignIn = Effect.fnUntraced(function* (phone: Phone) {
-  if ((yield* McpSignIns).current.signIn?.phone === phone) {
-    yield* endSignIn("The sign-in was cancelled.");
+  const { signIn } = (yield* McpSignIns).current;
+  if (signIn?.phone !== phone) {
+    return;
+  }
+  yield* endSignIn(signIn, "The sign-in was cancelled.");
+  const outcome = yield* Effect.exit(Deferred.await(signIn.outcome));
+  if (Exit.isSuccess(outcome)) {
+    const { name } = yield* requireServer(outcome.value, signIn.target.userId);
+    return yield* Effect.fail(new McpAlreadyConnected(name));
   }
 });
 
@@ -100,33 +129,34 @@ const isWebPage = (url: string) => /^https?:$/.test(URL.parse(url)?.protocol ?? 
 
 const complete = Effect.fnUntraced(function* (
   signIn: SignIn,
-  finishing: Effect.Effect<string, McpError | McpServerNotFound, McpServers | McpSettings | Db>,
+  reading: Effect.Effect<ServerContent, McpError>,
 ) {
   const { onError } = yield* McpSettings;
-  signIn.isOpen = false;
-  const exit = yield* finishing.pipe(
-    Effect.catchDefect((error) => {
-      onError(error, { source: "mcp_sign_in" });
-      return Effect.fail(new McpSignInFailed());
-    }),
-    Effect.exit,
-  );
-  yield* Deferred.done(signIn.ended, exit);
-  return exit;
-});
-
-const saveAccess = Effect.fnUntraced(function* ({ target, access }: SignIn) {
-  const content = yield* readServer(target.url, access).pipe(
-    Effect.catchTag("McpSignInNeeded", () =>
-      Effect.fail(new McpSignInFailed("The service refused the sign-in. Try again.")),
+  const { target, access, outcome } = signIn;
+  const work = yield* Effect.uninterruptibleMask((restore) =>
+    restore(reading).pipe(
+      Effect.catchTag("McpSignInNeeded", () =>
+        Effect.fail(new McpSignInFailed("The service refused the sign-in. Try again.")),
+      ),
+      Effect.flatMap((content) => saveSignedIn(target, content, access.getNewGrant())),
+      Effect.catchDefect((error) => {
+        onError(error, { source: "mcp_sign_in" });
+        return Effect.fail(new McpSignInFailed());
+      }),
+      Effect.matchEffect({
+        onSuccess: (id) => Deferred.succeed(outcome, id),
+        onFailure: (error) => Deferred.fail(outcome, error),
+      }),
     ),
-  );
-  return yield* saveSignedIn(target, content, access.getNewGrant());
+  ).pipe(Effect.forkChild);
+  signIn.stage = { type: "completing", work };
+  yield* Fiber.await(work);
+  signIn.stage = { type: "ended" };
 });
 
 /** Stops once the sign-in was cancelled or took too long. */
 const waitForCode = Effect.fnUntraced(function* (signIn: SignIn, code: SignInCode) {
-  const isOver = () => !signIn.isOpen;
+  const isOver = () => signIn.stage.type !== "open";
   let { interval } = code;
   while (!isOver()) {
     yield* Effect.sleep(interval);
@@ -138,7 +168,7 @@ const waitForCode = Effect.fnUntraced(function* (signIn: SignIn, code: SignInCod
       yield* complete(signIn, Effect.fail(answer.failure));
     } else if (answer.success.type === "tokens") {
       signIn.access.saveTokens(answer.success.tokens);
-      yield* complete(signIn, saveAccess(signIn));
+      yield* complete(signIn, readServer(signIn.target.url, signIn.access));
     } else if (answer.success.type === "slower") {
       interval = Duration.sum(interval, SLOWER);
     }
@@ -176,20 +206,20 @@ const start = Effect.fnUntraced(function* (target: SignInTarget, phone: Phone) {
     return yield* Effect.fail(new McpSignInFailed("The service has no page to sign in on."));
   }
 
-  yield* endSignIn("Another sign-in took its place.");
+  const previous = current.signIn;
   const signIn: SignIn = {
     target,
     phone,
     state,
     access,
-    isOpen: true,
-    ended: Deferred.makeUnsafe(),
+    stage: { type: "open" },
+    outcome: Deferred.makeUnsafe(),
   };
   current.signIn = signIn;
-  yield* FiberHandle.run(
-    expiry,
-    Effect.delay(endSignIn("The sign-in took too long. Try again."), SIGN_IN_LIFETIME),
-  );
+  yield* FiberHandle.run(expiry, Effect.delay(expireSignIn(signIn), SIGN_IN_LIFETIME));
+  if (previous) {
+    yield* endSignIn(previous, "Another sign-in took its place.");
+  }
   if (code) {
     yield* FiberSet.run(codes, waitForCode(signIn, code));
   }
@@ -225,7 +255,7 @@ export const signInAgain = Effect.fnUntraced(function* (id: string, userId: stri
   return yield* start({ id, userId, url, entry: null }, phone);
 });
 
-const finish = Effect.fnUntraced(function* (signIn: SignIn, { code, iss }: McpSignInAnswer) {
+const readAnswer = Effect.fnUntraced(function* (signIn: SignIn, { code, iss }: McpSignInAnswer) {
   const { target, access } = signIn;
   if (!access.isAnswerFrom(iss)) {
     return yield* Effect.fail(
@@ -235,21 +265,18 @@ const finish = Effect.fnUntraced(function* (signIn: SignIn, { code, iss }: McpSi
   if (code === undefined) {
     return yield* Effect.fail(new McpSignInFailed("The service did not let Clanki in."));
   }
-  yield* exchangeCode(target.url, access, code).pipe(
-    Effect.catchTag("McpSignInNeeded", () =>
-      Effect.fail(new McpSignInFailed("The service refused the sign-in. Try again.")),
-    ),
-  );
-  return yield* saveAccess(signIn);
+  yield* exchangeCode(target.url, access, code);
+  return yield* readServer(target.url, access);
 });
 
 /** Whoever knows the state may do this, once, from where the sign-in began. Gives the ID of the server. */
 export const completeSignIn = Effect.fnUntraced(function* (answer: McpSignInAnswer, phone: Phone) {
   const { signIn } = (yield* McpSignIns).current;
-  if (!signIn?.isOpen || signIn.state !== answer.state || signIn.phone !== phone) {
+  if (signIn?.stage.type !== "open" || signIn.state !== answer.state || signIn.phone !== phone) {
     return yield* Effect.fail(new NoMcpSignIn());
   }
-  return yield* yield* complete(signIn, finish(signIn, answer));
+  yield* complete(signIn, readAnswer(signIn, answer));
+  return yield* Deferred.await(signIn.outcome);
 });
 
 export const completeOnPhone = Effect.fnUntraced(function* (
@@ -265,5 +292,5 @@ export const waitForSignIn = Effect.fnUntraced(function* (userId: string, phone:
   if (signIn?.phone !== phone) {
     return yield* Effect.fail(new NoMcpSignIn());
   }
-  return yield* requireServer(yield* Deferred.await(signIn.ended), userId);
+  return yield* requireServer(yield* Deferred.await(signIn.outcome), userId);
 });
