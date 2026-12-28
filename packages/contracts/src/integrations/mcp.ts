@@ -62,10 +62,13 @@ export type McpToolApproval = typeof mcpToolApprovalSchema.Type;
 
 export const mcpSignInStepSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("sign-in"), url: Schema.String }),
+  /** The user types the code on the page, on any device. Nothing comes back from that page. */
+  Schema.Struct({ type: Schema.Literal("code"), url: Schema.String, code: Schema.String }),
   /** The server asks for no sign-in. */
   Schema.Struct({ type: Schema.Literal("connected"), server: mcpServerRecordSchema }),
 ]);
 export type McpSignInStep = typeof mcpSignInStepSchema.Type;
+export type McpSignInPage = Exclude<McpSignInStep, { type: "connected" }>;
 
 /** What the page of the server adds to the address. */
 export const mcpSignInAnswerSchema = Schema.Struct({

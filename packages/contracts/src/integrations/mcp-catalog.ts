@@ -5,11 +5,18 @@ export type McpCatalogEntry = {
   /** One short line, because the list cuts off the rest. */
   description: string;
   url: string;
+  /** For a service that does not let Clanki register itself. The user signs in with a code there. */
+  app?: {
+    /** Not a secret. A sign-in with a code needs none, so Clanki has none to keep. */
+    clientId: string;
+    /** Where the user chooses what the app can read. */
+    accessUrl: string;
+  };
 };
 
 /**
  * The MCP servers whose address Clanki knows. Each address is from the service's own documentation,
- * and each lets Clanki register itself, because it has no client of its own there.
+ * and each without an `app` lets Clanki register itself.
  */
 export const mcpCatalog: readonly McpCatalogEntry[] = [
   {

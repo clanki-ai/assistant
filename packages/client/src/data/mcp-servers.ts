@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Schedule from "effect/Schedule";
 
 import {
   mcpCheckApi,
@@ -60,6 +61,15 @@ export const signInToMcpServer = (id: string) =>
 export const waitForMcpSignIn = request(mcpSignInApi, "GET").pipe(
   allowTime("11 minutes"),
   Effect.tap(showServer),
+);
+
+/** For the phone, which loses the connection while the user is in another app. */
+export const keepWaitingForMcpSignIn = waitForMcpSignIn.pipe(
+  Effect.retry({
+    while: ({ _tag }) => _tag === "Unreachable",
+    schedule: Schedule.spaced("2 seconds"),
+    times: 300,
+  }),
 );
 
 /** For the phone, which gets the answer of the page itself. */

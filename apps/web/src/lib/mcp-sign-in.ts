@@ -10,41 +10,41 @@ import { useMutation } from "@clanki/client/react";
 import type {
   AddMcpServer,
   McpServerRecord,
+  McpSignInPage,
   McpSignInStep,
 } from "@clanki/contracts/integrations/mcp";
 
 /** Keeps waiting when the user opens another page meanwhile, so that the server still appears. */
 function useMcpSignIn(onConnected?: (server: McpServerRecord) => void) {
-  const [url, setUrl] = useState<string | null>(null);
+  const [page, setPage] = useState<McpSignInPage | null>(null);
   const wait = useMutation(waitForMcpSignIn);
   const cancel = useMutation(cancelMcpSignIn);
 
   return {
-    /** Of the page to sign in on, while Clanki waits for the user. */
-    url,
+    page,
     error: wait.error,
     cancelError: cancel.error,
     reset: () => {
       wait.reset();
-      setUrl(null);
+      setPage(null);
     },
     follow: (step: McpSignInStep) => {
       if (step.type === "connected") {
         onConnected?.(step.server);
         return;
       }
-      setUrl(step.url);
+      setPage(step);
       wait.run(undefined, {
         onSuccess: (server) => {
-          setUrl(null);
+          setPage(null);
           onConnected?.(server);
         },
-        onError: () => setUrl(null),
+        onError: () => setPage(null),
       });
     },
     cancel: () => {
       wait.cancel();
-      setUrl(null);
+      setPage(null);
       cancel.run();
     },
   };
@@ -54,7 +54,7 @@ export function useMcpSignInAgain(id: string) {
   const start = useMutation(signInToMcpServer);
   const signIn = useMcpSignIn();
   return {
-    url: signIn.url,
+    page: signIn.page,
     isStarting: start.isPending,
     error: start.error ?? signIn.error,
     cancelError: signIn.cancelError,
@@ -78,7 +78,7 @@ export function useMcpConnect(onConnected: (server: McpServerRecord) => void) {
     signIn.reset();
   };
   return {
-    url: signIn.url,
+    page: signIn.page,
     isStarting: add.isPending,
     error: add.error ?? signIn.error,
     cancelError: signIn.cancelError,

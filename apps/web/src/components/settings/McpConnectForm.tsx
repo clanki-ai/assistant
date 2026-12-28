@@ -22,7 +22,7 @@ export function McpConnectForm({
         <h3 className="font-heading text-base font-medium">Custom server</h3>
         <p className="m-0 text-muted-foreground">Only add MCP servers that you trust.</p>
       </div>
-      {connect.url === null ? (
+      {connect.page === null ? (
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {
@@ -51,7 +51,7 @@ export function McpConnectForm({
           <ErrorAlert title="Could not connect the MCP server" error={connect.error} />
         </form>
       ) : (
-        <McpSignInSteps url={connect.url} onCancel={connect.cancel} />
+        <McpSignInSteps page={connect.page} onCancel={connect.cancel} />
       )}
       <ErrorAlert title="Could not cancel the sign-in" error={connect.cancelError} />
     </div>

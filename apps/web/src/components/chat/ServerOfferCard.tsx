@@ -10,6 +10,7 @@ import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { LetterTile } from "#/components/settings/IntegrationItem.tsx";
+import { McpAccess } from "#/components/settings/McpAccess.tsx";
 import { McpConnectEntry } from "#/components/settings/McpConnectEntry.tsx";
 import { McpConnectForm } from "#/components/settings/McpConnectForm.tsx";
 import { StatusBadge } from "#/components/settings/McpServer.tsx";
@@ -162,6 +163,7 @@ function AddedServer({
   return (
     <div className="flex flex-col items-start gap-3" role="group" aria-label={name}>
       <ServerTitle name={name} description={host} badge={<StatusBadge status={status} />} />
+      <McpAccess server={server} />
       {isConnected && isLatest ? (
         <Button
           size="sm"
@@ -172,7 +174,7 @@ function AddedServer({
         </Button>
       ) : null}
       <ErrorAlert title="Could not send the message" error={send.error} />
-      {isConnected ? null : signIn.url === null ? (
+      {isConnected ? null : signIn.page === null ? (
         <>
           <ErrorAlert title="Clanki cannot use this service now" error={lastError} />
           <ErrorAlert title="Could not sign in" error={signIn.error} />
@@ -186,7 +188,7 @@ function AddedServer({
           )}
         </>
       ) : (
-        <McpSignInSteps url={signIn.url} onCancel={signIn.cancel} />
+        <McpSignInSteps page={signIn.page} onCancel={signIn.cancel} />
       )}
       <ErrorAlert title="Could not cancel the sign-in" error={signIn.cancelError} />
     </div>

@@ -8,18 +8,19 @@ import * as Schema from "effect/Schema";
 import { parseOrNull } from "@clanki/contracts/parse";
 
 const text = Schema.optional(Schema.String);
+export const tokensSchema = Schema.Struct({
+  access_token: Schema.String,
+  token_type: Schema.String,
+  refresh_token: text,
+  scope: text,
+});
 const grantFields = Schema.Struct({
   client: Schema.Struct({
     client_id: Schema.String,
     client_secret: text,
     token_endpoint_auth_method: text,
   }),
-  tokens: Schema.Struct({
-    access_token: Schema.String,
-    token_type: Schema.String,
-    refresh_token: text,
-    scope: text,
-  }),
+  tokens: tokensSchema,
   /** Kept, so that the server cannot have the refresh token sent to another place later. */
   authorizationServerUrl: Schema.String,
 });
@@ -33,17 +34,31 @@ const namesItselfSchema = Schema.Struct({
   authorization_response_iss_parameter_supported: Schema.Literal(true),
 });
 
+/** What a server says about a sign-in with a code (RFC 8628). */
+const codeEndpointsSchema = Schema.Struct({
+  device_authorization_endpoint: Schema.String,
+  token_endpoint: Schema.String,
+});
+
 const withoutSlash = (url: string) => url.replace(/\/$/, "");
 
 export type Access = ReturnType<typeof createAccess>;
 
 /** Holds what the SDK learns while it signs in or renews the access. Nothing here is saved yet. */
-export function createAccess(redirectUrl: string, state: string, grant: Grant | null) {
+export function createAccess(
+  redirectUrl: string,
+  state: string,
+  grant: Grant | null,
+  /** Of the app that Clanki has there already, so that it does not register itself. */
+  clientId?: string,
+) {
   // The SDK sends saved access only to the authorization server that is its `issuer`.
   const issuer = grant?.authorizationServerUrl;
   let client: ReturnType<OAuthClientProvider["clientInformation"]> = grant
     ? { ...grant.client, issuer }
-    : undefined;
+    : clientId === undefined
+      ? undefined
+      : { client_id: clientId };
   let tokens: ReturnType<OAuthClientProvider["tokens"]> = grant
     ? { ...grant.tokens, issuer }
     : undefined;
@@ -89,6 +104,12 @@ export function createAccess(redirectUrl: string, state: string, grant: Grant | 
   return {
     provider,
     getSignInUrl: () => signInUrl,
+    getCodeEndpoints: () =>
+      parseOrNull(codeEndpointsSchema, discovery?.authorizationServerMetadata),
+    saveTokens: (given: Grant["tokens"]) => {
+      tokens = { ...given, issuer: discovery?.authorizationServerUrl };
+      isChanged = true;
+    },
     /**
      * Whether the answer to the sign-in is from the server that the user signed in to (RFC 9207). If
      * not, another server could get the code. The name that its metadata gives itself proves nothing.

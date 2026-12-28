@@ -23,7 +23,7 @@ export function McpConnectEntry({
         </div>
       </div>
       <ErrorAlert title={`Could not connect ${name}`} error={connect.error} />
-      {connect.url === null ? (
+      {connect.page === null ? (
         <Button
           size="sm"
           className="self-start"
@@ -33,7 +33,7 @@ export function McpConnectEntry({
           {connect.isStarting ? "Connecting…" : "Connect"}
         </Button>
       ) : (
-        <McpSignInSteps url={connect.url} onCancel={connect.cancel} />
+        <McpSignInSteps page={connect.page} onCancel={connect.cancel} />
       )}
       <ErrorAlert title="Could not cancel the sign-in" error={connect.cancelError} />
     </div>

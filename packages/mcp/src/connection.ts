@@ -24,7 +24,7 @@ import {
 const CONNECT_TIME = "20 seconds";
 const LIST_TIME = "20 seconds";
 const CALL_TIME = "1 minute";
-const SIGN_IN_TIME = "20 seconds";
+export const SIGN_IN_TIME = "20 seconds";
 const CLOSE_TIME = "3 seconds";
 const MAX_NAME_LENGTH = 100;
 
@@ -62,7 +62,7 @@ export type McpTool = (typeof toolsPageSchema.Type)["tools"][number];
 export type ServerContent = { name: string; tools: McpTool[] };
 
 /** Every request of the SDK goes through this, so that ending the scope ends them all. */
-const openWeb = Effect.fnUntraced(function* (server: string) {
+export const openWeb = Effect.fnUntraced(function* (server: string) {
   const { signal } = yield* Effect.acquireRelease(
     Effect.sync(() => new AbortController()),
     (controller) => Effect.sync(() => controller.abort()),

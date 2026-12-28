@@ -26,9 +26,25 @@ function sendJson(response: ServerResponse, status: number, value: unknown): voi
   response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
 }
 
+type Options = {
+  port?: number;
+  needsSignIn?: boolean;
+  /** With one, it is like GitHub: no app can register itself, and users sign in with a code. */
+  clientId?: string;
+  /** In seconds, between two questions whether the user typed the code. */
+  interval?: number;
+};
+
 /** An MCP server for made-up notes, with its own sign-in that approves everybody at once. */
-export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
-  const clients = new Set<string>();
+export async function startNotesServer({
+  port = 0,
+  needsSignIn = true,
+  clientId: knownClient,
+  interval = 0.01,
+}: Options = {}) {
+  const clients = new Set(knownClient === undefined ? [] : [knownClient]);
+  /** What it answers about each code, by the secret that belongs to it. */
+  const deviceCodes = new Map<string, string>();
   const codes = new Map<string, string | null>();
   const accessTokens = new Set<string>();
   const refreshTokens = new Set<string>();
@@ -106,6 +122,12 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
 
   const giveTokens = async (request: IncomingMessage, response: ServerResponse) => {
     const form = new URLSearchParams(await readText(request));
+    const deviceCode = form.get("device_code") ?? "";
+    const refusal = deviceCodes.get(deviceCode);
+    if (refusal !== undefined && refusal !== "") {
+      sendJson(response, 200, { error: refusal });
+      return;
+    }
     const code = form.get("code") ?? "";
     const challenge = createHash("sha256")
       .update(form.get("code_verifier") ?? "")
@@ -113,7 +135,7 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
     const isAllowed =
       form.get("grant_type") === "refresh_token"
         ? refreshTokens.delete(form.get("refresh_token") ?? "")
-        : codes.get(code) === challenge && codes.delete(code);
+        : deviceCodes.delete(deviceCode) || (codes.get(code) === challenge && codes.delete(code));
     if (!isAllowed || !clients.has(form.get("client_id") ?? "")) {
       sendJson(response, 400, { error: "invalid_grant", error_description: "secret-reason" });
       return;
@@ -123,6 +145,19 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
       refresh_token: issue("refresh", refreshTokens),
       token_type: "Bearer",
       expires_in: 3600,
+    });
+  };
+
+  const giveCode = (response: ServerResponse) => {
+    const deviceCode = `device-${randomUUID()}`;
+    secrets.push(deviceCode);
+    deviceCodes.set(deviceCode, "authorization_pending");
+    sendJson(response, 200, {
+      device_code: deviceCode,
+      user_code: "ABCD-1234",
+      verification_uri: `${origin}/device`,
+      expires_in: 900,
+      interval,
     });
   };
 
@@ -149,7 +184,9 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
           issuer: origin,
           authorization_endpoint: `${origin}/authorize`,
           token_endpoint: `${origin}/token`,
-          registration_endpoint: `${origin}/register`,
+          ...(knownClient === undefined
+            ? { registration_endpoint: `${origin}/register` }
+            : { device_authorization_endpoint: `${origin}/device/code` }),
           response_types_supported: ["code"],
           code_challenge_methods_supported: ["S256"],
           authorization_response_iss_parameter_supported: true,
@@ -159,6 +196,10 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
       }
       case "/register":
         return register(request, response);
+      case "/device/code": {
+        giveCode(response);
+        return;
+      }
       case "/authorize": {
         authorize(searchParams, response);
         return;
@@ -192,6 +233,12 @@ export async function startNotesServer({ port = 0, needsSignIn = true } = {}) {
     },
     onCall: (next: typeof answerCall) => {
       answerCall = next;
+    },
+    /** What the user does with every code: `""` lets the app in, and otherwise it is the error. */
+    answerCodes: (refusal: string) => {
+      for (const deviceCode of deviceCodes.keys()) {
+        deviceCodes.set(deviceCode, refusal);
+      }
     },
     endAccess: () => accessTokens.clear(),
     /** Also the tokens that renew the access. */

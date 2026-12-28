@@ -1,14 +1,29 @@
+import { openBrowserAsync } from "expo-web-browser";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Text, View } from "react-native";
 
 import { sendMessage } from "@clanki/client/data/chats";
-import { mcpServersQuery, refreshMcpServers } from "@clanki/client/data/mcp-servers";
+import {
+  cancelMcpSignIn,
+  mcpServersQuery,
+  refreshMcpServers,
+} from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
-import { getContinueMessage, getServerOffer, type ServerOffer } from "@clanki/client/server-offer";
+import {
+  getAccessUrl,
+  getContinueMessage,
+  getServerOffer,
+  type ServerOffer,
+} from "@clanki/client/server-offer";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
-import { canSignInHere, connectMcpServer, signInAgain } from "#/lib/mcp-sign-in.ts";
+import {
+  canSignInHere,
+  connectMcpServer,
+  type SignInCode,
+  signInAgain,
+} from "#/lib/mcp-sign-in.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -29,6 +44,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
   const offer = servers && getServerOffer(offered, servers);
   const connected =
     offer?.type === "added" && offer.server.status === "connected" ? offer.server : null;
+  const accessUrl = connected && getAccessUrl(connected);
 
   const refresh = useMutation(refreshMcpServers);
   const refreshNow = useEffectEvent(() => refresh.run());
@@ -72,15 +88,29 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
         error={error}
       />
       {offer?.type === "available" ? (
-        <SignIn name={offer.entry.name} label="Connect" write={connectMcpServer(offer.entry.id)} />
+        <SignIn
+          name={offer.entry.name}
+          catalogId={offer.entry.id}
+          label="Connect"
+          write={connectMcpServer(offer.entry.id)}
+        />
       ) : offer?.type === "added" && !connected ? (
         <>
           <ErrorAlert title="Clanki cannot use this service now" error={offer.server.lastError} />
           <SignIn
             name={offer.server.name}
+            catalogId={offer.server.catalogId}
             label="Sign in again"
             write={signInAgain(offer.server.id)}
           />
+        </>
+      ) : null}
+      {connected && accessUrl !== null ? (
+        <>
+          <BodyText isMuted>
+            Clanki sees only what is public, until you choose what else it can read.
+          </BodyText>
+          <OpenPage label={`Choose on ${connected.name}`} url={accessUrl} />
         </>
       ) : null}
       {connected && isLatest ? (
@@ -99,23 +129,38 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
 
 type SignInProps = {
   name: string;
+  catalogId: string | null;
   label: string;
   write: ReturnType<typeof connectMcpServer>;
 };
 
 /** The list of servers tells the card when it is done. */
-function SignIn({ name, label, write }: SignInProps) {
+function SignIn({ name, catalogId, label, write }: SignInProps) {
   const signIn = useMutation(write);
+  const cancel = useMutation(cancelMcpSignIn);
+  const [code, setCode] = useState<SignInCode | null>(null);
   const [hasStopped, setHasStopped] = useState(false);
-  if (!canSignInHere) {
+  if (!canSignInHere(catalogId)) {
     return (
       <BodyText isMuted>
         {`To connect ${name} on this phone, update it to iOS 17.4 or later. Or ${ON_COMPUTER}`}
       </BodyText>
     );
   }
+  if (code) {
+    return (
+      <CodeSteps
+        code={code}
+        onCancel={() => {
+          signIn.cancel();
+          cancel.run();
+        }}
+      />
+    );
+  }
   return (
     <>
+      <ErrorAlert title="Could not cancel the sign-in" error={cancel.error} />
       <ErrorAlert title={`Could not connect ${name}`} error={signIn.error} />
       {hasStopped ? (
         <BodyText isMuted>
@@ -129,7 +174,55 @@ function SignIn({ name, label, write }: SignInProps) {
         isDisabled={signIn.isPending}
         onPress={() => {
           setHasStopped(false);
-          signIn.run(undefined, { onSuccess: (isConnected) => setHasStopped(!isConnected) });
+          signIn.run(setCode, { onSuccess: (isConnected) => setHasStopped(!isConnected) });
+        }}
+      />
+    </>
+  );
+}
+
+function CodeSteps({ code: { code, url }, onCancel }: { code: SignInCode; onCancel: () => void }) {
+  const colors = useColors();
+  return (
+    <>
+      <BodyText>1. Copy this code. Touch and hold it to do that.</BodyText>
+      <Text
+        selectable
+        style={{ color: colors.text, fontSize: 26, fontWeight: "600", letterSpacing: 3 }}
+      >
+        {code}
+      </Text>
+      <BodyText>2. Open the sign-in page, enter the code, and allow Clanki.</BodyText>
+      <OpenPage label="Open sign-in page" url={url} isPrimary />
+      <BodyText>3. Come back here. This card notices when you are done.</BodyText>
+      <BodyText isMuted>
+        Never enter a code that someone else sent you. It would give them your access.
+      </BodyText>
+      <Button label="Cancel" isSmall onPress={onCancel} />
+    </>
+  );
+}
+
+function OpenPage({
+  label,
+  url,
+  isPrimary = false,
+}: {
+  label: string;
+  url: string;
+  isPrimary?: boolean;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <ErrorAlert title="Could not open the page" error={error} />
+      <Button
+        label={label}
+        isPrimary={isPrimary}
+        isSmall
+        onPress={() => {
+          setError(null);
+          openBrowserAsync(url).catch(() => setError(`Open ${url} in your browser.`));
         }}
       />
     </>
