@@ -51,6 +51,8 @@ function explainStep(step: AutomationStep, reason: string): string {
       return explainWebhook(step.url, reason);
     case "run_agent":
       return explain(AI_FAILURES, reason) ?? "The AI could not answer";
+    case "start_task":
+      return "The background task could not be started";
     case "call_tool":
       return explain(SERVICE_FAILURES, reason) ?? "The service could not do this";
     case "send_notification":

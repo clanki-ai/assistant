@@ -78,7 +78,7 @@ describe("parseBody", () => {
 
   it("says which kinds of an object it knows", async () => {
     await expect(runEffect(parseBody(toRequest(mail), createAutomationSchema))).rejects.toThrow(
-      'definition.steps.0: Expected "type" to be "run_agent" | "insert_row" | "update_row" | "upsert_row" | "webhook" | "send_notification" | "call_tool"',
+      'definition.steps.0: Expected "type" to be "run_agent" | "start_task" | "insert_row" | "update_row" | "upsert_row" | "webhook" | "send_notification" | "call_tool"',
     );
   });
 });

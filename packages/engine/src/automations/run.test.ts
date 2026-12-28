@@ -37,6 +37,7 @@ let webhookOrigin: string;
 const generate = vi.fn<GenerateStructured>();
 const sendNotification = vi.fn<SendNotification>(() => Effect.succeed(2));
 const callTool = vi.fn<StepServices["callTool"]>();
+const startTask = vi.fn<StepServices["startTask"]>();
 
 const webhooks = createServer((request, response) => {
   hits.push(request.url ?? "");
@@ -86,7 +87,7 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
     execute: executeAutomationRun(
       job,
       { checkpoint: Effect.void },
-      { generate, sendNotification, callTool },
+      { generate, sendNotification, callTool, startTask },
     ),
     recordFailure: (error: Error) => recordAutomationRunFailure(job, error),
     loadRun,

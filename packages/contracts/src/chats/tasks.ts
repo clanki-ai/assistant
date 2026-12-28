@@ -4,9 +4,11 @@ import { nonEmptyStringSchema, trimmed } from "../schema.ts";
 
 export const START_TASK_TOOL = "start_background_task";
 
+export const taskBriefSchema = trimmed({ minLength: 1, maxLength: 20_000 });
+
 export const startTaskSchema = Schema.Struct({
   title: trimmed({ minLength: 1, maxLength: 100 }),
-  brief: trimmed({ minLength: 1, maxLength: 20_000 }),
+  brief: taskBriefSchema,
 });
 
 export const taskIdSchema = Schema.Struct({ id: nonEmptyStringSchema });
@@ -22,7 +24,7 @@ const taskStateSchema = Schema.Literals(["running", "waiting", "done", "failed",
 /** A chat that another chat started, to work in the background. */
 export const taskSchema = Schema.Struct({
   id: Schema.String,
-  /** Of the call that started it. */
+  /** Of the call that started it. Null when an automation did. */
   callId: Schema.NullOr(Schema.String),
   title: Schema.String,
   state: taskStateSchema,

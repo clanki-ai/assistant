@@ -5,7 +5,7 @@ import { isObject } from "effect/Predicate";
 import { log } from "@clanki/contracts/log";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
-import { NonRetryableJobError, type JobContext } from "../jobs/index.ts";
+import { JobPostponed, NonRetryableJobError, type JobContext } from "../jobs/index.ts";
 import { StepFailed } from "./errors.ts";
 import { executeAutomationStep, type StepServices } from "./executor.ts";
 import type { AutomationRunJob } from "./job.ts";
@@ -20,7 +20,13 @@ import {
   persistAutomationRunStepResults,
 } from "./runs.ts";
 
-function toStepError(step: AutomationStep, cause: unknown): NonRetryableJobError | StepFailed {
+function toStepError(
+  step: AutomationStep,
+  cause: unknown,
+): JobPostponed | NonRetryableJobError | StepFailed {
+  if (cause instanceof JobPostponed) {
+    return cause;
+  }
   const reason = cause instanceof Error ? cause.message : "Automation step failed";
   const message = formatStepFailure(step, reason);
 
@@ -65,6 +71,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
       { trigger: run.triggerSnapshot, steps: { ...stepResults } },
       {
         userId: automation.userId,
+        automationName: automation.name,
         automationRunId: run.id,
         modelChoice: automation.modelChoice,
         ...services,

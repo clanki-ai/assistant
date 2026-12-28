@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { jsonRecordSchema } from "../parse.ts";
+import { taskBriefSchema } from "../chats/tasks.ts";
 import { modelChoiceSchema } from "../providers/model.ts";
 import {
   identifierSchema,
@@ -103,6 +104,13 @@ const runAgentStepSchema = Schema.Struct({
   ),
 );
 
+/** Its report goes to the thread, so later steps get nothing of it. */
+const startTaskStepSchema = Schema.Struct({
+  ...stepFields,
+  type: Schema.Literal("start_task"),
+  brief: taskBriefSchema,
+});
+
 const insertRowStepSchema = Schema.Struct({
   ...stepFields,
   type: Schema.Literal("insert_row"),
@@ -155,6 +163,7 @@ const callToolStepSchema = Schema.Struct({
 /** @internal Exported for its tests. */
 export const automationStepSchema = unionBy("type", [
   runAgentStepSchema,
+  startTaskStepSchema,
   insertRowStepSchema,
   updateRowStepSchema,
   upsertRowStepSchema,

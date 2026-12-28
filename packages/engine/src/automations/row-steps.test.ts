@@ -25,6 +25,7 @@ const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
 const services: StepServices = {
   generate: notPartOfThis,
   sendNotification: notPartOfThis,
+  startTask: notPartOfThis,
   callTool: notPartOfThis,
 };
 

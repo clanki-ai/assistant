@@ -9,8 +9,11 @@ import { taskSchema } from "@clanki/contracts/chats/tasks";
 import { chatSchema, chatStreamEventSchema, threadSchema } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
-import { chatMessages, jobs, sessions } from "@clanki/db/schema";
+import { automationRuns, automations, chatMessages, jobs, sessions } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
+import { createAutomation } from "@clanki/engine/automations/registry";
+import { Scheduler } from "@clanki/engine/automations/scheduler";
+import { JobRunner } from "@clanki/engine/jobs";
 import { listEntities } from "@clanki/ontology/entities";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
@@ -687,4 +690,70 @@ it("starts over: stops all work, closes the old thread and keeps the notes", asy
   await settled(newId, 2);
   expect(heard.at(-1)).toMatch(/- language: Dutch.*Hi again$/s);
   expect(heard.join(",")).not.toContain("Left behind");
+});
+
+/** An automation that is due, and starts a task with this name and the brief that `scriptTask()` knows. */
+async function runAutomation(name: string) {
+  await runEffect(
+    createAutomation("user-1", {
+      name,
+      modelChoice: { provider: "claude", model: "small" },
+      enabled: true,
+      definition: {
+        version: 1,
+        trigger: { type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Amsterdam" },
+        steps: [
+          { key: "look", type: "start_task", brief: `Brief of ${name} at {{trigger.scheduledAt}}` },
+        ],
+      },
+    }),
+  );
+  await database.db.update(automations).set({ nextRunAt: new Date(0) });
+  await runEffect(JobRunner.use(({ start }) => start));
+  await runEffect(Scheduler.use(({ start }) => start));
+}
+const waitForRun = (status: string) =>
+  vi.waitFor(
+    async () => expect(await database.db.select().from(automationRuns)).toMatchObject([{ status }]),
+    { timeout: 5000 },
+  );
+
+it("starts a task for an automation, which reports to a new thread when there is none", async () => {
+  const { finish } = scriptTask("Morning mail");
+  await runAutomation("Morning mail");
+  await waitForRun("success");
+
+  const chatId = (await loadThread())?.id ?? "";
+  const { id } = await findTask(chatId, "Morning mail");
+  expect(await load(id)).toMatchObject({ parentId: chatId, model: "small" });
+  finish();
+
+  const { model, messages } = await settled(chatId, 2);
+  expect(heard[0]).toMatch(/<brief>[^]*Brief of Morning mail at \d{4}-\d\d-\d\dT/);
+  expect(model).toBe("big");
+  expect(messages[0]).toMatchObject({
+    role: "clanki",
+    parts: [{ type: "report", taskId: id, text: "Result of Morning mail" }],
+  });
+});
+
+it("starts the task of an automation later when four tasks run already", async () => {
+  const [first] = ["A", "B", "C", "D"].map((title) => scriptTask(title));
+  const chatId = await startWithTasks("A", "B", "C", "D");
+  scriptTask("Morning mail");
+  await runAutomation("Morning mail");
+  await vi.waitFor(async () =>
+    expect(await database.db.select().from(jobs)).toContainEqual(
+      expect.objectContaining({ type: "automation-run", attempts: 0, lockedBy: null }),
+    ),
+  );
+  await waitForRun("running");
+  expect(await loadTasks(chatId)).toHaveLength(4);
+
+  first?.finish();
+  await waitForState(chatId, "A", "done");
+  await database.db.update(jobs).set({ runAt: new Date(0) });
+
+  await waitForRun("success");
+  expect(await findTask(chatId, "Morning mail")).toMatchObject({ state: "running" });
 });

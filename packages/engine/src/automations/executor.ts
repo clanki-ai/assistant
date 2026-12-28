@@ -8,7 +8,7 @@ import type { Db } from "@clanki/db/service";
 import { insertRows, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
-import { NonRetryableJobError } from "../jobs/index.ts";
+import { type JobPostponed, NonRetryableJobError } from "../jobs/index.ts";
 import { evaluateStepCondition } from "./conditions.ts";
 import { type CallTool, findToolSchemas } from "./connected-tools.ts";
 import { buildAgentContextPrompt } from "./context.ts";
@@ -40,15 +40,25 @@ export type SendNotification = (notification: {
   message: string;
 }) => Effect.Effect<number, never, Db>;
 
+/** Answers with the ID of the task once it runs. Must fail with `JobPostponed` when it has to wait. */
+type StartTask = (task: {
+  userId: string;
+  title: string;
+  brief: string;
+  modelChoice: ModelChoice;
+}) => Effect.Effect<string, AppError | JobPostponed>;
+
 /** What automations need from the app around them. */
 export type StepServices = {
   generate: GenerateStructured;
   sendNotification: SendNotification;
   callTool: CallTool;
+  startTask: StartTask;
 };
 
 type StepOptions = StepServices & {
   userId: string;
+  automationName: string;
   automationRunId: number;
   modelChoice: ModelChoice;
 };
@@ -182,6 +192,15 @@ const runSendNotification = Effect.fnUntraced(function* (
   return { phones: yield* sendNotification({ id, title, message }) };
 });
 
+const runStartTask = Effect.fnUntraced(function* (
+  step: Extract<AutomationStep, { type: "start_task" }>,
+  context: RunContext,
+  { startTask, userId, automationName, modelChoice }: StepOptions,
+) {
+  const brief = resolveTemplateString(context, step.brief);
+  return { taskId: yield* startTask({ userId, title: automationName, brief, modelChoice }) };
+});
+
 /** Many servers put JSON in the text, without a structured answer next to it. */
 function readJson(text: string): unknown {
   const value = parseWebhookResponseBody(text);
@@ -245,6 +264,8 @@ export const executeAutomationStep = Effect.fn("executeAutomationStep")(function
   switch (step.type) {
     case "run_agent":
       return yield* runAgent(step, context, options);
+    case "start_task":
+      return yield* runStartTask(step, context, options);
     case "insert_row":
       return yield* runInsertRow(step, context).pipe(asAutomation);
     case "update_row":

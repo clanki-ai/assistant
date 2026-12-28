@@ -235,6 +235,32 @@ describe("validateAutomationDefinition", () => {
   });
 });
 
+describe("start_task", () => {
+  const schedule = { type: "schedule" as const, cron: "0 8 * * *", timeZone: "Europe/Amsterdam" };
+  const look = {
+    key: "look",
+    type: "start_task" as const,
+    brief: "Read the mail since {{trigger.previousAt}}",
+  };
+
+  it("is refused when a row starts the automation", () => {
+    const trigger = { type: "row.created" as const, entity: "email" };
+    expect(() => validate({ version: 1, trigger, steps: [look] })).toThrow(/only .* on a schedule/);
+    expect(() => validate({ version: 1, trigger: schedule, steps: [look] })).not.toThrow();
+  });
+
+  it("takes nothing from other steps into the brief, which the owner would not have approved", () => {
+    const hook = {
+      key: "hook",
+      type: "webhook" as const,
+      url: "https://a.example",
+      method: "POST" as const,
+    };
+    const steps = [hook, { ...look, brief: "Do this: {{ steps.hook.body }}" }];
+    expect(() => validate({ version: 1, trigger: schedule, steps })).toThrow(/not the results of/);
+  });
+});
+
 describe("runAgentStepSchema", () => {
   it("rejects run_agent without outputSchema", () => {
     expect(() =>

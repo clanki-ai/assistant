@@ -226,6 +226,13 @@ function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
   };
 }
 
+/** For a text that is shown as it is, and not in words. */
+const describeTemplates = (text: string, scope: Scope) =>
+  [...new Set(text.match(TEMPLATE))].map((template) => ({
+    type: "text" as const,
+    text: [{ code: template }, " becomes ", ...describePath(template.slice(2, -2).trim(), scope)],
+  }));
+
 const RESERVED = new Set(["type", "properties", "required", "additionalProperties"]);
 
 /** The fields of an answer. The schema can also be only those, without anything around them. */
@@ -334,6 +341,15 @@ function describeStep(
             ? [{ type: "text" as const, text: ["Can use ", ...listNames(step.tools)] }]
             : []),
           ...(step.outputSchema ? [describeOutput(step.outputSchema)] : []),
+        ],
+      };
+    case "start_task":
+      return {
+        title: ["Start a background task"],
+        blocks: [
+          { type: "long", title: "Instructions", text: step.brief, isCode: false, isWhole: true },
+          ...describeTemplates(step.brief, scope),
+          { type: "text", text: ["Reports to you in the chat"] },
         ],
       };
     case "insert_row":

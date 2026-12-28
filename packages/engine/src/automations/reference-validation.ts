@@ -32,6 +32,7 @@ const SCHEDULE_TRIGGER_FIELDS: Record<string, FieldKind> = {
 };
 
 const OUTPUT_FIELDS = {
+  start_task: ["taskId", "skipped"],
   insert_row: ["row", "created", "skipped"],
   update_row: ["row", "updated", "skipped"],
   upsert_row: ["row", "created", "skipped"],
@@ -186,6 +187,9 @@ function collectStepReferences(step: AutomationStep, references: Reference[]): v
           );
         }
       }
+      break;
+    case "start_task":
+      collectTemplateReferences(step.brief, `brief on step "${step.key}"`, references);
       break;
     case "insert_row":
       collectRecordTemplateReferences(step.values, `values on step "${step.key}"`, references);

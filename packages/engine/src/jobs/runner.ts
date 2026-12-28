@@ -19,7 +19,7 @@ import { removeStatementValues } from "@clanki/db/errors";
 import { jobs } from "@clanki/db/schema";
 import { query, type Db } from "@clanki/db/service";
 
-import { NonRetryableJobError, type JobHandler } from "./types.ts";
+import { JobPostponed, NonRetryableJobError, type JobHandler } from "./types.ts";
 
 const CONCURRENCY = 8;
 const MAX_ATTEMPTS = 6;
@@ -27,6 +27,7 @@ const POLL_INTERVAL = "1 second";
 const LEASE_MS = 15_000;
 const FIRST_RETRY_DELAY_MS = 10_000;
 const MAX_RETRY_DELAY_MS = 60 * 60 * 1000;
+const POSTPONE_MS = 60_000;
 const FAILED_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 type JobRow = typeof jobs.$inferSelect;
@@ -203,6 +204,11 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
         return;
       }
       const error = toError(end.cause);
+      if (error instanceof JobPostponed) {
+        const runAt = yield* inFuture(POSTPONE_MS);
+        yield* release(job, { attempts: attempts - 1, runAt });
+        return;
+      }
       if (error instanceof NonRetryableJobError || attempts >= MAX_ATTEMPTS) {
         yield* failForGood(handler, job, Math.min(attempts, MAX_ATTEMPTS), error);
         return;

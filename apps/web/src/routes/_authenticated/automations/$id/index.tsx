@@ -129,7 +129,9 @@ function AutomationDetailPage() {
           </Button>
         </div>
 
-        {automation.definition.steps.some(({ type }) => type === "run_agent") ? (
+        {automation.definition.steps.some(
+          ({ type }) => type === "run_agent" || type === "start_task",
+        ) ? (
           <ItemGroup>
             <Item>
               <ItemContent>
