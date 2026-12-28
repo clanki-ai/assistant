@@ -18,6 +18,8 @@ type Mode = (typeof MODES)[number];
 const STARTUP_TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 20_000;
 const STOP_TIMEOUT_MS = 8_000;
+/** This many in a row show that the server keeps its port while it waits for a request. */
+const REFUSALS = 20;
 
 const repository = dirname(import.meta.dirname);
 const home = mkdtempSync(join(tmpdir(), "clanki-smoke-"));
@@ -122,14 +124,17 @@ async function checkPortWhileStopping(child: ChildProcess, pid: number, origin: 
       break;
     }
     answers.push(answer);
+    // The signal takes a moment to arrive. Without this request the server need not wait any longer.
+    if (answers.filter((status) => status === 503).length === REFUSALS) {
+      unfinished.destroy();
+    }
     assert.ok(answers.length < STOP_TIMEOUT_MS / 10, "the server did not stop when asked");
     await sleep(10);
   }
   unfinished.destroy();
   await closed;
-  // The signal takes a moment to arrive.
   const refused = answers.slice(answers.indexOf(503));
-  assert.ok(refused.length > 10, "the server waits for the request");
+  assert.ok(refused.length >= REFUSALS, "the server waits for the request");
   assert.deepEqual([...new Set(refused)], [503]);
 }
 
@@ -146,10 +151,12 @@ async function listen(server: Server): Promise<number> {
   return address.port;
 }
 
-async function step(name: string, action: () => Promise<unknown>) {
+async function runStep(mode: Mode, name: string, action: () => Promise<unknown>) {
   const start = performance.now();
-  const report = (result: string) =>
-    console.info(`  ${result}  ${name} (${((performance.now() - start) / 1000).toFixed(1)}s)`);
+  const report = (result: string) => {
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    console.info(`  ${result}  ${mode.padEnd(5)}  ${name} (${seconds}s)`);
+  };
   try {
     await action();
     report("pass");
@@ -174,6 +181,7 @@ async function tryApp(
   problems: string[],
   makeLink: () => Promise<string>,
 ) {
+  const step = runStep.bind(null, mode);
   let allows401 = false;
   page.on("pageerror", (error) => problems.push(String(error)));
   page.on("console", (message) => {
@@ -436,6 +444,7 @@ async function checkReports(page: Page, reports: string[]) {
 }
 
 async function smoke(mode: Mode) {
+  const step = runStep.bind(null, mode);
   console.info(mode === "dev" ? "pnpm dev" : "pnpm build && pnpm start");
   if (mode === "start") {
     await step("the app builds", async () => {
@@ -501,9 +510,7 @@ if (requested.length > modes.length) {
   process.exit(1);
 }
 try {
-  for (const mode of modes) {
-    await smoke(mode);
-  }
+  await Promise.all(modes.map((mode) => smoke(mode)));
   console.info("Everything works.");
 } catch (error) {
   console.error(error);
