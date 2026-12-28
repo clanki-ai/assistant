@@ -70,6 +70,7 @@ import {
   listScheduledTasks,
   scheduleTask,
 } from "./scheduled-tasks.ts";
+import { dropTaskRetry, type TaskRetry } from "./task-retries.ts";
 import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
 import { notifyPhones } from "#/lib/notifications.ts";
 import { announce } from "@clanki/db/changes";
@@ -116,6 +117,8 @@ type Turn = {
   isReplaced: boolean;
   /** The user wrote something or had to approve something, so the assistant cannot stay silent. */
   mustAnswer: boolean;
+  /** It already is the second try after a usage limit. */
+  isRetry: boolean;
 };
 type TurnChat = Pick<
   ChatRow,
@@ -212,6 +215,9 @@ class ApprovalRefused extends AppError {
     super("This is not waiting for your approval any more.", "approval_refused", 409, options);
   }
 }
+
+/** A clock that is slightly off must not waste the only retry. */
+const RETRY_MARGIN_MS = 60_000;
 
 /** Tells whether there was a place, so whether it started. */
 const takePlace = Effect.fnUntraced(function* <E, R>(
@@ -526,6 +532,7 @@ export const takeMessageBack = Effect.fnUntraced(function* (
 const goOn = Effect.fnUntraced(function* (
   { id, userId }: Pick<ChatRow, "id" | "userId">,
   message: NewMessage | null,
+  { isRetry = false }: { isRetry?: boolean } = {},
 ) {
   yield* endInterruptedAnswers(id);
   const current = yield* findChatRow(id, userId);
@@ -543,6 +550,7 @@ const goOn = Effect.fnUntraced(function* (
     message,
     waiting,
     history,
+    isRetry,
   });
 });
 
@@ -586,6 +594,7 @@ const startTurn = Effect.fnUntraced(function* ({
   message,
   waiting,
   history,
+  isRetry = false,
 }: {
   chat: TurnChat;
   values: Parameters<typeof saveAnswerStart>[0];
@@ -594,6 +603,7 @@ const startTurn = Effect.fnUntraced(function* ({
   message: NewMessage | null;
   waiting: readonly ChatMessage[];
   history: readonly ChatMessage[];
+  isRetry?: boolean;
 }) {
   const { running, fibers } = yield* Turns;
   const provider = yield* getProvider(chat.provider);
@@ -640,6 +650,7 @@ const startTurn = Effect.fnUntraced(function* ({
     isStopRequested: false,
     isReplaced: false,
     mustAnswer: asked.some(({ role }) => role === "user"),
+    isRetry,
   };
   running.set(chat.id, turn);
   announceChat(chat);
@@ -806,6 +817,23 @@ export const startThreadTask = Effect.fnUntraced(function* (
   return yield* alone(userId, start);
 });
 
+/**
+ * Goes on with a task that reached a usage limit, unless something else happened to it since then.
+ * Fails with `NoRoomForTask` like `startThreadTask()`.
+ */
+export const retryTask = ({ taskId, userId, answerId }: TaskRetry) =>
+  alone(
+    taskId,
+    Effect.gen(function* () {
+      const task = yield* findChatRow(taskId, userId);
+      const { messages } = yield* loadChat(task);
+      if (messages.at(-1)?.id === answerId) {
+        yield* requirePlace(task, goOn(task, null, { isRetry: true }));
+      }
+    }),
+    // The user started a new thread, which ends the tasks of the old one.
+  ).pipe(Effect.catchTag("ChatNotFound", () => Effect.void));
+
 const findTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
   const task = (yield* listTaskRows(parent.id)).find(({ id }) => id === taskId);
   return task ?? (yield* Effect.fail(new TaskNotFound()));
@@ -845,6 +873,7 @@ const messageTask = (
 
 const stopTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
   const task = yield* findTask(parent, taskId);
+  yield* dropTaskRetry(task.id);
   yield* stopTurn(task.id);
   for (const id of yield* dropWaitingReports(task)) {
     yield* announceWaiting(parent.id, { type: "message-removed", id });
@@ -919,7 +948,7 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
       ),
     ),
   );
-  const end = describeStop(turn, outcome);
+  const { end, retryAt } = planRetry(chat, turn, describeStop(turn, outcome));
   const ended: EndedAnswer = { ...applyTurnEvent(turn.answer, end), status: end.status };
   const { notes } = turn.known;
   // The vendor's copy can miss the message or the calls of an answer that ended early.
@@ -929,6 +958,7 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
     needsHandover: chat.needsHandover && !isComplete,
     notesHash: notes && isComplete ? hashNotes(notes) : null,
     isReplaced: turn.isReplaced,
+    retryAt,
   }).pipe(Effect.catchCause((cause) => Effect.as(report(Cause.squash(cause)), null)));
   // From here on nobody can replace it, so the check has to follow at once.
   running.delete(chatId);
@@ -947,6 +977,20 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
 }, Effect.uninterruptible);
 
 type TurnEnd = TurnEvent & { type: "end" };
+
+/** Only for a task, and once. Not every provider tells when its limit resets. */
+function planRetry({ parentId }: TurnChat, turn: Turn, end: TurnEnd) {
+  const { error } = end;
+  const isOver = turn.isRetry || turn.isReplaced || turn.isStopRequested;
+  if (parentId === null || isOver || error?.code !== "limit-reached" || !error.resetsAt) {
+    return { end, retryAt: null };
+  }
+  const message = `${error.message} Clanki tries once more after it resets.`;
+  return {
+    end: { ...end, error: { ...error, message } },
+    retryAt: new Date(error.resetsAt.getTime() + RETRY_MARGIN_MS),
+  };
+}
 
 /** Nobody may read or hear that the user stopped it when the server did, or their next message. */
 function describeStop({ isStopRequested, answer }: Turn, end: TurnEnd): TurnEnd {

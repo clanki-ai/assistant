@@ -1159,3 +1159,87 @@ it("can plan a task while four others run", async () => {
 
   expect(result).toMatchObject({ isError: false });
 });
+
+const RESETS_AT = new Date("2099-07-01T07:00:00Z");
+const listRetries = () => database.db.select().from(jobs).where(eq(jobs.type, "task-retry"));
+
+/** Starts a task that reaches the limit, and does this from its second try on. */
+async function startLimitedTask(retry: Work, limit = new LimitReached("Claude", RESETS_AT)) {
+  let tries = 0;
+  script.set("Brief of Garage", async (turn, signal) => {
+    tries += 1;
+    if (tries === 1) {
+      throw limit;
+    }
+    await retry(turn, signal);
+  });
+  script.set("Start it", (turn) => startTask(turn, "Garage"));
+  const chatId = await startChat("Start it");
+  await settled(chatId, 4);
+  const { id: taskId } = await findTask(chatId, "Garage");
+  return { chatId, taskId, countTries: () => tries };
+}
+
+it("goes on with a task by itself when the usage limit has reset", async () => {
+  const { chatId, taskId } = await startLimitedTask(({ onText }) => onText("They replied."));
+
+  const limited = (await load(taskId)).messages.at(-1);
+  expect(limited).toMatchObject({ status: "failed", error: { resetsAt: RESETS_AT } });
+  expect(limited?.error?.message).toContain("tries once more");
+  const [retry, ...others] = await listRetries();
+  expect(others).toStrictEqual([]);
+  expect(retry?.runAt.getTime()).toBeGreaterThan(RESETS_AT.getTime());
+
+  await letTimePass();
+  await settled(chatId, 6);
+  expect(await findTask(chatId, "Garage")).toMatchObject({ id: taskId, state: "done" });
+  expect(reportsIn(heard).at(-1)).toContain("They replied.");
+});
+
+it("does not try a third time when the limit is reached again", async () => {
+  const { chatId, taskId, countTries } = await startLimitedTask(() => {
+    throw new LimitReached("Claude", RESETS_AT);
+  });
+
+  await letTimePass();
+  await settled(chatId, 6);
+  expect(countTries()).toBe(2);
+  expect((await load(taskId)).messages.at(-1)?.error?.message).not.toContain("tries once more");
+  await vi.waitFor(async () => expect(await listRetries()).toStrictEqual([]));
+});
+
+it("does not retry when nobody knows when the limit resets", async () => {
+  const { chatId } = await startLimitedTask(() => {}, new LimitReached("Grok"));
+
+  expect(await findTask(chatId, "Garage")).toMatchObject({ state: "failed" });
+  expect(await listRetries()).toStrictEqual([]);
+});
+
+it.each<[string, (chatId: string, taskId: string) => Promise<unknown>, number]>([
+  [
+    "the thread stopped it",
+    async (chatId, taskId) => {
+      script.set("Leave it", (turn) => call(turn, "stop_background_task", { id: taskId }));
+      await send(chatId, "Leave it");
+      await settled(chatId, 6);
+    },
+    1,
+  ],
+  ["the user started a new thread", startOver, 1],
+  [
+    "the user went on with it",
+    async (_chatId, taskId) => {
+      await send(taskId, "Try now");
+      await settled(taskId, 4);
+    },
+    2,
+  ],
+])("does not retry a task after %s", async (_name, act, tries) => {
+  const { chatId, taskId, countTries } = await startLimitedTask(({ onText }) => onText("Done."));
+
+  await act(chatId, taskId);
+  await letTimePass();
+
+  await vi.waitFor(async () => expect(await listRetries()).toStrictEqual([]));
+  expect(countTries()).toBe(tries);
+});
