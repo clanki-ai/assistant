@@ -31,6 +31,7 @@ import { rowsRoute } from "./routes/entities/$entity/rows.ts";
 import { rowRoute } from "./routes/entities/$entity/rows/$rowId.ts";
 import { integrationsRoute } from "./routes/integrations.ts";
 import { integrationRoute } from "./routes/integrations/$id.ts";
+import { integrationCalendarsRoute } from "./routes/integrations/$id/calendars.ts";
 import { integrationSyncRoute } from "./routes/integrations/$id/sync.ts";
 import { linksRoute } from "./routes/links.ts";
 import { mcpCheckRoute } from "./routes/mcp-check.ts";
@@ -84,6 +85,7 @@ export const routes: ApiRoute[] = [
   rowRoute,
   integrationsRoute,
   integrationRoute,
+  integrationCalendarsRoute,
   integrationSyncRoute,
   linksRoute,
   mcpCheckRoute,

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
-import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 
 import { AppError } from "@clanki/contracts/errors";
@@ -17,6 +16,8 @@ import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 
 import { gmailContract } from "../contracts/gmail.ts";
+import { createCredential, eraseRemoved } from "../credentials.ts";
+import { createIntegration, findIntegration } from "../integrations.ts";
 import { ensureIntegrationTable } from "../schema.ts";
 import { connectMail, SIGN_IN_TIMEOUT } from "./connection.ts";
 import { isMailError, NotConnected, toMailError } from "./errors.ts";
@@ -24,8 +25,6 @@ import { createLiveMailbox, createLoginLimitError, type LiveMailbox } from "./li
 import { LoginLimit, type LoginKind } from "./login-limit.ts";
 import { MailSettings } from "./settings.ts";
 import { findMailbox, listMailboxIds } from "./store.ts";
-
-const ERASE_RETRY = "30 seconds";
 
 export class MailSync extends Context.Service<
   MailSync,
@@ -85,39 +84,6 @@ class MailboxExists extends AppError {
   }
 }
 
-class CredentialKeyUnusable extends AppError {
-  readonly _tag = "CredentialKeyUnusable";
-
-  constructor(cause: unknown) {
-    const reason = cause instanceof Error ? cause.message : "The password could not be stored.";
-    super(reason, "credential_key_unusable", 500, { cause });
-  }
-}
-
-const findIntegration = Effect.fnUntraced(function* (userId: string) {
-  const rows = yield* query((db) =>
-    db
-      .select({ id: integrations.id, lastAddress: integrations.lastAddress })
-      .from(integrations)
-      .where(and(eq(integrations.userId, userId), eq(integrations.type, gmailContract.type))),
-  );
-  return rows.at(0);
-});
-
-const createIntegration = Effect.fnUntraced(function* (userId: string) {
-  const rows = yield* query((db) =>
-    db
-      .insert(integrations)
-      .values({
-        userId,
-        type: gmailContract.type,
-        status: "disconnected",
-      })
-      .returning({ id: integrations.id }),
-  );
-  return rows.at(0) ?? (yield* Effect.die(new Error("The integration was not saved")));
-});
-
 const open = Effect.fnUntraced(function* (
   integrationId: number,
   firstLogin: LoginKind = "automatic",
@@ -159,44 +125,16 @@ const testKey = Effect.fnUntraced(function* (address: string, key: string) {
   );
 });
 
-/** Fails while another program reads the database. The change itself is saved by then. */
-const eraseRemoved = Effect.gen(function* () {
-  const { credentials, onError } = yield* MailSettings;
-  const { changes, eraser } = yield* MailSync;
-  const eraseLater = Semaphore.withPermit(changes, credentials.eraseRemoved).pipe(
-    Effect.retry(Schedule.spaced(ERASE_RETRY)),
-    Effect.delay(ERASE_RETRY),
-  );
-  yield* FiberHandle.clear(eraser);
-  yield* credentials.eraseRemoved.pipe(
-    Effect.catchTag("CredentialsNotErased", (error) => {
-      onError(error, { source: "mail_credentials" });
-      return FiberHandle.run(eraser, eraseLater);
-    }),
-  );
-});
-
-const createCredential = Effect.fnUntraced(function* (key: string) {
-  const { credentials, onError } = yield* MailSettings;
-  return yield* Effect.try({
-    try: () => credentials.create("mail", key),
-    catch: (cause) => new CredentialKeyUnusable(cause),
-  }).pipe(
-    Effect.tapError(({ cause }) =>
-      Effect.sync(() => onError(cause, { source: "mail_credentials" })),
-    ),
-  );
-});
-
 const connect = Effect.fnUntraced(function* (
   userId: string,
   { address, key: text }: ConnectMailboxInput,
   cancelled: Deferred.Deferred<never, ConnectCancelled>,
 ) {
-  const { provider, credentials } = yield* MailSettings;
+  const settings = yield* MailSettings;
+  const { provider, credentials } = settings;
   const key = provider.parseKey(text) ?? (yield* Effect.fail(new MailKeyInvalid()));
 
-  const existing = yield* findIntegration(userId);
+  const existing = yield* findIntegration(userId, gmailContract.type);
   const previous = existing && (yield* findMailbox(existing.id))?.mailbox;
   const mailboxName = provider.getMailboxName(address);
   if (previous && provider.getMailboxName(previous.address) !== mailboxName) {
@@ -207,9 +145,9 @@ const connect = Effect.fnUntraced(function* (
 
   const save = Effect.gen(function* () {
     yield* ensureIntegrationTable(gmailContract);
-    const { id } = existing ?? (yield* createIntegration(userId));
+    const { id } = existing ?? (yield* createIntegration(userId, gmailContract.type));
     // First, because it fails when the key file is damaged. The previous password then stays in use.
-    const credential = yield* createCredential(key);
+    const credential = yield* createCredential(settings, "mail", key);
     yield* close(id);
 
     const lastAddress = existing?.lastAddress ?? null;
@@ -247,7 +185,7 @@ const connect = Effect.fnUntraced(function* (
       Effect.ensuring(open(id, "user")),
     );
     if (previous) {
-      yield* eraseRemoved;
+      yield* eraseRemoved(settings, "mail", yield* MailSync);
     }
     return id;
   });
@@ -255,7 +193,8 @@ const connect = Effect.fnUntraced(function* (
 });
 
 const disconnect = Effect.fnUntraced(function* (integrationId: number) {
-  const { credentials } = yield* MailSettings;
+  const settings = yield* MailSettings;
+  const { credentials } = settings;
   const found = yield* findMailbox(integrationId);
   yield* close(integrationId);
   yield* query(async (db) => {
@@ -269,7 +208,7 @@ const disconnect = Effect.fnUntraced(function* (integrationId: number) {
     ]);
     announce([topics.integrations]);
   }).pipe(Effect.onError(() => (found ? open(integrationId) : Effect.void)));
-  yield* eraseRemoved;
+  yield* eraseRemoved(settings, "mail", yield* MailSync);
 }, Effect.uninterruptible);
 
 /** Not part of the layer, because it is for after the cleanup at startup. */

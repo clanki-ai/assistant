@@ -7,15 +7,16 @@ import { trimmed } from "../../schema.ts";
 const EMAIL =
   /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 
-export const connectMailboxSchema = Schema.Struct({
-  type: Schema.Literal("gmail"),
-  address: trimmed({ maxLength: 320 })
+export const emailAddress = (example: string) =>
+  trimmed({ maxLength: 320 })
     .pipe(Schema.decode(SchemaTransformation.toLowerCase()))
     .check(
-      Schema.isPattern(EMAIL, {
-        message: "Enter your full email address, such as ada@gmail.com.",
-      }),
-    ),
+      Schema.isPattern(EMAIL, { message: `Enter your full email address, such as ${example}.` }),
+    );
+
+export const connectMailboxSchema = Schema.Struct({
+  type: Schema.Literal("gmail"),
+  address: emailAddress("ada@gmail.com"),
   key: Schema.String.check(Schema.isMaxLength(200)),
 });
 

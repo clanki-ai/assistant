@@ -225,7 +225,7 @@ export function getConnectSecrets({ dataDir }: AppConfig = getConfig()) {
 
 const CREDENTIAL_KEY_FILE = "credential-key";
 const CREDENTIAL_KEY_ADVICE =
-  "Restore it from a backup, or delete it. Then you only have to enter the app password of Gmail and sign in to your MCP servers again; your mail and other data stay.";
+  "Restore it from a backup, or delete it. Then you only have to enter the app passwords of Gmail and iCloud and sign in to your MCP servers again; your mail and other data stay.";
 
 export function getCredentialSecret(config: AppConfig): string {
   return loadOrCreateSecret(resolve(config.dataDir, CREDENTIAL_KEY_FILE), CREDENTIAL_KEY_ADVICE);

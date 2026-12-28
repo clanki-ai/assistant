@@ -1,9 +1,10 @@
-import { and, asc, eq, isNotNull, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
-import { imapMailboxes, imapMessages, integrations } from "@clanki/db/schema";
+import { icloudAccounts, imapMailboxes, imapMessages, integrations } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
+import type { IntegrationType } from "@clanki/contracts/integrations/types";
 
 class IntegrationNotFound extends AppError {
   readonly _tag = "IntegrationNotFound";
@@ -22,7 +23,7 @@ const findIntegrations = (where: SQL | undefined) =>
         status: integrations.status,
         lastSyncAt: integrations.lastSyncAt,
         lastSyncError: integrations.lastSyncError,
-        address: imapMailboxes.address,
+        address: sql<string | null>`coalesce(${imapMailboxes.address}, ${icloudAccounts.address})`,
         failedMessages: db.$count(
           imapMessages,
           and(
@@ -34,6 +35,7 @@ const findIntegrations = (where: SQL | undefined) =>
       })
       .from(integrations)
       .leftJoin(imapMailboxes, eq(imapMailboxes.integrationId, integrations.id))
+      .leftJoin(icloudAccounts, eq(icloudAccounts.integrationId, integrations.id))
       .where(where)
       .orderBy(asc(integrations.createdAt)),
   );
@@ -46,4 +48,27 @@ export const requireIntegration = Effect.fnUntraced(function* (id: number, userI
     and(eq(integrations.id, id), eq(integrations.userId, userId)),
   );
   return found.at(0) ?? (yield* Effect.fail(new IntegrationNotFound(id)));
+});
+
+export const findIntegration = Effect.fnUntraced(function* (userId: string, type: IntegrationType) {
+  const rows = yield* query((db) =>
+    db
+      .select({ id: integrations.id, lastAddress: integrations.lastAddress })
+      .from(integrations)
+      .where(and(eq(integrations.userId, userId), eq(integrations.type, type))),
+  );
+  return rows.at(0);
+});
+
+export const createIntegration = Effect.fnUntraced(function* (
+  userId: string,
+  type: IntegrationType,
+) {
+  const rows = yield* query((db) =>
+    db
+      .insert(integrations)
+      .values({ userId, type, status: "disconnected" })
+      .returning({ id: integrations.id }),
+  );
+  return rows.at(0) ?? (yield* Effect.die(new Error("The integration was not saved")));
 });

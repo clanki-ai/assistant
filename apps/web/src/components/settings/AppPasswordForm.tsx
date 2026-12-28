@@ -1,30 +1,30 @@
 import { ClipboardPaste, ExternalLink } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
-import { connectGmail } from "@clanki/client/data/integrations";
 import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { gmail } from "@clanki/contracts/integrations/mail/provider";
+import type { SyncedServiceInfo } from "#/components/settings/synced-services.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-const TWO_STEP_URL = "https://myaccount.google.com/signinoptions/two-step-verification";
-
-export function GmailConnectForm({
+export function AppPasswordForm({
+  service,
   knownAddress,
   onDone,
 }: {
+  service: SyncedServiceInfo;
   knownAddress: string | null;
   onDone?: () => void;
 }) {
+  const { name, vendor, password } = service;
   const id = useId();
   const keyInput = useRef<HTMLInputElement>(null);
   const [address, setAddress] = useState(knownAddress ?? "");
   const [key, setKey] = useState("");
   const [canPaste, setCanPaste] = useState(true);
-  const connect = useMutation(connectGmail);
+  const connect = useMutation(service.connect);
   const stopWaiting = useEffectEvent(() => connect.cancel());
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- ends the request with the form
@@ -51,7 +51,7 @@ export function GmailConnectForm({
     >
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         <Step number={1}>
-          <label htmlFor={`${id}-address`}>Your Gmail address</label>
+          <label htmlFor={`${id}-address`}>{service.addressLabel}</label>
           <Input
             id={`${id}-address`}
             type="email"
@@ -59,34 +59,39 @@ export function GmailConnectForm({
             value={address}
             readOnly={knownAddress !== null}
             onChange={(event) => setAddress(event.target.value)}
-            placeholder="ada@gmail.com"
+            placeholder={service.addressExample}
             autoComplete="email"
           />
         </Step>
         <Step number={2}>
-          <p className="m-0">Make an app password at Google</p>
-          <p className="m-0 text-muted-foreground">
-            Type a name, such as Clanki, choose Create, and copy the 16 letters.
+          <p className="m-0">
+            Make an {password.name} at {vendor}
           </p>
+          <p className="m-0 text-muted-foreground">{password.steps}</p>
           <a
-            href={gmail.keyUrl}
+            href={password.url}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(buttonVariants({ size: "sm", variant: "outline" }), "self-start")}
           >
             <ExternalLink aria-hidden />
-            Open Google’s page
+            Open {vendor}’s page
           </a>
           <p className="m-0 text-muted-foreground">
-            If Google says that the setting is not available,{" "}
-            <a className="underline" href={TWO_STEP_URL} target="_blank" rel="noopener noreferrer">
-              turn on 2-Step Verification
+            {password.help.problem}{" "}
+            <a
+              className="underline"
+              href={password.help.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {password.help.action}
             </a>{" "}
-            first. A work or school account may not allow it.
+            first. {password.help.note}
           </p>
         </Step>
         <Step number={3}>
-          <label htmlFor={`${id}-key`}>Paste the app password</label>
+          <label htmlFor={`${id}-key`}>Paste the {password.name}</label>
           <div className="flex gap-2 max-sm:flex-col max-sm:items-start">
             <Input
               ref={keyInput}
@@ -95,7 +100,7 @@ export function GmailConnectForm({
               required
               value={key}
               onChange={(event) => setKey(event.target.value)}
-              placeholder="16 letters, with or without spaces"
+              placeholder={password.example}
               autoComplete="off"
               spellCheck={false}
             />
@@ -109,20 +114,20 @@ export function GmailConnectForm({
               Clanki may not read the clipboard here. Press ⌘V or Ctrl+V in the field instead.
             </p>
           ) : null}
-          <ErrorAlert title="Could not connect Gmail" error={connect.error} />
+          <ErrorAlert title={`Could not connect ${name}`} error={connect.error} />
         </Step>
       </ol>
 
       <Alert>
         <AlertDescription>
-          An app password gives full access to your mail. Clanki only reads, and stores the password
-          encrypted. To take it back, delete it on the same page of Google.
+          {password.access} Clanki only reads, and stores the password encrypted. To take it back,
+          delete it on the same page of {vendor}.
         </AlertDescription>
       </Alert>
 
       <div className="flex gap-2">
         <Button type="submit" disabled={connect.isPending || !address.trim() || !key.trim()}>
-          {connect.isPending ? "Checking with Google…" : "Connect Gmail"}
+          {connect.isPending ? `Checking with ${vendor}…` : `Connect ${name}`}
         </Button>
         {onDone ? (
           <Button variant="ghost" onClick={onDone}>

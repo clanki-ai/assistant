@@ -8,6 +8,7 @@ import { AppError } from "@clanki/contracts/errors";
 import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
 import { Scheduler } from "@clanki/engine/automations/scheduler";
+import { IcloudSync } from "@clanki/integrations/icloud/icloud-sync";
 import { MailServer } from "@clanki/integrations/mail/connection";
 import { LoginLimit } from "@clanki/integrations/mail/login-limit";
 import { MailSync } from "@clanki/integrations/mail/mail-sync";
@@ -20,6 +21,7 @@ import { PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/auth/tailscale.ts";
 import { Turns } from "#/lib/chats/turns.ts";
+import { icloudSettings } from "#/lib/icloud.ts";
 import { Connect } from "#/lib/connect/service.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mailSettings } from "#/lib/mail.ts";
@@ -43,6 +45,8 @@ const layer = jobRunnerLayer.pipe(
       MailServer.layer,
       MailSync.layer,
       mailSettings,
+      IcloudSync.layer,
+      icloudSettings,
       McpServers.layer,
       McpSignIns.layer,
       mcpSettings,

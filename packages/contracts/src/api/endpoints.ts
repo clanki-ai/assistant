@@ -19,6 +19,11 @@ import {
   updateChatSchema,
   userMessageSchema,
 } from "../chats/types.ts";
+import {
+  chooseCalendarSchema,
+  connectIcloudSchema,
+  icloudCalendarSchema,
+} from "../integrations/icloud.ts";
 import { connectMailboxSchema } from "../integrations/mail/types.ts";
 import {
   addMcpServerSchema,
@@ -41,6 +46,7 @@ import {
 import { noteSchema } from "../notes/types.ts";
 import { accountEmailSchema } from "../connect/account.ts";
 import { connectStateSchema, switchConnectSchema } from "./connect.ts";
+import { unionBy } from "../schema.ts";
 import { topics } from "../topics.ts";
 import { defineApi, endpoint, noContent, notJson, readEndpoint } from "./contract.ts";
 import { desktopUpdateSchema } from "./desktop-update.ts";
@@ -255,13 +261,25 @@ export const integrationsApi = defineApi("/api/integrations", {
     data: Schema.Array(integrationRecordSchema),
     topics: () => [topics.integrations],
   }),
-  POST: endpoint({ body: connectMailboxSchema, data: integrationRecordSchema }),
+  POST: endpoint({
+    body: unionBy("type", [connectMailboxSchema, connectIcloudSchema]),
+    data: integrationRecordSchema,
+  }),
 });
 export const integrationApi = defineApi("/api/integrations/$id", {
   DELETE: endpoint({ data: integrationRecordSchema }),
 });
 export const integrationSyncApi = defineApi("/api/integrations/$id/sync", {
   POST: endpoint({ data: Schema.Null }),
+});
+
+/** Which calendars of iCloud there are, and which of them the user wants. */
+export const integrationCalendarsApi = defineApi("/api/integrations/$id/calendars", {
+  GET: readEndpoint({
+    data: Schema.Array(icloudCalendarSchema),
+    topics: () => [topics.integrations],
+  }),
+  PATCH: endpoint({ body: chooseCalendarSchema, data: Schema.Array(icloudCalendarSchema) }),
 });
 
 export const mcpServersApi = defineApi("/api/mcp-servers", {

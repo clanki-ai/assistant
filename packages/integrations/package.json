@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./icloud/icloud-sync": "./src/icloud/icloud-sync.ts",
+    "./icloud/settings": "./src/icloud/settings.ts",
     "./integrations": "./src/integrations.ts",
     "./mail/job": "./src/mail/job.ts",
     "./mail/connection": "./src/mail/connection.ts",
@@ -20,7 +22,9 @@
     "@clanki/ontology": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "effect": "catalog:",
+    "fast-xml-parser": "5.12.2",
     "imapflow": "2.15.1",
+    "node-ical": "0.28.0",
     "postal-mime": "4.2.1"
   },
   "devDependencies": {
