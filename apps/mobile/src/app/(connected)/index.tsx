@@ -7,6 +7,7 @@ import { ChatView } from "#/components/chat-view.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
+import menuIcon from "../../../assets/menu.png";
 
 export default function ThreadScreen() {
   const router = useRouter();
@@ -16,11 +17,23 @@ export default function ThreadScreen() {
   return (
     <View style={{ flex: 1 }}>
       <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button
-          icon="gearshape"
-          accessibilityLabel="Settings"
-          onPress={() => router.push("/settings")}
-        />
+        <Stack.Toolbar.Menu icon={menuIcon} iconRenderingMode="template" accessibilityLabel="Menu">
+          <Stack.Toolbar.MenuAction icon="square.grid.2x2" onPress={() => router.push("/apps")}>
+            Apps
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction icon="tablecells" onPress={() => router.push("/entities")}>
+            Data
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction icon="bolt" onPress={() => router.push("/automations")}>
+            Automations
+          </Stack.Toolbar.MenuAction>
+          {/* An inline menu, for the line above it. */}
+          <Stack.Toolbar.Menu inline>
+            <Stack.Toolbar.MenuAction icon="gearshape" onPress={() => router.push("/settings")}>
+              Settings
+            </Stack.Toolbar.MenuAction>
+          </Stack.Toolbar.Menu>
+        </Stack.Toolbar.Menu>
       </Stack.Toolbar>
       {thread === undefined ? (
         <Page>

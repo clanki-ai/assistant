@@ -18,8 +18,12 @@ export default function ConnectedLayout() {
     <ConnectionContext value={session}>
       <Notifications />
       <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
-        <Stack.Screen name="(tabs)" options={{ title: "Chat", headerShown: false }} />
+        <Stack.Screen name="index" options={{ title: "Chat", ...CHAT_HEADER }} />
         <Stack.Screen name="chats/[chatId]" options={{ title: "", ...CHAT_HEADER }} />
+        <Stack.Screen name="apps/index" options={{ title: "Apps" }} />
+        <Stack.Screen name="entities/index" options={{ title: "Data" }} />
+        <Stack.Screen name="automations/index" options={{ title: "Automations" }} />
+        <Stack.Screen name="automations/[id]/runs" options={{ title: "Recent runs" }} />
         <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
         <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
         <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />

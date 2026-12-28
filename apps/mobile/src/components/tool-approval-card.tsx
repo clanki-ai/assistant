@@ -189,12 +189,7 @@ function DecidedCall({ view, decision }: { view: ApprovalView; decision: string 
         <Button
           label="Open app"
           isSmall
-          onPress={() =>
-            router.push(
-              { pathname: "/apps/[slug]", params: { slug: openApp } },
-              { withAnchor: true },
-            )
-          }
+          onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug: openApp } })}
         />
       )}
     </View>
