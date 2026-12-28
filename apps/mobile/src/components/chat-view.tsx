@@ -25,6 +25,7 @@ import { ChatMessage } from "#/components/chat-message.tsx";
 import { Composer } from "#/components/composer.tsx";
 import { EdgeFade } from "#/components/edge-fade.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { LatestButton } from "#/components/latest-button.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
@@ -49,7 +50,9 @@ export function ChatView({ chatId }: { chatId: string | null }) {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const list = useRef<FlatList<Message>>(null);
-  const [isAtEnd, setIsAtEnd] = useState(true);
+  // With its ID, because the list stays when a new thread starts.
+  const [scrolledBackChatId, setScrolledBackChatId] = useState<string | null>(null);
+  const isAtEnd = scrolledBackChatId === null || scrolledBackChatId !== chatId;
   const [draft, setDraft] = useState("");
   const [images, setImages] = useState<readonly PickedImage[]>([]);
   const [isAttaching, setIsAttaching] = useState(false);
@@ -63,13 +66,15 @@ export function ChatView({ chatId }: { chatId: string | null }) {
   const returnText = (text: string) =>
     setDraft((current) => (current.trim() === "" ? text : current));
 
+  const scrollToLatest = () => list.current?.scrollToOffset({ offset: 0 });
+
   const { chat, error, load, isLoading, send, isSending, sendError, stop } = useChat(
     chatId,
     (message) => {
       // It is back in the field when it seemed to fail. The user can have gone on writing.
       setDraft((current) => (current.trim() === message.text ? "" : current));
       setImages((current) => current.filter(({ image }) => !message.images.includes(image)));
-      list.current?.scrollToOffset({ offset: 0 });
+      scrollToLatest();
     },
     returnText,
   );
@@ -134,7 +139,12 @@ export function ChatView({ chatId }: { chatId: string | null }) {
           }
           // Keeps the place of a user who reads back. From 1, because the answer itself grows.
           maintainVisibleContentPosition={isAtEnd ? undefined : { minIndexForVisible: 1 }}
-          onScroll={({ nativeEvent }) => setIsAtEnd(nativeEvent.contentOffset.y < END_THRESHOLD)}
+          onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+            // The user can pull a list further than it goes, also one that is too short to scroll.
+            const furthest = contentSize.height - layoutMeasurement.height;
+            const distance = Math.min(contentOffset.y, furthest);
+            setScrolledBackChatId(distance < END_THRESHOLD ? null : chatId);
+          }}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="never"
@@ -161,6 +171,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
         )}
         <EdgeFade edge="top" height={headerHeight + 16} />
         <EdgeFade edge="bottom" height={bottomSpace + 12} />
+        {isAtEnd ? null : <LatestButton bottom={footerHeight + 12} onPress={scrollToLatest} />}
         <View
           pointerEvents="box-none"
           onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
