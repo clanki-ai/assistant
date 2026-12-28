@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 
 import { appsQuery, reloadApps } from "@clanki/client/data/apps";
 import { useMutation } from "@clanki/client/react";
+import { AppIcon } from "#/components/app-icon.tsx";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -14,8 +15,9 @@ export default function AppsScreen() {
     <ItemList
       items={apps}
       getKey={({ slug }) => slug}
-      renderItem={({ slug, name }) => (
+      renderItem={({ slug, name, icon }) => (
         <ListRow
+          icon={<AppIcon icon={icon} />}
           title={name}
           onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug } })}
         />

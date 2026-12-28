@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Keyboard, Text, View } from "react-native";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
+import { AppIcon } from "#/components/app-icon.tsx";
 import {
   ApprovalBlocks,
   ApprovalWarning,
@@ -62,17 +63,21 @@ function WaitingCall({ callId, view, error, approvals }: WaitingCallProps) {
       }}
     >
       <View style={{ gap: 4 }}>
-        <Text
-          accessibilityRole="header"
-          style={{
-            color: colors.text,
-            fontSize: 16,
-            lineHeight: 22,
-            fontWeight: view && view.server !== null ? "400" : "600",
-          }}
-        >
-          <Title view={view} />
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          {view?.icon ? <AppIcon icon={view.icon} /> : null}
+          <Text
+            accessibilityRole="header"
+            style={{
+              flex: 1,
+              color: colors.text,
+              fontSize: 16,
+              lineHeight: 22,
+              fontWeight: view && view.server !== null ? "400" : "600",
+            }}
+          >
+            <Title view={view} />
+          </Text>
+        </View>
         {view && view.summary.length > 0 ? <InlineText text={view.summary} isMuted /> : null}
       </View>
       {view && view.server !== null ? (

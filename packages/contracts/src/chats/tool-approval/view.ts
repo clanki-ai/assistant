@@ -1,3 +1,4 @@
+import type { AppIcon } from "../../apps/icon.ts";
 import type { AutomationRecord, CreateAutomationToolInput } from "../../automations/types.ts";
 import type { EntityColumn } from "../../ontology/types.ts";
 import type { ToolCallPart } from "../types.ts";
@@ -17,6 +18,8 @@ export type ApprovalView = {
   /** Whose tool it is, unless it is Clanki's own. Then the blocks are only for who wants to look. */
   server: string | null;
   title: string;
+  /** The icon that an app gets. */
+  icon: AppIcon | null;
   summary: Inline;
   /** The new columns without a description, in words. */
   names: string[];
@@ -34,6 +37,7 @@ export type ApprovalView = {
 
 const EMPTY = {
   server: null,
+  icon: null,
   summary: [],
   names: [],
   warnings: [],
@@ -165,10 +169,11 @@ function describeCreation(
 
 type SaveApp = Extract<ToolApprovalDetails, { kind: "save_app" }>["input"];
 
-function describeSavedApp({ action, name, brief }: SaveApp, state: ToolCallPart["state"]) {
+function describeSavedApp({ action, name, brief, icon }: SaveApp, state: ToolCallPart["state"]) {
   const isNew = action === "create";
   return {
     title: `${isNew ? "Create" : "Change"} app ${quoteReadable(name)}`,
+    icon: icon ?? null,
     summary: [
       isNew
         ? "The AI makes a page that shows your data, from these words:"

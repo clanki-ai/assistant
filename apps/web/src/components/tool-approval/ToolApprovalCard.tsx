@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
+import { AppIcon } from "#/components/apps/AppIcon.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -93,8 +94,15 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
   return (
     <ApprovalCard>
       <CardHeader>
-        <CardTitle className="text-sm wrap-anywhere">
-          {view ? <VisibleText text={`${view.title}?`} /> : "Clanki wants to change an automation"}
+        <CardTitle className="flex items-center gap-3 text-sm wrap-anywhere">
+          {view?.icon ? <AppIcon icon={view.icon} /> : null}
+          <span className="min-w-0">
+            {view ? (
+              <VisibleText text={`${view.title}?`} />
+            ) : (
+              "Clanki wants to change an automation"
+            )}
+          </span>
         </CardTitle>
         {view && view.summary.length > 0 ? (
           <CardDescription>

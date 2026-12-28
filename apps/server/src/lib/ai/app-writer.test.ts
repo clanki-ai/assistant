@@ -52,26 +52,36 @@ afterEach(() => stopServices());
 const page = (text: string) => ({ html: `<p>${text}</p>` });
 const passed = { passes: true, reason: "It only shows data." };
 
-async function save(input: Record<string, unknown>, turnEnd = new AbortController().signal) {
+async function call(name: string, input: unknown, turnEnd = new AbortController().signal) {
   const tools = await runEffect(
     createAgentTools("owner", { provider: "claude", model: "big" }, { notes: null }),
   );
-  const tool = tools.find(({ name }) => name === "save_app");
+  const tool = tools.find((other) => other.name === name);
   return Effect.runPromise(
-    tool?.execute(input, turnEnd, "call-1") ?? Effect.die("There is no save_app"),
+    tool?.execute(input, turnEnd, "call-1") ?? Effect.die(`There is no ${name}`),
   );
 }
-const create = { action: "create", name: "my-parcels", brief: "Show the shop of each parcel" };
+const save = (input: Record<string, unknown>, turnEnd?: AbortSignal) =>
+  call("save_app", input, turnEnd);
+const icon = { symbol: "package", color: "blue" };
+const create = {
+  action: "create",
+  name: "my-parcels",
+  brief: "Show the shop of each parcel",
+  icon,
+};
 
 it("saves a page that passed, with the brief, and lets a change replace it", async () => {
   generate.mockResolvedValueOnce(page("one")).mockResolvedValueOnce(passed);
   await save(create);
 
-  expect(await runEffect(listApps)).toStrictEqual([{ slug: "my-parcels", name: "My parcels" }]);
+  expect(await runEffect(listApps)).toStrictEqual([
+    { slug: "my-parcels", name: "My parcels", icon },
+  ]);
   expect(await runEffect(readApp("my-parcels"))).toMatchObject({ source: "<p>one</p>" });
 
   generate.mockResolvedValueOnce(page("two")).mockResolvedValueOnce(passed);
-  await save({ ...create, action: "change", brief: "Sort by shop" });
+  await save({ action: "change", name: "my-parcels", brief: "Sort by shop" });
 
   expect(generate.mock.calls[2]?.[0].prompt).toContain("<p>one</p>");
   expect(await runEffect(readApp("my-parcels"))).toMatchObject({ source: "<p>two</p>" });
@@ -79,6 +89,7 @@ it("saves a page that passed, with the brief, and lets a change replace it", asy
     {
       name: "my-parcels",
       title: "My parcels",
+      icon,
       description: "Show the shop of each parcel Changed later: Sort by shop",
     },
   ]);
@@ -88,8 +99,22 @@ it("saves a page that passed, with the brief, and lets a change replace it", asy
   expect(readFiles()).toStrictEqual([]);
 });
 
+it("changes only the icon, without asking the AI for another page", async () => {
+  await runEffect(writeApp({ action: "create", name: "trips", brief: "My trips" }, "page", null));
+  const [before] = await runEffect(describeApps);
+  vi.mocked(announce).mockClear();
+
+  await call("set_app_icon", { name: "trips", icon });
+
+  expect(await runEffect(describeApps)).toStrictEqual([{ ...before, icon }]);
+  expect(await runEffect(readApp("trips"))).toMatchObject({ source: "page", icon });
+  expect(announce).toHaveBeenCalledWith([topics.apps, topics.app("trips")]);
+  expect(generate).not.toHaveBeenCalled();
+  await expect(call("set_app_icon", { name: "nope", icon })).rejects.toThrow("There is no app");
+});
+
 it("tells open apps of an app that is saved or deleted, and not of one that is refused", async () => {
-  const input = { ...create, action: "create" } as const;
+  const input = { action: "create", name: "my-parcels", brief: "Show my parcels" } as const;
   await runEffect(writeApp(input, "one", null));
   await expect(runEffect(writeApp(input, "two", null))).rejects.toThrow("already an app");
   await runEffect(deleteApp("my-parcels"));

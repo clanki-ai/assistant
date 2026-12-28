@@ -5,6 +5,7 @@ import { preload } from "@clanki/client/cache";
 import { appsQuery } from "@clanki/client/data/apps";
 import { useQuery } from "@clanki/client/react";
 import type { AppSummary } from "@clanki/contracts/apps/types";
+import { AppIcon } from "#/components/apps/AppIcon.tsx";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
@@ -57,14 +58,17 @@ function NoApps() {
 function AppList({ apps }: { apps: readonly AppSummary[] }) {
   return (
     <ul className="m-0 divide-y divide-border rounded-xl border border-border p-0">
-      {apps.map(({ slug, name }) => (
+      {apps.map(({ slug, name, icon }) => (
         <li key={slug}>
           <Link
             to="/apps/$slug"
             params={{ slug }}
-            className="flex items-center justify-between gap-3 px-4 py-4 no-underline transition-colors hover:bg-muted/40"
+            className="flex items-center gap-3 px-4 py-3 no-underline transition-colors hover:bg-muted/40"
           >
-            <h2 className="m-0 min-w-0 font-heading text-lg font-medium md:truncate">{name}</h2>
+            <AppIcon icon={icon} />
+            <h2 className="m-0 min-w-0 flex-1 font-heading text-lg font-medium md:truncate">
+              {name}
+            </h2>
             <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Link>
         </li>

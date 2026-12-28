@@ -1,0 +1,105 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { View } from "react-native";
+
+import {
+  APP_COLOR_VALUES,
+  type AppIcon as AppIconValue,
+  type AppSymbol,
+} from "@clanki/contracts/apps/icon";
+
+const SYMBOLS: Record<AppSymbol, SymbolViewProps["name"]> = {
+  app: "square.grid.2x2.fill",
+  money: "banknote.fill",
+  card: "creditcard.fill",
+  wallet: "wallet.pass.fill",
+  bank: "building.columns.fill",
+  receipt: "list.bullet.rectangle.portrait.fill",
+  chart: "chart.bar.fill",
+  trend: "chart.line.uptrend.xyaxis",
+  cart: "cart.fill",
+  bag: "bag.fill",
+  gift: "gift.fill",
+  tag: "tag.fill",
+  package: "shippingbox.fill",
+  truck: "box.truck.fill",
+  mail: "envelope.fill",
+  chat: "bubble.left.fill",
+  phone: "phone.fill",
+  person: "person.fill",
+  people: "person.2.fill",
+  calendar: "calendar",
+  clock: "clock.fill",
+  bell: "bell.fill",
+  checklist: "checklist",
+  check: "checkmark.circle.fill",
+  file: "doc.text.fill",
+  folder: "folder.fill",
+  book: "book.fill",
+  school: "graduationcap.fill",
+  work: "briefcase.fill",
+  news: "newspaper.fill",
+  idea: "lightbulb.fill",
+  computer: "laptopcomputer",
+  code: "chevron.left.forwardslash.chevron.right",
+  tools: "wrench.adjustable.fill",
+  food: "fork.knife",
+  cooking: "frying.pan.fill",
+  coffee: "cup.and.saucer.fill",
+  wine: "wineglass.fill",
+  cake: "birthday.cake.fill",
+  home: "house.fill",
+  bed: "bed.double.fill",
+  sofa: "sofa.fill",
+  plant: "leaf.fill",
+  tree: "tree.fill",
+  pet: "pawprint.fill",
+  car: "car.fill",
+  bike: "bicycle",
+  train: "tram.fill",
+  plane: "airplane",
+  suitcase: "suitcase.fill",
+  map: "map.fill",
+  place: "mappin.and.ellipse",
+  globe: "globe",
+  mountain: "mountain.2.fill",
+  sun: "sun.max.fill",
+  rain: "cloud.rain.fill",
+  moon: "moon.fill",
+  heart: "heart.fill",
+  medicine: "pills.fill",
+  doctor: "stethoscope",
+  fitness: "dumbbell.fill",
+  trophy: "trophy.fill",
+  game: "gamecontroller.fill",
+  music: "music.note",
+  film: "film.fill",
+  tv: "tv.fill",
+  camera: "camera.fill",
+  photo: "photo.fill",
+  art: "paintpalette.fill",
+  ticket: "ticket.fill",
+  star: "star.fill",
+  energy: "bolt.fill",
+  water: "drop.fill",
+  key: "key.fill",
+  shield: "shield.fill",
+};
+
+export function AppIcon({ icon: { symbol, color } }: { icon: AppIconValue }) {
+  return (
+    <View
+      accessible={false}
+      style={{
+        width: 36,
+        height: 36,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 10,
+        borderCurve: "continuous",
+        backgroundColor: APP_COLOR_VALUES[color],
+      }}
+    >
+      <SymbolView name={SYMBOLS[symbol]} size={20} tintColor="#ffffff" />
+    </View>
+  );
+}
