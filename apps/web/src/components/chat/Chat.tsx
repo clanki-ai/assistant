@@ -10,7 +10,8 @@ import {
   findWish,
   getText,
   reloadChat,
-  getAssistantActivity,
+  getCurrentStep,
+  getStepsTaken,
   isRunning as isChatRunning,
   sendMessage,
   SETUP_ERRORS,
@@ -23,7 +24,6 @@ import { type Approvals, isApprovalVisible, useApprovals } from "@clanki/client/
 import { getOfferedServer } from "@clanki/client/server-offer";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { getStartedTask } from "@clanki/client/tasks";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
@@ -36,12 +36,13 @@ import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button, buttonVariants } from "@/components/ui/button";
 
+import { CurrentStep, StepsTaken } from "./AnswerSteps.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
-import { ReasoningPanel } from "./ReasoningPanel.tsx";
+import { OngoingTasks } from "./OngoingTasks.tsx";
 import { ServerOfferCard } from "./ServerOfferCard.tsx";
-import { TaskBrief, TaskCard, TaskReportNote } from "./TaskCard.tsx";
+import { TaskBrief, TaskReportLine } from "./TaskMessages.tsx";
 
 const SCROLL_END_THRESHOLD = 80;
 
@@ -55,9 +56,7 @@ function isVisiblePart(part: ChatPart) {
     case "switch":
       return true;
     case "tool-call":
-      return (
-        isApprovalVisible(part) || getOfferedServer(part) !== null || getStartedTask(part) !== null
-      );
+      return isApprovalVisible(part) || getOfferedServer(part) !== null;
     default:
       return false;
   }
@@ -68,7 +67,8 @@ function hasVisibleContent(message: ChatMessage) {
     message.parts.some(isVisiblePart) ||
     message.error !== null ||
     message.status === "stopped" ||
-    getAssistantActivity(message) !== null
+    getCurrentStep(message) !== null ||
+    getStepsTaken(message).length > 0
   );
 }
 
@@ -76,12 +76,7 @@ function estimateMessageSize(message: ChatMessage) {
   if (!hasVisibleContent(message)) {
     return 0;
   }
-  const activity = getAssistantActivity(message);
-  return (
-    72 +
-    message.parts.filter(({ type }) => type === "image").length * 220 +
-    (activity ? 28 + activity.toolCalls.length * 16 : 0)
-  );
+  return 72 + message.parts.filter(({ type }) => type === "image").length * 220;
 }
 
 function AnswerError({
@@ -120,36 +115,18 @@ type ChatMessageRowProps = {
   chat: ChatData;
   message: ChatMessage;
   isLatest: boolean;
-  reasoningExpanded: boolean;
-  onReasoningExpandedChange: (expanded: boolean) => void;
   approvals: Approvals;
   /** Null while it takes one back. */
   onTakeBack: ((message: ChatMessage) => void) | null;
 };
 
-function ChatMessageRow({
-  chat,
-  message,
-  isLatest,
-  reasoningExpanded,
-  onReasoningExpandedChange,
-  approvals,
-  onTakeBack,
-}: ChatMessageRowProps) {
+function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: ChatMessageRowProps) {
   const { id: chatId, parentId } = chat;
-  const activity = getAssistantActivity(message);
+  const step = getCurrentStep(message);
   const isUser = message.role === "user";
 
   return (
     <article className={`flex flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}>
-      {activity ? (
-        <ReasoningPanel
-          activity={activity}
-          expanded={reasoningExpanded}
-          onExpandedChange={onReasoningExpandedChange}
-        />
-      ) : null}
-
       {message.parts.filter(isVisiblePart).map((part, index) => {
         switch (part.type) {
           case "text":
@@ -182,14 +159,10 @@ function ChatMessageRow({
           case "question":
             return <QuestionCard key={part.id} chatId={chatId} part={part} />;
           case "report":
-            return <TaskReportNote key={part.taskId} report={part} />;
+            return <TaskReportLine key={part.taskId} report={part} />;
           case "switch":
             return <SwitchLine key="switch" to={part.to} />;
           case "tool-call": {
-            const started = getStartedTask(part);
-            if (started !== null) {
-              return <TaskCard key={part.id} chatId={chatId} callId={part.id} started={started} />;
-            }
             const offered = getOfferedServer(part);
             return offered === null ? (
               <ToolApprovalCard key={part.id} call={part} approvals={approvals} />
@@ -207,6 +180,8 @@ function ChatMessageRow({
         }
       })}
 
+      {step === null ? null : <CurrentStep step={step} />}
+      <StepsTaken message={message} />
       {isUser && message.status === "waiting" ? (
         <p className="m-0 flex items-center gap-1 pl-1 text-xs text-muted-foreground">
           Waiting
@@ -234,7 +209,6 @@ function ChatMessageRow({
 const NO_MESSAGES: readonly ChatMessage[] = [];
 
 export function Chat({ chatId }: { chatId: string | undefined }) {
-  const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({});
   const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
   const [returned, setReturned] = useState<{ text: string } | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
@@ -333,6 +307,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
       <ErrorAlert title="Could not take the message back" error={takeBack.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
+      {chat?.parentId === null ? <OngoingTasks threadId={chat.id} /> : null}
       {wish === null ? null : (
         <div className="flex items-center gap-2 px-4 text-sm text-muted-foreground">
           <p className="m-0 min-w-0 flex-1">
@@ -447,13 +422,6 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
                           chat={chat}
                           message={message}
                           isLatest={virtualItem.index === messages.length - 1}
-                          reasoningExpanded={expandedReasoning[message.id] ?? false}
-                          onReasoningExpandedChange={(expanded) => {
-                            setExpandedReasoning((current) => ({
-                              ...current,
-                              [message.id]: expanded,
-                            }));
-                          }}
                           approvals={approvals}
                           onTakeBack={takeBack.isPending ? null : handleTakeBack}
                         />

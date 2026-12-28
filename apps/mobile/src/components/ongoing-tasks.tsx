@@ -1,0 +1,109 @@
+import { useRouter } from "expo-router";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+
+import { chatTasksQuery } from "@clanki/client/data/chats";
+import { getOngoingWork } from "@clanki/client/tasks";
+import { ActivityDot } from "#/components/activity-dot.tsx";
+import { ErrorAlert } from "#/components/error-alert.tsx";
+import { useColors } from "#/lib/theme.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
+
+export function OngoingTasks({ threadId }: { threadId: string }) {
+  const router = useRouter();
+  const colors = useColors();
+  const [isOpen, setIsOpen] = useState(false);
+  const { data: tasks, error } = useScreenQuery(chatTasksQuery(threadId));
+  const work = tasks ? getOngoingWork(tasks) : null;
+  const open = (chatId: string) => router.push({ pathname: "/chats/[chatId]", params: { chatId } });
+  return (
+    <>
+      <ErrorAlert title="Could not load the background tasks" error={tasks ? null : error} />
+      {work === null ? null : (
+        <View
+          // The chat goes on behind it.
+          style={{
+            alignSelf: work.type === "needs-user" ? "stretch" : "flex-start",
+            maxWidth: "100%",
+            paddingHorizontal: 14,
+            borderRadius: 22,
+            borderCurve: "continuous",
+            borderWidth: 1,
+            borderColor: work.type === "needs-user" ? colors.primary : colors.border,
+            backgroundColor: colors.background,
+          }}
+        >
+          {work.type === "needs-user" ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => open(work.task.id)}
+              style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
+              <Text numberOfLines={2} style={{ flex: 1, color: colors.text, fontSize: 15 }}>
+                <Text style={{ fontWeight: "600" }}>{work.task.title}</Text> needs you
+              </Text>
+              <Text style={{ color: colors.link, fontSize: 15, fontWeight: "600" }}>Open</Text>
+            </Pressable>
+          ) : null}
+          {work.type === "one" ? (
+            <Line
+              text={`Working on: ${work.task.title}`}
+              icon="chevron.right"
+              onPress={() => open(work.task.id)}
+            />
+          ) : null}
+          {work.type === "several" ? (
+            <>
+              <Line
+                text={`Working on ${work.tasks.length} things`}
+                icon={isOpen ? "chevron.up" : "chevron.down"}
+                isExpanded={isOpen}
+                onPress={() => setIsOpen(!isOpen)}
+              />
+              {isOpen
+                ? work.tasks.map(({ id, title }) => (
+                    <Pressable
+                      key={id}
+                      accessibilityRole="button"
+                      onPress={() => open(id)}
+                      style={{ minHeight: 44, justifyContent: "center", paddingLeft: 16 }}
+                    >
+                      <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15 }}>
+                        {title}
+                      </Text>
+                    </Pressable>
+                  ))
+                : null}
+            </>
+          ) : null}
+        </View>
+      )}
+    </>
+  );
+}
+
+type LineProps = {
+  text: string;
+  icon: SymbolViewProps["name"];
+  isExpanded?: boolean;
+  onPress: () => void;
+};
+
+function Line({ text, icon, isExpanded, onPress }: LineProps) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={isExpanded === undefined ? undefined : { expanded: isExpanded }}
+      onPress={onPress}
+      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}
+    >
+      <ActivityDot />
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.mutedText, fontSize: 15 }}>
+        {text}
+      </Text>
+      <SymbolView name={icon} size={11} weight="semibold" tintColor={colors.mutedText} />
+    </Pressable>
+  );
+}

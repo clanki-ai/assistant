@@ -22,7 +22,8 @@ import {
   changeChatModel,
   chatQuery,
   formatToolLabel,
-  getAssistantActivity,
+  getCurrentStep,
+  getStepsTaken,
   sendMessage,
   startNewThread,
   takeMessageBack,
@@ -302,30 +303,47 @@ it.effect("has no thread after starting over, and does not ask for the old one a
   }).pipe(Effect.provide(services)),
 );
 
-it("tells what the assistant does besides writing, without empty reasoning", () => {
-  const answer: ChatMessage = { id: 1, role: "assistant", status: "done", error: null, parts: [] };
-  const text = { type: "text", text: "Hi." } as const;
-  const call = {
-    type: "tool-call",
-    id: "call-1",
-    name: "list_entities",
-    input: {},
-    state: "finished",
-  } as const;
-  expect(getAssistantActivity({ ...answer, parts: [text] })).toBeNull();
-  expect(getAssistantActivity({ ...answer, status: "running" })).toMatchObject({ isRunning: true });
+const toCall = (id: string, state: ToolCallPart["state"], name = "query_rows"): ToolCallPart => ({
+  type: "tool-call",
+  id,
+  name,
+  input: {},
+  state,
+});
+const makeAnswer = (
+  status: ChatMessage["status"],
+  ...parts: ChatMessage["parts"]
+): ChatMessage => ({ id: 1, role: "assistant", status, error: null, parts });
+const TEXT = { type: "text", text: "Hi." } as const;
+
+it("names the latest step that runs, and nothing while it writes or waits for the user", () => {
+  const stepOf = (...parts: ChatMessage["parts"]) =>
+    getCurrentStep(makeAnswer("running", ...parts));
+  expect(stepOf()).toBe("Thinking…");
+  expect(stepOf(toCall("1", "finished"))).toBe("Thinking…");
+  expect(stepOf(TEXT, toCall("1", "running"), toCall("2", "running", "list_apps"))).toBe(
+    "Looking at your apps…",
+  );
+  expect(stepOf(toCall("1", "finished"), TEXT)).toBeNull();
+  expect(stepOf(toCall("1", "waiting"))).toBeNull();
+  expect(
+    stepOf({ type: "question", id: "1", questions: [], state: "waiting", reply: null }),
+  ).toBeNull();
+  expect(getCurrentStep(makeAnswer("stopped"))).toBeNull();
+});
+
+it("lists what it did only once the answer has ended, and never what it was thinking", () => {
   const parts = [
-    { type: "reasoning", text: "First." },
-    { type: "reasoning", text: " " },
-    call,
-    { type: "reasoning", text: "Then." },
-    text,
-  ] as const;
-  expect(getAssistantActivity({ ...answer, parts: [...parts] })).toStrictEqual({
-    isRunning: false,
-    thinking: "First.\n\nThen.",
-    toolCalls: [call],
-  });
+    { type: "reasoning", text: "Hmm." } as const,
+    toCall("1", "finished"),
+    toCall("2", "denied", "create_entity"),
+    TEXT,
+  ];
+  expect(getStepsTaken(makeAnswer("running", ...parts))).toStrictEqual([]);
+  expect(getStepsTaken(makeAnswer("done", ...parts)).map(({ label }) => label)).toStrictEqual([
+    "Looked something up",
+    "Creating a table · declined",
+  ]);
 });
 
 const labelOwn = (name: string, state: ToolCallPart["state"], input: unknown = {}) =>
@@ -336,6 +354,14 @@ it("says in plain words what a tool does, and never shows the name of one", () =
   expect(labelOwn("query_rows", "finished")).toBe("Looked something up");
   expect(labelOwn("create_entity", "denied")).toBe("Creating a table");
   expect(labelOwn("web_search", "finished", { query: "rain" })).toBe("Searched the web for “rain”");
+  const task = { title: "Quotes", brief: "Compare them." };
+  expect(labelOwn("start_background_task", "finished", task)).toBe(
+    "Started a background task: Quotes",
+  );
+  const startAt = { time: "2026-01-31T09:00", timeZone: "Europe/Amsterdam" };
+  expect(labelOwn("start_background_task", "finished", { ...task, startAt })).toBe(
+    "Planned a task for later: Quotes",
+  );
   expect(labelOwn("tool_of_a_later_version", "finished")).toBe("Worked on your question");
   expect(labelOwn("constructor", "failed")).toBe("Working on your question");
 });
