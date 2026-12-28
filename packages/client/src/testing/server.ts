@@ -104,7 +104,7 @@ export const open = <A>(query: Query<A>) =>
   });
 
 /** Stands before `server`, which gets the requests for `https://mac.example`. */
-export function fakeRelay(server: ReturnType<typeof fakeServer>) {
+export function fakeRelay(server: ReturnType<typeof fakeServer>, space?: string) {
   const keys = createKeyPair();
   const relay = {
     /** One for each socket that was opened. Without `isTold`, the app does not hear of it. */
@@ -155,6 +155,7 @@ export function fakeRelay(server: ReturnType<typeof fakeServer>) {
     serverId: "server",
     serverKey: formatPublicKey(keys.publicKey),
     deviceToken: "device",
+    ...(space !== undefined && { space }),
   };
   return {
     relay,

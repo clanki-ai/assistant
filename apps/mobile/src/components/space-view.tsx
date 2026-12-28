@@ -1,0 +1,101 @@
+import * as Effect from "effect/Effect";
+import { Stack, useRouter } from "expo-router";
+import { ActivityIndicator, Alert, RefreshControl, ScrollView } from "react-native";
+
+import { appsQuery, reloadApps } from "@clanki/client/data/apps";
+import { entitiesQuery, reloadEntities } from "@clanki/client/data/entities";
+import { leaveSpace, sessionQuery } from "@clanki/client/data/session";
+import { useMutation } from "@clanki/client/react";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { AppIcon } from "#/components/app-icon.tsx";
+import { BodyText } from "#/components/body-text.tsx";
+import { LoadError } from "#/components/load-error.tsx";
+import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
+
+const reloadSpace = Effect.all([reloadApps, reloadEntities], { concurrency: "unbounded" });
+
+/** All that a guest has. The owner can have given the space another name since it was saved. */
+export function SpaceView({ savedName }: { savedName: string }) {
+  const router = useRouter();
+  const name = useScreenQuery(sessionQuery()).data?.guest?.space ?? savedName;
+  const { data: apps, error: appsError } = useScreenQuery(appsQuery());
+  const { data: tables, error: tablesError } = useScreenQuery(entitiesQuery());
+  const reload = useMutation(reloadSpace);
+  const leave = useMutation(leaveSpace);
+  const error = appsError ?? tablesError;
+
+  const askToLeave = () =>
+    Alert.alert(`Leave “${name}”?`, "To open it again, you need a new link.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Leave", style: "destructive", onPress: () => leave.run() },
+    ]);
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: 20, gap: 24 }}
+      refreshControl={<RefreshControl refreshing={reload.isPending} onRefresh={reload.run} />}
+    >
+      <Stack.Screen options={{ title: name }} />
+      <LoadError
+        title={`Could not load “${name}”`}
+        error={error}
+        isRetrying={reload.isPending}
+        onRetry={reload.run}
+      />
+      {!error && !(apps && tables) ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+      {!error && apps?.length === 0 && tables?.length === 0 ? (
+        <BodyText isMuted>Nothing is shared here yet.</BodyText>
+      ) : null}
+      {apps !== undefined && apps.length > 0 ? (
+        <Section title="Apps">
+          <RowGroup>
+            {apps.map(({ slug, name: title, icon }) => (
+              <ActionRow
+                key={slug}
+                isLink
+                image={<AppIcon icon={icon} />}
+                title={title}
+                onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug } })}
+              />
+            ))}
+          </RowGroup>
+        </Section>
+      ) : null}
+      {tables !== undefined && tables.length > 0 ? (
+        <Section title="Data">
+          <RowGroup>
+            {tables.map((table) => (
+              <ActionRow
+                key={table.name}
+                isLink
+                icon="tablecells"
+                title={toReadableName(table.name)}
+                onPress={() =>
+                  router.push({ pathname: "/entities/[entity]", params: { entity: table.name } })
+                }
+              />
+            ))}
+          </RowGroup>
+        </Section>
+      ) : null}
+      <Section title="This phone">
+        <RowGroup>
+          <ActionRow
+            isLink
+            icon="info.circle"
+            title="About"
+            onPress={() => router.push("/settings/about")}
+          />
+          <ActionRow
+            icon="rectangle.portrait.and.arrow.right"
+            title={leave.isPending ? "Leaving…" : `Leave “${name}”`}
+            isDisabled={leave.isPending}
+            onPress={askToLeave}
+          />
+        </RowGroup>
+      </Section>
+    </ScrollView>
+  );
+}

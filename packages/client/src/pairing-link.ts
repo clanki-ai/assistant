@@ -1,3 +1,6 @@
+import { parseOrNull } from "@clanki/contracts/parse";
+import { spaceNameSchema } from "@clanki/contracts/spaces/types";
+
 import type { Connection } from "./platform.ts";
 
 export type PairingLink = {
@@ -12,23 +15,30 @@ const TOKEN = /^#([\w-]{22}\.[\w-]{43})$/;
 const CONNECT_TOKENS = /^#([\w-]{43})\.([\w-]{22}\.[\w-]{43})$/;
 const BYTES_32 = /^[\w-]{43}$/;
 
-/** `clanki://connect?relay=<host>&server=<ID>&key=<public key>#<device token>.<one-time token>` */
+/**
+ * `clanki://connect?relay=<host>&server=<ID>&key=<public key>#<device token>.<one-time token>`, and
+ * `&space=<name>` for a guest.
+ */
 function parseConnectLink({ searchParams, hash }: URL): PairingLink | null {
   const relay = searchParams.get("relay") ?? "";
   const serverId = searchParams.get("server") ?? "";
   const serverKey = searchParams.get("key") ?? "";
+  const name = searchParams.get("space");
+  const space = name === null ? null : parseOrNull(spaceNameSchema, { name });
   const [, deviceToken, token] = CONNECT_TOKENS.exec(hash) ?? [];
   if (
     !deviceToken ||
     !token ||
     !BYTES_32.test(serverId) ||
     !BYTES_32.test(serverKey) ||
+    (name !== null && !space) ||
     // Only a host, and nothing that changes the rest of the address.
     URL.parse(`https://${relay}`)?.host !== relay
   ) {
     return null;
   }
-  return { server: { type: "relay", relay, serverId, serverKey, deviceToken, token: null }, token };
+  const address = { relay, serverId, serverKey, deviceToken, ...(space && { space: space.name }) };
+  return { server: { type: "relay", ...address, token: null }, token };
 }
 
 /** `allowLocal` also takes `http://127.0.0.1`, for development. */

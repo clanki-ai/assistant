@@ -16,6 +16,8 @@ const relayAddressSchema = Schema.Struct({
   serverKey: Schema.String,
   /** Lets this device through the relay. The server itself asks for the token of the session. */
   deviceToken: Schema.String,
+  /** Only for a guest: the name of the space, as it was when they got their link. */
+  space: Schema.optionalKey(Schema.String),
 });
 export type RelayAddress = typeof relayAddressSchema.Type;
 
@@ -39,6 +41,10 @@ export type Connection =
   | { readonly type: "cookie" }
   | { readonly type: "token"; readonly origin: string; readonly token: string | null }
   | ({ readonly type: "relay"; readonly token: string | null } & RelayAddress);
+
+/** The name of the space that this device is a guest of, or null when it is the owner's. */
+export const getSpace = (connection: Connection) =>
+  connection.type === "relay" ? (connection.space ?? null) : null;
 
 export type Relay = {
   readonly tunnelTo: (address: RelayAddress) => Effect.Effect<Tunnel["request"]>;

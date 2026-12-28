@@ -31,6 +31,11 @@ it("reads a link for a server behind the relay", () => {
   });
 });
 
+it("reads the name of the space from the link of a guest", () => {
+  const link = `clanki://connect?relay=connect.example&server=${ID}&key=${KEY}&space=Our+home#${DEVICE}.${TOKEN}`;
+  expect(parsePairingLink(link, false)).toMatchObject({ server: { space: "Our home" } });
+});
+
 it.each([
   "",
   "hello",
@@ -42,6 +47,7 @@ it.each([
   `clanki://connect?relay=connect.example&server=${ID}&key=short#${DEVICE}.${TOKEN}`,
   `clanki://connect?relay=connect.example&server=${ID}&key=${KEY}#${TOKEN}`,
   `clanki://connect?relay=connect.example/x&server=${ID}&key=${KEY}#${DEVICE}.${TOKEN}`,
+  `clanki://connect?relay=connect.example&server=${ID}&key=${KEY}&space=#${DEVICE}.${TOKEN}`,
   `clanki://other?relay=connect.example&server=${ID}&key=${KEY}#${DEVICE}.${TOKEN}`,
 ])("refuses %j", (text) => {
   expect(parsePairingLink(text, true)).toBe("not-a-link");

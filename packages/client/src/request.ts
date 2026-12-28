@@ -17,9 +17,9 @@ import type { Answer } from "@clanki/connect/app";
 import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schemas";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
-import { AskedTopics, Cache, NotedChange, type ClientServices } from "./cache.ts";
+import { AskedTopics, Cache, NotedChange } from "./cache.ts";
 import { Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
-import { type Connection, Platform, type SessionEnd } from "./platform.ts";
+import { type Connection, getSpace, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
 
@@ -123,10 +123,19 @@ export const endSession = Effect.fnUntraced(function* (reason: SessionEnd) {
   // It can be a request of the cache that found out, which `cache.clear()` then interrupts.
 }, Effect.uninterruptible);
 
-const noticeEnd = (error: Refused): Effect.Effect<never, Refused | SessionEnded, ClientServices> =>
-  error.code === "unauthorized"
-    ? Effect.andThen(endSession("refused"), Effect.fail(new SessionEnded()))
-    : Effect.fail(error);
+/**
+ * The relay is the first to refuse a guest that the owner removed, who has no settings to sign out in.
+ * They need a new link in any case, and must not keep what was shared with them.
+ */
+const noticeEnd = Effect.fnUntraced(function* (error: Refused) {
+  const { connection } = yield* Platform;
+  const isGuest = getSpace(yield* connection) !== null;
+  if (error.code === "unauthorized" || (isGuest && error.code === "relay_refused")) {
+    yield* endSession("refused");
+    return yield* Effect.fail(new SessionEnded());
+  }
+  return yield* Effect.fail(error);
+});
 
 /** Gives what `read` makes of a good answer, and fails with what the server says otherwise. */
 const ask = Effect.fnUntraced(function* <A>(

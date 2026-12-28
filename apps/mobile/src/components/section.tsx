@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
@@ -97,6 +97,8 @@ export function InfoRow({
 
 type ActionRowProps = RowContent & {
   icon?: SymbolViewProps["name"];
+  /** In the place of the icon. */
+  image?: ReactElement;
   /** Whether the value asks for something from the user. */
   isAlert?: boolean;
   /** Whether it opens a page. */
@@ -107,6 +109,7 @@ type ActionRowProps = RowContent & {
 
 export function ActionRow({
   icon,
+  image,
   title,
   detail,
   value,
@@ -133,6 +136,7 @@ export function ActionRow({
         backgroundColor: pressed ? colors.border : colors.card,
       })}
     >
+      {image}
       {icon === undefined ? null : (
         <SymbolView
           name={icon}

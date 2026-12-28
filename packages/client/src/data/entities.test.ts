@@ -3,7 +3,15 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { afterEach, vi } from "vite-plus/test";
 
-import { data, fakeServer, lateAnswer, open, services, settle } from "../testing/server.ts";
+import {
+  data,
+  fakeRelay,
+  fakeServer,
+  lateAnswer,
+  open,
+  services,
+  settle,
+} from "../testing/server.ts";
 import {
   entitiesQuery,
   findTitleColumn,
@@ -66,6 +74,23 @@ it.effect("adds the older rows also when the list was loaded again in the meanti
     yield* Fiber.join(loading);
     expect(list.read().data).toStrictEqual({ rows: rows(61, 61), hasMore: false });
   }).pipe(Effect.provide(services)),
+);
+
+it.effect(
+  "shows a guest the rows, and never asks for the links, which would end their session",
+  () => {
+    const server = fakeServer();
+    return Effect.gen(function* () {
+      server.answer("GET https://mac.example/api/entities", data([]));
+      for (const limit of [50, 52]) {
+        server.answer(address(limit).replace("/api", "https://mac.example/api"), data(rows(2, 2)));
+      }
+      const list = yield* open(rowListQuery(film.entity, film.columns));
+      yield* reloadRowList(film);
+      expect(list.read().data?.rows).toHaveLength(2);
+      expect(server.requests.filter((name) => name.includes("links"))).toStrictEqual([]);
+    }).pipe(Effect.provide(fakeRelay(server, "Home").services));
+  },
 );
 
 it.effect("finds a row by its ID, and knows that there is none for another text", () =>

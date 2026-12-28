@@ -7,9 +7,18 @@ import { afterEach, vi } from "vite-plus/test";
 
 import { defineApi, readEndpoint } from "@clanki/contracts/api/contract";
 
+import { leaveSpace } from "./data/session.ts";
 import { request, requestDataUrl, requestEvents } from "./request.ts";
 import { Session } from "./session.ts";
-import { data, eventStream, fakeRelay, fakeServer, lateAnswer, settle } from "./testing/server.ts";
+import {
+  data,
+  eventStream,
+  fakeRelay,
+  fakeServer,
+  forget,
+  lateAnswer,
+  settle,
+} from "./testing/server.ts";
 
 const FILMS = "GET https://mac.example/api/films";
 const EVENTS = "GET https://mac.example/api/events";
@@ -21,6 +30,7 @@ const loadFilms = request(filmsApi, "GET");
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
 
 it.effect("shares one tunnel between requests, files and events", () => {
@@ -103,5 +113,24 @@ it.effect("keeps the session when the relay refuses this device, and tries again
     expect(session.hasEnded()).toBe(false);
     relay.refuses = false;
     expect(yield* loadFilms).toStrictEqual(["Amélie"]);
+  }).pipe(Effect.provide(services));
+});
+
+it.effect("ends the session of a guest when the relay refuses them", () => {
+  const { relay, services } = fakeRelay(fakeServer(), "Home");
+  relay.refuses = true;
+  return Effect.gen(function* () {
+    expect(yield* Effect.flip(loadFilms)).toMatchObject({ _tag: "SessionEnded" });
+    expect((yield* Session).hasEnded()).toBe(true);
+    expect(forget).toHaveBeenCalledWith("refused");
+  }).pipe(Effect.provide(services));
+});
+
+it.effect("lets a guest leave while the computer of the owner is off", () => {
+  const { services } = fakeRelay(fakeServer(), "Home");
+  return Effect.gen(function* () {
+    yield* leaveSpace;
+    expect((yield* Session).hasEnded()).toBe(true);
+    expect(forget).toHaveBeenCalledWith("signed-out");
   }).pipe(Effect.provide(services));
 });
