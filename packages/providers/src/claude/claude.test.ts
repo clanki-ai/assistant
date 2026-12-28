@@ -426,6 +426,29 @@ describe.skipIf(!claude)("Claude", () => {
     },
   );
 
+  it("stops at the limit of steps, in which a web search counts once, and can go on after it", async () => {
+    const session = openSession({ webSearch: true, maxSteps: 2 });
+    const searches = ["one", "two"].flatMap((id) =>
+      toAnswers({ type: "web-search", id, query: "milk" }),
+    );
+    api.script(...searches, { type: "text", text: "Too late." });
+
+    const events = await collect(session, { text: "Find milk" });
+
+    expect(events.flatMap((event) => (event.type === "tool-call" ? [event.id] : []))).toStrictEqual(
+      ["one", "two"],
+    );
+    expect(events.at(-1)).toMatchObject({ type: "error", error: { code: "step-limit-reached" } });
+    expect(JSON.stringify(events)).not.toContain("Too late.");
+
+    api.script({ type: "text", text: "Here it is." });
+    expect(await collect(session, { text: "Go on" })).toMatchObject([
+      { type: "text", delta: "Here it is." },
+      { type: "done" },
+    ]);
+    expect(JSON.stringify(api.requests().at(-1)?.messages)).toContain("Find milk");
+  });
+
   it("ends the process when the turn stops", async () => {
     api.script({ type: "hang" });
     const session = openSession();

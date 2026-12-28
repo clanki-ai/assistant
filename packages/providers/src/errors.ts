@@ -84,6 +84,18 @@ export class LimitReached extends AppError {
   }
 }
 
+export class StepLimitReached extends AppError {
+  readonly _tag = "StepLimitReached";
+
+  constructor(vendor: string) {
+    super(
+      `${vendor} stopped before it was done, because this took too many steps.`,
+      "step-limit-reached",
+      502,
+    );
+  }
+}
+
 export class OutcomeNotSaved extends AppError {
   readonly _tag = "OutcomeNotSaved";
 
@@ -101,6 +113,7 @@ export type AiError =
   | CallNotWaiting
   | ProviderFailed
   | LimitReached
+  | StepLimitReached
   | OutcomeNotSaved;
 
 export class TurnEnded extends AppError {

@@ -2,7 +2,11 @@ import type { AgentTool } from "@clanki/providers";
 
 import { TASK_PROMPT, THREAD_PROMPT } from "./tasks.ts";
 
-export const AGENT_MAX_STEPS = 16;
+/**
+ * Only stops an answer that runs away: the prompts say how much work a question deserves. This is
+ * enough for research, and to build an app or automation, when the model does one thing at a time.
+ */
+export const AGENT_MAX_STEPS = 40;
 
 /** One line for each server. The quotes keep its name, which it chose itself, on that line. */
 function listServers(tools: ReadonlyArray<Pick<AgentTool, "name" | "origin">>): string {
