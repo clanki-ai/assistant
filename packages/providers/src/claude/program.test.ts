@@ -14,6 +14,9 @@ import { MemoryToolCallStore } from "../testing/memory-tool-call-store.ts";
 import type { AiProvider } from "../types.ts";
 import { createClaudeProvider } from "./index.ts";
 
+/** Also opens it, like Claude Code, because the sign-in waits 2 seconds for that. */
+const OPEN_PAGE = `echo 'https://claude.ai/login'; "$BROWSER" 'https://claude.ai/login'`;
+
 const openSession = (provider: AiProvider) =>
   provider.openSession({
     systemPrompt: "You are a test.",
@@ -226,7 +229,7 @@ describe("the claude program", () => {
   });
 
   it("fails the sign-in, not the server, when the page cannot be shown", async () => {
-    const provider = await createProvider("echo 'https://claude.ai/login'; read code");
+    const provider = await createProvider(`${OPEN_PAGE}; read code`);
     const signIn = Effect.runPromise(
       provider.signIn({
         onUrl: () => Promise.reject(new Error("The browser is gone")),
@@ -240,24 +243,29 @@ describe("the claude program", () => {
     });
   });
 
-  it("ends a sign-in that does not want to end", async () => {
-    const provider = await createProvider(
-      "echo $$ > pid; trap '' TERM; echo 'https://claude.ai/login'; while :; do sleep 0.1; done",
-    );
-    const cancel = new AbortController();
+  it.effect("ends a sign-in that does not want to end", () =>
+    Effect.gen(function* () {
+      const provider = yield* Effect.promise(() =>
+        createProvider(
+          "trap '' TERM; echo $$ > pid; echo 'https://claude.ai/login'; while :; do sleep 0.1; done",
+        ),
+      );
+      const page = Promise.withResolvers<undefined>();
+      const signIn = yield* provider
+        .signIn({
+          onUrl: () => page.resolve(undefined),
+          readCode: () => new Promise<string>(() => {}),
+        })
+        .pipe(Effect.forkChild);
+      const pid = yield* Effect.promise(readPid);
+      yield* inFastTime(Effect.promise(() => page.promise));
+      expect(() => process.kill(pid, 0)).not.toThrow();
 
-    const signIn = Effect.runPromise(
-      provider.signIn({
-        onUrl: () => cancel.abort(),
-        readCode: () => new Promise<string>(() => {}),
-      }),
-      { signal: cancel.signal },
-    );
+      yield* inFastTime(Fiber.interrupt(signIn));
 
-    await expect(signIn).rejects.toThrow("interrupted");
-    const pid = Number(await readFile(join(directory, "pid"), "utf8"));
-    expect(() => process.kill(pid, 0)).toThrow("ESRCH");
-  });
+      expect(() => process.kill(pid, 0)).toThrow("ESRCH");
+    }),
+  );
 
   it("keeps the lockdown when extra environment contradicts it", async () => {
     const provider = await createProvider(`env > environment\necho '{"loggedIn":false}'`, {
@@ -272,7 +280,7 @@ describe("the claude program", () => {
   });
 
   it("says so when the sign-in failed", async () => {
-    const provider = await createProvider("echo 'https://claude.ai/login'; read code; exit 1");
+    const provider = await createProvider(`${OPEN_PAGE}; read code; exit 1`);
 
     await expect(
       Effect.runPromise(
