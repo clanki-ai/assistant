@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -144,8 +144,6 @@ async function attempt(args: Record<string, unknown>) {
 }
 
 describe("Grok sandbox", () => {
-  const thisFile = import.meta.filename;
-
   it.each(["shellArgs", "shellStreamArgs", "backgroundShellSpawnArgs"])(
     "refuses a shell command (%s)",
     async (kind) => {
@@ -166,8 +164,17 @@ describe("Grok sandbox", () => {
     },
   );
 
+  it("cannot read files on this machine", async () => {
+    const path = join(directory, "private");
+    await writeFile(path, "what it says");
+
+    const answer = await attempt({ readArgs: { path, toolCallId: "call" } });
+
+    expect(answer).toContain("fileNotFound");
+    expect(answer).not.toContain("what it says");
+  });
+
   it.each([
-    ["read", { readArgs: { path: thisFile, toolCallId: "call" } }, "fileNotFound"],
     [
       "search",
       { grepArgs: { path: homedir(), pattern: "a", toolCallId: "call" } },

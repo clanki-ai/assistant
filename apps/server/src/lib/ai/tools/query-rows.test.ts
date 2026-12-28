@@ -42,16 +42,18 @@ it("reads rows without approval, refuses all else, and says when an answer is to
     { sql: "SELECT * FROM sessions" },
     { sql: "SELECT hex(zeroblob(50000)) AS body FROM entity_book" },
   ];
-  const results: Array<Awaited<ReturnType<Turn["gate"]["run"]>>> = [];
+  const asked = Promise.withResolvers<Array<Awaited<ReturnType<Turn["gate"]["run"]>>>>();
   runTurn.mockImplementationOnce(async ({ gate }) => {
+    const answers = [];
     for (const [index, args] of queries.entries()) {
-      results.push(await gate.run({ id: `call-${index}`, name: "query_rows", args }));
+      answers.push(await gate.run({ id: `call-${index}`, name: "query_rows", args }));
     }
+    asked.resolve(answers);
   });
 
   await callApi(threadRoute, "POST", { body: { text: "Which books do I have?" } });
 
-  await vi.waitFor(() => expect(results).toHaveLength(queries.length));
+  const results = await asked.promise;
   expect(results.map(({ isError }) => isError)).toStrictEqual([false, true, true, false]);
   const [found, write, otherTable, long] = results.map(({ text }) => text);
   expect(found).toBe('[{"title":"Emma"}]');

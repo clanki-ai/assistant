@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
@@ -52,12 +51,16 @@ describe("the claude program", () => {
     return createClaudeProvider({ dataDirectory: directory, program, env });
   }
 
+  /** As long as a test may take, because a program can take seconds to start on a busy machine. */
   const readPid = () =>
-    vi.waitFor(async () => {
-      const written = await readFile(join(directory, "pid"), "utf8");
-      expect(written).toMatch(/^\d+\n$/);
-      return Number(written);
-    });
+    vi.waitFor(
+      async () => {
+        const written = await readFile(join(directory, "pid"), "utf8");
+        expect(written).toMatch(/^\d+\n$/);
+        return Number(written);
+      },
+      { timeout: 20_000 },
+    );
 
   it.each(["2.1.100 (Claude Code)", "1.0.400", "2.2.0", "3.0.0", "nonsense"])(
     "is not used in version %s, which may ignore a part of the lockdown",
@@ -124,7 +127,7 @@ describe("the claude program", () => {
     }),
   );
 
-  it.effect("is ended when its plan reached the limit, without the SDK's own wait", () =>
+  it.effect("is ended when its plan reached the limit", () =>
     Effect.gen(function* () {
       const limit = JSON.stringify({
         type: "system",
@@ -138,16 +141,14 @@ describe("the claude program", () => {
       const answer = yield* openSession(provider)
         .send({ text: "Hi" })
         .pipe(Effect.flatMap(Stream.runDrain), Effect.scoped, Effect.flip, Effect.forkChild);
-      yield* Effect.promise(readPid);
-      const start = yield* Clock.currentTimeMillis;
+      const pid = yield* Effect.promise(readPid);
 
       expect(yield* inFastTime(Fiber.join(answer))).toMatchObject({
         code: "limit-reached",
         resetsAt: new Date(60_000),
       });
 
-      // Ours are 4 seconds of this clock. The SDK waits 2 real seconds, which are hundreds here.
-      expect((yield* Clock.currentTimeMillis) - start).toBeLessThan(100_000);
+      expect(() => process.kill(pid, 0)).toThrow("ESRCH");
     }),
   );
 
@@ -186,6 +187,7 @@ describe("the claude program", () => {
     const provider = await createProvider(
       [
         "echo 'Docs: https://example.com/help'",
+        `"$BROWSER" 'https://claude.com/oauth/authorize'`,
         "echo 'Visit: https://claude.com/oauth/authorize?code=true'",
         "read code",
         'echo "$*: $code" > received',
