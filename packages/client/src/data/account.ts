@@ -77,7 +77,7 @@ export const deletePairingLink = (id: string) =>
   request(pairingLinkApi, "DELETE", { params: { id }, keepalive: true });
 
 /**
- * The desktop app looks for updates itself. This only asks whether one is ready, which the phone app
+ * The computer looks for updates itself. This only asks whether one is ready, which the phone app
  * may do too.
  */
 export const desktopUpdateQuery = defineQuery(() => ({
@@ -94,7 +94,10 @@ const ASK_AGAIN_AFTER = "3 seconds";
 /** Installing has taken more than a minute on a Mac. */
 const LONGEST_UPDATE_MS = 3 * 60_000;
 
-/** For a phone, which stays open while the desktop app is away. Ends once the new version answers. */
+/**
+ * For a phone, which stays open while the computer is away. Ends once the new version answers, or the old
+ * one with `hasFailed`.
+ */
 export const updateComputer = Effect.gen(function* () {
   const before = yield* installDesktopUpdate;
   yield* show(desktopUpdateQuery(), before);
@@ -109,12 +112,14 @@ export const updateComputer = Effect.gen(function* () {
       // A server that is stopping can still refuse.
       Effect.catchTag(["Unreachable", "Refused"], () => Effect.succeed(null)),
     );
-    if (now && now.current !== before.current) {
+    if (now && (now.current !== before.current || now.hasFailed)) {
       yield* show(desktopUpdateQuery(), now);
       return;
     }
   } while ((yield* Clock.currentTimeMillis) - startedAt < LONGEST_UPDATE_MS);
   return yield* Effect.fail(
-    new Unreachable({ message: "The new version did not start. Open Clanki on your computer." }),
+    new Unreachable({
+      message: "Clanki has not come back yet. If this takes long, look at it on your computer.",
+    }),
   );
 });

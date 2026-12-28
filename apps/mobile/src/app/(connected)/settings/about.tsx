@@ -53,7 +53,7 @@ function ComputerSection() {
   const reload = useMutation(reloadDesktopUpdate);
   const install = useMutation(updateComputer);
 
-  // A server without the desktop app, which its owner updates in another way.
+  // It runs from source, without the desktop app. Its owner updates it in another way.
   if (update === null) {
     return null;
   }
@@ -85,6 +85,12 @@ function ComputerSection() {
           />
         )}
         <ErrorAlert title="Could not finish the update" error={updateError} />
+        {update?.hasFailed && !install.isPending && !updateError ? (
+          <ErrorAlert
+            title="The update did not work"
+            error={`Clanki went back to version ${update.current}. Your data is still there.`}
+          />
+        ) : null}
         {isTooOld ? (
           <RowGroup>
             <InfoRow
@@ -96,8 +102,10 @@ function ComputerSection() {
         {update ? (
           <RowGroup>
             <InfoRow
-              title="App"
-              detail={update.current && !update.version ? "Up to date" : undefined}
+              title="Clanki"
+              detail={
+                update.current && !update.version && !update.hasFailed ? "Up to date" : undefined
+              }
               value={update.current ?? "From source"}
             />
             {update.version ? (

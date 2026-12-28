@@ -3,16 +3,21 @@ import * as Schema from "effect/Schema";
 import { strictStruct } from "../schema.ts";
 
 export const desktopUpdateSchema = Schema.Struct({
-  /** The version of the installed app. From source it has none. */
+  /** The installed version. From source it has none. */
   current: Schema.NullOr(Schema.String),
-  /** The newer version that is downloaded, and installed when the app starts again. */
+  /** The newer version that is downloaded, and installed when Clanki starts again. */
   version: Schema.NullOr(Schema.String),
   /** What its release says, as text. */
   notes: Schema.NullOr(Schema.String),
+  /** Whether the last update went back to `current`. Only a server without the desktop app can. */
+  hasFailed: Schema.optionalKey(Schema.Boolean),
 });
 export type DesktopUpdate = typeof desktopUpdateSchema.Type;
 
-/** What the server asks the desktop app. */
+/**
+ * What the server asks the desktop app, or the launcher of a server without it. That launcher can be
+ * older than the server, so it must keep understanding this.
+ */
 export const desktopUpdateRequestSchema = strictStruct({
   type: Schema.Literal("update"),
   id: Schema.Int,

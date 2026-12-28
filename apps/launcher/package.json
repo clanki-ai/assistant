@@ -7,7 +7,9 @@
     "smoke": "node scripts/smoke.ts"
   },
   "dependencies": {
-    "@clanki/server-process": "workspace:*"
+    "@clanki/contracts": "workspace:*",
+    "@clanki/server-process": "workspace:*",
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@clanki/bundle": "workspace:*",

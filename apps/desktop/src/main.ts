@@ -39,8 +39,9 @@ import { createSetup } from "./setup.ts";
 import { InvalidSettings, openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
 import { startServer, type Server } from "@clanki/server-process";
+import { answerUpdateRequest } from "@clanki/server-process/updates";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
-import { answerUpdateRequest, type Updates, watchForUpdates } from "./updates.ts";
+import { type Updates, watchForUpdates } from "./updates.ts";
 import { createVault, hasKeychain } from "./vault.ts";
 
 // Before anything can fail, also reading the environment.

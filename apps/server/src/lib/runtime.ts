@@ -23,6 +23,7 @@ import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
 import { createMissingLinkIndexes } from "@clanki/ontology/links";
 import { startMail } from "#/lib/mail.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
+import { tellParent } from "#/lib/parent.ts";
 import { runEffect, startServices, stopServices } from "#/lib/services.ts";
 import { flushServerSentry, initServerSentry } from "#/lib/sentry/server.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
@@ -45,6 +46,8 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   }
   // Creates it, or refuses to start when others could have read it.
   getLocalSecret(config);
+  // These can take long after an update. Whoever started this server then knows that it still works.
+  tellParent("migrating");
   await initDatabase({ file: config.databaseFile, migrationsFolder });
 
   await startServices();
@@ -52,6 +55,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   await runEffect(loadSettings);
   await runEffect(createMissingLinkIndexes);
   await runEffect(updateIntegrationTables);
+  tellParent("migrated");
   if (holder.clankiHasStarted) {
     // A reload that did not replace the services. The jobs of replaced ones have stopped with them.
     await runEffect(JobRunner.use((runner) => runner.stop(0)));

@@ -8,6 +8,18 @@ in use. The programs find the data folder by where they are themselves. `clanki 
 for launchd or systemd that runs `src/launcher.ts`, which starts the server as its child. The other
 commands need the database, so `scripts/clanki.ts` of the server has them.
 
+The launcher looks for a new version every hour and downloads it with `install.sh --download`. For an
+update from the phone it stops the server, copies the database, and starts the new version. When that
+works it changes `current`. Otherwise it puts the copy back and starts the old version, as it also does
+after a power cut halfway. The launcher itself keeps running and only gets replaced at the next start of
+the service, so **a new server must work with the launchers of older versions**:
+
+- `describeVersion` in `src/paths.ts` says which files they need, and where.
+- They read `clanki-server.json` of a release, which "Server release" writes.
+- The server tells them `migrating`, `migrated` and `ready`, and asks what is in
+  `packages/contracts/src/api/desktop-update.ts`.
+- They copy `data/clanki.db`. Whatever else a new version changes in the data folder stays changed.
+
 `pnpm server:archive` builds the archive for your own system in `dist/server`. To install that one, set
 `CLANKI_DOWNLOAD_URL` to `file://` with the path of that folder, and run `install.sh` from it. This uses
 your home folder, so set `HOME` and `CLANKI_HOME` to temporary folders. The service itself always

@@ -133,7 +133,9 @@ it("asks nothing once the desktop app is gone", async () => {
   const send = vi.fn<() => void>();
   const gone: unknown = Object.assign(Object.create(process), { connected: false, send });
   vi.stubGlobal("process", gone);
-  await expect(runEffect(runTailscale("check"))).rejects.toThrow("The desktop app is gone");
+  await expect(runEffect(runTailscale("check"))).rejects.toThrow(
+    "The program that started Clanki is gone",
+  );
   expect(send).not.toHaveBeenCalled();
 });
 

@@ -205,7 +205,7 @@ export const tailscaleApi = defineApi("/api/tailscale", {
   GET: readEndpoint({ data: Schema.NullOr(tailscaleStateSchema), topics: "none" }),
   PUT: endpoint({ body: switchTailscaleSchema, data: Schema.NullOr(tailscaleStateSchema) }),
 });
-/** Of the desktop app that runs the server, which does not tell the server about an update. */
+/** Of the desktop app or launcher that runs the server, which does not tell it about an update. */
 export const desktopUpdateApi = defineApi("/api/desktop-update", {
   GET: readEndpoint({ data: Schema.NullOr(desktopUpdateSchema), topics: "none" }),
   /** Starts the app again with the update. */
