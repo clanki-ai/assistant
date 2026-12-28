@@ -1,3 +1,4 @@
+import { CLOSED_AS, isBusy } from "./call-steps.ts";
 import type { QuestionPart } from "./questions.ts";
 import type { Chat, ChatMessage, ChatPart, TurnEvent } from "./types.ts";
 
@@ -76,13 +77,9 @@ export function applyTurnEvent(message: ChatMessage, event: TurnEvent): ChatMess
 /** Nothing can approve, finish or answer something after its turn, whatever was saved about it. */
 function closePart(part: ChatPart): ChatPart {
   if (part.type === "question") {
-    return part.state === "waiting" ? { ...part, state: "cancelled" } : part;
+    return isBusy(part.state) ? { ...part, state: CLOSED_AS[part.state] } : part;
   }
-  if (part.type !== "tool-call") {
-    return part;
-  }
-  if (part.state === "waiting" || part.state === "ready") {
-    return { ...part, state: "cancelled" };
-  }
-  return part.state === "running" ? { ...part, state: "failed" } : part;
+  return part.type === "tool-call" && isBusy(part.state)
+    ? { ...part, state: CLOSED_AS[part.state] }
+    : part;
 }

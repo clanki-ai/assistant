@@ -1,5 +1,5 @@
 import type { ToolCallStore } from "@clanki/providers";
-import { and, asc, eq, inArray, max, min, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, max, min, not, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -22,6 +22,11 @@ import {
   storedReplySchema,
 } from "@clanki/contracts/chats/questions";
 import { planTaskRetry } from "./task-retries.ts";
+import {
+  CLOSED_AS,
+  type QuestionStep,
+  type ToolCallStep,
+} from "@clanki/contracts/chats/call-steps";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
 import { isSilent } from "@clanki/contracts/chats/silence";
@@ -35,6 +40,24 @@ import {
   storedPartSchema,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
+
+/**
+ * One statement that checks where the step begins, so two answers that arrive together cannot both
+ * succeed.
+ */
+const takeStep = (
+  db: Database,
+  which: SQL | undefined,
+  ...[from, to, result]: [...(ToolCallStep | QuestionStep), result?: string]
+) =>
+  db
+    .update(toolCalls)
+    .set({ state: to, ...(result === undefined ? {} : { result }) })
+    .where(and(which, eq(toolCalls.state, from)))
+    .returning({ id: toolCalls.callId });
+
+const isCall = (chatId: string, callId: string) =>
+  and(eq(toolCalls.chatId, chatId), eq(toolCalls.callId, callId));
 
 /** Not by the id of the session, because a chat that moved to another provider has a new one. */
 export const createToolCallStore = Effect.fnUntraced(function* (chatId: string) {
@@ -58,22 +81,9 @@ export const createToolCallStore = Effect.fnUntraced(function* (chatId: string) 
         )
         .pipe(Effect.map((added) => added.length > 0)),
 
-    // One statement, so two answers that arrive together cannot both succeed.
-    move: ({ callId }, from, to, result) =>
+    move: ({ callId }, ...step) =>
       db
-        .query((database) =>
-          database
-            .update(toolCalls)
-            .set({ state: to, ...(result === undefined ? {} : { result }) })
-            .where(
-              and(
-                eq(toolCalls.chatId, chatId),
-                eq(toolCalls.callId, callId),
-                eq(toolCalls.state, from),
-              ),
-            )
-            .returning({ callId: toolCalls.callId }),
-        )
+        .query((database) => takeStep(database, isCall(chatId, callId), ...step))
         .pipe(Effect.map((moved) => moved.length > 0)),
   };
   return store;
@@ -273,28 +283,20 @@ function toQuestionPart({
 /** Returns those that the user did not answer meanwhile. */
 export const leaveQuestionsOpen = (chatId: string, ids: readonly string[]) =>
   query((db) =>
-    db
-      .update(toolCalls)
-      .set({ state: "open" })
-      .where(
-        and(
-          eq(toolCalls.chatId, chatId),
-          inArray(toolCalls.callId, ids),
-          eq(toolCalls.state, "waiting"),
-        ),
-      )
-      .returning({ id: toolCalls.callId }),
+    takeStep(
+      db,
+      and(eq(toolCalls.chatId, chatId), inArray(toolCalls.callId, ids)),
+      "waiting",
+      "open",
+    ),
   );
-
-const isOpenQuestion = (chatId: string) =>
-  and(eq(toolCalls.chatId, chatId), eq(toolCalls.state, "open"));
 
 export const findOpenQuestions = Effect.fnUntraced(function* (chatId: string, id: string) {
   const [call] = yield* query((db) =>
     db
       .select()
       .from(toolCalls)
-      .where(and(isOpenQuestion(chatId), eq(toolCalls.callId, id))),
+      .where(and(isCall(chatId, id), eq(toolCalls.state, "open"))),
   );
   return call ? toQuestionPart(call).questions : null;
 });
@@ -302,33 +304,21 @@ export const findOpenQuestions = Effect.fnUntraced(function* (chatId: string, id
 /** Also of one that was open until this reply moved the chat to another provider. */
 export const saveLateReply = (chatId: string, id: string, reply: QuestionReply) =>
   query((db) =>
-    db
-      .update(toolCalls)
-      .set({ state: "finished", result: JSON.stringify(reply) })
-      .where(
-        and(
-          eq(toolCalls.chatId, chatId),
-          eq(toolCalls.callId, id),
-          inArray(toolCalls.state, ["open", "cancelled"]),
-        ),
-      ),
+    db.batch([
+      takeStep(db, isCall(chatId, id), "open", "finished", JSON.stringify(reply)),
+      takeStep(db, isCall(chatId, id), "cancelled", "finished", JSON.stringify(reply)),
+    ]),
   );
-
-const closeQuestions = (db: Database, chatId: string) =>
-  db
-    .update(toolCalls)
-    .set({ state: "cancelled" })
-    .where(isOpenQuestion(chatId))
-    .returning({ id: toolCalls.callId });
 
 /** Those of earlier answers. The user can still answer those in `asked`, also when they are left open. */
 export const closeOlderQuestions = (chatId: string, asked: readonly string[]) =>
   query((db) =>
-    db
-      .update(toolCalls)
-      .set({ state: "cancelled" })
-      .where(and(isOpenQuestion(chatId), not(inArray(toolCalls.callId, asked))))
-      .returning({ id: toolCalls.callId }),
+    takeStep(
+      db,
+      and(eq(toolCalls.chatId, chatId), not(inArray(toolCalls.callId, asked))),
+      "open",
+      "cancelled",
+    ),
   ).pipe(Effect.map((closed) => closed.length > 0));
 
 export const loadChat = Effect.fnUntraced(function* ({
@@ -484,7 +474,9 @@ export const saveAnswerStart = Effect.fnUntraced(function* (
             waiting.map(({ id }) => id),
           ),
         ),
-      ...(switchedTo === null ? [] : [closeQuestions(db, chatId)]),
+      ...(switchedTo === null
+        ? []
+        : [takeStep(db, eq(toolCalls.chatId, chatId), "open", "cancelled")]),
       ...(firstWaiting && switchedTo !== null
         ? [
             db
@@ -546,14 +538,9 @@ export const saveAnswerParts = ({ id, parts }: ChatMessage) =>
 function closeToolCalls(db: Database, chatId?: string) {
   const inChat = chatId === undefined ? undefined : eq(toolCalls.chatId, chatId);
   return [
-    db
-      .update(toolCalls)
-      .set({ state: "cancelled" })
-      .where(and(inChat, inArray(toolCalls.state, ["waiting", "ready"]))),
-    db
-      .update(toolCalls)
-      .set({ state: "failed", result: "Nobody knows whether this took effect." })
-      .where(and(inChat, eq(toolCalls.state, "running"))),
+    takeStep(db, inChat, "waiting", CLOSED_AS.waiting),
+    takeStep(db, inChat, "ready", CLOSED_AS.ready),
+    takeStep(db, inChat, "running", CLOSED_AS.running, "Nobody knows whether this took effect."),
   ] as const;
 }
 
