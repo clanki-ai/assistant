@@ -1,4 +1,4 @@
-import { Mail, RefreshCw, Unplug } from "lucide-react";
+import { RefreshCw, Unplug } from "lucide-react";
 import { useState } from "react";
 
 import { entitiesQuery } from "@clanki/client/data/entities";
@@ -7,32 +7,36 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
-import { GmailConnectForm } from "#/components/settings/GmailConnectForm.tsx";
+import { AppPasswordForm } from "#/components/settings/AppPasswordForm.tsx";
+import { IcloudCalendars } from "#/components/settings/IcloudCalendars.tsx";
 import { IconTile, IntegrationItem } from "#/components/settings/IntegrationItem.tsx";
+import type { SyncedServiceInfo } from "#/components/settings/synced-services.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type GmailBadge = { label: string; variant: "default" | "secondary" | "destructive" };
+type StatusBadge = { label: string; variant: "default" | "secondary" | "destructive" };
 
-const STATUS_BADGES: Record<IntegrationRecord["status"], GmailBadge | null> = {
+const STATUS_BADGES: Record<IntegrationRecord["status"], StatusBadge | null> = {
   connected: { label: "Connected", variant: "default" },
   syncing: { label: "Importing", variant: "secondary" },
   error: { label: "Needs attention", variant: "destructive" },
   disconnected: null,
 };
 
-export function GmailItem({
+export function SyncedServiceItem({
+  service,
   integration,
   onOpen,
 }: {
+  service: SyncedServiceInfo;
   integration: IntegrationRecord | undefined;
   onOpen: () => void;
 }) {
+  const { name, icon: Icon, summary } = service;
   // The group says already that it is connected.
   const badge =
     integration && integration.status !== "connected" ? STATUS_BADGES[integration.status] : null;
@@ -40,47 +44,61 @@ export function GmailItem({
     <IntegrationItem
       icon={
         <IconTile>
-          <Mail className="size-5" aria-hidden />
+          <Icon className="size-5" aria-hidden />
         </IconTile>
       }
-      name="Gmail"
+      name={name}
       status={badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
-      description="Imports your newest mail"
+      description={summary}
       onOpen={onOpen}
     />
   );
 }
 
-export function GmailDetails({ integration }: { integration: IntegrationRecord | undefined }) {
+export function SyncedServiceDetails({
+  service,
+  integration,
+}: {
+  service: SyncedServiceInfo;
+  integration: IntegrationRecord | undefined;
+}) {
+  const { name, icon: Icon } = service;
   const badge = integration ? STATUS_BADGES[integration.status] : null;
   return (
-    <Card className="shrink-0" role="group" aria-label="Gmail">
+    <Card className="shrink-0" role="group" aria-label={name}>
       <CardHeader>
         <div className="flex items-start gap-3">
           <IconTile>
-            <Mail className="size-5" aria-hidden />
+            <Icon className="size-5" aria-hidden />
           </IconTile>
           <div className="min-w-0 flex-1 space-y-1">
             <CardTitle className="flex flex-wrap items-center gap-2">
-              Gmail
+              {name}
               {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
             </CardTitle>
-            <CardDescription>Imports your newest mail, without attachments.</CardDescription>
+            <CardDescription>{service.description}</CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {integration && integration.status !== "disconnected" ? (
-          <ConnectedGmail integration={integration} />
+          <ConnectedService service={service} integration={integration} />
         ) : (
-          <GmailConnectForm knownAddress={null} />
+          <AppPasswordForm service={service} knownAddress={null} />
         )}
       </CardContent>
     </Card>
   );
 }
 
-function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
+function ConnectedService({
+  service,
+  integration,
+}: {
+  service: SyncedServiceInfo;
+  integration: IntegrationRecord;
+}) {
+  const { name, vendor, password, content } = service;
   const { id, address, status, lastSyncAt, lastSyncError, failedMessages } = integration;
   const [isReplacingKey, setIsReplacingKey] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -90,25 +108,34 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
   const table = entities?.find(({ managedBy }) => managedBy === integration.type);
 
   if (isReplacingKey) {
-    return <GmailConnectForm knownAddress={address} onDone={() => setIsReplacingKey(false)} />;
+    return (
+      <AppPasswordForm
+        service={service}
+        knownAddress={address}
+        onDone={() => setIsReplacingKey(false)}
+      />
+    );
   }
   return (
     <>
       <dl className="m-0 grid gap-2 sm:grid-cols-2">
-        <MetaItem label="Mailbox">{address}</MetaItem>
+        <MetaItem label={service.accountLabel}>{address}</MetaItem>
         <MetaItem label="Last checked">
-          {lastSyncAt ? formatEntityDate(lastSyncAt) : "Importing your newest mail…"}
+          {lastSyncAt ? formatEntityDate(lastSyncAt) : `Importing your ${content}…`}
         </MetaItem>
       </dl>
 
-      <ErrorAlert title="Could not disconnect Gmail" error={disconnect.error} />
-      <ErrorAlert title="Could not find the table with your mail" error={entitiesError} />
+      <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
+      <ErrorAlert title={`Could not find the table with your ${content}`} error={entitiesError} />
       {lastSyncError && status !== "error" ? (
         <Alert>
           <AlertDescription>{lastSyncError}</AlertDescription>
         </Alert>
       ) : (
-        <ErrorAlert title="Could not check for new mail" error={lastSyncError ?? sync.error} />
+        <ErrorAlert
+          title={`Could not check for new ${content}`}
+          error={lastSyncError ?? sync.error}
+        />
       )}
 
       {failedMessages > 0 ? (
@@ -122,7 +149,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
       <div className="flex flex-wrap gap-2 pointer-coarse:items-center">
         {status === "error" ? (
           <Button size="sm" onClick={() => setIsReplacingKey(true)}>
-            Enter a new app password
+            Enter a new {password.name}
           </Button>
         ) : null}
         <Button
@@ -132,7 +159,7 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
           onClick={() => sync.run(id)}
         >
           <RefreshCw className={sync.isPending ? "animate-spin" : ""} aria-hidden />
-          {status === "error" ? "Try again" : "Check for new mail"}
+          {status === "error" ? "Try again" : `Check for new ${content}`}
         </Button>
         {table ? <EntityButton name={table.name} size="sm" /> : null}
         <Button
@@ -146,16 +173,18 @@ function ConnectedGmail({ integration }: { integration: IntegrationRecord }) {
         </Button>
       </div>
 
+      {integration.type === "icloud" ? <IcloudCalendars integrationId={id} /> : null}
+
       <ConfirmDialog
         open={isConfirming}
         onOpenChange={setIsConfirming}
-        title="Disconnect Gmail?"
+        title={`Disconnect ${name}?`}
         action="Disconnect"
         onConfirm={() => disconnect.run(id)}
       >
-        Imported mail stays. The app password keeps working until you{" "}
-        <a href={gmail.keyUrl} target="_blank" rel="noopener noreferrer">
-          delete it at Google
+        {service.afterDisconnect} The {password.name} keeps working until you{" "}
+        <a href={password.url} target="_blank" rel="noopener noreferrer">
+          delete it at {vendor}
         </a>
         .
       </ConfirmDialog>

@@ -5,6 +5,7 @@ import { integrationsApi } from "@clanki/contracts/api/endpoints";
 
 import { runAuthenticatedApiEffect, whileSenderWaits } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
+import { connectIcloud } from "@clanki/integrations/icloud/icloud-sync";
 import { listIntegrations, requireIntegration } from "@clanki/integrations/integrations";
 import { connectMailbox } from "@clanki/integrations/mail/mail-sync";
 
@@ -20,7 +21,9 @@ export const integrationsRoute = defineRoute(integrationsApi, {
     runAuthenticatedApiEffect(request, (userId) =>
       Effect.gen(function* () {
         const input = yield* readBody(MAX_BODY_BYTES);
-        const id = yield* whileSenderWaits(request, connectMailbox(userId, input));
+        const id = yield* input.type === "gmail"
+          ? whileSenderWaits(request, connectMailbox(userId, input))
+          : whileSenderWaits(request, connectIcloud(userId, input));
         return apiSuccess(yield* requireIntegration(id, userId), 201);
       }),
     ),

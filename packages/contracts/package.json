@@ -34,6 +34,7 @@
     "./connect/proof": "./src/connect/proof.ts",
     "./connect/relay": "./src/connect/relay.ts",
     "./errors": "./src/errors.ts",
+    "./integrations/icloud": "./src/integrations/icloud.ts",
     "./integrations/mail/provider": "./src/integrations/mail/provider.ts",
     "./integrations/mail/types": "./src/integrations/mail/types.ts",
     "./integrations/mcp": "./src/integrations/mcp.ts",

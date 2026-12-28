@@ -12,7 +12,8 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { GmailItem, GmailDetails } from "#/components/settings/GmailIntegration.tsx";
+import { SyncedServiceDetails, SyncedServiceItem } from "#/components/settings/SyncedService.tsx";
+import { syncedServices, type SyncedServiceInfo } from "#/components/settings/synced-services.ts";
 import {
   IconTile,
   IntegrationGroup,
@@ -28,7 +29,7 @@ import { Button } from "@/components/ui/button";
 const route = getRouteApi("/_authenticated");
 
 type Opened =
-  | { type: "gmail" }
+  | { type: "synced"; service: SyncedServiceInfo }
   | { type: "custom" }
   | { type: "entry"; entry: McpCatalogEntry }
   | { type: "server"; id: string };
@@ -36,9 +37,9 @@ type Opened =
 export function IntegrationsSection() {
   const { session } = route.useRouteContext();
   const isDesktop = session.kind === "desktop";
-  const { data: integrations, ...mail } = useQuery(integrationsQuery());
+  const { data: integrations, ...synced } = useQuery(integrationsQuery());
   const { data: servers, ...mcp } = useQuery(mcpServersQuery());
-  const refreshMail = useMutation(refreshIntegrations);
+  const refreshSynced = useMutation(refreshIntegrations);
   const refreshServers = useMutation(refreshMcpServers);
   const check = useMutation(checkMcpServers);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -50,8 +51,11 @@ export function IntegrationsSection() {
     checkNow();
   }, []);
 
-  const gmail = integrations?.at(0);
-  const isGmailConnected = gmail !== undefined && gmail.status !== "disconnected";
+  const findSynced = ({ type }: SyncedServiceInfo) =>
+    integrations?.find((integration) => integration.type === type);
+  const isConnected = (service: SyncedServiceInfo) =>
+    (findSynced(service)?.status ?? "disconnected") !== "disconnected";
+  const connectedServices = syncedServices.filter((service) => isConnected(service));
   const server =
     opened?.type === "server" ? servers?.find(({ id }) => id === opened.id) : undefined;
   const hasServers = servers !== undefined && servers.length > 0;
@@ -60,11 +64,19 @@ export function IntegrationsSection() {
       ? mcpCatalog.filter(({ id }) => !servers.some(({ catalogId }) => catalogId === id))
       : [];
   const close = () => setOpened(null);
-  const gmailItem = integrations ? (
-    <GmailItem key="gmail" integration={gmail} onOpen={() => setOpened({ type: "gmail" })} />
-  ) : null;
+  const showSynced = (service: SyncedServiceInfo) => (
+    <SyncedServiceItem
+      key={service.type}
+      service={service}
+      integration={findSynced(service)}
+      onOpen={() => setOpened({ type: "synced", service })}
+    />
+  );
+  const availableServices = integrations
+    ? syncedServices.filter((service) => !isConnected(service))
+    : [];
   const available = [
-    ...(isGmailConnected ? [] : [{ name: "Gmail", item: gmailItem }]),
+    ...availableServices.map((service) => ({ name: service.name, item: showSynced(service) })),
     ...entries.map((entry) => ({
       name: entry.name,
       item: (
@@ -82,11 +94,13 @@ export function IntegrationsSection() {
     })),
   ].toSorted((one, other) => one.name.localeCompare(other.name));
 
-  const mailProblem = (
+  const syncedProblem = (
     <ErrorAlert
-      title={integrations ? "Could not refresh Gmail" : "Could not load Gmail"}
-      error={mail.error}
-      action={<RetryButton isBusy={mail.isLoading} onRetry={refreshMail.run} />}
+      title={
+        integrations ? "Could not refresh Gmail and iCloud" : "Could not load Gmail and iCloud"
+      }
+      error={synced.error}
+      action={<RetryButton isBusy={synced.isLoading} onRetry={refreshSynced.run} />}
     />
   );
   const serverProblems = (
@@ -104,11 +118,11 @@ export function IntegrationsSection() {
     </>
   );
 
-  if (opened?.type === "gmail" && integrations) {
+  if (opened?.type === "synced" && integrations) {
     return (
       <Details onBack={close}>
-        {mailProblem}
-        <GmailDetails integration={gmail} />
+        {syncedProblem}
+        <SyncedServiceDetails service={opened.service} integration={findSynced(opened.service)} />
       </Details>
     );
   }
@@ -141,14 +155,14 @@ export function IntegrationsSection() {
   }
   return (
     <>
-      {mailProblem}
+      {syncedProblem}
       {serverProblems}
-      {(!integrations && !mail.error) || (!servers && !mcp.error) ? (
+      {(!integrations && !synced.error) || (!servers && !mcp.error) ? (
         <CollectionStatusCard message="Loading your services…" />
       ) : null}
-      {isGmailConnected || hasServers ? (
+      {connectedServices.length > 0 || hasServers ? (
         <IntegrationGroup title="Connected">
-          {isGmailConnected ? gmailItem : null}
+          {connectedServices.map((service) => showSynced(service))}
           {servers?.map((connected) => (
             <McpServerItem
               key={connected.id}
@@ -158,7 +172,7 @@ export function IntegrationsSection() {
           ))}
         </IntegrationGroup>
       ) : null}
-      {(integrations && !isGmailConnected) || isDesktop ? (
+      {availableServices.length > 0 || isDesktop ? (
         <IntegrationGroup title="Available">
           {available.map(({ item }) => item)}
           {isDesktop ? (

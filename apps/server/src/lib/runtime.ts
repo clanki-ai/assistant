@@ -16,6 +16,7 @@ import { startConnect, stopConnect } from "#/lib/connect/service.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
+import { startIcloud, stopIcloud } from "@clanki/integrations/icloud/icloud-sync";
 import { stopMailboxes } from "@clanki/integrations/mail/mail-sync";
 import { updateIntegrationTables } from "@clanki/integrations/schema";
 import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
@@ -60,6 +61,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
 
   subscribeAutomationsToRowEvents(captureUnexpectedError);
   await runEffect(startMail);
+  await runEffect(startIcloud);
 
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
   runEffect(runTailscale("check")).catch(captureUnexpectedError);
@@ -86,6 +88,7 @@ export async function stopRuntime(): Promise<void> {
   await runEffect(stopConnect);
   // Before the jobs, which would otherwise wait for mail until they are interrupted.
   await runEffect(stopMailboxes);
+  await runEffect(stopIcloud);
   await runEffect(Scheduler.use((scheduler) => scheduler.stop));
   await Promise.all([
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),

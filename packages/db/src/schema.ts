@@ -232,6 +232,46 @@ export const imapMessages = sqliteTable(
   ],
 );
 
+export const icloudAccounts = sqliteTable("icloud_accounts", {
+  integrationId: int("integration_id")
+    .primaryKey()
+    .references(() => integrations.id, { onDelete: "cascade" }),
+  address: text().notNull(),
+  credentialId: text("credential_id")
+    .notNull()
+    .references(() => storedCredentials.id),
+});
+
+/** As of the last sync. */
+export const icloudCalendars = sqliteTable(
+  "icloud_calendars",
+  {
+    integrationId: int("integration_id")
+      .notNull()
+      .references(() => icloudAccounts.integrationId, { onDelete: "cascade" }),
+    url: text().notNull(),
+    name: text().notNull(),
+    /** What the user chose. */
+    isSynced: integer("is_synced", { mode: "boolean" }).notNull().default(true),
+  },
+  (table) => [primaryKey({ columns: [table.integrationId, table.url] })],
+);
+
+/** The rows that were imported. */
+export const icloudEvents = sqliteTable(
+  "icloud_events",
+  {
+    integrationId: int("integration_id")
+      .notNull()
+      .references(() => integrations.id, { onDelete: "cascade" }),
+    externalId: text("external_id").notNull(),
+    /** Of the row, so that only events that changed are written. */
+    hash: text().notNull(),
+    endsAt: int("ends_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.integrationId, table.externalId] })],
+);
+
 export const mcpServers = sqliteTable("mcp_servers", {
   id: text().primaryKey(),
   userId: text("user_id")
