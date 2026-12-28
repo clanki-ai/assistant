@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <!-- A placeholder: the C of Roboto Bold, in the colors of `src/lib/theme.ts`. After a change, open
-       this in a browser of 1024 by 1024 and save a screenshot as `icon.png`, which has to be opaque. -->
+       this in a browser of 1024 by 1024 and save a screenshot as `icon.png`, which has to be opaque.
+       The web app has the same picture in `apps/web/public`: this one of 180 by 180 as
+       `apple-touch-icon.png`, and the square of `apps/desktop/assets/icon.svg`, without its margin, in
+       16, 32, 48 and 64 as `favicon.ico`. -->
   <rect width="1024" height="1024" fill="#bb4d00" />
   <path fill="#fffbeb" d="M621.8 603.8L733.6 603.8Q730.3 658.8 703.5 701.5Q676.8 744.1 629.1 768.1Q581.4 792 514.4 792Q462.1 792 420.5 773.9Q379 755.7 349.7 721.7Q320.3 687.6 305 639.4Q289.6 591.1 289.6 531.3L289.6 493.5Q289.6 433.6 305.5 385.2Q321.4 336.7 351.1 302.7Q380.9 268.7 422.4 250.3Q463.9 232 515.2 232Q583.3 232 630.2 256.7Q677.2 281.4 703.2 324.8Q729.2 368.2 734.4 423.5L622.2 423.5Q620.3 390.6 609.1 367.6Q597.9 344.6 575.2 332.8Q552.6 321 515.2 321Q487.1 321 466.2 331.5Q445.2 342 431 363.3Q416.8 384.6 409.9 417Q403 449.3 403 492.7L403 531.3Q403 573.5 409.3 605.5Q415.7 637.5 429 659.4Q442.2 681.3 463.4 692.3Q484.5 703.3 514.4 703.3Q549.6 703.3 572.4 692.1Q595.2 680.9 607.4 658.8Q619.6 636.8 621.8 603.8Z" />
 </svg>
