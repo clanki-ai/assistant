@@ -1,5 +1,4 @@
 import { defineConfig } from "vite-plus";
-import { configDefaults } from "vite-plus/test/config";
 
 const useSharedClient =
   "Make requests with `request()` of `@clanki/client`, which checks the response and explains failures to the user.";
@@ -552,9 +551,10 @@ export default defineConfig({
     ],
   },
   test: {
-    // `--changed` runs all tests when one of these changes. Version upgrades change only the pnpm files.
+    // `--changed` runs all tests when one of these changes. A version upgrade changes a pnpm file. Not
+    // `package.json`, as by default: the rest of it is scripts, and exports that the type check resolves.
     forceRerunTriggers: [
-      ...configDefaults.forceRerunTriggers,
+      "**/{vitest,vite}.config.*",
       "**/pnpm-lock.yaml",
       "**/pnpm-workspace.yaml",
     ],
