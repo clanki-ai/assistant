@@ -25,9 +25,11 @@ export type ApprovalChange = "added" | "removed";
 
 /**
  * Names are apart from the text around them, so that they cannot pass for it. A `name` is in words,
- * and `code` is exactly what is used, such as an address.
+ * `table` names a table of the user's data, and `code` is exactly what is used, such as an address.
  */
-export type Inline = ReadonlyArray<string | { readonly name: string } | { readonly code: string }>;
+export type Inline = ReadonlyArray<
+  string | { readonly name: string } | { readonly table: string } | { readonly code: string }
+>;
 
 export type ApprovalValue = { name: string; value: Inline; change?: ApprovalChange | undefined };
 
@@ -38,7 +40,7 @@ export type DiffPart = { pieces: DiffPiece[]; isFolded: boolean };
 
 export type ApprovalBlock =
   | { type: "text"; text: Inline; change?: ApprovalChange | undefined }
-  | { type: "warning"; text: string }
+  | { type: "warning"; text: Inline }
   /** Can be folded, and keeps its lines. */
   | {
       type: "long";

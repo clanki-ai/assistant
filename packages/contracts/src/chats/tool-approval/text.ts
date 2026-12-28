@@ -1,3 +1,5 @@
+import type { Inline } from "./types.ts";
+
 /** These hide, break lines or reorder text without being seen. */
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?! )\p{Zs}/gu;
 
@@ -28,6 +30,22 @@ export function splitHidden(text: string, { keepLines = false } = {}): TextPiece
   }
   return pieces;
 }
+
+export const getPieceText = (piece: Inline[number]) =>
+  typeof piece === "string"
+    ? piece
+    : "name" in piece
+      ? piece.name
+      : "table" in piece
+        ? piece.table
+        : piece.code;
+
+/** For a screen reader, which skips the names of tables in the phone app. */
+export const getSpokenText = (text: Inline) =>
+  text
+    .flatMap((piece) => splitHidden(getPieceText(piece), { keepLines: true }))
+    .map((piece) => (piece.isHidden ? ` ${piece.text} ` : piece.text))
+    .join("");
 
 type Size = { lines: number; characters: number };
 
@@ -89,3 +107,23 @@ const PLAIN_NAME = /^[a-z0-9]+(?:[_-][a-z0-9]+)*$/;
 /** In words too, but names that differ never look the same, for what the user approves. */
 export const toClearName = (name: string): string =>
   PLAIN_NAME.test(name) ? toWords(name, /_/) : JSON.stringify(name);
+
+/** Also finds the plural, and the name in words: `phone_call` in "Phone calls". */
+const toTablePattern = (table: string) =>
+  `${table.replaceAll("_", "[ _]").replace(/y$/, "(?:y|ie)")}(?:e?s)?`;
+
+/** Finds the names of tables in a text that the AI wrote, and changes nothing in it. */
+export function markTables(text: string, tables: readonly string[]): Inline {
+  if (tables.length === 0) {
+    return [text];
+  }
+  // The longest first, so that `order` does not take a part of `order_line`.
+  // oxlint-disable-next-line unicorn/no-array-sort -- Hermes has no toSorted
+  const names = [...tables].sort((a, b) => b.length - a.length).map((name) => toTablePattern(name));
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(${names.join("|")})(?![\\p{L}\\p{N}_])`, "giu");
+  // With one group in the pattern, every second piece is a name.
+  return text
+    .split(pattern)
+    .map((piece, index) => (index % 2 === 0 ? piece : { table: piece }))
+    .filter((piece) => piece !== "");
+}

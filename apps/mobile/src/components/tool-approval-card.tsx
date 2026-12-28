@@ -7,6 +7,7 @@ import { AppIcon } from "#/components/app-icon.tsx";
 import {
   ApprovalBlocks,
   ApprovalWarning,
+  InlinePieces,
   InlineText,
   VisibleText,
 } from "#/components/approval-blocks.tsx";
@@ -16,6 +17,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
+import { getSpokenText } from "@clanki/contracts/chats/tool-approval/text";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/types";
 
@@ -67,6 +69,7 @@ function WaitingCall({ callId, view, error, approvals }: WaitingCallProps) {
           {view?.icon ? <AppIcon icon={view.icon} /> : null}
           <Text
             accessibilityRole="header"
+            accessibilityLabel={view ? describeTitle(view) : undefined}
             style={{
               flex: 1,
               color: colors.text,
@@ -120,24 +123,27 @@ function WaitingCall({ callId, view, error, approvals }: WaitingCallProps) {
   );
 }
 
+const describeTitle = ({ server, title }: ApprovalView) =>
+  server === null ? getSpokenText([...title, "?"]) : getSpokenText([server, ": ", ...title]);
+
 function Title({ view }: { view: ApprovalView | null }) {
   if (!view) {
     return "Clanki wants to change an automation";
   }
   return view.server === null ? (
-    <VisibleText text={`${view.title}?`} />
+    <InlinePieces text={[...view.title, "?"]} />
   ) : (
     <>
       <Text style={{ fontWeight: "600" }}>
         <VisibleText text={view.server} />:
       </Text>{" "}
-      <VisibleText text={view.title} />
+      <InlinePieces text={view.title} />
     </>
   );
 }
 
 const Warnings = ({ warnings }: Pick<ApprovalView, "warnings">) =>
-  warnings.map((warning) => <ApprovalWarning key={warning} text={warning} />);
+  warnings.map((warning) => <ApprovalWarning key={warning} text={[warning]} />);
 
 function ApprovalContent({ view }: { view: ApprovalView }) {
   return (
@@ -181,9 +187,10 @@ function DecidedCall({ view, decision }: { view: ApprovalView; decision: string 
   return (
     <View style={{ gap: 12 }}>
       <Fold
+        label={`${decision}: ${getSpokenText(view.title)}`}
         title={
           <>
-            {decision}: <VisibleText text={view.title} />
+            {decision}: <InlinePieces text={view.title} />
           </>
         }
       >

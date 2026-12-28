@@ -1,8 +1,11 @@
 import { ChevronDown, TriangleAlert, Zap } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { entitiesQuery } from "@clanki/client/data/entities";
+import { useQuery } from "@clanki/client/react";
 import {
   describeRest,
+  markTables,
   splitHidden,
   splitLongText,
 } from "@clanki/contracts/chats/tool-approval/text";
@@ -14,6 +17,7 @@ import type {
   Inline,
 } from "@clanki/contracts/chats/tool-approval/types";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
+import { DataChip } from "#/components/entities/DataChip.tsx";
 import { cn } from "@/lib/utils";
 
 /** How many parts of a long text open at once. */
@@ -44,11 +48,16 @@ export function VisibleText({ text, keepLines }: { text: string; keepLines?: boo
   );
 }
 
-export function InlineText({ text }: { text: Inline }) {
+export function InlineText({ text, keepLines = false }: { text: Inline; keepLines?: boolean }) {
   return text.map((piece, index) =>
     typeof piece === "string" ? (
       // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
-      <VisibleText key={index} text={piece} />
+      <VisibleText key={index} text={piece} keepLines={keepLines} />
+    ) : "table" in piece ? (
+      // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+      <DataChip key={index}>
+        <VisibleText text={piece.table} />
+      </DataChip>
     ) : "name" in piece ? (
       <span
         // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
@@ -69,11 +78,13 @@ export function InlineText({ text }: { text: Inline }) {
   );
 }
 
-export function ApprovalWarning({ text }: { text: string }) {
+export function ApprovalWarning({ text }: { text: Inline }) {
   return (
     <p className="m-0 flex gap-2 text-foreground">
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-      {text}
+      <span>
+        <InlineText text={text} />
+      </span>
     </p>
   );
 }
@@ -107,6 +118,9 @@ function ChangeLabel({ change }: { change: ApprovalChange | undefined }) {
 }
 
 function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { type: "long" }>) {
+  // Without the names of the tables, only the icons are missing.
+  const { data: entities } = useQuery(isCode ? null : entitiesQuery());
+  const tables = entities ? entities.map(({ name }) => name) : [];
   const parts = splitLongText(text);
   const [shown, setShown] = useState(isWhole ? parts.length : 1);
   const rest = parts.slice(shown);
@@ -123,7 +137,7 @@ function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { ty
       {parts.slice(0, shown).map((part, index) => (
         // oxlint-disable-next-line react/no-array-index-key -- the parts never move
         <p key={index} className="m-0 min-h-lh whitespace-pre-wrap">
-          <VisibleText text={part} keepLines />
+          <InlineText text={markTables(part, tables)} keepLines />
         </p>
       ))}
       {rest.length > 0 ? (

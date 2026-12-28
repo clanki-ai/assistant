@@ -9,17 +9,19 @@ import {
 } from "@clanki/client/data/automations";
 import { useMutation } from "@clanki/client/react";
 import type { AutomationRunSummary, RunTrigger } from "@clanki/contracts/automations/types";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { getSpokenText, toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import type { Inline } from "@clanki/contracts/chats/tool-approval/types";
+import { InlinePieces } from "#/components/approval-blocks.tsx";
 import { ItemList } from "#/components/item-list.tsx";
 import { MoreFooter } from "#/components/more-footer.tsx";
 import { formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-const describeTrigger = (trigger: RunTrigger) =>
+const describeTrigger = (trigger: RunTrigger): Inline =>
   trigger.type === "schedule"
-    ? `Scheduled for ${formatTime(new Date(trigger.scheduledAt))}`
-    : `${toReadableName(trigger.entity)} #${trigger.rowId}`;
+    ? [`Scheduled for ${formatTime(new Date(trigger.scheduledAt))}`]
+    : [{ table: `${toReadableName(trigger.entity)} #${trigger.rowId}` }];
 
 export default function AutomationRunsScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -63,14 +65,17 @@ export default function AutomationRunsScreen() {
 function Run({ run }: { run: AutomationRunSummary }) {
   const { status, startedAt, trigger, error } = run;
   const colors = useColors();
-  const muted = { color: colors.mutedText, fontSize: 15 };
+  const summary = describeTrigger(trigger);
+  const muted = { color: colors.mutedText, fontSize: 15, lineHeight: 20 };
   return (
     <View style={{ paddingVertical: 14, paddingHorizontal: 20, gap: 2 }}>
       <Text style={{ color: status === "failed" ? colors.error : colors.text, fontSize: 17 }}>
         {AUTOMATION_RUN_LABELS[status]}
       </Text>
       {startedAt ? <Text style={muted}>Started {formatTime(startedAt)}</Text> : null}
-      <Text style={muted}>{describeTrigger(trigger)}</Text>
+      <Text style={muted} accessibilityLabel={getSpokenText(summary)}>
+        <InlinePieces text={summary} />
+      </Text>
       {error ? (
         <Text selectable numberOfLines={12} style={{ color: colors.text, fontSize: 15 }}>
           {error}

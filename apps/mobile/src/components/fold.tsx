@@ -5,13 +5,23 @@ import { Pressable, Text } from "react-native";
 import { useColors } from "#/lib/theme.ts";
 
 /** Shows only the title until the user opens it. */
-export function Fold({ title, children }: { title: ReactNode; children: ReactNode }) {
+export function Fold({
+  title,
+  label,
+  children,
+}: {
+  title: ReactNode;
+  /** What VoiceOver reads, for a title that is more than text. */
+  label?: string;
+  children: ReactNode;
+}) {
   const colors = useColors();
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={label}
         accessibilityState={{ expanded: isOpen }}
         hitSlop={12}
         onPress={() => setIsOpen(!isOpen)}

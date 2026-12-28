@@ -1,9 +1,15 @@
 import { Fragment, type ReactNode, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 
+import { entitiesQuery } from "@clanki/client/data/entities";
+import { DataChipText } from "#/components/data-chip-text.tsx";
 import { useColors } from "#/lib/theme.ts";
+import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import {
   describeRest,
+  getPieceText,
+  getSpokenText,
+  markTables,
   splitHidden,
   splitLongText,
 } from "@clanki/contracts/chats/tool-approval/text";
@@ -22,6 +28,8 @@ const PARTS_PER_PRESS = 10;
 /** iOS draws nothing at all for a text that is too high. */
 const MAX_LENGTH = 1_000;
 const MAX_DIFF_SIZE = 4_000;
+/** A chip cannot continue on the next line, and covers the text around it when it is too long. */
+const MAX_CHIP_LENGTH = 24;
 const TEXT = { fontSize: 15, lineHeight: 22 };
 const CODE = { fontFamily: "Menlo", fontSize: 13 };
 
@@ -57,23 +65,58 @@ export function VisibleText({ text, keepLines }: { text: string; keepLines?: boo
   );
 }
 
+function replaceText(piece: Inline[number], text: string): Inline[number] {
+  if (typeof piece === "string") {
+    return text;
+  }
+  return "name" in piece ? { name: text } : "table" in piece ? { table: text } : { code: text };
+}
+
 /** Each fits in one text that iOS can draw. */
 function splitInline(inline: Inline): Inline[] {
   const parts: Array<Array<Inline[number]>> = [[]];
   let length = 0;
   for (const piece of inline) {
-    const kind = typeof piece === "string" ? null : "name" in piece ? "name" : "code";
-    const whole = typeof piece === "string" ? piece : "name" in piece ? piece.name : piece.code;
-    for (const text of whole.match(/.{1,1000}/gsu) ?? []) {
+    for (const text of getPieceText(piece).match(/.{1,1000}/gsu) ?? []) {
       if (length > 0 && length + text.length > MAX_LENGTH) {
         parts.push([]);
         length = 0;
       }
-      parts.at(-1)?.push(kind === null ? text : kind === "name" ? { name: text } : { code: text });
+      parts.at(-1)?.push(replaceText(piece, text));
       length += text.length;
     }
   }
   return parts;
+}
+
+/** Goes inside a text. */
+export function InlinePieces({ text, keepLines = false }: { text: Inline; keepLines?: boolean }) {
+  const colors = useColors();
+  const { fontScale } = useWindowDimensions();
+  return text.map((piece, index) =>
+    typeof piece === "string" ? (
+      // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+      <VisibleText key={index} text={piece} keepLines={keepLines} />
+    ) : "code" in piece ? (
+      // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+      <Text key={index} style={{ ...CODE, color: colors.text }}>
+        <VisibleText text={piece.code} />
+      </Text>
+    ) : "table" in piece && getSpokenText([piece]).length * fontScale <= MAX_CHIP_LENGTH ? (
+      // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+      <DataChipText key={index}>
+        <VisibleText text={piece.table} />
+      </DataChipText>
+    ) : (
+      <Text
+        // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+        key={index}
+        style={{ color: colors.text, fontWeight: "600", backgroundColor: colors.card }}
+      >
+        <VisibleText text={getPieceText(piece)} />
+      </Text>
+    ),
+  );
 }
 
 type InlineTextProps = { text: Inline; prefix?: string; isMuted?: boolean; isTitle?: boolean };
@@ -85,6 +128,7 @@ export function InlineText({ text, prefix, isMuted = false, isTitle = false }: I
       // oxlint-disable-next-line react/no-array-index-key -- the parts never move
       key={partIndex}
       selectable
+      accessibilityLabel={`${partIndex === 0 && prefix ? prefix : ""}${getSpokenText(part)}`}
       style={{
         ...TEXT,
         color: isMuted ? colors.mutedText : colors.text,
@@ -92,34 +136,16 @@ export function InlineText({ text, prefix, isMuted = false, isTitle = false }: I
       }}
     >
       {partIndex === 0 ? prefix : null}
-      {part.map((piece, index) =>
-        typeof piece === "string" ? (
-          // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
-          <VisibleText key={index} text={piece} />
-        ) : "name" in piece ? (
-          <Text
-            // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
-            key={index}
-            style={{ color: colors.text, fontWeight: "600", backgroundColor: colors.card }}
-          >
-            <VisibleText text={piece.name} />
-          </Text>
-        ) : (
-          // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
-          <Text key={index} style={{ ...CODE, color: colors.text }}>
-            <VisibleText text={piece.code} />
-          </Text>
-        ),
-      )}
+      <InlinePieces text={part} />
     </Text>
   ));
 }
 
-export function ApprovalWarning({ text }: { text: string }) {
+export function ApprovalWarning({ text }: { text: Inline }) {
   const colors = useColors();
   return (
     <View style={{ paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: colors.primary }}>
-      <InlineText text={[text]} />
+      <InlineText text={text} />
     </View>
   );
 }
@@ -147,6 +173,9 @@ function Box({ change, children }: { change?: ApprovalChange | undefined; childr
 
 function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { type: "long" }>) {
   const colors = useColors();
+  // Without the names of the tables, only the chips are missing.
+  const { data: entities } = useScreenQuery(isCode ? null : entitiesQuery());
+  const tables = entities ? entities.map(({ name }) => name) : [];
   const parts = splitLongText(text);
   const [shown, setShown] = useState(isWhole ? parts.length : 1);
   const rest = parts.slice(shown);
@@ -159,9 +188,10 @@ function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { ty
             // oxlint-disable-next-line react/no-array-index-key -- the parts never move
             key={index}
             selectable
+            accessibilityLabel={getSpokenText([part])}
             style={{ ...TEXT, ...(isCode ? CODE : null), color: colors.text }}
           >
-            <VisibleText text={part.replace(/\n$/, "")} keepLines />
+            <InlinePieces text={markTables(part.replace(/\n$/, ""), tables)} keepLines />
           </Text>
         ))}
       </View>

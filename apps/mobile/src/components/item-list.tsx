@@ -1,6 +1,9 @@
 import type { ReactElement } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 
+import { getSpokenText } from "@clanki/contracts/chats/tool-approval/text";
+import type { Inline } from "@clanki/contracts/chats/tool-approval/types";
+import { InlinePieces } from "#/components/approval-blocks.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { useColors } from "#/lib/theme.ts";
@@ -77,7 +80,7 @@ export function ListRow({
 }: {
   icon?: ReactElement | undefined;
   title: string;
-  details?: readonly string[] | undefined;
+  details?: ReadonlyArray<string | Inline> | undefined;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -100,9 +103,16 @@ export function ListRow({
         <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17 }}>
           {title}
         </Text>
-        {details?.map((detail) => (
-          <Text key={detail} numberOfLines={1} style={{ color: colors.mutedText, fontSize: 15 }}>
-            {detail}
+        {details?.map((detail, index) => (
+          <Text
+            // oxlint-disable-next-line react/no-array-index-key -- the details never move
+            key={index}
+            // A chip that does not fit on the line would disappear.
+            numberOfLines={typeof detail === "string" ? 1 : undefined}
+            accessibilityLabel={typeof detail === "string" ? detail : getSpokenText(detail)}
+            style={{ color: colors.mutedText, fontSize: 15, lineHeight: 20 }}
+          >
+            {typeof detail === "string" ? detail : <InlinePieces text={detail} />}
           </Text>
         ))}
       </View>

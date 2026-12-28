@@ -50,6 +50,7 @@ const TEMPLATE = /\{\{([^}]+)\}\}/g;
 const ONLY_TEMPLATE = /^\{\{([^}]+)\}\}$/;
 
 const nameOf = (name: string) => ({ name: toClearName(name) });
+export const tableOf = (name: string) => ({ table: toClearName(name) });
 const nameInside = (keys: readonly string[]) => ({
   name: keys.map((key) => toClearName(key)).join(" › "),
 });
@@ -81,11 +82,11 @@ function describePath(path: string, scope: Scope): Inline {
       return [nameInside([second, ...rest]), " of what started it"];
     }
     if (second === "rowId" || path === "trigger.row.id") {
-      return ["the number of the ", nameOf(entity), " row"];
+      return ["the number of the ", tableOf(entity), " row"];
     }
     return rest.length === 0
-      ? ["the whole ", nameOf(entity), " row"]
-      : [nameInside(rest), " of the ", nameOf(entity), " row"];
+      ? ["the whole ", tableOf(entity), " row"]
+      : [nameInside(rest), " of the ", tableOf(entity), " row"];
   }
   const found = findStep(path, scope);
   if (!found) {
@@ -211,9 +212,9 @@ function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
   const source =
     item.source === "path"
       ? item.path === "trigger.row" && item.fields && scope.entity !== null
-        ? ["the ", nameOf(scope.entity), " row"]
+        ? ["the ", tableOf(scope.entity), " row"]
         : describePath(item.path, scope)
-      : [...describeRow(item.entity, item.rowId, scope), " in ", nameOf(item.entity)];
+      : [...describeRow(item.entity, item.rowId, scope), " in ", tableOf(item.entity)];
   return {
     type: "text",
     text: [
@@ -354,12 +355,12 @@ function describeStep(
       };
     case "insert_row":
       return {
-        title: ["Add a row to ", nameOf(step.entity)],
+        title: ["Add a row to ", tableOf(step.entity)],
         blocks: [{ type: "values", title: null, values: describeValues(step.values, scope) }],
       };
     case "update_row":
       return {
-        title: ["Change a row of ", nameOf(step.entity)],
+        title: ["Change a row of ", tableOf(step.entity)],
         blocks: [
           { type: "text", text: ["Changes ", ...describeRow(step.entity, step.rowId, scope)] },
           { type: "values", title: null, values: describeValues(step.values, scope) },
@@ -367,7 +368,7 @@ function describeStep(
       };
     case "upsert_row":
       return {
-        title: ["Change a row of ", nameOf(step.entity), ", or add it"],
+        title: ["Change a row of ", tableOf(step.entity), ", or add it"],
         blocks: [
           {
             type: "values",
@@ -393,7 +394,7 @@ function describeStep(
           },
           {
             type: "warning",
-            text: "Expo and Apple deliver this text, so they can read it.",
+            text: ["Expo and Apple deliver this text, so they can read it."],
           },
         ],
       };
@@ -417,7 +418,13 @@ function describeStep(
             : []),
           {
             type: "warning",
-            text: `This address gets ${scope.entity === null ? "the times of the schedule" : `the whole ${toClearName(scope.entity)} row`}${index === 0 ? "" : ", and the results of all earlier steps"}.`,
+            text: [
+              "This address gets ",
+              ...(scope.entity === null
+                ? ["the times of the schedule"]
+                : ["the whole ", tableOf(scope.entity), " row"]),
+              index === 0 ? "." : ", and the results of all earlier steps.",
+            ],
           },
         ],
       };
@@ -442,7 +449,7 @@ function describeStep(
             text: server ? ["Sends this to ", { code: server.host }] : ["Sends this"],
           },
           { type: "values", title: null, values },
-          { type: "warning", text: "Clanki does not ask you before each of these calls." },
+          { type: "warning", text: ["Clanki does not ask you before each of these calls."] },
         ],
       };
     }
@@ -462,7 +469,7 @@ export function describeTrigger(trigger: AutomationDefinition["trigger"]): Inlin
     return ["on a schedule: ", describeCron(cron) ?? { code: cron }, ", in ", { code: timeZone }];
   }
   const [before, after] = TRIGGER_WORDS[trigger.type];
-  return [before, nameOf(trigger.entity), ...(after === "" ? [] : [after])];
+  return [before, tableOf(trigger.entity), ...(after === "" ? [] : [after])];
 }
 
 /** Whether its steps name servers that are connected. */
@@ -470,12 +477,12 @@ export const callsTool = ({ steps }: AutomationDefinition) =>
   steps.some(({ type }) => type === "call_tool");
 
 /** For a list, where it stands alone. */
-export function summarizeTrigger(trigger: AutomationDefinition["trigger"]): string {
-  const text = describeTrigger(trigger)
-    .map((piece) => (typeof piece === "string" ? piece : "name" in piece ? piece.name : piece.code))
-    .join("");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
+export const summarizeTrigger = (trigger: AutomationDefinition["trigger"]): Inline =>
+  describeTrigger(trigger).map((piece, index) =>
+    index === 0 && typeof piece === "string"
+      ? piece.charAt(0).toUpperCase() + piece.slice(1)
+      : piece,
+  );
 
 export function describeDefinition(
   { trigger, steps }: AutomationDefinition,
