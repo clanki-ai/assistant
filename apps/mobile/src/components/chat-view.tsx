@@ -35,6 +35,7 @@ import { useColors } from "#/lib/theme.ts";
 import { useChat } from "#/lib/use-chat.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
+import { isSilent } from "@clanki/contracts/chats/silence";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
@@ -124,7 +125,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
         <FlatList
           ref={list}
           inverted
-          data={chat ? chat.messages.toReversed() : []}
+          data={chat ? chat.messages.filter((message) => !isSilent(message)).toReversed() : []}
           keyExtractor={({ id }) => String(id)}
           renderItem={({ item, index }) =>
             chat ? (

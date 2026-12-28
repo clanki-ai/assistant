@@ -55,6 +55,7 @@ const OWN_TOOL_LABELS = {
     doing: "Stopping a background task",
     done: "Stopped a background task",
   },
+  stay_silent: { doing: "Deciding whether to tell you", done: "Had nothing to tell you" },
   web_search: { doing: "Searching the web", done: "Searched the web" },
 } satisfies Record<string, ToolLabel>;
 

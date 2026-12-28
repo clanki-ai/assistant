@@ -71,6 +71,7 @@ import {
   type QuestionPart,
   type QuestionReply,
 } from "@clanki/contracts/chats/questions";
+import { isForUser } from "@clanki/contracts/chats/silence";
 import type {
   MessageTaskInput,
   StartTaskInput,
@@ -100,6 +101,8 @@ type Turn = {
   isStopRequested: boolean;
   /** Another answer takes its place at once, so nobody hears that this one ended. */
   isReplaced: boolean;
+  /** The user wrote something or had to approve something, so the assistant cannot stay silent. */
+  mustAnswer: boolean;
 };
 type TurnChat = Pick<
   ChatRow,
@@ -148,6 +151,18 @@ export class NoRoomForTask extends AppError {
       `Not started: ${MAX_TASKS} background tasks run already, which is the most. Do not try again now. Do the work yourself if it is small. Otherwise tell the user that it waits, and start it when the report of another task arrives.`,
       "no_room_for_task",
       429,
+    );
+  }
+}
+
+class SilenceRefused extends AppError {
+  readonly _tag = "SilenceRefused";
+
+  constructor() {
+    super(
+      "You cannot stay silent now: the user wrote something, or you asked, offered or started something in this answer. Write your answer.",
+      "silence_refused",
+      409,
     );
   }
 }
@@ -543,6 +558,7 @@ const startTurn = Effect.fnUntraced(function* ({
     otherChanges: 0,
     isStopRequested: false,
     isReplaced: false,
+    mustAnswer: asked.some(({ role }) => role === "user"),
   };
   running.set(chat.id, turn);
   announceChat(chat);
@@ -602,6 +618,7 @@ const createParentTools = Effect.fnUntraced(function* (parent: TurnChat) {
     read: (taskId) => readTask(parent, taskId),
     message: (input) => messageTask(parent, input),
     stop: (taskId) => stopTask(parent, taskId),
+    staySilent: () => staySilent(parent),
   });
   return tools.map((tool): AgentTool => ({
     ...tool,
@@ -712,6 +729,15 @@ const stopTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) 
     yield* announceWaiting(parent.id, { type: "message-removed", id });
   }
   return yield* readTask(parent, task.id);
+});
+
+const staySilent = Effect.fnUntraced(function* ({ id }: TurnChat) {
+  const { running } = yield* Turns;
+  const turn = running.get(id);
+  if (!turn || turn.mustAnswer || turn.answer.parts.some(isForUser)) {
+    return yield* Effect.fail(new SilenceRefused());
+  }
+  return "The user sees nothing of this answer. End it now, without any text.";
 });
 
 const deliverMessages = Effect.gen(function* () {
@@ -867,6 +893,7 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
         ? "approval"
         : null;
   if (about) {
+    turn.mustAnswer = true;
     // The answer goes on without it.
     yield* query((db) => notifyPhones(db, { chatId, about })).pipe(
       Effect.catchCause((cause) => report(Cause.squash(cause))),

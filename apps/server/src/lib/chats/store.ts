@@ -23,6 +23,7 @@ import {
 } from "@clanki/contracts/chats/questions";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
+import { isSilent } from "@clanki/contracts/chats/silence";
 import type { TaskReport } from "@clanki/contracts/chats/tasks";
 import {
   type Chat,
@@ -566,7 +567,7 @@ export const saveAnswer = Effect.fnUntraced(function* (
         .where(eq(chats.id, chatId)),
       ...closeToolCalls(db, chatId),
       // The answer to the report of a task notifies instead.
-      ...(status === "done" && parentId === null && !isReplaced
+      ...(status === "done" && parentId === null && !isReplaced && !isSilent(answer)
         ? [notifyPhones(db, { chatId, about: "answer" })]
         : []),
       ...(report ? [insertReport(db, report.threadId, report.part)] : []),
