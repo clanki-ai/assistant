@@ -160,7 +160,8 @@ parsing edge cases and logic that users would notice breaking. One test per beha
 
 ## Git
 
-- Rebase on `origin/main`; never merge `main` into a branch.
+- Rebase only for a conflict or when you need something from `main`, not because it moved. To update a
+  branch, rebase on `origin/main`; never merge `main` into it.
 - One commit per logical change, with a message that describes all of it. Fold fixes into the commit
   they belong to (`git commit --fixup`, `git rebase --autosquash`) before pushing, then push with
   `--force-with-lease`.
