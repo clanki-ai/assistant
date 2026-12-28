@@ -31,7 +31,8 @@ Extend `scripts/smoke.ts` when a change adds something that every user depends o
 ## Protect the owner
 
 - `~/.clanki` is the default data folder and holds the owner's data. Never run anything on it.
-- Give every worktree its own `CLANKI_HOME`: in its `.env`, or a temporary folder for each run.
+- Give every worktree its own `CLANKI_HOME`: in its `.env`, or a temporary folder for each run. After
+  `git worktree add`, run `node scripts/setup-worktree.ts` in it, which T3 Code does for its own.
 - Show no windows on the owner's screen: start the desktop app with `--hidden`, browsers headless.
 - Stop what you started when you are done, by pid. Never stop processes by name.
 - Never read, copy or log the credentials of AI vendors.
@@ -65,10 +66,11 @@ pnpm dlx agent-browser --session clanki-desktop --cdp 9333 snapshot -i
 For the native app, get a build and pair it with a new link of `pnpm try`. `device` is the
 `agent-device` command for a booted iPhone Simulator. `build:simulator` reuses the app of any worktree
 with the same native code. Otherwise it builds one, which takes minutes, after any other build on this
-Mac. Run it again only after changes to native code, packages, plugins or `app.config.ts`:
+Mac. Run it again only after changes to native code, packages, plugins or `app.config.ts`. `reinstall`
+also makes the app forget the server it was paired with:
 
 ```bash
-pnpm --filter @clanki/mobile build:simulator && device install ai.clanki.app.dev apps/mobile/build/Clanki.app
+pnpm --filter @clanki/mobile build:simulator && device reinstall ai.clanki.app.dev apps/mobile/build/Clanki.app
 pnpm --filter @clanki/mobile start --port 8420 & metro=$!
 curl -so /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:8420/status
 device open ai.clanki.app.dev --relaunch --metro-port 8420 && device wait text "Or paste a link"
