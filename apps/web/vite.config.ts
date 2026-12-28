@@ -89,6 +89,8 @@ const config = defineConfig({
   build: {
     // Hidden, so that no script tells where its map is.
     sourcemap: uploadSourcemaps ? "hidden" : false,
+    // Without it, a change to one file gives a new name to every file that imports it.
+    chunkImportMap: true,
     rolldownOptions: {
       output: {
         // A file of its own, so that a browser keeps it when only the app changes.
