@@ -7,7 +7,6 @@ import { getAuthOptions, type Env } from "./auth.ts";
 
 export { Accounts } from "./index.ts";
 
-/** Makes the user when there is none yet. */
 export async function signInAs(env: Env, email: string) {
   const auth = betterAuth({ ...getAuthOptions(env), plugins: [testUtils()] });
   const { internalAdapter, test } = await auth.$context;

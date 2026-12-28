@@ -63,7 +63,6 @@ const manifestFileSchema = Schema.fromJsonString(appManifestSchema);
 const getFolder = () => getAppsFolder(getConfig().clankiHome);
 const getFile = (slug: string, name: string) => join(getFolder(), slug, name);
 
-/** Null when it does not exist. */
 async function unlessMissing<T>(reading: Promise<T>): Promise<T | null> {
   try {
     return await reading;

@@ -64,7 +64,6 @@ type RowContent = {
   detail?: string | undefined;
   /** The current state, on the right. */
   value?: string | undefined;
-  /** Whether the state is still loading. */
   isLoading?: boolean;
 };
 
@@ -101,7 +100,6 @@ type ActionRowProps = RowContent & {
   image?: ReactElement;
   /** Whether the value asks for something from the user. */
   isAlert?: boolean;
-  /** Whether it opens a page. */
   isLink?: boolean;
   isDisabled?: boolean;
   onPress: () => void;

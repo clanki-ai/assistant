@@ -9,7 +9,6 @@ export const entityQuerySchema = Schema.Struct({
   params: Schema.Array(rowValueSchema),
   /** The only ones that the query may read. */
   tables: Schema.Array(Schema.String),
-  /** The most that the answer may have. */
   maxCharacters: Schema.Finite,
 });
 

@@ -12,7 +12,6 @@ import { InfoRow, RowGroup, Section } from "#/components/section.tsx";
 import { formatTime } from "#/lib/format-time.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-/** What a task will do that starts later. */
 export default function ScheduledTaskScreen() {
   const { taskId } = useLocalSearchParams<{ taskId: string }>();
   const router = useRouter();

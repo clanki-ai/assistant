@@ -20,7 +20,6 @@ export const closeCodes = {
   unproven: 4001,
   /** Another socket of the same server took over. */
   replaced: 4002,
-  /** The server of this device is gone. */
   serverGone: 4003,
   /** The server no longer allows this device. */
   revoked: 4004,

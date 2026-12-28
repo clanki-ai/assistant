@@ -180,7 +180,6 @@ export const loadTasks = (parentId: string) =>
       .orderBy(asc(chats.createdAt)),
   );
 
-/** Longest waiting first. */
 export const listChatsWithWaitingMessages = query((db) =>
   db
     .select({ id: chats.id, userId: chats.userId })
@@ -322,7 +321,6 @@ const closeQuestions = (db: Database, chatId: string) =>
     .where(isOpenQuestion(chatId))
     .returning({ id: toolCalls.callId });
 
-/** Tells whether there were any. */
 export const closeOpenQuestions = (chatId: string) =>
   query((db) => closeQuestions(db, chatId)).pipe(Effect.map((closed) => closed.length > 0));
 

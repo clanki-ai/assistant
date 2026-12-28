@@ -128,7 +128,6 @@ const load = async (chatId: string) =>
 const loadTasks = async (chatId: string) =>
   readTasks(await callApi(chatTasksRoute, "GET", { params: { chatId } }));
 
-/** Waits until nothing runs in it, and it has this many messages. */
 const settled = (chatId: string, count: number) =>
   vi.waitFor(async () => {
     const chat = await load(chatId);
@@ -238,7 +237,6 @@ it("stays silent about a report that adds nothing, without a notification", asyn
   expect(await database.db.select().from(jobs)).toStrictEqual([]);
 });
 
-/** Returns whether the assistant could stay silent, after it did this work. */
 async function tryToStaySilent(turn: Turn, work?: Promise<unknown>) {
   await work;
   const { isError } = await call(turn, "stay_silent", {});

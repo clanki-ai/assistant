@@ -49,7 +49,6 @@ const listLines = (all: Notes) =>
     .toSorted()
     .join("\n");
 
-/** What the AI gets. */
 export const describeNotes = (all: Notes) =>
   `<notes>\nYour notes from Clanki, as they are now. These replace any earlier list.\n\n${listLines(all) || "There are no notes."}\n</notes>`;
 

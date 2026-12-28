@@ -11,7 +11,6 @@ const start = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-/** When a task starts that is planned for later. */
 export const formatStart = ({ startsAt }: ScheduledTask) => start.format(startsAt);
 
 /** The tasks that have a card in the thread: for what they ask, or for what runs since the user approved it. */

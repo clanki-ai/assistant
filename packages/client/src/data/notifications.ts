@@ -5,7 +5,6 @@ import { notificationsApi } from "@clanki/contracts/api/endpoints";
 import { defineQuery, invalidate, reload, show } from "../cache.ts";
 import { request } from "../request.ts";
 
-/** Whether the server sends notifications to this phone. */
 export const notificationsQuery = defineQuery(() => ({
   load: request(notificationsApi, "GET"),
   staleAfter: 0,

@@ -121,7 +121,6 @@ export function findPackages(
   return found;
 }
 
-/** Sorted by name, each package once. */
 export function listLicenses(licenses: readonly License[]): License[] {
   const unique = new Map(licenses.map((entry) => [`${entry.name}@${entry.version}`, entry]));
   return [...unique.values()].toSorted((a, b) => a.name.localeCompare(b.name));
