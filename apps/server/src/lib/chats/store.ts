@@ -140,6 +140,9 @@ export const findChatRow = Effect.fnUntraced(function* (chatId: string, userId: 
   return rows.at(0)?.chat ?? (yield* Effect.fail(new ChatNotFound()));
 });
 
+export const hasChat = (chatId: string) =>
+  query((db) => db.$count(chats, eq(chats.id, chatId))).pipe(Effect.map((count) => count > 0));
+
 export const saveEmptyThread = (thread: typeof chats.$inferInsert) =>
   query((db) => db.insert(chats).values(thread));
 

@@ -188,7 +188,7 @@ function ChatMessageRow({
           case "tool-call": {
             const started = getStartedTask(part);
             if (started !== null) {
-              return <TaskCard key={part.id} chatId={chatId} callId={part.id} title={started} />;
+              return <TaskCard key={part.id} chatId={chatId} callId={part.id} started={started} />;
             }
             const offered = getOfferedServer(part);
             return offered === null ? (

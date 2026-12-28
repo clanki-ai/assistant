@@ -1,11 +1,12 @@
 import { once } from "node:events";
 
 import { LimitReached, type Turn, createScriptedProvider } from "@clanki/providers/testing";
+import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { taskSchema } from "@clanki/contracts/chats/tasks";
+import { scheduledTaskSchema, taskSchema } from "@clanki/contracts/chats/tasks";
 import { isSilent } from "@clanki/contracts/chats/silence";
 import { chatSchema, chatStreamEventSchema, threadSchema } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
@@ -33,6 +34,8 @@ import { chatQuestionRoute } from "./chats/$chatId/questions/$questionId.ts";
 import { chatStopRoute } from "./chats/$chatId/stop.ts";
 import { chatTasksRoute } from "./chats/$chatId/tasks.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
+import { scheduledTasksRoute } from "./scheduled-tasks.ts";
+import { scheduledTaskRoute } from "./scheduled-tasks/$taskId.ts";
 import { threadRoute } from "./thread.ts";
 
 type Work = (turn: Turn, signal: AbortSignal) => unknown;
@@ -108,6 +111,8 @@ const readChat = dataOf(chatSchema);
 const readThread = dataOf(threadSchema);
 const parseEvent = Schema.decodeUnknownSync(Schema.fromJsonString(chatStreamEventSchema));
 const readTasks = dataOf(Schema.Array(taskSchema));
+
+const readScheduled = dataOf(Schema.Array(scheduledTaskSchema));
 
 const startChat = async (text: string) =>
   (await readChat(await callApi(threadRoute, "POST", { body: { text, images: [] } }))).id;
@@ -562,7 +567,7 @@ it("keeps messages that come during an answer, and answers them together with a 
     ["Ok."],
   ]);
   expect(chat.messages.map(({ status }) => status)).not.toContain("waiting");
-  expect(heard.at(-1)).toMatch(/^First\n\n<task_report>.*<\/task_report>\n\nSecond$/s);
+  expect(heard.at(-1)).toMatch(/\]\n\nFirst\n\n<task_report>.*<\/task_report>\n\nSecond$/s);
 });
 
 it("lets the user take a waiting message back, but not one that the assistant has", async () => {
@@ -670,7 +675,7 @@ it("answers a message at once while a question is open, which stays open for lat
     { state: "answered", reply: { type: "answers", answers: [FIRST] } },
   ]);
   expect(later[4]).toMatchObject({ role: "user" });
-  expect(heard.at(-1)).toBe("Which weekend? **The first**");
+  expect(heard.at(-1)).toMatch(/\]\n\nWhich weekend\? \*\*The first\*\*$/);
   expect((await answerQuestion(chatId, "ask-1")).status).toBe(409);
 });
 
@@ -890,9 +895,9 @@ it("moves to another provider with the next message, in a new conversation each 
   ]);
   expect(new Set(sessionsOpened.map(({ id }) => id)).size).toBe(3);
   expect(heard[1]).toMatch(
-    /^<notes>[^]*- language: Dutch[^]*<handover>[^]*{"from":"user","text":"Remember"}\n{"from":"tool","name":"save_note",.*"outcome":"done"}\n{"from":"assistant","text":"Noted."}\n<\/handover>\n\nGo on$/,
+    /<notes>[^]*- language: Dutch[^]*<handover>[^]*{"from":"user","text":"Remember"}\n{"from":"tool","name":"save_note",.*"outcome":"done"}\n{"from":"assistant","text":"Noted."}\n<\/handover>\n\nGo on$/,
   );
-  expect(heard[2]).toBe("And on");
+  expect(heard[2]).toMatch(/^\[Note from Clanki: it is now [^\n]*\]\n\nAnd on$/);
   expect(heard[3]).toMatch(/"text":"And on"}[^]*Back again$/);
   expect(textsOf(chat).filter((texts) => texts.includes("switch"))).toStrictEqual([
     ["switch", "Go on"],
@@ -915,7 +920,7 @@ it("goes on in the same conversation with another model of the provider", async 
     { provider: "claude", model: "big", id: chatId },
     { provider: "claude", model: "small", id: chatId },
   ]);
-  expect(heard[1]).toBe("Go on");
+  expect(heard[1]).toMatch(/^\[Note from Clanki: it is now [^\n]*\]\n\nGo on$/);
   expect(textsOf(chat).flat()).not.toContain("switch");
 });
 
@@ -1026,4 +1031,131 @@ it("leaves tasks where they started, and reports them to the provider that the c
   await settled(chatId, 8);
   expect(sessionsOpened.at(-1)).toMatchObject({ provider: "grok" });
   expect(reportsIn(heard).at(-1)).toMatch(/"Party"[^]*Result of Party/);
+});
+
+const loadScheduled = async () => readScheduled(await callApi(scheduledTasksRoute, "GET"));
+const cancelScheduled = (taskId: string) =>
+  callApi(scheduledTaskRoute, "DELETE", { params: { taskId } });
+
+const SUMMER = { time: "2099-07-01T09:00", timeZone: "Europe/Amsterdam" };
+
+/** Lets the thread plan it, and answers with what the tool said. */
+async function planTask(title: string, startAt = SUMMER) {
+  let result = { isError: true, text: "" };
+  script.set(`Plan ${title}`, async (turn) => {
+    const args = { title, brief: `Brief of ${title}`, startAt };
+    result = await call(turn, "start_background_task", args);
+  });
+  const chatId = await startChat(`Plan ${title}`);
+  await vi.waitFor(async () => expect((await loadThread())?.activity).toBe("idle"));
+  return { chatId, result };
+}
+async function letTimePass() {
+  await database.db.update(jobs).set({ runAt: new Date(0) });
+  await runEffect(JobRunner.use(({ start }) => start));
+}
+
+it("starts a task at its time, on the clock of the user, and shows it until then", async () => {
+  const { finish } = scriptTask("Garage");
+  const { chatId } = await planTask("Garage");
+
+  const [planned, ...others] = await loadScheduled();
+  expect(others).toStrictEqual([]);
+  expect(planned).toMatchObject({
+    title: "Garage",
+    brief: "Brief of Garage",
+    startsAt: new Date("2099-07-01T07:00:00Z"),
+  });
+  expect(await loadTasks(chatId)).toStrictEqual([]);
+
+  await letTimePass();
+  const task = await waitForState(chatId, "Garage", "running");
+  expect(task).toMatchObject({ id: planned?.id, callId: planned?.callId });
+  expect(await loadScheduled()).toStrictEqual([]);
+  finish();
+  await settled(chatId, 4);
+  expect(reportsIn(heard)[0]).toContain("Result of Garage");
+});
+
+it.each([
+  [{ time: "2020-01-01T09:00", timeZone: "UTC" }, "That time has passed. It is now"],
+  [{ time: "2099-01-01T09:00", timeZone: "Mars" }, "There is no time"],
+])("refuses to plan a task at %o", async (startAt, message) => {
+  const { result } = await planTask("Garage", startAt);
+
+  expect(result).toMatchObject({ isError: true });
+  expect(result.text).toContain(message);
+  expect(await loadScheduled()).toStrictEqual([]);
+});
+
+it("keeps a planned task when the user starts over, and reports to the new thread", async () => {
+  scriptTask("Garage").finish();
+  const { chatId: oldId } = await planTask("Garage");
+  await startOver();
+  expect(await loadScheduled()).toMatchObject([{ title: "Garage" }]);
+  await runEffect(chooseModelForNewChats({ provider: "claude", model: "small" }));
+
+  await letTimePass();
+
+  await vi.waitFor(async () => expect(await loadThread()).not.toBeNull());
+  const newId = (await loadThread())?.id ?? "";
+  expect(newId).not.toBe(oldId);
+  const { messages } = await settled(newId, 2);
+  expect(messages[0]?.parts).toMatchObject([{ type: "report", text: "Result of Garage" }]);
+  const { id } = await findTask(newId, "Garage");
+  expect(await load(id)).toMatchObject({ model: "small" });
+});
+
+it("starts a planned task once when the server stopped just after it started", async () => {
+  scriptTask("Garage");
+  const { chatId } = await planTask("Garage");
+  const loadJobs = () => database.db.select().from(jobs).where(eq(jobs.type, "scheduled-task"));
+  const planned = await loadJobs();
+  await letTimePass();
+  await waitForState(chatId, "Garage", "running");
+  await vi.waitFor(async () => expect(await loadJobs()).toStrictEqual([]));
+  await stopServices();
+  await startServer();
+  await database.db.insert(jobs).values(planned);
+
+  await letTimePass();
+
+  await vi.waitFor(async () => expect(await loadJobs()).toStrictEqual([]));
+  expect(await loadTasks(chatId)).toHaveLength(1);
+});
+
+it("lets the user or the assistant cancel a planned task", async () => {
+  await planTask("Garage");
+  const { chatId } = await planTask("Dentist");
+  const [garage, dentist] = await loadScheduled();
+  expect((await cancelScheduled(garage?.id ?? "")).status).toBe(200);
+  expect((await cancelScheduled(garage?.id ?? "")).status).toBe(404);
+
+  const results: unknown[] = [];
+  script.set("Forget it", async (turn) => {
+    for (const name of ["list_background_tasks", "stop_background_task", "list_background_tasks"]) {
+      results.push(JSON.parse((await call(turn, name, { id: dentist?.id })).text));
+    }
+  });
+  await send(chatId, "Forget it");
+  await settled(chatId, 6);
+
+  expect(results).toMatchObject([
+    [{ id: dentist?.id, title: "Dentist", state: "scheduled" }],
+    { id: dentist?.id, state: "cancelled" },
+    [],
+  ]);
+  expect(await loadScheduled()).toStrictEqual([]);
+});
+
+it("can plan a task while four others run", async () => {
+  const titles = ["A", "B", "C", "D"];
+  for (const title of titles) {
+    scriptTask(title);
+  }
+  await startWithTasks(...titles);
+
+  const { result } = await planTask("Garage");
+
+  expect(result).toMatchObject({ isError: false });
 });

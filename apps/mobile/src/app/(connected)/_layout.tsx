@@ -35,6 +35,7 @@ export default function ConnectedLayout() {
           <Stack.Screen name="entities/index" options={{ title: "Data" }} />
           <Stack.Screen name="automations/index" options={{ title: "Automations" }} />
           <Stack.Screen name="automations/[id]/runs" options={{ title: "Recent runs" }} />
+          <Stack.Screen name="scheduled-tasks/[taskId]" options={{ title: "Starts later" }} />
           <Stack.Screen
             name="open-app/[slug]"
             options={{ title: "", headerShown: false }}

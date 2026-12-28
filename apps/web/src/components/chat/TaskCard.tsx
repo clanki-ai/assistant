@@ -1,16 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 
-import { chatTasksQuery } from "@clanki/client/data/chats";
+import { chatTasksQuery, scheduledTasksQuery } from "@clanki/client/data/chats";
 import { useQuery } from "@clanki/client/react";
-import { REPORT_LABELS, TASK_STATE_LABELS } from "@clanki/client/tasks";
-import type { TaskReport } from "@clanki/contracts/chats/tasks";
+import { formatStart, REPORT_LABELS, TASK_STATE_LABELS } from "@clanki/client/tasks";
+import type { StartTaskInput, TaskReport } from "@clanki/contracts/chats/tasks";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { Fold } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+import { ScheduledTaskDialog } from "./ScheduledTaskDialog.tsx";
 
 const STATE_VARIANTS = {
   running: "secondary",
@@ -23,30 +26,38 @@ const STATE_VARIANTS = {
 export function TaskCard({
   chatId,
   callId,
-  title,
+  started: { title, startAt },
 }: {
   chatId: string;
   callId: string;
-  title: string;
+  started: StartTaskInput;
 }) {
   const { data: tasks, error } = useQuery(chatTasksQuery(chatId));
   const task = tasks?.find((candidate) => candidate.callId === callId);
+  const later = useQuery(startAt ? scheduledTasksQuery() : null);
+  const scheduled = later.data?.find((candidate) => candidate.callId === callId);
+  const isCancelled = tasks !== undefined && !task && later.data !== undefined && !scheduled;
+  const [isOpen, setIsOpen] = useState(false);
   const content = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs text-muted-foreground">Background task</span>
+        <span className="block text-xs text-muted-foreground">
+          {scheduled ? "Background task, starts later" : "Background task"}
+        </span>
         <span className="block font-medium wrap-anywhere">{title}</span>
       </span>
       {task ? (
-        <>
-          <Badge variant={STATE_VARIANTS[task.state]}>
-            {task.state === "running" ? (
-              <span className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden />
-            ) : null}
-            {TASK_STATE_LABELS[task.state]}
-          </Badge>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        </>
+        <Badge variant={STATE_VARIANTS[task.state]}>
+          {task.state === "running" ? (
+            <span className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden />
+          ) : null}
+          {TASK_STATE_LABELS[task.state]}
+        </Badge>
+      ) : null}
+      {scheduled ? <Badge variant="outline">{formatStart(scheduled)}</Badge> : null}
+      {isCancelled ? <Badge variant="outline">Cancelled</Badge> : null}
+      {task || scheduled ? (
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       ) : null}
     </>
   );
@@ -61,10 +72,21 @@ export function TaskCard({
         >
           {content}
         </Link>
+      ) : scheduled ? (
+        <>
+          <button
+            type="button"
+            className={cn(className, "w-full text-left transition-colors hover:bg-muted")}
+            onClick={() => setIsOpen(true)}
+          >
+            {content}
+          </button>
+          <ScheduledTaskDialog task={scheduled} open={isOpen} onOpenChange={setIsOpen} />
+        </>
       ) : (
         <div className={className}>{content}</div>
       )}
-      <ErrorAlert title="Could not load the state of this task" error={error} />
+      <ErrorAlert title="Could not load the state of this task" error={error ?? later.error} />
     </Card>
   );
 }

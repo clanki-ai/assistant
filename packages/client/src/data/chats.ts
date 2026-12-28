@@ -13,6 +13,8 @@ import {
   chatQuestionApi,
   chatStopApi,
   chatTasksApi,
+  scheduledTaskApi,
+  scheduledTasksApi,
   threadApi,
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
@@ -161,6 +163,16 @@ export const reloadChat = (chatId: string) => reload(chatQuery(chatId));
 export const chatTasksQuery = defineQuery((chatId: string) => ({
   load: request(chatTasksApi, "GET", { params: { chatId } }),
 }));
+
+/** Those that start later, of any thread: they stay when the user starts a new one. */
+export const scheduledTasksQuery = defineQuery(() => ({
+  load: request(scheduledTasksApi, "GET"),
+}));
+
+export const cancelScheduledTask = Effect.fnUntraced(function* (taskId: string) {
+  yield* request(scheduledTaskApi, "DELETE", { params: { taskId } });
+  yield* update(scheduledTasksQuery(), (tasks) => tasks.filter(({ id }) => id !== taskId));
+});
 
 /** Only for the phone app. A browser loads images itself. */
 export const chatImageQuery = defineQuery((chatId: string, imageId: string) => ({

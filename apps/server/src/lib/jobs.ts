@@ -6,9 +6,12 @@ import { type MailSync, runMailSyncJob } from "@clanki/integrations/mail/mail-sy
 import type { MailSettings } from "@clanki/integrations/mail/settings";
 import { McpUnavailable } from "@clanki/mcp/errors";
 import { callTool } from "@clanki/mcp/servers";
+import { topics } from "@clanki/contracts/topics";
+import { announce } from "@clanki/db/changes";
 import * as Effect from "effect/Effect";
 
 import { generateStructured } from "#/lib/ai/generate.ts";
+import { scheduledTaskJob } from "#/lib/chats/scheduled-tasks.ts";
 import { NoRoomForTask, startThreadTask, type TurnServices } from "#/lib/chats/turns.ts";
 import {
   checkReceipt,
@@ -41,7 +44,11 @@ export const jobRunnerLayer = JobRunner.layer<TurnServices | MailSettings | Mail
               Effect.provideContext(services),
             ),
           startTask: ({ userId, modelChoice, ...task }) =>
-            startThreadTask(userId, modelChoice, task).pipe(
+            startThreadTask(userId, modelChoice, {
+              ...task,
+              id: crypto.randomUUID(),
+              callId: null,
+            }).pipe(
               Effect.mapError((error) =>
                 error instanceof NoRoomForTask ? new JobPostponed(error.message) : error,
               ),
@@ -50,6 +57,14 @@ export const jobRunnerLayer = JobRunner.layer<TurnServices | MailSettings | Mail
         });
       }),
       onFailed: recordAutomationRunFailure,
+    }),
+    handleJob(scheduledTaskJob, {
+      run: ({ userId, ...task }) =>
+        startThreadTask(userId, null, task).pipe(
+          // Also without an AI, so that it is not lost before the user has set one up.
+          Effect.mapError((error) => new JobPostponed(error.message)),
+          Effect.andThen(Effect.sync(() => announce([topics.scheduledTasks]))),
+        ),
     }),
     handleJob(mailSyncJob, { run: runMailSyncJob }),
     handleJob(notificationJob, { run: (job) => Effect.asVoid(sendToPhones(job)) }),

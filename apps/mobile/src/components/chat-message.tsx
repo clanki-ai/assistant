@@ -121,7 +121,7 @@ function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps)
   }
   const started = getStartedTask(part);
   if (part.type === "tool-call" && started !== null) {
-    return <TaskCard chatId={chatId} callId={part.id} title={started} />;
+    return <TaskCard chatId={chatId} callId={part.id} started={started} />;
   }
   const offered = getOfferedServer(part);
   if (offered !== null) {
