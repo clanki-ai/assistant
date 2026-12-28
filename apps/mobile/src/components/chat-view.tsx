@@ -41,7 +41,7 @@ import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 const END_THRESHOLD = 40;
 /** Of a message field with one line, until it is measured. */
-const COMPOSER_HEIGHT = 92;
+const COMPOSER_HEIGHT = 52;
 
 /** The thread or one of its tasks. Without an ID, the first message makes the thread. */
 export function ChatView({ chatId }: { chatId: string | null }) {
