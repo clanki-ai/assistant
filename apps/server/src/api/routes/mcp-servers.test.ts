@@ -11,6 +11,7 @@ import { startNotesServer } from "@clanki/mcp/testing";
 import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
+import { credentials } from "#/lib/credentials.ts";
 import { stopServices } from "#/lib/services.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
@@ -37,6 +38,7 @@ beforeEach(async () => {
   await createTestUser(database.db);
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await stopServices();
   await notes.close();
 });
@@ -276,4 +278,64 @@ it("lets only the phone that asked for a code wait for it or cancel it", async (
   session = { ...testSession, kind: "app", id: "phone" };
   notes.answerCodes("");
   expect(await waitForServer()).toMatchObject({ status: 200 });
+});
+
+/** Brings the browser back, and stops while Clanki reads the server. */
+async function startCompleting(callback: string) {
+  const reading = Promise.withResolvers<null>();
+  const answer = Promise.withResolvers<null>();
+  notes.onSignedInRequest(() => {
+    reading.resolve(null);
+    return answer.promise;
+  });
+  const page = ask("GET", callback);
+  await reading.promise;
+  return { page, goOn: () => answer.resolve(null) };
+}
+
+it("adds no server when the user cancels while Clanki reads it", async () => {
+  const callback = await signIn();
+  const waiting = waitForServer();
+  const { page, goOn } = await startCompleting(callback);
+  expect(await ask("DELETE", mcpSignInApi.path)).toMatchObject({ status: 200 });
+  goOn();
+  expect((await page).text).toContain("cancelled");
+  expect((await waiting).text).toContain("cancelled");
+  expect(await list()).toStrictEqual([]);
+  expect(await database.db.select().from(storedCredentials)).toStrictEqual([]);
+});
+
+it("ends a sign-in that reads its server when another one starts", async () => {
+  const { page, goOn } = await startCompleting(await signIn());
+  const other = await signIn();
+  goOn();
+  expect((await page).text).toContain("Another sign-in took its place");
+  expect(await list()).toStrictEqual([]);
+  expect(await ask("GET", other)).toMatchObject({ status: 200 });
+  expect(await list()).toHaveLength(1);
+});
+
+it("lets a sign-in finish when its time is up while Clanki reads the server", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const callback = await signIn();
+  vi.advanceTimersByTime(599_000);
+  const { page, goOn } = await startCompleting(callback);
+  vi.advanceTimersByTime(2000);
+  goOn();
+  expect(await page).toMatchObject({ status: 200 });
+  expect(await list()).toHaveLength(1);
+});
+
+it("does not say that a sign-in was cancelled once its server is being saved", async () => {
+  const create = credentials.create.bind(credentials);
+  let cancelling: ReturnType<typeof ask> | undefined;
+  vi.spyOn(credentials, "create").mockImplementationOnce((...given) => {
+    cancelling = ask("DELETE", mcpSignInApi.path);
+    return create(...given);
+  });
+  expect(await ask("GET", await signIn())).toMatchObject({ status: 200 });
+  const cancelled = await cancelling;
+  expect(cancelled?.status).toBe(409);
+  expect(cancelled?.text).toContain("Acme Notes is already connected");
+  expect(await list()).toHaveLength(1);
 });
