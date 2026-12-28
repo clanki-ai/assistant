@@ -397,6 +397,10 @@ async function start(): Promise<void> {
       onDownloaded: updateMenu,
     });
   }
+  if (!app.isPackaged) {
+    // From source, the bundle has the icon of Electron.
+    app.dock?.setIcon(join(import.meta.dirname, "../assets/icon.png"));
+  }
   updateMenu();
   secureNavigation(
     app,
