@@ -16,6 +16,10 @@ overrides:
   "@anthropic-ai/claude-agent-sdk-*:optional": "-"
   # Otherwise the server gets these types too, because the relay has them.
   "drizzle-orm>@cloudflare/workers-types": "-"
+  # electron-builder 26 asks for a vulnerable tar 7, and only the alpha of 27 for 8. This node-gyp is
+  # the first that works with 8. Remove both with electron-builder 27.
+  "app-builder-lib>tar": ^8.0.2
+  "@electron/rebuild>node-gyp": ^13.2.0
 
 allowBuilds:
   "@sentry/cli": true
