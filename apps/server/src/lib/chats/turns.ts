@@ -75,6 +75,7 @@ import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/note
 import { notifyPhones } from "#/lib/notifications.ts";
 import { announce } from "@clanki/db/changes";
 import { Db, query } from "@clanki/db/service";
+import { isBusy } from "@clanki/contracts/chats/call-steps";
 import { applyTurnEvent, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { topics } from "@clanki/contracts/topics";
 import {
@@ -319,8 +320,7 @@ const isWaitingQuestion = (part: ChatPart): part is QuestionPart =>
   part.type === "question" && part.state === "waiting";
 
 const isOpenCall = (part: ChatPart): part is ToolCallPart =>
-  part.type === "tool-call" &&
-  (part.state === "waiting" || part.state === "ready" || part.state === "running");
+  part.type === "tool-call" && isBusy(part.state);
 
 /** Whether it does nothing but wait for the answer to a question. */
 const isAtQuestion = ({ answer: { parts } }: Turn) =>

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
+import type { ToolCallStep } from "@clanki/contracts/chats/call-steps";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import type * as Duration from "effect/Duration";
@@ -16,7 +17,7 @@ import {
   OutcomeNotSaved,
   TurnEnded,
 } from "./errors.ts";
-import type { ToolCallState, ToolCallStore } from "./tool-calls.ts";
+import type { ToolCallStore } from "./tool-calls.ts";
 import type { AgentTool, SessionEvent, ToolOutcome } from "./types.ts";
 
 export type VendorCall = { id: string | undefined; name: string; args: unknown };
@@ -59,7 +60,7 @@ export function createToolGate(options: {
   vendor: string;
   sessionId: string;
   tools: readonly AgentTool[];
-  store: ToolCallStore;
+  store: ToolCallStore<ToolCallStep>;
   emit: (event: SessionEvent) => void;
   signal: AbortSignal;
   block: (error: ContainmentBroken) => void;
@@ -234,13 +235,11 @@ export function createToolGate(options: {
 
   const finish = Effect.fnUntraced(function* (
     { id }: OpenCall,
-    from: ToolCallState,
-    outcome: ToolOutcome,
-    result?: string,
+    ...step: [...Extract<ToolCallStep, [string, ToolOutcome]>, result?: string]
   ) {
-    const moved = yield* move(id, from, outcome, result);
+    const moved = yield* move(id, ...step);
     if (moved) {
-      emit({ type: "tool-finished", id, outcome });
+      emit({ type: "tool-finished", id, outcome: step[1] });
     }
     return moved;
   });
@@ -314,8 +313,8 @@ export function createToolGate(options: {
     return call;
   });
 
-  const move = (callId: string, from: ToolCallState, to: ToolCallState, result?: string) =>
-    store.move({ sessionId, callId }, from, to, result);
+  const move = (callId: string, ...step: [...ToolCallStep, result?: string]) =>
+    store.move({ sessionId, callId }, ...step);
 
   const endTurn = (error: ContainmentBroken) =>
     Effect.suspend(() => {

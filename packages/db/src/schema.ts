@@ -492,7 +492,7 @@ export const chatImages = sqliteTable(
   (table) => [index("assistant_images_chat").on(table.chatId)],
 );
 
-/** Each one runs at most once: see `ToolCallState`. */
+/** Each one runs at most once: see `ToolCallStep`. */
 export const chatToolCalls = sqliteTable(
   "assistant_tool_calls",
   {

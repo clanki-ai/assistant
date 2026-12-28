@@ -1,3 +1,4 @@
+import type { QuestionStep } from "@clanki/contracts/chats/call-steps";
 import {
   fitsQuestions,
   type Question,
@@ -39,7 +40,7 @@ export function createQuestionGate({
   signal,
 }: {
   sessionId: string;
-  store: ToolCallStore;
+  store: ToolCallStore<QuestionStep>;
   emit: (event: SessionEvent) => void;
   signal: AbortSignal;
 }): QuestionGate {
