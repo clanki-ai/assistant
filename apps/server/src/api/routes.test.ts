@@ -209,13 +209,13 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
     { name: "DELETE /api/pairing-links/$id", status: 403 },
     { name: "GET /api/connect", status: 403 },
     { name: "GET /api/connect/account", status: 403 },
-    { name: "GET /api/desktop-update", status: 403 },
+    ...(kind === "browser" ? [{ name: "GET /api/desktop-update", status: 403 }] : []),
     { name: "GET /api/mcp-sign-in", status: 403 },
     { name: "GET /api/tailscale", status: 403 },
     { name: "POST /api/connect/account", status: 403 },
-    { name: "POST /api/desktop-update", status: 403 },
     ...(kind === "browser"
       ? [
+          { name: "POST /api/desktop-update", status: 403 },
           { name: "POST /api/mcp-servers", status: 403 },
           { name: "POST /api/mcp-servers/$id/sign-in", status: 403 },
           { name: "POST /api/mcp-sign-in", status: 403 },

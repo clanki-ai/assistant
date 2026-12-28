@@ -1,5 +1,7 @@
 import { expect, it } from "@effect/vitest";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
@@ -16,6 +18,7 @@ import {
 } from "../testing/server.ts";
 import {
   connectQuery,
+  desktopUpdateQuery,
   devicesQuery,
   disconnectFromAccount,
   removeDevice,
@@ -23,6 +26,7 @@ import {
   switchConnect,
   switchTailscale,
   tailscaleQuery,
+  updateComputer,
 } from "./account.ts";
 
 const DEVICES = "GET /api/devices";
@@ -124,5 +128,51 @@ it.effect("shows what a sign-in at the relay led to", () =>
     expect(connect.read().data).toMatchObject({ account: "missing", signIn });
     yield* disconnectFromAccount;
     expect(connect.read().data).toMatchObject({ account: "missing", signIn: null });
+  }).pipe(Effect.provide(services)),
+);
+
+const UPDATE = "GET /api/desktop-update";
+const downloaded = { current: "1.0.0", version: "1.1.0", notes: "Faster" };
+
+const startUpdate = Effect.fnUntraced(function* (server: ReturnType<typeof fakeServer>) {
+  server.answer(UPDATE, data(downloaded));
+  server.answer("POST /api/desktop-update", data(downloaded));
+  const update = yield* open(desktopUpdateQuery());
+  const updating = yield* Effect.forkChild(Effect.exit(updateComputer));
+  yield* settle;
+  return { update, updating };
+});
+
+const wait = (duration: Duration.Input) => Effect.andThen(TestClock.adjust(duration), settle);
+
+it.effect("waits until the computer is back with the new version", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const { update, updating } = yield* startUpdate(server);
+    // It still answers while it closes, then refuses, and then is gone.
+    yield* wait("3 seconds");
+    server.answer(UPDATE, refusal("unavailable", 503));
+    yield* wait("3 seconds");
+    server.answer(UPDATE, null);
+    yield* wait("60 seconds");
+    expect(updating.pollUnsafe()).toBeUndefined();
+
+    server.answer(UPDATE, data({ current: "1.1.0", version: null, notes: null }));
+    yield* wait("3 seconds");
+    expect(yield* Fiber.join(updating)).toMatchObject({ _tag: "Success" });
+    expect(update.read()).toMatchObject({ data: { current: "1.1.0" }, error: null });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("says so when the computer does not come back from an update", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const { updating } = yield* startUpdate(server);
+    server.answer(UPDATE, null);
+    for (let waited = 0; waited < 180; waited += 3) {
+      yield* wait("3 seconds");
+    }
+    const error = yield* Effect.flip(Effect.flatten(Fiber.join(updating)));
+    expect(error.message).toContain("Open Clanki on your computer");
   }).pipe(Effect.provide(services)),
 );
