@@ -1,6 +1,6 @@
 import { once } from "node:events";
 
-import { type Turn, createScriptedProvider } from "@clanki/providers/testing";
+import { LimitReached, type Turn, createScriptedProvider } from "@clanki/providers/testing";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -40,13 +40,21 @@ type Work = (turn: Turn, signal: AbortSignal) => unknown;
 const script = new Map<string, Work>();
 const heard: string[] = [];
 const openedWith = vi.fn<(toolNames: string[]) => void>();
+/** What each message in `heard` went to. */
+const sessionsOpened: Array<{
+  provider: string;
+  model: string | undefined;
+  id: string | undefined;
+}> = [];
 
 vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({
     runTurn: async (turn, signal) => {
       const { text } = turn.message;
       heard.push(text);
-      const work = [...script].find(([part]) => text.includes(part))?.[1];
+      // It must not act on old messages.
+      const asked = text.replace(/<handover>[^]*<\/handover>/, "");
+      const work = [...script].find(([part]) => asked.includes(part))?.[1];
       if (work) {
         await work(turn, signal);
       } else {
@@ -54,12 +62,18 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
       }
     },
   });
-  const { openSession } = provider;
-  provider.openSession = (options) => {
-    openedWith(options.tools.map(({ name }) => name));
-    return openSession(options);
+  return {
+    ...(await importOriginal()),
+    createProvider: (name) => ({
+      ...provider,
+      displayName: name === "grok" ? "Grok" : "Claude",
+      openSession: (options) => {
+        openedWith(options.tools.map((tool) => tool.name));
+        sessionsOpened.push({ provider: name, model: options.model, id: options.id });
+        return provider.openSession(options);
+      },
+    }),
   };
-  return { ...(await importOriginal()), createProvider: () => provider };
 });
 vi.mock(import("@clanki/db/changes"), { spy: true });
 vi.mock(import("#/lib/auth-session.ts"), () => ({
@@ -79,6 +93,7 @@ beforeEach(async () => {
   await database.db.insert(sessions).values({ ...testSession, secretHash: "" });
   script.clear();
   heard.length = 0;
+  sessionsOpened.length = 0;
   openedWith.mockReset();
   await runEffect(chooseModelForNewChats({ provider: "claude", model: "big" }));
   await startServer();
@@ -842,4 +857,173 @@ it("starts the task of an automation later when four tasks run already", async (
 
   await waitForRun("success");
   expect(await findTask(chatId, "Morning mail")).toMatchObject({ state: "running" });
+});
+
+const choose = (chatId: string, provider: string, model = `${provider}-model`) =>
+  callApi(chatRoute, "PATCH", { params: { chatId }, body: { provider, model } });
+const handoversIn = (text: string | undefined) => text?.match(/<handover>/g)?.length ?? 0;
+
+it("moves to another provider with the next message, in a new conversation each time", async () => {
+  script.set("Remember", async (turn) => {
+    await call(turn, "save_note", { topic: "language", text: "Dutch" });
+    turn.onText("Noted.");
+  });
+  const chatId = await startChat("Remember");
+  await settled(chatId, 2);
+
+  await choose(chatId, "grok");
+  expect(await load(chatId)).toMatchObject({ provider: "grok", model: "grok-model" });
+  expect(sessionsOpened).toHaveLength(1);
+  await send(chatId, "Go on");
+  await settled(chatId, 4);
+  await send(chatId, "And on");
+  await settled(chatId, 6);
+  await choose(chatId, "claude");
+  await send(chatId, "Back again");
+
+  const chat = await settled(chatId, 8);
+  expect(sessionsOpened.map(({ provider }) => provider)).toStrictEqual([
+    "claude",
+    "grok",
+    "grok",
+    "claude",
+  ]);
+  expect(new Set(sessionsOpened.map(({ id }) => id)).size).toBe(3);
+  expect(heard[1]).toMatch(
+    /^<notes>[^]*- language: Dutch[^]*<handover>[^]*{"from":"user","text":"Remember"}\n{"from":"tool","name":"save_note",.*"outcome":"done"}\n{"from":"assistant","text":"Noted."}\n<\/handover>\n\nGo on$/,
+  );
+  expect(heard[2]).toBe("And on");
+  expect(heard[3]).toMatch(/"text":"And on"}[^]*Back again$/);
+  expect(textsOf(chat).filter((texts) => texts.includes("switch"))).toStrictEqual([
+    ["switch", "Go on"],
+    ["switch", "Back again"],
+  ]);
+  expect(chat.messages[2]?.parts[0]).toStrictEqual({ type: "switch", to: "Grok" });
+});
+
+it("goes on in the same conversation with another model of the provider", async () => {
+  const chatId = await startChat("Hi");
+  await settled(chatId, 2);
+
+  // The user can change their mind before they write.
+  await choose(chatId, "grok");
+  await choose(chatId, "claude", "small");
+  await send(chatId, "Go on");
+
+  const chat = await settled(chatId, 4);
+  expect(sessionsOpened).toStrictEqual([
+    { provider: "claude", model: "big", id: chatId },
+    { provider: "claude", model: "small", id: chatId },
+  ]);
+  expect(heard[1]).toBe("Go on");
+  expect(textsOf(chat).flat()).not.toContain("switch");
+});
+
+it("hands the chat over again until the new provider finished an answer, also after a restart", async () => {
+  const chatId = await startChat("Hi");
+  await settled(chatId, 2);
+  script.set("First try", () => {
+    throw new LimitReached("Grok");
+  });
+  holdAnswer("Second try");
+
+  await choose(chatId, "grok");
+  await send(chatId, "First try");
+  await settled(chatId, 4);
+  await send(chatId, "Second try");
+  await vi.waitFor(() => expect(heard).toHaveLength(3));
+  await runEffect(stopAllChats);
+  await stopServices();
+  await startServer();
+  script.clear();
+  await send(chatId, "Third try");
+  await settled(chatId, 8);
+  await send(chatId, "Thanks");
+
+  const chat = await settled(chatId, 10);
+  expect(heard.map(handoversIn)).toStrictEqual([0, 1, 1, 1, 0]);
+  expect(heard[3]).toMatch(/"First try"}\n{"from":"clanki","text":"This answer was not finished: /);
+  expect(
+    textsOf(chat)
+      .flat()
+      .filter((text) => text === "switch"),
+  ).toHaveLength(1);
+});
+
+it("lets the old provider finish its answer, with an approval, before a waiting message moves", async () => {
+  script.set("Make it", async ({ gate, onText }) => {
+    await gate.run(createEntity("call-1", "books"));
+    onText("Made.");
+  });
+  const chatId = await startChat("Make it");
+  await vi.waitFor(async () => expect((await loadThread())?.activity).toBe("waiting"));
+  await send(chatId, "And then?");
+
+  await choose(chatId, "grok");
+  expect(sessionsOpened).toHaveLength(1);
+  expect(await runEffect(listEntities())).toStrictEqual([]);
+  await callApi(toolCallRoute, "POST", {
+    params: { chatId, callId: "call-1" },
+    body: { approved: true },
+  });
+
+  const chat = await settled(chatId, 4);
+  expect(textsOf(chat).slice(2)).toStrictEqual([["switch", "And then?"], ["Ok."]]);
+  expect(sessionsOpened.at(-1)).toMatchObject({ provider: "grok" });
+  expect(heard.at(-1)).toMatch(/"name":"create_entity".*"outcome":"done"}/);
+  expect(await runEffect(listEntities())).toHaveLength(1);
+});
+
+it("closes an open question when it moves, unless the user answers it with that", async () => {
+  scriptQuestion("Plan a trip");
+  scriptQuestion("Plan a party", "ask-2");
+  const chatId = await startChat("Plan a trip");
+  await waitForQuestion(chatId);
+
+  await choose(chatId, "grok");
+  await send(chatId, "Something else");
+  const { messages } = await settled(chatId, 4);
+  expect(messages[1]).toMatchObject({ status: "done", parts: [{ state: "cancelled" }] });
+  expect(heard.at(-1)).toMatch(/"question":"Which weekend\?","answer":"not answered"/);
+  expect(heard.at(-1)).not.toContain("stay on their screen");
+  expect((await answerQuestion(chatId, "ask-1")).status).toBe(409);
+
+  await send(chatId, "Plan a party");
+  await waitForQuestion(chatId, "ask-2");
+  await send(chatId, "Later");
+  await settled(chatId, 8);
+  await choose(chatId, "claude");
+  expect((await answerQuestion(chatId, "ask-2")).status).toBe(200);
+
+  const later = await settled(chatId, 10);
+  expect(later.messages[5]?.parts).toMatchObject([{ state: "answered" }]);
+  expect(heard.at(-1)).toMatch(/Which weekend\? \*\*The first\*\*$/);
+});
+
+it("leaves tasks where they started, and reports them to the provider that the chat is with", async () => {
+  const trip = scriptTask("Trip");
+  const party = scriptTask("Party");
+  const chatId = await startWithTasks("Trip", "Party");
+  const { id: taskId } = await findTask(chatId, "Trip");
+  expect((await choose(taskId, "grok")).status).toBe(409);
+
+  await choose(chatId, "grok");
+  trip.finish();
+  // Nothing moves before the user writes.
+  await settled(chatId, 4);
+  expect(sessionsOpened.at(-1)).toMatchObject({ provider: "claude" });
+
+  scriptTask("Dinner");
+  script.set("Start another", async (turn) => {
+    await startTask(turn, "Dinner");
+  });
+  await send(chatId, "Start another");
+  await waitForState(chatId, "Dinner", "running");
+  await settled(chatId, 6);
+  expect(sessionsOpened.slice(-2)).toMatchObject([{ provider: "grok" }, { provider: "grok" }]);
+
+  party.finish();
+  await settled(chatId, 8);
+  expect(sessionsOpened.at(-1)).toMatchObject({ provider: "grok" });
+  expect(reportsIn(heard).at(-1)).toMatch(/"Party"[^]*Result of Party/);
 });

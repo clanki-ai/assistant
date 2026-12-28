@@ -15,9 +15,9 @@ export const chatRoute = defineRoute(chatApi, {
   PATCH: async ({ request, params, readBody }) =>
     runAuthenticatedApiEffect(request, (userId) =>
       Effect.gen(function* () {
-        const { model } = yield* readBody();
-        yield* changeChatModel(params.chatId, userId, model);
-        return apiSuccess({ model });
+        const choice = yield* readBody();
+        yield* changeChatModel(params.chatId, userId, choice);
+        return apiSuccess(choice);
       }),
     ),
 });

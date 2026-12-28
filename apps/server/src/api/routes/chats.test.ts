@@ -484,7 +484,10 @@ describe("chats", () => {
   it("keep their model, which starts as the one in the settings or the one that the user picks", async () => {
     const { id } = await startChat();
     await waitForAnswer(id);
-    await callApi(chatRoute, "PATCH", { params: { chatId: id }, body: { model: "other" } });
+    await callApi(chatRoute, "PATCH", {
+      params: { chatId: id },
+      body: { provider: "claude", model: "other" },
+    });
     await send(id);
     await waitForAnswer(id);
 
@@ -512,7 +515,10 @@ describe("chats", () => {
     await waitForAnswer(id);
     expect(countThreadChanges()).toBe(4);
 
-    await callApi(chatRoute, "PATCH", { params: { chatId: id }, body: { model: "other" } });
+    await callApi(chatRoute, "PATCH", {
+      params: { chatId: id },
+      body: { provider: "claude", model: "other" },
+    });
     expect(announce).toHaveBeenLastCalledWith([topics.chat(id)]);
   });
 
@@ -759,7 +765,10 @@ describe("chats", () => {
     const attempts = () =>
       Promise.all([
         callApi(chatRoute, "GET", { params: { chatId: id } }),
-        callApi(chatRoute, "PATCH", { params: { chatId: id }, body: { model: "x" } }),
+        callApi(chatRoute, "PATCH", {
+          params: { chatId: id },
+          body: { provider: "claude", model: "x" },
+        }),
         callApi(chatMessageRoute, "DELETE", { params: { chatId: id, messageId: "1" } }),
         callApi(eventsRoute, "GET", { params: { chatId: id } }),
         callApi(stopRoute, "POST", { params: { chatId: id } }),

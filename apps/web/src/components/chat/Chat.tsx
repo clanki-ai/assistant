@@ -52,6 +52,7 @@ function isVisiblePart(part: ChatPart) {
     case "image":
     case "question":
     case "report":
+    case "switch":
       return true;
     case "tool-call":
       return (
@@ -104,6 +105,14 @@ function AnswerError({
         ) : null
       }
     />
+  );
+}
+
+function SwitchLine({ to }: { to: string }) {
+  return (
+    <p className="m-0 flex items-center gap-3 self-stretch py-2 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+      Switched to {to}
+    </p>
   );
 }
 
@@ -174,6 +183,8 @@ function ChatMessageRow({
             return <QuestionCard key={part.id} chatId={chatId} part={part} />;
           case "report":
             return <TaskReportNote key={part.taskId} report={part} />;
+          case "switch":
+            return <SwitchLine key="switch" to={part.to} />;
           case "tool-call": {
             const started = getStartedTask(part);
             if (started !== null) {
@@ -352,7 +363,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
           chat ? (
             <ChatModelPicker
               chat={chat}
-              onChoose={(model) => changeModel.run({ chatId: chat.id, model })}
+              onChoose={(choice) => changeModel.run({ chatId: chat.id, choice })}
             />
           ) : chatId ? null : (
             <NewChatModelPicker choice={newChatChoice} onChoose={setNewChatChoice} />

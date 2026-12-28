@@ -2,6 +2,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import {
   chatApi,
@@ -167,6 +168,9 @@ export const chatImageQuery = defineQuery((chatId: string, imageId: string) => (
   staleAfter: Duration.infinity,
 }));
 
+/** Holds a message until the choice before it is saved, or the model from before would answer it. */
+const choosing = Semaphore.makeUnsafe(1);
+
 export const sendMessage = Effect.fnUntraced(function* ({
   chatId,
   message,
@@ -178,6 +182,7 @@ export const sendMessage = Effect.fnUntraced(function* ({
   /** Only for the first message, instead of the one in the settings. */
   modelChoice?: ModelChoice | undefined;
 }) {
+  yield* choosing.withPermit(Effect.void);
   const send =
     chatId === undefined
       ? request(threadApi, "POST", { body: { ...message, ...(modelChoice && { modelChoice }) } })
@@ -203,11 +208,18 @@ export const takeMessageBack = Effect.fnUntraced(function* ({
   yield* update(chatQuery(chatId), (chat) => withoutMessage(chat, messageId));
 });
 
-export const changeChatModel = ({ chatId, model }: { chatId: string; model: string }) =>
+/** From the next message of the user on. */
+export const changeChatModel = ({
+  chatId,
+  choice,
+}: {
+  chatId: string;
+  choice: { provider: string; model: string };
+}) =>
   optimistic(
     chatQuery(chatId),
-    (chat) => ({ ...chat, model }),
-    request(chatApi, "PATCH", { params: { chatId }, body: { model } }),
+    (chat) => ({ ...chat, ...choice }),
+    choosing.withPermit(request(chatApi, "PATCH", { params: { chatId }, body: choice })),
   );
 
 export const startNewThread = Effect.gen(function* () {

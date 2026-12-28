@@ -350,6 +350,23 @@ describe("Grok sessions", () => {
     ]);
   });
 
+  it("goes on with the conversation when another model is chosen", async () => {
+    // Saves a conversation of one message.
+    script = (run) => play(run, [{ type: "compaction", summary: "SUMMARY" }]);
+    const { id } = openSession({ model: "grok-test" });
+    await collect(openSession({ id, model: "grok-test" }), { text: "Hi" });
+
+    script = async () => {};
+    await collect(openSession({ id, mustExist: true, model: "grok-other" }), { text: "And now?" });
+
+    expect(backend.started.at(-1)?.received[0]).toMatchObject({
+      runRequest: {
+        conversationState: { rootPromptMessagesJson: [expect.any(String)] },
+        requestedModel: { modelId: "grok-other" },
+      },
+    });
+  });
+
   it("leaves no files behind when an answer in a shape is stopped", async () => {
     const stop = new AbortController();
     script = async (run) => {

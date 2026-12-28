@@ -248,13 +248,11 @@ export function ChatView({ chatId }: { chatId: string | null }) {
                 <ModelPicker
                   providers={providers.data}
                   value={modelChoice}
-                  isProviderFixed={chat !== undefined}
+                  isProviderFixed={chat ? chat.parentId !== null : false}
                   isCompact={isCompact}
                   onOpenSettings={() => router.push("/settings/providers")}
                   onChoose={(choice) =>
-                    chat
-                      ? changeModel.run({ chatId: chat.id, model: choice.model })
-                      : setNewChatChoice(choice)
+                    chat ? changeModel.run({ chatId: chat.id, choice }) : setNewChatChoice(choice)
                   }
                 />
               ) : null

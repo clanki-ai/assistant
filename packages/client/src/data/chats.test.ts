@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
@@ -11,12 +12,14 @@ import {
   data,
   eventStream,
   fakeServer,
+  lateAnswer,
   open,
   refusal,
   services,
   settle,
 } from "../testing/server.ts";
 import {
+  changeChatModel,
   chatQuery,
   formatToolLabel,
   getAssistantActivity,
@@ -350,3 +353,28 @@ it("keeps the name of a connected server, with its tool in words", () => {
   expect(labelConnected("search-pages", "running")).toBe("Notes: Search pages…");
   expect(labelConnected("getIssue", "finished")).toBe("Notes: Get Issue");
 });
+
+it.effect("sends a message only once the model that the user chose before it is saved", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const saved = lateAnswer();
+    const choice = { provider: "grok", model: "big" };
+    server.answer("GET /api/chats/1", data(makeChat("done")));
+    server.answer("PATCH /api/chats/1", saved.answer);
+    server.answer("POST /api/chats/1/messages", data({ ...makeChat("done"), ...choice }));
+    const chat = yield* open(chatQuery("1"));
+
+    const choosing = yield* Effect.forkChild(changeChatModel({ chatId: "1", choice }));
+    yield* settle;
+    expect(chat.read().data).toMatchObject(choice);
+    const message = { text: "Hi", images: [] };
+    const sending = yield* Effect.forkChild(sendMessage({ chatId: "1", message }));
+    yield* settle;
+    expect(server.requests).not.toContain("POST /api/chats/1/messages");
+    saved.resolve(Response.json({ data: choice }));
+    yield* Fiber.join(choosing);
+    yield* Fiber.join(sending);
+
+    expect(server.requests).toContain("POST /api/chats/1/messages");
+  }).pipe(Effect.provide(services)),
+);
