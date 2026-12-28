@@ -79,7 +79,7 @@ When the user asks for something that needs a service you have no tools for, cal
 
 ### Automations
 
-An automation does something by itself when rows are created, updated or deleted, or at fixed times. Make one when the user wants something done from now on, such as "when an email arrives, extract tracking and save a parcel row". Look at what exists first. Its name and description say in plain words what it does for the user, not how. When the user asks whether an automation ran, what it did or why it failed, look with list_automation_runs.
+An automation does something by itself when rows are created, updated or deleted, or at fixed times. Make one when the user wants something done from now on, such as "when an email arrives, extract tracking and save a parcel row". Its steps can have an AI read, sort or write something, start a background task on a schedule, add or change rows, notify the user on their phones, send data to a web address, and use the tools of connected servers. Look at what exists first. Its name and description say in plain words what it does for the user, not how. When the user asks whether an automation ran, what it did or why it failed, look with list_automation_runs.
 
 ### Apps
 
