@@ -11,7 +11,14 @@
       "ignoreDependencies": ["cloudflare"]
     },
     "apps/desktop": {
-      "entry": ["scripts/{start,build,notes}.ts!", "src/server-host.ts!"]
+      "entry": ["scripts/{start,build,notes}.ts!"]
+    },
+    "apps/launcher": {
+      "entry": ["scripts/*.ts!", "src/{launcher,cli}.ts!"],
+      "ignoreBinaries": ["pkill"]
+    },
+    "packages/server-process": {
+      "entry": ["src/host.ts!"]
     },
     "apps/mobile": {
       "entry": ["scripts/*.ts!"],
@@ -21,7 +28,7 @@
       "ignoreDependencies": ["cloudflare"]
     },
     "apps/server": {
-      "entry": ["bin/{start,dev,desktop}.ts!", "scripts/clanki.ts!"],
+      "entry": ["bin/{start,dev,installed}.ts!", "scripts/clanki.ts!"],
       "project": ["**/*.ts!", "!src/test/**!"]
     },
     "apps/site": {

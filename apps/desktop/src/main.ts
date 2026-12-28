@@ -33,11 +33,12 @@ import {
   webPreferences,
 } from "./security.ts";
 import { keepAccess } from "./access.ts";
-import { startServer, type Server } from "./server.ts";
+import { getOrigin, serverEnvironment } from "./server-environment.ts";
 import { locateServer } from "./server-location.ts";
 import { createSetup } from "./setup.ts";
 import { InvalidSettings, openDesktopSettings } from "./settings.ts";
 import { log } from "@clanki/contracts/log";
+import { startServer, type Server } from "@clanki/server-process";
 import { answerTailscaleRequest, createTailscaleSwitch } from "./tailscale.ts";
 import { answerUpdateRequest, type Updates, watchForUpdates } from "./updates.ts";
 import { createVault, hasKeychain } from "./vault.ts";
@@ -50,6 +51,7 @@ const { home, profile, hidden, devServerUrl, updateFeed } = parseEnvironment(
   process.env,
   app.isPackaged,
 );
+const SERVER_START_TIMEOUT_MS = 60_000;
 const logFile = join(home, "logs", "desktop-server.log");
 const { host, entry, webBuild } = locateServer(app.isPackaged ? process.resourcesPath : null);
 mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -258,8 +260,9 @@ async function startOwnServer(): Promise<string> {
     host,
     entry,
     home,
-    port,
+    env: { ...serverEnvironment(port), DESKTOP_APP: "1", ELECTRON_RUN_AS_NODE: "1" },
     logFile,
+    startTimeoutMs: SERVER_START_TIMEOUT_MS,
     answer: async (message) =>
       (await answerTailscaleRequest(message, flip)) ??
       answerUpdateRequest(message, app.isPackaged ? app.getVersion() : null, updates),
@@ -272,7 +275,7 @@ async function startOwnServer(): Promise<string> {
       void fail("Clanki stopped unexpectedly", new Error("Its server ended by itself."));
     }
   });
-  return started.origin;
+  return getOrigin(port);
 }
 
 async function openOwnServer(): Promise<void> {

@@ -1,71 +1,54 @@
 import { fork, type ChildProcess, type Serializable } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, renameSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
-const START_TIMEOUT_MS = 60_000;
 /** Longer than `stop-limits.ts` of the server. */
 const STOP_TIMEOUT_MS = 15_000;
 
 export type Server = {
-  origin: string;
   exited: Promise<void>;
   isRunning: () => boolean;
   stop: () => Promise<void>;
 };
 
-export function serverEnvironment(home: string, port: number) {
-  return {
-    CLANKI_HOME: home,
-    // Only the window's address. Blank counts as set, so `.env` cannot widen it.
-    HOST: "127.0.0.1",
-    PORT: String(port),
-    PUBLIC_URL: getOrigin(port),
-    PORTLESS_URL: "",
-    TRUSTED_ORIGINS: "",
-    TRUST_PROXY: "",
-  };
-}
-
-export function getOrigin(port: number): string {
-  return `http://127.0.0.1:${port}`;
-}
-
 type ServerOptions = {
   /** Runs `entry` in a process of its own. */
   host: string;
   entry: string;
+  /** The server reads `.env` from here. */
   home: string;
-  port: number;
+  /** Next to the environment of this process. */
+  env: Record<string, string>;
   logFile: string;
+  /** Without one it waits forever, because a new version can take long to update the database. */
+  startTimeoutMs?: number;
+  /** Null for a message that needs no reply. */
   answer: (message: unknown) => Promise<Serializable | null>;
 };
+
+/** Runs `host.ts` with the server. */
+export const hostFile = join(import.meta.dirname, "host.ts");
 
 /** Only our own child can say that it listens, because another program could answer on the port. */
 export async function startServer({
   host,
   entry,
   home,
-  port,
+  env,
   logFile,
+  startTimeoutMs,
   answer,
 }: ServerOptions): Promise<Server> {
   const log = openLog(logFile);
   const child = fork(host, [entry], {
-    // The server reads `.env` from here.
     cwd: home,
-    env: {
-      ...process.env,
-      ...serverEnvironment(home, port),
-      LOG_FILE: logFile,
-      DESKTOP_APP: "1",
-      ELECTRON_RUN_AS_NODE: "1",
-    },
-    // Ctrl+C then reaches only the app, which stops the server.
+    env: { ...process.env, ...env, CLANKI_HOME: home, LOG_FILE: logFile },
+    // Ctrl+C then reaches only this process, which stops the server.
     detached: process.platform !== "win32",
     stdio: ["ignore", log, log, "ipc"],
   });
   closeSync(log);
-  const ready = waitUntilReady(child);
+  const ready = waitUntilReady(child, startTimeoutMs);
   child.on("message", (message) => {
     void ready
       .then(
@@ -92,14 +75,17 @@ export async function startServer({
     await stop();
     throw error;
   }
-  return { origin: getOrigin(port), exited, isRunning, stop };
+  return { exited, isRunning, stop };
 }
 
-function waitUntilReady(child: ChildProcess): Promise<void> {
+function waitUntilReady(child: ChildProcess, timeoutMs?: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      reject(new Error(`Its server did not answer within ${START_TIMEOUT_MS / 1000} seconds.`));
-    }, START_TIMEOUT_MS);
+    const timeout =
+      timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            reject(new Error(`Its server did not answer within ${timeoutMs / 1000} seconds.`));
+          }, timeoutMs);
     const settle = (finish: () => void) => {
       clearTimeout(timeout);
       finish();
@@ -134,6 +120,6 @@ function openLog(file: string): number {
   if (existsSync(file)) {
     renameSync(file, file.replace(/\.log$/, ".previous.log"));
   }
-  // The app adds to it too.
+  // Whoever starts the server can add to it too.
   return openSync(file, "a", 0o600);
 }

@@ -2,7 +2,7 @@ import { sep } from "node:path";
 
 /** Not the portless proxy, which all worktrees share. */
 const SERVER_COMMAND = new RegExp(
-  String.raw`^\S*node (?:-\S+ )*(?:\S*/server-host\.ts )?` +
+  String.raw`^\S*node (?:-\S+ )*(?:\S*/host\.ts )?` +
     String.raw`(?:\S*portless/dist/cli\.js run |\S*vite-plus/\S+ (?:dev|preview|test)\b|\S*apps/server/bin/(?:start|dev)\.ts\b)`,
 );
 /** Not its helper processes, which end with it. */

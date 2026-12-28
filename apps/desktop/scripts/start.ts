@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { loadCheckoutHome } from "@clanki/home";
+import { hostFile } from "@clanki/server-process";
 
 import { parseEnvironment } from "../src/environment.ts";
 import { loadOrPickPort } from "../src/port.ts";
-import { getOrigin, serverEnvironment } from "../src/server.ts";
+import { getOrigin, serverEnvironment } from "../src/server-environment.ts";
 import { devServerEntry } from "../src/server-location.ts";
 import { appDirectory, getElectronPath } from "./electron.ts";
 
@@ -37,9 +38,8 @@ async function startDevServer(): Promise<string> {
   const port = await loadOrPickPort(join(profile, "server-port"));
   const origin = getOrigin(port);
 
-  const host = join(appDirectory, "src/server-host.ts");
-  const server = fork(host, [devServerEntry], {
-    env: { ...process.env, ...serverEnvironment(home, port) },
+  const server = fork(hostFile, [devServerEntry], {
+    env: { ...process.env, ...serverEnvironment(port), CLANKI_HOME: home },
     stdio: "inherit",
   });
   children.push(server);
