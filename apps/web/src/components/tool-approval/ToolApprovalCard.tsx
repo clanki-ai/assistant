@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
-import type { ToolCallPart } from "@clanki/contracts/chats/types";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import { AppIcon } from "#/components/apps/AppIcon.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,10 +25,11 @@ import {
   VisibleText,
 } from "./ApprovalBlocks.tsx";
 
-type ToolApprovalCardProps = { call: ToolCallPart; approvals: Approvals };
+type ToolApprovalCardProps = { chatId: string; call: ToolCallPart; approvals: Approvals };
 
-export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
-  const { decide, canDecide, failure } = approvals;
+export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardProps) {
+  const { decide, canDecide, getError } = approvals;
+  const address = { chatId, callId: call.id };
   const { view, decision, error } = useApprovalView(call);
 
   if (view && decision !== null) {
@@ -41,7 +42,7 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
         size="sm"
         variant={view?.isDestructive ? "destructive" : "default"}
         disabled={!canDecide || !view || error !== null}
-        onClick={() => decide(call.id, true)}
+        onClick={() => decide(address, true)}
       >
         {view?.approveLabel ?? "Approve"}
       </Button>
@@ -49,17 +50,14 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
         size="sm"
         variant="outline"
         disabled={!canDecide}
-        onClick={() => decide(call.id, false)}
+        onClick={() => decide(address, false)}
       >
         Deny
       </Button>
     </>
   );
   const failureAlert = (
-    <ErrorAlert
-      title="Could not send your decision"
-      error={failure?.callId === call.id ? failure.error : null}
-    />
+    <ErrorAlert title="Could not send your decision" error={getError(address)} />
   );
 
   if (view && view.server !== null) {

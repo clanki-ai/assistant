@@ -1,7 +1,14 @@
 import { Stack, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApprovals } from "@clanki/client/approvals";
@@ -13,6 +20,7 @@ import {
 } from "@clanki/client/data/ai-provider";
 import {
   changeChatModel,
+  chatTasksQuery,
   findWish,
   getText,
   isRunning as isChatRunning,
@@ -20,6 +28,7 @@ import {
 } from "@clanki/client/data/chats";
 import { Refused } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
+import { getRequestingTasks } from "@clanki/client/tasks";
 import { BodyText } from "#/components/body-text.tsx";
 import { ChatMessage } from "#/components/chat-message.tsx";
 import { Composer } from "#/components/composer.tsx";
@@ -30,6 +39,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
 import { OngoingTasks } from "#/components/ongoing-tasks.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
+import { TaskRequests } from "#/components/task-requests.tsx";
 import { type PickedImage, pickImages } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useChat } from "#/lib/use-chat.ts";
@@ -80,7 +90,10 @@ export function ChatView({ chatId }: { chatId: string | null }) {
     returnText,
   );
 
-  const approvals = useApprovals(chat, load);
+  // `OngoingTasks` says so when these did not load.
+  const { data: tasks } = useScreenQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
+  const requesting = getRequestingTasks(tasks ?? []);
+  const approvals = useApprovals(chat, tasks, load);
   const wish = chat ? findWish(chat) : null;
   // Not in the message, which is gone once this worked.
   const takeBack = useMutation(takeMessageBack);
@@ -131,6 +144,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
             chat ? (
               <ChatMessage
                 chatId={chat.id}
+                isTask={chat.parentId !== null}
                 message={item}
                 isLatest={index === 0}
                 approvals={approvals}
@@ -138,8 +152,20 @@ export function ChatView({ chatId }: { chatId: string | null }) {
               />
             ) : null
           }
-          // Keeps the place of a user who reads back. From 1, because the answer itself grows.
-          maintainVisibleContentPosition={isAtEnd ? undefined : { minIndexForVisible: 1 }}
+          // The list is upside down, so this is its end.
+          ListHeaderComponent={
+            requesting.length === 0 ? undefined : (
+              <View style={{ gap: 20 }}>
+                {requesting.map((task) => (
+                  <TaskRequests key={task.id} task={task} approvals={approvals} />
+                ))}
+              </View>
+            )
+          }
+          // Keeps the place of a user who reads back. Not at the last message, because the answer itself grows.
+          maintainVisibleContentPosition={
+            isAtEnd ? undefined : { minIndexForVisible: requesting.length === 0 ? 1 : 2 }
+          }
           onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
             // The user can pull a list further than it goes, also one that is too short to scroll.
             const furthest = contentSize.height - layoutMeasurement.height;
@@ -186,7 +212,9 @@ export function ChatView({ chatId }: { chatId: string | null }) {
             paddingBottom: bottomSpace,
           }}
         >
-          {chat?.parentId === null ? <OngoingTasks threadId={chat.id} /> : null}
+          {chat?.parentId === null ? (
+            <OngoingTasks threadId={chat.id} onShowRequests={scrollToLatest} />
+          ) : null}
           <LoadError
             title="Could not load the chat"
             error={sendError ? null : error}
@@ -229,11 +257,16 @@ export function ChatView({ chatId }: { chatId: string | null }) {
                 backgroundColor: colors.card,
               }}
             >
-              <BodyText isMuted>
-                {wish.about === "approval"
-                  ? "Clanki needs your approval first. What you write waits until then."
-                  : "Clanki has a question for you. Answer it whenever you like."}
-              </BodyText>
+              <BodyText isMuted>{wish.text}</BodyText>
+              {wish.messageId === null ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => router.dismissTo("/")}
+                >
+                  <Text style={{ color: colors.link, fontSize: 17 }}>Go to the chat</Text>
+                </Pressable>
+              ) : null}
             </View>
           )}
           <Composer

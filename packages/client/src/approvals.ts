@@ -10,7 +10,9 @@ import {
   needsAutomation,
   needsServers,
 } from "@clanki/contracts/chats/tool-approval/view";
-import type { Chat, ToolCallPart } from "@clanki/contracts/chats/types";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
+import type { Task } from "@clanki/contracts/chats/tasks";
+import type { Chat } from "@clanki/contracts/chats/types";
 
 import { automationsForApprovalQuery, automationsQuery } from "./data/automations.ts";
 import { decideToolCall } from "./data/chats.ts";
@@ -31,17 +33,37 @@ function useIsSettled(value: string): boolean {
   return settled === value;
 }
 
+/** A background task has calls of its own, which the user approves in the thread. */
+export type CallAddress = { chatId: string; callId: string };
+
 export type Approvals = {
-  decide: (callId: string, approved: boolean) => void;
+  decide: (call: CallAddress, approved: boolean) => void;
   canDecide: boolean;
-  failure: { callId: string; error: ClientError } | null;
+  getError: (call: CallAddress) => ClientError | null;
 };
 
+const toKey = ({ chatId, callId }: CallAddress) => `${chatId} ${callId}`;
+
+/** All that the user can decide on in this chat. Nothing in a task, because the thread asks for it. */
+function findWaitingCalls(chat: Chat, tasks: readonly Task[]): CallAddress[] {
+  const parts = chat.messages.flatMap((message) => message.parts);
+  return [
+    { id: chat.id, parts: chat.parentId === null ? parts : [] },
+    ...tasks.map(({ id, requests }) => ({ id, parts: requests })),
+  ].flatMap(({ id: chatId, parts: asked }) =>
+    asked.flatMap((part) =>
+      part.type === "tool-call" && part.state === "waiting" ? { chatId, callId: part.id } : [],
+    ),
+  );
+}
+
 /** The next card moves to the place of one that goes away, so a second tap must not decide on it. */
-export function useApprovals(chat: Chat | undefined, reload: () => void): Approvals {
-  const waiting = (chat?.messages ?? [])
-    .flatMap(({ parts }) => parts)
-    .flatMap((part) => (part.type === "tool-call" && part.state === "waiting" ? part.id : []));
+export function useApprovals(
+  chat: Chat | undefined,
+  tasks: readonly Task[] | undefined,
+  reload: () => void,
+): Approvals {
+  const waiting = chat ? findWaitingCalls(chat, tasks ?? []).map(toKey) : [];
   const isSettled = useIsSettled(waiting.join(","));
   const decision = useMutation(decideToolCall);
   const [decided, setDecided] = useState<string | null>(null);
@@ -51,15 +73,13 @@ export function useApprovals(chat: Chat | undefined, reload: () => void): Approv
     decision.isPending || (decision.isSuccess && decided !== null && waiting.includes(decided));
 
   return {
-    decide: (callId, approved) => {
-      if (chat) {
-        setDecided(callId);
-        // The call can have moved on already.
-        decision.run({ chatId: chat.id, callId, approved }, { onError: reload });
-      }
+    decide: (call, approved) => {
+      setDecided(toKey(call));
+      // The call can have moved on already.
+      decision.run({ ...call, approved }, { onError: reload });
     },
     canDecide: isSettled && !isDeciding,
-    failure: decided !== null && error ? { callId: decided, error } : null,
+    getError: (call) => (decided === toKey(call) ? error : null),
   };
 }
 

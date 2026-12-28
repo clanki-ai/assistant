@@ -305,7 +305,7 @@ it.each([
   expect(messages.some(isSilent)).toBe(false);
 });
 
-it("shows that a task needs the user, who approves in the task, and tells open apps", async () => {
+it("has the call of a task that needs the user in the thread, until it has run", async () => {
   script.set("Brief of Books", async (turn) => {
     const columns = [{ name: "title", type: "text" }];
     await turn.gate.run({ id: "call-1", name: "create_entity", args: { name: "books", columns } });
@@ -313,6 +313,9 @@ it("shows that a task needs the user, who approves in the task, and tells open a
   });
   const chatId = await startWithTasks("Books");
   const task = await waitForState(chatId, "Books", "waiting");
+  expect(task.requests).toMatchObject([
+    { type: "tool-call", id: "call-1", name: "create_entity", input: { name: "books" } },
+  ]);
   const countChanges = () =>
     vi.mocked(announce).mock.calls.filter(([changed]) => changed.includes(topics.tasks(chatId)))
       .length;
@@ -325,9 +328,60 @@ it("shows that a task needs the user, who approves in the task, and tells open a
   });
 
   await settled(chatId, 4);
-  expect(countChanges()).toBe(4);
+  // When it starts, waits, runs, has run and ends.
+  expect(countChanges()).toBe(5);
+  expect(await findTask(chatId, "Books")).toMatchObject({ state: "done", requests: [] });
   expect(await runEffect(listEntities())).toMatchObject([{ name: "books" }]);
   expect(reportsIn(heard)[0]).toContain("The table is there.");
+});
+
+it("tells open apps about each approval of a task that waits for several", async () => {
+  script.set("Brief of Tables", async ({ gate }) => {
+    await Promise.all([
+      gate.run(createEntity("call-1", "books")),
+      gate.run(createEntity("call-2", "films")),
+    ]);
+  });
+  const chatId = await startWithTasks("Tables");
+  const waitForRequests = (...ids: string[]) =>
+    vi.waitFor(async () => {
+      const task = await findTask(chatId, "Tables");
+      expect(task.requests.map(({ id }) => id)).toStrictEqual(ids);
+      return task;
+    });
+  const { id } = await waitForRequests("call-1", "call-2");
+  vi.mocked(announce).mockClear();
+
+  await callApi(toolCallRoute, "POST", {
+    params: { chatId: id, callId: "call-1" },
+    body: { approved: false },
+  });
+
+  expect(await waitForRequests("call-2")).toMatchObject({ state: "waiting" });
+  expect(vi.mocked(announce).mock.calls.flatMap(([changed]) => changed)).toContain(
+    topics.tasks(chatId),
+  );
+});
+
+it("leads a notification about a task to the thread, and tells the thread what the task waits for", async () => {
+  scriptQuestion("Brief of Trip");
+  const chatId = await startWithTasks("Trip");
+  const { id, requests } = await waitForState(chatId, "Trip", "waiting");
+  expect(requests).toMatchObject([{ type: "question", id: "ask-1", questions: [DATE] }]);
+  await vi.waitFor(async () => {
+    const payloads = (await database.db.select().from(jobs)).map(({ payload }) => payload);
+    expect(payloads).toContain(JSON.stringify({ chatId, taskId: id, about: "question" }));
+  });
+  let state = "";
+  script.set("What does it need?", async (turn) => {
+    state = (await call(turn, "read_background_task", { id })).text;
+  });
+
+  await send(chatId, "What does it need?");
+  await settled(chatId, 4);
+  expect(JSON.parse(state)).toMatchObject({ waitsFor: [{ questions: ["Which weekend?"] }] });
+  expect((await answerQuestion(id, "ask-1")).status).toBe(200);
+  await settled(chatId, 6);
 });
 
 it("tells the chat that the user stopped a task", async () => {
@@ -508,12 +562,14 @@ it("tells an updated task what ran, and takes back the approval that waited", as
   expect(reportsIn(heard)).toHaveLength(1);
 });
 
-it("lets a task start none itself", async () => {
+it("lets a task start none itself, and show no card to connect a service", async () => {
   scriptTask("Trip");
   await startWithTasks("Trip");
 
   const [ofThread, ofTask] = openedWith.mock.calls.map(([names]) => names);
   expect(ofThread?.filter((name) => !ofTask?.includes(name))).toStrictEqual([
+    // Its card would be in the task, which the user never has to open.
+    "offer_server",
     "start_background_task",
     "list_background_tasks",
     "read_background_task",

@@ -22,13 +22,14 @@ import { canAnswer, type QuestionReply } from "@clanki/contracts/chats/questions
 import { START_TASK_TOOL, startTaskSchema } from "@clanki/contracts/chats/tasks";
 import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import {
   type Chat,
   type ChatMessage,
+  type ChatPart,
   type ChatStreamEvent,
   chatStreamEventSchema,
   type Thread,
-  type ToolCallPart,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
@@ -130,18 +131,44 @@ export const reloadThread = reload(threadQuery());
 export const isChatGone = (error: ClientError | null) =>
   error instanceof Refused && error.code === "chat_not_found";
 
-type Wish = { about: "approval" | "question"; messageId: number };
+type Wish = {
+  text: string;
+  /** Where the user can answer. Null for a background task, which asks in the thread. */
+  messageId: number | null;
+};
 
-/** What the assistant would like from the user. It does not go on without an approval. */
+const isWaitingCall = (part: ChatPart) => part.type === "tool-call" && part.state === "waiting";
+
+/** Whether it is a card on which the user can do something. A background task shows those in the thread. */
+export const isRequest = (part: ChatPart) =>
+  isWaitingCall(part) || (part.type === "question" && canAnswer(part));
+
+/** What the assistant of this chat would like from the user. */
 export function findWish(chat: Chat): Wish | null {
   const running = findRunningMessage(chat);
-  if (running?.parts.some((part) => part.type === "tool-call" && part.state === "waiting")) {
-    return { about: "approval", messageId: running.id };
+  if (chat.parentId !== null) {
+    if (running?.parts.some(isWaitingCall)) {
+      return { text: "This task needs your approval, in the chat.", messageId: null };
+    }
+    return running?.parts.some((part) => part.type === "question" && part.state === "waiting")
+      ? { text: "This task has a question for you, in the chat.", messageId: null }
+      : null;
+  }
+  if (running?.parts.some(isWaitingCall)) {
+    return {
+      text: "Clanki needs your approval first. What you write waits until then.",
+      messageId: running.id,
+    };
   }
   const asking = chat.messages.findLast(({ parts }) =>
     parts.some((part) => part.type === "question" && canAnswer(part)),
   );
-  return asking ? { about: "question", messageId: asking.id } : null;
+  return asking
+    ? {
+        text: "Clanki has a question for you. Answer it whenever you like.",
+        messageId: asking.id,
+      }
+    : null;
 }
 
 export const getText = ({ parts }: ChatMessage) =>

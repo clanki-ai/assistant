@@ -9,9 +9,10 @@ import {
   Workflow,
 } from "lucide-react";
 
-import { threadQuery } from "@clanki/client/data/chats";
+import { chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
 import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
+import { getActivity } from "@clanki/client/tasks";
 import { AppList } from "#/components/apps/AppList.tsx";
 import { ActivityDot } from "#/components/chat/ActivityDot.tsx";
 import { ScheduledTaskList } from "#/components/chat/ScheduledTaskList.tsx";
@@ -48,7 +49,9 @@ export function AppSidebar() {
   const { session } = route.useRouteContext();
   const { setOpenMobile } = useSidebar();
   const { data: thread } = useQuery(threadQuery());
-  const activity = thread?.activity ?? "idle";
+  // The chat says so when these did not load.
+  const { data: tasks } = useQuery(thread ? chatTasksQuery(thread.id) : null);
+  const activity = getActivity(thread, tasks ?? []);
   // Only the desktop app updates itself, and only its own window may ask it.
   const update = useQuery(session.kind === "desktop" ? desktopUpdateQuery() : null);
   const install = useMutation(installDesktopUpdate);

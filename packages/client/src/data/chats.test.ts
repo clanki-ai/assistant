@@ -4,7 +4,8 @@ import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
-import type { Chat, ChatMessage, ToolCallPart } from "@clanki/contracts/chats/types";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
+import type { Chat, ChatMessage } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
 
 import { Session } from "../session.ts";

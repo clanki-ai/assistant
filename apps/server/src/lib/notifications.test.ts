@@ -93,11 +93,15 @@ it.effect("tells Expo only that there is something, and in which chat", () =>
 
     yield* send(about);
     yield* send({ ...about, about: "approval" });
+    accept("receipt-3");
+    yield* send({ ...about, about: "question", taskId: "task-1" });
 
     const rest = { to: PHONE, sound: "default", data: { chatId: "chat-1" }, collapseId: "chat-1" };
     expect(sentBodies()).toStrictEqual([
       [{ ...rest, body: "You have a new message." }],
       [{ ...rest, body: "Clanki needs your approval." }],
+      // Leads to the chat, but stays when the chat has news.
+      [{ ...rest, body: "Clanki has a question for you.", collapseId: "task-1" }],
     ]);
   }).pipe(Effect.provide(services)),
 );

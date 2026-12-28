@@ -86,12 +86,14 @@ import {
   type QuestionReply,
 } from "@clanki/contracts/chats/questions";
 import { isForUser } from "@clanki/contracts/chats/silence";
+import { OFFER_SERVER_TOOL } from "@clanki/contracts/integrations/mcp";
 import type {
   MessageTaskInput,
   StartTaskInput,
   Task,
   TaskReport,
 } from "@clanki/contracts/chats/tasks";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import type {
   Chat,
@@ -119,6 +121,8 @@ type Turn = {
   mustAnswer: boolean;
   /** It already is the second try after a usage limit. */
   isRetry: boolean;
+  /** The calls that needed an approval, also those that have it. */
+  approvalIds: Set<string>;
 };
 type TurnChat = Pick<
   ChatRow,
@@ -306,14 +310,13 @@ const announceHistory = Effect.fnUntraced(function* ({
 const isWaitingQuestion = (part: ChatPart): part is QuestionPart =>
   part.type === "question" && part.state === "waiting";
 
+const isOpenCall = (part: ChatPart): part is ToolCallPart =>
+  part.type === "tool-call" &&
+  (part.state === "waiting" || part.state === "ready" || part.state === "running");
+
 /** Whether it does nothing but wait for the answer to a question. */
 const isAtQuestion = ({ answer: { parts } }: Turn) =>
-  parts.some(isWaitingQuestion) &&
-  !parts.some(
-    (part) =>
-      part.type === "tool-call" &&
-      (part.state === "waiting" || part.state === "ready" || part.state === "running"),
-  );
+  parts.some(isWaitingQuestion) && !parts.some(isOpenCall);
 
 const isLeftAtQuestion = ({ parts }: Pick<ChatMessage, "parts">) =>
   parts.some((part) => part.type === "question" && part.state === "open");
@@ -324,6 +327,18 @@ function getActivity({ answer: { parts } }: Turn): NonNullable<Thread>["activity
   }
   return parts.some(isWaitingQuestion) ? "asking" : "running";
 }
+
+const getRequests = ({ answer: { parts }, approvalIds }: Turn): Task["requests"] =>
+  parts.flatMap((part) =>
+    isWaitingQuestion(part) || (isOpenCall(part) && approvalIds.has(part.id)) ? [part] : [],
+  );
+
+/** What an open app shows of it outside of its own chat. */
+const describeActivity = ({ parentId }: Pick<ChatRow, "parentId">, turn: Turn) =>
+  [
+    getActivity(turn),
+    ...(parentId === null ? [] : getRequests(turn).map(({ id, state }) => `${id} ${state}`)),
+  ].join("\n");
 
 export const getThread = Effect.fnUntraced(function* (userId: string) {
   const { running } = yield* Turns;
@@ -358,14 +373,15 @@ const listTasks = Effect.fnUntraced(function* (parentId: string) {
   return tasks.map(({ status, ...task }): Task => {
     // An answer never waits.
     if (status !== "running" && status !== "waiting") {
-      return { ...task, state: status };
+      return { ...task, state: status, requests: [] };
     }
     const turn = running.get(task.id) ?? before.get(task.id);
     if (turn) {
-      return { ...task, state: getActivity(turn) === "running" ? "running" : "waiting" };
+      const state = getActivity(turn) === "running" ? "running" : "waiting";
+      return { ...task, state, requests: getRequests(turn) };
     }
     // Nobody writes this answer any more, unless it is about to start.
-    return { ...task, state: locks.has(task.id) ? "running" : "failed" };
+    return { ...task, state: locks.has(task.id) ? "running" : "failed", requests: [] };
   });
 });
 
@@ -611,14 +627,15 @@ const startTurn = Effect.fnUntraced(function* ({
   const notes = yield* loadNotes(chat.userId);
   const known: KnownNotes = { notes };
   const isTask = chat.parentId !== null;
-  const tools = [
-    ...(yield* createAgentTools(
-      chat.userId,
-      { provider: chat.provider, model: chat.model },
-      known,
-    )),
-    ...(isTask ? [] : yield* createParentTools(chat)),
-  ];
+  const agentTools = yield* createAgentTools(
+    chat.userId,
+    { provider: chat.provider, model: chat.model },
+    known,
+  );
+  // The user would have to open a task for the card of a server.
+  const tools = isTask
+    ? agentTools.filter(({ name }) => name !== OFFER_SERVER_TOOL)
+    : [...agentTools, ...(yield* createParentTools(chat))];
   // In a message, because a new note in the system prompt would make every chat miss the vendor's cache.
   const news = hashNotes(notes) === chat.notesHash ? undefined : describeNotes(notes);
   const session = provider.openSession({
@@ -651,6 +668,7 @@ const startTurn = Effect.fnUntraced(function* ({
     isReplaced: false,
     mustAnswer: asked.some(({ role }) => role === "user"),
     isRetry,
+    approvalIds: new Set(),
   };
   running.set(chat.id, turn);
   announceChat(chat);
@@ -839,15 +857,21 @@ const findTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) 
   return task ?? (yield* Effect.fail(new TaskNotFound()));
 });
 
+const describeRequest = (request: Task["requests"][number]) =>
+  request.type === "question"
+    ? { questions: request.questions.map(({ question }) => question) }
+    : { approvalOf: request.name };
+
 const readTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
   const { id, userId } = yield* findTask(parent, taskId);
   const { title, messages } = yield* getChat(id, userId);
-  const state = (yield* listTasks(parent.id)).find((task) => task.id === id)?.state;
+  const task = (yield* listTasks(parent.id)).find((candidate) => candidate.id === id);
   const last = messages.at(-1);
   return {
     id,
     title,
-    state,
+    state: task?.state,
+    waitsFor: task?.requests.filter(({ state }) => state === "waiting").map(describeRequest),
     error: last?.error?.message ?? null,
     answer: readText(last?.parts ?? []),
   };
@@ -1037,12 +1061,15 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
     turn.known.notes = null;
     return;
   }
-  const activity = getActivity(turn);
+  const activity = describeActivity(chat, turn);
+  if (event.type === "tool-call" && event.needsApproval) {
+    turn.approvalIds.add(event.id);
+  }
   publish(turn, toTurnEvent(event));
   if (event.type !== "text" && event.type !== "reasoning") {
     yield* saveAnswerParts(turn.answer);
   }
-  if (getActivity(turn) !== activity) {
+  if (describeActivity(chat, turn) !== activity) {
     announceChat(chat);
   }
   if (event.type === "question" && (yield* closeOpenQuestions(chatId))) {
@@ -1062,7 +1089,9 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
   if (about) {
     turn.mustAnswer = true;
     // The answer goes on without it.
-    yield* query((db) => notifyPhones(db, { chatId, about })).pipe(
+    const { parentId } = chat;
+    const asker = parentId === null ? { chatId } : { chatId: parentId, taskId: chatId };
+    yield* query((db) => notifyPhones(db, { ...asker, about })).pipe(
       Effect.catchCause((cause) => report(Cause.squash(cause))),
     );
   }

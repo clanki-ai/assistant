@@ -1,6 +1,8 @@
 import * as Schema from "effect/Schema";
 
 import { nonEmptyStringSchema, trimmed } from "../schema.ts";
+import { questionPartSchema } from "./questions.ts";
+import { toolCallPartSchema } from "./tool-calls.ts";
 
 export const START_TASK_TOOL = "start_background_task";
 
@@ -36,6 +38,11 @@ export const taskSchema = Schema.Struct({
   callId: Schema.NullOr(Schema.String),
   title: Schema.String,
   state: taskStateSchema,
+  /**
+   * What it asked the user, who answers in the thread. An approved call stays until it has run, so
+   * that they see that it runs.
+   */
+  requests: Schema.Array(Schema.Union([toolCallPartSchema, questionPartSchema])),
 });
 
 /** A task that starts later, once. Until then there is no chat for it. */

@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Keyboard, Text, View } from "react-native";
 
-import { type Approvals, useApprovalView } from "@clanki/client/approvals";
+import { type Approvals, type CallAddress, useApprovalView } from "@clanki/client/approvals";
 import { AppIcon } from "#/components/app-icon.tsx";
 import {
   ApprovalBlocks,
@@ -19,11 +19,22 @@ import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { getSpokenText } from "@clanki/contracts/chats/tool-approval/text";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
-import type { ToolCallPart } from "@clanki/contracts/chats/types";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 
-type ToolApprovalCardProps = { call: ToolCallPart; approvals: Approvals };
+type ToolApprovalCardProps = {
+  chatId: string;
+  call: ToolCallPart;
+  approvals: Approvals;
+  /** Not for a background task, which can ask while the user writes. */
+  hidesKeyboard?: boolean;
+};
 
-export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
+export function ToolApprovalCard({
+  chatId,
+  call,
+  approvals,
+  hidesKeyboard = true,
+}: ToolApprovalCardProps) {
   const { view, decision, error } = useApprovalView(call, {
     isPaused: !useIsOnScreen(),
   });
@@ -31,27 +42,32 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
     <DecidedCall view={view} decision={decision} />
   ) : (
     <WaitingCall
-      callId={call.id}
-
+      address={{ chatId, callId: call.id }}
       view={view}
       error={error}
       approvals={approvals}
+      hidesKeyboard={hidesKeyboard}
     />
   );
 }
 
 type WaitingCallProps = {
-  callId: string;
+  address: CallAddress;
   view: ApprovalView | null;
   error: Error | null;
   approvals: Approvals;
+  hidesKeyboard: boolean;
 };
 
-function WaitingCall({ callId, view, error, approvals }: WaitingCallProps) {
+function WaitingCall({ address, view, error, approvals, hidesKeyboard }: WaitingCallProps) {
   const colors = useColors();
-  const { decide, canDecide, failure } = approvals;
+  const { decide, canDecide, getError } = approvals;
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- the keyboard would push the title off the screen
-  useEffect(() => Keyboard.dismiss(), []);
+  useEffect(() => {
+    if (hidesKeyboard) {
+      Keyboard.dismiss();
+    }
+  }, [hidesKeyboard]);
 
   return (
     <View
@@ -101,7 +117,7 @@ function WaitingCall({ callId, view, error, approvals }: WaitingCallProps) {
             label="Deny"
             isSmall
             isDisabled={!canDecide}
-            onPress={() => decide(callId, false)}
+            onPress={() => decide(address, false)}
           />
         </View>
         <View style={{ flex: 1 }}>
@@ -111,14 +127,11 @@ function WaitingCall({ callId, view, error, approvals }: WaitingCallProps) {
             isSmall
             isDestructive={view?.isDestructive ?? false}
             isDisabled={!canDecide || !view || error !== null}
-            onPress={() => decide(callId, true)}
+            onPress={() => decide(address, true)}
           />
         </View>
       </View>
-      <ErrorAlert
-        title="Could not send your decision"
-        error={failure?.callId === callId ? failure.error : null}
-      />
+      <ErrorAlert title="Could not send your decision" error={getError(address)} />
     </View>
   );
 }

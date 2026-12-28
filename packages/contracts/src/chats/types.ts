@@ -9,45 +9,15 @@ import {
 } from "./images.ts";
 import { questionPartSchema, questionReplySchema, questionsSchema } from "./questions.ts";
 import { taskReportSchema } from "./tasks.ts";
-
-const toolCallStateSchema = Schema.Literals([
-  "waiting",
-  "ready",
-  "running",
-  "finished",
-  "failed",
-  "denied",
-  "cancelled",
-]);
+import { storedToolCallPartSchema, toolCallPartSchema, toolCallStateSchema } from "./tool-calls.ts";
 
 const textTypeSchema = Schema.Literals(["text", "reasoning"]);
 const textPartSchema = Schema.Struct({ type: textTypeSchema, text: Schema.String });
 const imagePartSchema = Schema.Struct({ type: Schema.Literal("image"), id: Schema.String });
-const storedToolCallPartSchema = Schema.Struct({
-  type: Schema.Literal("tool-call"),
-  id: Schema.String,
-});
 const storedQuestionPartSchema = Schema.Struct({
   type: Schema.Literal("question"),
   id: Schema.String,
 });
-/** Where a tool comes from that is not Clanki's own. */
-export const toolOriginSchema = Schema.Struct({
-  server: Schema.String,
-  host: Schema.String,
-  tool: Schema.String,
-  /** What the server says that the tool does, cut to fit in a card. */
-  description: Schema.optionalKey(Schema.String),
-});
-const toolCallPartSchema = Schema.Struct({
-  ...storedToolCallPartSchema.fields,
-  name: Schema.String,
-  origin: Schema.optionalKey(toolOriginSchema),
-  /** Exactly what runs when the user approves the call. */
-  input: Schema.Unknown,
-  state: toolCallStateSchema,
-});
-
 /** From this message on, another provider answers. */
 const switchPartSchema = Schema.Struct({
   type: Schema.Literal("switch"),
@@ -180,8 +150,6 @@ export const updateChatSchema = Schema.Struct({
 /** What runs is the recorded call, so there is no input here. */
 export const toolCallDecisionSchema = Schema.Struct({ approved: Schema.Boolean });
 
-export type ToolOrigin = typeof toolOriginSchema.Type;
-export type ToolCallPart = typeof toolCallPartSchema.Type;
 export type ChatPart = typeof chatPartSchema.Type;
 export type ChatMessage = typeof chatMessageSchema.Type;
 export type Chat = typeof chatSchema.Type;

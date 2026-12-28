@@ -6,6 +6,7 @@ import {
   chatImageQuery,
   getCurrentStep,
   getStepsTaken,
+  isRequest,
   SETUP_ERRORS,
 } from "@clanki/client/data/chats";
 import { getOfferedServer } from "@clanki/client/server-offer";
@@ -31,6 +32,7 @@ import type { ChatMessage as Message, ChatPart } from "@clanki/contracts/chats/t
 
 type ChatMessageProps = {
   chatId: string;
+  isTask: boolean;
   message: Message;
   isLatest: boolean;
   approvals: Approvals;
@@ -40,6 +42,7 @@ type ChatMessageProps = {
 
 export function ChatMessage({
   chatId,
+  isTask,
   message,
   isLatest,
   approvals,
@@ -48,9 +51,11 @@ export function ChatMessage({
   const colors = useColors();
   const isUser = message.role === "user";
   const step = getCurrentStep(message);
+  // The thread shows what a task asks.
+  const parts = message.parts.filter((part) => !isTask || !isRequest(part));
   return (
     <View style={{ gap: 10, alignItems: isUser ? "flex-end" : "stretch" }}>
-      {message.parts.map((part, index) => (
+      {parts.map((part, index) => (
         <Part
           // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
           key={index}
@@ -105,7 +110,7 @@ function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps)
     return <QuestionCard chatId={chatId} part={part} />;
   }
   if (part.type === "tool-call" && isApprovalVisible(part)) {
-    return <ToolApprovalCard call={part} approvals={approvals} />;
+    return <ToolApprovalCard chatId={chatId} call={part} approvals={approvals} />;
   }
   const offered = getOfferedServer(part);
   if (offered !== null) {

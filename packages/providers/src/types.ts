@@ -1,4 +1,4 @@
-import type { ToolOrigin } from "@clanki/contracts/chats/types";
+import type { ToolOrigin } from "@clanki/contracts/chats/tool-calls";
 import type { Question, QuestionReply } from "@clanki/contracts/chats/questions";
 import type { UsageLimit } from "@clanki/contracts/providers/limits";
 import type { ProviderStatus } from "@clanki/contracts/providers/status";
