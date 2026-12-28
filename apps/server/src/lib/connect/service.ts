@@ -133,13 +133,16 @@ export const getConnectState = Effect.gen(function* () {
 });
 
 export const switchConnect = Effect.fnUntraced(function* (isOn: boolean) {
-  const { turn, connection, state } = yield* Connect;
+  const { turn, state } = yield* Connect;
   yield* Semaphore.withPermit(
     turn,
     Effect.gen(function* () {
       yield* saveConnect(isOn);
+      if (isOn && state.isConnected) {
+        return;
+      }
       yield* isOn
-        ? FiberHandle.run(connection, stayConnected, { onlyIfMissing: true })
+        ? connectAgain
         : Effect.andThen(
             stopConnect,
             Effect.sync(() => changeState(state, NOT_CONNECTED)),

@@ -74,7 +74,7 @@ class TooManyAttempts extends AppError {
 }
 
 type ExchangeOptions = {
-  auth: AppConfig["auth"];
+  auth: Pick<AppConfig["auth"], "baseUrl" | "trustedOrigins">;
   getLocalSecret: () => string;
 };
 

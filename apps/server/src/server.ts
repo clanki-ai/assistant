@@ -1,7 +1,7 @@
 import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
 import { getConfig } from "#/config/index.ts";
-import { showWayIn } from "#/lib/auth/address.ts";
+import { saveServerAddress, showWayIn } from "#/lib/auth/address.ts";
 import { isApiPath, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { stopTailscaleRetries as stopRetries } from "#/lib/auth/tailscale.ts";
@@ -16,7 +16,11 @@ import type { Site } from "#/lib/site.ts";
 // The development server loads all of it again after a change, so `bin/listen.ts` takes it from here.
 export { stopRuntime } from "#/lib/runtime.ts";
 export const startRuntime = () => start(answerDevice);
-export const printWayIn = () => runEffect(showWayIn);
+/** Once it listens. */
+export const printWayIn = () => {
+  saveServerAddress(getConfig());
+  return runEffect(showWayIn);
+};
 export const stopTailscaleRetries = () => runEffect(stopRetries);
 
 const answerApi = createApp(routes);

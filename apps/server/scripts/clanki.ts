@@ -1,68 +1,95 @@
 import { existsSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import * as Effect from "effect/Effect";
 
 import { loadCheckoutHome } from "@clanki/home";
 
-import { getConfig } from "../src/config/index.ts";
+import { getConfig, getLocalSecret } from "../src/config/index.ts";
 import { connectDatabase } from "@clanki/db/connect";
 import { isDataDirectoryInUse } from "@clanki/db/lock";
 import { Db } from "@clanki/db/service";
 import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
 import { createOneTimeLink } from "../src/lib/auth/links.ts";
-import { requestAccount } from "../src/lib/connect/account.ts";
-import { isConnectOn } from "../src/lib/connect/devices.ts";
+import { isConnectOn, listRelayDevices } from "../src/lib/connect/devices.ts";
 import { createConnectLink } from "../src/lib/connect/link.ts";
+import { turnOnConnect } from "../src/lib/connect/turn-on.ts";
 
-const COMMANDS = ["link", "link --connect", "connect sign-in"];
+/** `wait` and `connect --first` are for `clanki setup`. */
+const COMMANDS = new Set(["link", "link --connect", "connect", "connect --first", "wait"]);
 
-/** Writes to the database, because another program could listen on the port of the server. */
+/** Null while no server listens. */
+async function findServer() {
+  const { dataDir } = getConfig();
+  const address = readServerAddress(dataDir);
+  // Another program may listen on the address meanwhile, and could use the link once Clanki is back.
+  return address && (await isDataDirectoryInUse(dataDir)) ? address : null;
+}
+
+async function withDatabase<T, E>(work: Effect.Effect<T, E, Db>): Promise<T> {
+  const db = await connectDatabase(getConfig().databaseFile);
+  try {
+    return await Effect.runPromise(
+      Effect.provideService(work, Db, { query: (run) => Effect.promise(async () => run(db)) }),
+    );
+  } finally {
+    db.$client.close();
+  }
+}
+
+/** Only the link when another program reads it. */
+function printLink(link: string) {
+  process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link}\n`);
+}
+
+/** Writes links to the database, because another program could listen on the port of the server. */
 async function main() {
   const command = process.argv.slice(2).join(" ");
-  if (!COMMANDS.includes(command)) {
-    throw new Error(`Usage: pnpm clanki ${COMMANDS.join(" | ")}`);
+  if (!COMMANDS.has(command)) {
+    throw new Error("Usage: clanki link | link --connect | connect");
   }
   if (existsSync(".env")) {
     process.loadEnvFile(".env");
   }
   loadCheckoutHome();
 
-  const { dataDir, databaseFile } = getConfig();
-  const address = readServerAddress(dataDir);
-  if (!address || !existsSync(databaseFile)) {
-    throw new Error(`No Clanki has run with the data in ${dataDir}. Start it first.`);
-  }
-  // Another program may listen on the address meanwhile, and could use the link once Clanki is back.
-  if (!(await isDataDirectoryInUse(dataDir))) {
-    throw new Error(`Clanki is not running with the data in ${dataDir}. Start it first.`);
-  }
-  if (command === "connect sign-in") {
-    const { url, code } = await Effect.runPromise(requestAccount);
-    process.stdout.write(
-      `Open this address in a browser on any device and sign in:\n\n  ${url}\n\nContinue there only if the page shows this code: ${code}\nIt works for 10 minutes. Once Connect is on, Clanki connects within a minute after that.\n`,
-    );
+  if (command === "wait") {
+    // Whoever started this decides how long.
+    while (!(await findServer())) {
+      await sleep(250);
+    }
     return;
   }
-  const db = await connectDatabase(databaseFile);
-  try {
-    const { href: link } = await Effect.runPromise(
-      Effect.gen(function* () {
-        if (command === "link") {
-          return yield* createOneTimeLink(address);
-        }
-        if (!(yield* isConnectOn)) {
-          return yield* Effect.die(
-            new Error("Connect is off. Turn it on in Settings of the desktop app first."),
-          );
-        }
-        return yield* createConnectLink;
-      }).pipe(Effect.provideService(Db, { query: (run) => Effect.promise(async () => run(db)) })),
+  const address = await findServer();
+  if (!address) {
+    throw new Error(
+      `Clanki is not running with the data in ${getConfig().dataDir}. Start it first.`,
     );
-    // Only the link when another program reads it.
-    process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link}\n`);
-  } finally {
-    db.$client.close();
   }
+  if (command === "link") {
+    printLink((await withDatabase(createOneTimeLink(address.baseUrl))).href);
+    return;
+  }
+  if (command === "link --connect") {
+    if (!(await withDatabase(isConnectOn))) {
+      throw new Error("Connect is off. Turn it on with `clanki connect` first.");
+    }
+    printLink((await withDatabase(createConnectLink)).href);
+    return;
+  }
+  if (command === "connect --first" && (await withDatabase(listRelayDevices)).length > 0) {
+    return;
+  }
+  const link = await turnOnConnect({
+    origin: address.localOrigin,
+    secret: getLocalSecret(),
+    onSignIn: ({ url, code }) => {
+      process.stderr.write(
+        `\nOpen this address in a browser on any device and sign in:\n\n  ${url}\n\nContinue there only if the page shows this code: ${code}\nThis waits until you have done that, for at most 10 minutes.\n`,
+      );
+    },
+  });
+  printLink(link);
 }
 
 main().catch((error: unknown) => {

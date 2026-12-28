@@ -8,7 +8,7 @@ import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { JobRunner } from "@clanki/engine/jobs";
 import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
-import { saveServerAddress } from "#/lib/auth/address.ts";
+import { forgetServerAddress } from "#/lib/auth/address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { runTailscale } from "#/lib/auth/tailscale.ts";
 import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
@@ -39,10 +39,12 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   initServerSentry(config.sentry);
 
   ensurePrivateDirectory(config.dataDir);
-  holder.clankiDataLock ??= await lockDataDirectory(config.dataDir);
+  if (!holder.clankiDataLock) {
+    holder.clankiDataLock = await lockDataDirectory(config.dataDir);
+    forgetServerAddress(config);
+  }
   // Creates it, or refuses to start when others could have read it.
   getLocalSecret(config);
-  saveServerAddress(config);
   await initDatabase({ file: config.databaseFile, migrationsFolder });
 
   await startServices();
