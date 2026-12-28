@@ -569,10 +569,11 @@ describe("chats", () => {
     const { id } = await startChat("Say hello");
     await vi.waitFor(async () => expect(lastAnswer(await loadChat(id))?.parts).toHaveLength(2));
 
-    const events = follow(id);
-    setTimeout(pause.resolve, 50);
+    const browser = await callApi(eventsRoute, "GET", { params: { chatId: id } });
+    await browser.clone().body?.getReader().read();
+    pause.resolve();
 
-    expect(await events).toMatchObject([
+    expect(await readEvents(browser)).toMatchObject([
       {
         type: "chat",
         chat: {
