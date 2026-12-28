@@ -2,6 +2,8 @@ import type { IConfiguration, ICruiseOptions, IForbiddenRuleType } from "depende
 
 const mayImport: Record<string, string[]> = {
   "packages/home": [],
+  "packages/bundle": [],
+  "packages/server-process": [],
   "packages/contracts": [],
   "packages/licenses": ["packages/contracts"],
   "packages/client": ["packages/connect", "packages/contracts"],
@@ -33,7 +35,14 @@ const mayImport: Record<string, string[]> = {
   "apps/account": ["packages/contracts"],
   "apps/site": [],
   "apps/web": ["packages/client", "packages/contracts", "packages/licenses"],
-  "apps/desktop": ["packages/client", "packages/home", "packages/contracts"],
+  "apps/desktop": [
+    "packages/bundle",
+    "packages/client",
+    "packages/home",
+    "packages/contracts",
+    "packages/server-process",
+  ],
+  "apps/launcher": ["packages/bundle", "packages/home", "packages/server-process"],
   "apps/mobile": ["packages/client", "packages/contracts", "packages/licenses"],
 };
 

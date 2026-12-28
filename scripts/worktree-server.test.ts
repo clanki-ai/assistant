@@ -27,7 +27,7 @@ describe("isServerOf", () => {
   it.each([
     `/bin/node ${WORKTREE}/apps/server/bin/dev.ts`,
     `/bin/node --inspect node_modules/portless/dist/cli.js run node apps/server/bin/dev.ts`,
-    `/bin/node ${WORKTREE}/apps/desktop/src/server-host.ts ${WORKTREE}/apps/server/bin/dev.ts`,
+    `/bin/node ${WORKTREE}/packages/server-process/src/host.ts ${WORKTREE}/apps/server/bin/dev.ts`,
   ])("finds a development server: %s", (command) => {
     expect(isServer(command, WORKTREE)).toBe(true);
   });

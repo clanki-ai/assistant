@@ -1,0 +1,10 @@
+{
+  "name": "@clanki/server-process",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "devDependencies": {
+    "@types/node": "^26.0.1"
+  }
+}

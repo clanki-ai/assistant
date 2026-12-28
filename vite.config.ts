@@ -354,7 +354,14 @@ export default defineConfig({
     ignorePatterns: ["**/dist/**", "**/node_modules/**", "**/routeTree.gen.ts"],
     overrides: [
       {
-        files: ["**/*.test.ts", "**/scripts/**", "**/testing/**", "**/bin/**", "**/*.config.ts"],
+        files: [
+          "**/*.test.ts",
+          "**/scripts/**",
+          "**/testing/**",
+          "**/bin/**",
+          "**/*.config.ts",
+          "apps/launcher/src/**",
+        ],
         rules: {
           "eslint/no-console": "off",
           "node/no-process-env": "off",
@@ -364,11 +371,13 @@ export default defineConfig({
       {
         // These read or set the environment of a process they start or are.
         files: [
-          "apps/desktop/src/{hidden,main,server}.ts",
+          "apps/desktop/src/{hidden,main}.ts",
           "apps/server/src/config/index.ts",
+          "packages/bundle/src/index.ts",
           "packages/home/src/index.ts",
           "packages/providers/src/claude/{index,program}.ts",
           "packages/providers/src/grok/sdk.ts",
+          "packages/server-process/src/index.ts",
         ],
         rules: { "node/no-process-env": "off" },
       },

@@ -1,0 +1,13 @@
+{
+  "name": "@clanki/bundle",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "vite-plus": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1"
+  }
+}
