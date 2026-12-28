@@ -60,6 +60,8 @@ const findOutputTypes = Effect.fnUntraced(function* (
         : readJsonSchema(tools.get(step.key)?.output ?? {}).findTypes(rest);
     case "send_notification":
       return only("integer");
+    case "start_task":
+      return only("string");
     case "webhook":
       return field === "status" ? only("integer") : "unknown";
     default:

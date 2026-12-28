@@ -53,6 +53,7 @@ import {
   saveAnswerParts,
   saveAnswerStart,
   saveChatModel,
+  saveEmptyThread,
   saveLateReply,
   saveWaitingMessage,
 } from "./store.ts";
@@ -76,6 +77,7 @@ import type {
   Task,
   TaskReport,
 } from "@clanki/contracts/chats/tasks";
+import type { ModelChoice } from "@clanki/contracts/providers/model";
 import type {
   Chat,
   ChatMessage,
@@ -138,7 +140,7 @@ export class Turns extends Context.Service<
   );
 }
 
-class NoRoomForTask extends AppError {
+export class NoRoomForTask extends AppError {
   readonly _tag = "NoRoomForTask";
 
   constructor() {
@@ -343,6 +345,18 @@ export const getChat = (chatId: string, userId: string) =>
 
 const MAX_TITLE_LENGTH = 100;
 
+const createThread = (userId: string, { provider, model }: ModelChoice, title: string) => ({
+  id: crypto.randomUUID(),
+  userId,
+  provider,
+  model,
+  title,
+  isThread: true,
+  isSaved: false,
+  notesHash: null,
+  parentId: null,
+});
+
 /** Makes the thread when there is none. */
 export const sendToThread = Effect.fnUntraced(function* (
   userId: string,
@@ -353,20 +367,9 @@ export const sendToThread = Effect.fnUntraced(function* (
     if (thread) {
       return yield* sendMessage(thread.id, userId, input);
     }
-    const { provider, model } = yield* modelChoice
-      ? requireModelChoice(modelChoice)
-      : getModelForNewThread;
-    const chat = {
-      id: crypto.randomUUID(),
-      userId,
-      provider,
-      model,
-      title: input.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) || "Image",
-      isThread: true,
-      isSaved: false,
-      notesHash: null,
-      parentId: null,
-    };
+    const choice = yield* modelChoice ? requireModelChoice(modelChoice) : getModelForNewThread;
+    const title = input.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) || "Image";
+    const chat = createThread(userId, choice, title);
     const message: NewMessage = { ...input, role: "user" };
     yield* alone(chat.id, startTurn({ chat, values: chat, message, waiting: [], history: [] }));
     return yield* getChat(chat.id, userId);
@@ -486,7 +489,7 @@ const leaveQuestions = Effect.fnUntraced(function* (chat: ChatRow, turn: Turn) {
   yield* replaceAnswer(chat, turn, null);
 });
 
-type TurnServices = Turns | ToolServices;
+export type TurnServices = Turns | ToolServices;
 
 const startTurn = Effect.fnUntraced(function* ({
   chat,
@@ -611,10 +614,10 @@ const requirePlace = <E, R>(chat: Pick<ChatRow, "parentId">, start: Effect.Effec
   );
 
 const startTask = (
-  parent: TurnChat,
+  parent: Pick<TurnChat, "id" | "userId" | "provider" | "model">,
   { title, brief }: StartTaskInput,
-  callId: string,
-): Effect.Effect<unknown, AppError, TurnServices> =>
+  callId: string | null,
+): Effect.Effect<{ id: string; title: string; state: "running" }, AppError, TurnServices> =>
   Effect.gen(function* () {
     const { userId, provider, model } = parent;
     const task = {
@@ -638,6 +641,30 @@ const startTask = (
     );
     return { id: task.id, title, state: "running" };
   });
+
+/**
+ * Starts a task from outside an answer of the thread, which gets the report. Makes the thread when
+ * there is none, such as after the user started a new one. Fails with `NoRoomForTask` when the most
+ * tasks run already, and the caller then has to try again later.
+ */
+export const startThreadTask = Effect.fnUntraced(function* (
+  userId: string,
+  modelChoice: ModelChoice,
+  task: StartTaskInput,
+) {
+  const start = Effect.gen(function* () {
+    let thread: Pick<ChatRow, "id"> | null = yield* findThreadRow(userId);
+    if (!thread) {
+      const created = createThread(userId, yield* getModelForNewThread, task.title);
+      yield* saveEmptyThread(created);
+      announce([topics.thread]);
+      thread = created;
+    }
+    const { id } = yield* startTask({ id: thread.id, userId, ...modelChoice }, task, null);
+    return id;
+  });
+  return yield* alone(userId, start);
+});
 
 const findTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: string) {
   const task = (yield* listTaskRows(parent.id)).find(({ id }) => id === taskId);

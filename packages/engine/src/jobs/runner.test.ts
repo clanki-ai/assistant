@@ -20,6 +20,7 @@ import { setUpTestDatabase } from "@clanki/db/testing";
 import {
   enqueueJob,
   handleJob,
+  JobPostponed,
   JobRunner,
   NonRetryableJobError,
   type JobContext,
@@ -335,6 +336,26 @@ it.effect("stops without a job that does not end, which keeps its lease until it
     expect(yield* passTimeUntil((rows) => rows[0]?.lockedBy === null)).toMatchObject([
       { status: "pending", attempts: 0 },
     ]);
+  }).pipe(Effect.provide(Db.layer)),
+);
+
+it.effect("keeps trying a job that has to wait, without counting that as a failure", () =>
+  Effect.gen(function* () {
+    let tries = 0;
+    const run = () =>
+      Effect.suspend(() => {
+        tries += 1;
+        return tries > MAX_ATTEMPTS + 1 ? Effect.void : Effect.fail(new JobPostponed("Full"));
+      });
+    yield* enqueue;
+    yield* startRunner({ run });
+
+    yield* passTimeUntil((rows) => rows[0]?.runAt.getTime() === NOW + 60_000);
+    expect(yield* storedJobs).toMatchObject([{ status: "pending", attempts: 0, lockedBy: null }]);
+    yield* passTimeUntil((rows) => rows.length === 0, skipDelay);
+
+    expect(tries).toBe(MAX_ATTEMPTS + 2);
+    expect(onError).not.toHaveBeenCalled();
   }).pipe(Effect.provide(Db.layer)),
 );
 

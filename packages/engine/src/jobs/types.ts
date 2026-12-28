@@ -21,6 +21,11 @@ export type JobHandler<R> = {
   onFailed: (payload: string, error: Error) => Effect.Effect<void, never, R>;
 };
 
+/** Nothing went wrong, but the job has to wait. It is tried again soon, for as long as it takes. */
+export class JobPostponed extends Error {
+  readonly _tag = "JobPostponed";
+}
+
 export class NonRetryableJobError extends Error {
   readonly _tag = "NonRetryableJobError";
   override name = "NonRetryableJobError";

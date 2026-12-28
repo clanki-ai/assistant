@@ -134,6 +134,22 @@ it("names the server of a tool from what is connected, and shows all of the inpu
   ]);
 });
 
+it("shows the whole brief of a task that an automation starts", () => {
+  const trigger = { type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Amsterdam" };
+  const brief = `Read my mail since {{trigger.previousAt}}.\n${"Look well.\n".repeat(50)}The end.`;
+  const steps = [{ key: "look", type: "start_task", brief }];
+  const input = { name: "Morning mail", definition: { version: 1, trigger, steps } };
+
+  const [, step] = view("create_automation", input).steps;
+
+  expect(step?.title).toStrictEqual(["Start a background task"]);
+  expect(step?.blocks).toMatchObject([
+    { text: brief, isWhole: true },
+    { text: [{ code: "{{trigger.previousAt}}" }, " becomes ", "the time of the previous run"] },
+    { text: ["Reports to you in the chat"] },
+  ]);
+});
+
 it("tells when a scheduled automation runs, and what it sends", () => {
   const trigger = { type: "schedule", cron: "0 8 * * 1-5", timeZone: "Europe/Amsterdam" };
   const add = { ...insert, values: { since: "{{trigger.previousAt}}" } };
