@@ -32,6 +32,16 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
     url: "https://api.fireflies.ai/mcp",
   },
   {
+    id: "github",
+    name: "GitHub",
+    description: "Reads your issues and code",
+    url: "https://api.githubcopilot.com/mcp/readonly",
+    app: {
+      clientId: "Iv23liBiYEP6TXOZ85HE",
+      accessUrl: "https://github.com/apps/clanki-ai/installations/new",
+    },
+  },
+  {
     id: "granola",
     name: "Granola",
     description: "Searches your meeting notes",
