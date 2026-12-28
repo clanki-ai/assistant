@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 
 import type { Topic } from "@clanki/contracts/topics";
 
-import { type Changes, isFollowing, mayHaveChanged } from "./changes.ts";
+import { type Changes, getLastChange, isFollowing, mayHaveChanged } from "./changes.ts";
 import { type ClientError, Refused, SessionEnded, Unreachable } from "./errors.ts";
 import { explain, type Platform } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
@@ -32,6 +32,12 @@ const REST_MS = 1000;
 /** Gets the topics of each request that a query makes. */
 export const AskedTopics = Context.Reference<(topics: readonly Topic[]) => void>(
   "@clanki/client/AskedTopics",
+  { defaultValue: () => () => undefined },
+);
+
+/** Gets the last change that each answer of a query surely has, or 0 when the server does not tell. */
+export const NotedChange = Context.Reference<(change: number) => void>(
+  "@clanki/client/NotedChange",
   { defaultValue: () => () => undefined },
 );
 
@@ -77,8 +83,8 @@ type Entry<A> = {
   /** What its answers depend on, as far as it has asked for them. */
   readonly topics: ReadonlySet<Topic>;
   readonly isWatched: () => boolean;
-  /** For a change on the server, which can be one of many in a row. */
-  readonly refresh: () => void;
+  /** For a change on the server, which can be one of many in a row. `Infinity` is one without number. */
+  readonly refresh: (change: number) => void;
   readonly clear: () => void;
   readonly addChange: (change: (data: A) => A) => void;
   readonly removeChange: (change: (data: A) => A) => void;
@@ -160,9 +166,10 @@ export class Cache extends Context.Service<
           ) {
             return;
           }
+          const change = getLastChange(before, last);
           for (const { topics, refresh } of entries) {
             if (topics.size > 0 && mayHaveChanged(before, last, [...topics])) {
-              refresh();
+              refresh(change);
             }
           }
         });
@@ -187,11 +194,12 @@ function makeEntry<A>(
   /** Null when it has to be loaded, whatever its age. */
   let loadedAt: number | null = null;
   let startedAt = -Infinity;
-  /**
-   * A topic changed since the last load started, so its answer can be from before that. Waits while
-   * the query is live.
-   */
-  let isOutdated = false;
+  /** The last change that `base` surely has. */
+  let loadedChange = 0;
+  /** The last change of a topic since the last load started. */
+  let toldChange = 0;
+  /** Waits while the query is live. */
+  const isOutdated = () => toldChange > loadedChange;
   const topics = new Set<Topic>();
   let isForgotten = false;
   let state: QueryState<A> = NOTHING;
@@ -265,7 +273,13 @@ function makeEntry<A>(
       return loading;
     }
     startedAt = now();
-    isOutdated = false;
+    toldChange = 0;
+    // The server can have started again since, and with it the numbers.
+    loadedChange = 0;
+    let answeredChange = Infinity;
+    const noteChange = (change: number) => {
+      answeredChange = Math.min(answeredChange, change);
+    };
     loading = fork(
       Effect.gen(function* () {
         // Or it could end before `loading` is set.
@@ -274,10 +288,12 @@ function makeEntry<A>(
         const { load } = options;
         const data = yield* explain(Effect.isEffect(load) ? load : load(base)).pipe(
           Effect.provideService(AskedTopics, noteTopics),
+          Effect.provideService(NotedChange, noteChange),
         );
         // Keeps the same object when nothing changed, and with it what React made of it.
         base = base !== undefined && Equal.equals(base, data) ? base : data;
-        loadedAt = isOutdated ? null : now();
+        loadedChange = answeredChange;
+        loadedAt = isOutdated() ? null : now();
         error = null;
         loading = null;
         publish();
@@ -319,7 +335,7 @@ function makeEntry<A>(
     });
 
     for (;;) {
-      if (!mustLoad && isOutdated && !isLive()) {
+      if (!mustLoad && isOutdated() && !isLive()) {
         yield* Effect.sleep(Math.max(0, startedAt + REST_MS - now()));
         yield* isActive.await;
         mustLoad = true;
@@ -378,7 +394,8 @@ function makeEntry<A>(
     changes.clear();
     error = null;
     loadedAt = null;
-    isOutdated = false;
+    loadedChange = 0;
+    toldChange = 0;
     publish();
   };
 
@@ -482,7 +499,9 @@ function makeEntry<A>(
       loadedAt = now();
       error = null;
       // Only a load tells the topics, which it needs once it is not live any more.
-      isOutdated ||= isLive();
+      if (isLive()) {
+        toldChange = Infinity;
+      }
       publish();
       restart(false);
     },
@@ -522,8 +541,11 @@ function makeEntry<A>(
     },
     topics,
     isWatched: () => watchers.size > 0,
-    refresh: () => {
-      isOutdated = true;
+    refresh: (change) => {
+      if (change <= loadedChange) {
+        return;
+      }
+      toldChange = Math.max(toldChange, change);
       // It follows its own stream, unless that has failed.
       if (isLive() && error === null) {
         return;

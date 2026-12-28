@@ -35,7 +35,8 @@ export function fakeServer() {
   };
 }
 
-export const data = (value: unknown) => () => Response.json({ data: value });
+export const data = (value: unknown, change?: number) => () =>
+  Response.json({ data: value, change });
 export const refusal = (code: string, status: number) => () =>
   Response.json({ error: { code, message: "The server says why" } }, { status });
 

@@ -20,13 +20,14 @@ export class ApiResponse<Data> extends Response {
 export function writeAnswer<Data>(
   { data, status, headers }: ApiResponse<Data>,
   schema: Schema.Codec<Data, unknown>,
+  change?: number,
 ): Response {
   if (status === 204) {
     return new Response(null, { status, headers });
   }
   const encoded = Schema.encodeResult(schema)(data);
   return Result.isSuccess(encoded)
-    ? Response.json({ data: encoded.success }, { status, headers })
+    ? Response.json({ data: encoded.success, change }, { status, headers })
     : handleApiError(new Error(`The answer does not match its schema: ${encoded.failure.message}`));
 }
 

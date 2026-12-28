@@ -466,6 +466,55 @@ describe("topics", () => {
     }).pipe(Effect.provide(services)),
   );
 
+  it.effect("does not load again for a change that its last answer has", () =>
+    Effect.gen(function* () {
+      const { server, stream, actors, count } = yield* openHeat();
+      const change = (number: number) => {
+        stream.send({ type: "changed", topics: [topics.rows("heat")], change: number });
+        return settle;
+      };
+      const slow = lateAnswer();
+      server.answer(HEAT, slow.answer);
+      yield* change(1);
+      yield* change(2);
+      slow.resolve(data(["De Niro"], 3)());
+      yield* settle;
+      yield* later;
+      yield* change(3);
+      yield* later;
+      expect(count()).toBe(3);
+
+      server.answer(HEAT, data(["Kilmer"], 4));
+      yield* change(4);
+      expect(count()).toBe(4);
+      expect(actors.read().data).toStrictEqual(["Kilmer"]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("hears of a change while it loads from a server that counts from the start again", () =>
+    Effect.gen(function* () {
+      const { server, stream, connect, actors } = yield* openHeat();
+      server.answer(HEAT, data(["De Niro"], 500));
+      stream.send({ type: "changed", topics: [topics.rows("heat")], change: 500 });
+      yield* settle;
+      const next = connect();
+      stream.end();
+      yield* settle;
+      yield* later;
+      const slow = lateAnswer();
+      server.answer(HEAT, slow.answer);
+      next.send({ type: "following" });
+      yield* settle;
+      next.send({ type: "changed", topics: [topics.rows("heat")], change: 3 });
+      yield* settle;
+      server.answer(HEAT, data(["Kilmer"], 3));
+      slow.resolve(data(["De Niro"], 2)());
+      yield* settle;
+      yield* later;
+      expect(actors.read().data).toStrictEqual(["Kilmer"]);
+    }).pipe(Effect.provide(services)),
+  );
+
   it.effect("loads again on every new connection, which can have missed a change", () =>
     Effect.gen(function* () {
       const { server, stream, connect, actors, count } = yield* openHeat();

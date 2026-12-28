@@ -5,6 +5,7 @@ import {
   type Method,
   type PathParams,
 } from "@clanki/contracts/api/contract";
+import { getLastChange } from "@clanki/db/changes";
 import {
   ApiResponse,
   parseBody,
@@ -68,14 +69,16 @@ export function defineRoute<Path extends string, Types extends Record<keyof Type
       if (!hasMethod(endpoints, method) || !hasParamsOf(path, params)) {
         throw new Error(`${method} ${path} cannot answer this request.`);
       }
-      const { data, body, query } = endpoints[method];
+      const { data, body, query, topics } = endpoints[method];
+      // Before the handler reads, because a change during that can be missing from the answer.
+      const change = typeof topics === "function" ? getLastChange() : undefined;
       const answer = await handlers[method]({
         request,
         params,
         readBody: (maxBytes) => parseBody(request, body, maxBytes),
         readQuery: () => parseQuery(query, new URL(request.url).searchParams),
       });
-      return answer instanceof ApiResponse ? writeAnswer(answer, data) : answer;
+      return answer instanceof ApiResponse ? writeAnswer(answer, data, change) : answer;
     },
   };
 }

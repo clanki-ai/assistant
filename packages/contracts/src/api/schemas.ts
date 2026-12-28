@@ -11,7 +11,11 @@ export const apiFailureSchema = Schema.Struct({
 });
 
 export function apiSuccessSchema<Data>(dataSchema: Schema.Codec<Data, unknown>) {
-  return Schema.Struct({ data: dataSchema });
+  return Schema.Struct({
+    data: dataSchema,
+    /** The last change that the data surely has. Only of a `GET` with topics. */
+    change: Schema.optionalKey(Schema.Int),
+  });
 }
 
 /**

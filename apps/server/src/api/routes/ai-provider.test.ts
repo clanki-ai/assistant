@@ -39,7 +39,7 @@ it("saves the model for new chats, from a provider that exists", async () => {
 
   const unknown = { chat: { provider: "x", model: null } };
   expect((await callApi(settingsRoute, "PATCH", { body: unknown })).status).toBe(404);
-  expect(await (await callApi(settingsRoute, "GET")).json()).toStrictEqual({
+  expect(await (await callApi(settingsRoute, "GET")).json()).toMatchObject({
     data: { chat },
   });
 });
