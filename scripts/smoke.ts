@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { chromium, type Page, type Request, type Response } from "playwright-core";
+import { chromium, type Page, type Request } from "playwright-core";
 
 import { isAnswering, findFreePort, getIsolatedEnv } from "./isolated-server.ts";
 
@@ -238,8 +238,11 @@ async function tryApp(
   await step("signing out closes the API", async () => {
     assert.equal((await api.get("/api/entities")).status(), 200);
     await page.getByRole("link", { name: "Settings" }).click();
+    // The page can still be loading data, which the server then refuses.
+    allows401 = true;
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.waitForURL(`${origin}/connect`);
+    allows401 = false;
     assert.equal((await api.get("/api/entities")).status(), 401);
   });
 
@@ -252,18 +255,9 @@ async function tryApp(
 
   await step("a session that ends elsewhere closes the page, and a new link opens it", async () => {
     allows401 = true;
-    const comeBack = () =>
-      page.evaluate(
-        "void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))",
-      );
-    // The app never has two checks of its session at once, so after this answer none can notice the end early.
     await page.getByRole("link", { name: "Settings" }).waitFor();
-    const isCheck = (response: Response) =>
-      response.url() === `${origin}/api/session` && response.request().method() === "GET";
-    const [check] = await Promise.all([page.waitForResponse(isCheck), comeBack()]);
-    await check.finished();
     await api.delete("/api/session", { headers: { origin } });
-    await comeBack();
+    // The app notices by itself, because the server also ends its stream of changes.
     await page.waitForURL(`${origin}/connect`);
     await page.getByText("This browser has no access yet").waitFor();
     allows401 = false;
@@ -284,8 +278,10 @@ async function tryApp(
 
   await step("signing out everywhere ends every session", async () => {
     await page.getByRole("link", { name: "Settings" }).click();
+    allows401 = true;
     await page.getByRole("button", { name: "Sign out everywhere" }).click();
     await page.waitForURL(`${origin}/connect`);
+    allows401 = false;
     assert.equal((await api.get("/api/entities")).status(), 401);
     await page.goto(await makeLink());
     await page.waitForURL(`${origin}/`);
