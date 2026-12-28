@@ -45,10 +45,11 @@ jobs:
       - run: pnpm vp run check:code
       - run: pnpm vp run check:boundaries
       - run: pnpm vp run check:deps
+      # By default one CPU stays free, which leaves a single worker here.
       - if: github.event_name == 'pull_request'
-        run: pnpm vp run check:tests --changed HEAD^1
+        run: pnpm vp run check:tests --maxWorkers=2 --changed HEAD^1
       - if: github.event_name != 'pull_request'
-        run: pnpm vp run check:tests
+        run: pnpm vp run check:tests --maxWorkers=2
 
       - name: Save the task cache
         uses: actions/cache/save@v6
