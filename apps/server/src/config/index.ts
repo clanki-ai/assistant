@@ -131,6 +131,8 @@ export type AppConfig = {
   logFile: string | undefined;
   auth: {
     baseUrl: string;
+    /** Where programs on this computer reach it. */
+    localOrigin: string;
     trustedOrigins: string[];
   };
   /** The origin of the relay of Connect, such as `wss://connect.clanki.ai`. */
@@ -175,6 +177,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     logFile: values.LOG_FILE,
     auth: {
       baseUrl,
+      localOrigin,
       trustedOrigins: [
         ...new Set([
           new URL(baseUrl).origin,

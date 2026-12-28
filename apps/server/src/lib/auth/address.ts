@@ -1,8 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { renderUnicodeCompact } from "uqr";
+
+import { parseOrNull } from "@clanki/contracts/parse";
 
 import { getConfig, type AppConfig } from "#/config/index.ts";
 
@@ -16,20 +19,33 @@ const FILE = "server-address";
 /** Other devices cannot open these over HTTPS. */
 const LOCAL_NAME = /^(?:[\d.]+|\[.*\]|[^.]+\.?|.+\.localhost\.?)$/;
 
+const addressSchema = Schema.fromJsonString(
+  Schema.Struct({ baseUrl: Schema.String, localOrigin: Schema.String }),
+);
+export type ServerAddress = typeof addressSchema.Type;
+
+/** Only once it listens. Before that, another program can have the port, and would get the secret. */
 export function saveServerAddress({ dataDir, auth }: AppConfig): void {
-  writeFileSync(join(dataDir, FILE), `${auth.baseUrl}\n`, { mode: 0o600 });
+  const { baseUrl, localOrigin } = auth;
+  writeFileSync(join(dataDir, FILE), JSON.stringify({ baseUrl, localOrigin }), { mode: 0o600 });
 }
 
-export function readServerAddress(dataDir: string): string | null {
+/** Of a previous run, whose port can be someone else's by now. */
+export function forgetServerAddress({ dataDir }: AppConfig): void {
+  rmSync(join(dataDir, FILE), { force: true });
+}
+
+/** Null until the server listens. It says nothing about a server that has stopped. */
+export function readServerAddress(dataDir: string): ServerAddress | null {
   const file = join(dataDir, FILE);
-  return existsSync(file) ? readFileSync(file, "utf8").trim() : null;
+  return existsSync(file) ? parseOrNull(addressSchema, readFileSync(file, "utf8")) : null;
 }
 
 /** Not with `console`, of which Sentry keeps the last messages. No link when it goes to a file. */
 export const showWayIn = Effect.gen(function* () {
   const text = process.stdout.isTTY
     ? describeLink((yield* createOneTimeLink(getConfig().auth.baseUrl)).href)
-    : "To open it in a browser, get a link with `pnpm clanki link`.\n";
+    : "To open it in a browser, get a link with `clanki link`, or `pnpm clanki link` from source.\n";
   process.stdout.write(text);
 });
 

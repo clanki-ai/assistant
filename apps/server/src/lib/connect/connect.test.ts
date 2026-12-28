@@ -325,6 +325,21 @@ it("waits longer each time that the relay closes a new connection", async () => 
   expect((fourth ?? 0) - (third ?? 0)).toBeGreaterThanOrEqual(4_000);
 });
 
+it("tries at once when the switch is turned on again, instead of after a long wait", async () => {
+  await runEffect(switchConnect(true));
+  for (const count of [1, 2, 3, 4]) {
+    (await connectServer(count)).close();
+  }
+  const asked = passedMs;
+  await runEffect(switchConnect(true));
+  const socket = await connectServer(5);
+  expect(socket.openedAt - asked).toBeLessThanOrEqual(1_000);
+
+  // It stays connected when it already is.
+  await runEffect(switchConnect(true));
+  expect(socket.readyState).toBe(FakeSocket.OPEN);
+});
+
 it("opens a session of kind app, and no other", async () => {
   const phone = await setUpPhone();
   expect((await phone.signIn({ link: phone.token })).status).toBe(403);

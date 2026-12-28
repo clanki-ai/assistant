@@ -23,6 +23,7 @@ pnpm start
 ```
 
 This prints a link that opens Clanki. It works once, and `pnpm clanki link` makes a new one. Keep it to
-yourself: whoever opens it first can see and change all your data.
+yourself: whoever opens it first can see and change all your data. `pnpm clanki connect` turns on Connect
+and shows a code for the Clanki app.
 
 [AGENTS.md](../AGENTS.md) has the other commands, for work on the code.
