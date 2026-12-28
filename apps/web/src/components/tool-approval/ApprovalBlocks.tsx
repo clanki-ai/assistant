@@ -9,6 +9,8 @@ import {
 import type {
   ApprovalBlock,
   ApprovalChange,
+  DiffPart,
+  DiffPiece,
   Inline,
 } from "@clanki/contracts/chats/tool-approval/types";
 import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
@@ -137,6 +139,62 @@ function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { ty
   );
 }
 
+function ChangedText({ text, change }: DiffPiece) {
+  // A change of only line breaks would show nothing.
+  const shown = change && text.trim() === "" ? text.replaceAll("\n", "↵\n") : text;
+  const visible = <VisibleText text={shown} keepLines />;
+  switch (change) {
+    case "added":
+      return (
+        <ins className="rounded-sm bg-emerald-500/25 no-underline [del+&]:ml-1">{visible}</ins>
+      );
+    case "removed":
+      return <del className="rounded-sm bg-destructive/20">{visible}</del>;
+    default:
+      return visible;
+  }
+}
+
+function DiffPartText({ pieces, isFolded }: DiffPart) {
+  const [isOpen, setIsOpen] = useState(!isFolded);
+
+  if (!isOpen) {
+    const text = pieces.map((piece) => piece.text).join("");
+    return (
+      <>
+        <button
+          type="button"
+          className="touch-target font-sans text-sm font-medium text-primary hover:underline dark:text-amber-500"
+          onClick={() => setIsOpen(true)}
+        >
+          {describeRest([text], "unchanged")}
+        </button>
+        {text.endsWith("\n") ? "\n" : " "}
+      </>
+    );
+  }
+  return pieces.map((piece, index) => (
+    // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
+    <ChangedText key={index} {...piece} />
+  ));
+}
+
+function DiffText({ parts, isCode }: Extract<ApprovalBlock, { type: "diff" }>) {
+  return (
+    <div
+      className={cn(
+        "rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap text-foreground",
+        isCode && "font-mono text-xs",
+      )}
+    >
+      {parts.map((part, index) => (
+        // oxlint-disable-next-line react/no-array-index-key -- the parts never move
+        <DiffPartText key={index} {...part} />
+      ))}
+    </div>
+  );
+}
+
 function Block({ block }: { block: ApprovalBlock }) {
   switch (block.type) {
     case "text":
@@ -153,6 +211,13 @@ function Block({ block }: { block: ApprovalBlock }) {
         <div className="flex flex-col gap-1">
           {block.title ? <p className="m-0">{block.title}</p> : null}
           <LongText {...block} />
+        </div>
+      );
+    case "diff":
+      return (
+        <div className="flex flex-col gap-1">
+          {block.title ? <p className="m-0">{block.title}</p> : null}
+          <DiffText {...block} />
         </div>
       );
     case "values":

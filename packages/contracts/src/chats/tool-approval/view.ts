@@ -10,7 +10,7 @@ import {
   describeTrigger,
   type KnownServer,
 } from "./automation.ts";
-import { compareSteps } from "./compare.ts";
+import { compareLong, compareSteps } from "./compare.ts";
 import { countHidden, toClearName, toReadableName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
 
@@ -63,8 +63,8 @@ export const needsServers = (details: ToolApprovalDetails, current: AutomationRe
 
 const status = (isEnabled: boolean) => (isEnabled ? "on" : "off");
 
-const quoteBlock = (title: string, text: string, change?: ApprovalChange): ApprovalBlock => ({
-  type: "long",
+const quoteBlock = (title: string, text: string, change?: ApprovalChange) => ({
+  type: "long" as const,
   title,
   text,
   isCode: false,
@@ -139,6 +139,9 @@ function describeLink({ source, target, linkName, required }: Link) {
 function compareDescriptions(before: string | null, after: string | null | undefined) {
   if (after === undefined || before === after) {
     return [];
+  }
+  if (before && after) {
+    return compareLong(quoteBlock("Description", before), quoteBlock("Description", after));
   }
   return [
     ...(before ? [quoteBlock("Description", before, "removed")] : []),

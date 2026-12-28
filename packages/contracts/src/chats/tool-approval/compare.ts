@@ -1,4 +1,5 @@
 import type { ApprovalStep } from "./automation.ts";
+import { compareTexts } from "./diff.ts";
 import type { ApprovalBlock, ApprovalChange, ApprovalValue } from "./types.ts";
 
 const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
@@ -16,12 +17,23 @@ function compareValues(before: ApprovalValue[], after: ApprovalValue[]): Approva
 function mark(block: ApprovalBlock, change: ApprovalChange): ApprovalBlock {
   switch (block.type) {
     case "warning":
+    case "diff":
       return block;
     case "values":
       return { ...block, values: block.values.map((value) => ({ ...value, change })) };
     default:
       return { ...block, change };
   }
+}
+
+type LongBlock = Extract<ApprovalBlock, { type: "long" }>;
+
+/** One text with its changes, or both when they have too little in common. */
+export function compareLong(before: LongBlock, after: LongBlock): ApprovalBlock[] {
+  const parts = compareTexts(before.text, after.text);
+  return parts
+    ? [{ type: "diff", title: after.title, parts, isCode: after.isCode }]
+    : [mark(before, "removed"), mark(after, "added")];
 }
 
 function compareBlocks(before: ApprovalBlock[], after: ApprovalBlock[]): ApprovalBlock[] {
@@ -31,15 +43,19 @@ function compareBlocks(before: ApprovalBlock[], after: ApprovalBlock[]): Approva
     return [];
   }
   const compared = new Set<ApprovalBlock>();
-  const changes = added.map((block) => {
+  const changes = added.flatMap((block): ApprovalBlock[] => {
     const old = removed.find(
-      (other) => block.type === "values" && other.type === "values" && other.title === block.title,
+      (other) => "title" in block && "title" in other && other.title === block.title,
     );
-    if (block.type !== "values" || old?.type !== "values") {
-      return mark(block, "added");
+    if (block.type === "values" && old?.type === "values") {
+      compared.add(old);
+      return [{ ...block, values: compareValues(old.values, block.values) }];
     }
-    compared.add(old);
-    return { ...block, values: compareValues(old.values, block.values) };
+    if (block.type === "long" && old?.type === "long") {
+      compared.add(old);
+      return compareLong(old, block);
+    }
+    return [mark(block, "added")];
   });
   return [
     ...removed.filter((block) => !compared.has(block)).map((block) => mark(block, "removed")),

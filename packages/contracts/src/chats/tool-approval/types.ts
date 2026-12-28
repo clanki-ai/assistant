@@ -31,6 +31,11 @@ export type Inline = ReadonlyArray<string | { readonly name: string } | { readon
 
 export type ApprovalValue = { name: string; value: Inline; change?: ApprovalChange | undefined };
 
+export type DiffPiece = { text: string; change?: ApprovalChange | undefined };
+
+/** Only text that stays the same is folded. */
+export type DiffPart = { pieces: DiffPiece[]; isFolded: boolean };
+
 export type ApprovalBlock =
   | { type: "text"; text: Inline; change?: ApprovalChange | undefined }
   | { type: "warning"; text: string }
@@ -44,4 +49,6 @@ export type ApprovalBlock =
       isWhole?: boolean;
       change?: ApprovalChange | undefined;
     }
+  /** A long text that changes, with what goes and what comes in place. */
+  | { type: "diff"; title: string | null; parts: DiffPart[]; isCode: boolean }
   | { type: "values"; title: string | null; values: ApprovalValue[] };
