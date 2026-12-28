@@ -10,7 +10,7 @@ const isRelease = process.env.CLANKI_RELEASE === "1";
 
 const bundleIdentifier = isRelease ? "ai.clanki.app" : "ai.clanki.app.dev";
 
-/** One of the four places in the widget. The phone app fills in the apps of the owner. */
+/** A place in a widget. The phone app fills in the apps of the owner. */
 const appParameter = (title: string) => ({
   title,
   type: "enum" as const,
@@ -82,19 +82,23 @@ const app: ExpoConfig = {
           {
             name: "AppsWidget",
             displayName: "Apps",
-            description: "Opens your apps.",
+            description: "Opens your apps. The small one shows the first four.",
             ios: {
-              supportedFamilies: ["systemSmall"],
-              // It has its own, because four icons with a name need the room.
+              supportedFamilies: ["systemSmall", "systemMedium"],
+              // It has its own, because icons with a name need the room.
               contentMarginsDisabled: true,
               configuration: {
                 title: "Apps",
                 description: "Choose the apps that it opens.",
                 parameters: {
-                  topLeft: appParameter("Top left"),
-                  topRight: appParameter("Top right"),
-                  bottomLeft: appParameter("Bottom left"),
-                  bottomRight: appParameter("Bottom right"),
+                  app1: appParameter("App 1"),
+                  app2: appParameter("App 2"),
+                  app3: appParameter("App 3"),
+                  app4: appParameter("App 4"),
+                  app5: appParameter("App 5"),
+                  app6: appParameter("App 6"),
+                  app7: appParameter("App 7"),
+                  app8: appParameter("App 8"),
                 },
               },
             },
