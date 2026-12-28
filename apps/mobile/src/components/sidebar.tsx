@@ -134,7 +134,7 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
         }}
       >
         <SidebarRow
-          icon={<PageIcon name="tablecells" />}
+          icon={<PageIcon name="cylinder.split.1x2" />}
           title="Data"
           onPress={() => go("/entities")}
         />

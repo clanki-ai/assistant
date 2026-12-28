@@ -198,6 +198,8 @@ Step types (each needs a unique lowercase key):
 - send_notification: notifies the user on their phones, with a message and an optional title. Both support the same templates as values. Keep them short, and put in only what the user needs, because Expo and Apple deliver the text. Only phones with the Clanki app get it, after the user turned on "Notify this phone" in the settings of the app: tell them so. Steps after it can use {{steps.<key>.phones}}, the number of phones.
 - call_tool: call a tool of a connected server directly, without an LLM: { "key": "notify", "type": "call_tool", "serverId": "…", "tool": "send_message", "input": { "text": "New parcel: {{trigger.row.carrier}}" } }. Call get_connected_tool first for serverId, tool and the schemas. input must match the input schema; templates work at any depth, and a value that is only a template keeps its type, and is left out when it is empty. Later steps can use {{steps.notify.output.field}} (the structured answer, or the JSON in its text; items of a list as {{steps.notify.output.items.0.id}}) and {{steps.notify.text}}. When the tool has no output schema, nobody knows the fields, so use run_agent on steps.notify.text, or fields you have seen in an answer.
 
+In a prompt or brief, call a table by its name in words, such as "Phone call" for phone_call, also in another language: the user then sees an icon next to it.
+
 Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "schedule", cron, timeZone }, steps: [...] }.`,
       inputSchema: toToolInput(createAutomationToolSchema),
       needsApproval: true,

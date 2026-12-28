@@ -5,7 +5,7 @@ import type { AutomationRecord } from "../../automations/types.ts";
 import { summarizeTrigger } from "./automation.ts";
 import { compareTexts } from "./diff.ts";
 import { parseToolApprovalDetails } from "./parse.ts";
-import { describeRest, splitHidden, splitLongText, toClearName } from "./text.ts";
+import { describeRest, markTables, splitHidden, splitLongText, toClearName } from "./text.ts";
 import type { Inline } from "./types.ts";
 import { type ApprovalView, getApprovalView } from "./view.ts";
 
@@ -39,7 +39,11 @@ function view(name: string, input: unknown, current: AutomationRecord | null = n
 const write = (text: Inline) =>
   text
     .map((piece) =>
-      typeof piece === "string" ? piece : `[${"name" in piece ? piece.name : piece.code}]`,
+      typeof piece === "string"
+        ? piece
+        : "table" in piece
+          ? `[table ${piece.table}]`
+          : `[${"name" in piece ? piece.name : piece.code}]`,
     )
     .join("");
 
@@ -48,7 +52,7 @@ const signs = { added: "+ ", removed: "- " };
 const printBlock = (block: ApprovalView["blocks"][number]) => {
   switch (block.type) {
     case "warning":
-      return [`! ${block.text}`];
+      return [`! ${write(block.text)}`];
     case "values":
       return block.values.map(
         ({ name, value, change }) => `${change ? signs[change] : ""}${name}: ${write(value)}`,
@@ -104,17 +108,17 @@ const update = (steps: unknown[], current: unknown[]) =>
 
 it("tells what a new automation does, and where data goes", () => {
   expect(print(view("create_automation", { name: "Track parcels", definition }))).toStrictEqual([
-    "* Starts when a row is added to [Email]",
+    "* Starts when a row is added to [table Email]",
     "1 Ask the AI",
-    "Reads [Subject] of the [Email] row",
+    "Reads [Subject] of the [table Email] row",
     "Find the carrier.",
     "Carrier: text",
-    "2 Add a row to [Parcel]",
+    "2 Add a row to [table Parcel]",
     "Carrier: [Carrier] from step 1",
-    "Note: “From ” + [Subject] of the [Email] row",
+    "Note: “From ” + [Subject] of the [table Email] row",
     "3 Send data to [hooks.example.com]",
     "Sends it to [https://hooks.example.com/in]",
-    "! This address gets the whole Email row, and the results of all earlier steps.",
+    "! This address gets the whole [table Email] row, and the results of all earlier steps.",
   ]);
 });
 
@@ -132,7 +136,7 @@ it("names the server of a tool from what is connected, and shows all of the inpu
   expect(print(view("create_automation", input)).slice(1)).toStrictEqual([
     "1 Use [Create note] from [Notes]",
     "Sends this to [notes.example]",
-    "Note › Title: [Subject] of the [Email] row",
+    "Note › Title: [Subject] of the [table Email] row",
     "Note › Tags › 0: “mail”",
     "Note › Tags › 1: 1",
     "! Clanki does not ask you before each of these calls.",
@@ -168,7 +172,7 @@ it("tells when a scheduled automation runs, and what it sends", () => {
     "1 Send data to [hooks.example.com]",
     "Sends it to [https://hooks.example.com/in]",
     "! This address gets the times of the schedule.",
-    "2 Add a row to [Parcel]",
+    "2 Add a row to [table Parcel]",
     "Since: the time of the previous run",
   ]);
 });
@@ -191,12 +195,12 @@ it("shows the text of a notification, and who else gets it", () => {
 });
 
 it("sums up what starts an automation in one line", () => {
-  expect(summarizeTrigger({ type: "row.created", entity: "email" })).toBe(
-    "When a row is added to Email",
+  expect(write(summarizeTrigger({ type: "row.created", entity: "email" }))).toBe(
+    "When a row is added to [table Email]",
   );
-  expect(summarizeTrigger({ type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Berlin" })).toBe(
-    "On a schedule: At 08:00, in Europe/Berlin",
-  );
+  expect(
+    write(summarizeTrigger({ type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Berlin" })),
+  ).toBe("On a schedule: At 08:00, in [Europe/Berlin]");
 });
 
 it("shows a cron expression that is broken as it is", () => {
@@ -239,26 +243,26 @@ it("says in words which row a step changes, and which conditions it has", () => 
   const input = { name: "a", definition: { ...definition, trigger, steps } };
 
   expect(print(view("create_automation", input))).toStrictEqual([
-    "* Starts when a row is added to [Email]",
+    "* Starts when a row is added to [table Email]",
     "Only if [Is read] is no",
     "1 Ask the AI",
-    "Reads [Subject] of the [Email] row",
+    "Reads [Subject] of the [table Email] row",
     "Find the carrier.",
     "Is parcel: yes or no",
     "Weight: a number, can be missing: “In grams”",
     "Shops: a list",
     "Shops › Each: several values",
     "Shops › Each › Name: text",
-    "2 Add a row to [Parcel]",
+    "2 Add a row to [table Parcel]",
     "Only if [Is parcel] from step 1 is yes",
-    "3 Change a row of [Parcel]",
+    "3 Change a row of [table Parcel]",
     "Changes the row from step 2",
     "Is new: yes",
-    "4 Change a row of [Email]",
+    "4 Change a row of [table Email]",
     "Changes the row that started it",
     "Is new: yes",
-    "5 Change a row of [Shop]",
-    "Changes the row whose number is the number of the [Email] row",
+    "5 Change a row of [table Shop]",
+    "Changes the row whose number is the number of the [table Email] row",
     "Is new: yes",
   ]);
 });
@@ -284,8 +288,8 @@ it("shows only what an update changes", () => {
   const values = { carrier: insert.values.carrier, note: "None" };
 
   expect(update([agent, { ...insert, values }, webhook], [agent, insert, webhook])).toStrictEqual([
-    "2 Add a row to [Parcel]",
-    "- Note: “From ” + [Subject] of the [Email] row",
+    "2 Add a row to [table Parcel]",
+    "- Note: “From ” + [Subject] of the [table Email] row",
     "+ Note: “None”",
   ]);
 });
@@ -358,13 +362,13 @@ it("keeps the warning of a webhook that changes, and shows steps that come and g
   const moved = { ...webhook, method: "PUT" };
 
   expect(update([agent, moved], [agent, webhook, insert])).toStrictEqual([
-    "- 3 Add a row to [Parcel]",
+    "- 3 Add a row to [table Parcel]",
     "Carrier: [Carrier] from step 1",
-    "Note: “From ” + [Subject] of the [Email] row",
+    "Note: “From ” + [Subject] of the [table Email] row",
     "2 Send data to [hooks.example.com]",
     "- Sends it to [https://hooks.example.com/in]",
     "+ Sends it to replace what is at [https://hooks.example.com/in]",
-    "! This address gets the whole Email row, and the results of all earlier steps.",
+    "! This address gets the whole [table Email] row, and the results of all earlier steps.",
   ]);
 });
 
@@ -377,12 +381,12 @@ it("shows all steps when they change places", () => {
 
 it("names the automation that goes away, and says when it is gone already", () => {
   expect(view("delete_automation", { id: 12 }, record([agent]))).toMatchObject({
-    title: "Delete automation “Track parcels”",
+    title: ["Delete automation “Track parcels”"],
     isDestructive: true,
     warnings: [],
   });
   expect(view("delete_automation", { id: 12 })).toMatchObject({
-    title: "Delete automation #12",
+    title: ["Delete automation #12"],
     warnings: ["This automation does not exist any more."],
   });
 });
@@ -395,8 +399,14 @@ it("shows the names of new columns as words", () => {
   const created = view("create_entity", { name: "parcel", columns });
   const added = view("modify_entity", { name: "parcel", addColumns: columns });
 
-  expect(created).toMatchObject({ title: "Create table “Parcel”", approveLabel: "Create" });
-  expect(added).toMatchObject({ title: "Add to table “Parcel”", approveLabel: "Add" });
+  expect(created).toMatchObject({
+    title: ["Create table ", { table: "Parcel" }],
+    approveLabel: "Create",
+  });
+  expect(added).toMatchObject({
+    title: ["Add to table ", { table: "Parcel" }],
+    approveLabel: "Add",
+  });
   for (const { names } of [created, added]) {
     expect(names).toStrictEqual(["Tracking URL", "Carrier"]);
   }
@@ -412,7 +422,10 @@ it("shows every description that the AI gives, in full", () => {
     columnDescriptions: { eta: "A date, as 2026-12-31" },
   });
 
-  expect(changed).toMatchObject({ title: "Describe table “Parcel” differently", names: [] });
+  expect(changed).toMatchObject({
+    title: ["Describe table ", { table: "Parcel" }, " differently"],
+    names: [],
+  });
   for (const { blocks } of [created, changed]) {
     expect(blocks[1]).toMatchObject({ text: description, isWhole: true });
     expect(print({ steps: [], blocks })).toStrictEqual([
@@ -426,10 +439,12 @@ it("says what a link means, and names it when it differs from the table", () => 
   const link = { source: "parcel", target: "shop", linkName: "shop" };
   const plain = view("create_link", link);
 
-  expect(plain.title).toBe("Link “Parcel” to “Shop”");
-  expect(write(plain.summary)).toBe("Each row in “Parcel” can point to a row in “Shop”.");
+  expect(write(plain.title)).toBe("Link [table Parcel] to [table Shop]");
+  expect(write(plain.summary)).toBe(
+    "Each row in [table Parcel] can point to a row in [table Shop].",
+  );
   expect(write(view("create_link", { ...link, linkName: "sold_by", required: true }).summary)).toBe(
-    "Each row in “Parcel” must point to a row in “Shop”, as its “Sold by”.",
+    "Each row in [table Parcel] must point to a row in [table Shop], as its “Sold by”.",
   );
 });
 
@@ -437,7 +452,7 @@ it("shows an input that it does not understand as it is", () => {
   const input = { name: "Bad-Name" };
 
   expect(view("create_entity", input)).toMatchObject({
-    title: "Run create entity",
+    title: ["Run create entity"],
     blocks: [{ text: JSON.stringify(input, null, 2) }],
   });
 });
@@ -466,10 +481,10 @@ it("says which server a tool is of and what it does, and names the tool with its
 
   expect(viewCall("Adds a notebook.")).toMatchObject({
     server: "Notes",
-    title: "Adds a notebook.",
+    title: ["Adds a notebook."],
     blocks: [{ text: `create_entity\n${JSON.stringify(input, null, 2)}` }],
   });
-  expect(viewCall()).toMatchObject({ server: "Notes", title: "Use “Create entity”" });
+  expect(viewCall()).toMatchObject({ server: "Notes", title: ["Use “Create entity”"] });
 });
 
 it("names the characters that could disguise a text", () => {
@@ -511,8 +526,21 @@ it("shows all of what an app is made from, and whether it replaces one", () => {
   const icon = { symbol: "package", color: "blue" };
   const shown = view("save_app", { action: "change", name: "my-parcels", brief, icon });
 
-  expect(shown.title).toBe("Change app “My parcels”");
+  expect(shown.title).toStrictEqual(["Change app “My parcels”"]);
   expect(write(shown.summary)).toContain("replaces the one you have");
   expect(shown.blocks).toMatchObject([{ text: brief, isWhole: true }]);
   expect(shown.icon).toStrictEqual(icon);
+});
+
+it("finds the tables that a text names, and keeps the text as it is", () => {
+  const tables = ["order", "order_line", "company", "email"];
+  const mark = (text: string) => write(markTables(text, tables));
+
+  expect(mark("Emails: check each Order line, not order_line or orders.")).toBe(
+    "[table Emails]: check each [table Order line], not [table order_line] or [table orders].",
+  );
+  expect(mark("Companies in the border region\n{{email_id}}")).toBe(
+    "[table Companies] in the border region\n{{email_id}}",
+  );
+  expect(markTables("My email", [])).toStrictEqual(["My email"]);
 });

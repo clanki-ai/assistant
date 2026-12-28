@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
+import { DataChip } from "#/components/entities/DataChip.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
@@ -194,7 +195,9 @@ function RunTrigger({ trigger }: { trigger: Trigger }) {
       params={{ entity: trigger.entity, rowId: String(trigger.rowId) }}
       className="touch-target underline-offset-4 hover:underline"
     >
-      {toReadableName(trigger.entity)} #{trigger.rowId}
+      <DataChip>
+        {toReadableName(trigger.entity)} #{trigger.rowId}
+      </DataChip>
     </Link>
   );
 }

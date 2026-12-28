@@ -70,7 +70,7 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
             <span className="font-medium">
               <VisibleText text={view.server} />:
             </span>{" "}
-            <VisibleText text={view.title} />
+            <InlineText text={view.title} />
           </p>
           <Fold title="Details">
             <div className="min-w-0 @md:col-span-2 @md:row-start-3">
@@ -79,7 +79,7 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
           </Fold>
           <div className="flex flex-col gap-3 empty:hidden @md:col-span-2">
             {view.warnings.map((warning) => (
-              <ApprovalWarning key={warning} text={warning} />
+              <ApprovalWarning key={warning} text={[warning]} />
             ))}
             {failureAlert}
           </div>
@@ -98,7 +98,7 @@ export function ToolApprovalCard({ call, approvals }: ToolApprovalCardProps) {
           {view?.icon ? <AppIcon icon={view.icon} /> : null}
           <span className="min-w-0">
             {view ? (
-              <VisibleText text={`${view.title}?`} />
+              <InlineText text={[...view.title, "?"]} />
             ) : (
               "Clanki wants to change an automation"
             )}
@@ -134,7 +134,7 @@ function ApprovalContent({ view }: { view: ApprovalView }) {
   return (
     <>
       {view.warnings.map((warning) => (
-        <ApprovalWarning key={warning} text={warning} />
+        <ApprovalWarning key={warning} text={[warning]} />
       ))}
       {view.names.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -160,7 +160,7 @@ function DecidedCall({ view, decision }: { view: ApprovalView; decision: string 
       <Fold
         title={
           <>
-            {decision}: <VisibleText text={view.title} />
+            {decision}: <InlineText text={view.title} />
           </>
         }
       >

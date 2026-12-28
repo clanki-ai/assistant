@@ -7,6 +7,7 @@ import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { Page } from "#/components/Page.tsx";
+import { InlineText } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { client } from "#/lib/client.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
@@ -90,7 +91,7 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
             </div>
 
             <p className="m-0 mt-2 text-sm text-muted-foreground">
-              {summarizeTrigger(automation.definition.trigger)}
+              <InlineText text={summarizeTrigger(automation.definition.trigger)} />
             </p>
 
             <p className="m-0 mt-2 text-xs text-muted-foreground">

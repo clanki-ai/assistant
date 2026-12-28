@@ -9,6 +9,7 @@ import {
   describeDefinition,
   describeTrigger,
   type KnownServer,
+  tableOf,
 } from "./automation.ts";
 import { compareLong, compareSteps } from "./compare.ts";
 import { countHidden, toClearName, toReadableName } from "./text.ts";
@@ -17,7 +18,7 @@ import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from 
 export type ApprovalView = {
   /** Whose tool it is, unless it is Clanki's own. Then the blocks are only for who wants to look. */
   server: string | null;
-  title: string;
+  title: Inline;
   /** The icon that an app gets. */
   icon: AppIcon | null;
   summary: Inline;
@@ -112,8 +113,8 @@ function describeModification({ name, description, addColumns, columnDescription
   const addsColumns = addColumns.length > 0;
   return {
     title: addsColumns
-      ? `Add to table ${quoteName(name)}`
-      : `Describe table ${quoteName(name)} differently`,
+      ? ["Add to table ", tableOf(name)]
+      : ["Describe table ", tableOf(name), " differently"],
     summary: [addsColumns ? "Each row can also store:" : "The data itself stays the same."],
     names: listNames(addColumns),
     blocks: quoteDescriptions(description, [
@@ -129,9 +130,13 @@ type Link = Extract<ToolApprovalDetails, { kind: "create_link" }>;
 function describeLink({ source, target, linkName, required }: Link) {
   const role = linkName === target ? "" : `, as its ${quoteName(linkName)}`;
   return {
-    title: `Link ${quoteName(source)} to ${quoteName(target)}`,
+    title: ["Link ", tableOf(source), " to ", tableOf(target)],
     summary: [
-      `Each row in ${quoteName(source)} ${required ? "must" : "can"} point to a row in ${quoteName(target)}${role}.`,
+      "Each row in ",
+      tableOf(source),
+      ` ${required ? "must" : "can"} point to a row in `,
+      tableOf(target),
+      `${role}.`,
     ],
   };
 }
@@ -175,7 +180,7 @@ type SaveApp = Extract<ToolApprovalDetails, { kind: "save_app" }>["input"];
 function describeSavedApp({ action, name, brief, icon }: SaveApp, state: ToolCallPart["state"]) {
   const isNew = action === "create";
   return {
-    title: `${isNew ? "Create" : "Change"} app ${quoteReadable(name)}`,
+    title: [`${isNew ? "Create" : "Change"} app ${quoteReadable(name)}`],
     icon: icon ?? null,
     summary: [
       isNew
@@ -238,7 +243,7 @@ function describe(
     case "create_entity":
       return {
         ...EMPTY,
-        title: `Create table ${quoteName(details.name)}`,
+        title: ["Create table ", tableOf(details.name)],
         summary: [
           details.columns.length > 0 ? "Each row can store:" : "It starts without any columns.",
         ],
@@ -253,20 +258,20 @@ function describe(
     case "create_automation":
       return {
         ...EMPTY,
-        title: `Create automation “${details.input.name}”`,
+        title: [`Create automation “${details.input.name}”`],
         ...describeCreation(details.input, servers),
       };
     case "update_automation":
       return {
         ...EMPTY,
-        title: `Change automation ${current ? `“${current.name}”` : `#${details.input.id}`}`,
+        title: [`Change automation ${current ? `“${current.name}”` : `#${details.input.id}`}`],
         // Once it ran, there is nothing left to compare with.
         ...describeUpdate(details.input, isWaiting ? current : null, servers),
       };
     case "delete_automation":
       return {
         ...EMPTY,
-        title: `Delete automation ${current ? `“${current.name}”` : `#${details.input.id}`}`,
+        title: [`Delete automation ${current ? `“${current.name}”` : `#${details.input.id}`}`],
         summary: [
           ...(current ? ["It runs ", ...describeTrigger(current.definition.trigger), ". "] : []),
           "This cannot be undone.",
@@ -279,7 +284,7 @@ function describe(
     case "delete_app":
       return {
         ...EMPTY,
-        title: `Delete app ${quoteReadable(details.input.name)}`,
+        title: [`Delete app ${quoteReadable(details.input.name)}`],
         summary: ["This cannot be undone. The data that it shows stays."],
         approveLabel: "Delete",
         isDestructive: true,
@@ -290,12 +295,12 @@ function describe(
         ? {
             ...EMPTY,
             server: origin.server,
-            title: origin.description ?? `Use ${quoteReadable(origin.tool)}`,
+            title: [origin.description ?? `Use ${quoteReadable(origin.tool)}`],
             blocks: [{ type: "long", title: null, text: `${origin.tool}\n${text}`, isCode: true }],
           }
         : {
             ...EMPTY,
-            title: `Run ${name.replaceAll("_", " ")}`,
+            title: [`Run ${name.replaceAll("_", " ")}`],
             blocks: [{ type: "long", title: null, text, isCode: true }],
           };
     }
