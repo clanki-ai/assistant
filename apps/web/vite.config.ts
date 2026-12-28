@@ -89,6 +89,14 @@ const config = defineConfig({
   build: {
     // Hidden, so that no script tells where its map is.
     sourcemap: uploadSourcemaps ? "hidden" : false,
+    rolldownOptions: {
+      output: {
+        // A file of its own, so that a browser keeps it when only the app changes.
+        codeSplitting: {
+          groups: [{ name: "react-dom", test: /\/node_modules\/(react-dom|scheduler)\// }],
+        },
+      },
+    },
   },
   plugins: lazyPlugins(() => [
     // Must stay first. Its log goes to anyone who asks the server for it.
