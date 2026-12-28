@@ -35,6 +35,7 @@ import {
   saveProgress,
   type MailboxChanges,
   type MailboxState,
+  type MessageState,
   type PresentMessage,
   type TrackedMessage,
 } from "./store.ts";
@@ -49,8 +50,6 @@ const CAREFUL_MS = 60 * 60_000;
 const RETRY_FAILED_MS = 24 * 60 * 60_000;
 /** After a retry that ended the connection, so that retries cost few logins. */
 const RETRY_PAUSE_MS = 60 * 60_000;
-/** Instead of when it failed: due at once, for a message that was only read in the careful way. */
-const TRY_NORMALLY = new Date(0);
 /** Per day, also when the user asks. The rest of the daily limit is for new mail. */
 const MAX_RETRIED_BYTES = 50 * 1024 * 1024;
 /** Mail counts as new since the last sync from a bit earlier, because clocks differ. */
@@ -167,14 +166,24 @@ export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMail
   );
 });
 
-/**
- * The careful way refuses good messages with very many parts too. So after that the normal way gets
- * one try, and decides whether this version can never read it.
- */
-const describeFailure = ({ cause }: UndecodableMessage, now: number) => ({
-  failedAt: cause instanceof RefusedMessageError ? TRY_NORMALLY : new Date(now),
-  refusedBy: null,
-});
+const describeFailure = ({ cause }: UndecodableMessage, now: number): MessageState =>
+  cause instanceof RefusedMessageError
+    ? { type: "lastTry" }
+    : { type: "failed", at: new Date(now) };
+
+function canRetry(state: MessageState, now: number, retriesAll: boolean): boolean {
+  const isDue = (at: Date) => retriesAll || now - at.getTime() >= RETRY_FAILED_MS;
+  switch (state.type) {
+    case "imported":
+      return false;
+    case "lastTry":
+      return true;
+    case "failed":
+      return isDue(state.at);
+    case "refused":
+      return state.by !== READER_VERSION && isDue(state.at);
+  }
+}
 
 const createSession = Effect.fnUntraced(function* (
   { integrationId, connection, reading, isThorough, retriesAll }: SyncMailboxOptions,
@@ -237,8 +246,8 @@ const createSession = Effect.fnUntraced(function* (
       integrationId,
       uid,
     });
-    const failure = describeFailure(error, yield* Clock.currentTimeMillis);
-    return [{ externalId: message.id, uid, ...failure }];
+    const state = describeFailure(error, yield* Clock.currentTimeMillis);
+    return [{ externalId: message.id, uid, state }];
   });
 
   /** No sender can break this way. */
@@ -282,7 +291,7 @@ const createSession = Effect.fnUntraced(function* (
     const write = Effect.gen(function* () {
       const { created } = yield* writeRows(upsertRow(table, row, externalKey));
       stats[created ? "inserted" : "updated"] += 1;
-      yield* track([{ externalId, uid, failedAt: null, refusedBy: null }]);
+      yield* track([{ externalId, uid, state: { type: "imported" } }]);
     });
     yield* Effect.uninterruptible(write);
   });
@@ -330,9 +339,7 @@ const createSession = Effect.fnUntraced(function* (
     yield* save({});
     isRetrying = true;
     for (const message of yield* listFailedMessages(integrationId)) {
-      const { failedAt, refusedBy } = message;
-      const isDue = retriesAll || !failedAt || now - failedAt.getTime() >= RETRY_FAILED_MS;
-      if (!isDue || refusedBy === READER_VERSION) {
+      if (!canRetry(message.state, now, retriesAll)) {
         continue;
       }
       yield* checkLimit;
@@ -346,20 +353,22 @@ const createSession = Effect.fnUntraced(function* (
     isRetrying = false;
   });
 
-  const retry = Effect.fnUntraced(function* ({ externalId, uid, failedAt }: PresentMessage) {
-    const isLastTry = failedAt?.getTime() === TRY_NORMALLY.getTime();
-    // Saved first, so that one that ends the connection comes last the next time.
+  const retry = Effect.fnUntraced(function* ({ externalId, uid, state }: PresentMessage) {
+    const isLastTry = state.type === "lastTry";
     const now = yield* Clock.currentTimeMillis;
-    const failed = { externalId, uid, failedAt: new Date(now), refusedBy: null };
-    const refused = { ...failed, refusedBy: READER_VERSION };
-    yield* save({}, [failed]);
+    const at = new Date(now);
+    const saveState = (next: MessageState) => save({}, [{ externalId, uid, state: next }]);
+    const refused: MessageState = { type: "refused", at, by: READER_VERSION };
+    // Saved first, so that one that ends the connection comes last the next time. A last try that is
+    // cut off by something else is lost, and comes again after the careful way refused it again.
+    yield* saveState({ type: "failed", at });
 
     yield* read(uid, !isLastTry).pipe(
       Effect.tapErrorTag("MailMessageUnreadable", () =>
         isLastTry
           ? Effect.suspend(() => {
               reading.passed += 1;
-              return save({}, [refused]);
+              return saveState(refused);
             })
           : Effect.void,
       ),
@@ -377,7 +386,7 @@ const createSession = Effect.fnUntraced(function* (
       ),
       Effect.catchTag("UndecodableMessage", (error) => {
         stats.errors += 1;
-        return save({}, [isLastTry ? refused : { ...failed, ...describeFailure(error, now) }]);
+        return saveState(isLastTry ? refused : describeFailure(error, now));
       }),
     );
   });
@@ -410,7 +419,9 @@ const createSession = Effect.fnUntraced(function* (
       ...(yield* listDiscardedMessages(integrationId)),
     ];
     const failed = new Map(
-      before.flatMap((message) => (message.failedAt ? [[message.externalId, message]] : [])),
+      before.flatMap(({ externalId, state }) =>
+        state.type === "imported" ? [] : [[externalId, state]],
+      ),
     );
     const linked: TrackedMessage[] = [];
     const recent: number[] = [];
@@ -418,9 +429,9 @@ const createSession = Effect.fnUntraced(function* (
       if (uid >= snapshot.uidNext) {
         return;
       }
-      const { failedAt = null, refusedBy = null } = failed.get(id) ?? {};
-      if (importedIds.has(id) || failedAt) {
-        linked.push({ externalId: id, uid, failedAt, refusedBy });
+      const state = failed.get(id) ?? (importedIds.has(id) ? { type: "imported" } : null);
+      if (state) {
+        linked.push({ externalId: id, uid, state });
       } else if (receivedAt.getTime() >= since.getTime() - CLOCK_MARGIN_MS) {
         recent.push(uid);
       }

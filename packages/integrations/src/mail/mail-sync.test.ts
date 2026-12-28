@@ -27,6 +27,7 @@ import { createEntity } from "@clanki/ontology/entities";
 import { createLink } from "@clanki/ontology/links";
 import { deleteRow, insertRows, listRows } from "@clanki/ontology/rows";
 
+import { requireIntegration } from "../integrations.ts";
 import { connectMail, MailServer, type ConnectMailOptions } from "./connection.ts";
 import { createMailError, type MailError } from "./errors.ts";
 import { LoginLimit } from "./login-limit.ts";
@@ -45,6 +46,8 @@ vi.mock(import("@clanki/db/changes"), { spy: true });
 const KEY = "abcdefghijklmnop";
 const INPUT = { type: "gmail", address: "ada@gmail.com", key: KEY } as const;
 const unreachable = createMailError({ code: "mail_unreachable", message: "Unreachable" });
+const unreadable = createMailError({ code: "mail_message_unreadable", message: "Unreadable" });
+const MANY_PARTS = `Content-Type: multipart/mixed; boundary=b\r\n\r\n${"--b\r\n\r\n".repeat(1001)}`;
 const onError = vi.fn<ReportError>();
 
 const database = setUpTestDatabase();
@@ -65,7 +68,10 @@ const toRef = (uid: number) => ({ uid, id: `a${uid}`, receivedAt: new Date(uid) 
 function createMail() {
   const state = {
     messages: ["first", "second", "third"],
+    /** Those that the careful way refuses, because they have too many parts. */
+    withManyParts: new Set<number>(),
     deleted: new Set<number>(),
+    uidValidity: "1",
     logins: 0,
     open: 0,
     signIn: Effect.void as Effect.Effect<void, MailError>,
@@ -101,7 +107,7 @@ function createMail() {
       takeReceivedBytes: () => 1,
       close: Effect.asVoid(Deferred.succeed(ended, null)),
       openAllMail: step(() => ({
-        uidValidity: "1",
+        uidValidity: state.uidValidity,
         uidNext: state.messages.length + 1,
         messageCount: uids().length,
       })),
@@ -133,7 +139,9 @@ function createMail() {
       readSource: (uid: number) =>
         step(() => ({
           ...toRef(uid),
-          source: Buffer.from(`Subject: ${state.messages[uid - 1]}\r\n\r\n`),
+          source: Buffer.from(
+            `Subject: ${state.messages[uid - 1]}\r\n${state.withManyParts.has(uid) ? MANY_PARTS : "\r\n"}`,
+          ),
         })),
     };
   });
@@ -426,6 +434,90 @@ it.effect(
       expect(yield* listRunStatuses()).toStrictEqual(["failed", "failed", "failed", "partial"]);
       expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
     }).pipe(Effect.provide(services)),
+);
+
+/** Leaves the last message to the careful way, which refuses it, and then to its one normal try. */
+const readUntilLastTry = Effect.fnUntraced(function* (
+  lastTry: (drop: Effect.Effect<void>) => Effect.Effect<void, MailError>,
+) {
+  yield* TestClock.adjust("1 day");
+  const integrationId = yield* connect;
+  mail.withManyParts = new Set([3]);
+  mail.onRead = () => Effect.fail(unreadable);
+  yield* settle(Effect.flip(syncMailboxNow(integrationId)));
+
+  const read: number[] = [];
+  mail.onRead = (uid, drop) =>
+    Effect.suspend(() => {
+      read.push(uid);
+      return read.length === 1 ? lastTry(drop) : Effect.void;
+    });
+  yield* settle(Effect.exit(syncMailboxNow(integrationId)));
+  const countFailed = Effect.map(
+    requireIntegration(integrationId, "user-1"),
+    ({ failedMessages }) => failedMessages,
+  );
+  return { integrationId, read, countFailed };
+});
+
+it.effect("reads a message in the normal way once the careful way has refused it", () =>
+  Effect.gen(function* () {
+    const { read, countFailed } = yield* readUntilLastTry(() => Effect.void);
+    expect(read).toStrictEqual([3]);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+    expect(yield* countFailed).toBe(0);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("reads a message that both ways refused only again with a newer reader", () =>
+  Effect.gen(function* () {
+    const { integrationId, read, countFailed } = yield* readUntilLastTry(() =>
+      Effect.fail(unreadable),
+    );
+    for (let count = 1; count <= 2; count += 1) {
+      yield* settle(syncMailboxNow(integrationId));
+    }
+    expect(read).toStrictEqual([3]);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second" });
+    expect(yield* countFailed).toBe(1);
+
+    mail.withManyParts.clear();
+    yield* Effect.promise(() =>
+      db.run(sql`UPDATE imap_messages SET refused_by = 0 WHERE refused_by IS NOT NULL`),
+    );
+    yield* settle(syncMailboxNow(integrationId));
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+    expect(yield* countFailed).toBe(0);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("still knows which messages it refused after the server numbers all anew", () =>
+  Effect.gen(function* () {
+    const { integrationId, read, countFailed } = yield* readUntilLastTry(() =>
+      Effect.fail(unreadable),
+    );
+    yield* settle(syncMailboxNow(integrationId));
+    mail.uidValidity = "2";
+    yield* settle(syncMailboxNow(integrationId));
+    expect(read).toStrictEqual([3]);
+    expect(yield* countFailed).toBe(1);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("gives a message another normal try when the connection ended during it", () =>
+  Effect.gen(function* () {
+    const { integrationId, read, countFailed } = yield* readUntilLastTry((drop) => drop);
+    expect(read).toStrictEqual([3]);
+    expect(yield* countFailed).toBe(1);
+
+    // The careful way comes first again.
+    yield* settle(syncMailboxNow(integrationId));
+    expect(read).toStrictEqual([3]);
+    yield* settle(syncMailboxNow(integrationId));
+    expect(read).toStrictEqual([3, 3]);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+    expect(yield* countFailed).toBe(0);
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect("ends a running sync and forgets the password when the user disconnects", () =>

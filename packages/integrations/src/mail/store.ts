@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import type { Database } from "@clanki/db";
 import {
@@ -13,12 +14,27 @@ import { query } from "@clanki/db/service";
 
 export type MailboxState = typeof imapMailboxes.$inferSelect;
 export type MailboxChanges = Partial<Omit<MailboxState, "integrationId">>;
+
+const messageStateSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("imported") }),
+  /** It is tried again in the careful way, a day after `at`. */
+  Schema.Struct({ type: Schema.Literal("failed"), at: Schema.Date }),
+  /**
+   * The careful way refused it, which it also does to good messages with very many parts. So the
+   * normal way gets one try, as soon as possible, and decides whether this version can never read it.
+   */
+  Schema.Struct({ type: Schema.Literal("lastTry") }),
+  /** Both ways failed, the last time at `at`. Only another `READER_VERSION` than `by` tries again. */
+  Schema.Struct({ type: Schema.Literal("refused"), at: Schema.Date, by: Schema.Int }),
+]);
+export type MessageState = typeof messageStateSchema.Type;
+const readState = Schema.decodeUnknownSync(messageStateSchema);
+
 export type TrackedMessage = {
   externalId: string;
   /** Null for a message in the bin or in spam. */
   uid: number | null;
-  failedAt: Date | null;
-  refusedBy: number | null;
+  state: MessageState;
 };
 export type PresentMessage = TrackedMessage & { uid: number };
 
@@ -55,11 +71,21 @@ const insertMessages = (db: Database, integrationId: number, messages: TrackedMe
   chunk(messages).map((part) =>
     db
       .insert(imapMessages)
-      .values(part.map((message) => ({ ...message, integrationId })))
+      .values(
+        part.map(({ externalId, uid, state }) => ({
+          integrationId,
+          externalId,
+          uid,
+          state: state.type,
+          failedAt: "at" in state ? state.at : null,
+          refusedBy: "by" in state ? state.by : null,
+        })),
+      )
       .onConflictDoUpdate({
         target: [imapMessages.integrationId, imapMessages.externalId],
         set: {
           uid: sql`excluded.uid`,
+          state: sql`excluded.state`,
           failedAt: sql`excluded.failed_at`,
           refusedBy: sql`excluded.refused_by`,
         },
@@ -107,16 +133,18 @@ export const listImportedIds = Effect.fnUntraced(function* (integrationId: numbe
   return new Set(rows.map(({ id }) => id));
 });
 
-const findMessages = (integrationId: number, ...conditions: SQL[]) => {
-  const { externalId, uid, failedAt, refusedBy } = imapMessages;
-  return query((db) =>
+/** The last tries come first, because they have no `failedAt`. */
+const findMessages = Effect.fnUntraced(function* (integrationId: number, ...conditions: SQL[]) {
+  const { externalId, uid, state, failedAt, refusedBy } = imapMessages;
+  const rows = yield* query((db) =>
     db
-      .select({ externalId, uid, failedAt, refusedBy })
+      .select({ externalId, uid, state: { type: state, at: failedAt, by: refusedBy } })
       .from(imapMessages)
       .where(and(eq(imapMessages.integrationId, integrationId), ...conditions))
       .orderBy(asc(failedAt)),
   );
-};
+  return rows.map((row): TrackedMessage => ({ ...row, state: readState(row.state) }));
+});
 
 const isPresent = (message: TrackedMessage): message is PresentMessage => message.uid !== null;
 
@@ -128,7 +156,7 @@ export const listTrackedMessages = (integrationId: number) =>
   onlyPresent(findMessages(integrationId));
 
 export const listFailedMessages = (integrationId: number) =>
-  onlyPresent(findMessages(integrationId, isNotNull(imapMessages.failedAt)));
+  onlyPresent(findMessages(integrationId, ne(imapMessages.state, "imported")));
 
 export const listDiscardedMessages = (integrationId: number) =>
   findMessages(integrationId, isNull(imapMessages.uid));
