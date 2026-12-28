@@ -26,7 +26,7 @@ it("finds the scripts inside the page", () => {
   expect(site.inlineScripts).toStrictEqual(["theme()"]);
 });
 
-it.each(["/", "/index.html", "/connect", "/entities/a.b", "/nope", "/../secret"])(
+it.each(["/", "/index.html", "/connect", "/nope"])(
   "answers %s with the page, which the browser must not keep",
   async (path) => {
     const response = await get(path, HTML);

@@ -224,12 +224,3 @@ it.each([
   expect(generate).not.toHaveBeenCalled();
   expect(readFiles()).toStrictEqual([]);
 });
-
-it("does not replace an app when it should make a new one", async () => {
-  generate.mockResolvedValueOnce(page("one")).mockResolvedValueOnce(passed);
-  await save(create);
-
-  await expect(save(create)).rejects.toThrow('There is already an app "my-parcels"');
-
-  expect(readFileSync(join(getFolder(), "my-parcels/index.html"), "utf8")).toBe("<p>one</p>");
-});

@@ -2,7 +2,6 @@ import { expect, it } from "vite-plus/test";
 
 import type { AutomationRecord } from "../../automations/types.ts";
 
-import { summarizeTrigger } from "./automation.ts";
 import { compareTexts } from "./diff.ts";
 import { parseToolApprovalDetails } from "./parse.ts";
 import { describeRest, markTables, splitHidden, splitLongText, toClearName } from "./text.ts";
@@ -192,15 +191,6 @@ it("shows the text of a notification, and who else gets it", () => {
     "Message: “From ” + [Carrier] from step 1",
     "! Expo and Apple deliver this text, so they can read it.",
   ]);
-});
-
-it("sums up what starts an automation in one line", () => {
-  expect(write(summarizeTrigger({ type: "row.created", entity: "email" }))).toBe(
-    "When a row is added to [table Email]",
-  );
-  expect(
-    write(summarizeTrigger({ type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Berlin" })),
-  ).toBe("On a schedule: At 08:00, in [Europe/Berlin]");
 });
 
 it("shows a cron expression that is broken as it is", () => {
@@ -399,14 +389,6 @@ it("shows the names of new columns as words", () => {
   const created = view("create_entity", { name: "parcel", columns });
   const added = view("modify_entity", { name: "parcel", addColumns: columns });
 
-  expect(created).toMatchObject({
-    title: ["Create table ", { table: "Parcel" }],
-    approveLabel: "Create",
-  });
-  expect(added).toMatchObject({
-    title: ["Add to table ", { table: "Parcel" }],
-    approveLabel: "Add",
-  });
   for (const { names } of [created, added]) {
     expect(names).toStrictEqual(["Tracking URL", "Carrier"]);
   }

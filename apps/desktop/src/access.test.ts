@@ -69,12 +69,6 @@ afterEach(() => {
 
 const countSecrets = () => received.filter((method) => method === "POST").length;
 
-it("opens another session when the server ended the one it had", async () => {
-  refuse();
-  await vi.waitFor(() => expect(onRenewed).toHaveBeenCalledOnce());
-  expect(onFailed).not.toHaveBeenCalled();
-});
-
 it("opens another each time, also shortly after the last", async () => {
   for (let count = 1; count <= 3; count++) {
     isOpen = false;

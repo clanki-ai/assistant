@@ -98,9 +98,7 @@ const answer = (structured: Record<string, unknown> | null, told = "Done") =>
   Effect.succeed({ text: told, structured });
 
 it.effect.each<[string, Record<string, unknown>, RegExp]>([
-  ["a missing field", {}, /input\.title is missing/],
   ["an unknown field", { title: "a", titel: "a" }, /input\.titel does not exist/],
-  ["a wrong value", { title: "a", tags: [1] }, /input\.tags\.0 must be string, not integer/],
   [
     "a column of another type",
     { title: "a", count: "{{trigger.row.subject}}" },

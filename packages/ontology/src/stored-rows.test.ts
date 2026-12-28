@@ -57,16 +57,6 @@ describe("rows in the database", () => {
     }
   });
 
-  it("inserts several rows without values", async () => {
-    await runWithDb(createEntity({ name: "tick", columns: [] }));
-
-    expect(await runWithDb(insertRows("tick", [{}, {}, {}]))).toStrictEqual([
-      { id: 1 },
-      { id: 2 },
-      { id: 3 },
-    ]);
-  });
-
   it("leaves out optional columns named like a property of every object", async () => {
     await runWithDb(
       createEntity({

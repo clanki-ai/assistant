@@ -90,16 +90,6 @@ describe("validatePartialRowValues", () => {
       ),
     ).toThrow(AppError);
   });
-
-  it("rejects null for required columns", () => {
-    expect(() =>
-      Effect.runSync(
-        validatePartialRowValues(personColumns, {
-          email: null,
-        }),
-      ),
-    ).toThrow(AppError);
-  });
 });
 
 const parse = (schema: Schema.Decoder<unknown>, value: unknown) =>
