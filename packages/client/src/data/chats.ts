@@ -15,7 +15,7 @@ import {
   threadApi,
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
-import type { QuestionPart, QuestionReply } from "@clanki/contracts/chats/questions";
+import { canAnswer, type QuestionReply } from "@clanki/contracts/chats/questions";
 import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import {
@@ -36,11 +36,6 @@ import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts
 import { toToolWords } from "../tool-labels.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
-
-export const findOpenQuestion = (chat: Chat): QuestionPart | undefined =>
-  findRunningMessage(chat)?.parts.find(
-    (part): part is QuestionPart => part.type === "question" && part.state === "waiting",
-  );
 
 export const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
@@ -105,13 +100,18 @@ export const reloadThread = reload(threadQuery());
 export const isChatGone = (error: ClientError | null) =>
   error instanceof Refused && error.code === "chat_not_found";
 
-/** What the user has to do before the assistant goes on, and gets to the messages that wait. */
-export function getObstacle(chat: Chat): "approval" | "question" | null {
-  const parts = findRunningMessage(chat)?.parts ?? [];
-  if (parts.some((part) => part.type === "tool-call" && part.state === "waiting")) {
-    return "approval";
+type Wish = { about: "approval" | "question"; messageId: number };
+
+/** What the assistant would like from the user. It does not go on without an approval. */
+export function findWish(chat: Chat): Wish | null {
+  const running = findRunningMessage(chat);
+  if (running?.parts.some((part) => part.type === "tool-call" && part.state === "waiting")) {
+    return { about: "approval", messageId: running.id };
   }
-  return findOpenQuestion(chat) ? "question" : null;
+  const asking = chat.messages.findLast(({ parts }) =>
+    parts.some((part) => part.type === "question" && canAnswer(part)),
+  );
+  return asking ? { about: "question", messageId: asking.id } : null;
 }
 
 export const getText = ({ parts }: ChatMessage) =>

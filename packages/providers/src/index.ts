@@ -9,6 +9,7 @@ import type { AiProvider } from "./types.ts";
 
 export {
   type AiError,
+  AnswerRefused,
   ContainmentBroken,
   OutcomeNotSaved,
   QuestionNotOpen,

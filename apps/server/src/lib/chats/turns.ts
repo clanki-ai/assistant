@@ -2,6 +2,7 @@ import {
   type AgentSession,
   type AgentTool,
   type AiError,
+  AnswerRefused,
   ContainmentBroken,
   OutcomeNotSaved,
   QuestionNotOpen,
@@ -30,13 +31,16 @@ import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import {
   chatToolCallStore,
   type ChatRow,
+  closeOpenQuestions,
   closeThread,
   dropWaitingReports,
   type EndedAnswer,
   endInterruptedAnswers,
   findChatRow,
+  findOpenQuestions,
   findThreadRow,
   hasWaitingMessages,
+  leaveQuestionsOpen,
   listChatsWithWaitingMessages,
   listTaskRows,
   loadChat,
@@ -49,6 +53,7 @@ import {
   saveAnswerParts,
   saveAnswerStart,
   saveChatModel,
+  saveLateReply,
   saveWaitingMessage,
 } from "./store.ts";
 import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
@@ -57,7 +62,14 @@ import { announce } from "@clanki/db/changes";
 import { Db, query } from "@clanki/db/service";
 import { applyTurnEvent, INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { topics } from "@clanki/contracts/topics";
-import type { QuestionReply } from "@clanki/contracts/chats/questions";
+import {
+  describeAnswer,
+  fitsQuestions,
+  isSkipped,
+  type Question,
+  type QuestionPart,
+  type QuestionReply,
+} from "@clanki/contracts/chats/questions";
 import type {
   MessageTaskInput,
   StartTaskInput,
@@ -67,6 +79,7 @@ import type {
 import type {
   Chat,
   ChatMessage,
+  ChatPart,
   ChatStreamEvent,
   Thread,
   ThreadMessageInput,
@@ -79,11 +92,11 @@ type Turn = {
   answer: ChatMessage;
   known: KnownNotes;
   listeners: Set<(event: ChatStreamEvent) => void>;
-  /** How often its waiting messages have changed. */
-  waitingChanges: number;
+  /** How often the other messages of the chat have changed. */
+  otherChanges: number;
   /** False when it ends because the server stops. */
   isStopRequested: boolean;
-  /** Another answer of this task takes its place at once, so nobody hears that this one ended. */
+  /** Another answer takes its place at once, so nobody hears that this one ended. */
   isReplaced: boolean;
 };
 type TurnChat = Pick<
@@ -211,7 +224,7 @@ const announceWaiting = (
     Effect.sync(() => {
       const turn = running.get(chatId);
       if (turn) {
-        turn.waitingChanges += 1;
+        turn.otherChanges += 1;
         for (const listener of turn.listeners) {
           listener(event);
         }
@@ -220,13 +233,43 @@ const announceWaiting = (
     }),
   );
 
+/** For a change in an older message, which whoever follows the answer does not load again. */
+const announceHistory = Effect.fnUntraced(function* ({
+  id,
+  userId,
+}: Pick<ChatRow, "id" | "userId">) {
+  const { running } = yield* Turns;
+  const current = running.get(id);
+  if (current) {
+    current.otherChanges += 1;
+  }
+  const { chat, turn } = yield* loadLiveChat(id, userId);
+  for (const listener of turn?.listeners ?? []) {
+    listener({ type: "chat", chat });
+  }
+  announce([topics.chat(id)]);
+});
+
+const isWaitingQuestion = (part: ChatPart): part is QuestionPart =>
+  part.type === "question" && part.state === "waiting";
+
+/** Whether it does nothing but wait for the answer to a question. */
+const isAtQuestion = ({ answer: { parts } }: Turn) =>
+  parts.some(isWaitingQuestion) &&
+  !parts.some(
+    (part) =>
+      part.type === "tool-call" &&
+      (part.state === "waiting" || part.state === "ready" || part.state === "running"),
+  );
+
+const isLeftAtQuestion = ({ parts }: Pick<ChatMessage, "parts">) =>
+  parts.some((part) => part.type === "question" && part.state === "open");
+
 function getActivity({ answer: { parts } }: Turn): NonNullable<Thread>["activity"] {
   if (parts.some((part) => part.type === "tool-call" && part.state === "waiting")) {
     return "waiting";
   }
-  return parts.some((part) => part.type === "question" && part.state === "waiting")
-    ? "asking"
-    : "running";
+  return parts.some(isWaitingQuestion) ? "asking" : "running";
 }
 
 export const getThread = Effect.fnUntraced(function* (userId: string) {
@@ -242,10 +285,10 @@ const loadLiveChat = Effect.fnUntraced(function* (chatId: string, userId: string
   const row = yield* findChatRow(chatId, userId);
   for (;;) {
     const turn = running.get(chatId);
-    const changes = turn?.waitingChanges;
+    const changes = turn?.otherChanges;
     const chat = yield* loadChat(row);
     // The turn can start or end while the database answers, and messages can come or go.
-    if (turn === running.get(chatId) && changes === turn?.waitingChanges) {
+    if (turn === running.get(chatId) && changes === turn?.otherChanges) {
       if (turn) {
         return { turn, chat: withAnswer(chat, turn) };
       }
@@ -362,23 +405,25 @@ export const changeChatModel = Effect.fnUntraced(function* (
 });
 
 /** Starts an answer, or keeps the message until that is possible. */
+const addMessage = Effect.fnUntraced(function* (chat: ChatRow, message: NewMessage) {
+  const { running, deliveries } = yield* Turns;
+  if (!running.has(chat.id) && (yield* takePlace(chat, goOn(chat, message)))) {
+    return;
+  }
+  const saved = yield* saveWaitingMessage(chat.id, message);
+  yield* announceWaiting(chat.id, { type: "message-added", message: saved });
+  // The answer can have ended meanwhile, or wait for an answer to a question.
+  yield* Queue.offer(deliveries, null);
+});
+
 export const sendMessage = Effect.fnUntraced(function* (
   chatId: string,
   userId: string,
   input: UserMessageInput,
 ) {
-  const { running, deliveries } = yield* Turns;
-  const message: NewMessage = { ...input, role: "user" };
-  const send = Effect.gen(function* () {
-    const chat = yield* findChatRow(chatId, userId);
-    if (!running.has(chatId) && (yield* takePlace(chat, goOn(chat, message)))) {
-      return;
-    }
-    const saved = yield* saveWaitingMessage(chatId, message);
-    yield* announceWaiting(chatId, { type: "message-added", message: saved });
-    // The answer can have ended meanwhile.
-    yield* Queue.offer(deliveries, null);
-  });
+  const send = Effect.flatMap(findChatRow(chatId, userId), (chat) =>
+    addMessage(chat, { ...input, role: "user" }),
+  );
   yield* alone(chatId, send);
   return yield* getChat(chatId, userId);
 });
@@ -410,20 +455,36 @@ const goOn = Effect.fnUntraced(function* (
   });
 });
 
-/** Stops the answer of a task and starts the next one in its place, which no other chat can take. */
-const replaceAnswer = Effect.fnUntraced(function* (task: ChatRow, turn: Turn, message: NewMessage) {
-  const { places } = yield* Turns;
+/** Stops the answer and starts the next one in its place, which no other chat can take. */
+const replaceAnswer = Effect.fnUntraced(function* (
+  chat: ChatRow,
+  turn: Turn,
+  message: NewMessage | null,
+) {
   turn.isReplaced = true;
-  yield* stopTurn(task.id).pipe(
-    Effect.andThen(goOn(task, message)),
+  yield* stopTurn(chat.id).pipe(
+    Effect.andThen(goOn(chat, message)),
     Effect.onError(() =>
       Effect.andThen(
-        Semaphore.release(places, 1),
-        Effect.sync(() => announceChat(task)),
+        givePlaceBack(chat),
+        Effect.sync(() => announceChat(chat)),
       ),
     ),
   );
 }, Effect.uninterruptible);
+
+/** Goes on with what the user wrote instead of an answer. They can still answer the questions. */
+const leaveQuestions = Effect.fnUntraced(function* (chat: ChatRow, turn: Turn) {
+  const ids = turn.answer.parts.filter(isWaitingQuestion).map(({ id }) => id);
+  const left = yield* leaveQuestionsOpen(chat.id, ids);
+  if (left.length === 0) {
+    return;
+  }
+  for (const { id } of left) {
+    publish(turn, { type: "question-left", id });
+  }
+  yield* replaceAnswer(chat, turn, null);
+});
 
 type TurnServices = Turns | ToolServices;
 
@@ -476,7 +537,7 @@ const startTurn = Effect.fnUntraced(function* ({
     answer: { id, role: "assistant", status: "running", error: null, parts: [] },
     known,
     listeners: new Set(),
-    waitingChanges: 0,
+    otherChanges: 0,
     isStopRequested: false,
     isReplaced: false,
   };
@@ -490,6 +551,7 @@ const startTurn = Effect.fnUntraced(function* ({
         news,
         isTask ? describeUnfinishedWork(history) : undefined,
         describeUnfinishedCalls(history.at(-1)),
+        describeLeftQuestions(history.at(-1)),
         ...asked.map(describeMessage),
       ]
         .filter(Boolean)
@@ -628,8 +690,15 @@ const deliverMessages = Effect.gen(function* () {
   for (const { id, userId } of yield* listChatsWithWaitingMessages) {
     const deliver = Effect.gen(function* () {
       const chat = yield* findChatRow(id, userId);
+      const turn = running.get(id);
+      if (turn) {
+        if (isAtQuestion(turn) && (yield* hasWaitingMessages(id, "user"))) {
+          yield* leaveQuestions(chat, turn);
+        }
+        return;
+      }
       // Without a place it is tried again when an answer ends. The user can have taken all of them back.
-      if (!running.has(id) && (yield* hasWaitingMessages(id))) {
+      if (yield* hasWaitingMessages(id)) {
         yield* takePlace(chat, goOn(chat, null));
       }
     });
@@ -674,18 +743,14 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
       ),
     ),
   );
-  // Nobody may read or hear that the user stopped it when the server did.
-  const end =
-    outcome.status === "stopped" && !turn.isStopRequested
-      ? failure(INTERRUPTED.code, INTERRUPTED.message)
-      : outcome;
+  const end = describeStop(turn, outcome);
   const ended: EndedAnswer = { ...applyTurnEvent(turn.answer, end), status: end.status };
   const { notes } = turn.known;
   const reported = yield* saveAnswer(chat, ended, {
     isSaved: turn.session.isSaved,
     // The vendor's copy can miss the message or the calls of an answer that ended early.
-    notesHash: notes && ended.status === "done" ? hashNotes(notes) : null,
-    hasReport: !turn.isReplaced,
+    notesHash: notes && ended.status === "done" && !turn.isReplaced ? hashNotes(notes) : null,
+    isReplaced: turn.isReplaced,
   }).pipe(Effect.catchCause((cause) => Effect.as(report(Cause.squash(cause)), null)));
   // From here on nobody can replace it, so the check has to follow at once.
   running.delete(chatId);
@@ -704,6 +769,17 @@ const runTurn = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, message
 }, Effect.uninterruptible);
 
 type TurnEnd = TurnEvent & { type: "end" };
+
+/** Nobody may read or hear that the user stopped it when the server did, or their next message. */
+function describeStop({ isStopRequested, answer }: Turn, end: TurnEnd): TurnEnd {
+  if (end.status !== "stopped") {
+    return end;
+  }
+  if (!isStopRequested) {
+    return failure(INTERRUPTED.code, INTERRUPTED.message);
+  }
+  return isLeftAtQuestion(answer) ? { ...end, status: "done" } : end;
+}
 
 function failure(code: string, message: string, resetsAt?: Date): TurnEnd {
   return {
@@ -730,6 +806,7 @@ const readAnswer = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, mess
 }, Effect.scoped);
 
 const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, event: SessionEvent) {
+  const { deliveries } = yield* Turns;
   const chatId = chat.id;
   if (event.type === "done") {
     return;
@@ -745,6 +822,14 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
   }
   if (getActivity(turn) !== activity) {
     announceChat(chat);
+  }
+  if (event.type === "question" && (yield* closeOpenQuestions(chatId))) {
+    // The user can start over meanwhile, which closes the chat.
+    yield* announceHistory(chat).pipe(Effect.catchTag("ChatNotFound", () => Effect.void));
+  }
+  if (isAtQuestion(turn)) {
+    // The user can have written something before it asked.
+    yield* Queue.offer(deliveries, null);
   }
   const about =
     event.type === "question"
@@ -813,7 +898,8 @@ function publish(turn: Turn, event: TurnEvent) {
 /** The vendor may not save a turn that was stopped, and with it what the task has to do. */
 function describeUnfinishedWork(history: readonly ChatMessage[]): string | undefined {
   const lastDone = history.findLastIndex(
-    ({ role, status }) => role === "assistant" && status === "done",
+    (message) =>
+      message.role === "assistant" && message.status === "done" && !isLeftAtQuestion(message),
   );
   const texts = history
     .slice(lastDone + 1)
@@ -844,6 +930,25 @@ function describeUnfinishedCalls(previous: ChatMessage | undefined): string | un
   });
   return `[Note from Clanki: your previous answer ended early. Your tool calls in it: ${outcomes.join("; ")}.]`;
 }
+
+function describeLeftQuestions(previous: ChatMessage | undefined): string | undefined {
+  const questions = (previous?.parts ?? []).flatMap((part) =>
+    part.type === "question" && part.state === "open"
+      ? part.questions.map(({ question }) => `- ${question}`)
+      : [],
+  );
+  return questions.length === 0
+    ? undefined
+    : `[Note from Clanki: the user wrote this message while your questions were open, and did not answer them there. It may be about something else. Deal with the message, and go on with what you asked them for: when the message does not hold the answer to a question, take a sensible guess, and say in a few words what you assumed. Do not ask the same again. The questions stay on their screen, so an answer can still come later. You asked:\n${questions.join("\n")}]`;
+}
+
+const describeReply = (questions: readonly Question[], { answers }: QuestionReply) =>
+  questions
+    .flatMap(({ question }, index) => {
+      const answer = answers[index];
+      return answer && !isSkipped(answer) ? `${question} **${describeAnswer(answer)}**` : [];
+    })
+    .join("\n\n");
 
 export const followChat = Effect.fnUntraced(function* (
   chatId: string,
@@ -896,9 +1001,28 @@ export const answerQuestion = Effect.fnUntraced(function* (
   reply: QuestionReply,
 ) {
   const { running } = yield* Turns;
-  yield* findChatRow(chatId, userId);
-  const { session } = running.get(chatId) ?? (yield* Effect.fail(new QuestionNotOpen()));
-  yield* session.answer(questionId, reply);
+  const answer = Effect.gen(function* () {
+    const chat = yield* findChatRow(chatId, userId);
+    const turn = running.get(chatId);
+    if (turn?.answer.parts.some((part) => isWaitingQuestion(part) && part.id === questionId)) {
+      return yield* turn.session.answer(questionId, reply);
+    }
+    const questions = yield* findOpenQuestions(chatId, questionId);
+    if (!questions) {
+      return yield* Effect.fail(new QuestionNotOpen());
+    }
+    if (!fitsQuestions(reply, questions)) {
+      return yield* Effect.fail(new AnswerRefused());
+    }
+    const text = describeReply(questions, reply);
+    if (text !== "") {
+      yield* addMessage(chat, { role: "user", text, images: [] });
+    }
+    // Last, so that the user can try again when the message could not be sent.
+    yield* saveLateReply(chatId, questionId, reply);
+    yield* announceHistory(chat);
+  });
+  yield* alone(chatId, answer);
 });
 
 export const stopChat = Effect.fnUntraced(function* (chatId: string, userId: string) {

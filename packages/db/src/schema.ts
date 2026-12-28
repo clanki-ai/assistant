@@ -413,7 +413,8 @@ export const chatToolCalls = sqliteTable(
     /** Exactly what runs, and what the user approves. */
     input: text().notNull(),
     state: text({
-      enum: ["waiting", "ready", "running", "finished", "failed", "denied", "cancelled"],
+      // `open` is only for questions, which the user can still answer after the assistant went on.
+      enum: ["waiting", "open", "ready", "running", "finished", "failed", "denied", "cancelled"],
     }).notNull(),
     result: text(),
     createdAt: int("created_at", { mode: "timestamp_ms" })

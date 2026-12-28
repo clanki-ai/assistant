@@ -17,8 +17,9 @@ import { AppError } from "@clanki/contracts/errors";
 import { notifyPhones } from "#/lib/notifications.ts";
 import {
   type QuestionPart,
-  questionReplySchema,
+  type QuestionReply,
   questionsSchema,
+  storedReplySchema,
 } from "@clanki/contracts/chats/questions";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
 import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
@@ -89,7 +90,7 @@ const parseOrigin = Schema.decodeUnknownSync(Schema.fromJsonString(toolOriginSch
 const parseQuestions = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ questions: questionsSchema })),
 );
-const parseReply = Schema.decodeUnknownSync(Schema.fromJsonString(questionReplySchema));
+const parseReply = Schema.decodeUnknownSync(Schema.fromJsonString(storedReplySchema));
 const parseStoredParts = Schema.decodeUnknownSync(Schema.Array(storedPartSchema));
 
 class ChatNotFound extends AppError {
@@ -181,10 +182,13 @@ export const listChatsWithWaitingMessages = query((db) =>
     .orderBy(asc(min(messages.id))),
 );
 
-export const hasWaitingMessages = (chatId: string) =>
-  query((db) => db.$count(messages, and(isWaiting, eq(messages.chatId, chatId)))).pipe(
-    Effect.map((count) => count > 0),
-  );
+export const hasWaitingMessages = (chatId: string, role?: "user") =>
+  query((db) =>
+    db.$count(
+      messages,
+      and(isWaiting, eq(messages.chatId, chatId), role && eq(messages.role, role)),
+    ),
+  ).pipe(Effect.map((count) => count > 0));
 
 export const readText = (parts: ReadonlyArray<typeof storedPartSchema.Type | ChatPart>) =>
   parts
@@ -247,10 +251,62 @@ function toQuestionPart({
     type: "question",
     id: callId,
     ...parseQuestions(input),
-    state: state === "waiting" ? "waiting" : state === "finished" ? "answered" : "cancelled",
+    state:
+      state === "waiting" || state === "open"
+        ? state
+        : state === "finished"
+          ? "answered"
+          : "cancelled",
     reply: state === "finished" ? parseReply(result) : null,
   };
 }
+
+/** Returns those that the user did not answer meanwhile. */
+export const leaveQuestionsOpen = (chatId: string, ids: readonly string[]) =>
+  query((db) =>
+    db
+      .update(toolCalls)
+      .set({ state: "open" })
+      .where(
+        and(
+          eq(toolCalls.chatId, chatId),
+          inArray(toolCalls.callId, ids),
+          eq(toolCalls.state, "waiting"),
+        ),
+      )
+      .returning({ id: toolCalls.callId }),
+  );
+
+const isOpenQuestion = (chatId: string) =>
+  and(eq(toolCalls.chatId, chatId), eq(toolCalls.state, "open"));
+
+export const findOpenQuestions = Effect.fnUntraced(function* (chatId: string, id: string) {
+  const [call] = yield* query((db) =>
+    db
+      .select()
+      .from(toolCalls)
+      .where(and(isOpenQuestion(chatId), eq(toolCalls.callId, id))),
+  );
+  return call ? toQuestionPart(call).questions : null;
+});
+
+export const saveLateReply = (chatId: string, id: string, reply: QuestionReply) =>
+  query((db) =>
+    db
+      .update(toolCalls)
+      .set({ state: "finished", result: JSON.stringify(reply) })
+      .where(and(isOpenQuestion(chatId), eq(toolCalls.callId, id))),
+  );
+
+/** Tells whether there were any. */
+export const closeOpenQuestions = (chatId: string) =>
+  query((db) =>
+    db
+      .update(toolCalls)
+      .set({ state: "cancelled" })
+      .where(isOpenQuestion(chatId))
+      .returning({ id: toolCalls.callId }),
+  ).pipe(Effect.map((closed) => closed.length > 0));
 
 export const loadChat = Effect.fnUntraced(function* ({
   id,
@@ -282,10 +338,11 @@ export const loadChat = Effect.fnUntraced(function* ({
         if (!call) {
           return [];
         }
-        if (part.type === "question") {
+        const { name, state, origin } = call;
+        // Only a question can be open.
+        if (part.type === "question" || state === "open") {
           return [toQuestionPart(call)];
         }
-        const { name, state, origin } = call;
         return [
           {
             ...part,
@@ -480,12 +537,12 @@ export type EndedAnswer = ChatMessage & { status: TaskReport["status"] };
 export const saveAnswer = Effect.fnUntraced(function* (
   chat: Pick<ChatRow, "id" | "title" | "parentId">,
   answer: EndedAnswer,
-  { hasReport, ...saved }: Pick<ChatRow, "isSaved" | "notesHash"> & { hasReport: boolean },
+  { isReplaced, ...saved }: Pick<ChatRow, "isSaved" | "notesHash"> & { isReplaced: boolean },
 ) {
   const { id: chatId, parentId } = chat;
   const { status, error, parts } = answer;
   const report =
-    parentId !== null && hasReport
+    parentId !== null && !isReplaced
       ? { threadId: parentId, part: createReport(chat, status, error, parts) }
       : null;
   const results = yield* query((db) =>
@@ -506,7 +563,7 @@ export const saveAnswer = Effect.fnUntraced(function* (
         .where(eq(chats.id, chatId)),
       ...closeToolCalls(db, chatId),
       // The answer to the report of a task notifies instead.
-      ...(status === "done" && parentId === null
+      ...(status === "done" && parentId === null && !isReplaced
         ? [notifyPhones(db, { chatId, about: "answer" })]
         : []),
       ...(report ? [insertReport(db, report.threadId, report.part)] : []),

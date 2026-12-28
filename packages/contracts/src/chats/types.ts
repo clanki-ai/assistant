@@ -118,6 +118,8 @@ const turnEventSchema = Schema.Union([
     id: Schema.String,
     reply: questionReplySchema,
   }),
+  /** The user wrote something else, so the assistant goes on without the answer. */
+  Schema.Struct({ type: Schema.Literal("question-left"), id: Schema.String }),
   Schema.Struct({
     type: Schema.Literal("end"),
     status: Schema.Literals(["done", "stopped", "failed"]),

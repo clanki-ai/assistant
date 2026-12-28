@@ -211,7 +211,14 @@ describe.skipIf(!claude)("Claude", () => {
       ],
     };
     const sizes = { ...colour, question: "Which sizes?", header: "Sizes", multiSelect: true };
-    const place = { ...colour, question: "Which place?", header: "Place" };
+    const office = { label: "Work", description: "Far" };
+    const recommended = [{ label: "Home (Recommended)", description: "Near" }, office];
+    const place = {
+      ...colour,
+      question: "Which place?",
+      header: "Place",
+      options: [{ label: "Home", description: "Near", isRecommended: true }, office],
+    };
 
     const ask = async (react: (session: AgentSession, id: string) => Promise<void> | void) => {
       const toolCalls = new MemoryToolCallStore();
@@ -221,7 +228,7 @@ describe.skipIf(!claude)("Claude", () => {
           type: "tool_use",
           id: "ask-1",
           name: "AskUserQuestion",
-          input: { questions: [colour, sizes, place] },
+          input: { questions: [colour, sizes, { ...place, options: recommended }] },
         },
         { type: "text", text: "Thanks." },
       );
@@ -231,7 +238,12 @@ describe.skipIf(!claude)("Claude", () => {
         }
       });
       const [call] = toolCalls.calls.values();
-      return { events, call, received: JSON.stringify(api.requests().at(-1)?.messages.at(-1)) };
+      return {
+        id: session.id,
+        events,
+        call,
+        received: JSON.stringify(api.requests().at(-1)?.messages.at(-1)),
+      };
     };
 
     it("reach the user, and the answers reach Claude", async () => {
@@ -258,14 +270,6 @@ describe.skipIf(!claude)("Claude", () => {
       expect(received).toContain("skipped question 3");
     });
 
-    it("can be answered with a message", async () => {
-      const { received } = await ask((session, id) =>
-        answer(session, id, { type: "message", text: "Surprise me" }),
-      );
-
-      expect(received).toContain("The user responded: Surprise me");
-    });
-
     it("refuse an answer that does not fit, a second one, and an approval", async () => {
       const refusals: unknown[] = [];
       const attempt = async (work: Promise<void>) => {
@@ -283,8 +287,9 @@ describe.skipIf(!claude)("Claude", () => {
           await attempt(answer(session, id, { type: "answers", answers }));
         }
         await attempt(Effect.runPromise(session.decide(id, true)));
-        await answer(session, id, { type: "message", text: "Red" });
-        await attempt(answer(session, id, { type: "message", text: "Blue" }));
+        const skipped: QuestionReply = { type: "answers", answers: [none, none, none] };
+        await answer(session, id, skipped);
+        await attempt(answer(session, id, skipped));
       });
 
       expect(refusals).toMatchObject([
@@ -302,6 +307,18 @@ describe.skipIf(!claude)("Claude", () => {
       });
 
       expect(events.slice(1)).toStrictEqual([{ type: "done", stopped: true }]);
+    });
+
+    it("stay in the conversation when the turn stopped at them", async () => {
+      const { id } = await ask((session) => {
+        void Effect.runPromise(session.stop);
+      });
+
+      api.script({ type: "text", text: "Sure." });
+      await collect(openSession({ id, mustExist: true }), { text: "Something else" });
+
+      const messages = JSON.stringify(api.requests()[0]?.messages);
+      expect(messages).toMatch(/Paint it.*Which colour\?.*Something else/);
     });
   });
 

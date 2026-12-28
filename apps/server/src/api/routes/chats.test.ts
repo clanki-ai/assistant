@@ -128,9 +128,9 @@ const send = (chatId: string, text = "Go on") =>
   callApi(messagesRoute, "POST", { params: { chatId }, body: { text } });
 const decide = (chatId: string, callId: string, approved: boolean) =>
   callApi(toolCallRoute, "POST", { params: { chatId, callId }, body: { approved } });
-const RED = { type: "message", text: "Red" };
-const answerColour = (chatId: string, body: unknown = RED) =>
-  callApi(chatQuestionRoute, "POST", { params: { chatId, questionId: "ask-1" }, body });
+const RED = { type: "answers", answers: [{ choices: ["Red"], text: "" }] };
+const answerColour = (chatId: string) =>
+  callApi(chatQuestionRoute, "POST", { params: { chatId, questionId: "ask-1" }, body: RED });
 const loadChat = async (chatId: string) =>
   parseChat(await readData(await callApi(chatRoute, "GET", { params: { chatId } })));
 
@@ -207,14 +207,13 @@ describe("a question of the assistant", () => {
       ]),
     );
 
-    const reply = { type: "answers", answers: [{ choices: ["Red"], text: "" }] };
-    expect((await answerColour(id, reply)).status).toBe(200);
+    expect((await answerColour(id)).status).toBe(200);
 
     expect(await waitForAnswer(id)).toMatchObject({
       status: "done",
       parts: [
-        { ...question, state: "answered", reply },
-        { type: "text", text: JSON.stringify(reply) },
+        { ...question, state: "answered", reply: RED },
+        { type: "text", text: JSON.stringify(RED) },
       ],
     });
   });
