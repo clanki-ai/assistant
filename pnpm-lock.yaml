@@ -537,6 +537,9 @@ importers:
       '@clanki/providers':
         specifier: workspace:*
         version: link:../../packages/providers
+      '@clanki/vm':
+        specifier: workspace:*
+        version: link:../../packages/vm
       '@sentry/node':
         specifier: ^10.62.0
         version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(supports-color@8.1.1)
@@ -1010,6 +1013,28 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.0.1)(@vitest/ui@5.1.2)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.22.4)(typescript@7.1.2)(yaml@2.9.0)
+
+  packages/vm:
+    dependencies:
+      '@clanki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@clanki/home':
+        specifier: workspace:*
+        version: link:../home
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
+      microsandbox:
+        specifier: 0.8.7
+        version: 0.8.7
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
+      '@types/node':
+        specifier: ^26.0.1
+        version: 26.0.1
 
 packages:
 
@@ -2966,6 +2991,13 @@ packages:
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
 
+  '@microsandbox/core@0.8.7':
+    resolution: {integrity: sha512-vGLE6QFrRMfXhGrTq8VOzXq0iB+gIGi+ZjRgoDJm07ZeevHhUxiTI+6L/lTA2Tlg3jn2OH0KU/lvBYg1Hv8fYg==}
+    engines: {node: '>= 22'}
+
+  '@microsandbox/types@0.8.7':
+    resolution: {integrity: sha512-77TsPfYdFsykIQlgHOeWbbWCpM/qrNAqQzH1lsYtnKuCom05qC5eqeQu9Ivknz0iUWtRZ5bk2wzpc4HOsAz3pQ==}
+
   '@modelcontextprotocol/client@2.6.0':
     resolution: {integrity: sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A==}
     engines: {node: '>=20'}
@@ -4360,6 +4392,38 @@ packages:
 
   '@statsig/js-client@3.31.0':
     resolution: {integrity: sha512-LFa5E0LjT6sTfZv3sNGoyRLSZ1078+agdgOA+Vm1ecjG+KbSOfBLTW7hMwimrJ29slRwbYDzbtKaPJo/R37N2g==}
+
+  '@superradcompany/microsandbox-darwin-arm64@0.8.7':
+    resolution: {integrity: sha512-tsbVCIAavAnK61krHx5Ayc27n1GarkvB8kU/MSNuDj/ZpXNtwxHq+65aGP2QZP2BhuX7arX037j7rD43UB358w==}
+    engines: {node: '>= 22'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@superradcompany/microsandbox-linux-arm64-gnu@0.8.7':
+    resolution: {integrity: sha512-CqY5RzgTj0MoPYcTiXIXnOTgoJznK5sxZfmpVN12FDLIgqva2gcsy9Weg+AWVNXm7dr1cjKSN65q2v96e5zqJg==}
+    engines: {node: '>= 22'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@superradcompany/microsandbox-linux-x64-gnu@0.8.7':
+    resolution: {integrity: sha512-WI8Qii0IhimMJ0Dj3BZnr77XbsSRpkekGFxTOsqTBmhvN/OPTpaXqDcCix3TVrMa9UxzWGSbjkS29V1ROl7O+g==}
+    engines: {node: '>= 22'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@superradcompany/microsandbox-win32-arm64-msvc@0.8.7':
+    resolution: {integrity: sha512-jd3Z7UGrUeXxhjBANiC01JUkGHvresI9Jly1C/Qpm3FWrMgudb5CgV9ne8jJnDvwB7WPpXRXwJYFslTQKXhegg==}
+    engines: {node: '>= 22'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@superradcompany/microsandbox-win32-x64-msvc@0.8.7':
+    resolution: {integrity: sha512-pnu6CwMkp/NBDsLK2W+BesRGTjvnO+q8IPwntYM63BcpgjdJmXK35AYbl7Se4Mltx3b/QNV4PXrOJYvT3vmMWQ==}
+    engines: {node: '>= 22'}
+    cpu: [x64]
+    os: [win32]
 
   '@szmarczak/http-timer@4.0.6':
     resolution: {integrity: sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w==}
@@ -7609,6 +7673,11 @@ packages:
   micromatch@4.0.8:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
+
+  microsandbox@0.8.7:
+    resolution: {integrity: sha512-05HUsrUW4nLOFtqNV6p4wAqqqQPFrqdFQJ8uvU6ziMUdE5HBQlxo64FnqIZF2FqmcZDuqzslSr4e4dT7b6tpOg==}
+    engines: {node: '>= 22'}
+    hasBin: true
 
   mime-db@1.52.0:
     resolution: {integrity: sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg==}
@@ -11387,6 +11456,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@microsandbox/core@0.8.7':
+    dependencies:
+      '@microsandbox/types': 0.8.7
+
+  '@microsandbox/types@0.8.7': {}
+
   '@modelcontextprotocol/client@2.6.0':
     dependencies:
       '@modelcontextprotocol/core': 2.6.0
@@ -12489,6 +12564,21 @@ snapshots:
   '@statsig/js-client@3.31.0':
     dependencies:
       '@statsig/client-core': 3.31.0
+
+  '@superradcompany/microsandbox-darwin-arm64@0.8.7':
+    optional: true
+
+  '@superradcompany/microsandbox-linux-arm64-gnu@0.8.7':
+    optional: true
+
+  '@superradcompany/microsandbox-linux-x64-gnu@0.8.7':
+    optional: true
+
+  '@superradcompany/microsandbox-win32-arm64-msvc@0.8.7':
+    optional: true
+
+  '@superradcompany/microsandbox-win32-x64-msvc@0.8.7':
+    optional: true
 
   '@szmarczak/http-timer@4.0.6':
     dependencies:
@@ -16155,6 +16245,16 @@ snapshots:
     dependencies:
       braces: 3.0.3
       picomatch: 2.3.2
+
+  microsandbox@0.8.7:
+    dependencies:
+      '@microsandbox/core': 0.8.7
+    optionalDependencies:
+      '@superradcompany/microsandbox-darwin-arm64': 0.8.7
+      '@superradcompany/microsandbox-linux-arm64-gnu': 0.8.7
+      '@superradcompany/microsandbox-linux-x64-gnu': 0.8.7
+      '@superradcompany/microsandbox-win32-arm64-msvc': 0.8.7
+      '@superradcompany/microsandbox-win32-x64-msvc': 0.8.7
 
   mime-db@1.52.0: {}
 

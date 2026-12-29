@@ -27,6 +27,11 @@ export function getAppsFolder(clankiHome: string): string {
   return join(clankiHome, "apps");
 }
 
+/** The virtual machine of `@clanki/vm`. Everything in it can be downloaded again. */
+export function getVmFolder(clankiHome: string): string {
+  return join(clankiHome, "vm");
+}
+
 /** Everything that starts from source calls this first, so a git worktree uses its own home. */
 export function loadCheckoutHome(
   env: Variables = process.env,

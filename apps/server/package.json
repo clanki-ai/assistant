@@ -16,6 +16,7 @@
     "@clanki/mcp": "workspace:*",
     "@clanki/ontology": "workspace:*",
     "@clanki/providers": "workspace:*",
+    "@clanki/vm": "workspace:*",
     "@sentry/node": "^10.62.0",
     "drizzle-orm": "^0.45.2",
     "effect": "catalog:",

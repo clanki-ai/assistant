@@ -147,6 +147,9 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - The system prompt names no table, because tables and columns explain themselves in their descriptions.
 - The page of an app is not trusted, and may only read. Never give its writer rows or anything else of
   the chat, because text in a mail could then steer code that reads all data.
+- Whatever runs code or pages that we do not trust does so in the VM of `packages/vm`, which reaches only
+  public addresses. Data that goes in can still leave over the internet. Try it with
+  `pnpm --filter @clanki/vm run-in-vm uname -a`, which first downloads some 300 MB.
 - Read settings through the config module, never `process.env`. Document them in `.env.example`.
 - Server code must also run on the older Node inside Electron, which the types do not check.
 - `dependency-cruiser.config.ts` enforces which package may import which. Packages get settings and an
