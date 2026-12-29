@@ -12,49 +12,71 @@ concurrency:
 permissions:
   contents: read
 
+# The standard runners of GitHub are free for a public repository, so more jobs at once cost nothing.
+# They download the packages, because that takes less time there than to unpack a cache of them.
 jobs:
-  check:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+  code:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       # A pull request is compared with the first parent of its merge into main.
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-
       # pnpm downloads the Node version of `devEngines`.
       - uses: pnpm/action-setup@v6
-        with:
-          cache: true
-
       - run: pnpm install --frozen-lockfile
-      - if: github.event_name == 'pull_request'
-        run: pnpm --filter @clanki/mobile check:runtime-version HEAD^1
-      # Same patch number as the SDK of packages/providers. The repository itself only accepts pnpm.
-      - run: npm install --global @anthropic-ai/claude-code@2.1.358
-        working-directory: ${{ runner.temp }}
+      # One that fails lets the others finish, and then fails the job.
+      - parallel:
+          - if: github.event_name == 'pull_request'
+            run: pnpm --filter @clanki/mobile check:runtime-version HEAD^1
+          - run: pnpm vp run check:code
+          - run: pnpm vp run check:boundaries
+          - run: pnpm vp run check:deps
 
-      # The key is new for every run, so that each one saves. The newest cache is restored.
-      - name: Restore the task cache
-        id: task-cache
-        uses: actions/cache/restore@v6
+  tests:
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      # A pull request can affect fewer test files than there are shards.
+      CHANGED: ${{ github.event_name == 'pull_request' && '--changed HEAD^1 --passWithNoTests' || '' }}
+    steps:
+      - uses: actions/checkout@v7
         with:
-          path: node_modules/.vite/task-cache
-          key: vite-task-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: vite-task-${{ runner.os }}-${{ runner.arch }}-
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+      - parallel:
+          - run: pnpm install --frozen-lockfile
+          # Same patch number as the SDK of packages/providers. The repository itself only accepts pnpm.
+          - run: npm install --global @anthropic-ai/claude-code@2.1.358
+            working-directory: ${{ runner.temp }}
+      - run: pnpm vp run check:tests --shard=${{ matrix.shard }}/${{ strategy.job-total }} $CHANGED
 
-      - run: pnpm vp run check:code
-      - run: pnpm vp run check:boundaries
-      - run: pnpm vp run check:deps
-      # By default one CPU stays free, which leaves a single worker here.
-      - if: github.event_name == 'pull_request'
-        run: pnpm vp run check:tests --maxWorkers=2 --changed HEAD^1
-      - if: github.event_name != 'pull_request'
-        run: pnpm vp run check:tests --maxWorkers=2
+  smoke:
+    strategy:
+      matrix:
+        mode: [dev, start]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm smoke ${{ matrix.mode }}
 
-      - name: Save the task cache
-        uses: actions/cache/save@v6
-        with:
-          path: node_modules/.vite/task-cache
-          key: ${{ steps.task-cache.outputs.cache-primary-key }}
-
-      - run: pnpm smoke
+  # The only one that `main` requires, so add every new job to `needs`.
+  check:
+    needs: [code, tests, smoke]
+    # Without this, a job that failed would skip it, which GitHub counts as passed.
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          test "$RESULTS" = "success success success"
