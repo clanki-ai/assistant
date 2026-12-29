@@ -4,14 +4,13 @@ import { alias } from "drizzle-orm/sqlite-core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import type { Database } from "@clanki/db";
+import { type Database, Db, query } from "@clanki/db/service";
 import {
   chatImages,
   chatMessages as messages,
   chats,
   chatToolCalls as toolCalls,
 } from "@clanki/db/schema";
-import { Db, query } from "@clanki/db/service";
 import { AppError } from "@clanki/contracts/errors";
 
 import { notifyPhones } from "#/lib/notifications.ts";

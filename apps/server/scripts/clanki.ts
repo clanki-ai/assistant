@@ -6,8 +6,7 @@ import * as Effect from "effect/Effect";
 import { loadCheckoutHome } from "@clanki/home";
 
 import { getConfig, getLocalSecret } from "../src/config/index.ts";
-import { connectDatabase } from "@clanki/db/connect";
-import { isDataDirectoryInUse } from "@clanki/db/lock";
+import { connectDatabase, isDataDirectoryInUse } from "@clanki/db/startup";
 import { Db } from "@clanki/db/service";
 import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
 import { createOneTimeLink } from "../src/lib/auth/links.ts";

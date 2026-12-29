@@ -2,10 +2,9 @@ import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import type { ColumnRecord } from "@clanki/contracts/ontology/types";
-import { entityTableName } from "@clanki/db/entity-tables";
+import { entityTableName, trustRows } from "@clanki/db/raw-sql";
 import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
-import { trustRows } from "@clanki/db/trust-rows";
 
 const COLUMN_TYPES = {
   TEXT: "text",

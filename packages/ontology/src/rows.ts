@@ -12,14 +12,11 @@ import type {
   RowValues,
 } from "@clanki/contracts/ontology/types";
 import { topics } from "@clanki/contracts/topics";
-import type { Database } from "@clanki/db";
+import { type Database, query } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
 import { queryEntityTables } from "@clanki/db/entity-queries";
-import { entityTableName } from "@clanki/db/entity-tables";
-import { quoteIdentifier } from "@clanki/db/identifiers";
+import { entityTableName, quoteIdentifier, trustRows } from "@clanki/db/raw-sql";
 import { integrationExternalIds } from "@clanki/db/schema";
-import { query } from "@clanki/db/service";
-import { trustRows } from "@clanki/db/trust-rows";
 
 import { entityTableSql } from "./ddl.ts";
 import { getEntityByName, requireEntityByName } from "./entities.ts";

@@ -127,12 +127,6 @@ export default defineConfig({
           importNames: ["useCallback", "useMemo"],
           message: "The React Compiler memoizes. Write the plain value or function.",
         },
-        {
-          name: "@clanki/db",
-          importNames: ["getDb"],
-          message:
-            "Use `query((db) => …)` from `@clanki/db/service`. `getDb()` hides that this needs the database, and a stop does not wait for its statement.",
-        },
       ],
       "eslint/no-return-assign": "error",
       "eslint/no-script-url": "error",

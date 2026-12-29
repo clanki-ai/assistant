@@ -5,8 +5,7 @@ import { sql } from "drizzle-orm";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
-import { closeDatabase, initDatabase } from "./index.ts";
-import { migrationsFolder } from "./migrations.ts";
+import { closeDatabase, initDatabase, migrationsFolder } from "./startup.ts";
 import { setUpTestDatabase } from "./testing/database.ts";
 
 const database = setUpTestDatabase();

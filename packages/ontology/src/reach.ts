@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 
-import type { Database } from "@clanki/db";
+import type { Database } from "@clanki/db/service";
 import { ontologyEntities, spaceTables } from "@clanki/db/schema";
 
 /** Whose tables a reader gets: all of them for the owner, and those of one space for a guest. */
