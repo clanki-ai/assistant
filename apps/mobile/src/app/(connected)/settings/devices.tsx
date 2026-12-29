@@ -10,6 +10,7 @@ import {
 import { signOut } from "@clanki/client/data/session";
 import { useMutation } from "@clanki/client/react";
 import { Button } from "#/components/button.tsx";
+import { ConnectDevice } from "#/components/connect-device.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
@@ -68,6 +69,7 @@ export default function DevicesScreen() {
           </Section>
         ) : null,
       )}
+      {devices.data ? <ConnectDevice devices={devices.data} /> : null}
       {devices.data ? (
         <Section title="All devices">
           <ErrorAlert title="Could not sign out everywhere" error={signOutAll.error} />

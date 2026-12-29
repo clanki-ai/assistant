@@ -7,6 +7,7 @@ import {
   deletePairingLink,
   devicesQuery,
   tailscaleQuery,
+  usesTailscale,
 } from "@clanki/client/data/account";
 import { useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -35,11 +36,14 @@ import {
 
 export function PhoneAccess({
   devices,
-  isDesktop,
+  kind,
 }: {
   devices: readonly Device[];
-  isDesktop: boolean;
+  /** Of the session: "app" is a desktop app that is connected to another computer. */
+  kind: Device["kind"];
 }) {
+  const isDesktop = kind === "desktop";
+  const canConnect = kind !== "browser";
   const { data: tailscale, error: tailscaleError } = useQuery(isDesktop ? tailscaleQuery() : null);
   const { data: connect } = useQuery(isDesktop ? connectQuery() : null);
   const address = tailscale?.address ?? null;
@@ -66,12 +70,12 @@ export function PhoneAccess({
         <ItemContent>
           <ItemTitle className="line-clamp-none">Connect a phone or another computer</ItemTitle>
           <ItemDescription className="line-clamp-none">
-            {isDesktop
+            {canConnect
               ? "With a code that you scan, or a link that you paste."
-              : "Open Settings in Clanki on the computer that runs it."}
+              : "Open Settings in the Clanki app."}
           </ItemDescription>
         </ItemContent>
-        {isDesktop ? (
+        {canConnect ? (
           <ItemActions>
             <Button size="sm" onClick={() => setIsConnecting(true)}>
               <Smartphone aria-hidden />
@@ -81,10 +85,10 @@ export function PhoneAccess({
         ) : null}
         <Dialog open={known !== null} onOpenChange={setIsConnecting}>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-            {address === null && !usesConnect ? (
+            {isDesktop && address === null && !usesConnect ? (
               <Preparation hasTailscale={Boolean(tailscale)} />
             ) : (
-              <Pairing address={usesConnect ? null : address} known={known} />
+              <Pairing known={known} />
             )}
           </DialogContent>
         </Dialog>
@@ -118,8 +122,7 @@ function Preparation({ hasTailscale }: { hasTailscale: boolean }) {
   );
 }
 
-/** Without an address, the code is for Connect. */
-function Pairing({ address, known }: { address: string | null; known: Set<string> | null }) {
+function Pairing({ known }: { known: Set<string> | null }) {
   const [attempt, setAttempt] = useState(1);
   const { data: devices, error } = useQuery(devicesQuery());
   const added = devices?.find(({ id, kind }) => kind !== "desktop" && known?.has(id) === false);
@@ -139,9 +142,7 @@ function Pairing({ address, known }: { address: string | null; known: Set<string
       <DialogHeader>
         <DialogTitle>Connect a phone or another computer</DialogTitle>
         <DialogDescription>
-          {address === null
-            ? "Scan this code with your phone. It works once, and gives access to all your data."
-            : "Scan this code with your phone, with Tailscale connected. It works once, and gives access to all your data."}
+          Scan this code with your phone. It works once, and gives access to all your data.
         </DialogDescription>
       </DialogHeader>
       <p className="text-sm">
@@ -204,6 +205,9 @@ function PairingCode({ onRenew }: { onRenew: () => void }) {
   }
   return (
     <div className="flex min-h-64 flex-col items-center gap-3">
+      {link && usesTailscale(link) ? (
+        <p className="text-sm">Connect Tailscale on the other device first.</p>
+      ) : null}
       {link ? (
         <LinkCode
           href={link.href}

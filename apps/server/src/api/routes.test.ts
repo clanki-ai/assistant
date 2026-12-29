@@ -250,8 +250,12 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
   const refused = answers.filter(({ status }) => status !== WORK_BEGINS);
   expect(refused.toSorted((a, b) => a.name.localeCompare(b.name))).toStrictEqual([
     { name: "DELETE /api/connect/account", status: 403 },
-    ...(kind === "browser" ? [{ name: "DELETE /api/mcp-sign-in", status: 403 }] : []),
-    { name: "DELETE /api/pairing-links/$id", status: 403 },
+    ...(kind === "browser"
+      ? [
+          { name: "DELETE /api/mcp-sign-in", status: 403 },
+          { name: "DELETE /api/pairing-links/$id", status: 403 },
+        ]
+      : []),
     { name: "GET /api/connect", status: 403 },
     { name: "GET /api/connect/account", status: 403 },
     ...(kind === "browser"
@@ -268,9 +272,9 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
           { name: "POST /api/mcp-servers", status: 403 },
           { name: "POST /api/mcp-servers/$id/sign-in", status: 403 },
           { name: "POST /api/mcp-sign-in", status: 403 },
+          { name: "POST /api/pairing-links", status: 403 },
         ]
       : []),
-    { name: "POST /api/pairing-links", status: 403 },
     { name: "PUT /api/connect", status: 403 },
     { name: "PUT /api/tailscale", status: 403 },
   ]);
