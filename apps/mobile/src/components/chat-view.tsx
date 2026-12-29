@@ -40,6 +40,7 @@ import { ModelPicker } from "#/components/model-picker.tsx";
 import { OngoingTasks } from "#/components/ongoing-tasks.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskRequests } from "#/components/task-requests.tsx";
+import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { type PickedImage, pickImages } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useChat } from "#/lib/use-chat.ts";
@@ -89,6 +90,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
     },
     returnText,
   );
+  useUnfinishedInput(draft.trim() !== "" || images.length > 0 || isSending);
 
   // `OngoingTasks` says so when these did not load.
   const { data: tasks } = useScreenQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);

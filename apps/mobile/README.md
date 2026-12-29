@@ -48,8 +48,9 @@ pnpm --filter @clanki/mobile publish:update development
 ```
 
 Every build listens to one channel on expo.dev. Clanki dev has `development`, and lists its updates when
-it starts. The app from TestFlight has `production`: it downloads an update when it starts, and uses it
-from the start after that. Every merge into `main` publishes to both, so you do not have to.
+it starts. The app from TestFlight has `production`: it downloads an update when it starts or comes back
+to the front. It uses that when the user returns after ten minutes or more, at the next start, or with
+"Restart to update" in Settings, About. Every merge into `main` publishes to both, so you do not have to.
 
 Settings, About shows the version of the build and the update that runs, by the start of its ID on
 expo.dev.
