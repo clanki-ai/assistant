@@ -60,8 +60,8 @@ const NEEDS_USER = new Set<string>([
 ]);
 
 /** Trying again soon would only repeat these, or make them worse. */
-const isRefusal = (error: MailError | null) =>
-  error !== null && (NEEDS_USER.has(error.code) || error.code === "mail_limit_reached");
+const isRefusal = (error: MailError) =>
+  NEEDS_USER.has(error.code) || error.code === "mail_limit_reached";
 
 const PASSING = new Set<string>(["mail_unreachable", "mail_message_unreadable"]);
 
@@ -83,6 +83,38 @@ class NotQueued extends Error {
   readonly _tag = "NotQueued";
 }
 
+/** One try to sign in. Whoever asked for a sync waits for its outcome. */
+type Attempt = Deferred.Deferred<void, MailError>;
+
+type LinkState =
+  | { readonly type: "connecting"; readonly attempt: Attempt }
+  | { readonly type: "connected"; readonly connection: MailConnection }
+  /** Until the next try, also while the previous connection still closes. */
+  | {
+      readonly type: "waiting";
+      readonly next: Attempt;
+      /** Open once the user wants the next try now. */
+      readonly wake: Latch.Latch;
+      /** Whose share of the logins the next try uses. */
+      login: LoginKind;
+      /** Why there is no connection, or null when it ended without an error. */
+      problem: MailError | null;
+      /** When the server refused to sign in. */
+      refusedAt: number | null;
+    }
+  | { readonly type: "stopped" };
+
+type Waiting = Extract<LinkState, { type: "waiting" }>;
+
+const createWaiting = (login: LoginKind): Waiting => ({
+  type: "waiting",
+  next: Deferred.makeUnsafe(),
+  wake: Latch.makeUnsafe(),
+  login,
+  problem: null,
+  refusedAt: null,
+});
+
 export type LiveMailbox = Effect.Success<ReturnType<typeof createLiveMailbox>>;
 
 /** Each new connection starts with a sync, so nothing that happened in between is missed. */
@@ -97,17 +129,11 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
   const syncs = yield* Semaphore.make(1);
   /** Open while something changed that no job was made for. */
   const news = yield* Latch.make();
-  const isWanted = yield* Latch.make();
 
-  let connection: MailConnection | null = null;
-  let attempt = yield* Deferred.make<boolean>();
-  let isStopping = false;
-  let problem: MailError | null = null;
+  let state: LinkState = createWaiting(firstLogin);
   /** In a row. Only a connection that lasts, or that got past a message, ends the row. */
   let failures = 0;
   let endsSinceSync = 0;
-  let nextLogin = firstLogin;
-  let refusedAt = -Infinity;
   let isQueued = false;
   let isThorough = true;
 
@@ -115,13 +141,34 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     Effect.sync(() => onError(error, { source, integrationId }));
 
   /** Mail goes on when the share of the user is used up. */
-  const getNextLogin = (now: number) =>
-    logins.getWait(nextLogin, now) > 0 ? "automatic" : nextLogin;
+  const getLogin = ({ login }: Waiting, now: number) =>
+    logins.getWait(login, now) > 0 ? "automatic" : login;
 
-  function endAttempt(isConnected: boolean) {
-    Deferred.doneUnsafe(attempt, Effect.succeed(isConnected));
-    attempt = Deferred.makeUnsafe();
-    Latch.closeUnsafe(isWanted);
+  /** The connection and the sync that uses it can both be the first to notice that it ended. */
+  function startWaiting(): Waiting {
+    if (state.type === "waiting") {
+      return state;
+    }
+    const waiting = createWaiting("automatic");
+    state = waiting;
+    return waiting;
+  }
+
+  function stop() {
+    const previous = state;
+    state = { type: "stopped" };
+    const error = toMailError(undefined, provider);
+    switch (previous.type) {
+      case "connecting":
+        Deferred.doneUnsafe(previous.attempt, Effect.fail(error));
+        break;
+      case "waiting":
+        Deferred.doneUnsafe(previous.next, Effect.fail(error));
+        break;
+      case "connected":
+      case "stopped":
+        break;
+    }
   }
 
   const queueSyncs = Effect.gen(function* () {
@@ -178,19 +225,17 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
       ),
     );
 
-  const useConnection = Effect.gen(function* () {
+  const signIn = Effect.fnUntraced(function* (waiting: Waiting) {
     const found = yield* findMailbox(integrationId);
     if (!found) {
       return yield* Effect.fail(new NotConnected());
     }
     const { address, credentialId } = found.mailbox;
     const key = yield* readKey(credentialId);
-    const login = getNextLogin(yield* Clock.currentTimeMillis);
-    nextLogin = "automatic";
-    if (!(yield* logins.take(login))) {
+    if (!(yield* logins.take(getLogin(waiting, yield* Clock.currentTimeMillis)))) {
       return yield* Effect.fail(outOfLogins);
     }
-    const used = yield* connectMail({
+    return yield* connectMail({
       provider,
       address,
       key,
@@ -198,39 +243,48 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
         Latch.openUnsafe(news);
       },
       onError: (error, context) => onError(error, { ...context, integrationId }),
-    }).pipe(
-      Effect.tapError((error) =>
-        Effect.map(Clock.currentTimeMillis, (now) => {
-          refusedAt = isRefusal(error) ? now : -Infinity;
-        }),
-      ),
-    );
+    });
+  });
 
+  const useConnection = Effect.fnUntraced(function* (connection: MailConnection) {
     const connectedAt = yield* Clock.currentTimeMillis;
     const passedBefore = reading.passed;
-    connection = used;
-    endAttempt(true);
     isThorough = true;
     Latch.openUnsafe(news);
-    const reason = yield* Effect.raceAllFirst([used.ended, watch, queueSyncs]).pipe(
+    yield* Effect.raceAllFirst([connection.ended, watch, queueSyncs]).pipe(
       Effect.onExit((exit) => {
-        isStopping = Exit.hasInterrupts(exit);
-        connection = null;
+        if (Exit.hasInterrupts(exit)) {
+          stop();
+        } else {
+          const waiting = startWaiting();
+          waiting.problem = (Exit.isSuccess(exit) ? exit.value : null) ?? waiting.problem;
+        }
         // Closing ends the sync that uses it, which has to be over before the bytes are counted.
         const saveBytes = Effect.suspend(() =>
-          saveReceivedBytes(integrationId, reading, used.takeReceivedBytes()),
+          saveReceivedBytes(integrationId, reading, connection.takeReceivedBytes()),
         );
-        return Effect.andThen(used.close, Semaphore.withPermit(syncs, saveBytes));
+        return Effect.andThen(connection.close, Semaphore.withPermit(syncs, saveBytes));
       }),
     );
-    problem = reason ?? problem;
     const lastedMs = (yield* Clock.currentTimeMillis) - connectedAt;
     if (reading.passed > passedBefore || lastedMs > TIMING.stableMs) {
       failures = 0;
     }
-  }).pipe(Effect.scoped);
+  });
 
-  const tryConnection = useConnection.pipe(
+  /** Not when Clanki itself has no logins left, because it can go on as soon as it has one. */
+  const isRefused = (error: MailError) => error !== outOfLogins && isRefusal(error);
+
+  /** Ends once there is no connection any more. */
+  const connectOnce = Effect.gen(function* () {
+    const waiting = startWaiting();
+    state = { type: "connecting", attempt: waiting.next };
+    const connection = yield* signIn(waiting);
+    state = { type: "connected", connection };
+    Deferred.doneUnsafe(waiting.next, Effect.void);
+    yield* useConnection(connection);
+  }).pipe(
+    Effect.scoped,
     Effect.catchDefect((error) =>
       Effect.andThen(
         report(error, "mail_connection"),
@@ -238,17 +292,21 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
       ),
     ),
     Effect.catchIf(isMailError, (error) =>
-      Effect.sync(() => {
-        problem = error;
-        // Not when a connection has ended: who waits by then, waits for the next.
-        endAttempt(false);
+      Effect.map(Clock.currentTimeMillis, (now) => {
+        const previous = state;
+        const waiting = startWaiting();
+        waiting.problem = error;
+        if (previous.type === "connecting") {
+          waiting.refusedAt = isRefused(error) ? now : null;
+          Deferred.doneUnsafe(previous.attempt, Effect.fail(error));
+        }
       }),
     ),
   );
 
-  function getDelay(now: number): number {
-    const wait = logins.getWait(getNextLogin(now), now);
-    if (isRefusal(problem) && problem !== outOfLogins) {
+  function getDelay(waiting: Waiting, now: number): number {
+    const wait = logins.getWait(getLogin(waiting, now), now);
+    if (waiting.problem && isRefused(waiting.problem)) {
       return Math.max(wait, TIMING.refusedRetryMs);
     }
     return wait > 0 ? wait : getBackoff(failures);
@@ -265,41 +323,39 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
 
   const keep = Effect.gen(function* () {
     for (;;) {
-      yield* tryConnection;
+      yield* connectOnce;
+      const waiting = startWaiting();
       failures += 1;
       endsSinceSync += 1;
       const now = yield* Clock.currentTimeMillis;
-      if (logins.getWait(getNextLogin(now), now) > 0 && !isRefusal(problem)) {
-        problem = outOfLogins;
+      const isOutOfLogins = logins.getWait(getLogin(waiting, now), now) > 0;
+      if (isOutOfLogins && !(waiting.problem && isRefusal(waiting.problem))) {
+        waiting.problem = outOfLogins;
       }
+      const { problem, wake } = waiting;
       // Servers and networks drop a connection now and then, which is no news to the user.
       if (problem && (!PASSING.has(problem.code) || endsSinceSync > 2)) {
         yield* saveProblem(problem.message, NEEDS_USER.has(problem.code));
       }
-      yield* Effect.raceFirst(Effect.sleep(getDelay(now)), Latch.await(isWanted));
+      yield* Effect.raceFirst(Effect.sleep(getDelay(waiting, now)), Latch.await(wake));
     }
   }).pipe(
     Effect.catchTag("NotConnected", () => Effect.void),
-    Effect.ensuring(
-      Effect.sync(() => {
-        isStopping = true;
-        endAttempt(false);
-      }),
-    ),
+    Effect.ensuring(Effect.sync(stop)),
   );
 
   const syncNow = Effect.fnUntraced(function* (isRequested: boolean) {
     isQueued = false;
     const now = yield* Clock.currentTimeMillis;
-    const current = connection;
-    if (!current) {
+    if (state.type !== "connected") {
       return yield* Effect.fail(new SyncInterrupted());
     }
+    const { connection } = state;
     const wasThorough = isThorough;
     isThorough = false;
     yield* syncMailbox({
       integrationId,
-      connection: current,
+      connection,
       reading,
       isThorough: wasThorough || isRequested,
       isRequested,
@@ -311,29 +367,29 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
           isThorough ||= wasThorough;
         }),
       ),
-      Effect.catchCause((cause) => handleFailure(cause, current, isRequested)),
+      Effect.catchCause((cause) => handleFailure(cause, connection, isRequested)),
     );
     endsSinceSync = 0;
-    problem = null;
   });
 
+  /** The next connection waits until this sync is over, so it cannot be there yet. */
   const handleFailure = Effect.fnUntraced(function* <E>(
     cause: Cause.Cause<E>,
-    current: MailConnection,
+    connection: MailConnection,
     isRequested: boolean,
   ) {
     if (Cause.hasInterrupts(cause)) {
       return yield* Effect.failCause(cause);
     }
-    if (isStopping) {
+    if (state.type === "stopped") {
       return yield* Effect.fail(new SyncInterrupted());
     }
     const error = Cause.squash(cause);
     if (isMailError(error)) {
-      problem = error;
-      nextLogin = isRequested ? "user" : nextLogin;
-      connection = null;
-      yield* current.close;
+      const waiting = startWaiting();
+      waiting.problem ??= error;
+      waiting.login = isRequested ? "user" : waiting.login;
+      yield* connection.close;
     } else {
       const reason = isAppError(error) ? ` (${error.message})` : "";
       yield* saveProblem(
@@ -359,22 +415,25 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
 
     waitUntilConnected: Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      if (connection) {
-        return;
-      }
-      if (isStopping) {
-        return yield* Effect.fail(toMailError(undefined, provider));
-      }
-      if (problem && now - refusedAt < TIMING.cooldownMs) {
-        return yield* Effect.fail(problem);
-      }
-      if (logins.getWait("user", now) > 0) {
-        return yield* Effect.fail(outOfLogins);
-      }
-      nextLogin = "user";
-      Latch.openUnsafe(isWanted);
-      if (!(yield* Deferred.await(attempt))) {
-        return yield* Effect.fail(problem ?? toMailError(undefined, provider));
+      switch (state.type) {
+        case "connected":
+          return;
+        case "connecting":
+          return yield* Deferred.await(state.attempt);
+        case "waiting": {
+          const { problem, refusedAt, next, wake } = state;
+          if (problem && refusedAt !== null && now - refusedAt < TIMING.cooldownMs) {
+            return yield* Effect.fail(problem);
+          }
+          if (logins.getWait("user", now) > 0) {
+            return yield* Effect.fail(outOfLogins);
+          }
+          state.login = "user";
+          Latch.openUnsafe(wake);
+          return yield* Deferred.await(next);
+        }
+        case "stopped":
+          return yield* Effect.fail(toMailError(undefined, provider));
       }
     }),
   };

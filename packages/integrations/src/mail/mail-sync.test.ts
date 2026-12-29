@@ -5,6 +5,7 @@ import { inspect } from "node:util";
 
 import { expect, it } from "@effect/vitest";
 import { sql } from "drizzle-orm";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -80,6 +81,8 @@ function createMail() {
     onRead: (_uid: number, _drop: Effect.Effect<void>): Effect.Effect<void, MailError> =>
       Effect.void,
     drop: Effect.void,
+    /** Ends the connection without an error. */
+    hangUp: Effect.void,
     change: () => {},
   };
   const connect = Effect.fnUntraced(function* ({ onChange }: ConnectMailOptions) {
@@ -98,6 +101,7 @@ function createMail() {
     );
     yield* state.signIn;
     state.drop = drop;
+    state.hangUp = Effect.asVoid(Deferred.succeed(ended, null));
     const uids = () =>
       state.messages.map((_, index) => index + 1).filter((uid) => !state.deleted.has(uid));
     const step = <T>(answer: () => T) =>
@@ -186,6 +190,11 @@ const settle = Effect.fnUntraced(function* <A, E, R>(work: Effect.Effect<A, E, R
 });
 const waitFor = (check: () => void | Promise<void>) => Effect.promise(() => vi.waitFor(check));
 const waitForLogins = (count: number) => waitFor(() => expect(mail.logins).toBe(count));
+
+const dropConnection = Effect.gen(function* () {
+  yield* mail.drop;
+  yield* Effect.promise(() => vi.waitUntil(() => mail.open === 0));
+});
 
 /** A query in every minute lets the queries before a login keep up with the test clock. */
 const countMinutesUntilLogin = Effect.fnUntraced(function* (count: number) {
@@ -296,8 +305,7 @@ it.effect("waits an hour after a refusal, also when a login is allowed sooner", 
     yield* useAutomaticLogins(39);
     yield* connect;
     mail.signIn = Effect.fail(refused);
-    yield* mail.drop;
-    yield* waitFor(() => expect(mail.open).toBe(0));
+    yield* dropConnection;
     yield* TestClock.adjust("1 second");
     yield* waitForLogins(3);
 
@@ -315,6 +323,73 @@ it.effect("connects as soon as a login is allowed when it only ran out of logins
     );
 
     expect(yield* countMinutesUntilLogin(3)).toBeLessThan(30);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("forgets a refusal once it could sign in again, also when no sync followed", () =>
+  Effect.gen(function* () {
+    yield* connect;
+    mail.signIn = Effect.fail(refused);
+    yield* dropConnection;
+    yield* TestClock.adjust("1 second");
+    yield* waitForLogins(3);
+    mail.signIn = Effect.void;
+    yield* countMinutesUntilLogin(4);
+    yield* mail.hangUp;
+
+    expect(yield* countMinutesUntilLogin(5)).toBeLessThan(30);
+  }).pipe(Effect.provide(services)),
+);
+
+/** Asks for a sync while Clanki signs in by itself, which goes on once `answer` is done. */
+const askWhileConnecting = Effect.fnUntraced(function* () {
+  const integrationId = yield* connect;
+  const answer = yield* Deferred.make<true>();
+  mail.signIn = Effect.asVoid(Deferred.await(answer));
+  yield* dropConnection;
+  yield* TestClock.adjust("1 second");
+  yield* waitForLogins(3);
+  const ask = Effect.forkChild(syncMailboxNow(integrationId), { startImmediately: true });
+  return { integrationId, answer, ask };
+});
+
+it.effect("does not use a login of the user later when they asked for a sync in time", () =>
+  Effect.gen(function* () {
+    const logins = yield* LoginLimit;
+    const { answer, ask } = yield* askWhileConnecting();
+    const asked = yield* ask;
+    yield* Deferred.succeed(answer, true);
+    yield* settle(Fiber.join(asked));
+    yield* dropConnection;
+    yield* TestClock.adjust("4 seconds");
+    yield* waitForLogins(4);
+
+    // Of the 20, connecting the mailbox used two.
+    expect(logins.getWait("user", yield* Clock.currentTimeMillis, 18)).toBe(0);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("syncs with the connection being made when the user has no logins left", () =>
+  Effect.gen(function* () {
+    const logins = yield* LoginLimit;
+    const { answer, ask } = yield* askWhileConnecting();
+    yield* Effect.forEach(Array.from({ length: 18 }), () => logins.take("user"));
+    const asked = yield* ask;
+    yield* Deferred.succeed(answer, true);
+    yield* settle(Fiber.join(asked));
+
+    expect(mail.logins).toBe(3);
+    expect(yield* listSubjects()).toStrictEqual({ subjects: "first second third" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("answers who waits for a connection when the user disconnects", () =>
+  Effect.gen(function* () {
+    const { integrationId, ask } = yield* askWhileConnecting();
+    const asked = yield* ask;
+    yield* disconnectMailbox(integrationId);
+
+    expect(yield* Effect.flip(Fiber.join(asked))).toMatchObject({ code: "mail_unreachable" });
   }).pipe(Effect.provide(services)),
 );
 
