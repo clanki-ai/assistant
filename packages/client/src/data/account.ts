@@ -87,16 +87,15 @@ export const desktopUpdateQuery = defineQuery(() => ({
 
 export const reloadDesktopUpdate = reload(desktopUpdateQuery());
 
-/** The app closes after the answer, and opens again as the new version. */
-export const installDesktopUpdate = request(desktopUpdateApi, "POST");
+const installDesktopUpdate = request(desktopUpdateApi, "POST");
 
 const ASK_AGAIN_AFTER = "3 seconds";
 /** Installing has taken more than a minute on a Mac. */
 const LONGEST_UPDATE_MS = 3 * 60_000;
 
 /**
- * For a phone, which stays open while the computer is away. Ends once the new version answers, or the old
- * one with `hasFailed`.
+ * Ends once the new version answers, or the old one with `hasFailed`. The desktop app closes before that
+ * when the server is its own.
  */
 export const updateComputer = Effect.gen(function* () {
   const before = yield* installDesktopUpdate;

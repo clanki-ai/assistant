@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import { chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
-import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/account";
+import { desktopUpdateQuery, updateComputer } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { getActivity } from "@clanki/client/tasks";
 import { AppList } from "#/components/apps/AppList.tsx";
@@ -52,9 +52,9 @@ export function AppSidebar() {
   // The chat says so when these did not load.
   const { data: tasks } = useQuery(thread ? chatTasksQuery(thread.id) : null);
   const activity = getActivity(thread, tasks ?? []);
-  // Only the desktop app updates itself, and only its own window may ask it.
-  const update = useQuery(session.kind === "desktop" ? desktopUpdateQuery() : null);
-  const install = useMutation(installDesktopUpdate);
+  // A browser may not ask.
+  const update = useQuery(session.kind === "browser" ? null : desktopUpdateQuery());
+  const install = useMutation(updateComputer);
   const currentVersion = update.data?.current ?? null;
   const newVersion = update.data?.version ?? null;
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -88,8 +88,12 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <ErrorAlert title="Could not look for an update" error={update.error} />
-        <ErrorAlert title="Could not start the update" error={install.error} />
+        <ErrorAlert
+          title="Could not look for an update"
+          // It cannot be reached while it restarts.
+          error={install.isPending ? null : update.error}
+        />
+        <ErrorAlert title="Could not finish the update" error={install.error} />
         <nav aria-label="Pages" className="[--radius:var(--radius-xl)]">
           <SidebarMenu>
             {PAGES.map(({ to, label, icon: Icon }) => (
@@ -141,8 +145,17 @@ export function AppSidebar() {
                         {update.data.notes}
                       </p>
                     ) : null}
-                    <Button disabled={install.isPending} onClick={() => install.run()}>
-                      Restart to update
+                    {update.data?.hasFailed && !install.isPending ? (
+                      <ErrorAlert
+                        title="The last update did not work"
+                        error={`Clanki went back to version ${currentVersion}. Your data is still there.`}
+                      />
+                    ) : null}
+                    <Button
+                      disabled={install.isPending}
+                      onClick={() => install.run(undefined, { onSuccess: () => location.reload() })}
+                    >
+                      {install.isPending ? "Updating…" : "Restart to update"}
                     </Button>
                   </PopoverContent>
                 </Popover>

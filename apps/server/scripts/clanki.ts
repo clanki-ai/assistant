@@ -15,8 +15,15 @@ import { isConnectOn, listRelayDevices } from "../src/lib/connect/devices.ts";
 import { createConnectLink } from "../src/lib/connect/link.ts";
 import { turnOnConnect } from "../src/lib/connect/turn-on.ts";
 
-/** `wait` and `connect --first` are for `clanki setup`. */
-const COMMANDS = new Set(["link", "link --connect", "connect", "connect --first", "wait"]);
+/** The last three are for `clanki setup` and `clanki start`. */
+const COMMANDS = new Set([
+  "link",
+  "link --connect",
+  "connect",
+  "connect --first",
+  "wait",
+  "address",
+]);
 
 /** Null while no server listens. */
 async function findServer() {
@@ -53,14 +60,18 @@ async function main() {
   }
   loadCheckoutHome();
 
-  if (command === "wait") {
+  let address = await findServer();
+  if (command === "wait" || command === "address") {
     // Whoever started this decides how long.
-    while (!(await findServer())) {
+    while (!address) {
       await sleep(250);
+      address = await findServer();
+    }
+    if (command === "address") {
+      process.stdout.write(`${address.localOrigin}\n`);
     }
     return;
   }
-  const address = await findServer();
   if (!address) {
     throw new Error(
       `Clanki is not running with the data in ${getConfig().dataDir}. Start it first.`,

@@ -1,7 +1,8 @@
 # Clanki for the Mac
 
-The desktop app runs Clanki's server on your Mac and shows it in a window. [AGENTS.md](../../AGENTS.md)
-says how to run it from source.
+The desktop app runs Clanki's server on your Mac and shows it in a window. With a server that
+[install.sh](../launcher/README.md) installed, it opens that one instead, and gets its address from
+`clanki start`. [AGENTS.md](../../AGENTS.md) says how to run it from source.
 
 ## Build the installer
 

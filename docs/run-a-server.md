@@ -35,12 +35,15 @@ find `clanki`, use `~/.local/bin/clanki`.
 Your data is in `~/.clanki`, with Clanki itself in the folder `server` there. A backup can leave that
 folder out. For another place, set `CLANKI_HOME` when you run the install script.
 
+You can also install the desktop app on that computer. It opens the Clanki that runs there, which goes
+on when you close the app.
+
 ## Update
 
 Clanki downloads new versions by itself. To install one, open Settings → About in the Clanki app on your
-phone and tap "Restart to update". When the new version does not start, Clanki goes back to the one you
-had, with your data as it was. You can also run the two commands from [Install](#install) again. Your
-devices stay connected.
+phone, or in the desktop app, and choose "Restart to update". When the new version does not start,
+Clanki goes back to the one you had, with your data as it was. You can also run the two commands from
+[Install](#install) again. Your devices stay connected.
 
 ## Settings and problems
 

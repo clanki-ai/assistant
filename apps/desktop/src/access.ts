@@ -21,7 +21,7 @@ type AccessOptions = {
   origin: string;
   home: string;
   /** Once it has stopped, another program can answer in its place. */
-  isServerRunning: () => boolean;
+  isServerRunning: () => boolean | Promise<boolean>;
   onRenewed: () => void;
   onFailed: (reason: string) => void;
 };
@@ -33,7 +33,7 @@ export async function keepAccess(options: AccessOptions): Promise<void> {
 
   let isRenewing = false;
   session.webRequest.onCompleted({ urls: [`${origin}/api/*`] }, ({ statusCode }) => {
-    if (statusCode !== 401 || isRenewing || !options.isServerRunning()) {
+    if (statusCode !== 401 || isRenewing) {
       return;
     }
     isRenewing = true;
@@ -45,17 +45,19 @@ export async function keepAccess(options: AccessOptions): Promise<void> {
         }
       },
       // `isRenewing` stays true, so that whatever refuses the secret gets it only once.
-      (error: unknown) => {
-        if (options.isServerRunning()) {
+      async (error: unknown) => {
+        if (await options.isServerRunning()) {
           onFailed(error instanceof Error ? error.message : String(error));
+        } else {
+          isRenewing = false;
         }
       },
     );
   });
 }
 
-function checkServer({ isServerRunning }: AccessOptions): void {
-  if (!isServerRunning()) {
+async function checkServer({ isServerRunning }: AccessOptions): Promise<void> {
+  if (!(await isServerRunning())) {
     throw new Error("Its server has stopped.");
   }
 }
@@ -63,7 +65,7 @@ function checkServer({ isServerRunning }: AccessOptions): void {
 async function hasSession(options: AccessOptions): Promise<boolean> {
   const { session, origin } = options;
   const stored = await session.cookies.get({ url: origin });
-  checkServer(options);
+  await checkServer(options);
   const response = await fetch(`${origin}${sessionApi.path}`, {
     method: "GET" satisfies SessionMethod,
     headers: { cookie: stored.map(({ name, value }) => `${name}=${value}`).join("; ") },
@@ -79,7 +81,7 @@ async function openSession(options: AccessOptions): Promise<boolean> {
   }
 
   const secret = readFileSync(join(home, "data", LOCAL_SECRET_FILE), "utf8").trim();
-  checkServer(options);
+  await checkServer(options);
   const credential: Credential = { secret };
   const response = await fetch(`${origin}${sessionApi.path}`, {
     method: "POST" satisfies SessionMethod,

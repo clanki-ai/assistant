@@ -46,6 +46,9 @@ const getStatus = (path: string) =>
     () => null,
   );
 
+const findServer = () =>
+  spawnSync("pgrep", ["-f", `${program}/.*/host.mjs`], { encoding: "utf8" }).stdout.trim();
+
 execFileSync("sh", [join(output, "install.sh")], {
   env: { ...process.env, CLANKI_HOME: home, CLANKI_DOWNLOAD_URL: `file://${output}` },
   stdio: "inherit",
@@ -69,6 +72,11 @@ assert.match(setup.stderr, /Connect cannot be reached/);
 assert.equal(await getStatus("/connect"), 200);
 assert.equal(await getStatus("/api/entities"), 401);
 
+// What the desktop app runs. It must not disturb a server that runs.
+const running = findServer();
+assert.equal(clanki("start").stdout, `${origin}\n`);
+assert.equal(findServer(), running);
+
 const link = new URL(clanki("link").stdout.trim());
 const session = await fetch(`${origin}/api/session`, {
   method: "POST",
@@ -79,9 +87,6 @@ const session = await fetch(`${origin}/api/session`, {
 assert.equal(session.status, 200);
 const token = /"token":"([^"]+)"/.exec(await session.text())?.[1];
 assert.ok(token);
-
-const findServer = () =>
-  spawnSync("pgrep", ["-f", `${program}/.*/host.mjs`], { encoding: "utf8" }).stdout.trim();
 
 /** The system then starts the launcher again. */
 async function kill(file = "host.mjs") {
