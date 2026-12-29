@@ -1,10 +1,12 @@
 import { Stack, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
+import { requestCameraPermissionsAsync } from "expo-image-picker";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  Linking,
   Pressable,
   Text,
   View,
@@ -31,6 +33,7 @@ import { useMutation } from "@clanki/client/react";
 import { getRequestingTasks } from "@clanki/client/tasks";
 import { BodyText } from "#/components/body-text.tsx";
 import { ChatMessage } from "#/components/chat-message.tsx";
+import { Button } from "#/components/button.tsx";
 import { Composer } from "#/components/composer.tsx";
 import { EdgeFade } from "#/components/edge-fade.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -41,7 +44,7 @@ import { OngoingTasks } from "#/components/ongoing-tasks.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskRequests } from "#/components/task-requests.tsx";
 import { useUnfinishedInput } from "#/lib/app-update.ts";
-import { type PickedImage, pickImages, readImages } from "#/lib/pick-images.ts";
+import { type PickedImage, pickImages, readImages, takePhoto } from "#/lib/pick-images.ts";
 import { type SharedItems, useSharedItems } from "#/lib/shared-items.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useChat } from "#/lib/use-chat.ts";
@@ -76,6 +79,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const [images, setImages] = useState<readonly PickedImage[]>([]);
   const [isAttaching, setIsAttaching] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [isCameraRefused, setIsCameraRefused] = useState(false);
   const providers = useScreenQuery(providersQuery());
   const retryProviders = useMutation(reloadProviders);
   const settings = useScreenQuery(chatId === null ? aiSettingsQuery() : null);
@@ -119,6 +123,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const attach = async (read: () => Promise<PickedImage[]>) => {
     setIsAttaching(true);
     setAttachError(null);
+    setIsCameraRefused(false);
     try {
       const added = await read();
       setImages((current) => [...current, ...added]);
@@ -126,6 +131,15 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       setAttachError("Choose another photo, or try again.");
     }
     setIsAttaching(false);
+  };
+  const attachFromCamera = async () => {
+    const { granted } = await requestCameraPermissionsAsync();
+    if (granted) {
+      await attach(takePhoto);
+    } else {
+      setAttachError(null);
+      setIsCameraRefused(true);
+    }
   };
   const addShared = async ({ text, imageUris }: SharedItems) => {
     if (text !== "") {
@@ -271,6 +285,11 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           <ErrorAlert title="Could not take the message back" error={takeBack.error} />
           <ErrorAlert title="Could not change the model" error={changeModel.error} />
           <ErrorAlert title="Could not add the photos" error={attachError} />
+          <ErrorAlert
+            title="Could not open the camera"
+            error={isCameraRefused ? "Clanki may not use the camera. Allow it in Settings." : null}
+            action={<Button label="Open Settings" onPress={() => void Linking.openSettings()} />}
+          />
           {wish === null ? null : (
             <View
               style={{
@@ -314,7 +333,8 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                 />
               ) : null
             }
-            onAttach={() => void attach(() => pickImages(room))}
+            onTakePhoto={() => void attachFromCamera()}
+            onChoosePhotos={() => void attach(() => pickImages(room))}
             onRemoveImage={(removed) =>
               setImages((current) => current.filter((image) => image !== removed))
             }

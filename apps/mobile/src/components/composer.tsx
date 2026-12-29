@@ -1,3 +1,11 @@
+import { Button, Host, Image as SwiftImage, Menu } from "@expo/ui/swift-ui";
+import {
+  accessibilityLabel,
+  contentShape,
+  disabled,
+  frame,
+  shapes,
+} from "@expo/ui/swift-ui/modifiers";
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ReactNode, useState } from "react";
@@ -22,7 +30,8 @@ type ComposerProps = {
   images: readonly PickedImage[];
   renderModelPicker: (isCompact: boolean) => ReactNode;
   onChangeText: (text: string) => void;
-  onAttach: () => void;
+  onTakePhoto: () => void;
+  onChoosePhotos: () => void;
   onRemoveImage: (image: PickedImage) => void;
   onSend: () => void;
   onStop: () => void;
@@ -37,7 +46,8 @@ export function Composer({
   images,
   renderModelPicker,
   onChangeText,
-  onAttach,
+  onTakePhoto,
+  onChoosePhotos,
   onRemoveImage,
   onSend,
   onStop,
@@ -118,11 +128,10 @@ export function Composer({
           padding: ROW_PADDING,
         }}
       >
-        <RowButton
-          label="Add photos"
-          symbol="plus"
+        <PhotoMenu
           isDisabled={isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
-          onPress={onAttach}
+          onTakePhoto={onTakePhoto}
+          onChoosePhotos={onChoosePhotos}
         />
         {/* Hidden and not left out, because its sheet closes the keyboard and must stay. */}
         <View
@@ -149,6 +158,37 @@ export function Composer({
         />
       </View>
     </Surface>
+  );
+}
+
+type PhotoMenuProps = {
+  isDisabled: boolean;
+  onTakePhoto: () => void;
+  onChoosePhotos: () => void;
+};
+
+function PhotoMenu({ isDisabled, onTakePhoto, onChoosePhotos }: PhotoMenuProps) {
+  const colors = useColors();
+  return (
+    <Host style={{ width: BUTTON_SIZE, height: BUTTON_SIZE, opacity: isDisabled ? 0.4 : 1 }}>
+      <Menu
+        label={
+          <SwiftImage
+            systemName="plus"
+            size={19}
+            color={colors.text}
+            modifiers={[
+              frame({ width: BUTTON_SIZE, height: BUTTON_SIZE }),
+              contentShape(shapes.rectangle()),
+            ]}
+          />
+        }
+        modifiers={[accessibilityLabel("Add photos"), disabled(isDisabled)]}
+      >
+        <Button label="Take photo" systemImage="camera" onPress={onTakePhoto} />
+        <Button label="Choose photos" systemImage="photo" onPress={onChoosePhotos} />
+      </Menu>
+    </Host>
   );
 }
 
