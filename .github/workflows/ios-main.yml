@@ -19,7 +19,7 @@ jobs:
   update:
     # The README of the app says when to turn this on.
     if: vars.IOS_UPDATES == 'on'
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-26.04
     # One at a time, so that the newest commit is also the newest update.
     concurrency: ios-updates
     outputs:
@@ -28,12 +28,10 @@ jobs:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       # All commits, to compare with the published one.
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v6
-        with:
-          cache: true
       - run: pnpm install --frozen-lockfile
       # Not the commit before this push: its update may have failed, or never started.
       - name: Find the commit that the development apps have
@@ -61,9 +59,8 @@ jobs:
         env:
           COMMIT: ${{ steps.published.outputs.commit }}
         run: pnpm --filter @clanki/mobile check:runtime-version "$COMMIT"
-      - run: pnpm --filter @clanki/mobile publish:update development
-      # Assumes that the server is as new as the app (issue #384).
-      - run: pnpm --filter @clanki/mobile publish:update production
+      # For production, this assumes that the server is as new as the app (issue #384).
+      - run: pnpm --filter @clanki/mobile publish:update development production
       - if: steps.native.outputs.native == 'true'
         run: |
           echo "The native app changed. The app from TestFlight gets no updates until you run \`pnpm --filter @clanki/mobile release:ios\` on your Mac." >> "$GITHUB_STEP_SUMMARY"
