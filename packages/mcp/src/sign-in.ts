@@ -265,7 +265,7 @@ const readAnswer = Effect.fnUntraced(function* (signIn: SignIn, { code, iss }: M
   if (code === undefined) {
     return yield* Effect.fail(new McpSignInFailed("The service did not let Clanki in."));
   }
-  yield* exchangeCode(target.url, access, code);
+  yield* exchangeCode(target.url, access, code, iss);
   return yield* readServer(target.url, access);
 });
 

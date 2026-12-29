@@ -1,7 +1,4 @@
-import type {
-  OAuthClientProvider,
-  OAuthDiscoveryState,
-} from "@modelcontextprotocol/sdk/client/auth.js";
+import type { OAuthClientProvider, OAuthDiscoveryState } from "@modelcontextprotocol/client";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -71,6 +68,8 @@ export function createAccess(
 
   const provider: OAuthClientProvider = {
     redirectUrl,
+    // It would print errors, which can hold a token.
+    sdkLogger: {},
     clientMetadata: {
       client_name: "Clanki",
       redirect_uris: [redirectUrl],
