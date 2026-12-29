@@ -1,22 +1,26 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { launchCameraAsync, launchImageLibraryAsync } from "expo-image-picker";
+import {
+  launchCameraAsync,
+  launchImageLibraryAsync,
+  UIImagePickerPreferredAssetRepresentationMode,
+} from "expo-image-picker";
 
 import type { UserMessageInput } from "@clanki/contracts/chats/types";
 
 /** An image of this size stays far below what the server takes, whatever the camera made. */
 const MAX_SIDE = 2048;
 
-export type PickedImage = { uri: string; image: UserMessageInput["images"][number] };
+type ReadImage = { uri: string; image: UserMessageInput["images"][number] };
 
-async function shrink(source: string): Promise<PickedImage> {
-  const original = await ImageManipulator.manipulate(source).renderAsync();
-  const { width, height } = original;
-  const rendered =
-    Math.max(width, height) > MAX_SIDE
-      ? await ImageManipulator.manipulate(original)
-          .resize(width > height ? { width: MAX_SIDE } : { height: MAX_SIDE })
-          .renderAsync()
-      : original;
+/** Shows from its own file until it is read. The ID stays the same. */
+export type PickedImage = { id: string } & (ReadImage | { uri: string; image: null });
+
+export async function readImage(source: string): Promise<ReadImage> {
+  // Reads it at this size at once, because the whole photo takes seconds and much memory.
+  const rendered = await ImageManipulator.manipulate(source, {
+    maxWidth: MAX_SIDE,
+    maxHeight: MAX_SIDE,
+  }).renderAsync();
   // Photos of an iPhone are HEIC, which the server does not take.
   const { uri, base64 } = await rendered.saveAsync({
     base64: true,
@@ -29,28 +33,21 @@ async function shrink(source: string): Promise<PickedImage> {
   return { uri, image: { mimeType: "image/jpeg", data: base64 } };
 }
 
-export async function readImages(uris: readonly string[]): Promise<PickedImage[]> {
-  const images: PickedImage[] = [];
-  // One at a time, because a few large photos together do not fit in memory.
-  for (const uri of uris) {
-    images.push(await shrink(uri));
-  }
-  return images;
-}
-
 /** The picker of iOS runs outside of the app, so it needs no permission. */
-export async function pickImages(limit: number): Promise<PickedImage[]> {
+export async function pickImages(limit: number): Promise<string[]> {
   const { assets } = await launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsMultipleSelection: true,
     orderedSelection: true,
     selectionLimit: limit,
+    // Gives the file as it is. Otherwise each photo is converted before it can show.
+    preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Current,
   });
-  return readImages((assets ?? []).map(({ uri }) => uri));
+  return (assets ?? []).map(({ uri }) => uri);
 }
 
 /** Needs the permission for the camera. */
-export async function takePhoto(): Promise<PickedImage[]> {
+export async function takePhoto(): Promise<string[]> {
   const { assets } = await launchCameraAsync({ mediaTypes: ["images"] });
-  return readImages((assets ?? []).map(({ uri }) => uri));
+  return (assets ?? []).map(({ uri }) => uri);
 }

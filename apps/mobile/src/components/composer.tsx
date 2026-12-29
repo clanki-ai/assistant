@@ -1,4 +1,4 @@
-import { Button, Host, Image as SwiftImage, Menu } from "@expo/ui/swift-ui";
+import { Button, Host, Image as SwiftImage, Menu, ProgressView } from "@expo/ui/swift-ui";
 import {
   accessibilityLabel,
   contentShape,
@@ -80,7 +80,7 @@ export function Composer({
         >
           {images.map((image) => (
             <Thumbnail
-              key={image.uri}
+              key={image.id}
               uri={image.uri}
               isDisabled={isSending}
               onRemove={() => onRemoveImage(image)}
@@ -129,6 +129,7 @@ export function Composer({
         }}
       >
         <PhotoMenu
+          isBusy={isAttaching}
           isDisabled={isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
           onTakePhoto={onTakePhoto}
           onChoosePhotos={onChoosePhotos}
@@ -162,26 +163,31 @@ export function Composer({
 }
 
 type PhotoMenuProps = {
+  isBusy: boolean;
   isDisabled: boolean;
   onTakePhoto: () => void;
   onChoosePhotos: () => void;
 };
 
-function PhotoMenu({ isDisabled, onTakePhoto, onChoosePhotos }: PhotoMenuProps) {
+function PhotoMenu({ isBusy, isDisabled, onTakePhoto, onChoosePhotos }: PhotoMenuProps) {
   const colors = useColors();
   return (
     <Host style={{ width: BUTTON_SIZE, height: BUTTON_SIZE, opacity: isDisabled ? 0.4 : 1 }}>
       <Menu
         label={
-          <SwiftImage
-            systemName="plus"
-            size={19}
-            color={colors.text}
-            modifiers={[
-              frame({ width: BUTTON_SIZE, height: BUTTON_SIZE }),
-              contentShape(shapes.rectangle()),
-            ]}
-          />
+          isBusy ? (
+            <ProgressView modifiers={[frame({ width: BUTTON_SIZE, height: BUTTON_SIZE })]} />
+          ) : (
+            <SwiftImage
+              systemName="plus"
+              size={19}
+              color={colors.text}
+              modifiers={[
+                frame({ width: BUTTON_SIZE, height: BUTTON_SIZE }),
+                contentShape(shapes.rectangle()),
+              ]}
+            />
+          )
         }
         modifiers={[accessibilityLabel("Add photos"), disabled(isDisabled)]}
       >
