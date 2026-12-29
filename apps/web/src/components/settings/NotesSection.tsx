@@ -10,7 +10,7 @@ export function NotesSection() {
   return (
     <SettingsGroup
       title="What Clanki remembers"
-      description="Clanki also knows this in a new thread. To change or remove a note, ask Clanki in the chat."
+      description="Clanki always knows this. To change or remove a note, ask Clanki in the chat."
       problem={
         <ErrorAlert
           title={notes ? "Could not refresh the notes" : "Could not load the notes"}

@@ -88,7 +88,7 @@ export function ChatComposer({
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
       <ErrorAlert title="Could not attach the image" error={imageError} />
 
-      <div className="rounded-4xl border border-border bg-card transition-colors focus-within:border-ring">
+      <div className="rounded-4xl border border-ring/50 bg-card transition-colors has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring">
         {pendingImages.length > 0 ? (
           <div className="flex flex-wrap gap-2 px-4 pt-4">
             {pendingImages.map(({ id, image }) => (
@@ -130,7 +130,7 @@ export function ChatComposer({
           rows={2}
           // Not disabled, which would take the focus away from a user who goes on typing.
           readOnly={isSending}
-          className="block field-sizing-content max-h-[40dvh] min-h-18 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base outline-none placeholder:text-muted-foreground read-only:opacity-50 md:text-sm pointer-coarse:text-base"
+          className="block field-sizing-content max-h-[40dvh] min-h-18 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base outline-none placeholder:text-muted-foreground read-only:opacity-50 md:text-[0.9375rem] pointer-coarse:text-base"
         />
 
         <div className="flex items-center gap-1 px-2 pb-2">

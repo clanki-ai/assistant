@@ -52,7 +52,7 @@ export function IntegrationItem({
       <button
         type="button"
         onClick={onOpen}
-        className="flex h-full w-full items-center gap-3 border-border px-4 py-3 text-left text-sm transition-colors outline-none sm:rounded-2xl sm:border sm:p-3 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex h-full w-full items-center gap-3 border-border px-4 py-3 text-left text-sm transition-colors outline-none sm:rounded-2xl sm:border sm:p-3 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
       >
         {icon}
         <span className="min-w-0 flex-1 space-y-0.5">

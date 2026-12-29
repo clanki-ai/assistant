@@ -176,6 +176,7 @@ function DeleteSpace({ space: { id, name } }: { space: Space }) {
         onOpenChange={setIsConfirming}
         title={`Delete ${name}?`}
         action="Delete"
+        isDestructive
         onConfirm={() => remove.run(id)}
       >
         Its apps and tables become private again. Its people are removed, and lose access at once.

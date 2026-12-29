@@ -115,7 +115,7 @@ export function ModelPicker({
                   value={provider.name}
                   aria-label={provider.displayName}
                   title={provider.displayName}
-                  className="flex size-9 shrink-0 items-center justify-center rounded-xl outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset data-active:bg-accent pointer-coarse:size-11"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-xl outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset data-active:bg-accent pointer-coarse:size-11"
                 >
                   <ProviderIcon provider={provider.name} className="size-5" />
                 </Tabs.Tab>

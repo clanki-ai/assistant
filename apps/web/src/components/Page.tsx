@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
 export function PageBar({ children }: { children?: React.ReactNode }) {
   return (
@@ -20,6 +21,7 @@ type PageProps = {
     | {
         to: string;
         params?: Record<string, string>;
+        /** The name of that page. */
         label: string;
       }
     | undefined;
@@ -34,10 +36,14 @@ export function Page({ backTo, children }: PageProps) {
           <Link
             to={backTo.to}
             params={backTo.params ?? {}}
-            aria-label={backTo.label}
-            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            aria-label={`Back to ${backTo.label}`}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "min-w-0 shrink pl-1.5 text-muted-foreground",
+            )}
           >
             <ChevronLeft aria-hidden />
+            <span className="truncate">{backTo.label}</span>
           </Link>
         ) : null}
       </PageBar>
@@ -45,5 +51,11 @@ export function Page({ backTo, children }: PageProps) {
         {children}
       </div>
     </>
+  );
+}
+
+export function PageTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h1 className="font-heading text-2xl font-semibold tracking-tight wrap-anywhere">{children}</h1>
   );
 }

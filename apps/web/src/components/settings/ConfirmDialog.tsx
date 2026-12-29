@@ -16,6 +16,8 @@ type ConfirmDialogProps = {
   onOpenChange: (open: boolean) => void;
   title: string;
   action: string;
+  /** It takes something away that does not simply come back. */
+  isDestructive?: boolean;
   onConfirm: () => void;
   children: ReactNode;
 };
@@ -26,6 +28,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   action,
+  isDestructive = false,
   onConfirm,
   children,
 }: ConfirmDialogProps) {
@@ -39,6 +42,7 @@ export function ConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
+            variant={isDestructive ? "destructive" : "default"}
             onClick={() => {
               onOpenChange(false);
               onConfirm();

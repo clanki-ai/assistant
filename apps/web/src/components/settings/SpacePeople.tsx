@@ -203,6 +203,7 @@ function MemberItem({
         onOpenChange={setIsConfirming}
         title={`Remove ${name}?`}
         action="Remove"
+        isDestructive
         onConfirm={() => remove.run({ id: spaceId, memberId })}
       >
         They lose access at once.

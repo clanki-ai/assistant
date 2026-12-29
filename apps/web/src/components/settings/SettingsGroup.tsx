@@ -24,7 +24,7 @@ export function SettingsGroup({
   const id = useId();
   return (
     <section className="flex flex-col gap-3" aria-labelledby={id}>
-      <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="space-y-1">
           <h3 id={id} className="font-heading font-medium">
             {title}

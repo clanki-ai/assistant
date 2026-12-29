@@ -24,6 +24,7 @@ export function AccountSection() {
   const { session } = route.useRouteContext();
   const { data: devices, error } = useQuery(devicesQuery());
   const leave = useMutation(signOut);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -61,12 +62,21 @@ export function AccountSection() {
               variant="outline"
               size="sm"
               disabled={leave.isPending}
-              onClick={() => leave.run({ everywhere: true })}
+              onClick={() => setIsConfirming(true)}
             >
               <LogOut aria-hidden />
               Sign out everywhere
             </Button>
           </ItemActions>
+          <ConfirmDialog
+            open={isConfirming}
+            onOpenChange={setIsConfirming}
+            title="Sign out everywhere?"
+            action="Sign out everywhere"
+            onConfirm={() => leave.run({ everywhere: true })}
+          >
+            Your phone and other computers then need a new link.
+          </ConfirmDialog>
         </Item>
       </SettingsGroup>
     </div>
@@ -124,6 +134,7 @@ function DeviceItem({
         onOpenChange={setIsConfirming}
         title={`Remove ${name}?`}
         action="Remove"
+        isDestructive
         onConfirm={() => remove.run(device.id)}
       >
         It loses access at once.
