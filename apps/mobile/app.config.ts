@@ -88,7 +88,7 @@ const app: ExpoConfig = {
   },
   plugins: [
     "expo-router",
-    ["expo-secure-store", { faceIDPermission: false }],
+    "expo-secure-store",
     [
       "expo-camera",
       {
