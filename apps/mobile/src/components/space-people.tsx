@@ -15,6 +15,7 @@ import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
+import { QrCode } from "#/components/qr-code.tsx";
 import { ActionRow, InfoRow, RowAction, RowGroup, Section } from "#/components/section.tsx";
 import { askName, confirm } from "#/lib/ask.ts";
 import { formatTime } from "#/lib/format-time.ts";
@@ -171,7 +172,7 @@ function InviteLink({
       <InfoRow
         title={`Link for ${name}`}
         detail={[
-          "Send it to them. They copy it, and paste it in the Clanki app on their phone.",
+          "They scan this code in the Clanki app on their phone. Or send them the link, to paste there.",
           "It works once, for whoever uses it first. You cannot see it again after you leave this page.",
           hasReplaced ? "The link from before does not work any more." : null,
           `Works until ${formatTime(invitedUntil)}.`,
@@ -179,6 +180,7 @@ function InviteLink({
           .filter((text) => text !== null)
           .join("\n\n")}
       >
+        <QrCode text={href} label={`Code that connects the phone of ${name}`} />
         <Button
           isPrimary
           isSmall
