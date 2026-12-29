@@ -159,8 +159,8 @@ Updates need no setup: the channels, the address and the runtime version are in 
 - **"iPhone development build"** under Actions makes a development build of any branch, and shows the
   link in the summary of the run.
 
-The builds run on your own Mac. The rest runs at Blacksmith, a service that runs GitHub jobs: it gets the
-code, and the jobs that publish and clean up updates there use your token of Expo.
+The builds run on your own Mac. The rest runs on the computers of GitHub, where the jobs that publish and
+clean up updates use your token of Expo.
 
 ### Once, to turn on updates and previews
 
