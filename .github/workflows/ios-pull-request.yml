@@ -23,7 +23,7 @@ env:
   PR: ${{ github.event.pull_request.number }}
 
 jobs:
-  # The README of the app says when to turn `IOS_UPDATES` and `IOS_BUILDS` on.
+  # The README of the app says when to turn `IOS_UPDATES` on.
   # These jobs run the code of the pull request with the token of Expo, so never that of a fork.
   update:
     if: vars.IOS_UPDATES == 'on' && github.event.action != 'closed' && contains(github.event.pull_request.labels.*.name, 'ios-preview') && github.event.pull_request.head.repo.full_name == github.repository
@@ -31,8 +31,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    outputs:
-      native: ${{ steps.native.outputs.native }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,14 +51,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GROUP: ${{ steps.update.outputs.group }}
           NATIVE: ${{ steps.native.outputs.native }}
-          BUILDS: ${{ vars.IOS_BUILDS }}
         run: |
           project=$(jq -er .expo.extra.eas.projectId apps/mobile/app.json)
           qr="https://qr.expo.dev/eas-update?appScheme=clanki&projectId=$project&groupId=$GROUP"
           if [ "$NATIVE" != true ]; then
             app="You need Clanki dev on it."
-          elif [ "$BUILDS" = on ]; then
-            app="This changes the native app, so first install the development build that a second comment links to."
           else
             app="This changes the native app, so first make a development build of this branch: \`pnpm --filter @clanki/mobile build:dev\`."
           fi
@@ -69,28 +64,6 @@ jobs:
           <img src=\"$qr\" alt=\"QR code that opens this pull request in Clanki dev\" width=\"200\" height=\"200\">
 
           Scan this with the camera of your iPhone. $app"
-
-  build:
-    needs: update
-    if: vars.IOS_BUILDS == 'on' && needs.update.outputs.native == 'true'
-    uses: ./.github/workflows/ios-dev-build.yml
-    secrets: inherit
-
-  build-comment:
-    needs: build
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v7
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          LINK: ${{ needs.build.outputs.link }}
-        run: |
-          .github/comment.sh "$PR" ios-build "### iPhone development build
-
-          Open [this link]($LINK) on your iPhone and tap Install. Then scan the QR code of the preview."
 
   clean-up:
     if: vars.IOS_UPDATES == 'on' && github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'ios-preview') && github.event.pull_request.head.repo.full_name == github.repository

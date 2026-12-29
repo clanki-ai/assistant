@@ -22,8 +22,6 @@ jobs:
     runs-on: ubuntu-26.04
     # One at a time, so that the newest commit is also the newest update.
     concurrency: ios-updates
-    outputs:
-      native: ${{ steps.native.outputs.native }}
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
@@ -63,10 +61,4 @@ jobs:
       - run: pnpm --filter @clanki/mobile publish:update development production
       - if: steps.native.outputs.native == 'true'
         run: |
-          echo "The native app changed. The app from TestFlight gets no updates until you run \`pnpm --filter @clanki/mobile release:ios\` on your Mac." >> "$GITHUB_STEP_SUMMARY"
-
-  build:
-    needs: update
-    if: vars.IOS_BUILDS == 'on' && needs.update.outputs.native == 'true'
-    uses: ./.github/workflows/ios-dev-build.yml
-    secrets: inherit
+          echo "The native app changed. Until you make new builds on your Mac, installed apps get no updates: \`pnpm --filter @clanki/mobile release:ios\` for TestFlight, and \`build:dev\` for Clanki dev." >> "$GITHUB_STEP_SUMMARY"
