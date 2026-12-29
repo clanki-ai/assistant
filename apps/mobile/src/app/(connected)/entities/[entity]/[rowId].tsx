@@ -63,12 +63,12 @@ export default function RowScreen() {
               <ActivityIndicator accessibilityLabel="Loading" />
             ) : null}
             <LoadError
-              title="Could not load this row"
+              title="Could not load this item"
               error={error}
               isRetrying={reload.isPending}
               onRetry={refresh}
             />
-            {isMissing ? <BodyText isMuted>This row no longer exists.</BodyText> : null}
+            {isMissing ? <BodyText isMuted>This item no longer exists.</BodyText> : null}
           </View>
         }
       />

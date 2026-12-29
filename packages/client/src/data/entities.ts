@@ -124,6 +124,98 @@ export const getShownColumns = (
       };
     });
 
+/** For the names of the rows that another table links to. The newest 1000 are enough for a list. */
+export const rowTitlesQuery = defineQuery((entity: string, column: string) => ({
+  load: request(rowsApi, "GET", {
+    params: { entity },
+    query: { columns: `id,${column}`, order: "desc", limit: "1000" },
+  }).pipe(Effect.map((rows) => new Map(rows.map((row) => [row.id, getRowTitle(row, column)])))),
+}));
+
+/** Before a page shows them. Without them it shows numbers, so a failure stops nothing. */
+export const preloadRowNames = Effect.fnUntraced(function* (names: readonly string[]) {
+  const entities = yield* preload(entitiesQuery());
+  yield* Effect.forEach(
+    entities.filter(({ name }) => names.includes(name)),
+    ({ name, columns }) => {
+      const column = findTitleColumn(columns);
+      return column === undefined
+        ? Effect.void
+        : preload(rowTitlesQuery(name, column)).pipe(
+            Effect.catchTag(["Unreachable", "Refused"], () => Effect.void),
+          );
+    },
+    { concurrency: "unbounded", discard: true },
+  );
+});
+
+/** Also loads the links. */
+export const preloadLinkedNames = Effect.fnUntraced(function* (entity: string) {
+  const links = yield* preload(linksQuery());
+  yield* preloadRowNames(
+    links.filter(({ source }) => source === entity).map(({ target }) => target),
+  );
+});
+
+/** The columns that `amountsQuery` loads. */
+export const listAmounts = (columns: readonly ColumnShape[]) =>
+  columns
+    .filter(({ type }) => type === "real")
+    .map(({ name }) => name)
+    .join(",");
+
+/** The rows that the table shows, to give an amount on its own page as many decimals as there. */
+export const amountsQuery = defineQuery((entity: string, columns: string) => ({
+  load: request(rowsApi, "GET", {
+    params: { entity },
+    query: { columns: `id,${columns}`, order: "desc", limit: "100" },
+  }),
+}));
+
+/** Without them an amount has its own decimals, so a failure stops nothing. */
+export const preloadAmounts = Effect.fnUntraced(function* (name: string) {
+  const entities = yield* preload(entitiesQuery());
+  const amounts = listAmounts(entities.find((entity) => entity.name === name)?.columns ?? []);
+  if (amounts !== "") {
+    yield* preload(amountsQuery(name, amounts)).pipe(
+      Effect.catchTag(["Unreachable", "Refused"], () => Effect.void),
+    );
+  }
+});
+
+/** So that amounts of money line up. Null when that would round a value. */
+export function countDecimals(
+  rows: ReadonlyArray<Partial<RowValues>>,
+  { name, type }: Pick<ShownColumn, "name" | "type">,
+): number | null {
+  if (type !== "real" || name.endsWith("_at")) {
+    return null;
+  }
+  const numbers = rows.map((row) => row[name]).filter((value) => typeof value === "number");
+  const decimals = numbers.map((value) => String(value).split(".")[1]?.length ?? 0);
+  return numbers.every((value) => /^-?\d+(\.\d{1,2})?$/.test(String(value)))
+    ? Math.max(0, ...decimals)
+    : null;
+}
+
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** Null for text that only looks like a day, such as the 31st of February. */
+function formatDay(text: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return null;
+  }
+  const date = new Date(text);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
+    ? dayFormat.format(date)
+    : null;
+}
+
+/** Integrations store times in milliseconds. A smaller number would be from before 1974, and a larger one is no date. */
+const isTime = (name: string, value: number) =>
+  name.endsWith("_at") && value > 1e11 && value <= 8.64e15;
+
 export function formatValue(
   // A row loaded before a column was added does not have it.
   row: Partial<RowValues>,
@@ -140,7 +232,10 @@ export function formatValue(
     // The server gives 1 or 0.
     return value === 0 ? "No" : "Yes";
   }
-  return String(value);
+  if (typeof value === "number" && isTime(name, value)) {
+    return timeFormat.format(value);
+  }
+  return formatDay(String(value)) ?? String(value);
 }
 
 export function getRowTitle(row: Row, column: string | undefined): string {

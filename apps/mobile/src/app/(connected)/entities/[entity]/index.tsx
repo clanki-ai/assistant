@@ -87,8 +87,8 @@ export default function RowsScreen() {
             }
           />
         )}
-        emptyText="No rows yet"
-        errorTitle={`Could not load the rows of ${toReadableName(name)}`}
+        emptyText="No items yet"
+        errorTitle={`Could not load the items of ${toReadableName(name)}`}
         error={entities.error ?? links.error ?? rows.error}
         isRefreshing={reloadAll.isPending || reloadColumns.isPending}
         onRefresh={refresh}
