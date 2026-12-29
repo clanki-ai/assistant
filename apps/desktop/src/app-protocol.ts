@@ -30,12 +30,12 @@ export function registerAppScheme(protocol: Protocol): void {
  * no other program can ask for anything here, and neither can the windows of other sessions.
  */
 export function serveApp(
-  protocol: Protocol,
+  protocol: Pick<Protocol, "handle">,
   directory: string,
   answerApi: (request: Request) => Promise<Response>,
 ): void {
   const html = readFileSync(join(directory, "index.html"), "utf8");
-  const scripts = [...html.matchAll(/<script>(.*?)<\/script>/gs)].map(
+  const scripts = [...html.matchAll(/<script(?: type="importmap")?>(.*?)<\/script>/gs)].map(
     ([, script = ""]) => `'sha256-${hash("sha256", script, "base64")}'`,
   );
   // `security.ts` adds the rest, as it does for the pages of a server.
