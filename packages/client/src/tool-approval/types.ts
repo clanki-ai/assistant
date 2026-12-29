@@ -22,7 +22,10 @@ export type ToolApprovalDetails =
   | { kind: "create_automation"; input: CreateAutomationToolInput }
   | { kind: "update_automation"; input: typeof updateAutomationToolSchema.Type }
   | { kind: "delete_automation"; input: typeof automationIdSchema.Type }
-  | { kind: "save_app"; input: SaveAppInput }
+  | {
+      kind: "save_app";
+      input: Omit<SaveAppInput, "tables"> & Partial<Pick<SaveAppInput, "tables">>;
+    }
   | { kind: "delete_app"; input: typeof deleteAppSchema.Type }
   | { kind: "add_event"; plan: AddEventPlan }
   | { kind: "change_event"; plan: ChangeEventPlan }

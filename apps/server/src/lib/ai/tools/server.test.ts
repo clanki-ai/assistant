@@ -73,6 +73,7 @@ const inputs = {
     action: "change",
     name: "my-books",
     brief: "Show my books",
+    tables: ["book"],
     icon: { symbol: "book", color: "blue" },
   },
   set_app_icon: { name: "my-books", icon: { symbol: "star", color: "green" } },

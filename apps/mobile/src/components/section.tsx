@@ -269,8 +269,10 @@ type SwitchRowProps = {
   /** Meanwhile, the switch shows what the user chose. */
   isChanging: boolean;
   isLoading?: boolean;
+  /** Something else decides it, which the detail names. */
+  isLocked?: boolean;
   onChange: (isOn: boolean) => void;
-  /** What went wrong with it. */
+  /** What there is to say or do about it now, below it. */
   children?: ReactNode;
 };
 
@@ -280,6 +282,7 @@ export function SwitchRow({
   isOn,
   isChanging,
   isLoading = false,
+  isLocked = false,
   onChange,
   children,
 }: SwitchRowProps) {
@@ -301,7 +304,7 @@ export function SwitchRow({
           accessibilityLabel={title}
           accessibilityHint={detail}
           value={isChanging ? wanted : isOn}
-          disabled={isChanging || isLoading}
+          disabled={isChanging || isLoading || isLocked}
           onValueChange={(next) => {
             setWanted(next);
             onChange(next);

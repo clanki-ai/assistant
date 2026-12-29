@@ -4,6 +4,8 @@ export type ShownApp = {
   /** Of the `PortalHost` that the web view moves to. */
   readonly place: string;
   readonly source: string;
+  /** Begins each message from and to its page. No other page can know it. */
+  readonly key: string;
   readonly onMessage: (message: string) => void;
   /** Once the owner can see the page. */
   readonly onPainted: () => void;

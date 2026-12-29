@@ -55,14 +55,19 @@ export function AppWebViewProvider({ children }: { children: ReactNode }) {
               key={restarts}
               ref={webView}
               source={{
-                // The place makes it another page, also for an app that is already loaded.
-                html: app ? `${composePhonePage(app.source)}<!-- ${app.place} -->` : NO_APP,
+                // The key makes it another page, also for an app that is already loaded.
+                html: app ? composePhonePage(app.source, app.key) : NO_APP,
               }}
               onMessage={({ nativeEvent: { data } }) => {
-                if (data === PAINTED) {
-                  app?.onPainted();
+                // The page before this one can still send something.
+                if (!app || !data.startsWith(app.key)) {
+                  return;
+                }
+                const message = data.slice(app.key.length);
+                if (message === PAINTED) {
+                  app.onPainted();
                 } else {
-                  app?.onMessage(data);
+                  app.onMessage(message);
                 }
               }}
               injectedJavaScriptBeforeContentLoaded={WITHOUT_WEBRTC}

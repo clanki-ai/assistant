@@ -132,11 +132,14 @@ const methods = new Map<
  * nothing of the page then keeps running.
  */
 export const serveApp = Effect.fnUntraced(function* ({
+  slug,
   source,
   listen,
   send,
   whileVisible = (start) => start(),
 }: {
+  /** Which app the page is of, so that the server gives it only the tables of that app. The page cannot say it. */
+  slug: string;
   source: string;
   /** Passes on each message of the page, until the function that it gives is called. */
   listen: (receive: (message: unknown) => void) => () => void;
@@ -187,7 +190,9 @@ export const serveApp = Effect.fnUntraced(function* ({
       const { issue } = query.failure;
       return Effect.sync(() => tell(fail(describeIssues(issue))));
     }
-    const ask = Effect.andThen(isVisible.await, explain(oneOfFew(runAppQuery(query.success))));
+    // Last, and `query` has nothing of the page but the SQL and its values.
+    const asked = { ...query.success, app: slug };
+    const ask = Effect.andThen(isVisible.await, explain(oneOfFew(runAppQuery(asked))));
     return run(ask, tell, whileVisible);
   };
 

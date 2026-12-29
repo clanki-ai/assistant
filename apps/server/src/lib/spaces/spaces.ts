@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
@@ -22,6 +22,7 @@ import { listApps, readApp } from "#/lib/apps.ts";
 import { announceEnd } from "#/lib/auth/session-end.ts";
 
 import { listMembers } from "./members.ts";
+import { deleteSpaceApp, takeOutOfSpace } from "./space-apps.ts";
 
 class SpaceNotFound extends AppError {
   readonly _tag = "SpaceNotFound";
@@ -101,12 +102,13 @@ export const deleteSpace = Effect.fnUntraced(function* (id: string) {
 
 export const shareTable = Effect.fnUntraced(function* (spaceId: string, entity: string) {
   yield* requireSpace(spaceId);
-  const { id: entityId } = yield* requireEntityByName(entity);
+  const { id } = yield* requireEntityByName(entity);
   yield* query(async (db) => {
+    const place = { spaceId, appSlug: null };
     await db
       .insert(spaceTables)
-      .values({ entityId, spaceId })
-      .onConflictDoUpdate({ target: spaceTables.entityId, set: { spaceId } });
+      .values({ entityId: id, ...place })
+      .onConflictDoUpdate({ target: spaceTables.entityId, set: place });
     announce([topics.spaces]);
   });
 });
@@ -121,20 +123,36 @@ export const unshareTable = Effect.fnUntraced(function* (spaceId: string, entity
   });
 });
 
+/** Together with the tables that it may read, which leave with it again. */
 export const shareApp = Effect.fnUntraced(function* (spaceId: string, name: string) {
   yield* requireSpace(spaceId);
-  const { slug } = yield* readApp(name);
+  const { slug, tables } = yield* readApp(name);
+  const entities = yield* Effect.forEach(tables, (table) => requireEntityByName(table));
+  const place = { spaceId, appSlug: slug };
+  const apps = yield* listApps;
   yield* query(async (db) => {
-    await db
-      .insert(spaceApps)
-      .values({ slug, spaceId })
-      .onConflictDoUpdate({ target: spaceApps.slug, set: { spaceId } });
+    await db.batch([
+      ...(await deleteSpaceApp(db, slug, apps)),
+      db.insert(spaceApps).values({ slug, spaceId }),
+      ...entities.map(({ id }) =>
+        db
+          .insert(spaceTables)
+          .values({ entityId: id, ...place })
+          .onConflictDoUpdate({
+            target: spaceTables.entityId,
+            set: place,
+            // One that is here already stays when the app leaves.
+            setWhere: ne(spaceTables.spaceId, spaceId),
+          }),
+      ),
+    ]);
     announce([topics.spaces]);
   });
 });
 
-export const unshareApp = (spaceId: string, slug: string) =>
-  query(async (db) => {
-    await db.delete(spaceApps).where(and(eq(spaceApps.slug, slug), eq(spaceApps.spaceId, spaceId)));
-    announce([topics.spaces]);
-  });
+export const unshareApp = Effect.fnUntraced(function* (spaceId: string, slug: string) {
+  const isHere = and(eq(spaceApps.slug, slug), eq(spaceApps.spaceId, spaceId));
+  if ((yield* query((db) => db.$count(spaceApps, isHere))) > 0) {
+    yield* takeOutOfSpace(slug, yield* listApps);
+  }
+});

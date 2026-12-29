@@ -24,7 +24,7 @@ function whileVisible(start: () => () => void): () => void {
 }
 
 /** Give it the source as its `key`, because the frame does not take another page. */
-export function AppFrame({ app: { name, source } }: { app: App }) {
+export function AppFrame({ app: { slug, name, source } }: { app: App }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
 
   // Before the browser paints, so that the frame cannot ask for its page first.
@@ -33,6 +33,7 @@ export function AppFrame({ app: { name, source } }: { app: App }) {
     const getPage = () => frameRef.current?.contentWindow;
     return client.start(
       serveApp({
+        slug,
         source,
         listen: (receive) => {
           const listener = (event: MessageEvent<unknown>) => {
@@ -49,7 +50,7 @@ export function AppFrame({ app: { name, source } }: { app: App }) {
       }),
       () => undefined,
     );
-  }, [source]);
+  }, [slug, source]);
 
   return (
     <iframe

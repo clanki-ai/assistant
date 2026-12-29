@@ -37,10 +37,10 @@ it.effect("lists the folders that have a page, by what app.json says if that can
     write("apps/no-page", { "app.json": '{"name":"Nothing"}' });
     write("apps/Not a slug", { "index.html": "<p>" });
     expect(yield* listApps).toStrictEqual([
-      { slug: "books", name: "books", icon: plain },
-      { slug: "parcels", name: "My parcels", icon: plain },
-      { slug: "trips", name: "Trips", icon: { symbol: "plane", color: "teal" } },
-      { slug: "wine", name: "Wine", icon: plain },
+      { slug: "books", name: "books", icon: plain, tables: [] },
+      { slug: "parcels", name: "My parcels", icon: plain, tables: [] },
+      { slug: "trips", name: "Trips", icon: { symbol: "plane", color: "teal" }, tables: [] },
+      { slug: "wine", name: "Wine", icon: plain, tables: [] },
     ]);
   }),
 );

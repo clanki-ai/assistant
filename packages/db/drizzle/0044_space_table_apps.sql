@@ -1,0 +1,1 @@
+ALTER TABLE `space_tables` ADD `app_slug` text;

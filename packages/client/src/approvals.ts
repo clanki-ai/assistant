@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 
+import type { AppSummary } from "@clanki/contracts/apps/types";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { Task } from "@clanki/contracts/chats/tasks";
 import type { Chat, ToolCallDecision } from "@clanki/contracts/chats/types";
 
+import { appsQuery } from "./data/apps.ts";
 import { automationsForApprovalQuery, automationsQuery } from "./data/automations.ts";
 import { decideToolCall } from "./data/chats.ts";
 import { mcpServersQuery } from "./data/mcp-servers.ts";
@@ -16,6 +18,7 @@ import {
   type ApprovalView,
   getApprovalView,
   getDecision,
+  needsApp,
   needsAutomation,
   needsServers,
 } from "./tool-approval/view.ts";
@@ -109,14 +112,27 @@ export function useApprovalView(
   const usesServers = needsServers(details, current);
   const connected = useQuery(usesServers ? mcpServersQuery() : null, { isPaused });
   const servers = usesServers ? connected.data : [];
-  const isKnown = !needsAutomation(details) || !isWaiting || data !== undefined;
+  // Once the app is saved, there is nothing left to compare with.
+  const comparesApp = isWaiting && needsApp(details);
+  const apps = useQuery(comparesApp ? appsQuery() : null, { isPaused });
+  const isKnown =
+    (!needsAutomation(details) || !isWaiting || data !== undefined) &&
+    (!comparesApp || apps.data !== undefined);
   return {
-    view: isKnown && servers ? getApprovalView(call, details, current, servers) : null,
+    view:
+      isKnown && servers
+        ? getApprovalView(call, details, current, servers, findApp(apps.data, details))
+        : null,
     decision,
     // The number of the automation is enough for a call that is over.
-    error: (isWaiting ? error : null) ?? connected.error,
+    error: (isWaiting ? error : null) ?? connected.error ?? apps.error,
   };
 }
+
+const findApp = (apps: readonly AppSummary[] | undefined, details: ToolApprovalDetails) =>
+  details.kind === "save_app"
+    ? (apps?.find(({ slug }) => slug === details.input.name) ?? null)
+    : null;
 
 function findAutomation(
   automations: readonly AutomationRecord[] | undefined,

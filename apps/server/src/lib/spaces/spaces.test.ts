@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { apiSuccessSchema } from "@clanki/contracts/api/schemas";
+import { appSummarySchema } from "@clanki/contracts/apps/types";
 import { inviteNeedSchema, inviteSchema, spaceSchema } from "@clanki/contracts/spaces/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
@@ -61,8 +62,18 @@ const addRow = (entity: string, title: string) =>
     }),
   );
 
-const saveApp = (name: string) =>
-  runEffect(writeApp({ action: "create", name, brief: name }, `<p>${name}</p>`, null));
+const saveApp = (name: string, tables: string[]) =>
+  runEffect(writeApp({ action: "create", name, brief: name, tables }, `<p>${name}</p>`, null));
+
+/** The owner approves another list of tables for it. */
+const changeTables = (name: string, tables: string[]) =>
+  runEffect(
+    writeApp(
+      { action: "change", name, brief: "Other data", tables },
+      `<p>${name}</p>`,
+      `<p>${name}</p>`,
+    ),
+  );
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -74,7 +85,7 @@ beforeEach(async () => {
     const columns = [{ name: "title", type: "text", required: false }] as const;
     await runEffect(createEntity({ name, columns }));
     await addRow(name, `My ${name}`);
-    await saveApp(`${name}s`);
+    await saveApp(`${name}s`, [name]);
   }
 });
 afterEach(async () => {
@@ -82,6 +93,9 @@ afterEach(async () => {
   rmSync(getApps(), { recursive: true, force: true });
   vi.useRealTimers();
 });
+
+const askForApp = (token: string, sql: string, app: string) =>
+  send(token, "POST /api/app-query", { sql, app });
 
 /** Has the table `chore` and the app `chores`, but not `salary` and `salarys`. */
 async function createSpace(name = "Home") {
@@ -116,7 +130,7 @@ it("shows a guest the tables and apps of their space, and nothing else", async (
   });
   // Without the number of the last change, which also counts what they may not see.
   expect(await (await send(guest, "GET /api/apps")).json()).toStrictEqual({
-    data: [expect.objectContaining({ slug: "chores" })],
+    data: [expect.objectContaining({ slug: "chores", tables: [] })],
   });
   expect(await (await send(guest, "GET /api/entities")).json()).toStrictEqual({
     data: [expect.objectContaining({ name: "chore" })],
@@ -124,7 +138,9 @@ it("shows a guest the tables and apps of their space, and nothing else", async (
   expect(await (await send(guest, "GET /api/entities/chore/rows")).json()).toStrictEqual({
     data: [{ id: 1, title: "My chore" }],
   });
-  expect((await send(guest, "GET /api/apps/chores")).status).toBe(200);
+  expect(await (await send(guest, "GET /api/apps/chores")).json()).toMatchObject({
+    data: { slug: "chores", tables: [] },
+  });
 
   const compare = async (path: (name: string) => string, hidden: string) => {
     const [secret, missing] = [send(guest, path(hidden)), send(guest, path("nope"))];
@@ -139,8 +155,10 @@ it("shows a guest the tables and apps of their space, and nothing else", async (
 
 it("does not tell a guest whether a table outside their space exists", async () => {
   const guest = await enter((await invite(await createSpace())).href);
+  // What the app may read for the owner does not widen the space.
+  await changeTables("chores", ["chore", "salary"]);
   const ask = async (sql: string) => {
-    const answer = await send(guest, "POST /api/app-query", { sql });
+    const answer = await askForApp(guest, sql, "chores");
     return `${answer.status} ${await answer.text()}`;
   };
 
@@ -230,13 +248,75 @@ it("has a table and an app in one space at most", async () => {
 it("does not share a new app because one with its name was shared", async () => {
   await createSpace();
   await runEffect(deleteApp("chores"));
-  await saveApp("chores");
+  await saveApp("chores", ["chore"]);
   expect((await listSpaces())[0]?.apps).toStrictEqual([]);
 
   await createSpace();
   rmSync(join(getApps(), "chores"), { recursive: true });
-  await saveApp("chores");
+  await saveApp("chores", ["chore"]);
   expect((await listSpaces())[1]?.apps).toStrictEqual([]);
+});
+
+const ask = async (token: string, app: string, table: string) =>
+  (await askForApp(token, `SELECT title FROM entity_${table}`, app)).status;
+
+it("lets an app read only the tables that the owner approved for it", async () => {
+  const guest = await enter((await invite(await createSpace())).href);
+  expect(await ask(owner, "chores", "chore")).toBe(200);
+  expect(await ask(owner, "chores", "salary")).toBe(400);
+  expect(await ask(owner, "nope", "chore")).toBe(404);
+  // Also when the guest may see the table, but through another app.
+  expect(await ask(guest, "chores", "chore")).toBe(200);
+  expect(await ask(guest, "salarys", "chore")).toBe(404);
+
+  await changeTables("chores", ["salary"]);
+  expect(await ask(owner, "chores", "chore")).toBe(400);
+  expect(await ask(owner, "chores", "salary")).toBe(200);
+});
+
+it.each(['{ "name": "Chores" }', '{ "name": "Chores", "tables": "chore" }'])(
+  "lets an app read nothing when it does not know what the owner approved: %s",
+  async (manifest) => {
+    writeFileSync(join(getApps(), "chores/app.json"), manifest);
+    const apps = await read(send(owner, "GET /api/apps"), Schema.Array(appSummarySchema));
+    expect(apps[0]).toMatchObject({ slug: "chores", tables: [] });
+    expect(await ask(owner, "chores", "chore")).toBe(400);
+  },
+);
+
+it("shares an app together with its tables, and takes both out of another space", async () => {
+  const work = await createSpace("Work");
+  const home = await read(send(owner, "POST /api/spaces", { name: "Home" }), spaceSchema);
+  await changeTables("chores", ["chore", "salary"]);
+  expect((await listSpaces())[0]?.tables).toStrictEqual(["chore"]);
+
+  await send(owner, `PUT /api/spaces/${home.id}/apps/chores`);
+  expect(await listSpaces()).toMatchObject([
+    { id: work, tables: [], apps: [] },
+    { id: home.id, tables: ["chore", "salary"], apps: [{ slug: "chores" }] },
+  ]);
+});
+
+const listTables = async () => (await listSpaces())[0]?.tables;
+
+it("takes the tables that came with an app out with it, but not those that are needed or chosen", async () => {
+  const { id } = await read(send(owner, "POST /api/spaces", { name: "Home" }), spaceSchema);
+  const share = (app: string) => send(owner, `PUT /api/spaces/${id}/apps/${app}`);
+  const unshare = (app: string) => send(owner, `DELETE /api/spaces/${id}/apps/${app}`);
+  await changeTables("chores", ["chore", "salary"]);
+
+  // Salarys still needs the one, and nothing the other.
+  await share("chores");
+  await share("salarys");
+  await unshare("chores");
+  expect(await listTables()).toStrictEqual(["salary"]);
+  await unshare("salarys");
+  expect(await listTables()).toStrictEqual([]);
+
+  await send(owner, `PUT /api/spaces/${id}/tables/chore`);
+  await share("chores");
+  await runEffect(deleteApp("chores"));
+  expect(await listTables()).toStrictEqual(["chore"]);
 });
 
 const toEvent = (...changed: string[]) =>
@@ -252,7 +332,7 @@ it("tells a guest only of changes to what they can see", async () => {
 
   announce([topics.chat("secret"), topics.thread, topics.devices, topics.automations]);
   await addRow("salary", "More");
-  await saveApp("diary");
+  await saveApp("diary", ["salary"]);
   await runEffect(createEntity({ name: "diary", columns: [] }));
   await addRow("chore", "Dishes");
   // The first that they hear, so nothing was told of what came before.

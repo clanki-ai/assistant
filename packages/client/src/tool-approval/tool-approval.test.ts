@@ -1,5 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
+import { PLAIN_ICON } from "@clanki/contracts/apps/icon";
+import type { AppSummary } from "@clanki/contracts/apps/types";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
 
 import { compareTexts } from "./diff.ts";
@@ -30,9 +32,14 @@ const definition = {
 
 const notes = { id: "server-1", name: "Notes", host: "notes.example" };
 
-function view(name: string, input: unknown, current: AutomationRecord | null = null) {
+function view(
+  name: string,
+  input: unknown,
+  current: AutomationRecord | null = null,
+  app: AppSummary | null = null,
+) {
   const call = { type: "tool-call", id: "1", name, input, state: "waiting" } as const;
-  return getApprovalView(call, parseToolApprovalDetails(name, input), current, [notes]);
+  return getApprovalView(call, parseToolApprovalDetails(name, input), current, [notes], app);
 }
 
 const write = (text: Inline) =>
@@ -486,6 +493,7 @@ it("says which server a tool is of and what it does, and names the tool with its
       parseToolApprovalDetails("notes__create_entity", input),
       null,
       [],
+      null,
     );
 
   expect(viewCall("Adds a notebook.")).toMatchObject({
@@ -539,6 +547,24 @@ it("shows all of what an app is made from, and whether it replaces one", () => {
   expect(write(shown.summary)).toContain("replaces the one you have");
   expect(shown.blocks).toMatchObject([{ text: brief, isWhole: true }]);
   expect(shown.icon).toStrictEqual(icon);
+});
+
+it("shows which tables an app can read, and what a change adds and takes away", () => {
+  const saving = { name: "trips", brief: "Trips", tables: ["trip", "phone_call"] };
+  const app = { slug: "trips", name: "Trips", icon: PLAIN_ICON };
+  const change = (tables: string[]) =>
+    print(view("save_app", { ...saving, action: "change" }, null, { ...app, tables })).slice(1);
+
+  expect(print(view("save_app", { ...saving, action: "create" }))).toStrictEqual([
+    "Trips",
+    "Can read: [table Trip], [table Phone call]",
+  ]);
+  expect(change(["trip", "person"])).toStrictEqual([
+    "Can read: [table Trip]",
+    "- Can read: [table Person]",
+    "+ Can read: [table Phone call]",
+  ]);
+  expect(change([])).toStrictEqual(["+ Can read: [table Trip], [table Phone call]"]);
 });
 
 it("finds the tables that a text names, and keeps the text as it is", () => {
