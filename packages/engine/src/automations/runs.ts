@@ -3,8 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import type { Database } from "@clanki/db";
-import { query } from "@clanki/db/service";
+import { type Database, query } from "@clanki/db/service";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "../jobs/index.ts";
 import { jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";

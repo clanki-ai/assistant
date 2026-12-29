@@ -3,8 +3,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } f
 import { eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
-import { emptyWriteAheadLog, OVERWRITE_DELETED } from "./client.ts";
-import type { Database } from "./index.ts";
+import { type Database, emptyWriteAheadLog, OVERWRITE_DELETED } from "./client.ts";
 import { storedCredentials } from "./schema.ts";
 import { query } from "./service.ts";
 

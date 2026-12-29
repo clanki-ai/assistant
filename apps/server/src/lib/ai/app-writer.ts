@@ -7,7 +7,7 @@ import { AppError } from "@clanki/contracts/errors";
 import { parseOrNull } from "@clanki/contracts/parse";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import { entityTableName } from "@clanki/db/entity-tables";
+import { entityTableName } from "@clanki/db/raw-sql";
 import { listEntities } from "@clanki/ontology/entities";
 import { listLinks } from "@clanki/ontology/links";
 import { readCurrentSource, writeApp } from "#/lib/apps.ts";

@@ -1,6 +1,5 @@
 import type { ColumnType, EntityColumn } from "@clanki/contracts/ontology/types";
-import { entityTableName } from "@clanki/db/entity-tables";
-import { quoteIdentifier } from "@clanki/db/identifiers";
+import { entityTableName, quoteIdentifier } from "@clanki/db/raw-sql";
 
 export function entityTableSql(entityName: string): string {
   return quoteIdentifier(entityTableName(entityName));

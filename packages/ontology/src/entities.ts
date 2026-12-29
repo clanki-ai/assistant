@@ -9,10 +9,9 @@ import type {
   UpdateEntityInput,
 } from "@clanki/contracts/ontology/types";
 import { topics } from "@clanki/contracts/topics";
-import type { Database } from "@clanki/db";
+import { type Database, query } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
 import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
-import { query } from "@clanki/db/service";
 
 import {
   buildAddColumnSql,

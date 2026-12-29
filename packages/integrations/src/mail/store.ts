@@ -3,14 +3,13 @@ import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import type { Database } from "@clanki/db";
+import { type Database, query } from "@clanki/db/service";
 import {
   imapMailboxes,
   imapMessages,
   integrationExternalIds,
   integrations,
 } from "@clanki/db/schema";
-import { query } from "@clanki/db/service";
 
 export type MailboxState = typeof imapMailboxes.$inferSelect;
 export type MailboxChanges = Partial<Omit<MailboxState, "integrationId">>;

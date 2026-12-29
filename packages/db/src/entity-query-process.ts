@@ -13,7 +13,7 @@ import {
   type EntityQueryAnswer,
   entityQuerySchema,
 } from "./entity-query-messages.ts";
-import { entityTableName } from "./entity-tables.ts";
+import { entityTableName } from "./raw-sql.ts";
 
 const MAX_ROWS = 5_000;
 const MAX_MEMORY_BYTES = 100_000_000;

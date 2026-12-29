@@ -1,9 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import * as Schema from "effect/Schema";
 
-import type { Database } from "@clanki/db";
+import { type Database, query } from "@clanki/db/service";
 import { jobs } from "@clanki/db/schema";
-import { query } from "@clanki/db/service";
 import { enqueueJob, type JobType } from "@clanki/engine/jobs";
 
 const payloadSchema = Schema.Struct({

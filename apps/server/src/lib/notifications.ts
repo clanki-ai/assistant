@@ -6,9 +6,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
-import type { Database } from "@clanki/db";
+import { type Database, type Db, query } from "@clanki/db/service";
 import { sessions } from "@clanki/db/schema";
-import { type Db, query } from "@clanki/db/service";
 import type { SendNotification } from "@clanki/engine/automations";
 import { enqueueJob, type JobType, NonRetryableJobError } from "@clanki/engine/jobs";
 import type { Session } from "#/lib/auth/sessions.ts";

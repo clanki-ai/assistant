@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 
 import type { RowValues } from "@clanki/contracts/ontology/types";
 import { queryEntityTables } from "@clanki/db/entity-queries";
-import { entityTableName } from "@clanki/db/entity-tables";
+import { entityTableName } from "@clanki/db/raw-sql";
 import { ontologyEntities } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 

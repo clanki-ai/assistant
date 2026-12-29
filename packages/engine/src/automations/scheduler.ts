@@ -7,10 +7,9 @@ import type { ScheduleEvent } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
 import { topics } from "@clanki/contracts/topics";
-import type { Database } from "@clanki/db";
+import { type Database, type Db, query } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
 import { automations } from "@clanki/db/schema";
-import { query, type Db } from "@clanki/db/service";
 
 import { toAutomationRecord } from "./registry.ts";
 import { automationRunStatements, findLatestAutomationRun, isTerminalRunStatus } from "./runs.ts";

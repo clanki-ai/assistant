@@ -11,9 +11,8 @@ import { afterAll, afterEach, beforeEach } from "vite-plus/test";
 
 import { EntityQueries } from "../entity-queries.ts";
 import { user } from "../schema.ts";
-import { closeDatabase, initDatabase, type Database } from "../index.ts";
-import { migrationsFolder } from "../migrations.ts";
-import { Db } from "../service.ts";
+import { Db, type Database } from "../service.ts";
+import { closeDatabase, initDatabase, migrationsFolder } from "../startup.ts";
 
 export const testServices = Layer.merge(Db.layer, EntityQueries.layer);
 

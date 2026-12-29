@@ -18,10 +18,9 @@ import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integra
 import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { parseJsonRecord } from "@clanki/contracts/parse";
 import { topics } from "@clanki/contracts/topics";
-import type { Database } from "@clanki/db";
+import { type Database, query } from "@clanki/db/service";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
 import { announce } from "@clanki/db/changes";
-import { query } from "@clanki/db/service";
 
 import { type Access, createAccess, type Grant, grantSchema } from "./access.ts";
 import { callServerTool, type McpTool, readServer, type ServerContent } from "./connection.ts";

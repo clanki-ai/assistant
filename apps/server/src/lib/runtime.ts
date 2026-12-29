@@ -1,9 +1,12 @@
 import { getConfig, getLocalSecret } from "#/config/index.ts";
 import { loadSettings } from "#/config/settings.ts";
-import { closeDatabase, initDatabase } from "@clanki/db";
-import { lockDataDirectory } from "@clanki/db/lock";
-import { migrationsFolder } from "@clanki/db/migrations";
-import { ensurePrivateDirectory } from "@clanki/db/private-file";
+import {
+  closeDatabase,
+  ensurePrivateDirectory,
+  initDatabase,
+  lockDataDirectory,
+  migrationsFolder,
+} from "@clanki/db/startup";
 import { Automations } from "@clanki/engine/automations";
 import { JobRunner } from "@clanki/engine/jobs";
 import { stopAiRequests } from "#/lib/ai/requests.ts";

@@ -4,20 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./changes": "./src/changes.ts",
-    "./connect": "./src/connect.ts",
     "./credentials": "./src/credentials.ts",
     "./entity-queries": "./src/entity-queries.ts",
-    "./entity-tables": "./src/entity-tables.ts",
     "./errors": "./src/errors.ts",
-    "./identifiers": "./src/identifiers.ts",
-    "./lock": "./src/lock.ts",
-    "./migrations": "./src/migrations.ts",
-    "./private-file": "./src/private-file.ts",
+    "./raw-sql": "./src/raw-sql.ts",
     "./schema": "./src/schema.ts",
     "./service": "./src/service.ts",
-    "./trust-rows": "./src/trust-rows.ts",
+    "./startup": "./src/startup.ts",
     "./testing": "./src/testing/database.ts"
   },
   "scripts": {

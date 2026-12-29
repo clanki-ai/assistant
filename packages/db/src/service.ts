@@ -2,7 +2,10 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { getDb, type Database } from "./index.ts";
+import type { Database } from "./client.ts";
+import { getDb } from "./connection.ts";
+
+export type { Database } from "./client.ts";
 
 export class Db extends Context.Service<
   Db,

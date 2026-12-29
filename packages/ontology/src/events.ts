@@ -3,8 +3,7 @@ import * as Effect from "effect/Effect";
 
 import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 import type { Topic } from "@clanki/contracts/topics";
-import type { Database } from "@clanki/db";
-import type { Db } from "@clanki/db/service";
+import type { Database, Db } from "@clanki/db/service";
 
 type Additions = {
   /** Saved in the same batch as the row. */

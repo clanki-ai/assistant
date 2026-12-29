@@ -82,7 +82,7 @@ export async function buildServer(folder: string): Promise<void> {
       { VITE_SENTRY_DSN: "", SENTRY_AUTH_TOKEN: "" },
     ),
   ]);
-  // `@clanki/db/migrations` looks for them next to the folder of the bundle.
+  // `@clanki/db/startup` looks for them next to the folder of the bundle.
   cpSync(join(repository, "packages/db/drizzle"), join(folder, "drizzle"), { recursive: true });
   writeManifest(folder, {
     private: true,

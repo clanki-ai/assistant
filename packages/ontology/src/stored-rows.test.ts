@@ -2,10 +2,10 @@ import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import type { Database } from "@clanki/db";
+import type { Database } from "@clanki/db/service";
 import { integrationExternalIds, integrations } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
-import { trustRows } from "@clanki/db/trust-rows";
+import { trustRows } from "@clanki/db/raw-sql";
 
 import { createEntity, updateEntity } from "./entities.ts";
 import { subscribeToRowEvents } from "./events.ts";
