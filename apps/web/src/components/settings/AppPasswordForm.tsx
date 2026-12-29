@@ -2,8 +2,8 @@ import { ClipboardPaste, ExternalLink } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { useMutation } from "@clanki/client/react";
+import type { SyncedServiceInfo } from "@clanki/client/synced-services";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import type { SyncedServiceInfo } from "#/components/settings/synced-services.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

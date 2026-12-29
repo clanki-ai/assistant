@@ -3,12 +3,12 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { addMember, inviteAgain, inviteNeedQuery, removeMember } from "@clanki/client/data/spaces";
+import { describeMember } from "@clanki/client/member-status";
 import { useMutation, useQuery } from "@clanki/client/react";
 import type { InviteNeed, Member, Space } from "@clanki/contracts/spaces/types";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { LinkCode } from "#/components/settings/LinkCode.tsx";
-import { describeMember } from "#/components/settings/member-status.ts";
 import { NameDialog } from "#/components/settings/NameDialog.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";

@@ -11,6 +11,7 @@
     "./data/*": "./src/data/*.ts",
     "./errors": "./src/errors.ts",
     "./limits": "./src/limits.ts",
+    "./member-status": "./src/member-status.ts",
     "./pairing-link": "./src/pairing-link.ts",
     "./platform": "./src/platform.ts",
     "./questions": "./src/questions.ts",
@@ -19,6 +20,7 @@
     "./saved": "./src/saved.ts",
     "./server-offer": "./src/server-offer.ts",
     "./steady-text": "./src/steady-text.ts",
+    "./synced-services": "./src/synced-services.ts",
     "./tasks": "./src/tasks.ts",
     "./tool-labels": "./src/tool-labels.ts"
   },

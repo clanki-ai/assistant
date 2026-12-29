@@ -9,11 +9,11 @@ import {
   refreshMcpServers,
 } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
+import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
 import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { SyncedServiceDetails, SyncedServiceItem } from "#/components/settings/SyncedService.tsx";
-import { syncedServices, type SyncedServiceInfo } from "#/components/settings/synced-services.ts";
 import {
   IconTile,
   IntegrationGroup,
