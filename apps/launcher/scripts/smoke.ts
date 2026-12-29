@@ -19,6 +19,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { run } from "@clanki/bundle";
+
 assert.ok(process.env.CI, "This installs a service, so it only runs in CI.");
 
 const output = join(import.meta.dirname, "../../../dist/server");
@@ -66,6 +68,66 @@ if (process.platform === "darwin") {
   execFileSync("systemctl", ["--user", "set-environment", `CLANKI_DOWNLOAD_URL=${url}`]);
 }
 
+const builtVersion = readdirSync(output, { withFileTypes: true }).find((entry) =>
+  entry.isDirectory(),
+)?.name;
+assert.ok(builtVersion);
+const archiveName = `clanki-server-${process.platform}-${process.arch}`;
+const archive = `${archiveName}.tar.gz`;
+const smallArchive = `${archiveName}-without-node-${process.version}.tar.gz`;
+
+/** The same as the build but for its version, and with another server when `source` has one. */
+async function make(version: string, source?: string, file = archive) {
+  const made = mkdtempSync(join(tmpdir(), "clanki-release-"));
+  const folder = join(made, version);
+  cpSync(join(output, builtVersion ?? ""), folder, { recursive: true });
+  if (source !== undefined) {
+    writeFileSync(join(folder, "server/dist/installed.mjs"), source);
+  }
+  if (file === smallArchive) {
+    rmSync(join(folder, "node"));
+  }
+  await run("tar", ["--gzip", "-cf", file, version], made);
+  rmSync(folder, { recursive: true });
+  const hash = createHash("sha256")
+    .update(readFileSync(join(made, file)))
+    .digest("hex");
+  writeFileSync(join(made, `${file}.sha256`), `${hash}  ${file}\n`);
+  writeFileSync(
+    join(made, "clanki-server.json"),
+    JSON.stringify({
+      version,
+      notes: "<ul><li>Faster</li></ul>",
+      releasedAt: "2026-01-02T03:04:05Z",
+    }),
+  );
+  return made;
+}
+
+/** In place of the one before it. */
+function publish(made: string) {
+  for (const file of readdirSync(releases)) {
+    rmSync(join(releases, file));
+  }
+  cpSync(made, releases, { recursive: true });
+}
+
+// It breaks the database first. The session is in there, so an answer shows that the copy is back.
+const BREAK = 'import { writeFileSync } from "node:fs"; writeFileSync("data/clanki.db", "broken");';
+const busyFile = join(home, "busy");
+// All at once, because packing them takes a while.
+const [broken, busy, withoutNode] = await Promise.all([
+  make("99.0.0", `${BREAK} process.exit(1);`),
+  make(
+    "99.0.1",
+    `import { mkdirSync } from "node:fs"; mkdirSync(${JSON.stringify(busyFile)});
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${BUSY_MS}); ${BREAK}`,
+  ),
+  make("99.0.2", undefined, smallArchive),
+]);
+
+// Before the server starts, which looks for a version soon after. Setting up waits longer for Connect.
+publish(broken);
 const setup = clanki("setup");
 assert.match(setup.stdout, /is running/);
 assert.match(setup.stderr, /Connect cannot be reached/);
@@ -101,39 +163,6 @@ async function kill(file = "host.mjs") {
   }
 }
 
-const builtVersion = readdirSync(output, { withFileTypes: true }).find((entry) =>
-  entry.isDirectory(),
-)?.name;
-assert.ok(builtVersion);
-const archiveName = `clanki-server-${process.platform}-${process.arch}`;
-const archive = `${archiveName}.tar.gz`;
-const smallArchive = `${archiveName}-without-node-${process.version}.tar.gz`;
-
-/** The same as the build but for its version, and with another server when `source` has one. */
-function publish(version: string, source?: string, file = archive) {
-  const folder = join(releases, version);
-  cpSync(join(output, builtVersion ?? ""), folder, { recursive: true });
-  if (source !== undefined) {
-    writeFileSync(join(folder, "server/dist/installed.mjs"), source);
-  }
-  if (file === smallArchive) {
-    rmSync(join(folder, "node"));
-  }
-  execFileSync("tar", ["--gzip", "-cf", file, version], { cwd: releases });
-  const hash = createHash("sha256")
-    .update(readFileSync(join(releases, file)))
-    .digest("hex");
-  writeFileSync(join(releases, `${file}.sha256`), `${hash}  ${file}\n`);
-  writeFileSync(
-    join(releases, "clanki-server.json"),
-    JSON.stringify({
-      version,
-      notes: "<ul><li>Faster</li></ul>",
-      releasedAt: "2026-01-02T03:04:05Z",
-    }),
-  );
-}
-
 const askUpdate = (method = "GET") =>
   fetch(`${origin}/api/desktop-update`, {
     method,
@@ -153,26 +182,18 @@ async function waitForUpdate(expected: RegExp) {
   console.info(answer);
 }
 async function startUpdate(version: string) {
-  // It looks for a version soon after it starts.
-  await kill();
   await waitForUpdate(new RegExp(`"version":"${version}","notes":"• Faster"`));
   assert.match(await askUpdate("POST"), new RegExp(version));
 }
 
-// It breaks the database first. The session is in there, so an answer shows that the copy is back.
-const BREAK = 'import { writeFileSync } from "node:fs"; writeFileSync("data/clanki.db", "broken");';
 const hasFailed = new RegExp(`"current":"${builtVersion}".*"hasFailed":true`);
-publish("99.0.0", `${BREAK} process.exit(1);`);
 await startUpdate("99.0.0");
 await waitForUpdate(hasFailed);
 
 // The launcher dies while the new version is busy, which must not go on after the copy is back.
-const busyFile = join(home, "busy");
-publish(
-  "99.0.1",
-  `import { mkdirSync } from "node:fs"; mkdirSync(${JSON.stringify(busyFile)});
-Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${BUSY_MS}); ${BREAK}`,
-);
+publish(busy);
+// It looks for a version soon after it starts.
+await kill();
 await startUpdate("99.0.1");
 while (!existsSync(busyFile)) {
   await sleep(50);
@@ -183,8 +204,8 @@ await sleep(BUSY_MS);
 assert.match(await askUpdate(), hasFailed);
 
 // Without Node, and with no other archive to get it from.
-rmSync(join(releases, archive));
-publish("99.0.2", undefined, smallArchive);
+publish(withoutNode);
+await kill();
 await startUpdate("99.0.2");
 await waitForUpdate(/"current":"99.0.2","version":null/);
 const getNode = (version: string) => statSync(join(program, "versions", version, "node")).ino;
