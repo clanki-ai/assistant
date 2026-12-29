@@ -105,9 +105,9 @@ it("is still connected after a restart", async () => {
 });
 
 it.each([
-  [API_VERSION + 1, "Clanki is older on this computer"],
-  [API_VERSION - 1, "Clanki is older on the other computer"],
-  [undefined, "Clanki is older on the other computer"],
+  [API_VERSION + 1, "This app is older than your Clanki"],
+  [API_VERSION - 1, "Your Clanki is older than this app"],
+  [undefined, "Your Clanki is older than this app"],
 ])("says which side to update when the server has version %s", async (apiVersion, title) => {
   const opened = await connect();
   session.body = { data: { kind: "app", apiVersion } };

@@ -54,7 +54,7 @@ export default function SettingsScreen() {
   const askToForget = () =>
     Alert.alert(
       "Sign out only on this phone?",
-      "Clanki on your computer does not hear about this. Also remove this phone from the list in the desktop app, under Settings, Account.",
+      "Your Clanki does not hear about this. Also remove this phone in Settings on another device.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Sign out", style: "destructive", onPress: () => leave.run() },

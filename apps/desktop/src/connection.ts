@@ -51,12 +51,12 @@ const pick = (headers: Headers, names: string[]) =>
   );
 
 const UPDATE_SERVER: Problem = {
-  title: "Clanki is older on the other computer",
+  title: "Your Clanki is older than this app",
   message: "Update Clanki on the computer that runs it, and try again.",
 };
 const UPDATE_APP: Problem = {
-  title: "Clanki is older on this computer",
-  message: "Update Clanki on this computer to use the newer one on the other computer.",
+  title: "This app is older than your Clanki",
+  message: "Update the app on this computer, and try again.",
 };
 
 function toProblem(error: unknown): Problem {
@@ -64,21 +64,20 @@ function toProblem(error: unknown): Problem {
     return {
       title: "This computer is no longer connected",
       message:
-        "It was signed out, removed on the computer that runs Clanki, or not used for 30 days. Connect it again with a new link.",
+        "It was signed out, removed on another device, or not used for 30 days. Connect it again with a new link.",
     };
   }
   if (error instanceof Refused && error.code === "relay_refused") {
     return {
       title: "Connect does not let this computer in",
-      message:
-        "It was probably removed on the computer that runs Clanki. Connect it again with a new link.",
+      message: "It was probably removed on another device. Connect it again with a new link.",
     };
   }
   if (!isClientError(error)) {
     log.error(error);
   }
   return {
-    title: "Could not reach the other computer",
+    title: "Could not reach your Clanki",
     message: isClientError(error) ? error.message : "Something went wrong in Clanki.",
   };
 }
@@ -104,7 +103,7 @@ export function createConnection({ vault, openSocket, onRefused }: ConnectionOpt
       unreachable: ({ type }) =>
         type === "relay"
           ? "Check that this computer is online, and that the computer with Clanki is on and online."
-          : "Check that this computer can reach the other one, for example that Tailscale is connected on both, and that Clanki is running there.",
+          : "Check that this computer can reach the one with Clanki, for example that Tailscale is connected on both, and that Clanki is running there.",
       relay,
       reportError: (error) => log.error(error),
     }),

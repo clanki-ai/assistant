@@ -97,7 +97,7 @@ function ComputerSection() {
   }
   const ask = () =>
     Alert.alert(
-      "Restart Clanki on your computer?",
+      "Restart your Clanki?",
       "It is away for a minute or two. Chats and automations that are running will stop.",
       [
         { text: "Cancel", style: "cancel" },
@@ -110,7 +110,7 @@ function ComputerSection() {
   const isTooOld = error instanceof Refused && error.code === "forbidden";
 
   return (
-    <Section title="Your computer">
+    <Section title="Your Clanki">
       <View style={{ gap: 12 }}>
         {!update && !error ? <ActivityIndicator accessibilityLabel="Loading the version" /> : null}
         {/* While it restarts, it cannot be reached. */}
@@ -132,7 +132,7 @@ function ComputerSection() {
         {isTooOld ? (
           <RowGroup>
             <InfoRow
-              title="Update Clanki on your computer"
+              title="Update Clanki on the computer that runs it"
               detail="After that, you can also update it from here."
             />
           </RowGroup>

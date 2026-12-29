@@ -7,6 +7,7 @@ import {
   type PairingLink,
   type PairingLinkProblem,
   parsePairingLink,
+  WHERE_TO_GET_A_LINK,
 } from "@clanki/client/pairing-link";
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
@@ -19,8 +20,7 @@ import { listenForLinks } from "#/lib/opened-link.ts";
 import { getNotice } from "#/lib/session.ts";
 
 const LINK_ERRORS: Record<PairingLinkProblem, string> = {
-  "not-a-link":
-    "This is not a link that connects a phone. Get one in the desktop app, under Settings, Account, or ask the person who invited you.",
+  "not-a-link": "This is not a link that connects a phone.",
   "not-secure": "This link is not secure. Clanki only connects to an address with https://.",
 };
 
@@ -45,8 +45,8 @@ function confirmServer({ server }: PairingLink): Promise<boolean> {
   const message =
     server.type === "token"
       ? new URL(server.origin).host
-      : "A computer that is reached with Connect. Only connect with a code or link that you just made on your own computer.";
-  return ask("Connect to this computer?", message, "Yes, connect");
+      : "It is reached with Connect. Only connect with a code or link that you just made yourself.";
+  return ask("Connect to this Clanki?", message, "Yes, connect");
 }
 
 const openLink = ({ server, token }: PairingLink) =>
@@ -86,9 +86,7 @@ export default function ConnectScreen() {
         <BodyText>Do you have a new link? Open it on this phone, or scan its code.</BodyText>
       ) : (
         <>
-          <BodyText>
-            On your computer, open Settings in Clanki and choose “Connect a phone”.
-          </BodyText>
+          <BodyText>{WHERE_TO_GET_A_LINK}</BodyText>
           <BodyText isMuted>
             Did someone invite you to see what they share? Open their link on this phone, or scan
             its code.
