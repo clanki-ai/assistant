@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 
-import { DESKTOP_APP_ORIGIN, desktopAppUpdateApi } from "@clanki/contracts/api/desktop";
+import { DESKTOP_APP_ORIGIN } from "@clanki/contracts/api/desktop";
 import { APP_FRAME_PATH, createAppFrame } from "@clanki/contracts/apps/frame";
 import type { Protocol } from "electron";
 
@@ -27,17 +27,14 @@ export function registerAppScheme(protocol: Protocol): void {
   ]);
 }
 
-/** For the page of a server on this computer, which can ask nothing else of the app. */
-export function serveAppUpdate(
+/** For the page of a server on this computer. `answer` gives null for what it may not ask of the app. */
+export function serveLocalPage(
   protocol: Protocol,
   getPageOrigin: () => string,
-  answer: (request: Request) => Response,
+  answer: (request: Request) => Response | null,
 ): void {
   protocol.handle(SCHEME, (request) => {
-    if (new URL(request.url).pathname !== desktopAppUpdateApi.path) {
-      return new Response("Not found", { status: 404 });
-    }
-    const response = answer(request);
+    const response = answer(request) ?? new Response("Not found", { status: 404 });
     response.headers.set("access-control-allow-origin", getPageOrigin());
     return response;
   });

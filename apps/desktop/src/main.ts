@@ -16,10 +16,15 @@ import {
 import electronUpdater from "electron-updater";
 
 import type { PairingLink } from "@clanki/client/pairing-link";
-import { DESKTOP_APP_ORIGIN, desktopAppUpdateApi } from "@clanki/contracts/api/desktop";
+import {
+  DESKTOP_APP_ORIGIN,
+  desktopAppUpdateApi,
+  desktopConnectionApi,
+  desktopServerChoiceApi,
+} from "@clanki/contracts/api/desktop";
 import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 
-import { registerAppScheme, serveApp, serveAppUpdate } from "./app-protocol.ts";
+import { registerAppScheme, serveApp, serveLocalPage } from "./app-protocol.ts";
 import { createConnection, type Problem } from "./connection.ts";
 import { parseEnvironment } from "./environment.ts";
 import { stayHidden } from "./hidden.ts";
@@ -408,32 +413,51 @@ function answerAppUpdate(request: Request): Response {
   return Response.json({ data });
 }
 
+function answerLocalPage(request: Request): Response | null {
+  switch (`${request.method} ${new URL(request.url).pathname}`) {
+    case `GET ${desktopAppUpdateApi.path}`:
+    case `POST ${desktopAppUpdateApi.path}`:
+      return answerAppUpdate(request);
+    case `POST ${desktopServerChoiceApi.path}`:
+      if (devServerUrl) {
+        const message = "This does not work with a development server.";
+        return Response.json({ error: { code: "not_available", message } }, { status: 400 });
+      }
+      openSetup();
+      return new Response(null, { status: 204 });
+    default:
+      return null;
+  }
+}
+
 async function prepareAppPages(): Promise<void> {
   const connected = session.fromPartition("persist:connected");
   const setup = session.fromPartition("setup");
   await secureSession(connected, DESKTOP_APP_ORIGIN);
   await secureSession(setup, DESKTOP_APP_ORIGIN);
+  const answerSetup = createSetup({
+    allowLocal: !app.isPackaged,
+    getState: () => ({
+      link: openedLink,
+      problem,
+      uses: connection.exists() ? "elsewhere" : isUndecided ? "nothing" : "this-computer",
+    }),
+    connect: (link) => switchServer(() => connect(link)),
+    retry: () => switchServer(openConnection),
+    runOnThisComputer: () => switchServer(returnToLocalServer),
+  });
   serveApp(connected.protocol, webBuild, async (request) => {
-    if (new URL(request.url).pathname === desktopAppUpdateApi.path) {
+    const { pathname } = new URL(request.url);
+    if (pathname === desktopAppUpdateApi.path) {
       return answerAppUpdate(request);
+    }
+    // Only the setup window may connect to another server.
+    if (request.method === "DELETE" && pathname === desktopConnectionApi.path) {
+      return answerSetup(request);
     }
     return source ? connection.answer(request) : Response.error();
   });
-  serveApp(
-    setup.protocol,
-    webBuild,
-    createSetup({
-      allowLocal: !app.isPackaged,
-      getState: () => ({
-        link: openedLink,
-        problem,
-        uses: connection.exists() ? "elsewhere" : isUndecided ? "nothing" : "this-computer",
-      }),
-      connect: (link) => switchServer(() => connect(link)),
-      retry: () => switchServer(openConnection),
-      runOnThisComputer: () => switchServer(returnToLocalServer),
-    }),
-  );
+  serveApp(setup.protocol, webBuild, answerSetup);
 }
 
 async function start(): Promise<void> {
@@ -459,7 +483,7 @@ async function start(): Promise<void> {
       contents.session === session.defaultSession ? (source?.origin ?? "") : DESKTOP_APP_ORIGIN,
     openExternal,
   );
-  serveAppUpdate(session.defaultSession.protocol, () => source?.origin ?? "", answerAppUpdate);
+  serveLocalPage(session.defaultSession.protocol, () => source?.origin ?? "", answerLocalPage);
   if (devServerUrl) {
     await switchServer(openLocalServer);
     return;

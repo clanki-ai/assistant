@@ -31,6 +31,12 @@ export const desktopConnectionApi = defineApi("/api/desktop-connection", {
   DELETE: endpoint({ data: noContent }),
 });
 
+/** For the settings of the server on this computer. The user connects in the window, never in that page. */
+export const desktopServerChoiceApi = defineApi("/api/desktop-server-choice", {
+  /** Opens the window that connects to another server. */
+  POST: endpoint({ data: noContent }),
+});
+
 /** Tells where a link leads, for the question before it is used. */
 export const desktopLinkApi = defineApi("/api/desktop-link", {
   POST: endpoint({ body: linkSchema, data: Schema.Struct({ server: Schema.String }) }),

@@ -4,6 +4,7 @@ import {
   desktopAppUpdateApi,
   desktopConnectionApi,
   desktopLinkApi,
+  desktopServerChoiceApi,
 } from "@clanki/contracts/api/desktop";
 
 import { defineQuery } from "../cache.ts";
@@ -20,6 +21,11 @@ export const appUpdateQuery = defineQuery(() => ({
 
 /** The app closes, and opens again as the new version. */
 export const installAppUpdate = requestAt(app, desktopAppUpdateApi, "POST");
+
+export const openServerChoice = requestAt(app, desktopServerChoiceApi, "POST");
+
+/** From the pages of the server on the other computer. */
+export const leaveOtherComputer = requestAt(app, desktopConnectionApi, "DELETE");
 
 export const loadDesktopConnection = request(desktopConnectionApi, "GET");
 
