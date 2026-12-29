@@ -1,11 +1,6 @@
 import type { AppError } from "@clanki/contracts/errors";
 import type { Db } from "@clanki/db/service";
-import type {
-  ToolAnswer,
-  ToolCall,
-  ToolName,
-  ToolSchemas,
-} from "@clanki/engine/automations/connected-tools";
+import type { ToolAnswer, ToolCall, ToolName, ToolSchemas } from "@clanki/engine/automations";
 import type { IcloudSync, IntegrationSettings } from "@clanki/integrations";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";

@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect";
 import type { AutomationStep, CallToolStep, RunContext } from "@clanki/contracts/automations/types";
 import { AiPermanentError, type AppError, isAppError } from "@clanki/contracts/errors";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
-import type { Db } from "@clanki/db/service";
 import { insertRows, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
@@ -25,34 +24,32 @@ import {
   resolveToolInput,
 } from "./templates.ts";
 
-/** @internal Exported for its tests. */
-export type GenerateStructured = (options: {
+type GenerateStructured<R> = (options: {
   modelChoice: ModelChoice;
   systemPrompt: string;
   prompt: string;
   schema: Record<string, unknown>;
-}) => Effect.Effect<unknown, AppError>;
+}) => Effect.Effect<unknown, AppError, R>;
 
 /** Answers with the number of phones. The same `id` again replaces the notification. */
-export type SendNotification = (notification: {
+export type SendNotification<R> = (notification: {
   id: string;
   title: string;
   message: string;
-}) => Effect.Effect<number, never, Db>;
+}) => Effect.Effect<number, never, R>;
 
 /** Answers with the ID of the task once it runs. Must fail with `JobPostponed` when it has to wait. */
-type StartTask = (task: {
+type StartTask<R> = (task: {
   userId: string;
   title: string;
   brief: string;
   modelChoice: ModelChoice;
-}) => Effect.Effect<string, AppError | JobPostponed>;
+}) => Effect.Effect<string, AppError | JobPostponed, R>;
 
-/** What automations need from the app around them. */
-export type StepServices = {
-  generate: GenerateStructured;
-  sendNotification: SendNotification;
-  startTask: StartTask;
+export type StepServices<R = never> = {
+  generate: GenerateStructured<R>;
+  sendNotification: SendNotification<R>;
+  startTask: StartTask<R>;
 };
 
 type StepOptions = StepServices & {

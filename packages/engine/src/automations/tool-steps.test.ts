@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import { assert, beforeEach, vi } from "vite-plus/test";
 
 import type { AutomationStep } from "@clanki/contracts/automations/types";
-import { AppError, type ReportError } from "@clanki/contracts/errors";
+import { AppError } from "@clanki/contracts/errors";
 import {
   createTestUser,
   runWithDb,
@@ -18,11 +18,9 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { ConnectedTools, type ToolSchemas } from "./connected-tools.ts";
-import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
-import type { StepServices } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
-import { executeAutomationRun } from "./run.ts";
 import { findLatestAutomationRun } from "./runs.ts";
+import { automationsWith, handleRun } from "../testing/automations.ts";
 
 const text = { type: "string" };
 const count = { type: "integer" };
@@ -38,30 +36,23 @@ const noteOutput = {
 };
 
 const callTool = vi.fn<Context.Service.Shape<typeof ConnectedTools>["call"]>();
-const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
-const services: StepServices = {
-  generate: notPartOfThis,
-  sendNotification: notPartOfThis,
-  startTask: notPartOfThis,
-};
 const offered = new Map<string, ToolSchemas>([
   ["create_note", { input: createNoteInput, output: noteOutput }],
   ["ping", { input: {}, output: null }],
 ]);
 const testServices = Layer.merge(
-  databaseServices,
+  automationsWith(),
   Layer.succeed(ConnectedTools, {
     describe: (_userId, { tool }) => Effect.succeed(offered.get(tool) ?? null),
     call: callTool,
   }),
-);
+).pipe(Layer.provideMerge(databaseServices));
 const database = setUpTestDatabase();
 let userId: string;
 
 beforeEach(async () => {
   callTool.mockReset();
   userId = await createTestUser(database.db);
-  subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   const column = { required: false };
   const columns = [
     { ...column, name: "subject", type: "text" as const },
@@ -92,11 +83,7 @@ const start = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   const loadRun = findLatestAutomationRun(id);
   const run = yield* loadRun;
   assert(run);
-  const job = { automationId: id, eventId: run.eventId };
-  return {
-    loadRun,
-    execute: executeAutomationRun(job, { checkpoint: Effect.void }, services),
-  };
+  return { loadRun, execute: handleRun(run).execute };
 });
 
 const answer = (structured: Record<string, unknown> | null, told = "Done") =>

@@ -4,14 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./automations/connected-tools": "./src/automations/connected-tools.ts",
-    "./automations/dispatch": "./src/automations/dispatch.ts",
-    "./automations/executor": "./src/automations/executor.ts",
-    "./automations/job": "./src/automations/job.ts",
-    "./automations/registry": "./src/automations/registry.ts",
-    "./automations/run": "./src/automations/run.ts",
-    "./automations/runs": "./src/automations/runs.ts",
-    "./automations/scheduler": "./src/automations/scheduler.ts",
+    "./automations": "./src/automations/index.ts",
     "./jobs": "./src/jobs/index.ts"
   },
   "dependencies": {

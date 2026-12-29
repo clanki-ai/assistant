@@ -10,7 +10,7 @@ import { announce, followChanges } from "@clanki/db/changes";
 import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { removeNote, saveNote } from "#/lib/notes.ts";
-import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
+import { createAutomation, listAutomations } from "@clanki/engine/automations";
 import { deleteSession } from "#/lib/auth/sessions.ts";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";

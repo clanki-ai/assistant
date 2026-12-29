@@ -1,9 +1,7 @@
 import { and, eq, lte } from "drizzle-orm";
 import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
-import * as Layer from "effect/Layer";
 
 import type { ScheduleEvent } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
@@ -19,18 +17,6 @@ import { automationRunStatements, findLatestAutomationRun, isTerminalRunStatus }
 import { latestRunTime, nextRunTime } from "./schedule.ts";
 
 const POLL_INTERVAL = "1 second";
-
-/** Only saves the runs that are due. The job runner does them. */
-export class Scheduler extends Context.Service<
-  Scheduler,
-  {
-    /** Not part of the layer, because the server first cleans up at startup. */
-    readonly start: Effect.Effect<void>;
-    readonly stop: Effect.Effect<void>;
-  }
->()("@clanki/engine/automations/Scheduler") {
-  static readonly layer = (onError: ReportError) => Layer.effect(this, makeScheduler(onError));
-}
 
 const startDueRun = Effect.fnUntraced(function* (row: typeof automations.$inferSelect, now: Date) {
   const automation = toAutomationRecord(row);
@@ -76,7 +62,8 @@ const startDueRun = Effect.fnUntraced(function* (row: typeof automations.$inferS
   });
 });
 
-const makeScheduler = Effect.fnUntraced(function* (onError: ReportError) {
+/** Only saves the runs that are due. The job runner does them. */
+export const makeScheduler = Effect.fnUntraced(function* (onError: ReportError) {
   const polling = yield* FiberHandle.make();
   const runPolling = yield* FiberHandle.runtime(polling)<Db>();
 

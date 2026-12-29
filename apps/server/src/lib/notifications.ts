@@ -8,8 +8,8 @@ import * as Schema from "effect/Schema";
 import { AppError } from "@clanki/contracts/errors";
 import type { Database } from "@clanki/db";
 import { sessions } from "@clanki/db/schema";
-import { query } from "@clanki/db/service";
-import type { SendNotification } from "@clanki/engine/automations/executor";
+import { type Db, query } from "@clanki/db/service";
+import type { SendNotification } from "@clanki/engine/automations";
 import { enqueueJob, type JobType, NonRetryableJobError } from "@clanki/engine/jobs";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
@@ -213,7 +213,7 @@ const shorten = (text: string, maxLength: number) =>
     ? `${text.slice(0, maxLength - 1).replace(/[\uD800-\uDBFF]$/, "")}…`
     : text;
 
-export const sendAutomationNotification: SendNotification = ({ id, title, message }) =>
+export const sendAutomationNotification: SendNotification<Db> = ({ id, title, message }) =>
   sendToPhones({
     about: "automation",
     // Apple takes at most 64 bytes, and the key of a step can be longer.

@@ -15,14 +15,15 @@ import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { createAutomation, requireAutomation, updateAutomation } from "./registry.ts";
 import { recordAutomationRunFailure } from "./run.ts";
 import { findLatestAutomationRun, listAutomationRuns } from "./runs.ts";
-import { Scheduler } from "./scheduler.ts";
+import { Automations } from "./service.ts";
+import { automationsWith } from "../testing/automations.ts";
 import { nothingConnected } from "../testing/connected-tools.ts";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
 
 const database = setUpTestDatabase();
 const onError = vi.fn<ReportError>();
-const services = Layer.merge(Scheduler.layer(onError), nothingConnected).pipe(
+const services = Layer.merge(automationsWith({ onError }), nothingConnected).pipe(
   Layer.provideMerge(Db.layer),
 );
 let userId: string;
@@ -59,14 +60,14 @@ const runsAt = Effect.fnUntraced(function* (id: number, time: string) {
   return { next: next?.toISOString(), runs, latest };
 });
 
-const startScheduler = Scheduler.use(({ start }) => start);
+const startSchedules = Automations.use(({ start }) => start);
 
 // The clock of the test is far ahead of the time at which the automation is made.
 it.effect("runs once for all the times it missed", () =>
   Effect.gen(function* () {
     const { id } = yield* create();
     yield* TestClock.setTime(Date.parse("2100-01-05T12:00:00Z"));
-    yield* startScheduler;
+    yield* startSchedules;
 
     const { next, runs, latest } = yield* runsAt(id, "2100-01-05T12:00:01Z");
     expect(next).toBe("2100-01-06T07:00:00.000Z");
@@ -81,7 +82,7 @@ it.effect("skips a run while the previous one has not finished", () =>
   Effect.gen(function* () {
     const { id } = yield* create(schedule("* * * * *"));
     yield* TestClock.setTime(Date.parse("2100-01-05T12:00:00Z"));
-    yield* startScheduler;
+    yield* startSchedules;
     yield* runsAt(id, "2100-01-05T12:00:01Z");
     const first = yield* findLatestAutomationRun(id);
     assert(first);

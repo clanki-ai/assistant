@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { describeIssues, jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import type { ToolCall, ToolSchemas } from "@clanki/engine/automations/connected-tools";
+import type { ToolCall, ToolSchemas } from "@clanki/engine/automations";
 
 import { EventNotFound, InvalidEvent } from "./errors.ts";
 import { addEvent, planAddition, planAndChange, planAndDelete } from "./events.ts";

@@ -8,8 +8,7 @@ import {
   mcpTools,
 } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
-import { ConnectedTools } from "@clanki/engine/automations/connected-tools";
-import { createAutomation } from "@clanki/engine/automations/registry";
+import { ConnectedTools, createAutomation } from "@clanki/engine/automations";
 import { NonRetryableJobError } from "@clanki/engine/jobs";
 import { startNotesServer } from "@clanki/mcp/testing";
 import * as Effect from "effect/Effect";

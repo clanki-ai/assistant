@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
-import { ConnectedTools } from "@clanki/engine/automations/connected-tools";
+import { ConnectedTools } from "@clanki/engine/automations";
 
 import type { ToolFailed } from "@clanki/providers";
 

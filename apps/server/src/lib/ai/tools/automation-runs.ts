@@ -1,6 +1,5 @@
 import type { SearchAutomationRunsInput } from "@clanki/contracts/automations/types";
-import { requireAutomation } from "@clanki/engine/automations/registry";
-import { searchAutomationRuns } from "@clanki/engine/automations/runs";
+import { requireAutomation, searchAutomationRuns } from "@clanki/engine/automations";
 import * as Effect from "effect/Effect";
 
 const MAX_TEXT_LENGTH = 300;

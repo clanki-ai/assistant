@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import type { TriggerEvent } from "@clanki/contracts/automations/types";
 import { automationRuns } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
-import { createAutomation } from "@clanki/engine/automations/registry";
+import { createAutomation } from "@clanki/engine/automations";
 import { runEffect, stopServices } from "#/lib/services.ts";
 
 import { createAgentTools } from "./server.ts";

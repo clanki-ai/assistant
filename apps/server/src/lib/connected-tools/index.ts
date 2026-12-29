@@ -1,9 +1,5 @@
 import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
-import {
-  ConnectedTools,
-  type ToolCall,
-  type ToolName,
-} from "@clanki/engine/automations/connected-tools";
+import { ConnectedTools, type ToolCall, type ToolName } from "@clanki/engine/automations";
 import { NonRetryableJobError } from "@clanki/engine/jobs";
 import { McpToolNotFound } from "@clanki/mcp/errors";
 import * as Effect from "effect/Effect";

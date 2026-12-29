@@ -5,7 +5,7 @@ import { automationsApi } from "@clanki/contracts/api/endpoints";
 
 import { requireModelChoice } from "#/lib/ai/service.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
-import { createAutomation, listAutomations } from "@clanki/engine/automations/registry";
+import { createAutomation, listAutomations } from "@clanki/engine/automations";
 
 export const automationsRoute = defineRoute(automationsApi, {
   GET: ({ userId }) => listAutomations(userId),

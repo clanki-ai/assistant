@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { createAutomation } from "@clanki/engine/automations/registry";
+import { createAutomation } from "@clanki/engine/automations";
 import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 import { createEntity } from "@clanki/ontology/entities";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";

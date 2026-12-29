@@ -9,7 +9,7 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import { assert, afterEach, beforeEach, describe, vi } from "vite-plus/test";
 
-import { AiPermanentError, isAppError, type ReportError } from "@clanki/contracts/errors";
+import { AiPermanentError, isAppError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import { createEntity } from "@clanki/ontology/entities";
@@ -24,17 +24,15 @@ import {
 } from "@clanki/db/testing";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
-import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import { createAutomation } from "./registry.ts";
-import type { GenerateStructured, SendNotification, StepServices } from "./executor.ts";
-import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
+import type { StepServices } from "./executor.ts";
 import { findLatestAutomationRun, listAutomationRuns, searchAutomationRuns } from "./runs.ts";
+import { automationsWith, handleRun } from "../testing/automations.ts";
 import { nothingConnected } from "../testing/connected-tools.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
 
-const testServices = Layer.merge(databaseServices, nothingConnected);
 const NOTHING = { getStatements: () => [], topics: [] };
 const database = setUpTestDatabase();
 let userId: string;
@@ -42,9 +40,12 @@ let hits: string[];
 let failSecond: boolean;
 let webhookOrigin: string;
 
-const generate = vi.fn<GenerateStructured>();
-const sendNotification = vi.fn<SendNotification>(() => Effect.succeed(2));
-const startTask = vi.fn<StepServices["startTask"]>();
+const generate = vi.fn<StepServices["generate"]>();
+const sendNotification = vi.fn<StepServices["sendNotification"]>(() => Effect.succeed(2));
+const testServices = Layer.merge(
+  automationsWith({ generate, sendNotification }),
+  nothingConnected,
+).pipe(Layer.provideMerge(databaseServices));
 
 const webhooks = createServer((request, response) => {
   hits.push(request.url ?? "");
@@ -63,7 +64,6 @@ beforeEach(async () => {
   hits = [];
   failSecond = false;
   userId = await createTestUser(database.db);
-  subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   await runWithDb(createEntity({ name: "order", columns: [] }));
   await runWithDb(createEntity({ name: "copy", columns: [] }));
   webhooks.listen(0, "127.0.0.1");
@@ -88,15 +88,9 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   const loadRun = findLatestAutomationRun(automation.id);
   const run = yield* loadRun;
   assert(run);
-  const job = { automationId: automation.id, eventId: run.eventId };
   return {
     topic: topics.automationRuns(automation.id),
-    execute: executeAutomationRun(
-      job,
-      { checkpoint: Effect.void },
-      { generate, sendNotification, startTask },
-    ),
-    recordFailure: (error: Error) => recordAutomationRunFailure(job, error),
+    ...handleRun(run),
     loadRun,
     loadListed: Effect.map(listAutomationRuns(automation.id, { limit: 1 }), ([listed]) => listed),
   };
