@@ -7,8 +7,8 @@ export class McpSettings extends Context.Service<
   McpSettings,
   {
     readonly credentials: CredentialStore;
-    /** Where the browser returns to after a sign-in that began on this device. */
-    readonly getRedirectUrl: (device: "computer" | "phone") => string;
+    /** Where the browser returns to after a sign-in that began on this computer. */
+    readonly getRedirectUrl: () => string;
     readonly onError: ReportError;
   }
 >()("@clanki/mcp/McpSettings") {}

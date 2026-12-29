@@ -126,7 +126,7 @@ export function McpServerDetails({
           </div>
           {!canSignIn && status === "expired" ? (
             <p className="m-0 text-sm text-muted-foreground">
-              To sign in again, open the Clanki app on the computer that runs Clanki.
+              To sign in again, open the Clanki app on your computer or phone.
             </p>
           ) : null}
         </>

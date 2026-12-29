@@ -36,7 +36,7 @@ type Opened =
 
 export function IntegrationsSection() {
   const { session } = route.useRouteContext();
-  const isDesktop = session.kind === "desktop";
+  const canConnect = session.kind !== "browser";
   const { data: integrations, ...synced } = useQuery(integrationsQuery());
   const { data: servers, ...mcp } = useQuery(mcpServersQuery());
   const refreshSynced = useMutation(refreshIntegrations);
@@ -60,7 +60,7 @@ export function IntegrationsSection() {
     opened?.type === "server" ? servers?.find(({ id }) => id === opened.id) : undefined;
   const hasServers = servers !== undefined && servers.length > 0;
   const entries =
-    isDesktop && servers
+    canConnect && servers
       ? mcpCatalog.filter(({ id }) => !servers.some(({ catalogId }) => catalogId === id))
       : [];
   const close = () => setOpened(null);
@@ -145,7 +145,7 @@ export function IntegrationsSection() {
     return (
       <Details onBack={close}>
         {serverProblems}
-        <McpServerDetails server={server} canSignIn={isDesktop} onDisconnected={close} />
+        <McpServerDetails server={server} canSignIn={canConnect} onDisconnected={close} />
       </Details>
     );
   }
@@ -168,10 +168,10 @@ export function IntegrationsSection() {
           ))}
         </IntegrationGroup>
       ) : null}
-      {availableServices.length > 0 || isDesktop ? (
+      {availableServices.length > 0 || canConnect ? (
         <IntegrationGroup title="Available">
           {available.map(({ item }) => item)}
-          {isDesktop ? (
+          {canConnect ? (
             <IntegrationItem
               icon={
                 <IconTile>
@@ -185,10 +185,9 @@ export function IntegrationsSection() {
           ) : null}
         </IntegrationGroup>
       ) : null}
-      {isDesktop ? null : (
+      {canConnect ? null : (
         <p className="m-0 text-sm text-muted-foreground">
-          To connect other services or an MCP server, open the Clanki app on the computer that runs
-          Clanki.
+          To connect other services or an MCP server, open the Clanki app on your computer or phone.
         </p>
       )}
     </>

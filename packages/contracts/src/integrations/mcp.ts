@@ -71,6 +71,16 @@ export const mcpSignInStepSchema = Schema.Union([
 export type McpSignInStep = typeof mcpSignInStepSchema.Type;
 export type McpSignInPage = Exclude<McpSignInStep, { type: "connected" }>;
 
+/**
+ * Where a desktop app that shows the Clanki of another computer waits for the browser to come back.
+ * Only the port, so that a sign-in can return nowhere but to the computer where it began.
+ */
+export const MCP_RETURN_PORT_HEADER = "clanki-return-port";
+export const mcpReturnPortSchema = Schema.FiniteFromString.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 65_535 }),
+);
+
 /** What the page of the server adds to the address. */
 export const mcpSignInAnswerSchema = Schema.Struct({
   state: Schema.String,

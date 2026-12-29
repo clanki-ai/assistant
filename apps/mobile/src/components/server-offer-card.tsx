@@ -4,7 +4,12 @@ import { Text, View } from "react-native";
 import { sendMessage } from "@clanki/client/data/chats";
 import { mcpServersQuery, refreshMcpServers } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
-import { getContinueMessage, getServerOffer, type ServerOffer } from "@clanki/client/server-offer";
+import {
+  getContinueMessage,
+  getServerOffer,
+  isOver,
+  type ServerOffer,
+} from "@clanki/client/server-offer";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -22,16 +27,16 @@ type ServerOfferCardProps = {
   offered: string;
   /** Whether nothing came after the answer with this card. */
   isLatest: boolean;
+  isAnswering: boolean;
 };
 
-export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardProps) {
+export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: ServerOfferCardProps) {
   const colors = useColors();
   const { data: servers, error } = useScreenQuery(mcpServersQuery());
   const send = useMutation(sendMessage);
   /** Only a custom server needs this, because nothing else says which one the user added here. */
   const [addedId, setAddedId] = useState<string | null>(null);
   const offer = servers && getServerOffer(addedId ?? offered, servers);
-  const isForm = offer?.type === "custom" && isLatest;
   const connected =
     offer?.type === "added" && offer.server.status === "connected" ? offer.server : null;
 
@@ -44,6 +49,9 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
     return () => clearInterval(interval);
   }, [isWaiting]);
 
+  if (isOver(offered, isLatest) && addedId === null) {
+    return null;
+  }
   return (
     <View
       style={{
@@ -63,7 +71,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
           >
             {getTitle(offer)}
           </Text>
-          {isForm ? null : <BodyText isMuted>{getText(offer)}</BodyText>}
+          {offer.type === "custom" ? null : <BodyText isMuted>{getText(offer)}</BodyText>}
         </View>
       ) : error ? null : (
         <BodyText isMuted>Loading…</BodyText>
@@ -79,7 +87,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
           label="Connect"
           write={connectMcpServer({ catalogId: offer.entry.id })}
         />
-      ) : isForm ? (
+      ) : offer?.type === "custom" ? (
         <McpConnectForm onConnected={({ id }) => setAddedId(id)} />
       ) : offer?.type === "added" && !connected ? (
         <>
@@ -93,7 +101,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
         </>
       ) : null}
       {connected ? <McpAccess server={connected} /> : null}
-      {connected && isLatest ? (
+      {connected && isLatest && !isAnswering ? (
         <Button
           label="Continue"
           isPrimary
@@ -118,14 +126,12 @@ function getTitle(offer: ServerOffer): string {
   }
 }
 
-function getText(offer: ServerOffer): string {
+function getText(offer: Exclude<ServerOffer, { type: "custom" }>): string {
   switch (offer.type) {
     case "added":
       return offer.server.status === "connected" ? "Connected" : offer.server.host;
     case "available":
       return offer.entry.description;
-    case "custom":
-      return "You can add one in Settings → Connections.";
     default:
       return "This service is not connected any more.";
   }

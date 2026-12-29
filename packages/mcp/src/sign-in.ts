@@ -45,8 +45,13 @@ const SIGN_IN_LIFETIME = "10 minutes";
 /** How much longer to wait between questions when the service says that they come too fast. */
 const SLOWER = Duration.seconds(5);
 
-/** The session of the phone that signs in, or null for a browser on this computer. */
-type Phone = string | null;
+/** The session of the other device that signs in, or null for a browser on this computer. */
+type OtherDevice = string | null;
+export type SignInPlace = {
+  readonly device: OtherDevice;
+  /** Where the browser returns to. */
+  readonly redirectUrl: string;
+};
 
 type SignInStage =
   /** The user is still in the browser. */
@@ -58,7 +63,7 @@ type SignInStage =
 type SignIn = {
   readonly target: SignInTarget;
   /** Only who began the sign-in can complete it. */
-  readonly phone: Phone;
+  readonly device: OtherDevice;
   /** Only the page that the user signs in on gets it, and it works once. */
   readonly state: string;
   readonly access: Access;
@@ -111,9 +116,9 @@ const expireSignIn = Effect.fnUntraced(function* (signIn: SignIn) {
 });
 
 /** Fails when the server is connected after all. */
-export const cancelSignIn = Effect.fnUntraced(function* (phone: Phone) {
+export const cancelSignIn = Effect.fnUntraced(function* (device: OtherDevice) {
   const { signIn } = (yield* McpSignIns).current;
-  if (signIn?.phone !== phone) {
+  if (signIn?.device !== device) {
     return;
   }
   yield* endSignIn(signIn, "The sign-in was cancelled.");
@@ -176,17 +181,14 @@ const waitForCode = Effect.fnUntraced(function* (signIn: SignIn, code: SignInCod
 });
 
 /** Registers Clanki again every time, because a server that forgot it only says so in the browser. */
-const start = Effect.fnUntraced(function* (target: SignInTarget, phone: Phone) {
-  const { getRedirectUrl } = yield* McpSettings;
+const start = Effect.fnUntraced(function* (
+  target: SignInTarget,
+  { device, redirectUrl }: SignInPlace,
+) {
   const { current, expiry, codes } = yield* McpSignIns;
   const app = findCatalogEntry(target.url)?.app;
   const state = randomBytes(32).toString("base64url");
-  const access = createAccess(
-    getRedirectUrl(phone === null ? "computer" : "phone"),
-    state,
-    null,
-    app?.clientId,
-  );
+  const access = createAccess(redirectUrl, state, null, app?.clientId);
 
   const content = yield* Effect.result(readServer(target.url, access));
   if (Result.isSuccess(content)) {
@@ -209,7 +211,7 @@ const start = Effect.fnUntraced(function* (target: SignInTarget, phone: Phone) {
   const previous = current.signIn;
   const signIn: SignIn = {
     target,
-    phone,
+    device,
     state,
     access,
     stage: { type: "open" },
@@ -232,7 +234,7 @@ const start = Effect.fnUntraced(function* (target: SignInTarget, phone: Phone) {
 export const addServer = Effect.fnUntraced(function* (
   userId: string,
   wanted: AddMcpServer,
-  phone: Phone,
+  place: SignInPlace,
 ) {
   const entry =
     "catalogId" in wanted
@@ -240,19 +242,23 @@ export const addServer = Effect.fnUntraced(function* (
       : findCatalogEntry(wanted.url);
   if (!entry) {
     return yield* "url" in wanted
-      ? start({ id: null, userId, url: wanted.url, entry: null }, phone)
+      ? start({ id: null, userId, url: wanted.url, entry: null }, place)
       : Effect.fail(new McpCatalogEntryNotFound());
   }
   const servers = yield* listStoredServers(userId);
   if (servers.some((server) => getCatalogId(server) === entry.id)) {
     return yield* Effect.fail(new McpAlreadyConnected(entry.name));
   }
-  return yield* start({ id: null, userId, url: entry.url, entry }, phone);
+  return yield* start({ id: null, userId, url: entry.url, entry }, place);
 });
 
-export const signInAgain = Effect.fnUntraced(function* (id: string, userId: string, phone: Phone) {
+export const signInAgain = Effect.fnUntraced(function* (
+  id: string,
+  userId: string,
+  place: SignInPlace,
+) {
   const { url } = yield* requireStoredServer(id, userId);
-  return yield* start({ id, userId, url, entry: null }, phone);
+  return yield* start({ id, userId, url, entry: null }, place);
 });
 
 const readAnswer = Effect.fnUntraced(function* (signIn: SignIn, { code, iss }: McpSignInAnswer) {
@@ -270,26 +276,29 @@ const readAnswer = Effect.fnUntraced(function* (signIn: SignIn, { code, iss }: M
 });
 
 /** Whoever knows the state may do this, once, from where the sign-in began. Gives the ID of the server. */
-export const completeSignIn = Effect.fnUntraced(function* (answer: McpSignInAnswer, phone: Phone) {
+export const completeSignIn = Effect.fnUntraced(function* (
+  answer: McpSignInAnswer,
+  device: OtherDevice,
+) {
   const { signIn } = (yield* McpSignIns).current;
-  if (signIn?.stage.type !== "open" || signIn.state !== answer.state || signIn.phone !== phone) {
+  if (signIn?.stage.type !== "open" || signIn.state !== answer.state || signIn.device !== device) {
     return yield* Effect.fail(new NoMcpSignIn());
   }
   yield* complete(signIn, readAnswer(signIn, answer));
   return yield* Deferred.await(signIn.outcome);
 });
 
-export const completeOnPhone = Effect.fnUntraced(function* (
+export const completeFromDevice = Effect.fnUntraced(function* (
   userId: string,
   answer: McpSignInAnswer,
-  phone: string,
+  device: string,
 ) {
-  return yield* requireServer(yield* completeSignIn(answer, phone), userId);
+  return yield* requireServer(yield* completeSignIn(answer, device), userId);
 });
 
-export const waitForSignIn = Effect.fnUntraced(function* (userId: string, phone: Phone) {
+export const waitForSignIn = Effect.fnUntraced(function* (userId: string, device: OtherDevice) {
   const { signIn } = (yield* McpSignIns).current;
-  if (signIn?.phone !== phone) {
+  if (signIn?.device !== device) {
     return yield* Effect.fail(new NoMcpSignIn());
   }
   return yield* requireServer(yield* Deferred.await(signIn.outcome), userId);

@@ -5,13 +5,13 @@ import { mcpServersApi } from "@clanki/contracts/api/endpoints";
 
 import { listServers } from "@clanki/mcp/servers";
 import { addServer } from "@clanki/mcp/sign-in";
-import { getPhone } from "#/lib/mcp.ts";
+import { getSignInPlace } from "#/lib/mcp.ts";
 
 export const mcpServersRoute = defineRoute(mcpServersApi, {
   GET: ({ userId }) => listServers(userId),
-  POST: ({ userId, session, readBody }) =>
+  POST: ({ request, userId, session, readBody }) =>
     Effect.gen(function* () {
       const wanted = yield* readBody();
-      return yield* addServer(userId, wanted, getPhone(session));
+      return yield* addServer(userId, wanted, getSignInPlace(request, session));
     }),
 });

@@ -188,7 +188,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     defineTool({
       name: OFFER_SERVER_TOOL,
       description:
-        "Show the user a card in this chat to connect a server, or to sign in to it again. This connects nothing: only the user can do that, in the card, which then has a button to go on. You get the tools of the server with their next message, so end your answer after this.",
+        "Show the user a card in this chat to connect a server, or to sign in to it again. This connects nothing: only the user can do that, in the card, which then has a button to go on. You get the tools of the server with their next message, so end your answer after this. In a web browser the card and the settings cannot connect anything, and the card says to open the Clanki app on a computer or phone: when the user sees no way to connect, tell them that instead of showing the card again.",
       inputSchema: toToolInput(offerServerSchema),
       run: ({ server }) => offerServer(userId, server),
     }),

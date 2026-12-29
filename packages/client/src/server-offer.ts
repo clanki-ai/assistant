@@ -44,6 +44,10 @@ export function getServerOffer(offered: string, servers: readonly McpServerRecor
   return entry ? { type: "available", entry } : { type: "gone" };
 }
 
+/** Whether the chat went on without the form for an address, which the user then no longer needs there. */
+export const isOver = (offered: string, isLatest: boolean) =>
+  offered === CUSTOM_SERVER && !isLatest;
+
 /** Where the user chooses what Clanki can read there, or null when signing in was enough. */
 export const getAccessUrl = ({ catalogId }: Pick<McpServerRecord, "catalogId">) =>
   mcpCatalog.find(({ id }) => id === catalogId)?.app?.accessUrl ?? null;

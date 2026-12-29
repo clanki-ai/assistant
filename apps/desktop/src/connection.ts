@@ -7,9 +7,13 @@ import { isClientError, Refused, SessionEnded } from "@clanki/client/errors";
 import type { PairingLink } from "@clanki/client/pairing-link";
 import { Platform, type ServerSession, serverSessionSchema } from "@clanki/client/platform";
 import { makeRelay, type OpenSocket } from "@clanki/client/relay";
+import { mcpServersApi, mcpSignInApi } from "@clanki/contracts/api/endpoints";
 import { API_VERSION } from "@clanki/contracts/api/schemas";
+import { MCP_RETURN_PORT_HEADER } from "@clanki/contracts/integrations/mcp";
 import { log } from "@clanki/contracts/log";
 import { parseJsonRecord, parseUnknown } from "@clanki/contracts/parse";
+
+import { createMcpReturn } from "./mcp-return.ts";
 
 export type Problem = { title: string; message: string };
 
@@ -86,6 +90,15 @@ function toProblem(error: unknown): Problem {
 export function createConnection({ vault, openSocket, onRefused }: ConnectionOptions) {
   let session: ServerSession | null = null;
   const relay = makeRelay(openSocket);
+  const mcpReturn = createMcpReturn((answer) =>
+    session
+      ? send(session, mcpSignInApi.path, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: new TextEncoder().encode(JSON.stringify(answer)),
+        })
+      : Promise.reject(new SessionEnded()),
+  );
 
   const client = makeClient(
     Layer.succeed(Platform, {
@@ -192,7 +205,13 @@ export function createConnection({ vault, openSocket, onRefused }: ConnectionOpt
       try {
         const { status, headers, body } = await send(session, `${pathname}${search}`, {
           method: request.method,
-          headers: pick(request.headers, REQUEST_HEADERS),
+          headers: {
+            ...pick(request.headers, REQUEST_HEADERS),
+            // Each of these can begin a sign-in, which then returns to this computer.
+            ...(request.method === "POST" && pathname.startsWith(mcpServersApi.path)
+              ? { [MCP_RETURN_PORT_HEADER]: String(await mcpReturn.getPort()) }
+              : {}),
+          },
           ...(request.body ? { body: new Uint8Array(await request.arrayBuffer()) } : {}),
           signal: request.signal,
         });
