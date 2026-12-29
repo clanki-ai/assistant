@@ -97,13 +97,13 @@ describe("a pairing link", () => {
     expect((await callApi(linksRoute, "POST")).status).toBe(409);
   });
 
-  it("works once, for 2 minutes, and not after it was closed", async () => {
+  it("works once, for 10 minutes, and not after it was closed", async () => {
     const used = getToken((await createLink()).href);
     await open({ link: used });
     const closed = await createLink();
     await callApi(linkRoute, "DELETE", { params: { id: closed.id } });
     const old = await createLink();
-    vi.setSystemTime(Date.now() + 2 * 60_000);
+    vi.setSystemTime(Date.now() + 10 * 60_000);
 
     for (const link of [used, getToken(closed.href), getToken(old.href)]) {
       await expect(open({ link })).rejects.toMatchObject({ status: 401 });

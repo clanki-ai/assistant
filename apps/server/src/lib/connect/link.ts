@@ -9,7 +9,7 @@ import { AppError } from "@clanki/contracts/errors";
 import { getConfig } from "#/config/index.ts";
 import {
   INVITE_LIFETIME_MINUTES,
-  PAIRING_LINK_LIFETIME_MINUTES,
+  LINK_LIFETIME_MINUTES,
   saveOneTimeToken,
 } from "#/lib/auth/links.ts";
 import { createToken } from "#/lib/auth/tokens.ts";
@@ -58,7 +58,7 @@ const createLink = Effect.fnUntraced(function* (
   return { id, href: link.href, expiresAt };
 });
 
-export const createConnectLink = createLink(PAIRING_LINK_LIFETIME_MINUTES, null);
+export const createConnectLink = createLink(LINK_LIFETIME_MINUTES, null);
 
 /**
  * Opens a session that reaches only the space of this member. It has the name of the space, so that the

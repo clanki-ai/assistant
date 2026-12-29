@@ -7,9 +7,8 @@ import { query } from "@clanki/db/service";
 
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
+/** Long enough to send a link to another device. Not longer, because others can see it on screen. */
 export const LINK_LIFETIME_MINUTES = 10;
-/** Short, because others can see a link that is on screen. */
-export const PAIRING_LINK_LIFETIME_MINUTES = 2;
 /** Long, because the owner sends it to someone else. */
 export const INVITE_LIFETIME_MINUTES = 24 * 60;
 
@@ -39,11 +38,8 @@ export const saveOneTimeToken = Effect.fnUntraced(function* (
 });
 
 /** Browsers send what is behind the `#` to no server, so the token is in no log or `Referer`. */
-export const createOneTimeLink = Effect.fnUntraced(function* (
-  baseUrl: string,
-  lifetimeMinutes: number = LINK_LIFETIME_MINUTES,
-) {
-  const { id, token, expiresAt } = yield* saveOneTimeToken(lifetimeMinutes, {
+export const createOneTimeLink = Effect.fnUntraced(function* (baseUrl: string) {
+  const { id, token, expiresAt } = yield* saveOneTimeToken(LINK_LIFETIME_MINUTES, {
     relayDevice: null,
     memberId: null,
   });

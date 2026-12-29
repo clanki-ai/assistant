@@ -2,7 +2,7 @@ import { authenticateAsync } from "expo-local-authentication";
 import { useState } from "react";
 import { Share } from "react-native";
 
-import { createPairingLink, getDeviceName, usesTailscale } from "@clanki/client/data/account";
+import { getDeviceName, replacePairingLink, usesTailscale } from "@clanki/client/data/account";
 import { useMutation } from "@clanki/client/react";
 import type { Device, PairingLink } from "@clanki/contracts/api/devices";
 import { Button } from "#/components/button.tsx";
@@ -33,7 +33,7 @@ async function confirmOwner(): Promise<"confirmed" | "cancelled"> {
 }
 
 export function ConnectDevice({ devices }: { devices: readonly Device[] }) {
-  const create = useMutation(createPairingLink);
+  const create = useMutation(replacePairingLink);
   const [shown, setShown] = useState<Shown | null>(null);
   const [checkError, setCheckError] = useState<Error | null>(null);
   const added = shown && devices.find(({ id }) => !shown.known.has(id));
@@ -50,7 +50,7 @@ export function ConnectDevice({ devices }: { devices: readonly Device[] }) {
       return;
     }
     const known = new Set(devices.map(({ id }) => id));
-    create.run(undefined, { onSuccess: (link) => setShown({ link, known }) });
+    create.run(shown?.link ?? null, { onSuccess: (link) => setShown({ link, known }) });
   };
 
   return (
