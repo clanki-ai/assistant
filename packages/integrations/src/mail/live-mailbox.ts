@@ -92,6 +92,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
 ) {
   const { provider, credentials, onError } = yield* MailSettings;
   const logins = yield* LoginLimit;
+  const outOfLogins = createLoginLimitError(provider);
   const reading = createReadingState();
   const syncs = yield* Semaphore.make(1);
   /** Open while something changed that no job was made for. */
@@ -187,7 +188,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
     const login = getNextLogin(yield* Clock.currentTimeMillis);
     nextLogin = "automatic";
     if (!(yield* logins.take(login))) {
-      return yield* Effect.fail(createLoginLimitError(provider));
+      return yield* Effect.fail(outOfLogins);
     }
     const used = yield* connectMail({
       provider,
@@ -247,10 +248,10 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
 
   function getDelay(now: number): number {
     const wait = logins.getWait(getNextLogin(now), now);
-    if (wait > 0) {
-      return wait;
+    if (isRefusal(problem) && problem !== outOfLogins) {
+      return Math.max(wait, TIMING.refusedRetryMs);
     }
-    return isRefusal(problem) ? TIMING.refusedRetryMs : getBackoff(failures);
+    return wait > 0 ? wait : getBackoff(failures);
   }
 
   const saveProblem = (message: string, isBlocked: boolean) =>
@@ -269,7 +270,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
       endsSinceSync += 1;
       const now = yield* Clock.currentTimeMillis;
       if (logins.getWait(getNextLogin(now), now) > 0 && !isRefusal(problem)) {
-        problem = createLoginLimitError(provider);
+        problem = outOfLogins;
       }
       // Servers and networks drop a connection now and then, which is no news to the user.
       if (problem && (!PASSING.has(problem.code) || endsSinceSync > 2)) {
@@ -368,7 +369,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
         return yield* Effect.fail(problem);
       }
       if (logins.getWait("user", now) > 0) {
-        return yield* Effect.fail(createLoginLimitError(provider));
+        return yield* Effect.fail(outOfLogins);
       }
       nextLogin = "user";
       Latch.openUnsafe(isWanted);
