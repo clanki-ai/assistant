@@ -1,9 +1,13 @@
 name: Desktop release
 
 on:
-  release:
-    types: [published]
-  # To build again for a release of which the build failed, or for a draft, to try this out.
+  # By "Release".
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  # To build again for a release that is already out, or for a draft, to try this out.
   workflow_dispatch:
     inputs:
       tag:
@@ -14,10 +18,10 @@ permissions:
   contents: write
 
 concurrency:
-  group: desktop-release-${{ github.event.release.tag_name || inputs.tag }}
+  group: desktop-release-${{ inputs.tag }}
 
 env:
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  TAG: ${{ inputs.tag }}
 
 jobs:
   # Apart from the installer, so that neither has the secrets of the other. Done minutes before it, so

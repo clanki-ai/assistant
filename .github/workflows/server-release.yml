@@ -1,9 +1,13 @@
 name: Server release
 
 on:
-  release:
-    types: [published]
-  # To build again for a release of which the build failed, or to try a branch on every system.
+  # By "Release".
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  # To build again for a release that is already out, or to try a branch on every system.
   workflow_dispatch:
     inputs:
       tag:
@@ -20,11 +24,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: server-release-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  group: server-release-${{ inputs.tag || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  TAG: ${{ inputs.tag }}
 
 jobs:
   install:
@@ -63,7 +67,7 @@ jobs:
 
   # Once all of them work, so that a release never has only some.
   publish:
-    if: github.event.release.tag_name || inputs.tag
+    if: inputs.tag
     needs: install
     runs-on: ubuntu-26.04
     permissions:

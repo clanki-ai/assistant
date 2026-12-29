@@ -17,15 +17,17 @@ the `.p8` file), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` of an App Store Conne
 
 ## Release
 
-Publishing a release on GitHub with a tag like `v0.4.0` starts "Desktop release", which builds the
-signed installer with that version on a Mac of GitHub and adds its files to the release. The update
-file `latest-mac.yml` goes last, so until then the release offers no update.
+Publishing a release on GitHub with a tag like `v0.4.0` starts "Release". It makes the release a
+pre-release, builds the signed installer and the archives of the server, and adds them to it. Only then
+does it become the latest release, which the site, `install.sh` and installed apps use. Until then they
+keep to the one before it. A release that you publish as a pre-release stays one.
 
 Leave the notes empty, and Claude writes them from the commits since the release before it. Notes that
 are already there stay. The app shows them with the update. `pnpm desktop:notes` shows what they would
 say now.
 
-When that build fails, run "Desktop release" from the Actions tab with the tag to build again.
+When a build fails, the release stays a pre-release. Choose "Re-run failed jobs" on that run of
+"Release" in the Actions tab.
 
 It uses these secrets of the repository: `CSC_LINK` (the certificate with its key as a `.p12` file, in
 base64), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (the contents of the `.p8` file), `APPLE_API_KEY_ID` and

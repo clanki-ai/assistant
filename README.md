@@ -17,7 +17,7 @@ A personal assistant that works on your own data, and runs on your own computer.
 You need a Mac with an Apple chip (M1 or newer) and macOS 13 or newer.
 
 1. Open the [latest version](https://github.com/clanki-ai/assistant/releases/latest) and download the
-   file that ends in `.dmg`. A version that just came out can take ten minutes to get that file.
+   file that ends in `.dmg`.
 2. Open that file, and drag Clanki to Applications.
 3. Open Clanki. It keeps itself up to date.
 
