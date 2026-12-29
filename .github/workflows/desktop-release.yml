@@ -23,7 +23,7 @@ jobs:
   # Apart from the installer, so that neither has the secrets of the other. Done minutes before it, so
   # the notes are there when the app finds the update.
   notes:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}

@@ -27,19 +27,17 @@ jobs:
   # These jobs run the code of the pull request with the token of Expo, so never that of a fork.
   update:
     if: vars.IOS_UPDATES == 'on' && github.event.action != 'closed' && contains(github.event.pull_request.labels.*.name, 'ios-preview') && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: write
     outputs:
       native: ${{ steps.native.outputs.native }}
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - uses: pnpm/action-setup@v6
-        with:
-          cache: true
       - run: pnpm install --frozen-lockfile
       - id: native
         run: pnpm --filter @clanki/mobile check:runtime-version HEAD^1
@@ -80,12 +78,12 @@ jobs:
 
   build-comment:
     needs: build
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: write
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - env:
           GH_TOKEN: ${{ github.token }}
           LINK: ${{ needs.build.outputs.link }}
@@ -96,12 +94,10 @@ jobs:
 
   clean-up:
     if: vars.IOS_UPDATES == 'on' && github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'ios-preview') && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-26.04
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-        with:
-          cache: true
       - run: pnpm install --frozen-lockfile
       # There is no branch when no update was published.
       - continue-on-error: true

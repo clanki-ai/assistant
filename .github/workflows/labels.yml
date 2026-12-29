@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   label:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/labeler@v7
         with:

@@ -34,18 +34,16 @@ jobs:
       matrix:
         # The archive is for the system that builds it. A pull request tries only one, because this is
         # slow, and a release is not published before all of them work.
-        runner: ${{ fromJSON(github.event_name == 'pull_request' && '["blacksmith-2vcpu-ubuntu-2604"]' || '["macos-latest", "blacksmith-2vcpu-ubuntu-2604", "blacksmith-2vcpu-ubuntu-2604-arm"]') }}
+        runner: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-26.04"]' || '["macos-latest", "ubuntu-26.04", "ubuntu-26.04-arm"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
-      # pnpm downloads the Node version of `devEngines`. A Mac of GitHub takes longer to unpack and save
-      # the cache than to download the packages.
+      # pnpm downloads the Node version of `devEngines`. Without a cache, because the runners
+      # of GitHub take longer to unpack and save it than to download the packages.
       - uses: pnpm/action-setup@v6
-        with:
-          cache: ${{ runner.os != 'macOS' }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm server:archive
         env:
@@ -67,7 +65,7 @@ jobs:
   publish:
     if: github.event.release.tag_name || inputs.tag
     needs: install
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
