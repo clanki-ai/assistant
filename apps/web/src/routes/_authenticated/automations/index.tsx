@@ -6,10 +6,9 @@ import { automationsQuery } from "@clanki/client/data/automations";
 import { useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { Page } from "#/components/Page.tsx";
+import { Page, PageTitle } from "#/components/Page.tsx";
 import { InlineText } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { client } from "#/lib/client.ts";
-import { formatEntityDate } from "#/lib/entities/display.ts";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
 import { summarizeTrigger } from "@clanki/contracts/chats/tool-approval/automation";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +26,7 @@ function AutomationsIndexPage() {
   return (
     <Page>
       <div className="space-y-5">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Automations</h1>
+        <PageTitle>Automations</PageTitle>
 
         <ErrorAlert
           title={`Could not ${automations ? "refresh" : "load"} the automations`}
@@ -67,24 +66,24 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
   const newestFirst = automations.toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
   return (
-    <ul className="m-0 divide-y divide-border rounded-xl border border-border p-0">
+    <ul className="m-0 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card p-0">
       {newestFirst.map((automation) => (
         <li key={automation.id}>
           <Link
             to="/automations/$id"
             params={{ id: String(automation.id) }}
-            className="block px-4 py-4 no-underline transition-colors hover:bg-muted/40"
+            className="block px-4 py-4 no-underline -outline-offset-2 transition-colors hover:bg-muted/40"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="m-0 font-heading md:truncate text-lg font-medium">
+                  <h2 className="m-0 font-heading md:truncate text-base font-medium">
                     {automation.name}
                   </h2>
                   <EnabledBadge enabled={automation.enabled} />
                 </div>
                 {automation.description ? (
-                  <p className="m-0 text-sm text-muted-foreground">{automation.description}</p>
+                  <p className="m-0 text-sm">{automation.description}</p>
                 ) : null}
               </div>
               <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -92,12 +91,6 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
 
             <p className="m-0 mt-2 text-sm text-muted-foreground">
               <InlineText text={summarizeTrigger(automation.definition.trigger)} />
-            </p>
-
-            <p className="m-0 mt-2 text-xs text-muted-foreground">
-              {automation.definition.steps.length} step
-              {automation.definition.steps.length === 1 ? "" : "s"}
-              {" · "}Updated {formatEntityDate(automation.updatedAt)}
             </p>
           </Link>
         </li>
@@ -107,5 +100,5 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
 }
 
 function EnabledBadge({ enabled }: { enabled: boolean }) {
-  return <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "On" : "Off"}</Badge>;
+  return <Badge variant={enabled ? "success" : "secondary"}>{enabled ? "On" : "Off"}</Badge>;
 }

@@ -7,12 +7,13 @@ import {
   automationsQuery,
   loadOlderAutomationRuns,
 } from "@clanki/client/data/automations";
+import { preloadRowNames } from "@clanki/client/data/entities";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { parseAutomationId } from "#/components/automations/automation-id.ts";
-import { DataChip } from "#/components/entities/DataChip.tsx";
+import { LinkedRowName } from "#/components/entities/RowValue.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { Page } from "#/components/Page.tsx";
+import { Page, PageTitle } from "#/components/Page.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
 import type {
   AutomationRunStatus,
@@ -33,13 +34,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const automationsBackTo = { to: "/automations" as const, label: "Back to automations" };
+const automationsBackTo = { to: "/automations" as const, label: "Automations" };
 
 export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
   loader: async ({ params }) => {
     const automationId = parseAutomationId(params.id);
     await Promise.all([
-      client.run(preload(automationsQuery())),
+      client.run(preload(automationsQuery())).then((automations) => {
+        const trigger = automations.find(({ id }) => id === automationId)?.definition.trigger;
+        return trigger && "entity" in trigger
+          ? client.run(preloadRowNames([trigger.entity]))
+          : null;
+      }),
       automationId === null
         ? null
         : client
@@ -77,14 +83,12 @@ function AutomationRunsPage() {
       backTo={{
         to: "/automations/$id",
         params: { id: String(automation.id) },
-        label: `Back to ${automation.name}`,
+        label: automation.name,
       }}
     >
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="m-0 font-heading text-[clamp(1.5rem,5vw,2.25rem)] font-semibold tracking-tight">
-            Recent runs
-          </h1>
+          <PageTitle>Recent runs</PageTitle>
           <p className="m-0 text-sm text-muted-foreground">{automation.name}</p>
         </div>
 
@@ -127,14 +131,13 @@ function RunList({ runs }: { runs: readonly AutomationRunSummary[] }) {
           </li>
         ))}
       </ul>
-      <Card className="hidden overflow-hidden md:block">
+      <Card className="hidden overflow-hidden py-0 md:block">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Status</TableHead>
                 <TableHead>Started</TableHead>
-                <TableHead>Finished</TableHead>
                 <TableHead>Started by</TableHead>
                 <TableHead>What went wrong</TableHead>
               </TableRow>
@@ -147,16 +150,12 @@ function RunList({ runs }: { runs: readonly AutomationRunSummary[] }) {
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
                     {run.startedAt ? formatEntityDate(run.startedAt) : "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">
-                    {run.finishedAt ? formatEntityDate(run.finishedAt) : "—"}
+                    <FinishTime run={run} />
                   </TableCell>
                   <TableCell className="text-sm">
                     <RunTrigger trigger={run.trigger} />
                   </TableCell>
-                  <TableCell className="min-w-64 text-sm whitespace-normal text-destructive">
-                    {run.error ?? "—"}
-                  </TableCell>
+                  <TableCell className="min-w-64 text-sm whitespace-normal">{run.error}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -164,6 +163,15 @@ function RunList({ runs }: { runs: readonly AutomationRunSummary[] }) {
         </div>
       </Card>
     </>
+  );
+}
+
+/** Most runs end in the minute that they started in, and then it says nothing new. */
+function FinishTime({ run: { startedAt, finishedAt } }: { run: AutomationRunSummary }) {
+  const start = startedAt && formatEntityDate(startedAt);
+  const finish = finishedAt && formatEntityDate(finishedAt);
+  return finish === null || finish === start ? null : (
+    <span className="block text-xs text-muted-foreground">Finished {finish}</span>
   );
 }
 
@@ -179,7 +187,7 @@ function RunCard({ run }: { run: AutomationRunSummary }) {
           {run.startedAt ? `Started ${formatEntityDate(run.startedAt)}` : "Not started"}
           {run.finishedAt ? ` · Finished ${formatEntityDate(run.finishedAt)}` : ""}
         </p>
-        {run.error ? <p className="m-0 text-sm text-destructive">{run.error}</p> : null}
+        {run.error ? <p className="m-0 text-sm">{run.error}</p> : null}
       </CardContent>
     </Card>
   );
@@ -193,18 +201,20 @@ function RunTrigger({ trigger }: { trigger: Trigger }) {
     <Link
       to="/data/$entity/$rowId"
       params={{ entity: trigger.entity, rowId: String(trigger.rowId) }}
-      className="touch-target underline-offset-4 hover:underline"
+      className="touch-target underline decoration-ring underline-offset-4 hover:decoration-foreground"
     >
-      <DataChip>
-        {toReadableName(trigger.entity)} #{trigger.rowId}
-      </DataChip>
+      <LinkedRowName
+        entity={trigger.entity}
+        rowId={trigger.rowId}
+        fallback={`${toReadableName(trigger.entity)} #${trigger.rowId}`}
+      />
     </Link>
   );
 }
 
 function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
   const variant =
-    status === "success" ? "default" : status === "failed" ? "destructive" : "secondary";
+    status === "success" ? "success" : status === "failed" ? "destructive" : "secondary";
 
   return <Badge variant={variant}>{AUTOMATION_RUN_LABELS[status]}</Badge>;
 }
