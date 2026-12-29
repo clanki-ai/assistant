@@ -3,6 +3,7 @@ import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-rout
 
 import { checkSession, openSession } from "@clanki/client/data/session";
 import { isClientError, Unreachable } from "@clanki/client/errors";
+import { WHERE_TO_GET_A_LINK } from "@clanki/client/pairing-link";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
 import { useThemeMode } from "#/lib/theme-mode.ts";
@@ -83,10 +84,7 @@ function ConnectPage() {
             </Link>
           ) : (
             <>
-              <p>
-                In the Clanki app on your computer, open Settings and choose “Connect a phone”. Scan
-                the code with the camera of this device.
-              </p>
+              <p>{WHERE_TO_GET_A_LINK} Scan the code with the camera of this device.</p>
               <p>
                 Without the app, start Clanki again in a terminal on your computer. Open the link
                 that it shows in this browser. It works once, for 10 minutes.

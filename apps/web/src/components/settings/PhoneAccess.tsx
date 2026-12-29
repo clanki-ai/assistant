@@ -146,8 +146,8 @@ function Pairing({ known }: { known: Set<string> | null }) {
         </DialogDescription>
       </DialogHeader>
       <p className="text-sm">
-        On another computer, choose “Connect to another computer…” in the Connection menu of the
-        Clanki app, and paste the link there.
+        On another computer, choose “Connect to my Clanki” in the Clanki app, at the first start or
+        in the Connection menu, and paste the link there.
       </p>
       <ErrorAlert title="Could not check whether the device is connected" error={error} />
       <PairingCode key={attempt} onRenew={() => setAttempt(attempt + 1)} />

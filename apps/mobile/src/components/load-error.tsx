@@ -15,7 +15,7 @@ type LoadErrorProps = {
 export function LoadError({ title, error, isRetrying, onRetry }: LoadErrorProps) {
   const connection = useConnection();
   const space = useSpace();
-  const computer = space === null ? "your computer" : `“${space}” right now`;
+  const computer = space === null ? "your Clanki" : `“${space}” right now`;
   const isUnreachable = error instanceof Unreachable;
   return (
     <ErrorAlert

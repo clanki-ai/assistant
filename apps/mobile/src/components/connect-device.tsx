@@ -87,7 +87,7 @@ function DeviceLink({ link }: { link: PairingLink }) {
       detail={[
         usesTailscale(link) ? "Connect Tailscale on the other device first." : null,
         "On a phone, scan this code in the Clanki app.",
-        "On a computer, choose “Connect to another computer…” in the Connection menu of the Clanki app, and paste the link.",
+        "On a computer, choose “Connect to my Clanki” in the Clanki app, at the first start or in the Connection menu, and paste the link.",
         `It works once, until ${formatTime(expiresAt)}.`,
       ]
         .filter((text) => text !== null)

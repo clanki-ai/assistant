@@ -9,6 +9,10 @@ export type PairingLink = {
   token: string;
 };
 
+/** For every place that asks for a link. */
+export const WHERE_TO_GET_A_LINK =
+  "Get a code or link in Settings, on any device that already uses your Clanki. A server also shows one when you set it up.";
+
 export type PairingLinkProblem = "not-a-link" | "not-secure";
 
 const TOKEN = /^#([\w-]{22}\.[\w-]{43})$/;
