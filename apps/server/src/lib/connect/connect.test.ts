@@ -369,14 +369,14 @@ it("counts wrong links by device, whatever address it claims", async () => {
   expect(statuses).toStrictEqual([...Array.from({ length: 10 }, () => 401), 429]);
 });
 
-it("allows an unused link at the relay for 2 minutes, and a paired device until its session ends", async () => {
+it("allows an unused link at the relay for 10 minutes, and a paired device until its session ends", async () => {
   const phone = await setUpPhone();
   const { devices } = phone.socket;
   expect(devices).toHaveLength(1);
   const { session } = await pair(phone);
   await runEffect(createConnectLink);
   await eventually(() => expect(phone.socket.devices).toHaveLength(2));
-  vi.setSystemTime(Date.now() + 2 * 60_000);
+  vi.setSystemTime(Date.now() + 10 * 60_000);
   await eventually(() => expect(phone.socket.devices).toStrictEqual(devices));
 
   await runEffect(deleteSession(session?.id ?? ""));

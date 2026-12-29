@@ -91,6 +91,10 @@ export const usesTailscale = ({ href }: PairingLink) => new URL(href).protocol =
 export const deletePairingLink = (id: string) =>
   request(pairingLinkApi, "DELETE", { params: { id }, keepalive: true });
 
+/** Connect allows few devices, and an unused link counts as one. */
+export const replacePairingLink = (previous: PairingLink | null) =>
+  previous ? Effect.andThen(deletePairingLink(previous.id), createPairingLink) : createPairingLink;
+
 /**
  * The computer looks for updates itself. This only asks whether one is ready, which the phone app
  * may do too.
