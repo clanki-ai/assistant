@@ -107,17 +107,17 @@ const update = (steps: unknown[], current: unknown[]) =>
 
 it("tells what a new automation does, and where data goes", () => {
   expect(print(view("create_automation", { name: "Track parcels", definition }))).toStrictEqual([
-    "* Starts when a row is added to [table Email]",
+    "* Starts when something is added to [table Email]",
     "1 Ask the AI",
-    "Reads [Subject] of the [table Email] row",
+    "Reads [Subject] of the [table Email]",
     "Find the carrier.",
     "Carrier: text",
-    "2 Add a row to [table Parcel]",
+    "2 Add an item to [table Parcel]",
     "Carrier: [Carrier] from step 1",
-    "Note: “From ” + [Subject] of the [table Email] row",
+    "Note: “From ” [Subject] of the [table Email]",
     "3 Send data to [hooks.example.com]",
     "Sends it to [https://hooks.example.com/in]",
-    "! This address gets the whole [table Email] row, and the results of all earlier steps.",
+    "! This address gets the whole [table Email] item, and the results of all earlier steps.",
   ]);
 });
 
@@ -135,7 +135,7 @@ it("names the server of a tool from what is connected, and shows all of the inpu
   expect(print(view("create_automation", input)).slice(1)).toStrictEqual([
     "1 Use [Create note] from [Notes]",
     "Sends this to [notes.example]",
-    "Note › Title: [Subject] of the [table Email] row",
+    "Note › Title: [Subject] of the [table Email]",
     "Note › Tags › 0: mail",
     "Note › Tags › 1: 1",
     "! Clanki does not ask you before each of these calls.",
@@ -167,11 +167,11 @@ it("tells when a scheduled automation runs, and what it sends", () => {
   const input = { name: "Digest", definition: { ...definition, trigger, steps: [webhook, add] } };
 
   expect(print(view("create_automation", input))).toStrictEqual([
-    "* Starts on a schedule: At 08:00, Monday through Friday, in [Europe/Amsterdam]",
+    "* Starts every weekday at 08:00, Amsterdam time",
     "1 Send data to [hooks.example.com]",
     "Sends it to [https://hooks.example.com/in]",
     "! This address gets the times of the schedule.",
-    "2 Add a row to [table Parcel]",
+    "2 Add an item to [table Parcel]",
     "Since: the time of the previous run",
   ]);
 });
@@ -188,7 +188,7 @@ it("shows the text of a notification, and who else gets it", () => {
   expect(print(view("create_automation", input)).slice(-4)).toStrictEqual([
     "2 Send a notification to your phones",
     "Title: New parcel",
-    "Message: “From ” + [Carrier] from step 1",
+    "Message: “From ” [Carrier] from step 1",
     "! Expo and Apple deliver this text, so they can read it.",
   ]);
 });
@@ -198,7 +198,7 @@ it("shows a cron expression that is broken as it is", () => {
   const input = { name: "Digest", definition: { ...definition, trigger, steps: [webhook] } };
 
   expect(print(view("create_automation", input))[0]).toBe(
-    "* Starts on a schedule: [0 25 * * *], in [Europe/Amsterdam]",
+    "* Starts on a schedule: [0 25 * * *], Amsterdam time",
   );
 });
 
@@ -233,26 +233,26 @@ it("says in words which row a step changes, and which conditions it has", () => 
   const input = { name: "a", definition: { ...definition, trigger, steps } };
 
   expect(print(view("create_automation", input))).toStrictEqual([
-    "* Starts when a row is added to [table Email]",
+    "* Starts when something is added to [table Email]",
     "Only if [Is read] is no",
     "1 Ask the AI",
-    "Reads [Subject] of the [table Email] row",
+    "Reads [Subject] of the [table Email]",
     "Find the carrier.",
     "Is parcel: yes or no",
     "Weight: a number, can be missing: In grams",
     "Shops: a list",
     "Shops › Each: several values",
     "Shops › Each › Name: text",
-    "2 Add a row to [table Parcel]",
+    "2 Add an item to [table Parcel]",
     "Only if [Is parcel] from step 1 is yes",
-    "3 Change a row of [table Parcel]",
-    "Changes the row from step 2",
+    "3 Change an item in [table Parcel]",
+    "Changes the item from step 2",
     "Is new: yes",
-    "4 Change a row of [table Email]",
-    "Changes the row that started it",
+    "4 Change an item in [table Email]",
+    "Changes the item that started it",
     "Is new: yes",
-    "5 Change a row of [table Shop]",
-    "Changes the row whose number is the number of the [table Email] row",
+    "5 Change an item in [table Shop]",
+    "Changes the item whose number is the number of the [table Email] item",
     "Is new: yes",
   ]);
 });
@@ -288,8 +288,8 @@ it("shows only what an update changes", () => {
   const values = { carrier: insert.values.carrier, note: "None" };
 
   expect(update([agent, { ...insert, values }, webhook], [agent, insert, webhook])).toStrictEqual([
-    "2 Add a row to [table Parcel]",
-    "- Note: “From ” + [Subject] of the [table Email] row",
+    "2 Add an item to [table Parcel]",
+    "- Note: “From ” [Subject] of the [table Email]",
     "+ Note: None",
   ]);
 });
@@ -362,13 +362,13 @@ it("keeps the warning of a webhook that changes, and shows steps that come and g
   const moved = { ...webhook, method: "PUT" };
 
   expect(update([agent, moved], [agent, webhook, insert])).toStrictEqual([
-    "- 3 Add a row to [table Parcel]",
+    "- 3 Add an item to [table Parcel]",
     "Carrier: [Carrier] from step 1",
-    "Note: “From ” + [Subject] of the [table Email] row",
+    "Note: “From ” [Subject] of the [table Email]",
     "2 Send data to [hooks.example.com]",
     "- Sends it to [https://hooks.example.com/in]",
     "+ Sends it to replace what is at [https://hooks.example.com/in]",
-    "! This address gets the whole [table Email] row, and the results of all earlier steps.",
+    "! This address gets the whole [table Email] item, and the results of all earlier steps.",
   ]);
 });
 
@@ -430,10 +430,10 @@ it("says what a link means, and names it when it differs from the table", () => 
 
   expect(write(plain.title)).toBe("Link [table Parcel] to [table Shop]");
   expect(write(plain.summary)).toBe(
-    "Each row in [table Parcel] can point to a row in [table Shop].",
+    "Each item in [table Parcel] can point to an item in [table Shop].",
   );
   expect(write(view("create_link", { ...link, linkName: "sold_by", required: true }).summary)).toBe(
-    "Each row in [table Parcel] must point to a row in [table Shop], as its “Sold by”.",
+    "Each item in [table Parcel] must point to an item in [table Shop], as its “Sold by”.",
   );
 });
 
@@ -592,7 +592,7 @@ it("tells what an automation does to a calendar", () => {
     print(view("create_automation", { name: "Block", definition: steps })).slice(1),
   ).toStrictEqual([
     "1 Change an event in your iCloud calendar",
-    "Event: the number of the [table Email] row",
+    "Event: the number of the [table Email] item",
     "Title: Busy",
     "! When the event repeats, this changes all its times.",
     "! Clanki does not ask you before each of these.",

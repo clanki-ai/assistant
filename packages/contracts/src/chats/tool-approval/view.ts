@@ -115,7 +115,7 @@ function describeModification({ name, description, addColumns, columnDescription
     title: addsColumns
       ? ["Add to table ", tableOf(name)]
       : ["Describe table ", tableOf(name), " differently"],
-    summary: [addsColumns ? "Each row can also store:" : "The data itself stays the same."],
+    summary: [addsColumns ? "Each item can also store:" : "The data itself stays the same."],
     names: listNames(addColumns),
     blocks: quoteDescriptions(description, [
       ...listDescriptions(addColumns),
@@ -132,9 +132,9 @@ function describeLink({ source, target, linkName, required }: Link) {
   return {
     title: ["Link ", tableOf(source), " to ", tableOf(target)],
     summary: [
-      "Each row in ",
+      "Each item in ",
       tableOf(source),
-      ` ${required ? "must" : "can"} point to a row in `,
+      ` ${required ? "must" : "can"} point to an item in `,
       tableOf(target),
       `${role}.`,
     ],
@@ -245,7 +245,7 @@ function describe(
         ...EMPTY,
         title: ["Create table ", tableOf(details.name)],
         summary: [
-          details.columns.length > 0 ? "Each row can store:" : "It starts without any columns.",
+          details.columns.length > 0 ? "Each item can store:" : "It starts without any columns.",
         ],
         names: listNames(details.columns),
         blocks: quoteDescriptions(details.description, listDescriptions(details.columns)),
