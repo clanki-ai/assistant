@@ -1,34 +1,71 @@
 import { posix } from "node:path";
 
-import type { Method } from "@clanki/contracts/api/contract";
-import {
-  appApi,
-  appQueryApi,
-  appsApi,
-  changesApi,
-  entitiesApi,
-  mcpSignInCallbackApi,
-  rowsApi,
-} from "@clanki/contracts/api/endpoints";
+import { mcpSignInCallbackApi } from "@clanki/contracts/api/endpoints";
 
 /** Opens, shows and ends sessions, so it checks them itself. */
 const SESSION_API_PATH = "/api/session";
 
 /**
- * What a guest may reach of all that needs a session, where the handler gives them only what is in
- * their space. Every other route answers a guest as it answers someone without a session.
+ * Who may call what, for every method that is not only for the owner, on any of their devices:
+ * - `guest`: also a member of a space. The handler gets the `reach` that it must keep to.
+ * - `app`: the owner, in the desktop app or the phone app.
+ * - `desktop`: the owner, in the desktop app.
+ * - `open`: anyone. The handler checks access itself.
+ *
+ * Every other route answers a guest as it answers someone without a session.
  */
-const OPEN_TO_GUESTS = new Set([
-  `GET ${appsApi.path}`,
-  `GET ${appApi.path}`,
-  `POST ${appQueryApi.path}`,
-  `GET ${entitiesApi.path}`,
-  `GET ${rowsApi.path}`,
-  `GET ${changesApi.path}`,
-]);
+const EXCEPTIONS = {
+  "GET /api/apps": "guest",
+  "GET /api/apps/$slug": "guest",
+  "POST /api/app-query": "guest",
+  "GET /api/entities": "guest",
+  "GET /api/entities/$entity/rows": "guest",
+  "GET /api/changes": "guest",
 
-export const isOpenToGuests = (method: Method, routePath: string) =>
-  OPEN_TO_GUESTS.has(`${method} ${routePath}`);
+  "GET /api/desktop-update": "app",
+  "POST /api/desktop-update": "app",
+  "POST /api/mcp-servers": "app",
+  "POST /api/mcp-servers/$id/sign-in": "app",
+  "GET /api/mcp-sign-in": "app",
+  "POST /api/mcp-sign-in": "app",
+  "DELETE /api/mcp-sign-in": "app",
+  "POST /api/pairing-links": "app",
+  "DELETE /api/pairing-links/$id": "app",
+
+  "GET /api/connect": "desktop",
+  "PUT /api/connect": "desktop",
+  "GET /api/connect/account": "desktop",
+  "POST /api/connect/account": "desktop",
+  "DELETE /api/connect/account": "desktop",
+  "GET /api/tailscale": "desktop",
+  "PUT /api/tailscale": "desktop",
+
+  "GET /api/session": "open",
+  "POST /api/session": "open",
+  "DELETE /api/session": "open",
+  "GET /api/mcp-sign-in/callback": "open",
+} as const;
+type Exceptions = typeof EXCEPTIONS;
+
+export type Access = "owner" | Exceptions[keyof Exceptions];
+
+/** Of a path that the compiler knows, so that a handler gets only what its access allows. */
+export type AccessOf<Name extends string, Path extends string> = string extends Path
+  ? Access
+  : `${Name} ${Path}` extends infer Route extends keyof Exceptions
+    ? Exceptions[Route]
+    : "owner";
+
+const isException = (route: string): route is keyof Exceptions => Object.hasOwn(EXCEPTIONS, route);
+
+export function getAccess<Name extends string, Path extends string>(
+  method: Name,
+  routePath: Path,
+): AccessOf<Name, Path>;
+export function getAccess(method: string, routePath: string): Access {
+  const route = `${method} ${routePath}`;
+  return isException(route) ? EXCEPTIONS[route] : "owner";
+}
 
 /**
  * Where requests through Connect go to. The server gives it to them itself, so a device cannot claim

@@ -128,7 +128,7 @@ export const exchangeForSession = Effect.fnUntraced(function* (
   }
 
   if (app) {
-    return apiSuccess({ token: yield* createSession("app", app, redeemed) });
+    return apiSuccess({ token: yield* createSession("app", app, redeemed) }, 200);
   }
 
   const previous = yield* findSession(readSessionCookie(request, auth.trustedOrigins), "cookie");

@@ -10,8 +10,6 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 /** Holds its data, so that the compiler can compare it with the contract of the route. */
 export class ApiResponse<Data> extends Response {
   readonly data: Data;
-  /** False for a guest, because the number of the last change counts those that they may not see. */
-  tellsChange = true;
 
   constructor(data: Data, init: ResponseInit) {
     super(null, init);
@@ -19,20 +17,27 @@ export class ApiResponse<Data> extends Response {
   }
 }
 
+const isApiResponse = (answer: unknown): answer is ApiResponse<unknown> =>
+  answer instanceof ApiResponse;
+
+/** Of what a handler gives: its data, an `ApiResponse` around it, or a response that is not JSON. */
 export function writeAnswer<Data>(
-  { data, status, headers, tellsChange }: ApiResponse<Data>,
+  answer: unknown,
   schema: Schema.Codec<Data, unknown>,
   change?: number,
 ): Response {
+  if (answer instanceof Response && !isApiResponse(answer)) {
+    return answer;
+  }
+  const { data, status, headers } = isApiResponse(answer)
+    ? answer
+    : new ApiResponse(answer, { status: 200 });
   if (status === 204) {
     return new Response(null, { status, headers });
   }
-  const encoded = Schema.encodeResult(schema)(data);
+  const encoded = Schema.encodeUnknownResult(schema)(data);
   return Result.isSuccess(encoded)
-    ? Response.json(
-        { data: encoded.success, change: tellsChange ? change : undefined },
-        { status, headers },
-      )
+    ? Response.json({ data: encoded.success, change }, { status, headers })
     : handleApiError(new Error(`The answer does not match its schema: ${encoded.failure.message}`));
 }
 
@@ -45,7 +50,8 @@ export class ApiErrorResponse extends Response {
   }
 }
 
-export function apiSuccess<const Data>(data: Data, status = 200): ApiResponse<Data> {
+/** For a handler that answers with another status than 200. Otherwise it gives only the data. */
+export function apiSuccess<const Data>(data: Data, status: number): ApiResponse<Data> {
   return new ApiResponse(data, { status });
 }
 

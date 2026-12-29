@@ -3,8 +3,6 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { pairingLinksApi } from "@clanki/contracts/api/endpoints";
 
-import { runAppApiEffect } from "#/lib/api/effect.ts";
-import { apiSuccess } from "#/lib/api/response.ts";
 import { createOneTimeLink } from "#/lib/auth/links.ts";
 import { isConnectOn } from "#/lib/connect/devices.ts";
 import { createConnectLink } from "#/lib/connect/link.ts";
@@ -24,14 +22,12 @@ export const pairingLinksRoute = defineRoute(pairingLinksApi, {
    * Also for the apps on other devices, because a server without a screen has no other way. They see all
    * data already. Never has the address of the request, which a phone cannot open.
    */
-  POST: ({ request }) =>
-    runAppApiEffect(request, () =>
-      Effect.gen(function* () {
-        if (yield* isConnectOn) {
-          return apiSuccess(yield* createConnectLink);
-        }
-        const address = (yield* getPhoneAddress) ?? (yield* Effect.fail(new NotReachable()));
-        return apiSuccess(yield* createOneTimeLink(address));
-      }),
-    ),
+  POST: () =>
+    Effect.gen(function* () {
+      if (yield* isConnectOn) {
+        return yield* createConnectLink;
+      }
+      const address = (yield* getPhoneAddress) ?? (yield* Effect.fail(new NotReachable()));
+      return yield* createOneTimeLink(address);
+    }),
 });

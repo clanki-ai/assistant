@@ -120,17 +120,25 @@ export const automationsApi = defineApi("/api/automations", {
   }),
   POST: endpoint({ body: createAutomationSchema, data: automationRecordSchema }),
 });
-export const automationApi = defineApi("/api/automations/$id", {
-  PATCH: endpoint({ body: updateAutomationSchema, data: automationRecordSchema }),
-  DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
-});
-export const automationRunsApi = defineApi("/api/automations/$id/runs", {
-  GET: readEndpoint({
-    query: listAutomationRunsQuerySchema,
-    data: Schema.Array(automationRunSummarySchema),
-    topics: (getParam) => [topics.automationRuns(getParam("id"))],
-  }),
-});
+export const automationApi = defineApi(
+  "/api/automations/$id",
+  {
+    PATCH: endpoint({ body: updateAutomationSchema, data: automationRecordSchema }),
+    DELETE: endpoint({ data: Schema.Struct({ deleted: isTrue }) }),
+  },
+  { id: "automation id" },
+);
+export const automationRunsApi = defineApi(
+  "/api/automations/$id/runs",
+  {
+    GET: readEndpoint({
+      query: listAutomationRunsQuerySchema,
+      data: Schema.Array(automationRunSummarySchema),
+      topics: (getParam) => [topics.automationRuns(getParam("id"))],
+    }),
+  },
+  { id: "automation id" },
+);
 
 /** Everything below `/api/chats` is about the thread or one of its tasks. */
 export const threadApi = defineApi("/api/thread", {
@@ -154,9 +162,13 @@ export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
   POST: endpoint({ body: userMessageSchema, data: chatSchema }),
 });
 /** Only for a message that still waits. */
-export const chatMessageApi = defineApi("/api/chats/$chatId/messages/$messageId", {
-  DELETE: endpoint({ data: Schema.Struct({ removed: isTrue }) }),
-});
+export const chatMessageApi = defineApi(
+  "/api/chats/$chatId/messages/$messageId",
+  {
+    DELETE: endpoint({ data: Schema.Struct({ removed: isTrue }) }),
+  },
+  { messageId: "message id" },
+);
 export const chatTasksApi = defineApi("/api/chats/$chatId/tasks", {
   GET: readEndpoint({
     data: Schema.Array(taskSchema),
@@ -247,10 +259,14 @@ export const rowsApi = defineApi("/api/entities/$entity/rows", {
   }),
   POST: endpoint({ body: insertRowsBodySchema, data: Schema.Array(rowRecordSchema) }),
 });
-export const rowApi = defineApi("/api/entities/$entity/rows/$rowId", {
-  PATCH: endpoint({ body: updateRowBodySchema, data: rowRecordSchema }),
-  DELETE: endpoint({ data: rowRecordSchema }),
-});
+export const rowApi = defineApi(
+  "/api/entities/$entity/rows/$rowId",
+  {
+    PATCH: endpoint({ body: updateRowBodySchema, data: rowRecordSchema }),
+    DELETE: endpoint({ data: rowRecordSchema }),
+  },
+  { rowId: "row id" },
+);
 export const linksApi = defineApi("/api/links", {
   GET: readEndpoint({ data: Schema.Array(linkRecordSchema), topics: () => [topics.entities] }),
 });
@@ -318,21 +334,33 @@ export const integrationsApi = defineApi("/api/integrations", {
     data: integrationRecordSchema,
   }),
 });
-export const integrationApi = defineApi("/api/integrations/$id", {
-  DELETE: endpoint({ data: integrationRecordSchema }),
-});
-export const integrationSyncApi = defineApi("/api/integrations/$id/sync", {
-  POST: endpoint({ data: Schema.Null }),
-});
+export const integrationApi = defineApi(
+  "/api/integrations/$id",
+  {
+    DELETE: endpoint({ data: integrationRecordSchema }),
+  },
+  { id: "integration id" },
+);
+export const integrationSyncApi = defineApi(
+  "/api/integrations/$id/sync",
+  {
+    POST: endpoint({ data: Schema.Null }),
+  },
+  { id: "integration id" },
+);
 
 /** Which calendars of iCloud there are, and which of them the user wants. */
-export const integrationCalendarsApi = defineApi("/api/integrations/$id/calendars", {
-  GET: readEndpoint({
-    data: Schema.Array(icloudCalendarSchema),
-    topics: () => [topics.integrations],
-  }),
-  PATCH: endpoint({ body: chooseCalendarSchema, data: Schema.Array(icloudCalendarSchema) }),
-});
+export const integrationCalendarsApi = defineApi(
+  "/api/integrations/$id/calendars",
+  {
+    GET: readEndpoint({
+      data: Schema.Array(icloudCalendarSchema),
+      topics: () => [topics.integrations],
+    }),
+    PATCH: endpoint({ body: chooseCalendarSchema, data: Schema.Array(icloudCalendarSchema) }),
+  },
+  { id: "integration id" },
+);
 
 export const mcpServersApi = defineApi("/api/mcp-servers", {
   GET: readEndpoint({

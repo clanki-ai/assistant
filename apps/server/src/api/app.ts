@@ -1,5 +1,5 @@
 import { apiError, handleApiError } from "#/lib/api/response.ts";
-import { isApiPath, isOpenToGuests, isProtectedApiRequest } from "#/lib/auth-policy.ts";
+import { getAccess, isApiPath, isProtectedApiRequest } from "#/lib/auth-policy.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { runEffect } from "#/lib/services.ts";
@@ -38,7 +38,8 @@ export function createApp(routes: ApiRoute[]) {
     const isHead = request.method === "HEAD";
     const method = found?.route.methods.find((name) => name === (isHead ? "GET" : request.method));
     if (isProtectedApiRequest(request)) {
-      const allowsGuests = found && method ? isOpenToGuests(method, found.route.path) : false;
+      const allowsGuests =
+        found && method ? getAccess(method, found.route.path) === "guest" : false;
       const refusal = await refuseWithoutSession(request, allowsGuests);
       if (refusal) {
         return refusal;

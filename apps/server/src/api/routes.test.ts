@@ -22,18 +22,15 @@ class WorkBegins extends AppError {
     super("The checks let this through", "work_begins", WORK_BEGINS);
   }
 }
-const beginWork = vi.fn<(userId: string) => Effect.Effect<never, WorkBegins>>(() =>
+const beginWork = vi.fn<(caller: object) => Effect.Effect<never, WorkBegins>>(() =>
   Effect.fail(new WorkBegins()),
 );
 vi.mock(import("#/lib/api/effect.ts"), async (importOriginal) => {
   const original = await importOriginal();
   return {
     ...original,
-    runAuthenticatedApiEffect: (request) => original.runAuthenticatedApiEffect(request, beginWork),
-    runDesktopApiEffect: (request) => original.runDesktopApiEffect(request, beginWork),
-    runAppApiEffect: (request) => original.runAppApiEffect(request, beginWork),
-    runSpaceApiEffect: (request) =>
-      original.runSpaceApiEffect(request, (_reach, { userId }) => beginWork(userId)),
+    runForCaller: (request, access, _work, options) =>
+      original.runForCaller(request, access, beginWork, options),
   };
 });
 // No database is open, so a handler that does anything before its checks fails in another way.
@@ -190,12 +187,12 @@ it("begins the work of every route for the user of the desktop app", async () =>
   for (const { route, method } of isOpen) {
     expect((await send(method, fill(route.path))).status).toBe(WORK_BEGINS);
   }
-  expect(beginWork.mock.calls.map(([userId]) => userId)).toStrictEqual(
-    isOpen.map(() => testSession.userId),
+  expect(beginWork.mock.calls).toMatchObject(
+    isOpen.map(() => [{ session: { userId: testSession.userId } }]),
   );
 });
 
-// Before a route joins this list, its handler must keep to the space of the guest.
+// Before a route joins this list, its handler must keep to the `reach` of the guest.
 it.each(["app", "browser", "desktop"] as const)(
   "lets a guest with the session of a %s begin only this, in the app and in its handler",
   async (kind) => {

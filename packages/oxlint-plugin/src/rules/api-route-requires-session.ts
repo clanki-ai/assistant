@@ -1,73 +1,37 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-const sessionChecks = new Map([
-  ["runAppApiEffect", "#/lib/api/effect.ts"],
-  ["runAuthenticatedApiEffect", "#/lib/api/effect.ts"],
-  ["runDesktopApiEffect", "#/lib/api/effect.ts"],
-  ["runSpaceApiEffect", "#/lib/api/effect.ts"],
-]);
+const shapeMessage =
+  'Write an API route as `export const filmsRoute = defineRoute(filmsApi, { GET: … })`, with `defineRoute` from "#/api/route.ts". It checks the session, which another shape can leave out. Exceptions belong in `lib/auth-policy.ts`.';
 
-/** Under another name, a check of any session could look like that of the desktop app. */
-function isSessionCheck(specifier: ESTree.Node, source: string): boolean {
+/** Under another name, or from another module, it could be something that checks no session. */
+function isDefineRoute(specifier: ESTree.Node, source: string): boolean {
   return (
+    source === "#/api/route.ts" &&
     specifier.type === "ImportSpecifier" &&
     specifier.imported.type === "Identifier" &&
-    specifier.imported.name === specifier.local.name &&
-    sessionChecks.get(specifier.local.name) === source
-  );
-}
-
-/** A default in the context could do work before the check. */
-function isPlainContext(param: ESTree.Node | undefined): boolean {
-  return (
-    param?.type === "ObjectPattern" &&
-    param.properties.every(
-      (part) => part.type === "Property" && part.shorthand && part.value.type === "Identifier",
-    )
-  );
-}
-
-/** In any other form, something could run before the check, or go on without its outcome. */
-function checksSession(handler: ESTree.Node, imported: Set<string>): boolean {
-  if (handler.type !== "ArrowFunctionExpression" || handler.body.type !== "CallExpression") {
-    return false;
-  }
-  const { callee, arguments: given } = handler.body;
-  const [request, work] = given;
-  return (
-    handler.params.length === 1 &&
-    isPlainContext(handler.params[0]) &&
-    callee.type === "Identifier" &&
-    imported.has(callee.name) &&
-    given.length === 2 &&
-    request?.type === "Identifier" &&
-    request.name === "request" &&
-    work !== undefined &&
-    isFunction(work)
-  );
-}
-
-const shapeMessage =
-  "Write an API route as `export const filmsRoute = defineRoute(filmsApi, { GET: … })`, with every handler in place. In another shape, its session checks cannot be checked.";
-
-function isRouteDefinition(node: ESTree.Node | null | undefined): node is ESTree.CallExpression {
-  return (
-    node?.type === "CallExpression" &&
-    node.callee.type === "Identifier" &&
-    node.callee.name === "defineRoute"
+    specifier.imported.name === "defineRoute" &&
+    specifier.local.name === "defineRoute"
   );
 }
 
 export const apiRouteRequiresSession = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Require every API handler to check the session itself." },
+    docs: {
+      description: "Require every API route to come from `defineRoute`, which checks the session.",
+    },
   },
   create(context) {
     const reportShape = (node: ESTree.Node) => context.report({ node, message: shapeMessage });
     const isList = context.filename.endsWith("api/routes.ts");
     const importedRoutes = new Set<string>();
-    const importedChecks = new Set<string>();
+    let hasDefineRoute = false;
+
+    const isRouteDefinition = (node: ESTree.Node | null | undefined) =>
+      hasDefineRoute &&
+      node?.type === "CallExpression" &&
+      node.callee.type === "Identifier" &&
+      node.callee.name === "defineRoute";
 
     return {
       ImportDeclaration(node) {
@@ -75,20 +39,9 @@ export const apiRouteRequiresSession = defineRule({
           if (isList && node.source.value.startsWith("./routes/")) {
             importedRoutes.add(specifier.local.name);
           }
-          if (isSessionCheck(specifier, node.source.value)) {
-            importedChecks.add(specifier.local.name);
+          if (isDefineRoute(specifier, node.source.value)) {
+            hasDefineRoute = true;
           }
-        }
-      },
-      Identifier(node) {
-        if (node.name !== "defineRoute") {
-          return;
-        }
-        const { parent } = node;
-        const isImport = parent.type === "ImportSpecifier" && parent.local.name === "defineRoute";
-        const isCall = isRouteDefinition(parent) && parent.callee === node;
-        if (!isImport && !isCall) {
-          reportShape(node);
         }
       },
       ExportNamedDeclaration(node) {
@@ -115,31 +68,6 @@ export const apiRouteRequiresSession = defineRule({
           }
         }
       },
-      CallExpression(node) {
-        if (!isRouteDefinition(node)) {
-          return;
-        }
-        const handlers = node.arguments.at(1);
-        if (handlers?.type !== "ObjectExpression") {
-          reportShape(node);
-          return;
-        }
-        for (const handler of handlers.properties) {
-          if (handler.type !== "Property" || !isFunction(handler.value)) {
-            reportShape(handler);
-          } else if (!checksSession(handler.value, importedChecks)) {
-            context.report({
-              node: handler.key,
-              message:
-                "Check the session in this handler: write it as `({ request }) => runAuthenticatedApiEffect(request, () => …)`, with nothing around it, the work in place, and the import under its own name. Exceptions belong in `lib/auth-policy.ts`.",
-            });
-          }
-        }
-      },
     };
   },
 });
-
-function isFunction(node: ESTree.Node): boolean {
-  return node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression";
-}
