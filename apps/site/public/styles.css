@@ -9,10 +9,12 @@
   --orange: #bb4d00;
   --cream: #fffbeb;
   --deep: #8f3a00;
+  --petrol: #0e3540;
   --ink: light-dark(#0b1214, #f8fbfb);
   --soft: light-dark(#5d6b70, #a3afb3);
   --line: light-dark(#e2e7e8, #ffffff24);
   --quote: light-dark(#a84500, #ff9a4d);
+  --bubble: light-dark(#fff, #232b2e);
 }
 * {
   box-sizing: border-box;
@@ -62,19 +64,14 @@ a {
   padding-block: 2.5rem 4rem;
 }
 h1 {
-  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 4.5rem);
-  line-height: 1.02;
+  font-size: clamp(2.75rem, 1.6rem + 4.6vw, 4.875rem);
+  line-height: 0.98;
   font-weight: 900;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
-.lead {
-  margin-top: 1.25rem;
-  max-width: 32rem;
-  font-size: 1.1875rem;
-}
 .get {
-  margin-top: 2rem;
+  margin-top: 2.5rem;
   display: grid;
   gap: 1rem;
   justify-items: start;
@@ -82,15 +79,17 @@ h1 {
 .download {
   background: var(--cream);
   color: var(--deep);
+  font-size: 1.1875rem;
   font-weight: 800;
   text-decoration: none;
-  padding: 0.8rem 1.5rem;
+  padding: 0.9rem 1.75rem;
   border-radius: 1rem;
 }
 .download:hover {
   background: #fff;
 }
 .needs {
+  max-width: 30rem;
   font-size: 0.9375rem;
 }
 
@@ -136,75 +135,23 @@ h1 {
   color: #5d6b70;
 }
 
-section {
-  padding-top: 4.5rem;
+.band,
+.plain {
+  padding-block: 4.5rem;
+}
+.plain + .plain {
+  padding-top: 0;
 }
 h2 {
-  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
-  line-height: 1.1;
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  line-height: 1.04;
   font-weight: 900;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   text-wrap: balance;
-}
-.says {
-  margin-top: 2rem;
-}
-.says > div {
-  display: grid;
-  gap: 0.5rem 3rem;
-  padding-block: 1.75rem;
-  border-top: 1px solid var(--line);
-}
-.says dt {
-  font-size: 1.3125rem;
-  line-height: 1.35;
-  font-weight: 700;
-  color: var(--quote);
-  text-wrap: balance;
-}
-.says dd {
-  max-width: 34rem;
-}
-.points {
-  margin-top: 2rem;
-  display: grid;
-  gap: 0 3rem;
-}
-.points > div {
-  padding-block: 1.25rem;
-  border-top: 1px solid var(--line);
-}
-.points dt {
-  font-size: 1.1875rem;
-  font-weight: 800;
-}
-.points dd {
-  max-width: 30rem;
-}
-.services {
-  margin-top: 2rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
-  gap: 0 3rem;
-}
-.services > div {
-  padding-block: 0.875rem;
-  border-top: 1px solid var(--line);
-}
-.services dt {
-  font-weight: 700;
-}
-.services dd {
-  font-size: 0.9375rem;
-  color: var(--soft);
-}
-.more {
-  margin-top: 1.5rem;
-  max-width: 44rem;
 }
 .split {
   display: grid;
-  gap: 1.5rem 3rem;
+  gap: 2rem 3rem;
 }
 .split > * {
   min-width: 0;
@@ -213,10 +160,81 @@ h2 {
 .command + p {
   margin-top: 1rem;
 }
+.soft {
+  color: var(--soft);
+}
+
+.control {
+  background: var(--petrol);
+  color: var(--cream);
+}
+.points {
+  margin-top: 2.5rem;
+  display: grid;
+  gap: 2.5rem 3rem;
+}
+.points dt {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #ffb27a;
+}
+.points dd {
+  margin-top: 0.625rem;
+  max-width: 28rem;
+}
+
+.talk {
+  background: light-dark(var(--cream), #141c1f);
+}
+.thread {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+.thread .ask {
+  max-width: 26rem;
+  margin-top: 1.25rem;
+  background: var(--orange);
+  color: var(--cream);
+}
+.thread .ask:first-child {
+  margin-top: 0;
+}
+.reply {
+  max-width: 28rem;
+  background: var(--bubble);
+  padding: 0.8rem 1.1rem;
+  border-radius: 1.25rem 1.25rem 1.25rem 0.3rem;
+}
+.when {
+  justify-self: center;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.choice {
+  margin-top: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.choice span {
+  padding: 0.3rem 0.9rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--line);
+}
+.choice span:first-child {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: var(--cream);
+}
+
 .apps {
   align-items: center;
 }
-.apps .quote {
+.quote {
   margin-block: 1.5rem 1rem;
   font-size: 1.3125rem;
   line-height: 1.35;
@@ -263,15 +281,68 @@ h2 {
   color: var(--soft);
   font-size: 0.9375rem;
 }
-.soft {
+
+.names {
+  margin-top: 2rem;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+  font-size: clamp(1.5rem, 1.1rem + 1.7vw, 2.5rem);
+  line-height: 1.3;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  color: var(--quote);
+}
+.more {
+  margin-top: 1.5rem;
+  max-width: 40rem;
+}
+.more + .more {
+  margin-top: 0.5rem;
+}
+
+.notice {
+  margin-top: 2rem;
+  max-width: 23rem;
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  background: light-dark(#eef1f2, #232b2e);
+  border-radius: 1.375rem;
+  padding: 0.75rem 0.875rem;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.notice img {
+  border-radius: 0.6rem;
+}
+.notice div {
+  flex: 1;
+}
+.notice p:first-child {
+  display: flex;
+  justify-content: space-between;
+}
+.notice p + p {
+  margin-top: 0;
+}
+.notice span {
   color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+.run {
+  background: light-dark(#0b1214, #000);
+  color: #f8fbfb;
 }
 .command {
   margin-top: 1rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: light-dark(#0b1214, #232b2e);
+  background: #232b2e;
   color: #f8fbfb;
   border-radius: 1rem;
   padding: 0.5rem 0.5rem 0.5rem 1.125rem;
@@ -297,14 +368,11 @@ h2 {
   cursor: pointer;
 }
 footer {
-  margin-top: 5rem;
   padding-block: 1.5rem 2rem;
-  border-top: 1px solid var(--line);
   display: flex;
   gap: 1.5rem;
 }
 @media (min-width: 44rem) {
-  .says > div,
   .split,
   .points {
     grid-template-columns: 1fr 1fr;
@@ -312,11 +380,17 @@ footer {
 }
 @media (min-width: 60rem) {
   .stage {
-    grid-template-columns: 1.15fr 1fr;
+    grid-template-columns: 1.4fr 1fr;
     gap: 4rem;
     padding-block: 4rem 6rem;
   }
-  section {
-    padding-top: 6rem;
+  .band,
+  .plain {
+    padding-block: 6.5rem;
+  }
+  .talk h2 {
+    position: sticky;
+    top: 2rem;
+    align-self: start;
   }
 }
