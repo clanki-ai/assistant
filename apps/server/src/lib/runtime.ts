@@ -4,7 +4,7 @@ import { closeDatabase, initDatabase } from "@clanki/db";
 import { lockDataDirectory } from "@clanki/db/lock";
 import { migrationsFolder } from "@clanki/db/migrations";
 import { ensurePrivateDirectory } from "@clanki/db/private-file";
-import { Scheduler } from "@clanki/engine/automations/scheduler";
+import { Automations } from "@clanki/engine/automations";
 import { JobRunner } from "@clanki/engine/jobs";
 import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
@@ -13,7 +13,6 @@ import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { runTailscale } from "#/lib/auth/tailscale.ts";
 import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
 import { startConnect, stopConnect } from "#/lib/connect/service.ts";
-import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
 import {
@@ -66,7 +65,6 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
     await runEffect(endInterruptedAnswers());
   }
 
-  subscribeAutomationsToRowEvents(captureUnexpectedError);
   await runEffect(startIntegrations);
 
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
@@ -76,7 +74,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
 
   // Last, because the cleanup above would mark the work of a job as interrupted.
   await runEffect(JobRunner.use((runner) => runner.start));
-  await runEffect(Scheduler.use((scheduler) => scheduler.start));
+  await runEffect(Automations.use((automations) => automations.start));
   await runEffect(startDeliveringMessages);
   holder.clankiHasStarted = true;
 }
@@ -94,7 +92,7 @@ export async function stopRuntime(): Promise<void> {
   await runEffect(stopConnect);
   // Before the jobs, which would otherwise wait for mail until they are interrupted.
   await runEffect(stopIntegrations);
-  await runEffect(Scheduler.use((scheduler) => scheduler.stop));
+  await runEffect(Automations.use((automations) => automations.stop));
   await Promise.all([
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),
     runEffect(stopAllChats),

@@ -2,10 +2,9 @@ import { expect, it } from "@effect/vitest";
 import { asc } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { assert, beforeEach, vi } from "vite-plus/test";
+import { assert, beforeEach } from "vite-plus/test";
 
 import type { AutomationStep } from "@clanki/contracts/automations/types";
-import type { ReportError } from "@clanki/contracts/errors";
 import type { RowValues } from "@clanki/contracts/ontology/types";
 import { automationRuns } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
@@ -20,28 +19,20 @@ import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
-import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
-import type { StepServices } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
-import { executeAutomationRun } from "./run.ts";
+import { automationsWith, handleRun } from "../testing/automations.ts";
 import { nothingConnected } from "../testing/connected-tools.ts";
 
-const testServices = Layer.merge(databaseServices, nothingConnected);
+const testServices = Layer.merge(automationsWith(), nothingConnected).pipe(
+  Layer.provideMerge(databaseServices),
+);
 const textColumn = (name: string) => ({ name, type: "text" as const, required: false });
-
-const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
-const services: StepServices = {
-  generate: notPartOfThis,
-  sendNotification: notPartOfThis,
-  startTask: notPartOfThis,
-};
 
 const database = setUpTestDatabase();
 let userId: string;
 
 beforeEach(async () => {
   userId = await createTestUser(database.db);
-  subscribeAutomationsToRowEvents(vi.fn<ReportError>());
   const columns = [textColumn("code"), textColumn("sender")];
   await runWithDb(createEntity({ name: "mail", columns }));
   await runWithDb(createEntity({ name: "parcel", columns: [...columns, textColumn("title")] }));
@@ -61,9 +52,7 @@ const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: R
       .from(automationRuns)
       .orderBy(asc(automationRuns.id)),
   );
-  return runs.map(({ eventId }) =>
-    executeAutomationRun({ automationId: id, eventId }, { checkpoint: Effect.void }, services),
-  );
+  return runs.map(({ eventId }) => handleRun({ automationId: id, eventId }).execute);
 });
 
 const upsertParcel = (matchOn: RowValues): AutomationStep => ({

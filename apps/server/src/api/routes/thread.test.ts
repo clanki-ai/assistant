@@ -13,8 +13,7 @@ import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import { automationRuns, automations, chatMessages, jobs, sessions } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
-import { createAutomation } from "@clanki/engine/automations/registry";
-import { Scheduler } from "@clanki/engine/automations/scheduler";
+import { Automations, createAutomation } from "@clanki/engine/automations";
 import { JobRunner } from "@clanki/engine/jobs";
 import { listEntities } from "@clanki/ontology/entities";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
@@ -970,7 +969,7 @@ async function runAutomation(name: string) {
   );
   await database.db.update(automations).set({ nextRunAt: new Date(0) });
   await runEffect(JobRunner.use(({ start }) => start));
-  await runEffect(Scheduler.use(({ start }) => start));
+  await runEffect(Automations.use(({ start }) => start));
 }
 const waitForRun = (status: string) =>
   vi.waitFor(

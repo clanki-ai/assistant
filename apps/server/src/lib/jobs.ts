@@ -1,12 +1,10 @@
-import { automationRunJob } from "@clanki/engine/automations/job";
-import { executeAutomationRun, recordAutomationRunFailure } from "@clanki/engine/automations/run";
+import { type Automations, automationRunHandler } from "@clanki/engine/automations";
 import { handleJob, JobPostponed, JobRunner } from "@clanki/engine/jobs";
 import { integrationJobs, type IntegrationServices } from "@clanki/integrations";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import * as Effect from "effect/Effect";
 
-import { generateStructured } from "#/lib/ai/generate.ts";
 import { scheduledTaskJob } from "#/lib/chats/scheduled-tasks.ts";
 import { taskRetryJob } from "#/lib/chats/task-retries.ts";
 import { NoRoomForTask, retryTask, startThreadTask, type TurnServices } from "#/lib/chats/turns.ts";
@@ -15,36 +13,15 @@ import {
   notificationJob,
   phoneNotificationJob,
   receiptJob,
-  sendAutomationNotification,
   sendToPhone,
   sendToPhones,
 } from "#/lib/notifications.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
-export const jobRunnerLayer = JobRunner.layer<TurnServices | IntegrationServices>({
+export const jobRunnerLayer = JobRunner.layer<Automations | TurnServices | IntegrationServices>({
   handlers: [
-    handleJob(automationRunJob, {
-      run: Effect.fnUntraced(function* (job, context) {
-        const services = yield* Effect.context<TurnServices>();
-        yield* executeAutomationRun(job, context, {
-          generate: (options) => Effect.provideContext(generateStructured(options), services),
-          sendNotification: sendAutomationNotification,
-          startTask: ({ userId, modelChoice, ...task }) =>
-            startThreadTask(userId, modelChoice, {
-              ...task,
-              id: crypto.randomUUID(),
-              callId: null,
-            }).pipe(
-              Effect.mapError((error) =>
-                error instanceof NoRoomForTask ? new JobPostponed(error.message) : error,
-              ),
-              Effect.provideContext(services),
-            ),
-        });
-      }),
-      onFailed: recordAutomationRunFailure,
-    }),
+    automationRunHandler,
     handleJob(scheduledTaskJob, {
       run: ({ userId, ...task }) =>
         startThreadTask(userId, null, task).pipe(

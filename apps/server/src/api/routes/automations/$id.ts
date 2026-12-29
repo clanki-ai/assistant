@@ -4,7 +4,7 @@ import { defineRoute } from "#/api/route.ts";
 import { automationApi } from "@clanki/contracts/api/endpoints";
 
 import { requireModelChoice } from "#/lib/ai/service.ts";
-import { deleteAutomation, updateAutomation } from "@clanki/engine/automations/registry";
+import { deleteAutomation, updateAutomation } from "@clanki/engine/automations";
 
 export const automationRoute = defineRoute(automationApi, {
   PATCH: ({ userId, params, readBody }) =>

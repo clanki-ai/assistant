@@ -7,7 +7,6 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import { AppError } from "@clanki/contracts/errors";
 import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
-import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { integrationsLayer } from "@clanki/integrations";
 import { McpServers } from "@clanki/mcp/servers";
 import { McpSignIns } from "@clanki/mcp/sign-in";
@@ -17,15 +16,16 @@ import { FailureLimiter } from "#/lib/auth/limiter.ts";
 import { PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/auth/tailscale.ts";
+import { automationsLayer } from "#/lib/automations.ts";
 import { Turns } from "#/lib/chats/turns.ts";
 import { connectedToolsLayer } from "#/lib/connected-tools/index.ts";
 import { Connect } from "#/lib/connect/service.ts";
 import { integrationSettings } from "#/lib/integrations.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
-import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { mcpSettings } from "#/lib/mcp.ts";
 
 const layer = jobRunnerLayer.pipe(
+  Layer.provideMerge(automationsLayer),
   Layer.provideMerge(connectedToolsLayer),
   // What the jobs use, so it stops after them.
   Layer.provideMerge(
@@ -34,7 +34,6 @@ const layer = jobRunnerLayer.pipe(
       Connect.layer,
       FailureLimiter.layer,
       PhoneAddress.layer,
-      Scheduler.layer(captureUnexpectedError),
       SessionEnds.layer,
       SignIns.layer,
       Tailscale.layer,
