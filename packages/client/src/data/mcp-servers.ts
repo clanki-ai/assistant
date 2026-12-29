@@ -1,5 +1,4 @@
 import * as Effect from "effect/Effect";
-import * as Schedule from "effect/Schedule";
 
 import {
   mcpCheckApi,
@@ -18,7 +17,7 @@ import type {
 } from "@clanki/contracts/integrations/mcp";
 
 import { defineQuery, invalidate, reload, update } from "../cache.ts";
-import { allowTime, request } from "../request.ts";
+import { allowTime, keepAsking, request } from "../request.ts";
 
 /** Clanki waits for other servers before it answers. */
 const SERVER_TIME = "2 minutes";
@@ -63,14 +62,7 @@ export const waitForMcpSignIn = request(mcpSignInApi, "GET").pipe(
   Effect.tap(showServer),
 );
 
-/** For the phone, which loses the connection while the user is in another app. */
-export const keepWaitingForMcpSignIn = waitForMcpSignIn.pipe(
-  Effect.retry({
-    while: ({ _tag }) => _tag === "Unreachable",
-    schedule: Schedule.spaced("2 seconds"),
-    times: 300,
-  }),
-);
+export const keepWaitingForMcpSignIn = waitForMcpSignIn.pipe(keepAsking);
 
 /** For the phone, which gets the answer of the page itself. */
 export const completeMcpSignIn = (answer: McpSignInAnswer) =>

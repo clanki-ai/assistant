@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import {
   devicesQuery,
@@ -7,12 +7,14 @@ import {
   reloadDevices,
   removeDevice,
 } from "@clanki/client/data/account";
+import { signOut } from "@clanki/client/data/session";
 import { useMutation } from "@clanki/client/react";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { RowGroup, RowText, Section } from "#/components/section.tsx";
+import { ActionRow, RowAction, RowGroup, RowText, Section } from "#/components/section.tsx";
+import { confirm } from "#/lib/ask.ts";
 import { formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -24,6 +26,7 @@ export default function DevicesScreen() {
   const devices = useScreenQuery(devicesQuery());
   const reload = useMutation(reloadDevices);
   const remove = useMutation(removeDevice);
+  const signOutAll = useMutation(signOut);
   const [removed, setRemoved] = useState<string | null>(null);
   const hasRemoveError =
     remove.isPending || (remove.error && devices.data?.some(({ id }) => id === removed));
@@ -65,6 +68,27 @@ export default function DevicesScreen() {
           </Section>
         ) : null,
       )}
+      {devices.data ? (
+        <Section title="All devices">
+          <ErrorAlert title="Could not sign out everywhere" error={signOutAll.error} />
+          <RowGroup>
+            <ActionRow
+              isDestructive
+              title={signOutAll.isPending ? "Signing out…" : "Sign out everywhere"}
+              detail="Every device then needs a new link, except the desktop app on the computer that runs Clanki"
+              isDisabled={signOutAll.isPending}
+              onPress={() =>
+                confirm({
+                  title: "Sign out everywhere?",
+                  message: "This phone also needs a new link then.",
+                  action: "Sign out",
+                  onConfirm: () => signOutAll.run({ everywhere: true }),
+                })
+              }
+            />
+          </RowGroup>
+        </Section>
+      ) : null}
     </Page>
   );
 }
@@ -84,10 +108,12 @@ function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRo
   const canRemove = device.kind !== "desktop" && !device.isCurrent;
 
   const ask = () =>
-    Alert.alert(`Remove ${name}?`, "It loses access at once.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: onRemove },
-    ]);
+    confirm({
+      title: `Remove ${name}?`,
+      message: "It loses access at once.",
+      action: "Remove",
+      onConfirm: onRemove,
+    });
 
   return (
     <View
@@ -103,18 +129,13 @@ function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRo
           }
         />
         {canRemove ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${name}`}
-            disabled={isDisabled}
-            hitSlop={12}
+          <RowAction
+            isDestructive
+            label={isRemoving ? "Removing…" : "Remove"}
+            spokenLabel={`Remove ${name}`}
+            isDisabled={isDisabled}
             onPress={ask}
-            style={({ pressed }) => ({ opacity: isDisabled || pressed ? 0.5 : 1 })}
-          >
-            <Text style={{ color: colors.error, fontSize: 17 }}>
-              {isRemoving ? "Removing…" : "Remove"}
-            </Text>
-          </Pressable>
+          />
         ) : null}
       </View>
       <ErrorAlert

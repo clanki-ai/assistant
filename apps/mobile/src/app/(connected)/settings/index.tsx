@@ -1,21 +1,38 @@
 import { nativeApplicationVersion } from "expo-application";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Alert, View } from "react-native";
 
 import { devicesQuery } from "@clanki/client/data/account";
 import { aiSettingsQuery, providersQuery } from "@clanki/client/data/ai-provider";
+import { integrationsQuery } from "@clanki/client/data/integrations";
+import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { notesQuery } from "@clanki/client/data/notes";
 import { notificationsQuery } from "@clanki/client/data/notifications";
 import { leaveSession, reloadSession, sessionQuery, signOut } from "@clanki/client/data/session";
+import { spacesQuery } from "@clanki/client/data/spaces";
 import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
+import { choose } from "#/lib/ask.ts";
 import { useConnection } from "#/lib/connection.ts";
 import { useModelName } from "#/lib/model-name.ts";
 import { getServerName } from "#/lib/server-name.ts";
+import {
+  describeServer,
+  describeSynced,
+  isConnected as isServiceConnected,
+} from "#/lib/services.ts";
+import { getThemeMode, setThemeMode, type ThemeMode } from "#/lib/theme-mode.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
+
+const THEMES: ReadonlyArray<{ value: ThemeMode; label: string }> = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "auto", label: "System" },
+];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -29,7 +46,10 @@ export default function SettingsScreen() {
   const notes = useScreenQuery(notesQuery());
   const notifications = useScreenQuery(notificationsQuery());
   const devices = useScreenQuery(devicesQuery());
+  const spaces = useScreenQuery(spacesQuery());
   const providers = useProvidersValue();
+  const services = useServicesValue();
+  const [theme, setTheme] = useState(getThemeMode);
 
   const askToForget = () =>
     Alert.alert(
@@ -69,6 +89,20 @@ export default function SettingsScreen() {
           />
           <ActionRow
             isLink
+            icon="powerplug"
+            title="Connected services"
+            {...services}
+            onPress={() => router.push("/settings/services")}
+          />
+          <ActionRow
+            isLink
+            icon="person.2"
+            title="Sharing"
+            {...describe(spaces, ({ length }) => String(length))}
+            onPress={() => router.push("/settings/sharing")}
+          />
+          <ActionRow
+            isLink
             icon="note.text"
             title="Notes"
             {...describe(notes, ({ length }) => String(length))}
@@ -84,6 +118,17 @@ export default function SettingsScreen() {
             title="Notifications"
             {...describe(notifications, ({ isOn }) => (isOn ? "On" : "Off"))}
             onPress={() => router.push("/settings/notifications")}
+          />
+          <ActionRow
+            icon="circle.lefthalf.filled"
+            title="Theme"
+            value={THEMES.find(({ value }) => value === theme)?.label}
+            onPress={() =>
+              choose("Theme", THEMES, (mode) => {
+                setThemeMode(mode);
+                setTheme(mode);
+              })
+            }
           />
           <ActionRow
             isLink
@@ -149,4 +194,24 @@ function useProvidersValue(): RowState {
   return states.has("signed-out")
     ? { value: "Sign in needed", isAlert: true }
     : { value: "Not available", isAlert: true };
+}
+
+function useServicesValue(): RowState {
+  const integrations = useScreenQuery(integrationsQuery());
+  const servers = useScreenQuery(mcpServersQuery());
+
+  if (integrations.error || servers.error) {
+    return { value: "Could not load" };
+  }
+  if (!integrations.data || !servers.data) {
+    return { isLoading: true };
+  }
+  const synced = integrations.data.filter((integration) => isServiceConnected(integration));
+  const states = [
+    ...synced.map((integration) => describeSynced(integration)),
+    ...servers.data.map((server) => describeServer(server)),
+  ];
+  return states.some((state) => state?.isAlert)
+    ? { value: "Needs attention", isAlert: true }
+    : { value: String(states.length) };
 }

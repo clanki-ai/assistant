@@ -9,10 +9,15 @@ import {
 import type { ChooseCalendarInput } from "@clanki/contracts/integrations/icloud";
 import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
 
-import { defineQuery, invalidate, update } from "../cache.ts";
-import { request } from "../request.ts";
+import { defineQuery, invalidate, reload, update } from "../cache.ts";
+import { allowTime, request } from "../request.ts";
+
+/** Google and Apple answer first, and either can be slow. */
+const VENDOR_TIME = "2 minutes";
 
 export const integrationsQuery = defineQuery(() => ({ load: request(integrationsApi, "GET") }));
+
+export const reloadIntegrations = reload(integrationsQuery());
 
 export const refreshIntegrations = invalidate(integrationsQuery());
 
@@ -27,6 +32,7 @@ const connectWith =
   (type: IntegrationType) =>
   ({ address, key }: { address: string; key: string }) =>
     request(integrationsApi, "POST", { body: { type, address, key } }).pipe(
+      allowTime(VENDOR_TIME),
       Effect.tap(showIntegration),
       Effect.ensuring(refreshIntegrations),
     );
@@ -35,16 +41,22 @@ export const connectGmail = connectWith("gmail");
 export const connectIcloud = connectWith("icloud");
 
 export const icloudCalendarsQuery = defineQuery((id: number) => ({
-  load: request(integrationCalendarsApi, "GET", { params: { id: String(id) } }),
+  load: request(integrationCalendarsApi, "GET", { params: { id: String(id) } }).pipe(
+    allowTime(VENDOR_TIME),
+  ),
 }));
+
+export const reloadIcloudCalendars = (id: number) => reload(icloudCalendarsQuery(id));
 
 export const chooseIcloudCalendar = ({ id, ...body }: { id: number } & ChooseCalendarInput) =>
   request(integrationCalendarsApi, "PATCH", { params: { id: String(id) }, body }).pipe(
+    allowTime(VENDOR_TIME),
     Effect.tap((calendars) => update(icloudCalendarsQuery(id), () => calendars)),
   );
 
 export const syncIntegration = (id: number) =>
   request(integrationSyncApi, "POST", { params: { id: String(id) } }).pipe(
+    allowTime(VENDOR_TIME),
     Effect.ensuring(refreshIntegrations),
   );
 

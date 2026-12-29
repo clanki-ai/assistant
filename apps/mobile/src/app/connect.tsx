@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { Alert, Keyboard, TextInput, View } from "react-native";
+import { Alert, Keyboard, View } from "react-native";
 
 import { openSession } from "@clanki/client/data/session";
 import { getSpace } from "@clanki/client/platform";
@@ -14,9 +14,9 @@ import { Button } from "#/components/button.tsx";
 import { CodeScanner } from "#/components/code-scanner.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Page } from "#/components/page.tsx";
+import { TextField } from "#/components/text-field.tsx";
 import { listenForLinks } from "#/lib/opened-link.ts";
 import { getNotice } from "#/lib/session.ts";
-import { useColors } from "#/lib/theme.ts";
 
 const LINK_ERRORS: Record<PairingLinkProblem, string> = {
   "not-a-link":
@@ -53,7 +53,6 @@ const openLink = ({ server, token }: PairingLink) =>
   openSession({ link: token, app: "iPhone" }, server);
 
 export default function ConnectScreen() {
-  const colors = useColors();
   const [notice, setNotice] = useState(getNotice);
   const wasGuest = getNotice()?.isForGuest === true;
   const [text, setText] = useState("");
@@ -81,7 +80,7 @@ export default function ConnectScreen() {
   useEffect(() => listenForLinks(onOpenedLink), []);
 
   return (
-    <Page>
+    <Page hasTextField>
       <ErrorAlert title={notice?.title ?? ""} error={notice?.error} />
       {wasGuest ? (
         <BodyText>Do you have a new link? Open it on this phone, or scan its code.</BodyText>
@@ -99,27 +98,14 @@ export default function ConnectScreen() {
       <CodeScanner onScan={(code) => void connect(code)} />
       <View style={{ gap: 12 }}>
         <BodyText isMuted>Or paste a link</BodyText>
-        <TextInput
+        <TextField
           accessibilityLabel="Pairing link"
           placeholder="Link"
-          placeholderTextColor={colors.mutedText}
           value={text}
           onChangeText={setText}
-          autoCapitalize="none"
-          autoCorrect={false}
           keyboardType="url"
-          textContentType="none"
           returnKeyType="go"
           onSubmitEditing={() => void connect(text)}
-          style={{
-            minHeight: 50,
-            paddingHorizontal: 16,
-            fontSize: 17,
-            borderRadius: 14,
-            borderCurve: "continuous",
-            backgroundColor: colors.card,
-            color: colors.text,
-          }}
         />
         <Button
           label={pairing.isPending ? "Connecting…" : "Connect"}

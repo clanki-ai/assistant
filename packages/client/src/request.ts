@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Base64 from "effect/encoding/Base64";
 
@@ -18,7 +19,7 @@ import { apiFailureSchema, apiSuccessSchema } from "@clanki/contracts/api/schema
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
 import { AskedTopics, Cache, NotedChange } from "./cache.ts";
-import { Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
+import { type ClientError, Refused, SessionEnded, Unreachable, Unreadable } from "./errors.ts";
 import { type Connection, getSpace, Platform, type SessionEnd } from "./platform.ts";
 import { SavedAnswers } from "./saved.ts";
 import { Session } from "./session.ts";
@@ -84,6 +85,14 @@ const LongerTimeout = Context.Reference<Duration.Input | null>("@clanki/client/L
 
 export const allowTime = (duration: Duration.Input) =>
   Effect.provideService(LongerTimeout, duration);
+
+/** For the phone, which loses the connection while the user is in another app. */
+export const keepAsking = <A, R>(asking: Effect.Effect<A, ClientError, R>) =>
+  Effect.retry(asking, {
+    while: ({ _tag }) => _tag === "Unreachable",
+    schedule: Schedule.spaced("2 seconds"),
+    times: 300,
+  });
 
 const waitFor = (connection: Connection, duration: Duration.Input) =>
   Effect.timeoutOrElse({

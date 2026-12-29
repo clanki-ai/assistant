@@ -15,7 +15,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { ModelPicker } from "#/components/model-picker.tsx";
 import { NewThread } from "#/components/new-thread.tsx";
 import { Page } from "#/components/page.tsx";
-import { ProviderLimits } from "#/components/provider-limits.tsx";
+import { ProviderAccount } from "#/components/provider-account.tsx";
 import { InfoRow, RowGroup, RowText, Section } from "#/components/section.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
@@ -39,7 +39,7 @@ export default function ProvidersScreen() {
   const isFirstLoad = !providers.data && !providers.error;
 
   return (
-    <Page>
+    <Page hasTextField>
       <LoadError
         title="Could not load the AI"
         error={providers.error}
@@ -54,14 +54,8 @@ export default function ProvidersScreen() {
           <Section title="Accounts">
             <RowGroup>
               {isFirstLoad ? <InfoRow isLoading title="Checking…" /> : null}
-              {providers.data?.map(({ name, displayName, status }) => (
-                <InfoRow
-                  key={name}
-                  title={displayName}
-                  detail={describeStatus(displayName, status)}
-                >
-                  {status.state === "ready" ? <ProviderLimits provider={name} /> : null}
-                </InfoRow>
+              {providers.data?.map((provider) => (
+                <ProviderAccount key={provider.name} provider={provider} />
               ))}
             </RowGroup>
           </Section>
@@ -70,15 +64,6 @@ export default function ProvidersScreen() {
       ) : null}
     </Page>
   );
-}
-
-function describeStatus(displayName: string, status: ProviderInfo["status"]): string {
-  if (status.state === "ready") {
-    return status.account ? `Signed in as ${status.account}` : "Signed in";
-  }
-  return status.state === "signed-out"
-    ? `Sign in to ${displayName} in Clanki on your computer`
-    : status.message;
 }
 
 type ModelSettingsProps = {

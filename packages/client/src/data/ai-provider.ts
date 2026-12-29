@@ -14,7 +14,7 @@ import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
 import { defineQuery, invalidate, optimistic, reload, update } from "../cache.ts";
-import { allowTime, request } from "../request.ts";
+import { allowTime, keepAsking, request } from "../request.ts";
 
 const START_TIME = "1 minute";
 
@@ -75,6 +75,7 @@ export const chooseModelForNewChats = (chat: ModelChoice) =>
 
 export const startSignIn = ({ provider, method }: { provider: string; method: string | null }) =>
   request(signInApi, "POST", { params: { provider }, body: { method } }).pipe(
+    allowTime(START_TIME),
     // For a screen that opens again meanwhile.
     Effect.tap((signIn) =>
       update(providersQuery(), (providers) =>
@@ -83,8 +84,18 @@ export const startSignIn = ({ provider, method }: { provider: string; method: st
     ),
   );
 
+const waitForEndOfSignIn = (provider: string) =>
+  request(signInApi, "GET", { params: { provider } }).pipe(allowTime("11 minutes"));
+
 export const waitForSignIn = (provider: string) =>
-  request(signInApi, "GET", { params: { provider } }).pipe(
+  waitForEndOfSignIn(provider).pipe(
+    Effect.tapError(() => checkProviders),
+    Effect.andThen(checkProviders),
+  );
+
+export const keepWaitingForSignIn = (provider: string) =>
+  waitForEndOfSignIn(provider).pipe(
+    keepAsking,
     Effect.tapError(() => checkProviders),
     Effect.andThen(checkProviders),
   );
@@ -96,4 +107,7 @@ export const submitSignInCode = ({ provider, code }: { provider: string; code: s
   request(signInCodeApi, "POST", { params: { provider }, body: { code } });
 
 export const signOutOfProvider = (provider: string) =>
-  request(signOutApi, "POST", { params: { provider } }).pipe(Effect.andThen(checkProviders));
+  request(signOutApi, "POST", { params: { provider } }).pipe(
+    allowTime(START_TIME),
+    Effect.andThen(checkProviders),
+  );

@@ -1,15 +1,19 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
-import { useColorScheme } from "react-native";
+import { StatusBar, useColorScheme } from "react-native";
 
 import { ClientContext } from "@clanki/client/react";
 import { client } from "#/lib/client.ts";
 import { useSession } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
+import { applyThemeMode } from "#/lib/theme-mode.ts";
+
+applyThemeMode();
 
 export default function Layout() {
   const session = useSession();
   const colors = useColors();
-  const base = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
+  const isDark = useColorScheme() === "dark";
+  const base = isDark ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
     colors: {
@@ -24,6 +28,8 @@ export default function Layout() {
   return (
     <ClientContext value={client}>
       <ThemeProvider value={theme}>
+        {/* By itself, it follows iOS instead of the theme that the user chose. */}
+        <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
         <Stack>
           <Stack.Protected guard={session !== null}>
             <Stack.Screen name="(connected)" options={{ headerShown: false }} />
