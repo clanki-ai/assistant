@@ -7,9 +7,12 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import { AppError } from "@clanki/contracts/errors";
 import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
+import { getVmFolder } from "@clanki/home";
 import { integrationsLayer } from "@clanki/integrations";
 import { McpServers } from "@clanki/mcp/servers";
 import { McpSignIns } from "@clanki/mcp/sign-in";
+import { Vm } from "@clanki/vm";
+import { getConfig } from "#/config/index.ts";
 import { AiRequests } from "#/lib/ai/requests.ts";
 import { SignIns } from "#/lib/ai/sign-in.ts";
 import { FailureLimiter } from "#/lib/auth/limiter.ts";
@@ -23,6 +26,7 @@ import { Connect } from "#/lib/connect/service.ts";
 import { integrationSettings } from "#/lib/integrations.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mcpSettings } from "#/lib/mcp.ts";
+import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 const layer = jobRunnerLayer.pipe(
   Layer.provideMerge(automationsLayer),
@@ -43,6 +47,10 @@ const layer = jobRunnerLayer.pipe(
       McpServers.layer,
       McpSignIns.layer,
       mcpSettings,
+      Vm.layer({
+        getFolder: () => getVmFolder(getConfig().clankiHome),
+        onError: captureUnexpectedError,
+      }),
     ),
   ),
   Layer.provideMerge(Layer.merge(Db.layer, EntityQueries.layer)),

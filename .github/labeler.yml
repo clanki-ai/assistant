@@ -19,7 +19,7 @@ server:
   - changed-files:
       - any-glob-to-any-file:
           - apps/{launcher,server}/**
-          - packages/{contracts,home,server-process}/**
+          - packages/{contracts,home,server-process,vm}/**
 
 connect:
   - changed-files:

@@ -75,6 +75,9 @@
     "packages/providers": {
       "project": ["**/*.ts!", "!src/**/testing/**!"]
     },
+    "packages/vm": {
+      "entry": ["scripts/*.ts!"]
+    },
     "packages/oxlint-plugin": {
       "project": ["**/*.ts!", "!src/testing/**!"]
     }

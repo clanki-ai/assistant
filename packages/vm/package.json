@@ -1,0 +1,20 @@
+{
+  "name": "@clanki/vm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "run-in-vm": "node scripts/run.ts"
+  },
+  "dependencies": {
+    "@clanki/contracts": "workspace:*",
+    "@clanki/home": "workspace:*",
+    "effect": "catalog:",
+    "microsandbox": "0.8.7"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "^26.0.1"
+  }
+}

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { build } from "vite-plus/pack";
@@ -10,7 +10,11 @@ import { build } from "vite-plus/pack";
 const repository = join(import.meta.dirname, "../../..");
 
 /** They find their binaries on disk. Each with the package that uses it. */
-const NOT_BUNDLED = { "@libsql/client": "packages/db", "@cursor/sdk": "packages/providers" };
+const NOT_BUNDLED = {
+  "@libsql/client": "packages/db",
+  "@cursor/sdk": "packages/providers",
+  microsandbox: "packages/vm",
+};
 
 export function readVersion(folder: string): string {
   const file = join(folder, "package.json");
@@ -101,4 +105,12 @@ export async function buildServer(folder: string): Promise<void> {
     ["install", "--prod", "--ignore-workspace", "--config.node-linker=hoisted"],
     folder,
   );
+  // The server downloads the program that runs the VM when it first needs it. In the desktop app we
+  // would have to sign it, and it takes 70 MB.
+  const system = `${process.platform}-${process.arch}${process.platform === "linux" ? "-gnu" : ""}`;
+  const runtime = join(folder, "node_modules/@superradcompany", `microsandbox-${system}`);
+  for (const part of ["bin", "lib"]) {
+    // Fails when a new version puts it somewhere else.
+    rmSync(join(runtime, part), { recursive: true });
+  }
 }
