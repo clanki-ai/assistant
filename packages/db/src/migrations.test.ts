@@ -89,3 +89,37 @@ it("keeps the state of every mail message, and refuses one without a meaning aft
     db.run(sql`UPDATE imap_messages SET refused_by = 1 WHERE state = 'failed'`),
   ).rejects.toThrow("Failed query");
 });
+
+it("turns off automations with tools in an AI step, and leaves the others alone", async () => {
+  const old = await openAt("0040_mail_message_states");
+  await old.run(sql`UPDATE user SET id = 'user-1'`);
+  const trigger = { type: "schedule", cron: "0 8 * * *", timeZone: "UTC" };
+  const save = { key: "save", type: "insert_row", entity: "parcel", values: { isNew: true } };
+  const ask = { key: "ask", type: "run_agent", prompt: "Look it up", context: [] };
+  const outputSchema = { shop: { type: "string" } };
+  const define = (...steps: unknown[]) => JSON.stringify({ version: 1, trigger, steps });
+  const withTools = define({ ...ask, tools: ["search"] }, save);
+  const withBoth = define({ ...ask, tools: ["search"], outputSchema }, save);
+  const withoutTools = define({ ...ask, outputSchema }, save);
+  await old.run(sql`INSERT INTO automations
+    (id, user_id, name, enabled, definition, provider, next_run_at, created_at, updated_at) VALUES
+    (1, 'user-1', 'a', true, ${withTools}, 'claude', 5000, 1, 1),
+    (2, 'user-1', 'b', true, ${withBoth}, 'claude', 5000, 1, 1),
+    (3, 'user-1', 'c', true, ${withoutTools}, 'claude', 5000, 1, 1)`);
+  await old.run(sql`INSERT INTO automation_runs
+    (automation_id, event_id, status, definition_snapshot, trigger_snapshot) VALUES
+    (1, 'event', 'failed', ${withTools}, '{}')`);
+
+  const db = await openAt("0041_agent_step_tools");
+  const cleaned = define({ ...ask, outputSchema: {} }, save);
+  expect(
+    await db.all(sql`SELECT enabled, next_run_at, definition FROM automations ORDER BY id`),
+  ).toStrictEqual([
+    { enabled: 0, next_run_at: null, definition: cleaned },
+    { enabled: 0, next_run_at: null, definition: withoutTools },
+    { enabled: 1, next_run_at: 5000, definition: withoutTools },
+  ]);
+  expect(await db.all(sql`SELECT definition_snapshot FROM automation_runs`)).toStrictEqual([
+    { definition_snapshot: cleaned },
+  ]);
+});

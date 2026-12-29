@@ -83,16 +83,7 @@ const runAgent = Effect.fnUntraced(function* (
   context: RunContext,
   { generate, modelChoice }: StepOptions,
 ) {
-  const { outputSchema } = step;
-  if (outputSchema === undefined || (step.tools !== undefined && step.tools.length > 0)) {
-    return yield* Effect.fail(
-      new StepFailed(
-        `run_agent step "${step.key}" with tools is not implemented yet; use outputSchema-only steps for now`,
-      ),
-    );
-  }
-
-  const schema = toStructuredOutputJsonSchema(outputSchema);
+  const schema = toStructuredOutputJsonSchema(step.outputSchema);
   const contextBlock = yield* buildAgentContextPrompt(context, step.context);
   const answer = yield* generate({
     modelChoice,

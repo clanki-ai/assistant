@@ -77,7 +77,7 @@ const validateStepOutputPath = Effect.fnUntraced(function* (
 
   const fields =
     step.type === "run_agent"
-      ? Object.keys(resolvePropertyEntries(step.outputSchema ?? {}).properties)
+      ? Object.keys(resolvePropertyEntries(step.outputSchema).properties)
       : OUTPUT_FIELDS[step.type];
   if (!fields.includes(first)) {
     return yield* refuse(`Unknown output field "${first}" on step "${step.key}" in ${location}`);

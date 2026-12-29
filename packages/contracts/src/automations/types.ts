@@ -93,16 +93,8 @@ const runAgentStepSchema = Schema.Struct({
   type: Schema.Literal("run_agent"),
   prompt: nonEmptyStringSchema,
   context: withDefault(Schema.Array(agentContextItemSchema), []),
-  outputSchema: Schema.optionalKey(jsonRecordSchema),
-  tools: Schema.optionalKey(Schema.Array(nonEmptyStringSchema)),
-}).check(
-  Schema.makeFilter(
-    (step) =>
-      step.outputSchema !== undefined ||
-      (step.tools !== undefined && step.tools.length > 0) ||
-      "run_agent requires outputSchema",
-  ),
-);
+  outputSchema: jsonRecordSchema,
+});
 
 /** Its report goes to the thread, so later steps get nothing of it. */
 const startTaskStepSchema = Schema.Struct({

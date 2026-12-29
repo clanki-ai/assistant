@@ -26,7 +26,6 @@ const definition = {
         { source: "entity_row", entity: "book", rowId: 1 },
       ],
       outputSchema: { type: "object" },
-      tools: ["query_rows"],
     },
     { key: "look", type: "start_task", brief: "Look for new books" },
     { key: "add", type: "insert_row", entity: "book", values: { title: "A" } },

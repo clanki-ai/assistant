@@ -18,15 +18,6 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
     }
     stepKeys.add(step.key);
 
-    // The contract keeps `tools`: one saved automation that does not parse would stop them all.
-    if (step.type === "run_agent" && (step.tools ?? []).length > 0) {
-      return yield* Effect.fail(
-        new InvalidAutomation(
-          `Step "${step.key}" cannot use tools yet. Give it an outputSchema instead`,
-        ),
-      );
-    }
-
     if (step.type === "start_task") {
       if (definition.trigger.type !== "schedule") {
         return yield* Effect.fail(
