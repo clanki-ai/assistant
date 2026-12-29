@@ -14,7 +14,7 @@ import {
 } from "@clanki/contracts/api/endpoints";
 import type { Device, PairingLink } from "@clanki/contracts/api/devices";
 
-import { defineQuery, invalidate, reload, show, update } from "../cache.ts";
+import { defineQuery, invalidate, show, update } from "../cache.ts";
 import { Refused, Unreachable } from "../errors.ts";
 import { request } from "../request.ts";
 
@@ -22,8 +22,6 @@ export const getDeviceName = ({ kind, device }: Device) =>
   kind === "desktop" ? "Desktop app" : (device ?? "Browser");
 
 export const devicesQuery = defineQuery(() => ({ load: request(devicesApi, "GET") }));
-
-export const reloadDevices = reload(devicesQuery());
 
 /** The device can be gone already, so this loads the list again also when the server refuses. */
 export const removeDevice = (id: string) =>
@@ -41,8 +39,6 @@ export const tailscaleQuery = defineQuery(() => ({
   load: request(tailscaleApi, "GET"),
   refreshOnReturn: false,
 }));
-
-export const checkTailscale = invalidate(tailscaleQuery());
 
 export const switchTailscale = (isOn: boolean) =>
   request(tailscaleApi, "PUT", { body: { isOn } }).pipe(
@@ -105,8 +101,6 @@ export const desktopUpdateQuery = defineQuery(() => ({
   refreshEvery: "1 minute",
 }));
 
-export const reloadDesktopUpdate = reload(desktopUpdateQuery());
-
 /** Null for a server from before it could tell. */
 export const diskSpaceQuery = defineQuery(() => ({
   load: request(diskSpaceApi, "GET").pipe(
@@ -116,8 +110,6 @@ export const diskSpaceQuery = defineQuery(() => ({
   ),
   refreshEvery: "1 minute",
 }));
-
-export const reloadDiskSpace = reload(diskSpaceQuery());
 
 const installDesktopUpdate = request(desktopUpdateApi, "POST");
 

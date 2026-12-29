@@ -1,15 +1,13 @@
 import { useRouter } from "expo-router";
 
-import { automationsQuery, reloadAutomations } from "@clanki/client/data/automations";
-import { useMutation } from "@clanki/client/react";
+import { automationsQuery } from "@clanki/client/data/automations";
 import { summarizeTrigger } from "@clanki/contracts/chats/tool-approval/automation";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function AutomationsScreen() {
   const router = useRouter();
-  const { data: automations, error } = useScreenQuery(automationsQuery());
-  const refresh = useMutation(reloadAutomations);
+  const { data: automations, error, reload, isReloading } = useScreenQuery(automationsQuery());
   const newestFirst =
     automations &&
     // oxlint-disable-next-line unicorn/no-array-sort -- Hermes has no toSorted
@@ -29,8 +27,8 @@ export default function AutomationsScreen() {
       emptyText="No automations yet. Ask for one in the chat."
       errorTitle="Could not load the automations"
       error={error}
-      isRefreshing={refresh.isPending}
-      onRefresh={refresh.run}
+      isRefreshing={isReloading}
+      onRefresh={reload}
     />
   );
 }

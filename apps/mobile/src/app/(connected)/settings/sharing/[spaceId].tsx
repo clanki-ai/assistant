@@ -1,11 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator } from "react-native";
 
-import { appsQuery, reloadApps } from "@clanki/client/data/apps";
-import { entitiesQuery, reloadEntities } from "@clanki/client/data/entities";
+import { appsQuery } from "@clanki/client/data/apps";
+import { entitiesQuery } from "@clanki/client/data/entities";
 import {
   deleteSpace,
-  reloadSpaces,
   renameSpace,
   shareApp,
   shareTable,
@@ -27,8 +26,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SpaceScreen() {
   const { spaceId } = useLocalSearchParams<{ spaceId: string }>();
-  const { data: spaces, error } = useScreenQuery(spacesQuery());
-  const reload = useMutation(reloadSpaces);
+  const { data: spaces, error, reload, isReloading } = useScreenQuery(spacesQuery());
   const space = spaces?.find(({ id }) => id === spaceId);
 
   return (
@@ -38,8 +36,8 @@ export default function SpaceScreen() {
       <LoadError
         title={spaces ? "Could not refresh the space" : "Could not load the space"}
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {spaces && space ? (
         <>
@@ -87,15 +85,14 @@ type ContentsProps = {
 };
 
 function Apps({ space, spaces }: ContentsProps) {
-  const { data: apps, error } = useScreenQuery(appsQuery());
-  const reload = useMutation(reloadApps);
+  const { data: apps, error, reload, isReloading } = useScreenQuery(appsQuery());
   return (
     <Section title="Apps">
       <LoadError
         title={apps ? "Could not refresh the apps" : "Could not load the apps"}
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {!apps && !error ? <ActivityIndicator accessibilityLabel="Loading the apps" /> : null}
       {apps && apps.length > 0 ? (
@@ -122,8 +119,7 @@ function Apps({ space, spaces }: ContentsProps) {
 }
 
 function Tables({ space, spaces }: ContentsProps) {
-  const { data: tables, error } = useScreenQuery(entitiesQuery());
-  const reload = useMutation(reloadEntities);
+  const { data: tables, error, reload, isReloading } = useScreenQuery(entitiesQuery());
   // oxlint-disable-next-line unicorn/no-array-sort -- Hermes has no toSorted
   const sorted = tables && [...tables].sort((a, b) => a.name.localeCompare(b.name));
   return (
@@ -131,8 +127,8 @@ function Tables({ space, spaces }: ContentsProps) {
       <LoadError
         title={tables ? "Could not refresh the tables" : "Could not load the tables"}
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {!tables && !error ? <ActivityIndicator accessibilityLabel="Loading the tables" /> : null}
       {sorted && sorted.length > 0 ? (

@@ -7,7 +7,7 @@ import type {
   UpdateAutomationInput,
 } from "@clanki/contracts/automations/types";
 
-import { defineQuery, forget, invalidate, optimistic, reload, update } from "../cache.ts";
+import { defineQuery, forget, invalidate, optimistic, update } from "../cache.ts";
 import { request } from "../request.ts";
 import { loadNewest, loadOlder, type PagedList } from "./pages.ts";
 
@@ -39,10 +39,6 @@ export const loadOlderAutomationRuns = (id: number) =>
   loadOlder(automationRunsQuery(id), runPage(id));
 
 const refreshAutomations = invalidate(automationsQuery());
-
-export const reloadAutomations = reload(automationsQuery());
-
-export const reloadAutomationRuns = (id: number) => reload(automationRunsQuery(id));
 
 export const updateAutomation = ({ id, input }: { id: number; input: UpdateAutomationInput }) =>
   optimistic(

@@ -5,7 +5,6 @@ import { ActivityIndicator } from "react-native";
 import {
   disconnectMcpServer,
   mcpServersQuery,
-  reloadMcpServers,
   renameMcpServer,
   setMcpToolApproval,
 } from "@clanki/client/data/mcp-servers";
@@ -27,8 +26,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 /** Of a connected server, or of one in the catalog, which becomes a connected one here. */
 export default function McpServerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: servers, error } = useScreenQuery(mcpServersQuery());
-  const reload = useMutation(reloadMcpServers);
+  const { data: servers, error, reload, isReloading } = useScreenQuery(mcpServersQuery());
   const offer = servers && getServerOffer(id, servers);
   const title =
     offer?.type === "added"
@@ -44,8 +42,8 @@ export default function McpServerScreen() {
       <LoadError
         title={servers ? "Could not refresh this service" : "Could not load this service"}
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {offer?.type === "available" ? (
         <>

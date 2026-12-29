@@ -2,8 +2,9 @@ import * as Effect from "effect/Effect";
 import { Stack, useRouter } from "expo-router";
 import { ActivityIndicator, Alert, RefreshControl, ScrollView } from "react-native";
 
-import { appsQuery, reloadApps } from "@clanki/client/data/apps";
-import { entitiesQuery, reloadEntities } from "@clanki/client/data/entities";
+import { reload } from "@clanki/client/cache";
+import { appsQuery } from "@clanki/client/data/apps";
+import { entitiesQuery } from "@clanki/client/data/entities";
 import { leaveSpace, sessionQuery } from "@clanki/client/data/session";
 import { useMutation } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
@@ -13,7 +14,9 @@ import { LoadError } from "#/components/load-error.tsx";
 import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
-const reloadSpace = Effect.all([reloadApps, reloadEntities], { concurrency: "unbounded" });
+const reloadSpace = Effect.all([reload(appsQuery()), reload(entitiesQuery())], {
+  concurrency: "unbounded",
+});
 
 /** All that a guest has. The owner can have given the space another name since it was saved. */
 export function SpaceView({ savedName }: { savedName: string }) {
@@ -21,7 +24,7 @@ export function SpaceView({ savedName }: { savedName: string }) {
   const name = useScreenQuery(sessionQuery()).data?.guest?.space ?? savedName;
   const { data: apps, error: appsError } = useScreenQuery(appsQuery());
   const { data: tables, error: tablesError } = useScreenQuery(entitiesQuery());
-  const reload = useMutation(reloadSpace);
+  const refresh = useMutation(reloadSpace);
   const leave = useMutation(leaveSpace);
   const error = appsError ?? tablesError;
 
@@ -35,14 +38,14 @@ export function SpaceView({ savedName }: { savedName: string }) {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: 20, gap: 24 }}
-      refreshControl={<RefreshControl refreshing={reload.isPending} onRefresh={reload.run} />}
+      refreshControl={<RefreshControl refreshing={refresh.isPending} onRefresh={refresh.run} />}
     >
       <Stack.Screen options={{ title: name }} />
       <LoadError
         title={`Could not load “${name}”`}
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={refresh.isPending}
+        onRetry={refresh.run}
       />
       {!error && !(apps && tables) ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
       {!error && apps?.length === 0 && tables?.length === 0 ? (

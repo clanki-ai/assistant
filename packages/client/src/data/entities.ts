@@ -21,7 +21,7 @@ export const entitiesQuery = defineQuery(() => ({
   saved: { name: "entities", schema: entitiesApi.endpoints.GET.data },
 }));
 
-export const reloadEntities = reload(entitiesQuery());
+const reloadEntities = reload(entitiesQuery());
 
 /** The entity can be newer than the list. */
 export const preloadEntity = Effect.fnUntraced(function* (name: string) {

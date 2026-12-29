@@ -1,8 +1,7 @@
 import { View } from "react-native";
 
 import { describeLimit, EVEN_PACE_HINT } from "@clanki/client/limits";
-import { limitsQuery, reloadLimits } from "@clanki/client/data/ai-provider";
-import { useMutation } from "@clanki/client/react";
+import { limitsQuery } from "@clanki/client/data/ai-provider";
 import type { UsageLimit } from "@clanki/contracts/providers/limits";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
@@ -11,16 +10,15 @@ import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export function ProviderLimits({ provider }: { provider: string }) {
-  const { data, error } = useScreenQuery(limitsQuery(provider));
-  const reload = useMutation(reloadLimits);
+  const { data, error, reload, isReloading } = useScreenQuery(limitsQuery(provider));
 
   return (
     <>
       <LoadError
         title="Could not load the limits"
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={() => reload.run(provider)}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {data?.limits.map((limit) => (
         <Limit key={limit.id} limit={limit} now={data.loadedAt} />

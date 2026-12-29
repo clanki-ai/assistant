@@ -1,15 +1,13 @@
 import { useRouter } from "expo-router";
 
-import { entitiesQuery, reloadEntities } from "@clanki/client/data/entities";
-import { useMutation } from "@clanki/client/react";
+import { entitiesQuery } from "@clanki/client/data/entities";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function EntitiesScreen() {
   const router = useRouter();
-  const { data: entities, error } = useScreenQuery(entitiesQuery());
-  const refresh = useMutation(reloadEntities);
+  const { data: entities, error, reload, isReloading } = useScreenQuery(entitiesQuery());
 
   return (
     <ItemList
@@ -24,8 +22,8 @@ export default function EntitiesScreen() {
       emptyText="No data yet"
       errorTitle="Could not load your data"
       error={error}
-      isRefreshing={refresh.isPending}
-      onRefresh={refresh.run}
+      isRefreshing={isReloading}
+      onRefresh={reload}
     />
   );
 }

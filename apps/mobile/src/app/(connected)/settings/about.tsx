@@ -4,13 +4,7 @@ import { createdAt, isEmbeddedLaunch, updateId, useUpdates } from "expo-updates"
 import { useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 
-import {
-  desktopUpdateQuery,
-  diskSpaceQuery,
-  reloadDesktopUpdate,
-  reloadDiskSpace,
-  updateComputer,
-} from "@clanki/client/data/account";
+import { desktopUpdateQuery, diskSpaceQuery, updateComputer } from "@clanki/client/data/account";
 import { describeDiskSpace } from "@clanki/client/disk-space";
 import { Refused } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
@@ -90,10 +84,8 @@ function PhoneSection() {
 }
 
 function ComputerSection() {
-  const { data: update, error } = useScreenQuery(desktopUpdateQuery());
-  const { data: space, error: spaceError } = useScreenQuery(diskSpaceQuery());
-  const reload = useMutation(reloadDesktopUpdate);
-  const reloadSpace = useMutation(reloadDiskSpace);
+  const { data: update, error, ...version } = useScreenQuery(desktopUpdateQuery());
+  const { data: space, error: spaceError, ...disk } = useScreenQuery(diskSpaceQuery());
   const install = useMutation(updateComputer);
 
   // It runs from source, without the desktop app, so its owner updates it in another way. It is also too
@@ -126,8 +118,8 @@ function ComputerSection() {
           <LoadError
             title="Could not load the version"
             error={error}
-            isRetrying={reload.isPending}
-            onRetry={reload.run}
+            isRetrying={version.isReloading}
+            onRetry={version.reload}
           />
         )}
         {/* When the version did not load either, the alert above says why. */}
@@ -135,8 +127,8 @@ function ComputerSection() {
           <LoadError
             title="Could not load the disk space"
             error={spaceError}
-            isRetrying={reloadSpace.isPending}
-            onRetry={reloadSpace.run}
+            isRetrying={disk.isReloading}
+            onRetry={disk.reload}
           />
         )}
         <ErrorAlert title="Could not finish the update" error={updateError} />

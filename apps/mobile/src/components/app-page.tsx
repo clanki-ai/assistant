@@ -3,9 +3,8 @@ import { useHeaderHeight } from "expo-router/react-navigation";
 import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { appQuery, reloadApp } from "@clanki/client/data/apps";
+import { appQuery } from "@clanki/client/data/apps";
 import { Refused } from "@clanki/client/errors";
-import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
 import { AppView } from "#/components/app-view.tsx";
 import { LoadError } from "#/components/load-error.tsx";
@@ -22,8 +21,7 @@ type AppPageProps = {
 export function AppPage({ slug, isFullScreen = false }: AppPageProps) {
   const headerHeight = useHeaderHeight();
   const { top } = useSafeAreaInsets();
-  const { data: app, error } = useScreenQuery(appQuery(slug));
-  const reload = useMutation(reloadApp);
+  const { data: app, error, reload, isReloading } = useScreenQuery(appQuery(slug));
 
   // The owner of a space can take the app out of it while a guest looks at it.
   const isWithdrawn = error instanceof Refused && error.code === "app_not_found";
@@ -40,8 +38,8 @@ export function AppPage({ slug, isFullScreen = false }: AppPageProps) {
     <LoadError
       title={`Could not ${app ? "refresh" : "load"} the app`}
       error={error}
-      isRetrying={reload.isPending}
-      onRetry={() => reload.run(slug)}
+      isRetrying={isReloading}
+      onRetry={reload}
     />
   );
   const headerShown = !isFullScreen || (!app && error !== null);

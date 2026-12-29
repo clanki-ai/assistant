@@ -18,9 +18,8 @@ import DrawerLayout, {
 } from "react-native-gesture-handler/ReanimatedDrawerLayout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { appsQuery, reloadApps } from "@clanki/client/data/apps";
+import { appsQuery } from "@clanki/client/data/apps";
 import { scheduledTasksQuery } from "@clanki/client/data/chats";
-import { useMutation } from "@clanki/client/react";
 import { formatStart } from "@clanki/client/tasks";
 import { AppIcon } from "#/components/app-icon.tsx";
 import { BodyText } from "#/components/body-text.tsx";
@@ -74,8 +73,7 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const colors = useColors();
   const { top, bottom } = useSafeAreaInsets();
-  const { data: apps, error } = useScreenQuery(appsQuery());
-  const retry = useMutation(reloadApps);
+  const { data: apps, error, reload, isReloading } = useScreenQuery(appsQuery());
   const scheduled = useScreenQuery(scheduledTasksQuery());
 
   const go = (to: Parameters<typeof router.push>[0]) => {
@@ -113,8 +111,8 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
           <LoadError
             title="Could not load the apps"
             error={error}
-            isRetrying={retry.isPending}
-            onRetry={retry.run}
+            isRetrying={isReloading}
+            onRetry={reload}
           />
         </View>
         {scheduled.error || (scheduled.data && scheduled.data.length > 0) ? (

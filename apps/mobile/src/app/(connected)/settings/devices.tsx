@@ -1,12 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import {
-  devicesQuery,
-  getDeviceName,
-  reloadDevices,
-  removeDevice,
-} from "@clanki/client/data/account";
+import { devicesQuery, getDeviceName, removeDevice } from "@clanki/client/data/account";
 import { signOut } from "@clanki/client/data/session";
 import { useMutation } from "@clanki/client/react";
 import { Button } from "#/components/button.tsx";
@@ -25,7 +20,6 @@ const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 export default function DevicesScreen() {
   const devices = useScreenQuery(devicesQuery());
-  const reload = useMutation(reloadDevices);
   const remove = useMutation(removeDevice);
   const signOutAll = useMutation(signOut);
   const [removed, setRemoved] = useState<string | null>(null);
@@ -45,8 +39,8 @@ export default function DevicesScreen() {
       <LoadError
         title="Could not load the devices"
         error={devices.data && hasRemoveError ? null : devices.error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={devices.isReloading}
+        onRetry={devices.reload}
       />
       {groups.map(({ title, devices: shown }) =>
         shown && shown.length > 0 ? (

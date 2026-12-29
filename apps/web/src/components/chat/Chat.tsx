@@ -10,7 +10,6 @@ import {
   chatTasksQuery,
   findWish,
   getText,
-  reloadChat,
   getCurrentStep,
   getStepsTaken,
   isRequest,
@@ -223,21 +222,16 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const contentRef = useRef<HTMLDivElement>(null);
 
   const visibleArea = useVisibleArea();
-  const { data: chat, error: loadError } = useQuery(chatId ? chatQuery(chatId) : null);
+  const { data: chat, error: loadError, reload } = useQuery(chatId ? chatQuery(chatId) : null);
   const isRunning = chat !== undefined && isChatRunning(chat);
   // Not as empty rows: the list would not notice that one shrinks, and go on offering "Latest".
   const messages = useMemo(() => withoutSilence(chat?.messages ?? NO_MESSAGES), [chat?.messages]);
   const hasMessages = messages.length > 0;
 
   const send = useMutation(sendMessage);
-  const reload = useMutation(reloadChat);
   // `OngoingTasks` says so when these did not load.
   const { data: tasks } = useQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
-  const approvals = useApprovals(chat, tasks, () => {
-    if (chatId) {
-      reload.run(chatId);
-    }
-  });
+  const approvals = useApprovals(chat, tasks, reload);
   const wish = chat ? findWish(chat) : null;
   const stop = useMutation(stopChat);
   const changeModel = useMutation(changeChatModel);
@@ -249,7 +243,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
         { chatId, messageId: message.id },
         {
           onSuccess: () => setReturned({ text: getText(message) }),
-          onError: () => reload.run(chatId),
+          onError: reload,
         },
       );
     }

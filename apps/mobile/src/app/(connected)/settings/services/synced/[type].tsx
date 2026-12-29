@@ -7,8 +7,6 @@ import {
   disconnectIntegration,
   icloudCalendarsQuery,
   integrationsQuery,
-  reloadIcloudCalendars,
-  reloadIntegrations,
   syncIntegration,
 } from "@clanki/client/data/integrations";
 import { useMutation } from "@clanki/client/react";
@@ -29,8 +27,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SyncedServiceScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
-  const { data: integrations, error } = useScreenQuery(integrationsQuery());
-  const reload = useMutation(reloadIntegrations);
+  const { data: integrations, error, reload, isReloading } = useScreenQuery(integrationsQuery());
   const service = syncedServices.find((candidate) => candidate.type === type);
   if (!service) {
     return null;
@@ -45,8 +42,8 @@ export default function SyncedServiceScreen() {
           integrations ? `Could not refresh ${service.name}` : `Could not load ${service.name}`
         }
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {!integrations && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
       {integrations ? <BodyText isMuted>{service.description}</BodyText> : null}
@@ -138,15 +135,19 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
 }
 
 function Calendars({ integrationId }: { integrationId: number }) {
-  const { data: calendars, error } = useScreenQuery(icloudCalendarsQuery(integrationId));
-  const reload = useMutation(reloadIcloudCalendars);
+  const {
+    data: calendars,
+    error,
+    reload,
+    isReloading,
+  } = useScreenQuery(icloudCalendarsQuery(integrationId));
   return (
     <Section title="Calendars">
       <LoadError
         title="Could not load your calendars"
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={() => reload.run(integrationId)}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {!calendars && !error ? (
         <ActivityIndicator accessibilityLabel="Loading your calendars" />

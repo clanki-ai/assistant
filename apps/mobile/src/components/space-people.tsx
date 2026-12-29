@@ -1,13 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Share, View } from "react-native";
 
-import {
-  addMember,
-  inviteAgain,
-  inviteNeedQuery,
-  reloadInviteNeed,
-  removeMember,
-} from "@clanki/client/data/spaces";
+import { addMember, inviteAgain, inviteNeedQuery, removeMember } from "@clanki/client/data/spaces";
 import { describeMember } from "@clanki/client/member-status";
 import { useMutation } from "@clanki/client/react";
 import type { InviteNeed, Member, Space } from "@clanki/contracts/spaces/types";
@@ -29,8 +23,7 @@ const NEEDS: Record<NonNullable<InviteNeed>, string> = {
 };
 
 export function SpacePeople({ space }: { space: Space }) {
-  const { data: need, error } = useScreenQuery(inviteNeedQuery());
-  const reload = useMutation(reloadInviteNeed);
+  const { data: need, error, reload, isReloading } = useScreenQuery(inviteNeedQuery());
   const add = useMutation(addMember);
   const [invite, setInvite] = useState<Invite | null>(null);
   const canInvite = need === null;
@@ -41,8 +34,8 @@ export function SpacePeople({ space }: { space: Space }) {
       <LoadError
         title="Could not check whether you can add people"
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {need === undefined && !error ? (
         <ActivityIndicator accessibilityLabel="Checking whether you can add people" />

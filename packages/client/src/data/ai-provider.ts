@@ -13,7 +13,7 @@ import {
 import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
-import { defineQuery, invalidate, optimistic, reload, update } from "../cache.ts";
+import { defineQuery, invalidate, optimistic, update } from "../cache.ts";
 import { allowTime, keepAsking, request } from "../request.ts";
 
 const START_TIME = "1 minute";
@@ -58,14 +58,7 @@ export const getOfferedProviders = (
   );
 
 export const checkProviders = invalidate(providersQuery());
-export const reloadProviders = reload(providersQuery());
-export const reloadModels = (provider: string) => reload(modelsQuery(provider));
-
 export const checkLimits = (provider: string) => invalidate(limitsQuery(provider));
-export const reloadLimits = (provider: string) => reload(limitsQuery(provider));
-
-export const reloadAiSettings = reload(aiSettingsQuery());
-
 export const chooseModelForNewChats = (chat: ModelChoice) =>
   optimistic(
     aiSettingsQuery(),

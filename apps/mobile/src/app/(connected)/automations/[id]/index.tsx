@@ -1,9 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 
-import { automationsQuery, reloadAutomations } from "@clanki/client/data/automations";
-import { mcpServersQuery, reloadMcpServers } from "@clanki/client/data/mcp-servers";
-import { useMutation } from "@clanki/client/react";
+import { automationsQuery } from "@clanki/client/data/automations";
+import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
 import { callsTool, describeDefinition } from "@clanki/contracts/chats/tool-approval/automation";
 import { ApprovalBlocks } from "#/components/approval-blocks.tsx";
@@ -16,8 +15,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function AutomationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: automations, error } = useScreenQuery(automationsQuery());
-  const reload = useMutation(reloadAutomations);
+  const { data: automations, error, reload, isReloading } = useScreenQuery(automationsQuery());
   const automation = automations?.find((candidate) => String(candidate.id) === id);
 
   return (
@@ -27,8 +25,8 @@ export default function AutomationScreen() {
       <LoadError
         title="Could not load the automation"
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {automation ? <Automation automation={automation} /> : null}
       {automations && !automation ? (
@@ -44,7 +42,6 @@ function Automation({ automation }: { automation: AutomationRecord }) {
   const usesServers = callsTool(definition);
   const connected = useScreenQuery(usesServers ? mcpServersQuery() : null);
   const servers = usesServers ? connected.data : [];
-  const reload = useMutation(reloadMcpServers);
   return (
     <>
       <View style={{ gap: 4 }}>
@@ -57,8 +54,8 @@ function Automation({ automation }: { automation: AutomationRecord }) {
       <LoadError
         title="Could not load the services that this uses"
         error={connected.error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={connected.isReloading}
+        onRetry={connected.reload}
       />
       {servers ? (
         <ApprovalBlocks steps={describeDefinition(definition, servers)} blocks={[]} />

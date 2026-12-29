@@ -2,15 +2,13 @@ import * as Effect from "effect/Effect";
 
 import { notificationsApi } from "@clanki/contracts/api/endpoints";
 
-import { defineQuery, invalidate, reload, show } from "../cache.ts";
+import { defineQuery, invalidate, show } from "../cache.ts";
 import { request } from "../request.ts";
 
 export const notificationsQuery = defineQuery(() => ({
   load: request(notificationsApi, "GET"),
   staleAfter: 0,
 }));
-
-export const reloadNotifications = reload(notificationsQuery());
 
 /** `token` is what Expo calls this phone. */
 export const turnOnNotifications = (token: string) =>

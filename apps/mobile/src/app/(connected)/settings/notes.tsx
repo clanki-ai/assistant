@@ -1,7 +1,6 @@
 import { ActivityIndicator } from "react-native";
 
-import { notesQuery, reloadNotes } from "@clanki/client/data/notes";
-import { useMutation } from "@clanki/client/react";
+import { notesQuery } from "@clanki/client/data/notes";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
@@ -9,8 +8,7 @@ import { InfoRow, RowGroup } from "#/components/section.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function NotesScreen() {
-  const { data: notes, error } = useScreenQuery(notesQuery());
-  const reload = useMutation(reloadNotes);
+  const { data: notes, error, reload, isReloading } = useScreenQuery(notesQuery());
 
   return (
     <Page>
@@ -21,8 +19,8 @@ export default function NotesScreen() {
       <LoadError
         title={notes ? "Could not refresh the notes" : "Could not load the notes"}
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {notes && notes.length > 0 ? (
         <RowGroup>

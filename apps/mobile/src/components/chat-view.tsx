@@ -14,12 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApprovals } from "@clanki/client/approvals";
-import {
-  aiSettingsQuery,
-  providersQuery,
-  reloadAiSettings,
-  reloadProviders,
-} from "@clanki/client/data/ai-provider";
+import { aiSettingsQuery, providersQuery } from "@clanki/client/data/ai-provider";
 import {
   changeChatModel,
   chatTasksQuery,
@@ -83,9 +78,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const [attachError, setAttachError] = useState<string | null>(null);
   const [isCameraRefused, setIsCameraRefused] = useState(false);
   const providers = useScreenQuery(providersQuery());
-  const retryProviders = useMutation(reloadProviders);
   const settings = useScreenQuery(chatId === null ? aiSettingsQuery() : null);
-  const retrySettings = useMutation(reloadAiSettings);
   const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
   const changeModel = useMutation(changeChatModel);
   const returnText = (text: string) =>
@@ -290,14 +283,14 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             title="Could not load the AI"
             // Without a server, the chat already says so.
             error={providers.data || error || sendError ? null : providers.error}
-            isRetrying={retryProviders.isPending}
-            onRetry={retryProviders.run}
+            isRetrying={providers.isReloading}
+            onRetry={providers.reload}
           />
           <LoadError
             title="Could not load the model"
             error={settings.data || sendError || providers.error ? null : settings.error}
-            isRetrying={retrySettings.isPending}
-            onRetry={retrySettings.run}
+            isRetrying={settings.isReloading}
+            onRetry={settings.reload}
           />
           <ErrorAlert title="Could not take the message back" error={takeBack.error} />
           <ErrorAlert title="Could not change the model" error={changeModel.error} />

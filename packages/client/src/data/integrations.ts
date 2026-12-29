@@ -9,7 +9,7 @@ import {
 import type { ChooseCalendarInput } from "@clanki/contracts/integrations/icloud";
 import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
 
-import { defineQuery, invalidate, reload, update } from "../cache.ts";
+import { defineQuery, invalidate, update } from "../cache.ts";
 import { allowTime, request } from "../request.ts";
 
 /** Google and Apple answer first, and either can be slow. */
@@ -17,9 +17,7 @@ const VENDOR_TIME = "2 minutes";
 
 export const integrationsQuery = defineQuery(() => ({ load: request(integrationsApi, "GET") }));
 
-export const reloadIntegrations = reload(integrationsQuery());
-
-export const refreshIntegrations = invalidate(integrationsQuery());
+const refreshIntegrations = invalidate(integrationsQuery());
 
 const showIntegration = (integration: IntegrationRecord) =>
   update(integrationsQuery(), (all) => [
@@ -45,8 +43,6 @@ export const icloudCalendarsQuery = defineQuery((id: number) => ({
     allowTime(VENDOR_TIME),
   ),
 }));
-
-export const reloadIcloudCalendars = (id: number) => reload(icloudCalendarsQuery(id));
 
 export const chooseIcloudCalendar = ({ id, ...body }: { id: number } & ChooseCalendarInput) =>
   request(integrationCalendarsApi, "PATCH", { params: { id: String(id) }, body }).pipe(
