@@ -26,7 +26,7 @@ export function AccountSection() {
   return (
     <div className="space-y-6">
       <ErrorAlert title="Could not sign out" error={leave.error} />
-      {devices ? <PhoneAccess devices={devices} isDesktop={session.kind === "desktop"} /> : null}
+      {devices ? <PhoneAccess devices={devices} kind={session.kind} /> : null}
       <SettingsGroup
         title="Devices with access"
         role="list"

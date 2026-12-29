@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { oneTimeLinks, sessions } from "@clanki/db/schema";
+import { jobs, oneTimeLinks, sessions, spaceMembers, spaces } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { runEffect, stopServices } from "#/lib/services.ts";
 
 import { readSessionCookie } from "./cookie.ts";
 import { exchangeForSession } from "./exchange.ts";
-import { createOneTimeLink } from "./links.ts";
-import { deleteAllSessions, findSession } from "./sessions.ts";
+import { createOneTimeLink, saveOneTimeToken } from "./links.ts";
+import { createSession, deleteAllSessions, findSession } from "./sessions.ts";
 
 const LOCAL = "http://127.0.0.1:3000";
 const PUBLIC = "https://clanki.example";
@@ -77,6 +77,23 @@ describe("one-time links", () => {
     await expect(exchange({ link: wrong })).rejects.toMatchObject({ status: 401 });
     await expect(exchange({ link })).resolves.toContain("clanki_session");
   });
+});
+
+it("a new device of the owner is announced on their phones, a guest is not", async () => {
+  await runEffect(createSession("app", "iPhone"));
+  await database.db.update(sessions).set({ pushToken: "ExponentPushToken[phone]" });
+  await database.db.insert(spaces).values({ id: "space", name: "Family" });
+  await database.db.insert(spaceMembers).values({ id: "ada", spaceId: "space", name: "Ada" });
+
+  const invite = await runEffect(saveOneTimeToken(10, { relayDevice: null, memberId: "ada" }));
+  await send({ link: invite.token, app: "iPhone" });
+  expect(await database.db.$count(jobs)).toBe(0);
+
+  await send({ link: await createLink(), app: "a computer" });
+  const [job, ...others] = await database.db.select().from(jobs);
+  expect(job).toMatchObject({ type: "phone-notification" });
+  expect(job?.payload).toContain('"about":"device"');
+  expect(others).toStrictEqual([]);
 });
 
 describe("the phone app", () => {

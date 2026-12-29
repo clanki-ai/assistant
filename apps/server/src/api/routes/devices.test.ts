@@ -73,7 +73,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it("only the desktop app connects phones", async () => {
+it("a browser cannot connect devices", async () => {
   const link = await createLink();
   const phone = await open({ link: getToken((await createLink()).href) });
 

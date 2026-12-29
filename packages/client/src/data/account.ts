@@ -11,10 +11,10 @@ import {
   pairingLinksApi,
   tailscaleApi,
 } from "@clanki/contracts/api/endpoints";
-import type { Device } from "@clanki/contracts/api/devices";
+import type { Device, PairingLink } from "@clanki/contracts/api/devices";
 
 import { defineQuery, invalidate, reload, show, update } from "../cache.ts";
-import { Unreachable } from "../errors.ts";
+import { Refused, Unreachable } from "../errors.ts";
 import { request } from "../request.ts";
 
 export const getDeviceName = ({ kind, device }: Device) =>
@@ -33,7 +33,7 @@ export const removeDevice = (id: string) =>
     Effect.ensuring(invalidate(devicesQuery())),
   );
 
-// The server refuses the rest to all but the desktop app.
+// The server refuses these to all but the desktop app on its own computer, up to those of pairing links.
 
 /** Starts Tailscale on the computer when the switch is on, so not more often than needed. */
 export const tailscaleQuery = defineQuery(() => ({
@@ -70,7 +70,22 @@ export const disconnectFromAccount = request(connectAccountApi, "DELETE").pipe(
   Effect.tap((state) => show(connectQuery(), state)),
 );
 
-export const createPairingLink = request(pairingLinksApi, "POST");
+export const createPairingLink = request(pairingLinksApi, "POST").pipe(
+  Effect.catchTag("Refused", (error) =>
+    Effect.fail(
+      // Up to 0.1.9, only the desktop app on the computer of Clanki could do this.
+      error.code === "forbidden"
+        ? new Refused({
+            code: error.code,
+            message: "Update Clanki on the computer that runs it first.",
+          })
+        : error,
+    ),
+  ),
+);
+
+/** A link of Connect has an address of its own kind, and the other device then needs nothing else. */
+export const usesTailscale = ({ href }: PairingLink) => new URL(href).protocol === "https:";
 
 /** Has to arrive also when the page is gone. */
 export const deletePairingLink = (id: string) =>

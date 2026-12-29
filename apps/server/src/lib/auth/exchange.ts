@@ -5,6 +5,7 @@ import { apiNoContent, apiSuccess, readSmallBody } from "#/lib/api/response.ts";
 import { credentialSchema } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
 import { isTunnelled } from "#/lib/auth-policy.ts";
+import { sendToPhones } from "#/lib/notifications.ts";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
@@ -119,6 +120,11 @@ export const exchangeForSession = Effect.fnUntraced(function* (
       `${usesSecret ? "secret" : "link"} ${address}`,
     );
     return yield* Effect.fail(mayTryAgain ? new WrongCredential() : new TooManyAttempts());
+  }
+
+  // Before the new device can turn on notifications. A guest only sees what the owner shared.
+  if (redeemed?.memberId === null) {
+    yield* sendToPhones({ about: "device" });
   }
 
   if (app) {

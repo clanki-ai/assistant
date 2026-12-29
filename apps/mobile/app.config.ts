@@ -104,6 +104,10 @@ const app: ExpoConfig = {
         microphonePermission: false,
       },
     ],
+    [
+      "expo-local-authentication",
+      { faceIDPermission: "Clanki uses Face ID before you give another device access." },
+    ],
     "expo-notifications",
     [
       "expo-widgets",

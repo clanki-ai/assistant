@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { pairingLinksApi } from "@clanki/contracts/api/endpoints";
 
-import { runDesktopApiEffect } from "#/lib/api/effect.ts";
+import { runAppApiEffect } from "#/lib/api/effect.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
 import { createOneTimeLink, PAIRING_LINK_LIFETIME_MINUTES } from "#/lib/auth/links.ts";
 import { isConnectOn } from "#/lib/connect/devices.ts";
@@ -20,9 +20,12 @@ class NotReachable extends AppError {
 }
 
 export const pairingLinksRoute = defineRoute(pairingLinksApi, {
-  /** Never has the address of the request, which a phone cannot open. */
+  /**
+   * Also for the apps on other devices, because a server without a screen has no other way. They see all
+   * data already. Never has the address of the request, which a phone cannot open.
+   */
   POST: ({ request }) =>
-    runDesktopApiEffect(request, () =>
+    runAppApiEffect(request, () =>
       Effect.gen(function* () {
         if (yield* isConnectOn) {
           return apiSuccess(yield* createConnectLink);

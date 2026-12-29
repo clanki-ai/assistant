@@ -24,6 +24,7 @@ const TEXTS = {
   answer: "You have a new message.",
   approval: "Clanki needs your approval.",
   question: "Clanki has a question for you.",
+  device: "A new device can use your Clanki. If it is not yours, remove it in Settings.",
 };
 /** Apple has answered Expo by then. Expo forgets receipts after a day. */
 const RECEIPT_DELAY_MS = 15 * 60_000;
@@ -44,6 +45,9 @@ const automationNotificationFields = {
   message: Schema.String,
 };
 type AutomationNotification = Schema.Struct.Type<typeof automationNotificationFields>;
+/** Someone used a link that gives access to everything. */
+const deviceNotificationFields = { about: Schema.Literal("device") };
+type DeviceNotification = Schema.Struct.Type<typeof deviceNotificationFields>;
 /** Apple refuses more than 4 KB, and a phone shows only a few lines. */
 const MAX_TITLE_LENGTH = 100;
 const MAX_MESSAGE_LENGTH = 500;
@@ -52,6 +56,7 @@ const MAX_MESSAGE_LENGTH = 500;
 const phoneNotificationSchema = Schema.Union([
   Schema.Struct({ ...notificationFields, sessionId: Schema.String }),
   Schema.Struct({ ...automationNotificationFields, sessionId: Schema.String }),
+  Schema.Struct({ ...deviceNotificationFields, sessionId: Schema.String }),
 ]);
 const receiptSchema = Schema.Struct({ sessionId: Schema.String, receiptId: Schema.String });
 
@@ -181,7 +186,7 @@ const handleOutcome = Effect.fnUntraced(function* (token: string, outcome: Outco
  * with the number of phones.
  */
 export const sendToPhones = Effect.fnUntraced(function* (
-  notification: Notification | AutomationNotification,
+  notification: Notification | AutomationNotification | DeviceNotification,
 ) {
   const now = yield* Clock.currentTimeMillis;
   const phones = yield* query((db) =>
@@ -219,19 +224,25 @@ export const sendAutomationNotification: SendNotification = ({ id, title, messag
 
 type PhoneNotification = typeof phoneNotificationSchema.Type;
 
-const describeNotification = (notification: PhoneNotification) =>
-  notification.about === "automation"
-    ? {
+function describeNotification(notification: PhoneNotification) {
+  switch (notification.about) {
+    case "automation":
+      return {
         ...(notification.title === "" ? {} : { title: notification.title }),
         body: notification.message,
         collapseId: notification.collapseId,
-      }
-    : {
+      };
+    case "device":
+      return { body: TEXTS.device, collapseId: "device" };
+    default:
+      return {
         body: TEXTS[notification.about],
         data: { chatId: notification.chatId },
         // The next answer of the thread must not take the place of what a task still waits for.
         collapseId: notification.taskId ?? notification.chatId,
       };
+  }
+}
 
 /** Null when the user turned notifications off, or removed the phone. */
 const findToken = (sessionId: string) =>
