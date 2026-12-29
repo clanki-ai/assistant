@@ -57,6 +57,7 @@ import {
   pairingLinkSchema,
   pushTokenSchema,
 } from "./devices.ts";
+import { diskSpaceSchema } from "./disk-space.ts";
 import {
   aiSettingsSchema,
   chooseModelSchema,
@@ -210,6 +211,9 @@ export const desktopUpdateApi = defineApi("/api/desktop-update", {
   GET: readEndpoint({ data: Schema.NullOr(desktopUpdateSchema), topics: "none" }),
   /** Starts the app again with the update. */
   POST: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
+});
+export const diskSpaceApi = defineApi("/api/disk-space", {
+  GET: readEndpoint({ data: diskSpaceSchema, topics: "none" }),
 });
 export const connectApi = defineApi("/api/connect", {
   GET: readEndpoint({ data: connectStateSchema, topics: () => [topics.connect] }),

@@ -6,9 +6,12 @@ import { ActivityIndicator, Alert, View } from "react-native";
 
 import {
   desktopUpdateQuery,
+  diskSpaceQuery,
   reloadDesktopUpdate,
+  reloadDiskSpace,
   updateComputer,
 } from "@clanki/client/data/account";
+import { describeDiskSpace } from "@clanki/client/disk-space";
 import { Refused } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -88,11 +91,14 @@ function PhoneSection() {
 
 function ComputerSection() {
   const { data: update, error } = useScreenQuery(desktopUpdateQuery());
+  const { data: space, error: spaceError } = useScreenQuery(diskSpaceQuery());
   const reload = useMutation(reloadDesktopUpdate);
+  const reloadSpace = useMutation(reloadDiskSpace);
   const install = useMutation(updateComputer);
 
-  // It runs from source, without the desktop app. Its owner updates it in another way.
-  if (update === null) {
+  // It runs from source, without the desktop app, so its owner updates it in another way. It is also too
+  // old to tell its disk space.
+  if (update === null && space === null) {
     return null;
   }
   const ask = () =>
@@ -112,7 +118,9 @@ function ComputerSection() {
   return (
     <Section title="Your Clanki">
       <View style={{ gap: 12 }}>
-        {!update && !error ? <ActivityIndicator accessibilityLabel="Loading the version" /> : null}
+        {update === undefined && !error ? (
+          <ActivityIndicator accessibilityLabel="Loading the version" />
+        ) : null}
         {/* While it restarts, it cannot be reached. */}
         {install.isPending || updateError || isTooOld ? null : (
           <LoadError
@@ -120,6 +128,15 @@ function ComputerSection() {
             error={error}
             isRetrying={reload.isPending}
             onRetry={reload.run}
+          />
+        )}
+        {/* When the version did not load either, the alert above says why. */}
+        {install.isPending || error ? null : (
+          <LoadError
+            title="Could not load the disk space"
+            error={spaceError}
+            isRetrying={reloadSpace.isPending}
+            onRetry={reloadSpace.run}
           />
         )}
         <ErrorAlert title="Could not finish the update" error={updateError} />
@@ -160,6 +177,11 @@ function ComputerSection() {
                 />
               </>
             ) : null}
+          </RowGroup>
+        ) : null}
+        {space ? (
+          <RowGroup>
+            <InfoRow title="Disk space" value={describeDiskSpace(space)} />
           </RowGroup>
         ) : null}
       </View>
