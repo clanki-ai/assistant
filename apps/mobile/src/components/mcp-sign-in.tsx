@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Text } from "react-native";
+import { type ReactNode, useState } from "react";
+import { Keyboard, Text } from "react-native";
 
 import { cancelMcpSignIn } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
@@ -22,11 +22,24 @@ type McpSignInProps = {
   catalogId: string | null;
   label: string;
   isPrimary?: boolean;
+  isDisabled?: boolean;
   write: ReturnType<typeof connectMcpServer>;
+  onConnected?: (server: McpServerRecord) => void;
+  /** What the user fills in first. */
+  children?: ReactNode;
 };
 
-/** The list of servers tells the screen when it is done. */
-export function McpSignIn({ name, catalogId, label, isPrimary = true, write }: McpSignInProps) {
+/** For a server that the screen knows already, the list of servers tells when it is done. */
+export function McpSignIn({
+  name,
+  catalogId,
+  label,
+  isPrimary = true,
+  isDisabled = false,
+  write,
+  onConnected,
+  children,
+}: McpSignInProps) {
   const signIn = useMutation(write);
   const cancel = useMutation(cancelMcpSignIn);
   const [code, setCode] = useState<SignInCode | null>(null);
@@ -51,21 +64,32 @@ export function McpSignIn({ name, catalogId, label, isPrimary = true, write }: M
   }
   return (
     <>
+      {children}
       <ErrorAlert title="Could not cancel the sign-in" error={cancel.error} />
       <ErrorAlert title={`Could not connect ${name}`} error={signIn.error} />
       {hasStopped ? (
         <BodyText isMuted>
-          {`${name} is not connected, because the sign-in did not finish. Try again, or ${ON_COMPUTER}`}
+          {`The sign-in did not finish, so ${name} is not connected. Try again, or ${ON_COMPUTER}`}
         </BodyText>
       ) : null}
       <Button
         label={signIn.isPending ? "Connecting…" : label}
         isPrimary={isPrimary}
         isSmall
-        isDisabled={signIn.isPending}
+        isDisabled={isDisabled || signIn.isPending}
         onPress={() => {
+          // The keyboard can cover the error.
+          Keyboard.dismiss();
           setHasStopped(false);
-          signIn.run(setCode, { onSuccess: (isConnected) => setHasStopped(!isConnected) });
+          signIn.run(setCode, {
+            onSuccess: (server) => {
+              if (server) {
+                onConnected?.(server);
+              } else {
+                setHasStopped(true);
+              }
+            },
+          });
         }}
       />
     </>

@@ -54,7 +54,7 @@ export default function McpServerScreen() {
             name={offer.entry.name}
             catalogId={offer.entry.id}
             label="Connect"
-            write={connectMcpServer(offer.entry.id)}
+            write={connectMcpServer({ catalogId: offer.entry.id })}
           />
         </>
       ) : null}

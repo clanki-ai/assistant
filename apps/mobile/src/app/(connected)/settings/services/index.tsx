@@ -11,13 +11,11 @@ import {
 import { useMutation } from "@clanki/client/react";
 import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
 import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
-import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LetterTile } from "#/components/letter-tile.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
-import { ON_COMPUTER } from "#/lib/mcp-sign-in.ts";
 import { describeServer, describeSynced, isConnected, SYNCED_ICONS } from "#/lib/services.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -141,12 +139,22 @@ export default function ServicesScreen() {
           <RowGroup>{connected.map(({ row }) => row)}</RowGroup>
         </Section>
       ) : null}
-      {available.length > 0 ? (
+      {available.length > 0 || servers ? (
         <Section title="Available">
-          <RowGroup>{available.map(({ row }) => row)}</RowGroup>
+          <RowGroup>
+            {available.map(({ row }) => row)}
+            {servers ? (
+              <ActionRow
+                isLink
+                icon="plus"
+                title="Custom server"
+                detail="Add an MCP server"
+                onPress={() => router.push("/settings/services/custom")}
+              />
+            ) : null}
+          </RowGroup>
         </Section>
       ) : null}
-      <BodyText isMuted>{`To connect an MCP server of your own, ${ON_COMPUTER}`}</BodyText>
     </Page>
   );
 }

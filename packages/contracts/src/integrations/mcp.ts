@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { nonEmptyStringSchema, strictStruct, trimmed, urlSchema } from "../schema.ts";
+import { nonEmptyStringSchema, strictStruct, trimmed, trimmedText } from "../schema.ts";
 
 /** Whether the assistant asks before each call. */
 const approvalSchema = Schema.Literals(["ask", "allow"]);
@@ -26,10 +26,11 @@ export const mcpServerRecordSchema = Schema.Struct({
 });
 export type McpServerRecord = typeof mcpServerRecordSchema.Type;
 
-const mcpUrlSchema = urlSchema.check(
+const mcpUrlSchema = trimmedText({ format: "uri" }).check(
   Schema.makeFilter(
     (url) =>
-      /^https?:$/.test(new URL(url).protocol) || "Enter an address that starts with https://",
+      (URL.canParse(url) && /^https?:$/.test(new URL(url).protocol)) ||
+      "Enter an address that starts with https://",
   ),
 );
 
