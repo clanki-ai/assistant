@@ -90,7 +90,7 @@ export default function SettingsScreen() {
           <ActionRow
             isLink
             icon="powerplug"
-            title="Connected services"
+            title="Connections"
             {...services}
             onPress={() => router.push("/settings/services")}
           />

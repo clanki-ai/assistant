@@ -118,17 +118,13 @@ export default function ServicesScreen() {
         onRetry={reloadSynced.run}
       />
       <LoadError
-        title={
-          servers
-            ? "Could not refresh the connected services"
-            : "Could not load the connected services"
-        }
+        title={servers ? "Could not refresh the connections" : "Could not load the connections"}
         error={serversError}
         isRetrying={reloadServers.isPending}
         onRetry={reloadServers.run}
       />
       <ErrorAlert
-        title="Could not check the connected services"
+        title="Could not check the connections"
         error={serversError ? null : check.error}
       />
       {(!integrations && !syncedError) || (!servers && !serversError) ? (

@@ -48,11 +48,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
           <Note>Loading…</Note>
         )}
         <ErrorAlert
-          title={
-            servers
-              ? "Could not refresh the connected services"
-              : "Could not load the connected services"
-          }
+          title={servers ? "Could not refresh the connections" : "Could not load the connections"}
           error={error}
         />
       </CardContent>
@@ -98,7 +94,7 @@ function Offer({
       );
     case "custom":
       if (!isLatest) {
-        return <Note>You can add an MCP server of your own in Settings → Connected services.</Note>;
+        return <Note>You can add an MCP server of your own in Settings → Connections.</Note>;
       }
       return isDesktop ? (
         <McpConnectForm onConnected={onAdded} />

@@ -69,11 +69,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
         <BodyText isMuted>Loading…</BodyText>
       )}
       <ErrorAlert
-        title={
-          servers
-            ? "Could not refresh the connected services"
-            : "Could not load the connected services"
-        }
+        title={servers ? "Could not refresh the connections" : "Could not load the connections"}
         error={error}
       />
       {offer?.type === "available" ? (
@@ -129,7 +125,7 @@ function getText(offer: ServerOffer): string {
     case "available":
       return offer.entry.description;
     case "custom":
-      return "You can add one in Settings → Connected services.";
+      return "You can add one in Settings → Connections.";
     default:
       return "This service is not connected any more.";
   }
