@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { chatQuestionApi } from "@clanki/contracts/api/endpoints";
 
-import { answerQuestion } from "#/lib/chats/turns.ts";
+import { answerQuestion } from "#/lib/chats/index.ts";
 
 export const chatQuestionRoute = defineRoute(chatQuestionApi, {
   POST: ({ userId, params, readBody }) =>

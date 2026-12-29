@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { toolCallApi } from "@clanki/contracts/api/endpoints";
 
-import { decideToolCall } from "#/lib/chats/turns.ts";
+import { decideToolCall } from "#/lib/chats/index.ts";
 
 export const toolCallRoute = defineRoute(toolCallApi, {
   POST: ({ userId, params, readBody }) =>

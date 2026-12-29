@@ -19,13 +19,12 @@ import { listEntities } from "@clanki/ontology/entities";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import type * as Store from "#/lib/chats/store.ts";
 import {
-  endInterruptedAnswers,
   leaveQuestionsOpen,
   listTaskRows,
   saveAnswer,
   saveAnswerParts,
 } from "#/lib/chats/store.ts";
-import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
+import { cleanUpChats, startDeliveringMessages, stopAllChats } from "#/lib/chats/index.ts";
 import { listNotes } from "#/lib/notes.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
@@ -94,7 +93,7 @@ const database = setUpTestDatabase();
 
 /** As `startRuntime()` does it, after a crash or a normal stop. */
 async function startServer() {
-  await runEffect(endInterruptedAnswers());
+  await runEffect(cleanUpChats);
   await runEffect(startDeliveringMessages);
 }
 

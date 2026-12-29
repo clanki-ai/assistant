@@ -34,6 +34,7 @@ import { AppError } from "@clanki/contracts/errors";
 import { captureError, captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { describeHandover, describeOutcome } from "./handover.ts";
+import { readText } from "./read-text.ts";
 import {
   type ChatRow,
   closeOlderQuestions,
@@ -42,6 +43,7 @@ import {
   dropWaitingReports,
   type EndedAnswer,
   endInterruptedAnswers,
+  findChatImage,
   findChatRow,
   findOpenQuestions,
   findThreadRow,
@@ -54,7 +56,6 @@ import {
   loadImages,
   loadTasks,
   type NewMessage,
-  readText,
   removeWaitingMessage,
   saveAnswer,
   saveAnswerParts,
@@ -417,6 +418,9 @@ function endWithoutTurn(chat: Chat): Chat {
 
 export const getChat = (chatId: string, userId: string) =>
   Effect.map(loadLiveChat(chatId, userId), ({ chat }) => chat);
+
+export const getChatImage = (chatId: string, userId: string, imageId: string) =>
+  Effect.andThen(findChatRow(chatId, userId), findChatImage(chatId, imageId));
 
 const MAX_TITLE_LENGTH = 100;
 
@@ -946,6 +950,9 @@ const deliverMessages = Effect.gen(function* () {
   }
 }).pipe(Effect.catchCause((cause) => report(Cause.squash(cause))));
 
+/** Ends what the last run of the server left unfinished. Only for before the first answer starts. */
+export const cleanUpChats = endInterruptedAnswers();
+
 /** Also delivers what the last run of the server left. */
 export const startDeliveringMessages = Effect.gen(function* () {
   const { deliveries, delivering } = yield* Turns;
@@ -1219,7 +1226,7 @@ const describeReply = (questions: readonly Question[], { answers }: QuestionRepl
     })
     .join("\n\n");
 
-export const followChat = Effect.fnUntraced(function* (
+const sendEvents = Effect.fnUntraced(function* (
   chatId: string,
   userId: string,
   send: (event: ChatStreamEvent) => void,
@@ -1244,6 +1251,13 @@ export const followChat = Effect.fnUntraced(function* (
     });
   });
 });
+
+/** Fails before there is anything to follow when the chat does not exist. */
+export const followChat = (chatId: string, userId: string) =>
+  Effect.map(
+    findChatRow(chatId, userId),
+    () => (send: (event: ChatStreamEvent) => void) => sendEvents(chatId, userId, send),
+  );
 
 export const decideToolCall = Effect.fnUntraced(function* (
   chatId: string,

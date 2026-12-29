@@ -4,7 +4,7 @@ import { defineRoute } from "#/api/route.ts";
 import { threadApi } from "@clanki/contracts/api/endpoints";
 
 import { apiSuccess } from "#/lib/api/response.ts";
-import { endThread, getThread, sendToThread } from "#/lib/chats/turns.ts";
+import { endThread, getThread, sendToThread } from "#/lib/chats/index.ts";
 
 export const threadRoute = defineRoute(threadApi, {
   GET: ({ userId }) => getThread(userId),
