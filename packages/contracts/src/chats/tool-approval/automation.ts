@@ -195,7 +195,7 @@ function isYesOrNo(path: string, scope: Scope): boolean {
   if (step.type !== "run_agent") {
     return ["created", "updated", "skipped"].includes(field);
   }
-  const property = readFields(step.outputSchema ?? {})[field];
+  const property = readFields(step.outputSchema)[field];
   return isObject(property) && "type" in property && property.type === "boolean";
 }
 
@@ -343,10 +343,7 @@ function describeStep(
         blocks: [
           ...step.context.map((item) => describeContext(item, scope)),
           { type: "long", title: "Instructions", text: step.prompt, isCode: false },
-          ...(step.tools && step.tools.length > 0
-            ? [{ type: "text" as const, text: ["Can use ", ...listNames(step.tools)] }]
-            : []),
-          ...(step.outputSchema ? [describeOutput(step.outputSchema)] : []),
+          describeOutput(step.outputSchema),
         ],
       };
     case "start_task":

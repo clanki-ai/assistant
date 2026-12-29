@@ -48,7 +48,7 @@ const findOutputTypes = Effect.fnUntraced(function* (
     return only("object");
   }
   if (step.type === "run_agent") {
-    return readJsonSchema(toStructuredOutputJsonSchema(step.outputSchema ?? {})).findTypes(keys);
+    return readJsonSchema(toStructuredOutputJsonSchema(step.outputSchema)).findTypes(keys);
   }
   if (field === "skipped") {
     return only("boolean");

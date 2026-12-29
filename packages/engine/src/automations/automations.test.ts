@@ -131,12 +131,6 @@ describe("validateAutomationDefinition", () => {
     ).toThrow(/Unknown output field "properties"/);
   });
 
-  it("rejects an AI step with tools", () => {
-    const steps = [{ ...classifyStep, tools: ["query_rows"] }];
-
-    expect(() => validate({ ...validDefinition, steps })).toThrow(/cannot use tools yet/);
-  });
-
   it.each([
     ["{{steps.missing.tracking_code}}", /Unknown step key "missing"/],
     ["{{steps.classify.unknown_field}}", /Unknown output field "unknown_field"/],
@@ -269,7 +263,7 @@ describe("runAgentStepSchema", () => {
         type: "run_agent",
         prompt: "Classify this email",
       }),
-    ).toThrow(/requires outputSchema/);
+    ).toThrow(/outputSchema/);
   });
 });
 

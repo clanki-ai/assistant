@@ -288,6 +288,13 @@
       "when": 1798492709637,
       "tag": "0040_mail_message_states",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1798555474120,
+      "tag": "0041_agent_step_tools",
+      "breakpoints": true
     }
   ]
 }
