@@ -1,5 +1,7 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
-import { type ConfigPlugin, withInfoPlist } from "expo/config-plugins";
+import { type ConfigPlugin, withDangerousMod, withInfoPlist } from "expo/config-plugins";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import appJson from "./app.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
@@ -31,8 +33,35 @@ const withoutLocalNetwork: ConfigPlugin = (config) =>
     return mod;
   });
 
+const name = isRelease ? "Clanki" : "Clanki dev";
+
+/**
+ * `expo-sharing` names its extension after itself, which the share sheet shows. It also opens the app
+ * by `scheme`, which the development app has too, and not by the one that Expo makes of the id.
+ */
+const withShareExtensionOfApp: ConfigPlugin = (config) =>
+  withDangerousMod(config, [
+    "ios",
+    (mod) => {
+      const file = join(mod.modRequest.platformProjectRoot, "expo-sharing-extension/Info.plist");
+      let text = readFileSync(file, "utf8");
+      for (const [key, value] of [
+        ["CFBundleDisplayName", name],
+        ["MainTargetUrlScheme", bundleIdentifier],
+      ] as const) {
+        const pattern = new RegExp(`(<key>${key}</key>\\s*<string>)[^<]*`);
+        if (!pattern.test(text)) {
+          throw new Error(`The share extension has no ${key}.`);
+        }
+        text = text.replace(pattern, `$1${value}`);
+      }
+      writeFileSync(file, text);
+      return mod;
+    },
+  ]);
+
 const app: ExpoConfig = {
-  name: isRelease ? "Clanki" : "Clanki dev",
+  name,
   slug: "clanki",
   version: packageJson.version,
   runtimeVersion: toRuntimeVersion(packageJson.version),
@@ -107,6 +136,21 @@ const app: ExpoConfig = {
         ],
       },
     ],
+    [
+      "expo-sharing",
+      {
+        ios: {
+          enabled: true,
+          extensionBundleIdentifier: `${bundleIdentifier}.share`,
+          appGroupId: `group.${bundleIdentifier}`,
+          activationRule: {
+            supportsText: true,
+            supportsWebUrlWithMaxCount: 1,
+            supportsImageWithMaxCount: 5,
+          },
+        },
+      },
+    ],
     ["expo-dev-client", { toolsButton: false, addGeneratedScheme: !isRelease }],
   ],
   experiments: { reactCompiler: true },
@@ -114,6 +158,6 @@ const app: ExpoConfig = {
 
 /** `app.json` holds what `eas init` writes: which project on expo.dev this is. */
 export default function getConfig({ config }: ConfigContext): ExpoConfig {
-  const merged = { ...config, ...app };
+  const merged = withShareExtensionOfApp({ ...config, ...app });
   return isRelease ? withoutLocalNetwork(merged) : merged;
 }

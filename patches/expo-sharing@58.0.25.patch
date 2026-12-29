@@ -1,0 +1,13 @@
+diff --git a/plugin/build/ios/xcode/addPbxGroup.js b/plugin/build/ios/xcode/addPbxGroup.js
+index 0867938bdc6df7aeba560cb84dc9c9156c842d95..531a45564d26285a586646a4f66d39f645e7ca8a 100644
+--- a/plugin/build/ios/xcode/addPbxGroup.js
++++ b/plugin/build/ios/xcode/addPbxGroup.js
+@@ -29,7 +29,7 @@ function addPbxGroup(xcodeProject, targetName, shareExtensionFiles, platformProj
+     }).flat();
+     // Add generated files
+     targetFiles.push(`${targetName}.entitlements`);
+-    targetFiles.push(`Info.plist`);
++    // Not `Info.plist`: expo-widgets lists one too, they become one reference, and Xcode allows a file in one group only.
+     const sharedFiles = Object.values(shareExtensionFiles.sharedFiles ?? []).flat().map((file)=>_path().default.join(sharedFilesPath, file)).map((file)=>_path().default.relative(_path().default.join(platformProjectRoot, targetName, 'shared'), file));
+     const { uuid: mainGroupUuid } = xcodeProject.addPbxGroup(targetFiles, targetName, targetName);
+     const { uuid: sharedGroupUuid } = xcodeProject.addPbxGroup(sharedFiles, 'shared', 'shared');
