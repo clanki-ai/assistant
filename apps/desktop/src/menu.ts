@@ -59,7 +59,7 @@ export function getMenuTemplate({
     {
       label: "Connection",
       submenu: [
-        { label: "Connect to another computer…", enabled: canConnect, click: onConnect },
+        { label: "Connect to my Clanki…", enabled: canConnect, click: onConnect },
         { label: "Use this computer", enabled: canConnect && isElsewhere, click: onReturn },
       ],
     },

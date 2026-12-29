@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -71,6 +71,8 @@ let setupWindow: BrowserWindow | undefined;
 let source: Source | undefined;
 /** Why there is no source while the app is connected to another computer. */
 let problem: Problem | null = null;
+/** At the first start, until the user chose where Clanki runs. */
+let isUndecided = false;
 /** That opened the app, for the setup window. */
 let openedLink: string | null = findLink(process.argv) ?? null;
 let hasStarted = false;
@@ -128,7 +130,7 @@ function openWindow(): void {
     return;
   }
   if (!source) {
-    if (problem) {
+    if (problem || isUndecided) {
       openSetup();
     }
     return;
@@ -178,6 +180,7 @@ function showSource(next: Source): void {
   const previous = window;
   const setup = setupWindow;
   source = next;
+  isUndecided = false;
   problem = null;
   window = undefined;
   setupWindow = undefined;
@@ -190,6 +193,7 @@ function showSource(next: Source): void {
 function showProblem(found: Problem): void {
   const previous = window;
   source = undefined;
+  isUndecided = false;
   problem = found;
   window = undefined;
   updateMenu();
@@ -420,10 +424,14 @@ async function prepareAppPages(): Promise<void> {
     webBuild,
     createSetup({
       allowLocal: !app.isPackaged,
-      getState: () => ({ link: openedLink, problem, isElsewhere: connection.exists() }),
+      getState: () => ({
+        link: openedLink,
+        problem,
+        uses: connection.exists() ? "elsewhere" : isUndecided ? "nothing" : "this-computer",
+      }),
       connect: (link) => switchServer(() => connect(link)),
       retry: () => switchServer(openConnection),
-      returnToOwnServer: () => switchServer(returnToLocalServer),
+      runOnThisComputer: () => switchServer(returnToLocalServer),
     }),
   );
 }
@@ -457,9 +465,14 @@ async function start(): Promise<void> {
     return;
   }
   await prepareAppPages();
-  await switchServer(connection.exists() ? openConnection : openLocalServer);
+  // A server that was removed has left its data, and the app goes on with that.
+  isUndecided =
+    !connection.exists() && !hasInstalledServer(home) && !existsSync(join(home, "data"));
+  if (!isUndecided) {
+    await switchServer(connection.exists() ? openConnection : openLocalServer);
+  }
   hasStarted = true;
-  if (openedLink) {
+  if (openedLink || isUndecided) {
     openSetup();
   }
 }

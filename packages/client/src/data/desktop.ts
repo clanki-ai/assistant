@@ -30,4 +30,4 @@ export const connectDesktop = (link: string) =>
 
 export const retryDesktop = request(desktopConnectionApi, "POST");
 
-export const returnToOwnServer = request(desktopConnectionApi, "DELETE");
+export const runOnThisComputer = request(desktopConnectionApi, "DELETE");

@@ -17,8 +17,8 @@ export const desktopConnectionApi = defineApi("/api/desktop-connection", {
       link: Schema.NullOr(Schema.String),
       /** Why the app does not show the server that it is connected to. */
       problem: Schema.NullOr(Schema.Struct({ title: Schema.String, message: Schema.String })),
-      /** Whether the app uses a server on another computer. */
-      isElsewhere: Schema.Boolean,
+      /** The server that the app uses. Nothing until the user chose at the first start. */
+      uses: Schema.Literals(["nothing", "this-computer", "elsewhere"]),
     }),
     // The page asks only when it opens.
     topics: "none",
@@ -27,7 +27,7 @@ export const desktopConnectionApi = defineApi("/api/desktop-connection", {
   PUT: endpoint({ body: linkSchema, data: noContent }),
   /** Tries the server again. */
   POST: endpoint({ data: noContent }),
-  /** Goes back to the server on this computer. */
+  /** Uses the server on this computer. */
   DELETE: endpoint({ data: noContent }),
 });
 

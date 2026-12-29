@@ -6,8 +6,9 @@ import {
   describeLink,
   loadDesktopConnection,
   retryDesktop,
-  returnToOwnServer,
+  runOnThisComputer,
 } from "@clanki/client/data/desktop";
+import { WHERE_TO_GET_A_LINK } from "@clanki/client/pairing-link";
 import { ClientContext, useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ErrorScreen } from "#/components/ErrorPage.tsx";
@@ -30,17 +31,72 @@ export const Route = createFileRoute("/choose-server")({
 
 function ChooseServerPage() {
   useThemeMode();
-  const { link: openedLink, problem, isElsewhere } = Route.useLoaderData();
+  const { link, uses } = Route.useLoaderData();
+  const [isConnecting, setIsConnecting] = useState(uses !== "nothing" || link !== null);
+  const local = useMutation(runOnThisComputer);
+
+  return (
+    <main className="flex min-h-dvh flex-col justify-center gap-6 bg-background p-6 text-sm text-foreground">
+      {isConnecting ? (
+        <ConnectForm
+          isDisabled={local.isPending}
+          onBack={uses === "nothing" ? () => setIsConnecting(false) : null}
+        />
+      ) : (
+        <Welcome
+          isStarting={local.isPending}
+          onRunHere={() => local.run()}
+          onConnect={() => setIsConnecting(true)}
+        />
+      )}
+      {uses === "elsewhere" ? (
+        <div className="border-t pt-6">
+          <Button variant="outline" disabled={local.isPending} onClick={() => local.run()}>
+            {local.isPending ? "Starting Clanki…" : "Use this computer"}
+          </Button>
+        </div>
+      ) : null}
+      <ErrorAlert title="Could not use this computer" error={local.error} />
+    </main>
+  );
+}
+
+type WelcomeProps = { isStarting: boolean; onRunHere: () => void; onConnect: () => void };
+
+function Welcome({ isStarting, onRunHere, onConnect }: WelcomeProps) {
+  return (
+    <>
+      <h1 className="font-heading text-lg font-semibold">Welcome to Clanki</h1>
+      <div className="space-y-2">
+        <Button className="w-full" disabled={isStarting} onClick={onRunHere}>
+          {isStarting ? "Starting Clanki…" : "Use this computer"}
+        </Button>
+        <p className="text-muted-foreground">
+          Clanki runs here, and works while this computer is on.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Button className="w-full" variant="outline" disabled={isStarting} onClick={onConnect}>
+          Connect to my Clanki
+        </Button>
+        <p className="text-muted-foreground">It already runs on another computer or server.</p>
+      </div>
+    </>
+  );
+}
+
+/** `onBack` leads to the choice of the first start. */
+function ConnectForm({ isDisabled, onBack }: { isDisabled: boolean; onBack: (() => void) | null }) {
+  const { link: openedLink, problem, uses } = Route.useLoaderData();
   const [link, setLink] = useState(openedLink ?? "");
   const [server, setServer] = useState<string | null>(null);
   const describe = useMutation(describeLink);
   const connect = useMutation(connectDesktop);
   const retry = useMutation(retryDesktop);
-  const goBack = useMutation(returnToOwnServer);
-  const isBusy = [describe, connect, retry, goBack].some(({ isPending }) => isPending);
+  const isBusy = isDisabled || [describe, connect, retry].some(({ isPending }) => isPending);
 
   return (
-    <main className="flex min-h-dvh flex-col justify-center gap-6 bg-background p-6 text-sm text-foreground">
+    <>
       <ErrorAlert
         title={problem?.title ?? ""}
         error={problem?.message}
@@ -59,11 +115,8 @@ function ChooseServerPage() {
           describe.run(link, { onSuccess: (found) => setServer(found.server) });
         }}
       >
-        <h1 className="font-heading text-lg font-semibold">Connect to another computer</h1>
-        <p>
-          On the other computer, open Settings, choose “Connect a phone or another computer” under
-          Account, and copy the link.
-        </p>
+        <h1 className="font-heading text-lg font-semibold">Connect to my Clanki</h1>
+        <p>{WHERE_TO_GET_A_LINK}</p>
         <label className="block space-y-1.5">
           <span>Link</span>
           <Input
@@ -74,29 +127,30 @@ function ChooseServerPage() {
             spellCheck={false}
           />
         </label>
-        <Button type="submit" disabled={isBusy || link.trim() === ""}>
-          {connect.isPending ? "Connecting…" : "Connect"}
-        </Button>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={isBusy || link.trim() === ""}>
+            {connect.isPending ? "Connecting…" : "Connect"}
+          </Button>
+          {onBack ? (
+            <Button variant="outline" disabled={isBusy} onClick={onBack}>
+              Back
+            </Button>
+          ) : null}
+        </div>
         <ErrorAlert title="Could not connect" error={describe.error ?? connect.error} />
       </form>
-      {isElsewhere ? (
-        <div className="space-y-2 border-t pt-6">
-          <Button variant="outline" disabled={isBusy} onClick={() => goBack.run()}>
-            {goBack.isPending ? "Starting Clanki…" : "Use this computer"}
-          </Button>
-          <ErrorAlert title="Could not go back" error={goBack.error} />
-        </div>
-      ) : null}
       <ConfirmDialog
         open={server !== null}
         onOpenChange={() => setServer(null)}
-        title="Connect to the other computer?"
+        title="Connect to this Clanki?"
         action="Yes, connect"
         onConfirm={() => connect.run(link)}
       >
-        This is {server}. Only connect with a link that you just made on your own computer. Clanki
-        and its automations then stop on this computer, until you choose “Use this computer”.
+        It is {server}. Only connect with a link that you just made yourself.
+        {uses === "this-computer"
+          ? " Clanki and its automations then stop on this computer, until you choose “Use this computer”."
+          : null}
       </ConfirmDialog>
-    </main>
+    </>
   );
 }

@@ -67,7 +67,9 @@ For the desktop app, start it hidden and connect to it once it is up:
 
 ```bash
 CLANKI_HOME=$(mktemp -d) pnpm --filter @clanki/desktop start --hidden --remote-debugging-port=9333 & pid=$!
-pnpm dlx agent-browser --session clanki-desktop --cdp 9333 snapshot -i
+abd() { pnpm --silent dlx agent-browser --session clanki-desktop --cdp 9333 "$@"; }
+abd find role button click --name "Use this computer"   # it asks at the first start
+abd snapshot -i
 ```
 
 For the native app, get a build and pair it with a new link of `pnpm try`. `device` is the
