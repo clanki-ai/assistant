@@ -9,7 +9,6 @@ import { EntityQueries } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
 import { Scheduler } from "@clanki/engine/automations/scheduler";
 import { integrationsLayer } from "@clanki/integrations";
-import { icloudStepTools } from "@clanki/integrations/icloud/tools";
 import { McpServers } from "@clanki/mcp/servers";
 import { McpSignIns } from "@clanki/mcp/sign-in";
 import { AiRequests } from "#/lib/ai/requests.ts";
@@ -19,6 +18,7 @@ import { PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/auth/tailscale.ts";
 import { Turns } from "#/lib/chats/turns.ts";
+import { connectedToolsLayer } from "#/lib/connected-tools/index.ts";
 import { Connect } from "#/lib/connect/service.ts";
 import { integrationSettings } from "#/lib/integrations.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
@@ -26,6 +26,7 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { mcpSettings } from "#/lib/mcp.ts";
 
 const layer = jobRunnerLayer.pipe(
+  Layer.provideMerge(connectedToolsLayer),
   // What the jobs use, so it stops after them.
   Layer.provideMerge(
     Layer.mergeAll(
@@ -40,7 +41,6 @@ const layer = jobRunnerLayer.pipe(
       Turns.layer,
       integrationsLayer,
       integrationSettings,
-      icloudStepTools,
       McpServers.layer,
       McpSignIns.layer,
       mcpSettings,

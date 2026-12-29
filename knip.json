@@ -56,7 +56,8 @@
       }
     },
     "packages/engine": {
-      "includeEntryExports": true
+      "includeEntryExports": true,
+      "project": ["**/*.ts!", "!src/testing/**!"]
     },
     "packages/integrations": {
       "includeEntryExports": true

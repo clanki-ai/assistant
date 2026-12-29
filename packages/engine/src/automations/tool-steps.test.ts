@@ -1,17 +1,23 @@
 import { expect, it } from "@effect/vitest";
+import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { assert, beforeEach, vi } from "vite-plus/test";
 
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 import { AppError, type ReportError } from "@clanki/contracts/errors";
-import { mcpServers, mcpTools } from "@clanki/db/schema";
-import { createTestUser, runWithDb, setUpTestDatabase, testServices } from "@clanki/db/testing";
+import {
+  createTestUser,
+  runWithDb,
+  setUpTestDatabase,
+  testServices as databaseServices,
+} from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
-import type { CallTool } from "./connected-tools.ts";
+import { ConnectedTools, type ToolSchemas } from "./connected-tools.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
 import type { StepServices } from "./executor.ts";
 import { createAutomation } from "./registry.ts";
@@ -31,14 +37,24 @@ const noteOutput = {
   required: ["note"],
 };
 
-const callTool = vi.fn<CallTool>();
+const callTool = vi.fn<Context.Service.Shape<typeof ConnectedTools>["call"]>();
 const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
 const services: StepServices = {
   generate: notPartOfThis,
   sendNotification: notPartOfThis,
   startTask: notPartOfThis,
-  callTool,
 };
+const offered = new Map<string, ToolSchemas>([
+  ["create_note", { input: createNoteInput, output: noteOutput }],
+  ["ping", { input: {}, output: null }],
+]);
+const testServices = Layer.merge(
+  databaseServices,
+  Layer.succeed(ConnectedTools, {
+    describe: (_userId, { tool }) => Effect.succeed(offered.get(tool) ?? null),
+    call: callTool,
+  }),
+);
 const database = setUpTestDatabase();
 let userId: string;
 
@@ -52,17 +68,6 @@ beforeEach(async () => {
     { ...column, name: "size", type: "integer" as const },
   ];
   await runWithDb(createEntity({ name: "mail", columns }));
-  const server = { name: "Notes", url: "https://a.example/mcp", status: "connected" as const };
-  await database.db.insert(mcpServers).values({ ...server, id: "notes", userId });
-  await database.db.insert(mcpTools).values([
-    {
-      serverId: "notes",
-      name: "create_note",
-      inputSchema: JSON.stringify(createNoteInput),
-      outputSchema: JSON.stringify(noteOutput),
-    },
-    { serverId: "notes", name: "ping", inputSchema: "{}" },
-  ]);
 });
 
 const step = (
@@ -71,8 +76,8 @@ const step = (
   tool = "create_note",
 ): AutomationStep => ({ key, type: "call_tool", serverId: "notes", tool, input });
 
-const create = (steps: AutomationStep[], owner = userId) =>
-  createAutomation(owner, {
+const create = (steps: AutomationStep[]) =>
+  createAutomation(userId, {
     name: "On mail",
     modelChoice: { provider: "claude", model: null },
     enabled: true,
@@ -122,13 +127,11 @@ it.effect.each<[string, Record<string, unknown>, RegExp]>([
   }).pipe(Effect.provide(testServices)),
 );
 
-it.effect("refuses a tool that is not offered, or is of another user", () =>
+it.effect("refuses a tool that is not offered", () =>
   Effect.gen(function* () {
     const missing = yield* Effect.flip(create([step("a", { title: "a" }, "delete_note")]));
-    const others = yield* Effect.flip(create([step("a", { title: "a" })], "other"));
 
     expect(missing.message).toMatch(/no connected server/);
-    expect(others.message).toMatch(/no connected server/);
   }).pipe(Effect.provide(testServices)),
 );
 

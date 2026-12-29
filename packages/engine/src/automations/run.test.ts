@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import { assert, afterEach, beforeEach, describe, vi } from "vite-plus/test";
 
@@ -15,7 +16,12 @@ import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
-import { createTestUser, setUpTestDatabase, runWithDb, testServices } from "@clanki/db/testing";
+import {
+  createTestUser,
+  setUpTestDatabase,
+  runWithDb,
+  testServices as databaseServices,
+} from "@clanki/db/testing";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
@@ -23,10 +29,12 @@ import { createAutomation } from "./registry.ts";
 import type { GenerateStructured, SendNotification, StepServices } from "./executor.ts";
 import { executeAutomationRun, recordAutomationRunFailure } from "./run.ts";
 import { findLatestAutomationRun, listAutomationRuns, searchAutomationRuns } from "./runs.ts";
+import { nothingConnected } from "../testing/connected-tools.ts";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
 
+const testServices = Layer.merge(databaseServices, nothingConnected);
 const NOTHING = { getStatements: () => [], topics: [] };
 const database = setUpTestDatabase();
 let userId: string;
@@ -36,7 +44,6 @@ let webhookOrigin: string;
 
 const generate = vi.fn<GenerateStructured>();
 const sendNotification = vi.fn<SendNotification>(() => Effect.succeed(2));
-const callTool = vi.fn<StepServices["callTool"]>();
 const startTask = vi.fn<StepServices["startTask"]>();
 
 const webhooks = createServer((request, response) => {
@@ -87,7 +94,7 @@ const triggerRun = Effect.fnUntraced(function* (steps: AutomationStep[]) {
     execute: executeAutomationRun(
       job,
       { checkpoint: Effect.void },
-      { generate, sendNotification, callTool, startTask },
+      { generate, sendNotification, startTask },
     ),
     recordFailure: (error: Error) => recordAutomationRunFailure(job, error),
     loadRun,

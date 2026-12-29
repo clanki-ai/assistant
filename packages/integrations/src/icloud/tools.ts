@@ -1,13 +1,11 @@
 import { createHash } from "node:crypto";
 
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
-import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
 import { describeIssues, jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import { BuiltInTools, type ToolSchemas } from "@clanki/engine/automations/connected-tools";
+import type { ToolCall, ToolSchemas } from "@clanki/engine/automations/connected-tools";
 
 import { EventNotFound, InvalidEvent } from "./errors.ts";
 import { addEvent, planAddition, planAndChange, planAndDelete } from "./events.ts";
@@ -63,11 +61,6 @@ export const findIcloudSchemas = Effect.fnUntraced(function* (userId: string, to
   return (found && createSchemas(found.names).get(tool)) ?? null;
 });
 
-export const icloudStepTools = Layer.succeed(BuiltInTools, {
-  findSchemas: (userId, { serverId, tool }) =>
-    serverId === ICLOUD_SERVICE.id ? findIcloudSchemas(userId, tool) : Effect.succeed(null),
-});
-
 const read = <T>(schema: Schema.Codec<T, unknown>, input: unknown) =>
   Schema.decodeUnknownEffect(schema)(input).pipe(
     Effect.mapError(({ issue }) => new InvalidEvent(describeIssues(issue))),
@@ -80,13 +73,7 @@ export const callIcloudTool = Effect.fnUntraced(function* ({
   input,
   id,
   automationRunId,
-}: {
-  userId: string;
-  tool: string;
-  input: Record<string, unknown>;
-  id: string;
-  automationRunId: number;
-}) {
+}: Omit<ToolCall, "serverId">) {
   const source = { type: "automation", userId, automationRunId } as const;
   switch (tool) {
     case "add_event": {

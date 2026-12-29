@@ -13,14 +13,22 @@ import { RowSource } from "@clanki/ontology/write-context";
 import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
 
 import { subscribeAutomationsToRowEvents } from "./dispatch.ts";
-import { createAutomation, deleteAutomation, requireAutomation } from "./registry.ts";
+import {
+  createAutomation as createWithTools,
+  deleteAutomation,
+  requireAutomation,
+} from "./registry.ts";
 import { findLatestAutomationRun, listAutomationRuns } from "./runs.ts";
+import { nothingConnected } from "../testing/connected-tools.ts";
 
 const NOTHING = { getStatements: () => [], topics: [] };
 const userId = "user-1";
 const onError = vi.fn<ReportError>();
 const database = setUpTestDatabase();
 let automationId: number;
+
+const createAutomation = (...args: Parameters<typeof createWithTools>) =>
+  createWithTools(...args).pipe(Effect.provide(nothingConnected));
 
 beforeEach(async () => {
   onError.mockClear();

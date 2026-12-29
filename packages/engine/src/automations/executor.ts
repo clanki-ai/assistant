@@ -10,7 +10,7 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { type JobPostponed, NonRetryableJobError } from "../jobs/index.ts";
 import { evaluateStepCondition } from "./conditions.ts";
-import { type CallTool, findToolSchemas } from "./connected-tools.ts";
+import { ConnectedTools } from "./connected-tools.ts";
 import { buildAgentContextPrompt } from "./context.ts";
 import { formatUpstreamError } from "./diagnostics.ts";
 import { StepFailed } from "./errors.ts";
@@ -52,7 +52,6 @@ type StartTask = (task: {
 export type StepServices = {
   generate: GenerateStructured;
   sendNotification: SendNotification;
-  callTool: CallTool;
   startTask: StartTask;
 };
 
@@ -210,10 +209,11 @@ function readJson(text: string): unknown {
 const runCallTool = Effect.fnUntraced(function* (
   step: CallToolStep,
   context: RunContext,
-  { userId, automationRunId, stepId, callTool }: StepOptions,
+  { userId, automationRunId, stepId }: StepOptions,
 ) {
   const { serverId, tool } = step;
-  const schemas = yield* findToolSchemas(userId, step);
+  const { describe, call } = yield* ConnectedTools;
+  const schemas = yield* describe(userId, step);
   if (!schemas) {
     return yield* Effect.fail(
       new NonRetryableJobError(
@@ -229,7 +229,7 @@ const runCallTool = Effect.fnUntraced(function* (
     );
   }
 
-  const { text, structured } = yield* callTool({
+  const { text, structured } = yield* call({
     userId,
     serverId,
     tool,

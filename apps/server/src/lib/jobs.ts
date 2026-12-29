@@ -1,14 +1,7 @@
-import type { CallTool } from "@clanki/engine/automations/connected-tools";
 import { automationRunJob } from "@clanki/engine/automations/job";
 import { executeAutomationRun, recordAutomationRunFailure } from "@clanki/engine/automations/run";
-import { handleJob, JobPostponed, JobRunner, NonRetryableJobError } from "@clanki/engine/jobs";
+import { handleJob, JobPostponed, JobRunner } from "@clanki/engine/jobs";
 import { integrationJobs, type IntegrationServices } from "@clanki/integrations";
-import { IcloudNotReached, IcloudUnanswered } from "@clanki/integrations/icloud/errors";
-import { callIcloudTool } from "@clanki/integrations/icloud/tools";
-import { McpUnavailable } from "@clanki/mcp/errors";
-import { callTool } from "@clanki/mcp/servers";
-import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
-import type { AppError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import * as Effect from "effect/Effect";
@@ -29,31 +22,6 @@ import {
 import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
-const failForGood = (error: AppError) => new NonRetryableJobError(error.message, { cause: error });
-
-/** Tries again only when nothing can happen twice. */
-const callStepTool = Effect.fnUntraced(function* ({
-  serverId,
-  userId,
-  tool,
-  input,
-  ...step
-}: Parameters<CallTool>[0]) {
-  if (serverId === ICLOUD_SERVICE.id) {
-    return yield* callIcloudTool({ userId, tool, input, ...step }).pipe(
-      Effect.mapError((error) =>
-        error instanceof IcloudNotReached || error instanceof IcloudUnanswered
-          ? error
-          : failForGood(error),
-      ),
-    );
-  }
-  return yield* callTool({ id: serverId, userId }, tool, input).pipe(
-    // The server did not get the call.
-    Effect.mapError((error) => (error instanceof McpUnavailable ? error : failForGood(error))),
-  );
-});
-
 export const jobRunnerLayer = JobRunner.layer<TurnServices | IntegrationServices>({
   handlers: [
     handleJob(automationRunJob, {
@@ -62,7 +30,6 @@ export const jobRunnerLayer = JobRunner.layer<TurnServices | IntegrationServices
         yield* executeAutomationRun(job, context, {
           generate: (options) => Effect.provideContext(generateStructured(options), services),
           sendNotification: sendAutomationNotification,
-          callTool: (call) => Effect.provideContext(callStepTool(call), services),
           startTask: ({ userId, modelChoice, ...task }) =>
             startThreadTask(userId, modelChoice, {
               ...task,
