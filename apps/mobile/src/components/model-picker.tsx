@@ -14,13 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import {
-  findModelId,
-  getOfferedProviders,
-  modelsQuery,
-  reloadModels,
-} from "@clanki/client/data/ai-provider";
-import { useMutation } from "@clanki/client/react";
+import { findModelId, getOfferedProviders, modelsQuery } from "@clanki/client/data/ai-provider";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { useModelName } from "#/lib/model-name.ts";
@@ -235,8 +229,12 @@ function ProviderModels({
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
   const isReady = status.state === "ready";
-  const { data: available, error } = useScreenQuery(isReady ? modelsQuery(name) : null);
-  const reload = useMutation(reloadModels);
+  const {
+    data: available,
+    error,
+    reload,
+    isReloading,
+  } = useScreenQuery(isReady ? modelsQuery(name) : null);
   const hasScrolled = useRef(false);
   const list = useRef<FlatList<{ id: string; name: string }>>(null);
 
@@ -248,8 +246,8 @@ function ProviderModels({
         <LoadError
           title={`Could not load the models of ${displayName}`}
           error={error}
-          isRetrying={reload.isPending}
-          onRetry={() => reload.run(name)}
+          isRetrying={isReloading}
+          onRetry={reload}
         />
       </Message>
     );

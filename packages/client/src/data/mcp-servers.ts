@@ -16,15 +16,13 @@ import type {
   McpToolApproval,
 } from "@clanki/contracts/integrations/mcp";
 
-import { defineQuery, invalidate, reload, update } from "../cache.ts";
+import { defineQuery, invalidate, update } from "../cache.ts";
 import { allowTime, keepAsking, request } from "../request.ts";
 
 /** Clanki waits for other servers before it answers. */
 const SERVER_TIME = "2 minutes";
 
 export const mcpServersQuery = defineQuery(() => ({ load: request(mcpServersApi, "GET") }));
-
-export const reloadMcpServers = reload(mcpServersQuery());
 
 export const refreshMcpServers = invalidate(mcpServersQuery());
 

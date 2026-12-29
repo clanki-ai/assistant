@@ -9,7 +9,7 @@ import { integrationsQuery } from "@clanki/client/data/integrations";
 import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { notesQuery } from "@clanki/client/data/notes";
 import { notificationsQuery } from "@clanki/client/data/notifications";
-import { leaveSession, reloadSession, sessionQuery, signOut } from "@clanki/client/data/session";
+import { leaveSession, sessionQuery, signOut } from "@clanki/client/data/session";
 import { spacesQuery } from "@clanki/client/data/spaces";
 import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -37,8 +37,7 @@ const THEMES: ReadonlyArray<{ value: ThemeMode; label: string }> = [
 export default function SettingsScreen() {
   const router = useRouter();
   const name = getServerName(useConnection());
-  const { data: info, error } = useScreenQuery(sessionQuery());
-  const retry = useMutation(reloadSession);
+  const { data: info, error, reload, isReloading } = useScreenQuery(sessionQuery());
   const end = useMutation(signOut);
   const leave = useMutation(leaveSession);
   const isConnected = info !== undefined && !error;
@@ -75,8 +74,8 @@ export default function SettingsScreen() {
       <LoadError
         title="Could not check the connection"
         error={error}
-        isRetrying={retry.isPending}
-        onRetry={retry.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       <Section title="Assistant">
         <RowGroup>

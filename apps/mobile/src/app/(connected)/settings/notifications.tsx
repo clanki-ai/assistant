@@ -3,7 +3,6 @@ import { Linking } from "react-native";
 
 import {
   notificationsQuery,
-  reloadNotifications,
   turnOffNotifications,
   turnOnNotifications,
 } from "@clanki/client/data/notifications";
@@ -22,8 +21,7 @@ type Registration = { isPending: boolean; error: Error | null };
 
 export default function NotificationsScreen() {
   const isOnScreen = useIsOnScreen();
-  const { data, error, isLoading } = useScreenQuery(notificationsQuery());
-  const reload = useMutation(reloadNotifications);
+  const { data, error, isLoading, reload, isReloading } = useScreenQuery(notificationsQuery());
   const turnOn = useMutation(turnOnNotifications);
   const turnOff = useMutation(turnOffNotifications);
   /** Getting the token of this phone, which comes before the server. */
@@ -86,8 +84,8 @@ export default function NotificationsScreen() {
         title="Could not load whether notifications are on"
         // One error is enough, below the switch.
         error={data && (isChanging || changeError) ? null : error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {data || isFirstLoad ? (
         <RowGroup>

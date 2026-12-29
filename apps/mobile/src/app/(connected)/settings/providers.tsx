@@ -6,8 +6,6 @@ import {
   checkProviders,
   chooseModelForNewChats,
   providersQuery,
-  reloadAiSettings,
-  reloadProviders,
 } from "@clanki/client/data/ai-provider";
 import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -27,7 +25,6 @@ export default function ProvidersScreen() {
   const providers = useScreenQuery(providersQuery());
   const check = useMutation(checkProviders);
   const checkNow = useEffectEvent(() => check.run());
-  const reload = useMutation(reloadProviders);
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the server for the state of now
   useEffect(() => {
@@ -43,8 +40,8 @@ export default function ProvidersScreen() {
       <LoadError
         title="Could not load the AI"
         error={providers.error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={providers.isReloading}
+        onRetry={providers.reload}
       />
       {isFirstLoad || providers.data ? (
         <>
@@ -73,8 +70,7 @@ type ModelSettingsProps = {
 
 function ModelSettings({ providers }: ModelSettingsProps) {
   const colors = useColors();
-  const { data: settings, error } = useScreenQuery(aiSettingsQuery());
-  const reload = useMutation(reloadAiSettings);
+  const { data: settings, error, reload, isReloading } = useScreenQuery(aiSettingsQuery());
   const change = useMutation(chooseModelForNewChats);
 
   if (!settings && error) {
@@ -82,8 +78,8 @@ function ModelSettings({ providers }: ModelSettingsProps) {
       <LoadError
         title="Could not load the chosen model"
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
     );
   }
@@ -113,7 +109,7 @@ function ModelSettings({ providers }: ModelSettingsProps) {
               value={settings.chat}
               onChoose={(choice) =>
                 // The server can have made the change when only its answer got lost.
-                change.run(choice, { onError: () => reload.run() })
+                change.run(choice, { onError: reload })
               }
             />
           )}

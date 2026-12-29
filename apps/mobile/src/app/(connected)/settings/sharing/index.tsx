@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { ActivityIndicator } from "react-native";
 
-import { createSpace, reloadSpaces, spacesQuery } from "@clanki/client/data/spaces";
+import { createSpace, spacesQuery } from "@clanki/client/data/spaces";
 import { useMutation } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import type { Space } from "@clanki/contracts/spaces/types";
@@ -15,8 +15,7 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SharingScreen() {
   const router = useRouter();
-  const { data: spaces, error } = useScreenQuery(spacesQuery());
-  const reload = useMutation(reloadSpaces);
+  const { data: spaces, error, reload, isReloading } = useScreenQuery(spacesQuery());
   const create = useMutation(createSpace);
   const open = (spaceId: string) =>
     router.push({ pathname: "/settings/sharing/[spaceId]", params: { spaceId } });
@@ -31,8 +30,8 @@ export default function SharingScreen() {
       <LoadError
         title={spaces ? "Could not refresh the spaces" : "Could not load the spaces"}
         error={error}
-        isRetrying={reload.isPending}
-        onRetry={reload.run}
+        isRetrying={isReloading}
+        onRetry={reload}
       />
       {spaces?.length === 0 ? (
         <BodyText>No spaces yet. Make one for your family, for example.</BodyText>

@@ -2,12 +2,8 @@ import { getRouteApi } from "@tanstack/react-router";
 import { ArrowLeft, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
-import { integrationsQuery, refreshIntegrations } from "@clanki/client/data/integrations";
-import {
-  checkMcpServers,
-  mcpServersQuery,
-  refreshMcpServers,
-} from "@clanki/client/data/mcp-servers";
+import { integrationsQuery } from "@clanki/client/data/integrations";
+import { checkMcpServers, mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
 import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
@@ -39,8 +35,6 @@ export function IntegrationsSection() {
   const isDesktop = session.kind === "desktop";
   const { data: integrations, ...synced } = useQuery(integrationsQuery());
   const { data: servers, ...mcp } = useQuery(mcpServersQuery());
-  const refreshSynced = useMutation(refreshIntegrations);
-  const refreshServers = useMutation(refreshMcpServers);
   const check = useMutation(checkMcpServers);
   const [opened, setOpened] = useState<Opened | null>(null);
   const connect = useMcpConnect(({ id }) => setOpened({ type: "server", id }));
@@ -100,7 +94,7 @@ export function IntegrationsSection() {
         integrations ? "Could not refresh Gmail and iCloud" : "Could not load Gmail and iCloud"
       }
       error={synced.error}
-      action={<RetryButton isBusy={synced.isLoading} onRetry={refreshSynced.run} />}
+      action={<RetryButton isBusy={synced.isLoading} onRetry={synced.reload} />}
     />
   );
   const serverProblems = (
@@ -108,7 +102,7 @@ export function IntegrationsSection() {
       <ErrorAlert
         title={servers ? "Could not refresh the connections" : "Could not load the connections"}
         error={mcp.error}
-        action={<RetryButton isBusy={mcp.isLoading} onRetry={refreshServers.run} />}
+        action={<RetryButton isBusy={mcp.isLoading} onRetry={mcp.reload} />}
       />
       <ErrorAlert title="Could not check the connections" error={check.error} />
     </>
@@ -197,7 +191,7 @@ export function IntegrationsSection() {
 
 function RetryButton({ isBusy, onRetry }: { isBusy: boolean; onRetry: () => void }) {
   return (
-    <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onRetry()}>
+    <Button size="sm" variant="outline" disabled={isBusy} onClick={onRetry}>
       Try again
     </Button>
   );

@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 
-import { checkTailscale, switchTailscale, tailscaleQuery } from "@clanki/client/data/account";
+import { switchTailscale, tailscaleQuery } from "@clanki/client/data/account";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
@@ -56,8 +56,7 @@ const ADVICE: Record<TailscaleProblem, Advice> = {
 };
 
 export function TailscaleSwitch() {
-  const { data: state, error, isLoading } = useQuery(tailscaleQuery());
-  const check = useMutation(checkTailscale);
+  const { data: state, error, isLoading, reload } = useQuery(tailscaleQuery());
   const flip = useMutation(switchTailscale);
   const advice = state?.problem && !flip.isPending && !flip.error ? ADVICE[state.problem] : null;
 
@@ -103,12 +102,7 @@ export function TailscaleSwitch() {
                 </a>
               ) : null}
               {state?.isOn || state?.problem === "left-behind" ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isLoading}
-                  onClick={() => check.run()}
-                >
+                <Button variant="outline" size="sm" disabled={isLoading} onClick={reload}>
                   Check again
                 </Button>
               ) : null}

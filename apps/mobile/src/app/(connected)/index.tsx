@@ -2,8 +2,7 @@ import { Stack } from "expo-router";
 import { use } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import { reloadThread, threadQuery } from "@clanki/client/data/chats";
-import { useMutation } from "@clanki/client/react";
+import { threadQuery } from "@clanki/client/data/chats";
 import { ChatView } from "#/components/chat-view.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
@@ -20,8 +19,7 @@ export default function HomeScreen() {
 
 function ThreadScreen() {
   const openSidebar = use(OpenSidebarContext);
-  const { data: thread, error } = useScreenQuery(threadQuery());
-  const retry = useMutation(reloadThread);
+  const { data: thread, error, reload, isReloading } = useScreenQuery(threadQuery());
 
   return (
     <View style={{ flex: 1 }}>
@@ -39,8 +37,8 @@ function ThreadScreen() {
           <LoadError
             title="Could not load the chat"
             error={error}
-            isRetrying={retry.isPending}
-            onRetry={retry.run}
+            isRetrying={isReloading}
+            onRetry={reload}
           />
         </Page>
       ) : (

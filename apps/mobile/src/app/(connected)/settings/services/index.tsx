@@ -2,12 +2,8 @@ import { useRouter } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
 import { ActivityIndicator } from "react-native";
 
-import { integrationsQuery, reloadIntegrations } from "@clanki/client/data/integrations";
-import {
-  checkMcpServers,
-  mcpServersQuery,
-  reloadMcpServers,
-} from "@clanki/client/data/mcp-servers";
+import { integrationsQuery } from "@clanki/client/data/integrations";
+import { checkMcpServers, mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
 import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
 import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
@@ -23,10 +19,8 @@ import { useScreenQuery } from "#/lib/use-screen-query.ts";
 export default function ServicesScreen() {
   const router = useRouter();
   const isOnScreen = useIsOnScreen();
-  const { data: integrations, error: syncedError } = useScreenQuery(integrationsQuery());
-  const { data: servers, error: serversError } = useScreenQuery(mcpServersQuery());
-  const reloadSynced = useMutation(reloadIntegrations);
-  const reloadServers = useMutation(reloadMcpServers);
+  const { data: integrations, error: syncedError, ...synced } = useScreenQuery(integrationsQuery());
+  const { data: servers, error: serversError, ...mcp } = useScreenQuery(mcpServersQuery());
   const check = useMutation(checkMcpServers);
   const checkNow = useEffectEvent(() => check.run());
 
@@ -114,14 +108,14 @@ export default function ServicesScreen() {
           integrations ? "Could not refresh Gmail and iCloud" : "Could not load Gmail and iCloud"
         }
         error={syncedError}
-        isRetrying={reloadSynced.isPending}
-        onRetry={reloadSynced.run}
+        isRetrying={synced.isReloading}
+        onRetry={synced.reload}
       />
       <LoadError
         title={servers ? "Could not refresh the connections" : "Could not load the connections"}
         error={serversError}
-        isRetrying={reloadServers.isPending}
-        onRetry={reloadServers.run}
+        isRetrying={mcp.isReloading}
+        onRetry={mcp.reload}
       />
       <ErrorAlert
         title="Could not check the connections"

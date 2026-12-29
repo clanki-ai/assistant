@@ -12,7 +12,7 @@ import { describeIssues, parseOrNull } from "@clanki/contracts/parse";
 import { type Topic, topics } from "@clanki/contracts/topics";
 
 import { composeAppPage } from "../apps/page.ts";
-import { Cache, type ClientServices, defineQuery, reload } from "../cache.ts";
+import { Cache, type ClientServices, defineQuery } from "../cache.ts";
 import { isFollowing, mayHaveChanged } from "../changes.ts";
 import { type ClientError, Refused, Unreachable } from "../errors.ts";
 import { explain } from "../platform.ts";
@@ -29,10 +29,6 @@ export const appQuery = defineQuery((slug: string) => ({
   load: request(appApi, "GET", { params: { slug } }),
   staleAfter,
 }));
-
-export const reloadApps = reload(appsQuery());
-
-export const reloadApp = (slug: string) => reload(appQuery(slug));
 
 const messageSchema = Schema.fromJsonString(
   Schema.Union([

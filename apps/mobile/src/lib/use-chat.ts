@@ -1,12 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
-import {
-  chatQuery,
-  reloadChat,
-  reloadThread,
-  sendMessage,
-  stopChat,
-} from "@clanki/client/data/chats";
+import { chatQuery, reloadThread, sendMessage, stopChat } from "@clanki/client/data/chats";
 import { useMutation } from "@clanki/client/react";
 import type { Chat, UserMessageInput } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
@@ -34,8 +28,12 @@ export function useChat(
   onSent: (message: UserMessageInput) => void,
   onFailed: (text: string) => void,
 ) {
-  const { data: chat, error } = useScreenQuery(chatId === null ? null : chatQuery(chatId));
-  const reload = useMutation(reloadChat);
+  const {
+    data: chat,
+    error,
+    reload,
+    isReloading,
+  } = useScreenQuery(chatId === null ? null : chatQuery(chatId));
   const reloadHome = useMutation(reloadThread);
   const send = useMutation(sendMessage);
   const stop = useMutation(stopChat);
@@ -46,7 +44,7 @@ export function useChat(
       // The first message can have made the thread although the answer got lost.
       reloadHome.run();
     } else {
-      reload.run(chatId);
+      reload();
     }
   };
 
@@ -69,7 +67,7 @@ export function useChat(
     chat,
     error,
     load,
-    isLoading: reload.isPending,
+    isLoading: isReloading,
     send: (message: UserMessageInput, modelChoice?: ModelChoice) => {
       setSent({ message, after: chat?.messages.at(-1)?.id ?? (chatId === null ? 0 : Infinity) });
       send.run(

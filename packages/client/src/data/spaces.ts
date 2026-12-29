@@ -12,7 +12,7 @@ import {
 } from "@clanki/contracts/api/endpoints";
 import type { Member, Space } from "@clanki/contracts/spaces/types";
 
-import { defineQuery, reload, show, update } from "../cache.ts";
+import { defineQuery, show, update } from "../cache.ts";
 import { request } from "../request.ts";
 
 /** What the owner shares, and with whom. The server refuses all of this to a guest. */
@@ -20,9 +20,6 @@ export const spacesQuery = defineQuery(() => ({ load: request(spacesApi, "GET") 
 
 /** What the owner has to do before they can invite anybody. */
 export const inviteNeedQuery = defineQuery(() => ({ load: request(inviteNeedApi, "GET") }));
-
-export const reloadSpaces = reload(spacesQuery());
-export const reloadInviteNeed = reload(inviteNeedQuery());
 
 const showSpaces = (spaces: readonly Space[]) => show(spacesQuery(), spaces);
 

@@ -5,7 +5,6 @@ import {
   AUTOMATION_RUN_LABELS,
   automationRunsQuery,
   loadOlderAutomationRuns,
-  reloadAutomationRuns,
 } from "@clanki/client/data/automations";
 import { useMutation } from "@clanki/client/react";
 import type { AutomationRunSummary, RunTrigger } from "@clanki/contracts/automations/types";
@@ -25,8 +24,7 @@ const describeTrigger = (trigger: RunTrigger): Inline =>
 
 export default function AutomationRunsScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
-  const { data: list, error } = useScreenQuery(automationRunsQuery(id));
-  const refresh = useMutation(reloadAutomationRuns);
+  const { data: list, error, reload, isReloading } = useScreenQuery(automationRunsQuery(id));
   const older = useMutation(loadOlderAutomationRuns);
 
   const loadMore = () => {
@@ -44,10 +42,10 @@ export default function AutomationRunsScreen() {
       emptyText="No runs yet"
       errorTitle="Could not load the runs"
       error={error}
-      isRefreshing={refresh.isPending}
+      isRefreshing={isReloading}
       onRefresh={() => {
         older.reset();
-        refresh.run(id);
+        reload();
       }}
       onEndReached={older.error ? undefined : loadMore}
       footer={

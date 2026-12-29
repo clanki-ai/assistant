@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { createContext, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { type ClientServices, NOTHING, type Query, type QueryState } from "./cache.ts";
+import { type ClientServices, NOTHING, type Query, type QueryState, reload } from "./cache.ts";
 import type { Client } from "./client.ts";
 import type { ClientError } from "./errors.ts";
 
@@ -26,16 +26,32 @@ export function useSessionEnded(): boolean {
 const doNothing = () => () => undefined;
 const noQuery = { getState: () => NOTHING, subscribe: doNothing, hold: doNothing };
 
+export type QueryResult<A> = QueryState<A> & {
+  readonly reload: () => void;
+  /** Only while `reload` runs. `isLoading` is also true when the query loads by itself. */
+  readonly isReloading: boolean;
+};
+
 export function useQuery<A>(
   query: Query<A> | null,
   { isPaused = false }: { isPaused?: boolean } = {},
-): QueryState<A> {
+): QueryResult<A> {
   const { cache } = useClient();
   const entry = query?.find(cache) ?? noQuery;
-  return useSyncExternalStore<QueryState<A>>(
+  const state = useSyncExternalStore<QueryState<A>>(
     isPaused ? entry.hold : entry.subscribe,
     entry.getState,
   );
+  const reloading = useMutation(reload<A>);
+  return {
+    ...state,
+    reload: () => {
+      if (query) {
+        reloading.run(query);
+      }
+    },
+    isReloading: reloading.isPending,
+  };
 }
 
 type MutationState = {
