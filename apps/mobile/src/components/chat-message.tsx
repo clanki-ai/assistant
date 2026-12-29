@@ -63,7 +63,8 @@ export function ChatMessage({
           part={part}
           role={message.role}
           isWaiting={message.status === "waiting"}
-          isLatest={isLatest && message.status !== "running"}
+          isLatest={isLatest}
+          isAnswering={message.status === "running"}
           approvals={approvals}
         />
       ))}
@@ -98,10 +99,11 @@ type PartProps = {
   role: Message["role"];
   isWaiting: boolean;
   isLatest: boolean;
+  isAnswering: boolean;
   approvals: Approvals;
 };
 
-function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps) {
+function Part({ chatId, part, role, isWaiting, isLatest, isAnswering, approvals }: PartProps) {
   const colors = useColors();
   if (part.type === "image") {
     return <Attachment chatId={chatId} imageId={part.id} />;
@@ -114,7 +116,14 @@ function Part({ chatId, part, role, isWaiting, isLatest, approvals }: PartProps)
   }
   const offered = getOfferedServer(part);
   if (offered !== null) {
-    return <ServerOfferCard chatId={chatId} offered={offered} isLatest={isLatest} />;
+    return (
+      <ServerOfferCard
+        chatId={chatId}
+        offered={offered}
+        isLatest={isLatest}
+        isAnswering={isAnswering}
+      />
+    );
   }
   if (part.type === "report") {
     return <TaskReportLine report={part} />;

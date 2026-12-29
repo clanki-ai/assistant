@@ -5,7 +5,12 @@ import { type ReactNode, useState } from "react";
 import { sendMessage } from "@clanki/client/data/chats";
 import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
-import { getContinueMessage, getServerOffer, type ServerOffer } from "@clanki/client/server-offer";
+import {
+  getContinueMessage,
+  getServerOffer,
+  isOver,
+  type ServerOffer,
+} from "@clanki/client/server-offer";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -26,13 +31,17 @@ type ServerOfferCardProps = {
   offered: string;
   /** Whether nothing came after the answer with this card. */
   isLatest: boolean;
+  isAnswering: boolean;
 };
 
-export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardProps) {
+export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: ServerOfferCardProps) {
   const { data: servers, error } = useQuery(mcpServersQuery());
   /** Only a custom server needs this, because nothing else says which one the user added here. */
   const [addedId, setAddedId] = useState<string | null>(null);
   const offer = servers && getServerOffer(addedId ?? offered, servers);
+  if (isOver(offered, isLatest) && addedId === null) {
+    return null;
+  }
 
   return (
     <Card className="my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(3.5)] md:max-w-[90%]">
@@ -41,7 +50,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
           <Offer
             offer={offer}
             chatId={chatId}
-            isLatest={isLatest}
+            canContinue={isLatest && !isAnswering}
             onAdded={({ id }) => setAddedId(id)}
           />
         ) : error ? null : (
@@ -63,44 +72,41 @@ function Note({ children }: { children: ReactNode }) {
 function Offer({
   offer,
   chatId,
-  isLatest,
+  canContinue,
   onAdded,
 }: {
   offer: ServerOffer;
   chatId: string;
-  isLatest: boolean;
+  canContinue: boolean;
   onAdded: (server: McpServerRecord) => void;
 }) {
   const { session } = route.useRouteContext();
-  const isDesktop = session.kind === "desktop";
+  const canConnect = session.kind !== "browser";
   switch (offer.type) {
     case "added":
       return (
         <AddedServer
           server={offer.server}
           chatId={chatId}
-          canSignIn={isDesktop}
-          isLatest={isLatest}
+          canSignIn={canConnect}
+          canContinue={canContinue}
         />
       );
     case "available":
-      return isDesktop ? (
+      return canConnect ? (
         <AvailableServer entry={offer.entry} />
       ) : (
         <>
           <ServerTitle name={offer.entry.name} description={offer.entry.description} />
-          <Note>To connect it, open the Clanki app on the computer that it runs on.</Note>
+          <Note>To connect it, open the Clanki app on your computer or phone.</Note>
         </>
       );
     case "custom":
-      if (!isLatest) {
-        return <Note>You can add an MCP server of your own in Settings → Connections.</Note>;
-      }
-      return isDesktop ? (
+      return canConnect ? (
         <McpConnectForm onConnected={onAdded} />
       ) : (
         <Note>
-          To connect an MCP server of your own, open the Clanki app on the computer that it runs on.
+          To connect an MCP server of your own, open the Clanki app on your computer or phone.
         </Note>
       );
     default:
@@ -144,12 +150,12 @@ function AddedServer({
   server,
   chatId,
   canSignIn,
-  isLatest,
+  canContinue,
 }: {
   server: McpServerRecord;
   chatId: string;
   canSignIn: boolean;
-  isLatest: boolean;
+  canContinue: boolean;
 }) {
   const { id, name, host, status, lastError } = server;
   const signIn = useMcpSignInAgain(id);
@@ -160,7 +166,7 @@ function AddedServer({
     <div className="flex flex-col items-start gap-3" role="group" aria-label={name}>
       <ServerTitle name={name} description={host} badge={<StatusBadge status={status} />} />
       <McpAccess server={server} />
-      {isConnected && isLatest ? (
+      {isConnected && canContinue ? (
         <Button
           size="sm"
           disabled={send.isPending}
@@ -180,7 +186,7 @@ function AddedServer({
               {signIn.isStarting ? "Opening the sign-in…" : "Sign in again"}
             </Button>
           ) : (
-            <Note>To sign in again, open the Clanki app on the computer that it runs on.</Note>
+            <Note>To sign in again, open the Clanki app on your computer or phone.</Note>
           )}
         </>
       ) : (

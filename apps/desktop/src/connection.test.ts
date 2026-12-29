@@ -139,3 +139,27 @@ it("ends the session on the previous server after it connected to another one", 
   await opened.check();
   expect(received.at(-1)?.headers.authorization).toBe("Bearer the-second-token");
 });
+
+it("passes on the browser that comes back from a sign-in that began in the window", async () => {
+  const opened = await connect();
+  await opened.answer(
+    new Request("clanki-app://clanki/api/mcp-servers", { method: "POST", body: "{}" }),
+  );
+  const port = String(received.at(-1)?.headers["clanki-return-port"]);
+  const callback = `http://127.0.0.1:${port}/api/mcp-sign-in/callback`;
+
+  const page = await fetch(`${callback}?state=a&code=b&other=c`);
+  expect(await page.text()).toContain("You can close this page");
+  expect(received.at(-1)).toMatchObject({
+    method: "POST",
+    url: "/api/mcp-sign-in",
+    headers: { authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ state: "a", code: "b" }),
+  });
+
+  session = { status: 409, body: { error: { code: "no_sign_in", message: "Too <b>late" } } };
+  const refused = await fetch(`${callback}?state=a&code=b`);
+  expect(refused.status).toBe(409);
+  expect(await refused.text()).toContain("Too &#60;b&#62;late");
+  expect(await fetch(callback)).toMatchObject({ status: 404 });
+});

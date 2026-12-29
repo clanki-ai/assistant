@@ -384,7 +384,7 @@ export const mcpServerSignInApi = defineApi("/api/mcp-servers/$id/sign-in", {
 export const mcpCheckApi = defineApi("/api/mcp-check", {
   POST: endpoint({ data: Schema.Struct({ checked: isTrue }) }),
 });
-/** Of the one sign-in that can be open. `GET` waits until it is over, and `POST` ends one of a phone. */
+/** Of the one sign-in that can be open. `GET` waits until it is over, and `POST` ends one of another device. */
 export const mcpSignInApi = defineApi("/api/mcp-sign-in", {
   GET: readEndpoint({ data: mcpServerRecordSchema, topics: "none" }),
   POST: endpoint({ body: mcpSignInAnswerSchema, data: mcpServerRecordSchema }),

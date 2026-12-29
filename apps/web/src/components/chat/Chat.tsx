@@ -178,7 +178,8 @@ function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: Chat
                 key={part.id}
                 chatId={chatId}
                 offered={offered}
-                isLatest={isLatest && message.status !== "running"}
+                isLatest={isLatest}
+                isAnswering={message.status === "running"}
               />
             );
           }

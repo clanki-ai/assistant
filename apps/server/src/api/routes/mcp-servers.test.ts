@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { mcpCheckApi, mcpServersApi, mcpSignInApi } from "@clanki/contracts/api/endpoints";
 import { MCP_RETURN_URL } from "@clanki/contracts/connect/account";
+import { MCP_RETURN_PORT_HEADER } from "@clanki/contracts/integrations/mcp";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { mcpTools, storedCredentials } from "@clanki/db/schema";
@@ -43,9 +44,18 @@ afterEach(async () => {
   await notes.close();
 });
 
-async function ask(method: string, path: string, body?: unknown) {
+async function ask(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+) {
   const url = path.startsWith("http:") ? path : `http://127.0.0.1:3000${path}`;
-  const init = body === undefined ? { method } : { method, body: JSON.stringify(body) };
+  const init = {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  };
   const response = await app(new Request(url, init));
   const text = (await response?.text()) ?? "";
   answers.push(text);
@@ -201,6 +211,19 @@ it("lets only the phone that began a sign-in complete it", async () => {
   expect(status).toBe(200);
   expect(await list()).toStrictEqual([parseData(mcpSignInApi.endpoints.POST.data, text)]);
   expect(await complete()).toMatchObject({ status: 409 });
+});
+
+it("sends the browser back to the other computer that began a sign-in", async () => {
+  session = { ...testSession, kind: "app", id: "other-computer" };
+  const start = (port: string) =>
+    ask("POST", "/api/mcp-servers", { url: notes.url }, { [MCP_RETURN_PORT_HEADER]: port });
+  const back = new URL(await signIn(start("23456")));
+  expect(back.origin + back.pathname).toBe("http://127.0.0.1:23456/api/mcp-sign-in/callback");
+  expect(await start("1@evil.example")).toMatchObject({ status: 500 });
+
+  const answer = Object.fromEntries(back.searchParams);
+  expect(await ask("POST", mcpSignInApi.path, answer)).toMatchObject({ status: 200 });
+  expect(await list()).toHaveLength(1);
 });
 
 const codeStepSchema = Schema.Struct({
