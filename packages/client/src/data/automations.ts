@@ -38,7 +38,7 @@ export const automationRunsQuery = defineQuery((id: number) => ({
 export const loadOlderAutomationRuns = (id: number) =>
   loadOlder(automationRunsQuery(id), runPage(id));
 
-export const refreshAutomations = invalidate(automationsQuery());
+const refreshAutomations = invalidate(automationsQuery());
 
 export const reloadAutomations = reload(automationsQuery());
 
