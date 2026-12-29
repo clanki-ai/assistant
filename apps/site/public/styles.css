@@ -165,6 +165,27 @@ h2 {
 .says dd {
   max-width: 34rem;
 }
+.services {
+  margin-top: 2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 0 3rem;
+}
+.services > div {
+  padding-block: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+.services dt {
+  font-weight: 700;
+}
+.services dd {
+  font-size: 0.9375rem;
+  color: var(--soft);
+}
+.more {
+  margin-top: 1.5rem;
+  max-width: 44rem;
+}
 .split {
   display: grid;
   gap: 1.5rem 3rem;
@@ -175,6 +196,56 @@ h2 {
 .split p + p,
 .command + p {
   margin-top: 1rem;
+}
+.apps {
+  align-items: center;
+}
+.apps .quote {
+  margin-block: 1.5rem 1rem;
+  font-size: 1.3125rem;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--quote);
+  text-wrap: balance;
+}
+.app {
+  background: light-dark(#fffbeb, #1a2225);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  padding: 1.5rem;
+}
+.app .name {
+  font-size: 1.375rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.app .count {
+  margin-top: 0;
+  color: var(--soft);
+}
+.groups {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.groups > div {
+  background: light-dark(#fff, #0b1214);
+  border-radius: 0.875rem;
+  padding: 0.75rem 1rem;
+}
+.groups b {
+  color: var(--quote);
+}
+.groups p,
+.groups p + p {
+  margin-top: 0.25rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.groups span {
+  color: var(--soft);
+  font-size: 0.9375rem;
 }
 .soft {
   color: var(--soft);
