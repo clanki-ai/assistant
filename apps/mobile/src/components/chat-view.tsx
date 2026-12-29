@@ -44,7 +44,7 @@ import { OngoingTasks } from "#/components/ongoing-tasks.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskRequests } from "#/components/task-requests.tsx";
 import { useUnfinishedInput } from "#/lib/app-update.ts";
-import { type PickedImage, pickImages, readImages, takePhoto } from "#/lib/pick-images.ts";
+import { type PickedImage, pickImages, readImage, takePhoto } from "#/lib/pick-images.ts";
 import { type SharedItems, useSharedItems } from "#/lib/shared-items.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useChat } from "#/lib/use-chat.ts";
@@ -58,6 +58,8 @@ import type { ModelChoice } from "@clanki/contracts/providers/model";
 const END_THRESHOLD = 40;
 /** Of a message field with one line, until it is measured. */
 const COMPOSER_HEIGHT = 52;
+
+const ATTACH_ERROR = "Choose another photo, or try again.";
 
 type ChatViewProps = {
   chatId: string | null;
@@ -77,7 +79,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const isAtEnd = scrolledBackChatId === null || scrolledBackChatId !== chatId;
   const [draft, setDraft] = useState("");
   const [images, setImages] = useState<readonly PickedImage[]>([]);
-  const [isAttaching, setIsAttaching] = useState(false);
+  const [isPicking, setIsPicking] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [isCameraRefused, setIsCameraRefused] = useState(false);
   const providers = useScreenQuery(providersQuery());
@@ -96,7 +98,9 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
     (message) => {
       // It is back in the field when it seemed to fail. The user can have gone on writing.
       setDraft((current) => (current.trim() === message.text ? "" : current));
-      setImages((current) => current.filter(({ image }) => !message.images.includes(image)));
+      setImages((current) =>
+        current.filter(({ image }) => image === null || !message.images.includes(image)),
+      );
       scrollToLatest();
     },
     returnText,
@@ -120,22 +124,35 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   };
 
   const room = MAX_CHAT_IMAGES_PER_MESSAGE - images.length;
-  const attach = async (read: () => Promise<PickedImage[]>) => {
-    setIsAttaching(true);
+  const attach = async (uris: readonly string[]) => {
+    setAttachError(null);
+    setImages((current) => [...current, ...uris.map((uri) => ({ id: uri, uri, image: null }))]);
+    // One at a time, because a few large photos together do not fit in memory.
+    for (const id of uris) {
+      try {
+        const read = await readImage(id);
+        setImages((current) => current.map((image) => (image.id === id ? { id, ...read } : image)));
+      } catch {
+        setImages((current) => current.filter((image) => image.id !== id));
+        setAttachError(ATTACH_ERROR);
+      }
+    }
+  };
+  const pick = async (choose: () => Promise<string[]>) => {
+    setIsPicking(true);
     setAttachError(null);
     setIsCameraRefused(false);
     try {
-      const added = await read();
-      setImages((current) => [...current, ...added]);
+      void attach(await choose());
     } catch {
-      setAttachError("Choose another photo, or try again.");
+      setAttachError(ATTACH_ERROR);
     }
-    setIsAttaching(false);
+    setIsPicking(false);
   };
   const attachFromCamera = async () => {
     const { granted } = await requestCameraPermissionsAsync();
     if (granted) {
-      await attach(takePhoto);
+      await pick(takePhoto);
     } else {
       setAttachError(null);
       setIsCameraRefused(true);
@@ -146,7 +163,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       setDraft((current) => (current.trim() === "" ? text : `${current}\n${text}`));
     }
     if (imageUris.length > 0) {
-      await attach(() => readImages(imageUris.slice(0, room)));
+      await attach(imageUris.slice(0, room));
     }
     if (imageUris.length > room) {
       setAttachError(
@@ -316,7 +333,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             isRunning={isRunning}
             isSending={isSending}
             isStopping={stop.isPending}
-            isAttaching={isAttaching}
+            isAttaching={isPicking || images.some(({ image }) => image === null)}
             text={draft}
             images={images}
             renderModelPicker={(isCompact) =>
@@ -334,16 +351,19 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
               ) : null
             }
             onTakePhoto={() => void attachFromCamera()}
-            onChoosePhotos={() => void attach(() => pickImages(room))}
+            onChoosePhotos={() => void pick(() => pickImages(room))}
             onRemoveImage={(removed) =>
-              setImages((current) => current.filter((image) => image !== removed))
+              setImages((current) => current.filter(({ id }) => id !== removed.id))
             }
             onChangeText={setDraft}
             onSend={() => {
               stop.reset();
               const text = draft.trim();
               setDraft("");
-              send({ text, images: images.map(({ image }) => image) }, newChatChoice ?? undefined);
+              send(
+                { text, images: images.flatMap(({ image }) => image ?? []) },
+                newChatChoice ?? undefined,
+              );
             }}
             onStop={() => {
               if (chatId !== null) {
