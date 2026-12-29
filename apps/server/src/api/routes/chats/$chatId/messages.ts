@@ -4,7 +4,7 @@ import { defineRoute } from "#/api/route.ts";
 import { chatMessagesApi } from "@clanki/contracts/api/endpoints";
 
 import { apiSuccess } from "#/lib/api/response.ts";
-import { sendMessage } from "#/lib/chats/turns.ts";
+import { sendMessage } from "#/lib/chats/index.ts";
 
 export const chatMessagesRoute = defineRoute(chatMessagesApi, {
   POST: ({ userId, params, readBody }) =>

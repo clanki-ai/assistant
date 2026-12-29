@@ -12,7 +12,7 @@ import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { removeNote, saveNote } from "#/lib/notes.ts";
 import { createAutomation, listAutomations } from "@clanki/engine/automations";
 import { deleteSession } from "#/lib/auth/sessions.ts";
-import { endInterruptedAnswers } from "#/lib/chats/store.ts";
+import { cleanUpChats } from "#/lib/chats/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import type { CreateAutomationInput } from "@clanki/contracts/automations/types";
 import {
@@ -363,7 +363,7 @@ describe("a tool call that needs approval", () => {
       `UPDATE assistant_messages SET status = 'running' WHERE role = 'assistant'`,
     );
 
-    await runEffect(endInterruptedAnswers());
+    await runEffect(cleanUpChats);
 
     expect(await database.db.select().from(chatToolCalls)).toMatchObject([{ state: "cancelled" }]);
     expect(lastAnswer(await loadChat(id))).toMatchObject({

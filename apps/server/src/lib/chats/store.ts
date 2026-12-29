@@ -21,6 +21,7 @@ import {
   questionsSchema,
   storedReplySchema,
 } from "@clanki/contracts/chats/questions";
+import { readText } from "./read-text.ts";
 import { planTaskRetry } from "./task-retries.ts";
 import {
   CLOSED_AS,
@@ -208,11 +209,6 @@ export const hasWaitingMessages = (chatId: string, role?: "user") =>
       and(isWaiting, eq(messages.chatId, chatId), role && eq(messages.role, role)),
     ),
   ).pipe(Effect.map((count) => count > 0));
-
-export const readText = (parts: ReadonlyArray<typeof storedPartSchema.Type | ChatPart>) =>
-  parts
-    .flatMap((part) => (part.type === "text" && part.text.trim() !== "" ? [part.text.trim()] : []))
-    .join("\n\n");
 
 /** For a thread that knows already how this task ended. Returns the messages that it took back. */
 export const dropWaitingReports = Effect.fnUntraced(function* ({
@@ -431,7 +427,7 @@ export const saveWaitingMessage = Effect.fnUntraced(function* (
 });
 
 /** What an answer can change in a chat that exists. */
-export type ChatChange = Pick<
+type ChatChange = Pick<
   ChatRow,
   | "id"
   | "provider"

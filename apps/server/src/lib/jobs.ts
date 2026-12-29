@@ -5,9 +5,14 @@ import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import * as Effect from "effect/Effect";
 
-import { scheduledTaskJob } from "#/lib/chats/scheduled-tasks.ts";
-import { taskRetryJob } from "#/lib/chats/task-retries.ts";
-import { NoRoomForTask, retryTask, startThreadTask, type TurnServices } from "#/lib/chats/turns.ts";
+import {
+  NoRoomForTask,
+  retryTask,
+  scheduledTaskJob,
+  startThreadTask,
+  taskRetryJob,
+  type TurnServices,
+} from "#/lib/chats/index.ts";
 import {
   checkReceipt,
   notificationJob,

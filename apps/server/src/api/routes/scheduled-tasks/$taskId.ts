@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { scheduledTaskApi } from "@clanki/contracts/api/endpoints";
 
-import { cancelScheduledTask } from "#/lib/chats/scheduled-tasks.ts";
+import { cancelScheduledTask } from "#/lib/chats/index.ts";
 
 export const scheduledTaskRoute = defineRoute(scheduledTaskApi, {
   DELETE: ({ userId, params }) =>

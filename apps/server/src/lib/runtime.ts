@@ -13,8 +13,7 @@ import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { runTailscale } from "#/lib/auth/tailscale.ts";
 import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
 import { startConnect, stopConnect } from "#/lib/connect/service.ts";
-import { endInterruptedAnswers } from "#/lib/chats/store.ts";
-import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
+import { cleanUpChats, startDeliveringMessages, stopAllChats } from "#/lib/chats/index.ts";
 import {
   failInterruptedSyncRuns,
   stopIntegrations,
@@ -62,7 +61,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   } else {
     await runEffect(deleteUnusedLinks);
     await runEffect(failInterruptedSyncRuns);
-    await runEffect(endInterruptedAnswers());
+    await runEffect(cleanUpChats);
   }
 
   await runEffect(startIntegrations);

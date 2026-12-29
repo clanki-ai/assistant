@@ -3,7 +3,7 @@ import { JobPostponed } from "@clanki/engine/jobs";
 import * as Effect from "effect/Effect";
 
 import { generateStructured } from "#/lib/ai/generate.ts";
-import { NoRoomForTask, startThreadTask, type TurnServices } from "#/lib/chats/turns.ts";
+import { NoRoomForTask, startThreadTask, type TurnServices } from "#/lib/chats/index.ts";
 import { sendAutomationNotification } from "#/lib/notifications.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
