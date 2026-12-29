@@ -70,6 +70,7 @@ function createMail() {
     messages: ["first", "second", "third"],
     /** Those that the careful way refuses, because they have too many parts. */
     withManyParts: new Set<number>(),
+    readCarefully: [] as number[],
     deleted: new Set<number>(),
     uidValidity: "1",
     logins: 0,
@@ -137,12 +138,15 @@ function createMail() {
           })),
         ),
       readSource: (uid: number) =>
-        step(() => ({
-          ...toRef(uid),
-          source: Buffer.from(
-            `Subject: ${state.messages[uid - 1]}\r\n${state.withManyParts.has(uid) ? MANY_PARTS : "\r\n"}`,
-          ),
-        })),
+        step(() => {
+          state.readCarefully.push(uid);
+          return {
+            ...toRef(uid),
+            source: Buffer.from(
+              `Subject: ${state.messages[uid - 1]}\r\n${state.withManyParts.has(uid) ? MANY_PARTS : "\r\n"}`,
+            ),
+          };
+        }),
     };
   });
   return Object.assign(state, { connect });
@@ -501,6 +505,46 @@ it.effect("still knows which messages it refused after the server numbers all an
     yield* settle(syncMailboxNow(integrationId));
     expect(read).toStrictEqual([3]);
     expect(yield* countFailed).toBe(1);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("tries what it could not read once more after the same address is connected again", () =>
+  Effect.gen(function* () {
+    // The first import takes the newest 50, so it leaves the oldest one out.
+    mail.messages = Array.from({ length: 51 }, (_, index) => `m${index + 1}`);
+    const failing = 49;
+    yield* TestClock.adjust("1 day");
+    const integrationId = yield* connect;
+    mail.withManyParts = new Set([failing]);
+    mail.onRead = (uid) => (uid === failing ? Effect.fail(unreadable) : Effect.void);
+    // The normal way fails, then the careful way and the last try, and then there is nothing to do.
+    yield* settle(Effect.flip(syncMailboxNow(integrationId)));
+    yield* settle(Effect.flip(syncMailboxNow(integrationId)));
+    yield* settle(syncMailboxNow(integrationId));
+
+    const readNormally: number[] = [];
+    mail.onRead = (uid) =>
+      Effect.sync(() => {
+        readNormally.push(uid);
+      });
+    const reconnectAndSync = Effect.gen(function* () {
+      yield* disconnectMailbox(integrationId);
+      yield* settle(connectMailbox("user-1", INPUT));
+      yield* waitFor(() => expect(mail.open).toBe(1));
+      mail.readCarefully = [];
+      yield* settle(runMailSyncJob({ integrationId }));
+      return (yield* requireIntegration(integrationId, "user-1")).failedMessages;
+    });
+
+    expect(yield* reconnectAndSync).toBe(1);
+    expect(mail.readCarefully).toStrictEqual([failing]);
+    expect(yield* listRows("email")).toHaveLength(49);
+
+    mail.withManyParts.clear();
+    expect(yield* reconnectAndSync).toBe(0);
+    expect(mail.readCarefully).toStrictEqual([failing]);
+    expect(readNormally).toStrictEqual([]);
+    expect(yield* listRows("email")).toHaveLength(50);
   }).pipe(Effect.provide(services)),
 );
 
