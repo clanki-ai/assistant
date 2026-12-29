@@ -7,10 +7,8 @@ import { useQuery } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { Page } from "#/components/Page.tsx";
+import { Page, PageTitle } from "#/components/Page.tsx";
 import { client } from "#/lib/client.ts";
-import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
-import { formatEntityDate } from "#/lib/entities/display.ts";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -22,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/data/")({
 });
 
 function EntitiesIndexHeading() {
-  return <h1 className="font-heading text-2xl font-semibold tracking-tight">Data</h1>;
+  return <PageTitle>Data</PageTitle>;
 }
 
 function EntitiesIndexPage() {
@@ -43,12 +41,6 @@ function EntitiesIndexPage() {
         </div>
       </Page>
     );
-  }
-
-  const linkCountByEntity: Record<string, number> = {};
-  for (const link of links) {
-    linkCountByEntity[link.source] = (linkCountByEntity[link.source] ?? 0) + 1;
-    linkCountByEntity[link.target] = (linkCountByEntity[link.target] ?? 0) + 1;
   }
 
   return (
@@ -73,11 +65,10 @@ function EntitiesIndexPage() {
             </Card>
           )
         ) : (
-          <ul className="m-0 divide-y divide-border rounded-xl border border-border p-0">
+          <ul className="m-0 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card p-0">
             {entities
               .toSorted((a, b) => a.name.localeCompare(b.name))
               .map((entity) => {
-                const linkCount = linkCountByEntity[entity.name] ?? 0;
                 const columns = getShownColumns(entity, links);
 
                 return (
@@ -85,10 +76,10 @@ function EntitiesIndexPage() {
                     <Link
                       to="/data/$entity"
                       params={{ entity: entity.name }}
-                      className="block px-4 py-4 no-underline transition-colors hover:bg-muted/40"
+                      className="block px-4 py-4 no-underline -outline-offset-2 transition-colors hover:bg-muted/40"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <h2 className="m-0 min-w-0 font-heading md:truncate text-lg font-medium">
+                        <h2 className="m-0 min-w-0 font-heading md:truncate text-base font-medium">
                           {toReadableName(entity.name)}
                         </h2>
                         <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -99,24 +90,10 @@ function EntitiesIndexPage() {
                       ) : null}
 
                       {columns.length > 0 ? (
-                        <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0">
-                          {columns.map((column) => (
-                            <li
-                              key={column.name}
-                              className="flex items-center gap-1.5 text-sm text-muted-foreground"
-                            >
-                              <ColumnTypeIcon column={column} />
-                              <span>{column.label}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        <p className="m-0 mt-1 text-sm text-muted-foreground">
+                          {columns.map(({ label }) => label).join(", ")}
+                        </p>
                       ) : null}
-
-                      <p className="m-0 mt-2 text-xs text-muted-foreground">
-                        {columns.length} column{columns.length === 1 ? "" : "s"}
-                        {linkCount > 0 ? ` · ${linkCount} link${linkCount === 1 ? "" : "s"}` : ""}
-                        {" · "}Created {formatEntityDate(entity.createdAt)}
-                      </p>
                     </Link>
                   </li>
                 );

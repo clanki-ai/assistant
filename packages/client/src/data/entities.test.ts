@@ -13,6 +13,7 @@ import {
   settle,
 } from "../testing/server.ts";
 import {
+  countDecimals,
   entitiesQuery,
   findTitleColumn,
   formatValue,
@@ -156,4 +157,34 @@ it("shows columns and values in words, without the ID", () => {
     ["Is read", "No"],
   ]);
   expect(getPageTitle(reel, row)).toBe("Film reel #7");
+});
+
+const show = (name: string, type: "text" | "integer", value: string | number) =>
+  formatValue({ [name]: value }, { name, type, target: null });
+
+it("shows days and times as people write them, and other values as they are", () => {
+  const noon = new Date(2026, 11, 30, 12);
+
+  expect(show("due_on", "text", "2026-12-30")).toBe(
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(noon),
+  );
+  expect(show("received_at", "integer", noon.getTime())).toBe(
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(noon),
+  );
+  expect(show("due_on", "text", "2026-02-31")).toBe("2026-02-31");
+  expect(show("looked_at", "integer", 12)).toBe("12");
+  expect(show("looked_at", "integer", 9e15)).toBe("9000000000000000");
+});
+
+const count = (...values: Array<number | null>) =>
+  countDecimals(
+    values.map((price) => ({ price })),
+    { name: "price", type: "real" },
+  );
+
+it("gives amounts equal decimals, but never rounds a value away", () => {
+  expect(count(24.95, 249, null)).toBe(2);
+  expect(count(3, 4)).toBe(0);
+  expect(count(24.95, 1e-7)).toBeNull();
+  expect(count(24.95, 1.234)).toBeNull();
 });

@@ -2,32 +2,37 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { preload } from "@clanki/client/cache";
 import {
+  amountsQuery,
+  countDecimals,
   entitiesQuery,
-  formatValue,
   getPageTitle,
   getShownColumns,
   isLongColumn,
   linksQuery,
+  listAmounts,
+  preloadAmounts,
   preloadEntity,
+  preloadLinkedNames,
   rowQuery,
 } from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
+import { RowValue } from "#/components/entities/RowValue.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { Page } from "#/components/Page.tsx";
+import { Page, PageTitle } from "#/components/Page.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
-import { ColumnTypeIcon } from "#/lib/entities/column-type-icon.tsx";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
-const entityListBackTo = { to: "/data" as const, label: "Back to data" };
+const entityListBackTo = { to: "/data" as const, label: "Data" };
 
 export const Route = createFileRoute("/_authenticated/data/$entity/$rowId")({
   loader: async ({ params }) => {
     await Promise.all([
       client.run(preloadEntity(params.entity)),
-      client.run(preload(linksQuery())),
+      client.run(preloadLinkedNames(params.entity)),
+      client.run(preloadAmounts(params.entity)),
       client
         .run(preload(rowQuery(params.entity, params.rowId)))
         .catch(ignoreApiError("entity_not_found")),
@@ -43,6 +48,9 @@ function EntityRowPage() {
   const { data: links, error: linksError } = useQuery(linksQuery());
 
   const entity = entities?.find(({ name }) => name === entityName);
+  // An amount gets as many decimals as in the table.
+  const amounts = entity ? listAmounts(entity.columns) : "";
+  const { data: rows } = useQuery(amounts === "" ? null : amountsQuery(entityName, amounts));
   // The server refuses a row of an entity that does not exist.
   const error = entitiesError ?? (entity ? (rowError ?? linksError) : null);
 
@@ -51,9 +59,9 @@ function EntityRowPage() {
     return (
       <Page backTo={entityListBackTo}>
         {error ? (
-          <ErrorAlert title="Could not load the row" error={error} />
+          <ErrorAlert title="Could not load the item" error={error} />
         ) : (
-          <CollectionStatusCard message={isMissing ? "Row not found." : "Loading row…"} />
+          <CollectionStatusCard message={isMissing ? "Item not found." : "Loading item…"} />
         )}
       </Page>
     );
@@ -64,45 +72,47 @@ function EntityRowPage() {
       backTo={{
         to: "/data/$entity",
         params: { entity: entity.name },
-        label: `Back to ${toReadableName(entity.name)}`,
+        label: toReadableName(entity.name),
       }}
     >
       <div className="space-y-5">
-        <h1 className="font-heading text-[clamp(1.35rem,4.5vw,2rem)] font-semibold tracking-tight wrap-anywhere">
-          {getPageTitle(entity, row)}
-        </h1>
-        <ErrorAlert title="Could not refresh the row" error={error} />
+        <PageTitle>{getPageTitle(entity, row)}</PageTitle>
+        <ErrorAlert title="Could not refresh the item" error={error} />
 
-        <Card>
+        <Card className="py-0">
           <CardContent className="p-0">
             {getShownColumns(entity, links).map((column, index) => {
               const value = row[column.name];
-              const text = formatValue(row, column);
 
               return (
                 <div key={column.name}>
                   {index > 0 ? <Separator /> : null}
-                  <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                  <div className="flex flex-col gap-1 px-4 py-3 sm:grid sm:grid-cols-[12rem_1fr] sm:items-start sm:gap-4">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <ColumnTypeIcon column={column} />
-                      <p className="m-0 text-sm font-medium">{column.label}</p>
+                      <p className="m-0 text-sm text-muted-foreground">{column.label}</p>
                     </div>
 
-                    <div className="min-w-0 text-sm sm:max-w-[60%] sm:text-right">
+                    <div className="min-w-0 text-sm">
                       {column.target !== null && value !== undefined && value !== null ? (
                         <Link
                           to="/data/$entity/$rowId"
                           params={{ entity: column.target, rowId: String(value) }}
                           className="touch-target font-medium wrap-anywhere underline underline-offset-4"
                         >
-                          {text}
+                          <RowValue row={row} column={column} />
                         </Link>
                       ) : isLongColumn(column.name) ? (
                         <pre className="m-0 max-h-96 overflow-auto whitespace-pre-wrap break-words text-left font-sans">
-                          {text}
+                          <RowValue row={row} column={column} />
                         </pre>
                       ) : (
-                        <span className="wrap-anywhere">{text}</span>
+                        <span className="wrap-anywhere">
+                          <RowValue
+                            row={row}
+                            column={column}
+                            decimals={rows ? countDecimals([...rows, row], column) : null}
+                          />
+                        </span>
                       )}
                     </div>
                   </div>
