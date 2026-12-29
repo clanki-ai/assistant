@@ -15,8 +15,7 @@ export default function NotesScreen() {
   return (
     <Page>
       <BodyText isMuted>
-        What Clanki remembers, also in a new thread. To change or remove a note, ask Clanki in the
-        chat.
+        What Clanki always knows. To change or remove a note, ask Clanki in the chat.
       </BodyText>
       {!notes && !error ? <ActivityIndicator accessibilityLabel="Loading the notes" /> : null}
       <LoadError

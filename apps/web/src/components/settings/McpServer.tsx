@@ -146,6 +146,7 @@ export function McpServerDetails({
         onOpenChange={setIsConfirming}
         title={`Disconnect ${name}?`}
         action="Disconnect"
+        isDestructive
         onConfirm={() => disconnect.run(id, { onSuccess: onDisconnected })}
       >
         To use it again, you have to sign in again.

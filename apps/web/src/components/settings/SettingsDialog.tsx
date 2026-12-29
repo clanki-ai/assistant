@@ -29,7 +29,7 @@ export function SettingsDialog() {
     >
       <DialogContent
         initialFocus={currentLink}
-        className="flex h-dvh max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:max-w-none md:h-[min(40rem,85dvh)] md:w-[min(56rem,calc(100%-4rem))] md:flex-row md:rounded-3xl max-md:*:data-[slot=dialog-close]:top-[max(0.375rem,env(safe-area-inset-top))] max-md:*:data-[slot=dialog-close]:right-2 max-md:*:data-[slot=dialog-close]:bg-transparent"
+        className="flex h-dvh max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:max-w-none md:h-[min(44rem,85dvh)] md:w-[min(56rem,calc(100%-4rem))] md:flex-row md:rounded-3xl max-md:*:data-[slot=dialog-close]:top-[max(0.375rem,env(safe-area-inset-top))] max-md:*:data-[slot=dialog-close]:right-2 max-md:*:data-[slot=dialog-close]:bg-transparent"
       >
         <nav
           aria-label="Settings sections"

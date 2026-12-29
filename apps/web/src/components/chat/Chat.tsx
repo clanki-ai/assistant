@@ -133,7 +133,7 @@ function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: Chat
   );
 
   return (
-    <article className={`flex flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}>
+    <article className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"}`}>
       {visibleParts.map((part, index) => {
         switch (part.type) {
           case "text":
@@ -144,7 +144,7 @@ function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: Chat
               <div
                 // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
                 key={index}
-                className={`rounded-2xl py-2.5 text-sm leading-relaxed ${
+                className={`rounded-2xl py-2.5 text-[0.9375rem] leading-relaxed ${
                   isUser
                     ? `max-w-[90%] bg-primary px-4 text-primary-foreground ${message.status === "waiting" ? "opacity-60" : ""}`
                     : "max-w-full px-1 text-foreground md:max-w-[90%] md:px-4"
@@ -409,7 +409,9 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
             <ChevronLeft aria-hidden />
           </Link>
         ) : null}
-        <h1 className="m-0 truncate text-sm font-medium">{chat?.parentId ? chat.title : "Chat"}</h1>
+        <h1 className="m-0 truncate font-heading text-base font-medium">
+          {chat?.parentId ? chat.title : "Chat"}
+        </h1>
         {chat?.parentId ? (
           <span className="shrink-0 text-xs text-muted-foreground">Background task</span>
         ) : null}
@@ -420,7 +422,9 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
         <div ref={parentRef} className="h-full overflow-y-auto">
           {chatId ? null : (
             <div className="flex h-full flex-col justify-end px-4 pb-6">
-              <h2 className="m-0 text-center text-2xl font-medium">What can I do for you?</h2>
+              <h2 className="m-0 text-center font-heading text-2xl font-medium">
+                What can I do for you?
+              </h2>
             </div>
           )}
           <div ref={contentRef} className={`mx-auto max-w-2xl px-4 py-6 ${chatId ? "" : "hidden"}`}>

@@ -184,6 +184,7 @@ function ConnectedService({
         onOpenChange={setIsConfirming}
         title={`Disconnect ${name}?`}
         action="Disconnect"
+        isDestructive
         onConfirm={() => disconnect.run(id)}
       >
         {service.afterDisconnect} The {password.name} keeps working until you{" "}

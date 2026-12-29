@@ -27,7 +27,7 @@ function OpenQuestion({ chatId, part }: QuestionCardProps) {
   const form = useQuestionForm(chatId, part);
 
   return (
-    <Card className="my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(3.5)] md:max-w-[90%]">
+    <Card className="my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(4)]">
       <form
         className="contents"
         onSubmit={(event) => {

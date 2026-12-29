@@ -10,10 +10,7 @@ export function NotFoundPage() {
         <ThemeToggle />
       </header>
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
-        <p className="m-0 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          404
-        </p>
-        <h1 className="m-0 font-heading text-3xl">Page not found</h1>
+        <h1 className="m-0 font-heading text-2xl font-semibold tracking-tight">Page not found</h1>
 
         <Link to="/" className={buttonVariants()}>
           Go to chat

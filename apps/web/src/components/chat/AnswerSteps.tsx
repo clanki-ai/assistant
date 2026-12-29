@@ -9,7 +9,7 @@ export function CurrentStep({ step }: { step: string }) {
   return (
     <p
       role="status"
-      className="m-0 flex max-w-full items-center gap-2 px-1 py-1 text-xs text-muted-foreground md:px-4"
+      className="m-0 flex max-w-full items-center gap-2 px-1 py-1 text-sm text-muted-foreground md:px-4"
     >
       <ActivityDot isWorking />
       <span className="min-w-0 truncate">{useSteadyText(step)}</span>
@@ -20,7 +20,7 @@ export function CurrentStep({ step }: { step: string }) {
 export function StepsTaken({ message }: { message: ChatMessage }) {
   const steps = getStepsTaken(message);
   return steps.length === 0 ? null : (
-    <div className="flex max-w-full flex-col gap-1.5 px-1 text-xs text-muted-foreground md:px-4">
+    <div className="flex max-w-full flex-col gap-1.5 px-1 text-sm text-muted-foreground md:px-4">
       <Fold title="What I did">
         <ul className="m-0 list-disc space-y-1 pl-4">
           {steps.map(({ id, label }) => (

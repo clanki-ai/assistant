@@ -7,7 +7,7 @@ function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="item-group"
       className={cn(
-        "flex w-full shrink-0 flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border",
+        "flex w-full shrink-0 flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card",
         className,
       )}
       {...props}

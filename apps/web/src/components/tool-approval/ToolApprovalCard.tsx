@@ -92,7 +92,7 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
   return (
     <ApprovalCard>
       <CardHeader>
-        <CardTitle className="flex items-center gap-3 text-sm wrap-anywhere">
+        <CardTitle className="flex items-center gap-3 wrap-anywhere">
           {view?.icon ? <AppIcon icon={view.icon} /> : null}
           <span className="min-w-0">
             {view ? (
@@ -103,7 +103,7 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
           </span>
         </CardTitle>
         {view && view.summary.length > 0 ? (
-          <CardDescription>
+          <CardDescription className="text-foreground">
             <InlineText text={view.summary} />
           </CardDescription>
         ) : null}
@@ -122,7 +122,7 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
 
 function ApprovalCard({ children }: { children: ReactNode }) {
   return (
-    <Card className="@container my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(3.5)] md:max-w-[90%]">
+    <Card className="@container my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(4)]">
       {children}
     </Card>
   );

@@ -280,6 +280,8 @@ async function tryApp(
     await page.getByRole("link", { name: "Settings" }).click();
     allows401 = true;
     await page.getByRole("button", { name: "Sign out everywhere" }).click();
+    const question = page.getByRole("alertdialog");
+    await question.getByRole("button", { name: "Sign out everywhere" }).click();
     await page.waitForURL(`${origin}/connect`);
     allows401 = false;
     assert.equal((await api.get("/api/entities")).status(), 401);

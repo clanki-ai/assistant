@@ -31,12 +31,10 @@ export function ThemeToggle() {
         <ToggleGroupItem
           key={mode}
           value={mode}
-          aria-label={label}
-          title={label}
           className="text-muted-foreground aria-pressed:text-foreground"
         >
           <Icon aria-hidden />
-          {mode === selected && label}
+          {label}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
