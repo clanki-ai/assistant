@@ -1,8 +1,10 @@
-import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { McpError as ProtocolError, ResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+  auth,
+  Client,
+  type FetchLike,
+  ProtocolError,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -32,6 +34,8 @@ const serverInfoSchema = Schema.Struct({
   name: Schema.String,
   title: Schema.optional(Schema.String),
 });
+/** Clanki reads the results itself, so the SDK only has to pass them on. */
+const resultSchema = Schema.toStandardSchemaV1(jsonRecordSchema);
 const toolsPageSchema = Schema.Struct({
   tools: Schema.Array(
     Schema.Struct({
@@ -106,7 +110,7 @@ const listTools = Effect.fnUntraced(function* (
     const params = cursor === undefined ? {} : { cursor };
     // Not `client.listTools()`, which also compiles the schemas that the server sends.
     const result = yield* ask(
-      () => client.request({ method: "tools/list", params }, ResultSchema),
+      () => client.request({ method: "tools/list", params }, resultSchema),
       LIST_TIME,
     );
     const page =
@@ -127,7 +131,11 @@ const connect = Effect.fnUntraced(function* (url: string, access: Access) {
   const web = yield* openWeb(url);
   const { client, transport } = yield* Effect.acquireRelease(
     Effect.sync(() => ({
-      client: new Client({ name: "Clanki", version: "1.0.0" }),
+      client: new Client(
+        { name: "Clanki", version: "1.0.0" },
+        // Some servers speak only the version of 2026-07-28, and others only those before it.
+        { versionNegotiation: { mode: "auto" }, logger: {} },
+      ),
       transport: new StreamableHTTPClientTransport(new URL(url), {
         authProvider: access.provider,
         fetch: web.fetch,
@@ -199,7 +207,7 @@ export const callServerTool = Effect.fnUntraced(function* (
   const answer = yield* web
     .ask(
       () =>
-        client.request(request, ResultSchema, options).then(
+        client.request(request, resultSchema, options).then(
           (result) => ({ result }),
           (error: unknown) => {
             if (error instanceof ProtocolError) {
@@ -225,10 +233,12 @@ export const exchangeCode = Effect.fnUntraced(function* (
   url: string,
   access: Access,
   authorizationCode: string,
+  iss: string | undefined,
 ) {
   const web = yield* openWeb(url);
+  const answer = { authorizationCode, ...(iss === undefined ? {} : { iss }) };
   yield* web.ask(
-    () => auth(access.provider, { serverUrl: url, authorizationCode, fetchFn: web.fetch }),
+    () => auth(access.provider, { serverUrl: url, ...answer, fetchFn: web.fetch }),
     SIGN_IN_TIME,
   );
 }, Effect.scoped);

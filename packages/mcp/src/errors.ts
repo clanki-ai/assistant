@@ -1,10 +1,10 @@
 import {
-  InvalidClientError,
-  InvalidGrantError,
-  UnauthorizedClientError,
-} from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
-import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+  OAuthError,
+  OAuthErrorCode,
+  SdkError,
+  SdkHttpError,
+  UnauthorizedError,
+} from "@modelcontextprotocol/client";
 
 import { AppError } from "@clanki/contracts/errors";
 
@@ -98,19 +98,24 @@ export class McpToolFailed extends AppError {
 
 export type McpError = McpSignInNeeded | McpUnavailable | McpSignInFailed;
 
+const REFUSALS = new Set<string>([
+  OAuthErrorCode.InvalidGrant,
+  OAuthErrorCode.InvalidClient,
+  OAuthErrorCode.UnauthorizedClient,
+]);
 const isRefusal = (error: unknown) =>
   error instanceof UnauthorizedError ||
-  error instanceof InvalidGrantError ||
-  error instanceof InvalidClientError ||
-  error instanceof UnauthorizedClientError ||
-  (error instanceof StreamableHTTPError && error.code === 401);
+  (error instanceof OAuthError && REFUSALS.has(error.code)) ||
+  (error instanceof SdkHttpError && error.status === 401);
 
 export function toMcpError(
   error: unknown,
   { wantsSignIn, isTyped }: { wantsSignIn: boolean; isTyped: boolean },
 ): McpError {
-  if (error instanceof McpUnavailable) {
-    return error;
+  // The SDK wraps an error of `fetch` in its own while it finds out which version the server speaks.
+  const reason = error instanceof SdkError ? (error.cause ?? error) : error;
+  if (reason instanceof McpUnavailable) {
+    return reason;
   }
   if (isRefusal(error)) {
     return new McpSignInNeeded();

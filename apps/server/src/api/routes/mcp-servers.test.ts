@@ -141,6 +141,16 @@ it("renews the access, and asks for a new sign-in once that is refused", async (
   expect(await database.db.select().from(storedCredentials)).toHaveLength(1);
 });
 
+it("connects a server that speaks only the newest version of MCP", async () => {
+  await notes.close();
+  notes = await startNotesServer({ isModern: true });
+  expect(await connect()).toMatchObject({
+    name: "Acme Notes",
+    status: "connected",
+    tools: [{ name: "create_note" }, { name: "list_notebooks" }, { name: "search_notes" }],
+  });
+});
+
 it("says what is wrong with an address, without the answer of the server", async () => {
   const other = await add(notes.url.replace("/mcp", "/other"));
   expect(other.status).toBe(502);

@@ -12,6 +12,8 @@ const TOOLS: Tool[] = [
   { name: "list_notebooks", inputSchema: {} },
 ];
 
+const MODERN_VERSION = "2026-07-28";
+
 type ToolCall = { name: unknown; input: unknown };
 
 async function readText(request: IncomingMessage): Promise<string> {
@@ -29,6 +31,8 @@ function sendJson(response: ServerResponse, status: number, value: unknown): voi
 type Options = {
   port?: number;
   needsSignIn?: boolean;
+  /** Refuses clients that do not speak the version of 2026-07-28. */
+  isModern?: boolean;
   /** With one, it is like GitHub: no app can register itself, and users sign in with a code. */
   clientId?: string;
   /** In seconds, between two questions whether the user typed the code. */
@@ -39,6 +43,7 @@ type Options = {
 export async function startNotesServer({
   port = 0,
   needsSignIn = true,
+  isModern = false,
   clientId: knownClient,
   interval = 0.01,
 }: Options = {}) {
@@ -81,18 +86,45 @@ export async function startNotesServer({
       return;
     }
     const { id, method, params } = parseJsonRecord(await readText(request));
+    if (isModern && request.headers["mcp-protocol-version"] !== MODERN_VERSION) {
+      const error = {
+        code: -32022,
+        message: "Unsupported protocol version",
+        data: { supported: [MODERN_VERSION] },
+      };
+      sendJson(response, 400, { jsonrpc: "2.0", id, error });
+      return;
+    }
+    const serverInfo = { name: "acme-notes", title: "Acme Notes", version: "1.0.0" };
+    const complete = isModern
+      ? {
+          resultType: "complete",
+          ttlMs: 0,
+          cacheScope: "private",
+          _meta: { "io.modelcontextprotocol/serverInfo": serverInfo },
+        }
+      : {};
     const results = new Map<unknown, unknown>([
+      ...(isModern
+        ? [
+            [
+              "server/discover",
+              { ...complete, supportedVersions: [MODERN_VERSION], capabilities: { tools: {} } },
+            ] as const,
+          ]
+        : []),
       [
         "initialize",
         {
           protocolVersion: parseOrNull(jsonRecordSchema, params)?.protocolVersion,
           capabilities: { tools: {} },
-          serverInfo: { name: "acme-notes", title: "Acme Notes", version: "1.0.0" },
+          serverInfo,
         },
       ],
       [
         "tools/list",
         {
+          ...complete,
           tools: tools.map((tool) => ({
             ...tool,
             inputSchema: { type: "object", ...tool.inputSchema },
@@ -108,7 +140,12 @@ export async function startNotesServer({
       calls.push(call);
       sendJson(response, 200, { jsonrpc: "2.0", id, ...answerCall(call) });
     } else {
-      sendJson(response, 200, { jsonrpc: "2.0", id, result: results.get(method) });
+      const error = { code: -32601, message: "Method not found" };
+      sendJson(response, 200, {
+        jsonrpc: "2.0",
+        id,
+        ...(results.has(method) ? { result: results.get(method) } : { error }),
+      });
     }
   };
 
