@@ -301,7 +301,7 @@ async function tryApp(
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await key.waitFor({ state: "detached" });
     await page.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "Connected services" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Connections" }).click();
     await gmail.click();
     assert.equal(await key.inputValue(), "", "the app password is still in the form");
   });

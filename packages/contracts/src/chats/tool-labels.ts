@@ -25,10 +25,10 @@ const OWN_TOOL_LABELS = {
   update_automation: { doing: "Changing an automation", done: "Changed an automation" },
   delete_automation: { doing: "Deleting an automation", done: "Deleted an automation" },
   get_connected_tool: {
-    doing: "Checking what a connected service can do",
-    done: "Checked what a connected service can do",
+    doing: "Checking what a service can do",
+    done: "Checked what a service can do",
   },
-  list_servers: { doing: "Looking at connected services", done: "Looked at connected services" },
+  list_servers: { doing: "Looking at your connections", done: "Looked at your connections" },
   offer_server: { doing: "Offering to connect a service", done: "Offered to connect a service" },
   list_apps: { doing: "Looking at your apps", done: "Looked at your apps" },
   save_app: { doing: "Working on an app", done: "Saved an app" },

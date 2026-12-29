@@ -30,7 +30,7 @@ Open Settings in Clanki to:
 
 - **Turn on the assistant**, under AI. Sign in with [Claude Code](https://claude.com/claude-code), which
   you install first, or with your Grok plan. The rest of Clanki works without one.
-- **Connect Gmail and other services**, such as Notion or Todoist, under Connected services. Gmail needs
+- **Connect Gmail and other services**, such as Notion or Todoist, under Connections. Gmail needs
   an [app password](https://myaccount.google.com/apppasswords) from Google.
 - **Connect your phone or another computer**, under Account on the computer that runs Clanki. That
   computer has to stay on, with Clanki open. There are two ways:

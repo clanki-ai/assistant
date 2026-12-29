@@ -106,15 +106,11 @@ export function IntegrationsSection() {
   const serverProblems = (
     <>
       <ErrorAlert
-        title={
-          servers
-            ? "Could not refresh the connected services"
-            : "Could not load the connected services"
-        }
+        title={servers ? "Could not refresh the connections" : "Could not load the connections"}
         error={mcp.error}
         action={<RetryButton isBusy={mcp.isLoading} onRetry={refreshServers.run} />}
       />
-      <ErrorAlert title="Could not check the connected services" error={check.error} />
+      <ErrorAlert title="Could not check the connections" error={check.error} />
     </>
   );
 

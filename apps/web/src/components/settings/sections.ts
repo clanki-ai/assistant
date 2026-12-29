@@ -15,7 +15,7 @@ export const SETTINGS_SECTIONS = [
   { id: "providers", label: "AI", icon: Bot, component: ProvidersSection },
   {
     id: "integrations",
-    label: "Connected services",
+    label: "Connections",
     icon: PlugZap,
     component: IntegrationsSection,
   },

@@ -65,7 +65,7 @@ function OwnerScreens() {
           {openApp}
           <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
           <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
-          <Stack.Screen name="settings/services/index" options={{ title: "Connected services" }} />
+          <Stack.Screen name="settings/services/index" options={{ title: "Connections" }} />
           <Stack.Screen name="settings/services/custom" options={{ title: "Custom server" }} />
           <Stack.Screen name="settings/services/synced/[type]" options={{ title: "" }} />
           <Stack.Screen name="settings/services/mcp/[id]" options={{ title: "" }} />
