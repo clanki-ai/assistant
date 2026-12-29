@@ -7,6 +7,7 @@ import {
   deviceApi,
   desktopUpdateApi,
   devicesApi,
+  diskSpaceApi,
   pairingLinkApi,
   pairingLinksApi,
   tailscaleApi,
@@ -105,6 +106,18 @@ export const desktopUpdateQuery = defineQuery(() => ({
 }));
 
 export const reloadDesktopUpdate = reload(desktopUpdateQuery());
+
+/** Null for a server from before it could tell. */
+export const diskSpaceQuery = defineQuery(() => ({
+  load: request(diskSpaceApi, "GET").pipe(
+    Effect.catchTag("Refused", (error) =>
+      error.code === "not_found" ? Effect.succeed(null) : Effect.fail(error),
+    ),
+  ),
+  refreshEvery: "1 minute",
+}));
+
+export const reloadDiskSpace = reload(diskSpaceQuery());
 
 const installDesktopUpdate = request(desktopUpdateApi, "POST");
 

@@ -21,6 +21,7 @@ import {
   desktopUpdateQuery,
   devicesQuery,
   disconnectFromAccount,
+  diskSpaceQuery,
   removeDevice,
   signInToConnect,
   switchConnect,
@@ -76,6 +77,14 @@ it.effect("takes a device off the list that was gone already", () =>
     yield* settle;
     expect(error).toMatchObject({ code: "not_found" });
     expect(devices.read().data).toStrictEqual([]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("has no disk space of a server that is too old to tell", () =>
+  Effect.gen(function* () {
+    fakeServer().answer("GET /api/disk-space", refusal("not_found", 404));
+    const space = yield* open(diskSpaceQuery());
+    expect(space.read()).toMatchObject({ data: null, error: null });
   }).pipe(Effect.provide(services)),
 );
 

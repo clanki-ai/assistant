@@ -28,6 +28,7 @@ import { connectRoute } from "./routes/connect.ts";
 import { desktopUpdateRoute } from "./routes/desktop-update.ts";
 import { devicesRoute } from "./routes/devices.ts";
 import { deviceRoute } from "./routes/devices/$id.ts";
+import { diskSpaceRoute } from "./routes/disk-space.ts";
 import { entitiesRoute } from "./routes/entities.ts";
 import { rowsRoute } from "./routes/entities/$entity/rows.ts";
 import { rowRoute } from "./routes/entities/$entity/rows/$rowId.ts";
@@ -92,6 +93,7 @@ export const routes: ApiRoute[] = [
   desktopUpdateRoute,
   devicesRoute,
   deviceRoute,
+  diskSpaceRoute,
   entitiesRoute,
   rowsRoute,
   rowRoute,

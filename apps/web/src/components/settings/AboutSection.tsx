@@ -1,8 +1,9 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 
-import { desktopUpdateQuery, updateComputer } from "@clanki/client/data/account";
+import { desktopUpdateQuery, diskSpaceQuery, updateComputer } from "@clanki/client/data/account";
 import { appUpdateQuery, installAppUpdate } from "@clanki/client/data/desktop";
+import { describeDiskSpace } from "@clanki/client/disk-space";
 import { type Mutation, useMutation, useQuery } from "@clanki/client/react";
 import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -34,6 +35,7 @@ export function AboutSection() {
   return (
     <SettingsGroup title="Clanki">
       {session.kind === "browser" ? null : <Versions />}
+      <DiskSpace />
       <Item>
         <ItemContent>
           <ItemTitle>Open source licenses</ItemTitle>
@@ -47,6 +49,23 @@ export function AboutSection() {
       </Item>
     </SettingsGroup>
   );
+}
+
+function DiskSpace() {
+  const { data: space, error } = useQuery(diskSpaceQuery());
+  return space || error ? (
+    <Item>
+      <ItemContent>
+        <ItemTitle>Disk space</ItemTitle>
+        {space ? (
+          <ItemDescription>
+            {describeDiskSpace(space)} on the computer that runs Clanki.
+          </ItemDescription>
+        ) : null}
+        <ErrorAlert title="Could not load the disk space" error={error} />
+      </ItemContent>
+    </Item>
+  ) : null;
 }
 
 /** One when the desktop app runs the server, and otherwise of both. */
