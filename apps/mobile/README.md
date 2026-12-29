@@ -149,18 +149,15 @@ Updates need no setup: the channels, the address and the runtime version are in 
 ## What GitHub does by itself
 
 - **A pull request that changes the app and has the label `ios-preview`** gets a comment with a QR code,
-  which opens its JavaScript in Clanki dev. When it changes the native app, a second comment links to a
-  development build of it. Each push updates both. Keep the label until you close the pull request,
-  which also cleans up at Expo.
+  which opens its JavaScript in Clanki dev. When it changes the native app, the comment says to run
+  `build:dev` on its branch first. Each push updates both. Keep the label until you close the pull
+  request, which also cleans up at Expo.
 - **A merge into `main` that changes the app** sends its JavaScript to Clanki dev and to the app from
-  TestFlight. When the native app differs from that of the last update, it also makes a development
-  build, and the summary of the run says that TestFlight needs a new build. Run `release:ios` for that:
-  until then, the app from TestFlight gets no updates.
-- **"iPhone development build"** under Actions makes a development build of any branch, and shows the
-  link in the summary of the run.
+  TestFlight. When the native app differs from that of the last update, the summary of the run says so.
+  Then run `release:ios` and `build:dev`: until then, installed apps get no updates.
 
-The builds run on your own Mac. The rest runs on the computers of GitHub, where the jobs that publish and
-clean up updates use your token of Expo.
+This runs on the computers of GitHub, with your token of Expo. GitHub makes no builds: you do that on
+your Mac, as above.
 
 ### Once, to turn on updates and previews
 
@@ -181,27 +178,3 @@ This needs no Mac. Put Clanki dev on your iPhone first, as above: that also make
    ```bash
    gh variable set IOS_UPDATES --body on
    ```
-
-### Once, to turn on builds
-
-This is for development builds: you always send a build to TestFlight yourself. Do the lists above
-first: on GitHub, nobody can answer the questions that EAS asks the first time.
-
-1. Add the Mac as a runner: on GitHub under Settings, Actions, Runners, New self-hosted runner, choose
-   macOS and ARM64, and run the commands that it shows on that Mac, in a new folder. Keep the standard
-   labels. Then let it start with the Mac:
-
-   ```bash
-   ./svc.sh install && ./svc.sh start
-   ```
-
-   A Mac that runs jobs for another repository can do both, with a second runner in its own folder. It
-   needs Xcode, fastlane and CocoaPods, like your own.
-
-2. Turn it on:
-
-   ```bash
-   gh variable set IOS_BUILDS --body on
-   ```
-
-To test it, run "iPhone development build" from the Actions tab.

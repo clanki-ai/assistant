@@ -1,5 +1,3 @@
-import { appendFileSync } from "node:fs";
-
 import { easFor } from "./eas.ts";
 
 /**
@@ -11,6 +9,3 @@ const app = eas.build("development", "Clanki-dev.ipa");
 process.stdout.write("\nUploading the app to expo.dev.\n");
 const link = eas.upload(app);
 process.stdout.write(`\nOpen this link on your iPhone and tap Install:\n${link}\n`);
-if (process.env.GITHUB_OUTPUT) {
-  appendFileSync(process.env.GITHUB_OUTPUT, `link=${link}\n`);
-}
