@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ReactElement, ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { type ReactElement, type ReactNode, useState } from "react";
+import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
 
@@ -45,16 +45,36 @@ export function RowGroup({ children }: { children: ReactNode }) {
 type RowTextProps = {
   title: string;
   detail?: string | undefined;
+  /** For a detail that somebody else wrote, which can be very long. */
+  detailLines?: number | undefined;
+  isDestructive?: boolean;
   /** Gray, while the user cannot use the row yet. */
   isMuted?: boolean;
 };
 
-export function RowText({ title, detail, isMuted = false }: RowTextProps) {
+export function RowText({
+  title,
+  detail,
+  detailLines,
+  isDestructive = false,
+  isMuted = false,
+}: RowTextProps) {
   const colors = useColors();
   return (
     <View style={{ flex: 1, gap: 2 }}>
-      <Text style={{ color: isMuted ? colors.mutedText : colors.text, fontSize: 17 }}>{title}</Text>
-      {detail ? <Text style={{ color: colors.mutedText, fontSize: 15 }}>{detail}</Text> : null}
+      <Text
+        style={{
+          color: isDestructive ? colors.error : isMuted ? colors.mutedText : colors.text,
+          fontSize: 17,
+        }}
+      >
+        {title}
+      </Text>
+      {detail ? (
+        <Text numberOfLines={detailLines} style={{ color: colors.mutedText, fontSize: 15 }}>
+          {detail}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -101,6 +121,8 @@ type ActionRowProps = RowContent & {
   /** Whether the value asks for something from the user. */
   isAlert?: boolean;
   isLink?: boolean;
+  isDestructive?: boolean;
+  detailLines?: number;
   isDisabled?: boolean;
   onPress: () => void;
 };
@@ -114,6 +136,8 @@ export function ActionRow({
   isLoading = false,
   isAlert = false,
   isLink = false,
+  isDestructive = false,
+  detailLines,
   isDisabled = false,
   onPress,
 }: ActionRowProps) {
@@ -143,7 +167,12 @@ export function ActionRow({
           style={{ width: 26, height: 22 }}
         />
       )}
-      <RowText title={title} detail={detail} />
+      <RowText
+        title={title}
+        detail={detail}
+        detailLines={detailLines}
+        isDestructive={isDestructive}
+      />
       {value ? (
         <Text
           numberOfLines={1}
@@ -161,6 +190,90 @@ export function ActionRow({
       {isLink ? (
         <SymbolView name="chevron.right" size={12} weight="semibold" tintColor={colors.mutedText} />
       ) : null}
+    </Pressable>
+  );
+}
+
+type SwitchRowProps = {
+  title: string;
+  detail?: string | undefined;
+  isOn: boolean;
+  /** Meanwhile, the switch shows what the user chose. */
+  isChanging: boolean;
+  isLoading?: boolean;
+  onChange: (isOn: boolean) => void;
+  /** What went wrong with it. */
+  children?: ReactNode;
+};
+
+export function SwitchRow({
+  title,
+  detail,
+  isOn,
+  isChanging,
+  isLoading = false,
+  onChange,
+  children,
+}: SwitchRowProps) {
+  const colors = useColors();
+  const [wanted, setWanted] = useState(false);
+  return (
+    <View
+      style={{
+        gap: 12,
+        paddingVertical: 12,
+        paddingHorizontal: INSET,
+        backgroundColor: colors.card,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <RowText title={title} detail={detail} isMuted={isLoading} />
+        {isLoading ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+        <Switch
+          accessibilityLabel={title}
+          accessibilityHint={detail}
+          value={isChanging ? wanted : isOn}
+          disabled={isChanging || isLoading}
+          onValueChange={(next) => {
+            setWanted(next);
+            onChange(next);
+          }}
+        />
+      </View>
+      {children}
+    </View>
+  );
+}
+
+type RowActionProps = {
+  label: string;
+  /** What VoiceOver reads, because the same action is in every row. */
+  spokenLabel: string;
+  isDestructive?: boolean;
+  isDisabled: boolean;
+  onPress: () => void;
+};
+
+export function RowAction({
+  label,
+  spokenLabel,
+  isDestructive = false,
+  isDisabled,
+  onPress,
+}: RowActionProps) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={spokenLabel}
+      disabled={isDisabled}
+      hitSlop={12}
+      onPress={onPress}
+      style={({ pressed }) => ({ opacity: isDisabled || pressed ? 0.5 : 1 })}
+    >
+      <Text style={{ color: isDestructive ? colors.error : colors.link, fontSize: 17 }}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

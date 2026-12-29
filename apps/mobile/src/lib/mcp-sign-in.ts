@@ -13,6 +13,8 @@ import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
 import { mcpSignInAnswerSchema, type McpSignInStep } from "@clanki/contracts/integrations/mcp";
 import { parseOrNull } from "@clanki/contracts/parse";
 
+export const ON_COMPUTER = "open the Clanki app on the computer that it runs on.";
+
 /** Older versions of iOS cannot give an https address to an app. A sign-in with a code needs none. */
 export const canSignInHere = (catalogId: string | null) =>
   Number.parseFloat(String(Platform.Version)) >= 17.4 ||

@@ -1,9 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import { data, fakeServer, open, refusal, services, settle } from "../testing/server.ts";
-import { providersQuery, startSignIn, waitForSignIn } from "./ai-provider.ts";
+import { keepWaitingForSignIn, providersQuery, startSignIn, waitForSignIn } from "./ai-provider.ts";
 
 const provider = {
   name: "acme",
@@ -34,5 +36,17 @@ it.effect("keeps a sign-in for a screen that opens again, until it is over", () 
     yield* Effect.flip(waitForSignIn("acme"));
     yield* settle;
     expect(second.read().data).toMatchObject([{ signIn: null }]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("keeps waiting for a sign-in while the phone is in another app", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const waiting = yield* Effect.forkChild(keepWaitingForSignIn("acme"));
+    yield* settle;
+    server.answer("GET /api/ai-provider/acme/sign-in", data({ signedIn: true }));
+    yield* TestClock.adjust("2 seconds");
+    yield* Fiber.join(waiting);
+    expect(server.requests).toHaveLength(2);
   }).pipe(Effect.provide(services)),
 );

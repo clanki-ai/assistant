@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Switch, View } from "react-native";
+import { Linking } from "react-native";
 
 import {
   notificationsQuery,
@@ -13,16 +13,14 @@ import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { RowGroup, RowText } from "#/components/section.tsx";
+import { RowGroup, SwitchRow } from "#/components/section.tsx";
 import { areNotificationsForbidden, getPushToken } from "#/lib/notifications.ts";
-import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 type Registration = { isPending: boolean; error: Error | null };
 
 export default function NotificationsScreen() {
-  const colors = useColors();
   const isOnScreen = useIsOnScreen();
   const { data, error, isLoading } = useScreenQuery(notificationsQuery());
   const reload = useMutation(reloadNotifications);
@@ -93,25 +91,13 @@ export default function NotificationsScreen() {
       />
       {data || isFirstLoad ? (
         <RowGroup>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              backgroundColor: colors.card,
-            }}
-          >
-            <RowText title="Notify this phone" isMuted={isFirstLoad} />
-            {isFirstLoad ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
-            <Switch
-              accessibilityLabel="Notify this phone"
-              value={isChanging ? wanted === true : data?.isOn === true}
-              disabled={isChanging || isFirstLoad}
-              onValueChange={change}
-            />
-          </View>
+          <SwitchRow
+            title="Notify this phone"
+            isOn={data?.isOn === true}
+            isChanging={isChanging}
+            isLoading={isFirstLoad}
+            onChange={change}
+          />
         </RowGroup>
       ) : null}
       {data || isFirstLoad ? (

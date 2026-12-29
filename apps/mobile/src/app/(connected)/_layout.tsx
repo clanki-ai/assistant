@@ -65,6 +65,11 @@ function OwnerScreens() {
           {openApp}
           <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
           <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
+          <Stack.Screen name="settings/services/index" options={{ title: "Connected services" }} />
+          <Stack.Screen name="settings/services/synced/[type]" options={{ title: "" }} />
+          <Stack.Screen name="settings/services/mcp/[id]" options={{ title: "" }} />
+          <Stack.Screen name="settings/sharing/index" options={{ title: "Sharing" }} />
+          <Stack.Screen name="settings/sharing/[spaceId]" options={{ title: "" }} />
           <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />
           <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
           <Stack.Screen name="settings/devices" options={{ title: "Devices with access" }} />
@@ -91,6 +96,11 @@ function GuestScreens() {
         <Stack.Screen name="scheduled-tasks/[taskId]" />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/providers" />
+        <Stack.Screen name="settings/services/index" />
+        <Stack.Screen name="settings/services/synced/[type]" />
+        <Stack.Screen name="settings/services/mcp/[id]" />
+        <Stack.Screen name="settings/sharing/index" />
+        <Stack.Screen name="settings/sharing/[spaceId]" />
         <Stack.Screen name="settings/notes" />
         <Stack.Screen name="settings/notifications" />
         <Stack.Screen name="settings/devices" />
