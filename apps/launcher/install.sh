@@ -36,6 +36,15 @@ main() {
   temporary="$(mktemp -d "$program/download-XXXXXX")"
   trap 'rm -rf "$temporary"' EXIT
 
+  # Two thirds of a version is Node, which few releases change. With the one that is here, less is enough.
+  node="$program/current/node"
+  if [ -x "$node" ]; then
+    small="clanki-server-$platform-without-node-$("$node" --version).tar.gz"
+    if curl -fsL -o "$temporary/$small.sha256" "$address/$small.sha256"; then
+      archive="$small"
+    fi
+  fi
+
   echo "Downloading Clanki…"
   curl -fsSL -o "$temporary/$archive" "$address/$archive" &&
     curl -fsSL -o "$temporary/$archive.sha256" "$address/$archive.sha256" ||
@@ -53,6 +62,8 @@ main() {
   mkdir "$temporary/versions"
   tar -xzf "$temporary/$archive" -C "$temporary/versions"
   version="$(ls "$temporary/versions")"
+  # A second name for the same file, which stays until no version has it.
+  [ -e "$temporary/versions/$version/node" ] || ln "$node" "$temporary/versions/$version/node"
   # The same version can be running from there.
   [ -e "$program/versions/$version" ] || mv "$temporary/versions/$version" "$program/versions/$version"
   if [ "${1:-}" = --download ]; then

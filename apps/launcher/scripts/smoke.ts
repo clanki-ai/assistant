@@ -5,7 +5,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -91,20 +100,25 @@ const builtVersion = readdirSync(output, { withFileTypes: true }).find((entry) =
   entry.isDirectory(),
 )?.name;
 assert.ok(builtVersion);
-const archive = `clanki-server-${process.platform}-${process.arch}.tar.gz`;
+const archiveName = `clanki-server-${process.platform}-${process.arch}`;
+const archive = `${archiveName}.tar.gz`;
+const smallArchive = `${archiveName}-without-node-${process.version}.tar.gz`;
 
 /** The same as the build but for its version, and with another server when `source` has one. */
-function publish(version: string, source?: string) {
+function publish(version: string, source?: string, file = archive) {
   const folder = join(releases, version);
   cpSync(join(output, builtVersion ?? ""), folder, { recursive: true });
   if (source !== undefined) {
     writeFileSync(join(folder, "server/dist/installed.mjs"), source);
   }
-  execFileSync("tar", ["--gzip", "-cf", archive, version], { cwd: releases });
+  if (file === smallArchive) {
+    rmSync(join(folder, "node"));
+  }
+  execFileSync("tar", ["--gzip", "-cf", file, version], { cwd: releases });
   const hash = createHash("sha256")
-    .update(readFileSync(join(releases, archive)))
+    .update(readFileSync(join(releases, file)))
     .digest("hex");
-  writeFileSync(join(releases, `${archive}.sha256`), `${hash}  ${archive}\n`);
+  writeFileSync(join(releases, `${file}.sha256`), `${hash}  ${file}\n`);
   writeFileSync(
     join(releases, "clanki-server.json"),
     JSON.stringify({ version, notes: "<ul><li>Faster</li></ul>" }),
@@ -159,9 +173,13 @@ await waitForUpdate(hasFailed);
 await sleep(BUSY_MS);
 assert.match(await askUpdate(), hasFailed);
 
-publish("99.0.2");
+// Without Node, and with no other archive to get it from.
+rmSync(join(releases, archive));
+publish("99.0.2", undefined, smallArchive);
 await startUpdate("99.0.2");
 await waitForUpdate(/"current":"99.0.2","version":null/);
+const getNode = (version: string) => statSync(join(program, "versions", version, "node")).ino;
+assert.equal(getNode("99.0.2"), getNode(builtVersion), "the update has a Node of its own");
 // From the link to the version in use.
 await kill();
 assert.match(await askUpdate(), /"current":"99.0.2"/);
