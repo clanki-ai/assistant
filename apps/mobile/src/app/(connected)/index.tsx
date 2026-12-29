@@ -44,7 +44,7 @@ function ThreadScreen() {
           />
         </Page>
       ) : (
-        <ChatView chatId={thread?.id ?? null} />
+        <ChatView chatId={thread?.id ?? null} takesSharedItems />
       )}
     </View>
   );

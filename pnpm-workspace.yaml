@@ -31,3 +31,8 @@ allowBuilds:
   workerd: true
 
 verifyDepsBeforeRun: install
+
+patchedDependencies:
+  # Xcode 27 does not open a project with this and expo-widgets. Remove it with Expo SDK 59, which has
+  # the fix: https://github.com/expo/expo/issues/52987
+  expo-sharing@58.0.25: patches/expo-sharing@58.0.25.patch

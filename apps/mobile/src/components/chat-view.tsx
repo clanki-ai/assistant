@@ -41,7 +41,8 @@ import { OngoingTasks } from "#/components/ongoing-tasks.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskRequests } from "#/components/task-requests.tsx";
 import { useUnfinishedInput } from "#/lib/app-update.ts";
-import { type PickedImage, pickImages } from "#/lib/pick-images.ts";
+import { type PickedImage, pickImages, readImages } from "#/lib/pick-images.ts";
+import { type SharedItems, useSharedItems } from "#/lib/shared-items.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useChat } from "#/lib/use-chat.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -55,8 +56,14 @@ const END_THRESHOLD = 40;
 /** Of a message field with one line, until it is measured. */
 const COMPOSER_HEIGHT = 52;
 
+type ChatViewProps = {
+  chatId: string | null;
+  /** Whether what the owner shares from another app goes into the message field. */
+  takesSharedItems?: boolean;
+};
+
 /** The thread or one of its tasks. Without an ID, the first message makes the thread. */
-export function ChatView({ chatId }: { chatId: string | null }) {
+export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const router = useRouter();
   const colors = useColors();
   const headerHeight = useHeaderHeight();
@@ -108,17 +115,32 @@ export function ChatView({ chatId }: { chatId: string | null }) {
     }
   };
 
-  const attach = async () => {
+  const room = MAX_CHAT_IMAGES_PER_MESSAGE - images.length;
+  const attach = async (read: () => Promise<PickedImage[]>) => {
     setIsAttaching(true);
     setAttachError(null);
     try {
-      const picked = await pickImages(MAX_CHAT_IMAGES_PER_MESSAGE - images.length);
-      setImages((current) => [...current, ...picked]);
+      const added = await read();
+      setImages((current) => [...current, ...added]);
     } catch {
       setAttachError("Choose another photo, or try again.");
     }
     setIsAttaching(false);
   };
+  const addShared = async ({ text, imageUris }: SharedItems) => {
+    if (text !== "") {
+      setDraft((current) => (current.trim() === "" ? text : `${current}\n${text}`));
+    }
+    if (imageUris.length > 0) {
+      await attach(() => readImages(imageUris.slice(0, room)));
+    }
+    if (imageUris.length > room) {
+      setAttachError(
+        `A message can have ${MAX_CHAT_IMAGES_PER_MESSAGE} photos, so the rest was left out.`,
+      );
+    }
+  };
+  useSharedItems(takesSharedItems ? addShared : null);
 
   // Undefined until it is known.
   const modelChoice = chat ?? newChatChoice ?? settings.data?.chat;
@@ -292,7 +314,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
                 />
               ) : null
             }
-            onAttach={() => void attach()}
+            onAttach={() => void attach(() => pickImages(room))}
             onRemoveImage={(removed) =>
               setImages((current) => current.filter((image) => image !== removed))
             }
