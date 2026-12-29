@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-import { beforeEach, vi } from "vite-plus/test";
+import { assert, beforeEach, vi } from "vite-plus/test";
 
 import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
@@ -13,7 +13,8 @@ import { Db, query } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { createAutomation, requireAutomation, updateAutomation } from "./registry.ts";
-import { findLatestAutomationRun, listAutomationRuns, markAutomationRunSuccess } from "./runs.ts";
+import { recordAutomationRunFailure } from "./run.ts";
+import { findLatestAutomationRun, listAutomationRuns } from "./runs.ts";
 import { Scheduler } from "./scheduler.ts";
 import { nothingConnected } from "../testing/connected-tools.ts";
 
@@ -81,7 +82,9 @@ it.effect("skips a run while the previous one has not finished", () =>
     const { id } = yield* create(schedule("* * * * *"));
     yield* TestClock.setTime(Date.parse("2100-01-05T12:00:00Z"));
     yield* startScheduler;
-    const [first] = (yield* runsAt(id, "2100-01-05T12:00:01Z")).runs;
+    yield* runsAt(id, "2100-01-05T12:00:01Z");
+    const first = yield* findLatestAutomationRun(id);
+    assert(first);
 
     const busy = yield* runsAt(id, "2100-01-05T12:01:01Z");
     expect(busy.next).toBe("2100-01-05T12:02:00.000Z");
@@ -92,7 +95,7 @@ it.effect("skips a run while the previous one has not finished", () =>
       [[topics.automations]],
     ]);
 
-    yield* markAutomationRunSuccess(first?.id ?? 0);
+    yield* recordAutomationRunFailure(first, new Error("Gave up"));
     const { runs, latest } = yield* runsAt(id, "2100-01-05T12:02:01Z");
     expect(runs).toHaveLength(2);
     expect(latest).toMatchObject({

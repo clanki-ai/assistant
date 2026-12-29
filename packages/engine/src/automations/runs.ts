@@ -4,13 +4,11 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@clanki/db";
-import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 import { automationRuns, automations } from "@clanki/db/schema";
 import { enqueueJob } from "../jobs/index.ts";
 import { jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 
-import { topics } from "@clanki/contracts/topics";
 import { describeRunFailure } from "./run-failure.ts";
 import { automationRunJob, type AutomationRunJob } from "./job.ts";
 import type {
@@ -206,48 +204,6 @@ export function automationRunStatements(
     ),
   ];
 }
-
-const moveRun = (
-  runId: number,
-  changes: Partial<typeof automationRuns.$inferInsert>,
-  onlyWhile?: AutomationRunStatus,
-) =>
-  query(async (db) => {
-    const moved = await db
-      .update(automationRuns)
-      .set(changes)
-      .where(
-        and(
-          eq(automationRuns.id, runId),
-          onlyWhile ? eq(automationRuns.status, onlyWhile) : undefined,
-        ),
-      )
-      .returning({ automationId: automationRuns.automationId });
-    // None when a run that failed before is tried again.
-    for (const { automationId } of moved) {
-      announce([topics.automationRuns(automationId)]);
-    }
-  });
-
-export const markAutomationRunRunning = (runId: number) =>
-  moveRun(runId, { status: "running", startedAt: new Date() }, "pending");
-
-export const persistAutomationRunStepResults = (
-  runId: number,
-  stepResults: Record<string, unknown>,
-) =>
-  query((db) =>
-    db
-      .update(automationRuns)
-      .set({ stepResults: JSON.stringify(stepResults) })
-      .where(eq(automationRuns.id, runId)),
-  );
-
-export const markAutomationRunSuccess = (runId: number) =>
-  moveRun(runId, { status: "success", finishedAt: new Date() });
-
-export const markAutomationRunFailed = (runId: number, message: string) =>
-  moveRun(runId, { status: "failed", error: message, finishedAt: new Date() });
 
 export function isTerminalRunStatus(status: AutomationRunStatus): boolean {
   return status === "success" || status === "failed";
