@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
       # A pull request is compared with the first parent of its merge into main.
       - uses: useblacksmith/checkout@v1
@@ -26,12 +26,11 @@ jobs:
         with:
           cache: true
 
-      - run: pnpm install --frozen-lockfile
-      - if: github.event_name == 'pull_request'
-        run: pnpm --filter @clanki/mobile check:runtime-version HEAD^1
-      # Same patch number as the SDK of packages/providers. The repository itself only accepts pnpm.
-      - run: npm install --global @anthropic-ai/claude-code@2.1.358
-        working-directory: ${{ runner.temp }}
+      - parallel:
+          - run: pnpm install --frozen-lockfile
+          # Same patch number as the SDK of packages/providers. The repository itself only accepts pnpm.
+          - run: npm install --global @anthropic-ai/claude-code@2.1.358
+            working-directory: ${{ runner.temp }}
 
       # The key is new for every run, so that each one saves. The newest cache is restored.
       - name: Restore the task cache
@@ -42,19 +41,18 @@ jobs:
           key: vite-task-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: vite-task-${{ runner.os }}-${{ runner.arch }}-
 
-      - run: pnpm vp run check:code
-      - run: pnpm vp run check:boundaries
-      - run: pnpm vp run check:deps
-      # By default one CPU stays free, which leaves a single worker here.
-      - if: github.event_name == 'pull_request'
-        run: pnpm vp run check:tests --maxWorkers=2 --changed HEAD^1
-      - if: github.event_name != 'pull_request'
-        run: pnpm vp run check:tests --maxWorkers=2
+      # One that fails lets the others finish, and then fails the job.
+      - parallel:
+          - if: github.event_name == 'pull_request'
+            run: pnpm --filter @clanki/mobile check:runtime-version HEAD^1
+          - run: pnpm vp run check:code
+          - run: pnpm vp run check:boundaries
+          - run: pnpm vp run check:deps
+          - run: pnpm vp run check:tests ${{ github.event_name == 'pull_request' && '--changed HEAD^1' || '' }}
+          - run: pnpm smoke
 
       - name: Save the task cache
         uses: actions/cache/save@v6
         with:
           path: node_modules/.vite/task-cache
           key: ${{ steps.task-cache.outputs.cache-primary-key }}
-
-      - run: pnpm smoke
