@@ -1,0 +1,43 @@
+name: Release
+
+# The site, `install.sh` and installed apps all use the latest release. So a new one is a pre-release,
+# which is never the latest, until it has all its files. One published as a pre-release stays one.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  RELEASE: repos/${{ github.repository }}/releases/${{ github.event.release.id }}
+
+jobs:
+  hold:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: gh api --method PATCH "$RELEASE" -F prerelease=true -f make_latest=false --silent
+
+  desktop:
+    needs: hold
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+    secrets: inherit
+
+  server:
+    needs: hold
+    uses: ./.github/workflows/server-release.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+
+  offer:
+    if: ${{ !github.event.release.prerelease }}
+    needs: [desktop, server]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      # `legacy` has GitHub compare versions, so an older release that ends later is not the latest.
+      - run: gh api --method PATCH "$RELEASE" -F prerelease=false -f make_latest=legacy --silent
