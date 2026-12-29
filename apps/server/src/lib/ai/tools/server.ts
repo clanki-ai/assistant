@@ -35,17 +35,12 @@ import type { EntityQueries } from "@clanki/db/entity-queries";
 import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
+import type { ConnectedTools } from "@clanki/engine/automations/connected-tools";
 import { deleteApp, describeApps, setAppIcon } from "#/lib/apps.ts";
+import { createConnectedTools, describeConnectedTool } from "#/lib/connected-tools/index.ts";
 import { type KnownNotes, removeNote, saveNote } from "#/lib/notes.ts";
 
-import {
-  connectedToolNameSchema,
-  createConnectedTools,
-  describeConnectedTool,
-  describeServers,
-  offerServer,
-} from "./connected.ts";
-import { createIcloudTools } from "./icloud.ts";
+import { connectedToolNameSchema, describeServers, offerServer } from "./connected.ts";
 import { saveApp } from "../app-writer.ts";
 import { describeAutomationRuns } from "./automation-runs.ts";
 import { untilAborted } from "../until-aborted.ts";
@@ -63,6 +58,7 @@ class QueryStopped extends AppError {
 const noInputSchema = toToolInput(jsonRecordSchema);
 
 export type ToolServices =
+  | ConnectedTools
   | Db
   | EntityQueries
   | IcloudSync
@@ -87,14 +83,12 @@ export const createAgentTools = Effect.fnUntraced(function* (
     (execute: Execute): AgentTool["execute"] =>
     (...args) =>
       Effect.provideContext(execute(...args), services);
-  return [
-    ...tools.map((tool): AgentTool => ({ ...tool, execute: withServices(tool.execute) })),
-    ...(yield* createIcloudTools(userId)).map(({ prepare, execute, ...tool }): AgentTool => ({
-      ...tool,
-      prepare: withServices(prepare),
-      execute: withServices(execute),
-    })),
-  ];
+  return tools.map((tool): AgentTool => {
+    const execute = withServices(tool.execute);
+    return "prepare" in tool
+      ? { ...tool, prepare: withServices(tool.prepare), execute }
+      : { ...tool, execute };
+  });
 });
 
 /** @internal Exported for its tests. */

@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { ICLOUD_PREFIX } from "@clanki/contracts/integrations/icloud-events";
@@ -44,6 +44,35 @@ function shorten(description: string): string {
   const [cut = ""] = /^.{1,199}(?= )|^.{1,199}/u.exec(text) ?? [];
   return `${cut}…`;
 }
+
+/** Also of a server with a problem, which does not make an automation that uses it wrong. */
+export const findTool = Effect.fnUntraced(function* (
+  userId: string,
+  { serverId, tool }: { serverId: string; tool: string },
+) {
+  const rows = yield* query((db) =>
+    db
+      .select({
+        server: mcpServers.name,
+        description: mcpTools.description,
+        input: mcpTools.inputSchema,
+        output: mcpTools.outputSchema,
+      })
+      .from(mcpTools)
+      .innerJoin(mcpServers, eq(mcpServers.id, mcpTools.serverId))
+      .where(
+        and(eq(mcpServers.userId, userId), eq(mcpServers.id, serverId), eq(mcpTools.name, tool)),
+      ),
+  );
+  const row = rows.at(0);
+  return row
+    ? {
+        ...row,
+        input: parseJsonRecord(row.input),
+        output: row.output === null ? null : parseJsonRecord(row.output),
+      }
+    : null;
+});
 
 /** The tools of the servers that are connected, without asking those servers. */
 export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {

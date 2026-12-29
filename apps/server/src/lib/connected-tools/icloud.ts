@@ -14,18 +14,25 @@ import {
   planChange,
   planDeletion,
 } from "@clanki/integrations/icloud/events";
-import { NothingToChange } from "@clanki/integrations/icloud/errors";
+import {
+  IcloudNotReached,
+  IcloudUnanswered,
+  NothingToChange,
+} from "@clanki/integrations/icloud/errors";
 import { changeEventInput, deleteEventInput } from "@clanki/integrations/icloud/tool-inputs";
 import {
-  findIcloudSchemas,
+  callIcloudTool,
   findAddInput,
+  findIcloudSchemas,
   ICLOUD_DESCRIPTIONS,
 } from "@clanki/integrations/icloud/tools";
 import * as Effect from "effect/Effect";
 
-import { definePlannedTool } from "./define.ts";
+import { definePlannedTool } from "#/lib/ai/tools/define.ts";
 
-const { id, name: server, host } = ICLOUD_SERVICE;
+import type { ToolSource } from "./source.ts";
+
+const { id: serverId, name: server, host } = ICLOUD_SERVICE;
 
 const identify = (tool: keyof typeof ICLOUD_DESCRIPTIONS) => ({
   name: `${ICLOUD_PREFIX}__${tool}`,
@@ -73,19 +80,19 @@ export const createIcloudTools = Effect.fnUntraced(function* (userId: string) {
   ];
 });
 
-/** What an automation needs to use one of them, or null for a tool of someone else. */
-export const describeIcloudTool = Effect.fnUntraced(function* (userId: string, name: string) {
-  const [prefix, tool = ""] = name.split("__");
-  const schemas = prefix === ICLOUD_PREFIX ? yield* findIcloudSchemas(userId, tool) : null;
-  const description = new Map(Object.entries(ICLOUD_DESCRIPTIONS)).get(tool);
-  return schemas
-    ? {
-        serverId: id,
-        server,
-        tool,
-        description,
-        inputSchema: schemas.input,
-        outputSchema: schemas.output,
-      }
-    : null;
-});
+const descriptions = new Map(Object.entries(ICLOUD_DESCRIPTIONS));
+
+export const icloudTools: ToolSource = {
+  findByName: (_userId, name) => {
+    const [prefix, tool = ""] = name.split("__");
+    return Effect.succeed(prefix === ICLOUD_PREFIX ? { serverId, tool } : null);
+  },
+  describe: (userId, { tool }) =>
+    Effect.map(
+      findIcloudSchemas(userId, tool),
+      (schemas) => schemas && { server, description: descriptions.get(tool) ?? null, ...schemas },
+    ),
+  call: callIcloudTool,
+  // Also without an answer: the same call again does nothing twice.
+  canCallAgain: (error) => error instanceof IcloudNotReached || error instanceof IcloudUnanswered,
+};

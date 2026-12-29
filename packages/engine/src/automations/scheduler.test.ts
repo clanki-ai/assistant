@@ -15,12 +15,15 @@ import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { createAutomation, requireAutomation, updateAutomation } from "./registry.ts";
 import { findLatestAutomationRun, listAutomationRuns, markAutomationRunSuccess } from "./runs.ts";
 import { Scheduler } from "./scheduler.ts";
+import { nothingConnected } from "../testing/connected-tools.ts";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
 
 const database = setUpTestDatabase();
 const onError = vi.fn<ReportError>();
-const services = Scheduler.layer(onError).pipe(Layer.provideMerge(Db.layer));
+const services = Layer.merge(Scheduler.layer(onError), nothingConnected).pipe(
+  Layer.provideMerge(Db.layer),
+);
 let userId: string;
 
 beforeEach(async () => {
@@ -111,7 +114,7 @@ it.effect("has a next run only while it is enabled, counted from now", () =>
       nextRunAt: null,
     });
     expect(yield* updateAutomation(id, userId, { enabled: true })).toMatchObject({ nextRunAt });
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect.each([
@@ -122,5 +125,5 @@ it.effect.each([
 ] as const)("refuses a schedule that cannot run", ([definition, message]) =>
   Effect.gen(function* () {
     expect((yield* Effect.flip(create(definition))).message).toMatch(message);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(services)),
 );

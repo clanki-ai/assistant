@@ -49,6 +49,7 @@ integrations:
       - any-glob-to-any-file:
           - packages/{integrations,mcp}/**
           - packages/contracts/src/integrations/**
+          - apps/server/src/lib/connected-tools/**
 
 data:
   - changed-files:
