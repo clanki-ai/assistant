@@ -8,6 +8,10 @@ in use. The programs find the data folder by where they are themselves. `clanki 
 for launchd or systemd that runs `src/launcher.ts`, which starts the server as its child. The other
 commands need the database, so `scripts/clanki.ts` of the server has them.
 
+Most versions share one Node, by hard links. A release therefore has two archives for each system:
+`install.sh` gets the one without Node when the version in use has the Node that it needs. Every version
+still has all its files, so deleting one never breaks another.
+
 The launcher looks for a new version every hour and downloads it with `install.sh --download`. For an
 update from the phone it stops the server, copies the database, and starts the new version. When that
 works it changes `current`. Otherwise it puts the copy back and starts the old version, as it also does
