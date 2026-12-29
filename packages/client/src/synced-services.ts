@@ -1,15 +1,13 @@
-import { CalendarDays, Mail, type LucideIcon } from "lucide-react";
-
-import { connectGmail, connectIcloud } from "@clanki/client/data/integrations";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import type { IntegrationType } from "@clanki/contracts/integrations/types";
+
+import { connectGmail, connectIcloud } from "./data/integrations.ts";
 
 /** A service that Clanki imports from with an app password. */
 export type SyncedServiceInfo = {
   type: IntegrationType;
   name: string;
   vendor: string;
-  icon: LucideIcon;
   summary: string;
   description: string;
   /** What it imports, in the middle of a sentence. */
@@ -35,7 +33,6 @@ export const syncedServices: SyncedServiceInfo[] = [
     type: "gmail",
     name: "Gmail",
     vendor: "Google",
-    icon: Mail,
     summary: "Imports your newest mail",
     description: "Imports your newest mail, without attachments.",
     content: "mail",
@@ -62,7 +59,6 @@ export const syncedServices: SyncedServiceInfo[] = [
     type: "icloud",
     name: "iCloud Calendar",
     vendor: "Apple",
-    icon: CalendarDays,
     summary: "Imports your events",
     description: "Imports the events of your iCloud calendars, up to a year ahead.",
     content: "events",
