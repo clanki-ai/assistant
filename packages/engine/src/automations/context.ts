@@ -38,10 +38,11 @@ function selectRecordFields(
   return selected;
 }
 
-function formatContextSection(label: string, value: unknown): string {
-  const serialized = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+/** The value is always JSON, so that text from outside cannot look like a section or the end of the context. */
+function formatContextSection(source: string, label: string | undefined, value: unknown): string {
+  const heading = label === undefined ? source : `${label} (from ${source})`;
 
-  return `## ${label}\n${serialized}`;
+  return `## ${heading}\n${JSON.stringify(value, null, 2)}`;
 }
 
 const resolveEntityRowContextValue = Effect.fnUntraced(function* (
@@ -79,16 +80,13 @@ export const buildAgentContextPrompt = Effect.fnUntraced(function* (
         continue;
       }
 
-      const label = item.label ?? item.path;
-      sections.push(
-        formatContextSection(label, isObject(value) ? selectRecordFields(value, item) : value),
-      );
+      const selected = isObject(value) ? selectRecordFields(value, item) : value;
+      sections.push(formatContextSection(item.path, item.label, selected));
       continue;
     }
 
-    const label = item.label ?? `${item.entity}#${item.rowId}`;
     const value = yield* resolveEntityRowContextValue(item, context);
-    sections.push(formatContextSection(label, value));
+    sections.push(formatContextSection(`${item.entity}#${item.rowId}`, item.label, value));
   }
 
   if (sections.length === 0) {
