@@ -1,8 +1,12 @@
-/** What the desktop app itself answers, to its page that chooses a server. No server has these. */
+/** What the desktop app itself answers, to the pages in its windows. No server has these. */
 import * as Schema from "effect/Schema";
 
 import { strictStruct } from "../schema.ts";
 import { defineApi, endpoint, noContent, readEndpoint } from "./contract.ts";
+import { desktopUpdateSchema } from "./desktop-update.ts";
+
+/** Of the pages that come with the app. Not `clanki:`, which other programs open links with. */
+export const DESKTOP_APP_ORIGIN = "clanki-app://clanki";
 
 const linkSchema = strictStruct({ link: Schema.String });
 
@@ -30,4 +34,11 @@ export const desktopConnectionApi = defineApi("/api/desktop-connection", {
 /** Tells where a link leads, for the question before it is used. */
 export const desktopLinkApi = defineApi("/api/desktop-link", {
   POST: endpoint({ body: linkSchema, data: Schema.Struct({ server: Schema.String }) }),
+});
+
+/** The app itself, apart from the server that it shows. Null when the two get updated together. */
+export const desktopAppUpdateApi = defineApi("/api/desktop-app-update", {
+  GET: readEndpoint({ data: Schema.NullOr(desktopUpdateSchema), topics: "none" }),
+  /** Starts the app again with the update. */
+  POST: endpoint({ data: noContent }),
 });

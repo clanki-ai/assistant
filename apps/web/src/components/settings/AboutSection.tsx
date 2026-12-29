@@ -1,10 +1,13 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 
-import { desktopUpdateQuery, installDesktopUpdate } from "@clanki/client/data/account";
-import { useMutation, useQuery } from "@clanki/client/react";
+import { desktopUpdateQuery, updateComputer } from "@clanki/client/data/account";
+import { appUpdateQuery, installAppUpdate } from "@clanki/client/data/desktop";
+import { type Mutation, useMutation, useQuery } from "@clanki/client/react";
+import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
+import { isDesktopApp } from "#/lib/desktop-app.ts";
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 
@@ -30,7 +33,7 @@ export function AboutSection() {
   }
   return (
     <SettingsGroup title="Clanki">
-      {session.kind === "desktop" ? <AppVersion /> : null}
+      {session.kind === "browser" ? null : <Versions />}
       <Item>
         <ItemContent>
           <ItemTitle>Open source licenses</ItemTitle>
@@ -46,15 +49,61 @@ export function AboutSection() {
   );
 }
 
-/** Of the desktop app, so only its own window shows it. */
-function AppVersion() {
-  const { data: update, error } = useQuery(desktopUpdateQuery());
-  const install = useMutation(installDesktopUpdate);
+/** One when the desktop app runs the server, and otherwise of both. */
+function Versions() {
+  const app = useQuery(isDesktopApp ? appUpdateQuery() : null);
+  const server = useQuery(desktopUpdateQuery());
+  const updateApp = useMutation(installAppUpdate);
+  const updateServer = useMutation(updateComputer);
+  const isUpdating = updateServer.isPending;
 
+  return (
+    <>
+      {app.data || app.error ? (
+        <Version
+          name="This app"
+          update={app.data}
+          error={app.error}
+          install={updateApp}
+          onInstall={() => updateApp.run()}
+        />
+      ) : null}
+      {/* It runs from source, without anything that updates it. */}
+      {server.data === null ? null : (
+        <Version
+          name={app.data ? "Clanki" : "Version"}
+          update={server.data}
+          // It cannot be reached while it restarts.
+          error={isUpdating ? null : server.error}
+          install={updateServer}
+          // The new version can have another page.
+          onInstall={() => updateServer.run(undefined, { onSuccess: () => location.reload() })}
+        />
+      )}
+    </>
+  );
+}
+
+function Version({
+  name,
+  update,
+  error,
+  install,
+  onInstall,
+}: {
+  name: string;
+  update: DesktopUpdate | null | undefined;
+  error: Error | null;
+  install: Pick<Mutation<void, void>, "isPending" | "error">;
+  onInstall: () => void;
+}) {
   return (
     <Item>
       <ItemContent>
-        <ItemTitle>Version{update?.current ? ` ${update.current}` : null}</ItemTitle>
+        <ItemTitle>
+          {name}
+          {update?.current ? ` ${update.current}` : null}
+        </ItemTitle>
         {update ? (
           <ItemDescription>
             {update.version ? (
@@ -70,12 +119,18 @@ function AppVersion() {
           </ItemDescription>
         ) : null}
         <ErrorAlert title="Could not load the version" error={error} />
-        <ErrorAlert title="Could not start the update" error={install.error} />
+        <ErrorAlert title="Could not finish the update" error={install.error} />
+        {update?.hasFailed && !install.isPending && !install.error ? (
+          <ErrorAlert
+            title="The update did not work"
+            error={`Clanki went back to version ${update.current}. Your data is still there.`}
+          />
+        ) : null}
       </ItemContent>
       {update?.version ? (
         <ItemActions>
-          <Button size="sm" disabled={install.isPending} onClick={() => install.run()}>
-            Restart to update
+          <Button size="sm" disabled={install.isPending} onClick={onInstall}>
+            {install.isPending ? "Updating…" : "Restart to update"}
           </Button>
         </ItemActions>
       ) : null}

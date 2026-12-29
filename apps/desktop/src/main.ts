@@ -16,11 +16,14 @@ import {
 import electronUpdater from "electron-updater";
 
 import type { PairingLink } from "@clanki/client/pairing-link";
+import { DESKTOP_APP_ORIGIN, desktopAppUpdateApi } from "@clanki/contracts/api/desktop";
+import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 
-import { APP_ORIGIN, registerAppScheme, serveApp } from "./app-protocol.ts";
+import { registerAppScheme, serveApp, serveAppUpdate } from "./app-protocol.ts";
 import { createConnection, type Problem } from "./connection.ts";
 import { parseEnvironment } from "./environment.ts";
 import { stayHidden } from "./hidden.ts";
+import { hasInstalledServer, startInstalledServer } from "./installed-server.ts";
 import { getMenuTemplate } from "./menu.ts";
 import { findLink, isConnectLink } from "./pairing-link.ts";
 import { loadOrPickPort } from "./port.ts";
@@ -154,7 +157,7 @@ function openWindow(): void {
 
 /** The page asks for the link and the problem when it loads. */
 function openSetup(): void {
-  const url = `${APP_ORIGIN}/choose-server`;
+  const url = `${DESKTOP_APP_ORIGIN}/choose-server`;
   if (setupWindow) {
     load(setupWindow, url);
     focus(setupWindow);
@@ -279,17 +282,31 @@ async function startOwnServer(): Promise<string> {
   return getOrigin(port);
 }
 
-async function openOwnServer(): Promise<void> {
+/** Shows the server on this computer: the installed one, which goes on without this app, or its own. */
+async function openLocalServer(): Promise<void> {
   const own = session.defaultSession;
+  const isInstalled = devServerUrl === null && hasInstalledServer(home);
   let origin: string;
   try {
-    origin = devServerUrl ? new URL(devServerUrl).origin : await startOwnServer();
+    if (devServerUrl) {
+      ({ origin } = new URL(devServerUrl));
+    } else {
+      origin = await (isInstalled ? startInstalledServer(home) : startOwnServer());
+    }
     await secureSession(own, origin);
     await keepAccess({
       session: own,
       origin,
       home,
-      isServerRunning: () => !quitting && (server?.isRunning() ?? devServerUrl !== null),
+      isServerRunning: () => {
+        if (isInstalled) {
+          return startInstalledServer(home).then(
+            (current) => current === origin,
+            () => false,
+          );
+        }
+        return !quitting && (server?.isRunning() ?? devServerUrl !== null);
+      },
       onRenewed: () => load(window, origin),
       onFailed: (reason) => void fail("Clanki could not open your data", reason),
     });
@@ -305,7 +322,7 @@ const connection = createConnection({
   openSocket: createRelaySocket(!app.isPackaged),
   onRefused: (found) => {
     // Several requests can find out.
-    if (source?.origin === APP_ORIGIN) {
+    if (source?.origin === DESKTOP_APP_ORIGIN) {
       showProblem(found);
     }
   },
@@ -316,7 +333,7 @@ async function openConnection(): Promise<void> {
   if (found) {
     showProblem(found);
   } else {
-    showSource({ origin: APP_ORIGIN, session: session.fromPartition("persist:connected") });
+    showSource({ origin: DESKTOP_APP_ORIGIN, session: session.fromPartition("persist:connected") });
   }
 }
 
@@ -335,9 +352,9 @@ async function connect(link: PairingLink): Promise<void> {
   await openConnection();
 }
 
-async function returnToOwnServer(): Promise<void> {
+async function returnToLocalServer(): Promise<void> {
   connection.forget();
-  await openOwnServer();
+  await openLocalServer();
 }
 
 /** One at a time, because each of them can stop or start the server of this computer. */
@@ -360,7 +377,7 @@ function updateMenu(): void {
     isElsewhere: connection.exists(),
     onConnect: openSetup,
     onReturn: () => {
-      switchServer(returnToOwnServer).catch((error: unknown) => log.warn(error));
+      switchServer(returnToLocalServer).catch((error: unknown) => log.warn(error));
     },
     updateVersion: updates?.getVersion() ?? null,
     onUpdate: () => updates?.install(),
@@ -368,14 +385,36 @@ function updateMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+/** Its own server tells the page about the update of both. */
+const isApart = () => source?.origin === DESKTOP_APP_ORIGIN || (!server && !devServerUrl);
+
+function answerAppUpdate(request: Request): Response {
+  if (request.method === "POST") {
+    // After the answer, because this closes the page.
+    setImmediate(() => updates?.install());
+    return new Response(null, { status: 204 });
+  }
+  const data: DesktopUpdate | null = isApart()
+    ? {
+        current: app.isPackaged ? app.getVersion() : null,
+        version: updates?.getVersion() ?? null,
+        notes: updates?.getNotes() ?? null,
+      }
+    : null;
+  return Response.json({ data });
+}
+
 async function prepareAppPages(): Promise<void> {
   const connected = session.fromPartition("persist:connected");
   const setup = session.fromPartition("setup");
-  await secureSession(connected, APP_ORIGIN);
-  await secureSession(setup, APP_ORIGIN);
-  serveApp(connected.protocol, webBuild, async (request) =>
-    source ? connection.answer(request) : Response.error(),
-  );
+  await secureSession(connected, DESKTOP_APP_ORIGIN);
+  await secureSession(setup, DESKTOP_APP_ORIGIN);
+  serveApp(connected.protocol, webBuild, async (request) => {
+    if (new URL(request.url).pathname === desktopAppUpdateApi.path) {
+      return answerAppUpdate(request);
+    }
+    return source ? connection.answer(request) : Response.error();
+  });
   serveApp(
     setup.protocol,
     webBuild,
@@ -384,7 +423,7 @@ async function prepareAppPages(): Promise<void> {
       getState: () => ({ link: openedLink, problem, isElsewhere: connection.exists() }),
       connect: (link) => switchServer(() => connect(link)),
       retry: () => switchServer(openConnection),
-      returnToOwnServer: () => switchServer(returnToOwnServer),
+      returnToOwnServer: () => switchServer(returnToLocalServer),
     }),
   );
 }
@@ -409,15 +448,16 @@ async function start(): Promise<void> {
   secureNavigation(
     app,
     (contents) =>
-      contents.session === session.defaultSession ? (source?.origin ?? "") : APP_ORIGIN,
+      contents.session === session.defaultSession ? (source?.origin ?? "") : DESKTOP_APP_ORIGIN,
     openExternal,
   );
+  serveAppUpdate(session.defaultSession.protocol, () => source?.origin ?? "", answerAppUpdate);
   if (devServerUrl) {
-    await switchServer(openOwnServer);
+    await switchServer(openLocalServer);
     return;
   }
   await prepareAppPages();
-  await switchServer(connection.exists() ? openConnection : openOwnServer);
+  await switchServer(connection.exists() ? openConnection : openLocalServer);
   hasStarted = true;
   if (openedLink) {
     openSetup();

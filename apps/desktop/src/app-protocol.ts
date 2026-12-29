@@ -3,12 +3,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 
+import { DESKTOP_APP_ORIGIN, desktopAppUpdateApi } from "@clanki/contracts/api/desktop";
 import { APP_FRAME_PATH, createAppFrame } from "@clanki/contracts/apps/frame";
 import type { Protocol } from "electron";
 
-/** Not `clanki:`, which other programs open links with. */
-const SCHEME = "clanki-app";
-export const APP_ORIGIN = `${SCHEME}://clanki`;
+const SCHEME = new URL(DESKTOP_APP_ORIGIN).protocol.slice(0, -1);
 
 const TYPES: Record<string, string> = {
   ".css": "text/css",
@@ -21,8 +20,27 @@ const TYPES: Record<string, string> = {
 /** Call it before the app is ready. Pages then get storage and `fetch`, as on `https:`. */
 export function registerAppScheme(protocol: Protocol): void {
   protocol.registerSchemesAsPrivileged([
-    { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    {
+      scheme: SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+    },
   ]);
+}
+
+/** For the page of a server on this computer, which can ask nothing else of the app. */
+export function serveAppUpdate(
+  protocol: Protocol,
+  getPageOrigin: () => string,
+  answer: (request: Request) => Response,
+): void {
+  protocol.handle(SCHEME, (request) => {
+    if (new URL(request.url).pathname !== desktopAppUpdateApi.path) {
+      return new Response("Not found", { status: 404 });
+    }
+    const response = answer(request);
+    response.headers.set("access-control-allow-origin", getPageOrigin());
+    return response;
+  });
 }
 
 /**

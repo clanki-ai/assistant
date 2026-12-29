@@ -3,10 +3,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { DESKTOP_APP_ORIGIN } from "@clanki/contracts/api/desktop";
 import type { Protocol } from "electron";
 import { expect, it, onTestFinished } from "vite-plus/test";
 
-import { APP_ORIGIN, serveApp } from "./app-protocol.ts";
+import { serveApp } from "./app-protocol.ts";
 
 it("lets the scripts in the page run, and no other", async () => {
   const directory = mkdtempSync(join(tmpdir(), "clanki-page-"));
@@ -23,7 +24,7 @@ it("lets the scripts in the page run, and no other", async () => {
   };
   serveApp(protocol, directory, () => Promise.resolve(Response.error()));
 
-  const response = await answer?.(new Request(`${APP_ORIGIN}/`));
+  const response = await answer?.(new Request(`${DESKTOP_APP_ORIGIN}/`));
   const hashes = ["theme()", '{"imports":{}}'].map(
     (script) => `'sha256-${hash("sha256", script, "base64")}'`,
   );

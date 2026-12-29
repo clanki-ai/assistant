@@ -19,6 +19,8 @@ const domain = `gui/${uid}`;
 type Service = {
   /** Also starts it again when it runs already. */
   start: () => Promise<void> | void;
+  /** Also while the system waits to start it again. */
+  isRunning: () => boolean;
   remove: () => Promise<void> | void;
 };
 
@@ -68,6 +70,8 @@ const systemd: Service = {
     mustRun("systemctl", ["--user", "enable", UNIT]);
     mustRun("systemctl", ["--user", "restart", UNIT]);
   },
+  isRunning: () =>
+    ["active", "activating"].includes(run("systemctl", ["--user", "is-active", UNIT]).output),
   remove: () => {
     // Fails when there is none.
     run("systemctl", ["--user", "disable", "--now", UNIT]);
@@ -76,10 +80,12 @@ const systemd: Service = {
   },
 };
 
+const hasAgent = () => run("launchctl", ["print", `${domain}/${LABEL}`]).isDone;
+
 /** `launchctl` does not wait until the server has stopped. */
 async function stopAgent() {
   run("launchctl", ["bootout", `${domain}/${LABEL}`]);
-  while (run("launchctl", ["print", `${domain}/${LABEL}`]).isDone) {
+  while (hasAgent()) {
     await sleep(200);
   }
 }
@@ -93,6 +99,7 @@ const launchd: Service = {
     writeService(agentFile, describeAgent(LABEL, description));
     mustRun("launchctl", ["bootstrap", domain, agentFile]);
   },
+  isRunning: hasAgent,
   remove: async () => {
     await stopAgent();
     rmSync(agentFile, { force: true });

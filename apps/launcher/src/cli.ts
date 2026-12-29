@@ -38,15 +38,28 @@ function readEndOfLog(): string {
     : "";
 }
 
-async function setUp(): Promise<number | null> {
-  await service.start();
-  if ((await runServerCommand(["wait"], START_TIMEOUT_MS)) !== 0) {
+async function waitForServer(how: "wait" | "address") {
+  if ((await runServerCommand([how], START_TIMEOUT_MS)) !== 0) {
     throw new Error(
       `Clanki has not started yet. The end of ${serverLog}:\n\n${readEndOfLog()}\n\nIt keeps trying. Run \`clanki setup\` again once this is solved.`,
     );
   }
+}
+
+async function setUp(): Promise<number | null> {
+  await service.start();
+  await waitForServer("wait");
   console.info(`Clanki ${ownVersion} is running, and starts again with this computer.`);
   return runServerCommand(["connect", "--first"]);
+}
+
+/** For the desktop app on this computer, which reads the address. A server that runs goes on. */
+async function start(): Promise<number> {
+  if (!service.isRunning()) {
+    await service.start();
+  }
+  await waitForServer("address");
+  return 0;
 }
 
 async function uninstall(): Promise<number> {
@@ -62,6 +75,10 @@ try {
   switch (args.join(" ")) {
     case "setup": {
       process.exitCode = (await setUp()) ?? 1;
+      break;
+    }
+    case "start": {
+      process.exitCode = await start();
       break;
     }
     case "uninstall": {
