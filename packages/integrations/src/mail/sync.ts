@@ -423,6 +423,7 @@ const createSession = Effect.fnUntraced(function* (
         state.type === "imported" ? [] : [[externalId, state]],
       ),
     );
+    const isReconnected = mailbox.uidValidity === null;
     const linked: TrackedMessage[] = [];
     const recent: number[] = [];
     yield* connection.visitAllMessages(({ uid, id, receivedAt }) => {
@@ -434,6 +435,10 @@ const createSession = Effect.fnUntraced(function* (
         linked.push({ externalId: id, uid, state });
       } else if (receivedAt.getTime() >= since.getTime() - CLOCK_MARGIN_MS) {
         recent.push(uid);
+      } else if (isReconnected && linked.length > 0) {
+        // The server lists the oldest first, and all after the oldest imported one were tried. So this
+        // one could not be read, which disconnecting forgot. The old date makes it due for a retry.
+        linked.push({ externalId: id, uid, state: { type: "failed", at: new Date(0) } });
       }
     });
     yield* save({});
