@@ -56,10 +56,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
-      # pnpm downloads the Node version of `devEngines`.
+      # pnpm downloads the Node version of `devEngines`. Without a cache, because a Mac of GitHub takes
+      # longer to unpack and save it than to download the packages.
       - uses: pnpm/action-setup@v6
-        with:
-          cache: true
       - run: pnpm install --frozen-lockfile
 
       - name: Build, sign and notarize
