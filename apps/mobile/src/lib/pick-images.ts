@@ -1,5 +1,5 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { launchImageLibraryAsync } from "expo-image-picker";
+import { launchCameraAsync, launchImageLibraryAsync } from "expo-image-picker";
 
 import type { UserMessageInput } from "@clanki/contracts/chats/types";
 
@@ -46,5 +46,11 @@ export async function pickImages(limit: number): Promise<PickedImage[]> {
     orderedSelection: true,
     selectionLimit: limit,
   });
+  return readImages((assets ?? []).map(({ uri }) => uri));
+}
+
+/** Needs the permission for the camera. */
+export async function takePhoto(): Promise<PickedImage[]> {
+  const { assets } = await launchCameraAsync({ mediaTypes: ["images"] });
   return readImages((assets ?? []).map(({ uri }) => uri));
 }

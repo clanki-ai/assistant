@@ -12,6 +12,9 @@ const isRelease = process.env.CLANKI_RELEASE === "1";
 
 const bundleIdentifier = isRelease ? "ai.clanki.app" : "ai.clanki.app.dev";
 
+const CAMERA_PERMISSION =
+  "Clanki uses the camera to scan the code that connects your phone, and to take photos for a message.";
+
 /** A place in a widget. The phone app fills in the apps of the owner. */
 const appParameter = (title: string) => ({
   title,
@@ -89,7 +92,7 @@ const app: ExpoConfig = {
     [
       "expo-camera",
       {
-        cameraPermission: "Clanki uses the camera to scan the code that connects your phone.",
+        cameraPermission: CAMERA_PERMISSION,
         microphonePermission: false,
       },
     ],
@@ -97,7 +100,7 @@ const app: ExpoConfig = {
       "expo-image-picker",
       {
         photosPermission: "Clanki uses the photos that you choose to add them to a message.",
-        cameraPermission: "Clanki uses the camera to scan the code that connects your phone.",
+        cameraPermission: CAMERA_PERMISSION,
         microphonePermission: false,
       },
     ],
