@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { identifierSchema } from "../ontology/types.ts";
 import { trimmed } from "../schema.ts";
 
 import { appIconSchema, shownAppIconSchema } from "./icon.ts";
@@ -16,6 +17,8 @@ export const appManifestSchema = Schema.Struct({
   /** What the assistant was asked to make. */
   description: Schema.optionalKey(Schema.String),
   icon: shownAppIconSchema,
+  /** It may read none when they are missing. */
+  tables: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 /** Says whether the app exists, so that the card can tell that a page is replaced. */
@@ -24,6 +27,8 @@ export const saveAppSchema = Schema.Struct({
   name: appSlugSchema,
   /** Short enough to show all of it on the card. */
   brief: trimmed({ minLength: 1, maxLength: 2000 }),
+  /** All that it may read from now on, also when it is changed. */
+  tables: Schema.Array(identifierSchema).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
   icon: Schema.optionalKey(appIconSchema),
 });
 
@@ -35,6 +40,11 @@ export const appSummarySchema = Schema.Struct({
   slug: Schema.String,
   name: Schema.String,
   icon: shownAppIconSchema,
+  /**
+   * The names of the entities that it may read, which the owner approved. Always empty for a guest, who
+   * must not hear of tables outside their space.
+   */
+  tables: Schema.Array(Schema.String),
 });
 export const appSchema = Schema.Struct({ ...appSummarySchema.fields, source: Schema.String });
 

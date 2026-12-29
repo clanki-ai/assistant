@@ -236,7 +236,10 @@ describe("a tool call that needs approval", () => {
       ["create_automation", notifyOnGroceries],
       ["update_automation", { id: automationId, name: "Changed" }],
       ["delete_automation", { id: automationId }],
-      ["save_app", { action: "create", name: "shopping", brief: "Show my groceries" }],
+      [
+        "save_app",
+        { action: "create", name: "shopping", brief: "Show my groceries", tables: ["groceries"] },
+      ],
       ["delete_app", { name: "shopping" }],
     ] as const;
     runTurn.mockImplementationOnce(async ({ gate }) => {

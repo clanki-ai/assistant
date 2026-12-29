@@ -122,6 +122,8 @@ export const spaceTables = sqliteTable("space_tables", {
   spaceId: text("space_id")
     .notNull()
     .references(() => spaces.id, { onDelete: "cascade" }),
+  /** The app that it came with, and leaves with. Null when the owner turned on the table itself. */
+  appSlug: text("app_slug"),
 });
 
 /** Not in the `app.json` of the app, because whoever writes an app must not decide who sees it. */

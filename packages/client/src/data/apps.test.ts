@@ -31,6 +31,7 @@ const openApp = Effect.fnUntraced(function* () {
   const visibility = { hide: (): void => undefined, show: (): void => undefined };
   const serving = yield* Effect.forkChild(
     serveApp({
+      slug: "parcels",
       source: "<p>Hello",
       listen: (receive) => {
         const listener = (event: Event) => receive(event instanceof MessageEvent && event.data);
@@ -106,6 +107,18 @@ it.effect("answers a frame that is ready with the page, in which the policy come
   }).pipe(Effect.provide(services)),
 );
 
+it.effect("says itself which app a query is of, whatever the page claims", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer(QUERY, rows(1, "parcel"));
+    const { say } = yield* openApp();
+    yield* say({ ...call("1", "sql", { ...anyQuery, app: "diary" }), app: "diary" });
+    expect(server.fetch.mock.lastCall?.[1].body).toBe(
+      JSON.stringify({ ...anyQuery, params: [], app: "parcels" }),
+    );
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect("answers a query with its rows, or with why the server refused it", () =>
   Effect.gen(function* () {
     const server = fakeServer();
@@ -113,7 +126,9 @@ it.effect("answers a query with its rows, or with why the server refused it", ()
     const params = { sql: "SELECT * FROM entity_parcel WHERE shop = ?", params: ["Bol"] };
     server.answer(QUERY, rows(7, "parcel"));
     yield* say(call("1", "sql", params));
-    expect(server.fetch.mock.lastCall?.[1].body).toBe(JSON.stringify(params));
+    expect(server.fetch.mock.lastCall?.[1].body).toBe(
+      JSON.stringify({ ...params, app: "parcels" }),
+    );
     server.answer(QUERY, refusal("query_failed", 400));
     yield* say(call("2", "sql", params));
     expect(answers).toStrictEqual([

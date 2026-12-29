@@ -1,4 +1,5 @@
 import type { AppIcon } from "@clanki/contracts/apps/icon";
+import type { AppSummary } from "@clanki/contracts/apps/types";
 import type {
   AutomationRecord,
   CreateAutomationToolInput,
@@ -18,7 +19,13 @@ import {
 import { describeEventChange, describeEventDeletion, describeNewEvent } from "./calendar.ts";
 import { compareLong, compareSteps } from "./compare.ts";
 import { countHidden, toClearName } from "./text.ts";
-import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
+import type {
+  ApprovalBlock,
+  ApprovalChange,
+  ApprovalValue,
+  Inline,
+  ToolApprovalDetails,
+} from "./types.ts";
 
 export type ApprovalView = {
   /** Whose tool it is, unless it is Clanki's own. Then the blocks are only for who wants to look. */
@@ -57,6 +64,10 @@ const EMPTY = {
 /** Whether the card compares with, or names, an automation that exists. */
 export const needsAutomation = ({ kind }: ToolApprovalDetails) =>
   kind === "update_automation" || kind === "delete_automation";
+
+/** Whether the card compares with an app that exists. */
+export const needsApp = (details: ToolApprovalDetails) =>
+  details.kind === "save_app" && details.input.action === "change";
 
 /** Whether the card names servers that are connected. */
 export const needsServers = (details: ToolApprovalDetails, current: AutomationRecord | null) =>
@@ -183,7 +194,34 @@ function describeCreation(
 
 type SaveApp = Extract<ToolApprovalDetails, { kind: "save_app" }>["input"];
 
-function describeSavedApp({ action, name, brief, icon }: SaveApp, state: ToolCallPart["state"]) {
+const listTables = (tables: readonly string[]): Inline =>
+  tables.flatMap((table, index) => [...(index > 0 ? [", "] : []), tableOf(table)]);
+
+/** What it may read, with what a change adds to that and takes from it. */
+function describeReads(tables: readonly string[], current: AppSummary | null): ApprovalValue[] {
+  const name = "Can read";
+  const before = current?.tables ?? tables;
+  const rows = [
+    { name, value: listTables(tables.filter((table) => before.includes(table))) },
+    {
+      name,
+      value: listTables(before.filter((table) => !tables.includes(table))),
+      change: "removed" as const,
+    },
+    {
+      name,
+      value: listTables(tables.filter((table) => !before.includes(table))),
+      change: "added" as const,
+    },
+  ];
+  return rows.filter(({ value }) => value.length > 0);
+}
+
+function describeSavedApp(
+  { action, name, brief, icon, tables }: SaveApp,
+  state: ToolCallPart["state"],
+  current: AppSummary | null,
+) {
   const isNew = action === "create";
   return {
     title: [`${isNew ? "Create" : "Change"} app ${quoteReadable(name)}`],
@@ -193,7 +231,12 @@ function describeSavedApp({ action, name, brief, icon }: SaveApp, state: ToolCal
         ? "The AI makes a page that shows your data, from these words:"
         : "The AI makes a new version from these words, which replaces the one you have:",
     ],
-    blocks: [{ type: "long" as const, title: null, text: brief, isCode: false, isWhole: true }],
+    blocks: [
+      { type: "long" as const, title: null, text: brief, isCode: false, isWhole: true },
+      ...(tables
+        ? [{ type: "values" as const, title: null, values: describeReads(tables, current) }]
+        : []),
+    ],
     approveLabel: isNew ? "Create" : "Change",
     progress:
       state === "running"
@@ -244,6 +287,7 @@ function describe(
   current: AutomationRecord | null,
   servers: readonly KnownServer[],
   isWaiting: boolean,
+  app: AppSummary | null,
 ): ApprovalView {
   switch (details.kind) {
     case "create_entity":
@@ -286,7 +330,7 @@ function describe(
         isDestructive: true,
       };
     case "save_app":
-      return { ...EMPTY, ...describeSavedApp(details.input, state) };
+      return { ...EMPTY, ...describeSavedApp(details.input, state, isWaiting ? app : null) };
     case "delete_app":
       return {
         ...EMPTY,
@@ -325,9 +369,10 @@ export function getApprovalView(
   details: ToolApprovalDetails,
   current: AutomationRecord | null,
   servers: readonly KnownServer[],
+  app: AppSummary | null,
 ): ApprovalView {
   const isWaiting = call.state === "waiting";
-  const view = describe(call, details, current, servers, isWaiting);
+  const view = describe(call, details, current, servers, isWaiting, app);
   const hidden = countHidden(call.input);
   return {
     ...view,
@@ -335,6 +380,7 @@ export function getApprovalView(
       ...(isWaiting && needsAutomation(details) && !current
         ? ["This automation does not exist any more."]
         : []),
+      ...(isWaiting && needsApp(details) && !app ? ["This app does not exist any more."] : []),
       ...(hidden > 0
         ? [
             `This has ${hidden === 1 ? "a character" : `${hidden} characters`} that you normally cannot see.`,

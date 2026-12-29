@@ -42,7 +42,7 @@ export const shareTable = (params: { id: string; entity: string }) =>
 export const unshareTable = (params: { id: string; entity: string }) =>
   request(spaceTableApi, "DELETE", { params }).pipe(Effect.tap(showSpaces));
 
-/** Takes the app out of the space that it was in. */
+/** Takes the app and its tables out of the space that they were in. The tables leave with it again. */
 export const shareApp = (params: { id: string; slug: string }) =>
   request(spaceAppApi, "PUT", { params }).pipe(Effect.tap(showSpaces));
 

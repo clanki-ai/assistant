@@ -233,7 +233,7 @@ Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "s
     defineTool({
       name: "list_apps",
       description:
-        "List the user's apps, which are pages that show their data: the name to use with the other tools, the title that the user sees, and what the app is for (null when nobody said), and its icon.",
+        "List the user's apps, which are pages that show their data: the name to use with the other tools, the title that the user sees, what the app is for (null when nobody said), its icon, and the tables that it may read.",
       inputSchema: noInputSchema,
       run: () => describeApps,
     }),
@@ -243,7 +243,8 @@ Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "s
 
 - action: "create" for a new app, "change" for one that list_apps gives. A change replaces the page.
 - name: lowercase words with hyphens, such as parcels-this-week. The user sees it as "Parcels this week".
-- brief: what the app should show, or what to change, in plain words. The user reads it before they approve. The writer gets only this, the names, types and descriptions of all tables and columns, and the page as it is now. It sees no rows and nothing of this chat.
+- brief: what the app should show, or what to change, in plain words. The user reads it before they approve. The writer gets only this, the names, types and descriptions of the tables below and their columns, and the page as it is now. It sees no rows and nothing of this chat.
+- tables: the names of all entities that the app may read, as list_entities gives them. The user approves them, and the app can read nothing else. Take every table that the brief needs, also those that it only links to, and no other. For a change, give the complete list: start from the tables that list_apps gives, and add or leave out what the change asks for.
 - icon: the symbol and color that the user knows the app by. Always choose one that fits for a new app, with another color than the other apps when you can. Leave it out of a change to keep the icon.
 
 When this fails, nothing was saved, and the answer says why.`,

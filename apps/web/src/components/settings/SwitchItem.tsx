@@ -9,6 +9,7 @@ export function SwitchItem({
   description,
   isOn,
   isChanging,
+  isLocked = false,
   onChange,
   children,
 }: {
@@ -17,6 +18,8 @@ export function SwitchItem({
   /** Undefined while it is not known. */
   isOn: boolean | undefined;
   isChanging: boolean;
+  /** Something else decides it, which the description names. */
+  isLocked?: boolean;
   onChange: (isOn: boolean) => void;
   /** What there is to say or do about the setting now, below it. */
   children?: ReactNode;
@@ -41,7 +44,7 @@ export function SwitchItem({
           id={id}
           aria-describedby={description === undefined ? undefined : `${id}-description`}
           checked={isChanging ? wanted : (isOn ?? false)}
-          disabled={isOn === undefined || isChanging}
+          disabled={isOn === undefined || isChanging || isLocked}
           onCheckedChange={(next) => {
             setWanted(next);
             onChange(next);

@@ -22,21 +22,24 @@ const REPORT_BACKGROUND = `<script>(() => {
 export const PAINTED = "painted";
 
 /**
- * The answers of the phone app have no source.
+ * The answers of the phone app have no source. All apps share a web view, which still holds the page of
+ * the last one when the next is opened. So each message begins with the key of the app that it is for or
+ * from, which the page of the app cannot read, or one app could read the tables of another.
  *
  * WebKit draws the second frame only after the first one, with the loaded app, is on the screen.
  */
-const RELAY = `(() => {
+const composeRelay = (key: string) => `(() => {
+  const key = ${JSON.stringify(key)};
   const app = document.querySelector("iframe").contentWindow;
   addEventListener("message", ({ source, data }) => {
     if (source === app) {
-      if (typeof data === "string") window.ReactNativeWebView.postMessage(data);
+      if (typeof data === "string") window.ReactNativeWebView.postMessage(key + data);
       else document.documentElement.style.backgroundColor = data.background;
-    } else if (source === null) app.postMessage(data, "*");
+    } else if (source === null && data.startsWith(key)) app.postMessage(data.slice(key.length), "*");
   });
   addEventListener("load", () => {
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => window.ReactNativeWebView.postMessage("${PAINTED}"));
+      requestAnimationFrame(() => window.ReactNativeWebView.postMessage(key + "${PAINTED}"));
     });
   });
 })();`;
@@ -45,7 +48,7 @@ const RELAY = `(() => {
  * What the web view of the phone app shows: the page of an app in a frame. The sandbox also keeps that
  * page out of the frames it makes itself, where iOS does not always run what the phone app injects.
  */
-export function composePhonePage(source: string): string {
+export function composePhonePage(source: string, key: string): string {
   const page = composeAppPage(REPORT_BACKGROUND + source)
     .replaceAll("&", "&amp;")
     .replaceAll('"', "&quot;");
@@ -62,5 +65,5 @@ export function composePhonePage(source: string): string {
   }
 </style>
 <iframe sandbox="allow-scripts" srcdoc="${page}"></iframe>
-<script>${RELAY}</script>`;
+<script>${composeRelay(key)}</script>`;
 }

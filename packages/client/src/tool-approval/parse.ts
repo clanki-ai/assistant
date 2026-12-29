@@ -1,3 +1,5 @@
+import * as Schema from "effect/Schema";
+
 import { deleteAppSchema, saveAppSchema } from "@clanki/contracts/apps/types";
 import {
   automationIdSchema,
@@ -18,6 +20,12 @@ import {
 import { parseOrNull } from "@clanki/contracts/parse";
 
 import type { ToolApprovalDetails } from "./types.ts";
+
+/** Chats still have calls from before an app had a list of tables. */
+const pastSaveAppSchema = Schema.Struct({
+  ...saveAppSchema.fields,
+  tables: Schema.optionalKey(saveAppSchema.fields.tables),
+});
 
 function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails | null {
   switch (toolName) {
@@ -46,7 +54,7 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
       return parsed && { kind: "delete_automation", input: parsed };
     }
     case "save_app": {
-      const parsed = parseOrNull(saveAppSchema, input);
+      const parsed = parseOrNull(pastSaveAppSchema, input);
       return parsed && { kind: "save_app", input: parsed };
     }
     case "delete_app": {

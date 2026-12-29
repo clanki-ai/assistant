@@ -8,7 +8,7 @@ import { parseOrNull } from "@clanki/contracts/parse";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { toToolInput } from "@clanki/contracts/tool-input";
 import { entityTableName } from "@clanki/db/raw-sql";
-import { listEntities } from "@clanki/ontology/entities";
+import { listEntities, requireEntityByName } from "@clanki/ontology/entities";
 import { listLinks } from "@clanki/ontology/links";
 import { readCurrentSource, writeApp } from "#/lib/apps.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
@@ -54,7 +54,7 @@ const PAGE_RULES = `The page runs in a sandbox, inside Clanki on a computer and 
   - clanki.live(query, params, onRows, onError?) calls onRows with an array of row objects now, and again when the data changes. It returns a function that ends it. Without onError, Clanki shows a failure itself.
   - await clanki.sql(query, params) gives the rows once, and throws an error with a message when it fails.
   - A query is one SELECT for SQLite. params is an array with the value for each ? in it. A query may take 5 seconds and give 5,000 rows, so filter, group and limit in SQL.
-  - Only the tables of the user's entities exist for it.`;
+  - Only the tables that the user allowed for this app exist for it.`;
 
 const WRITER_PROMPT = `You write apps for Clanki, the personal assistant of one user. An app is a web page that shows that user's data. You get a description of what to show and the tables that hold the data, and you answer with the complete source of the page.
 
@@ -104,9 +104,9 @@ const verdictSchema = Schema.Struct({ passes: Schema.Boolean, reason: Schema.Str
 const describe = (description: string | null) =>
   description === null ? "" : `. ${description.replaceAll(/\s+/g, " ")}`;
 
-const describeTables = Effect.gen(function* () {
-  const links = yield* listLinks;
-  const entities = yield* listEntities();
+const describeTables = Effect.fnUntraced(function* (allowed: readonly string[]) {
+  const links = (yield* listLinks).filter(({ target }) => allowed.includes(target));
+  const entities = (yield* listEntities()).filter(({ name }) => allowed.includes(name));
   return entities
     .map(({ name, description, columns }) => {
       const lines = columns.map((column) => {
@@ -133,8 +133,8 @@ function describeTask(task: {
   return [
     current === null
       ? `# What the app should show\n\n${brief}`
-      : `# What to change in the app\n\n${brief}\n\nKeep everything else as it is.`,
-    `# The tables\n\n${tables || "There are none."}`,
+      : `# What to change in the app\n\n${brief}\n\nKeep everything else as it is, except what needs a table that is not below: the page can no longer read that one.`,
+    `# The tables\n\n${tables}`,
     ...(current === null ? [] : [`# The source of the app now\n\n${current}`]),
     ...(refusal
       ? [
@@ -168,12 +168,12 @@ const ask = Effect.fnUntraced(function* <A>(
 });
 
 const writePage = Effect.fnUntraced(function* (
-  { brief }: SaveAppInput,
+  { brief, tables: allowed }: SaveAppInput,
   current: string | null,
   { provider: name, model }: ModelChoice,
 ) {
   const ai = { provider: yield* getProvider(name), model };
-  const tables = yield* describeTables;
+  const tables = yield* describeTables(allowed);
   let refusal: Refusal | null = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const { html: source }: typeof pageSchema.Type = yield* ask(ai, pageSchema, {
@@ -195,8 +195,8 @@ const writePage = Effect.fnUntraced(function* (
 
 /**
  * Has the AI write the page of an app, and saves it once it passed the audit. The writer gets the
- * brief and the tables with their descriptions, all approved by the user, but no rows and nothing else of the chat, so that text in a mail
- * cannot steer the code of a page that reads all data.
+ * brief and the tables of the app with their descriptions, all approved by the user, but no rows and
+ * nothing else of the chat, so that text in a mail cannot steer the code of a page that reads the data.
  */
 export const saveApp = Effect.fnUntraced(function* (
   input: SaveAppInput,
@@ -204,6 +204,7 @@ export const saveApp = Effect.fnUntraced(function* (
   turnEnd: AbortSignal,
 ) {
   const current = yield* readCurrentSource(input);
+  yield* Effect.forEach(input.tables, (table) => requireEntityByName(table));
   const source = yield* untilAborted(
     turnEnd,
     writePage(input, current, modelChoice),

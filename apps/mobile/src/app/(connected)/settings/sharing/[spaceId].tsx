@@ -13,13 +13,20 @@ import {
   unshareTable,
 } from "@clanki/client/data/spaces";
 import { useMutation } from "@clanki/client/react";
+import {
+  describeApp,
+  describeMoves,
+  describePlace,
+  joinReaders,
+} from "@clanki/client/space-tables";
+import type { AppSummary } from "@clanki/contracts/apps/types";
 import { toReadableName } from "@clanki/contracts/names";
 import type { Space } from "@clanki/contracts/spaces/types";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { ActionRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
+import { ActionRow, RowAction, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { SpacePeople } from "#/components/space-people.tsx";
 import { askName, confirm } from "#/lib/ask.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -96,22 +103,11 @@ function Apps({ space, spaces }: ContentsProps) {
       />
       {!apps && !error ? <ActivityIndicator accessibilityLabel="Loading the apps" /> : null}
       {apps && apps.length > 0 ? (
-        <>
-          <RowGroup>
-            {apps.map(({ slug, name }) => (
-              <AppSwitch
-                key={slug}
-                spaceId={space.id}
-                slug={slug}
-                name={name}
-                current={spaces.find((other) => other.apps.some((app) => app.slug === slug))}
-              />
-            ))}
-          </RowGroup>
-          <BodyText isMuted>
-            An app shows guests only data from the tables in this space. Turn those on too.
-          </BodyText>
-        </>
+        <RowGroup>
+          {apps.map((app) => (
+            <AppSwitch key={app.slug} app={app} space={space} spaces={spaces} />
+          ))}
+        </RowGroup>
       ) : null}
       {apps?.length === 0 ? <BodyText>No apps yet. Ask for one in the chat.</BodyText> : null}
     </Section>
@@ -135,12 +131,7 @@ function Tables({ space, spaces }: ContentsProps) {
         <>
           <RowGroup>
             {sorted.map(({ name }) => (
-              <TableSwitch
-                key={name}
-                spaceId={space.id}
-                entity={name}
-                current={spaces.find((other) => other.tables.includes(name))}
-              />
+              <TableSwitch key={name} entity={name} space={space} spaces={spaces} />
             ))}
           </RowGroup>
           <BodyText isMuted>Guests see everything in a table that is on.</BodyText>
@@ -153,42 +144,79 @@ function Tables({ space, spaces }: ContentsProps) {
   );
 }
 
-type SwitchProps = {
-  spaceId: string;
-  /** The space that it is in now. */
-  current: Space | undefined;
-};
-
-function AppSwitch({ slug, name, ...props }: SwitchProps & { slug: string; name: string }) {
-  const params = { id: props.spaceId, slug };
+/** The tables that the app reads follow it. */
+function AppSwitch({ app, space, spaces }: ContentsProps & { app: AppSummary }) {
+  const { slug, name, tables } = app;
+  const params = { id: space.id, slug };
   const change = useMutation((isOn: boolean) => (isOn ? shareApp(params) : unshareApp(params)));
-  return <ShareSwitch name={name} change={change} {...props} />;
-}
+  // Apart from the switch, which stays on meanwhile.
+  const add = useMutation(shareApp);
+  const current = spaces.find((other) => other.apps.some((shared) => shared.slug === slug));
+  const isHere = current?.id === space.id;
+  const isMissingSome = tables.some((table) => !space.tables.includes(table));
+  const share = () => {
+    if (isHere) {
+      add.run(params);
+    } else {
+      change.run(true);
+    }
+  };
+  const askOrShare = () => {
+    const moves = describeMoves(tables, space, spaces);
+    if (moves === null) {
+      share();
+    } else {
+      confirm({
+        title: `Move the data of ${name}?`,
+        message: moves,
+        action: "Move and share",
+        onConfirm: share,
+      });
+    }
+  };
 
-function TableSwitch({ entity, ...props }: SwitchProps & { entity: string }) {
-  const params = { id: props.spaceId, entity };
-  const change = useMutation((isOn: boolean) => (isOn ? shareTable(params) : unshareTable(params)));
-  return <ShareSwitch name={toReadableName(entity)} change={change} {...props} />;
-}
-
-function ShareSwitch({
-  name,
-  spaceId,
-  current,
-  change,
-}: SwitchProps & {
-  name: string;
-  change: { run: (isOn: boolean) => void; isPending: boolean; error: Error | null };
-}) {
-  const isHere = current?.id === spaceId;
   return (
     <SwitchRow
       title={name}
-      detail={
-        current && !isHere ? `Now in ${current.name}. Turn this on to move it here.` : undefined
-      }
+      detail={describeApp(app, space, current)}
       isOn={isHere}
       isChanging={change.isPending}
+      onChange={(isOn) => {
+        if (isOn) {
+          askOrShare();
+        } else {
+          change.run(false);
+        }
+      }}
+    >
+      {isHere && isMissingSome ? (
+        <RowAction
+          label="Share this too"
+          spokenLabel={`Share all data of ${name}`}
+          isDisabled={add.isPending}
+          onPress={askOrShare}
+        />
+      ) : null}
+      <ErrorAlert title="Could not change this" error={change.error} />
+      <ErrorAlert title="Could not share the data" error={add.error} />
+    </SwitchRow>
+  );
+}
+
+/** Follows the apps in the space that need the table, if there are any. */
+function TableSwitch({ entity, space, spaces }: ContentsProps & { entity: string }) {
+  const params = { id: space.id, entity };
+  const change = useMutation((isOn: boolean) => (isOn ? shareTable(params) : unshareTable(params)));
+  const current = spaces.find((other) => other.tables.includes(entity));
+  const isHere = current?.id === space.id;
+  const readers = isHere ? joinReaders(entity, space) : "";
+  return (
+    <SwitchRow
+      title={toReadableName(entity)}
+      detail={isHere ? (readers ? `Used by ${readers}` : undefined) : describePlace(current)}
+      isOn={isHere}
+      isChanging={change.isPending}
+      isLocked={readers !== ""}
       onChange={change.run}
     >
       <ErrorAlert title="Could not change this" error={change.error} />

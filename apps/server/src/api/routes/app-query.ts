@@ -4,6 +4,7 @@ import { defineRoute } from "#/api/route.ts";
 import { appQueryApi } from "@clanki/contracts/api/endpoints";
 
 import { whileSenderWaits } from "#/lib/api/effect.ts";
+import { readAppTables } from "#/lib/spaces/apps.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { runEntityQuery } from "@clanki/ontology/entity-query";
 
@@ -21,9 +22,10 @@ class NotReadable extends AppError {
 export const appQueryRoute = defineRoute(appQueryApi, {
   POST: ({ reach, request, readBody }) =>
     Effect.gen(function* () {
-      const input = yield* readBody(MAX_BODY_BYTES);
+      const { app, ...input } = yield* readBody(MAX_BODY_BYTES);
+      const tables = yield* readAppTables(app, reach);
       // Few can run at once, so one that a page has stopped must not keep its place.
-      const asking = whileSenderWaits(request, runEntityQuery(input, reach));
+      const asking = whileSenderWaits(request, runEntityQuery(input, reach, tables));
       return yield* reach === "everything"
         ? asking
         : Effect.catchTag(asking, "QueryFailed", () => Effect.fail(new NotReadable()));

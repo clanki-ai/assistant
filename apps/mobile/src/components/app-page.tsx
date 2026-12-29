@@ -1,10 +1,11 @@
 import { Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Alert, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { appQuery } from "@clanki/client/data/apps";
 import { Refused } from "@clanki/client/errors";
+import { describeReads } from "@clanki/client/space-tables";
 import { BodyText } from "#/components/body-text.tsx";
 import { AppView } from "#/components/app-view.tsx";
 import { LoadError } from "#/components/load-error.tsx";
@@ -25,7 +26,8 @@ export function AppPage({ slug, isFullScreen = false }: AppPageProps) {
 
   // The owner of a space can take the app out of it while a guest looks at it.
   const isWithdrawn = error instanceof Refused && error.code === "app_not_found";
-  if (useSpace() !== null && isWithdrawn) {
+  const isGuest = useSpace() !== null;
+  if (isGuest && isWithdrawn) {
     return (
       <Page>
         <Stack.Screen options={{ title: "", headerShown: true }} />
@@ -48,12 +50,27 @@ export function AppPage({ slug, isFullScreen = false }: AppPageProps) {
       <Stack.Screen options={{ title: app?.name ?? "", headerShown }} />
       {app ? (
         <>
+          {/* A guest is not told of tables, because some can be outside their space. */}
+          {isGuest || !headerShown ? null : (
+            <Stack.Toolbar placement="right">
+              <Stack.Toolbar.Button
+                icon="info.circle"
+                accessibilityLabel="What this app can read"
+                onPress={() =>
+                  Alert.alert(
+                    describeReads(app),
+                    "Ask Clanki in the chat to change what this app can read.",
+                  )
+                }
+              />
+            </Stack.Toolbar>
+          )}
           {error ? (
             <View style={{ padding: 20, paddingTop: (headerShown ? headerHeight : top) + 20 }}>
               {loadError}
             </View>
           ) : null}
-          <AppView key={app.source} source={app.source} />
+          <AppView key={app.source} slug={slug} source={app.source} />
         </>
       ) : (
         <Page>

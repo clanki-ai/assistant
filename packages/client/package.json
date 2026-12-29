@@ -24,6 +24,7 @@
     "./send-message": "./src/send-message.ts",
     "./server-offer": "./src/server-offer.ts",
     "./service-icons/*": "./src/service-icons/*",
+    "./space-tables": "./src/space-tables.ts",
     "./steady-text": "./src/steady-text.ts",
     "./synced-services": "./src/synced-services.ts",
     "./tasks": "./src/tasks.ts",

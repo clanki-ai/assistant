@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { useNavigation } from "expo-router";
 import { use, useId, useLayoutEffect, useState } from "react";
 import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
@@ -10,7 +11,7 @@ import { Page } from "#/components/page.tsx";
 import { AppWebViewContext } from "#/lib/app-web-view.ts";
 import { client } from "#/lib/client.ts";
 
-export function AppView({ source }: { source: string }) {
+export function AppView({ slug, source }: { slug: string; source: string }) {
   const [hasStopped, setHasStopped] = useState(false);
   if (hasStopped) {
     return (
@@ -23,11 +24,11 @@ export function AppView({ source }: { source: string }) {
       </Page>
     );
   }
-  return <AppPage source={source} onStop={() => setHasStopped(true)} />;
+  return <AppPage slug={slug} source={source} onStop={() => setHasStopped(true)} />;
 }
 
 /** Shows the page of an app in the web view that all apps share. */
-function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
+function AppPage({ slug, source, onStop }: { slug: string; source: string; onStop: () => void }) {
   const navigation = useNavigation();
   const { show, send } = use(AppWebViewContext);
   const place = useId();
@@ -37,9 +38,11 @@ function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- answers the page while it is open
   useLayoutEffect(() => {
     const isOnScreen = () => navigation.isFocused() && AppState.currentState !== "background";
+    const key = randomUUID();
     let receive: (message: string) => void = () => undefined;
     const stopServing = client.start(
       serveApp({
+        slug,
         source,
         listen: (receiver) => {
           receive = receiver;
@@ -47,7 +50,7 @@ function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
             receive = () => undefined;
           };
         },
-        send,
+        send: (message) => send(key + message),
         // The screen stays open below another tab, and in the background.
         whileVisible: (start) => {
           let stop: (() => void) | null = null;
@@ -76,6 +79,7 @@ function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
     const hide = show({
       place,
       source,
+      key,
       onMessage: (message) => receive(message),
       onPainted: () => setIsPainted(true),
       onStop,
@@ -84,7 +88,7 @@ function AppPage({ source, onStop }: { source: string; onStop: () => void }) {
       hide();
       stopServing();
     };
-  }, [source, navigation, show, send, place, onStop]);
+  }, [slug, source, navigation, show, send, place, onStop]);
 
   return (
     <View style={{ flex: 1 }}>

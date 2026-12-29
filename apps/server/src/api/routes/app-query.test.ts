@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { EntityQueries } from "@clanki/db/entity-queries";
 import { setUpTestDatabase } from "@clanki/db/testing";
+import { writeApp } from "#/lib/apps.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { setUpTestHome } from "#/test/home.ts";
@@ -24,9 +25,12 @@ const countUsed = () =>
   );
 
 it("ends a query when the sender leaves, and has its place free then", async () => {
+  const app = { action: "create", name: "endless", brief: "Counts", tables: [] } as const;
+  await runEffect(writeApp(app, "<p>", null));
   const sender = new AbortController();
   const asking = callApi(appQueryRoute, "POST", {
     body: {
+      app: "endless",
       sql: "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
     },
     signal: sender.signal,

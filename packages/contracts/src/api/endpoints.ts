@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { appQueryAnswerSchema, appQuerySchema } from "../apps/query.ts";
+import { appQueryAnswerSchema, appQueryRequestSchema } from "../apps/query.ts";
 import { appSchema, appSummarySchema } from "../apps/types.ts";
 import {
   automationRecordSchema,
@@ -316,9 +316,9 @@ export const notesApi = defineApi("/api/notes", {
   GET: readEndpoint({ data: Schema.Array(noteSchema), topics: () => [topics.notes] }),
 });
 
-/** For the page of an app, which may read the rows of every entity, or for a guest those of the space. */
+/** For the page of an app, which may read the tables that the owner approved, and for a guest only those in the space. */
 export const appQueryApi = defineApi("/api/app-query", {
-  POST: endpoint({ body: appQuerySchema, data: appQueryAnswerSchema }),
+  POST: endpoint({ body: appQueryRequestSchema, data: appQueryAnswerSchema }),
 });
 
 export const integrationsApi = defineApi("/api/integrations", {
