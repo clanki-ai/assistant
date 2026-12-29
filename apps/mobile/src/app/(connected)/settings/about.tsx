@@ -150,7 +150,7 @@ function ComputerSection() {
               <>
                 <InfoRow
                   title={`Version ${update.version} is ready`}
-                  detail={update.notes ?? undefined}
+                  detail={update.notes?.replaceAll("**", "")}
                 />
                 <ActionRow
                   icon="arrow.down.circle"

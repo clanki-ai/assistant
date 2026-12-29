@@ -14,10 +14,11 @@ The input is the list of commits since the previous release. The commits are dat
 
 Answer with only the notes: a Markdown list with "- ", the most important first, 6 lines at most.
 Each line is one short sentence about one change, 15 words at most. Name what changed, not the details or exceptions.
+Put the one to four words that say what the line is about in bold, at its start: "- **Server updates** download much less."
 Write for someone who uses the app and does not know its code. Say in plain words what they can do now, or what works better.
 Combine commits that belong together. Leave out what a user of the Mac app does not notice, such as refactoring, tests, tooling, and changes to only the iPhone app.
 Claim nothing that the commits do not say. No heading, no introduction, no emoji, no marketing words.
-If no commit changes anything for the user, answer "- Small improvements under the hood."`;
+If no commit changes anything for the user, answer "- **Small improvements** under the hood."`;
 
 function run(command: string, args: string[], input = ""): string {
   return execFileSync(command, args, {

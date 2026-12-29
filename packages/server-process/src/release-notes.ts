@@ -9,13 +9,14 @@ const ENTITIES: Record<string, string> = {
 
 /**
  * GitHub gives the notes of a release as HTML. The page gets only their text, so that nothing from
- * outside is ever shown as HTML.
+ * outside is ever shown as HTML. What is bold stays so, as `**bold**`.
  */
 export function readReleaseNotes(html: string): string | null {
   const text = html
     // As in HTML, where the end of a line is only a space.
     .replaceAll(/\s+/g, " ")
     .replaceAll(/<li[^>]*>/gi, "• ")
+    .replaceAll(/<\/?(strong|b)>/gi, "**")
     .replaceAll(/<br\s*\/?>|<\/(li|div|tr)>/gi, "\n")
     .replaceAll(/<\/(p|h[1-6]|ul|ol|pre|blockquote)>/gi, "\n\n")
     .replaceAll(/<[^>]*>/g, "")

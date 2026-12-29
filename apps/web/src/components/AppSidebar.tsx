@@ -4,6 +4,7 @@ import {
   CircleCheck,
   Bug,
   Database,
+  LoaderCircle,
   MessageCircle,
   Settings,
   Workflow,
@@ -19,7 +20,7 @@ import { ScheduledTaskList } from "#/components/chat/ScheduledTaskList.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import {
   Sidebar,
   SidebarContent,
@@ -42,6 +43,8 @@ const ACTIVITY_LABELS = {
   waiting: "Waiting for your approval",
   asking: "Has a question for you",
 };
+
+const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 const route = getRouteApi("/_authenticated");
 
@@ -125,24 +128,45 @@ export function AppSidebar() {
                 ) : null}
               </SidebarMenuButton>
               {newVersion === null ? null : (
-                <Popover>
-                  <PopoverTrigger
+                <HoverCard>
+                  <HoverCardTrigger
                     render={
                       <Button
                         size="icon-xs"
                         className="absolute inset-y-0 right-2 my-auto rounded-full"
-                        aria-label={`Update to ${newVersion}`}
-                        title={`Update to ${newVersion}`}
+                        aria-label={install.isPending ? "Updating…" : `Update to ${newVersion}`}
+                        disabled={install.isPending}
+                        // The new version can have another page.
+                        onClick={() =>
+                          install.run(undefined, { onSuccess: () => location.reload() })
+                        }
                       />
                     }
                   >
-                    <ArrowDownToLine aria-hidden />
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-80 gap-3 p-4">
-                    <h2 className="font-heading font-medium">Version {newVersion}</h2>
+                    {install.isPending ? (
+                      <LoaderCircle className="animate-spin" aria-hidden />
+                    ) : (
+                      <ArrowDownToLine aria-hidden />
+                    )}
+                  </HoverCardTrigger>
+                  <HoverCardContent align="end" className="w-80 gap-3 p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h2 className="font-heading font-medium">Update ready</h2>
+                      <p className="text-xs text-muted-foreground">
+                        {newVersion}
+                        {update.data?.releasedAt
+                          ? ` · ${day.format(new Date(update.data.releasedAt))}`
+                          : null}
+                      </p>
+                    </div>
                     {update.data?.notes ? (
-                      <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
-                        {update.data.notes}
+                      <p className="max-h-64 overflow-y-auto whitespace-pre-wrap">
+                        {/* Every second part is what was between two `**`. */}
+                        {update.data.notes
+                          .split("**")
+                          .map((text, index) =>
+                            index % 2 === 1 ? <strong key={text}>{text}</strong> : text,
+                          )}
                       </p>
                     ) : null}
                     {update.data?.hasFailed && !install.isPending ? (
@@ -151,14 +175,9 @@ export function AppSidebar() {
                         error={`Clanki went back to version ${currentVersion}. Your data is still there.`}
                       />
                     ) : null}
-                    <Button
-                      disabled={install.isPending}
-                      onClick={() => install.run(undefined, { onSuccess: () => location.reload() })}
-                    >
-                      {install.isPending ? "Updating…" : "Restart to update"}
-                    </Button>
-                  </PopoverContent>
-                </Popover>
+                    <p className="text-xs text-muted-foreground">Click to restart and update.</p>
+                  </HoverCardContent>
+                </HoverCard>
               )}
             </SidebarMenuItem>
           </SidebarMenu>
