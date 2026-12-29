@@ -1,6 +1,6 @@
 import { isObject } from "effect/Predicate";
 
-import { describeCron } from "../../automations/schedule.ts";
+import { describeCron, describeSimpleCron } from "../../automations/schedule.ts";
 import { listInputValues } from "../../automations/tool-input.ts";
 import type {
   AgentContextItem,
@@ -44,7 +44,7 @@ const SCHEDULE_PATHS: Record<string, string> = {
 const EVENT_PATHS: Record<string, string> = {
   trigger: "everything about what started it",
   "trigger.entity": "the name of the table",
-  "trigger.type": "what happened to the row",
+  "trigger.type": "what happened to the item",
   "trigger.occurredAt": "the time when it happened",
 };
 
@@ -84,11 +84,11 @@ function describePath(path: string, scope: Scope): Inline {
       return [nameInside([second, ...rest]), " of what started it"];
     }
     if (second === "rowId" || path === "trigger.row.id") {
-      return ["the number of the ", tableOf(entity), " row"];
+      return ["the number of the ", tableOf(entity), " item"];
     }
     return rest.length === 0
-      ? ["the whole ", tableOf(entity), " row"]
-      : [nameInside(rest), " of the ", tableOf(entity), " row"];
+      ? ["the whole ", tableOf(entity), " item"]
+      : [nameInside(rest), " of the ", tableOf(entity)];
   }
   const found = findStep(path, scope);
   if (!found) {
@@ -99,7 +99,7 @@ function describePath(path: string, scope: Scope): Inline {
     return [`the result of step ${number}`];
   }
   return ROW_STEPS.has(step.type) && inside.join(".") === "row.id"
-    ? [`the number of the row from step ${number}`]
+    ? [`the number of the item from step ${number}`]
     : [
         nameInside(ANSWERS[step.type] === inside[0] ? ["answer", ...inside.slice(1)] : inside),
         ` from step ${number}`,
@@ -118,9 +118,9 @@ function describeValue(value: RowValues[string] | undefined, scope: Scope): Inli
   let end = 0;
   for (const { 0: template, 1: path = "", index } of value.matchAll(TEMPLATE)) {
     if (index > end) {
-      pieces.push(`“${value.slice(end, index)}”`, " + ");
+      pieces.push(`“${value.slice(end, index)}”`, " ");
     }
-    pieces.push(...describePath(path.trim(), scope), " + ");
+    pieces.push(...describePath(path.trim(), scope), " ");
     end = index + template.length;
   }
   if (pieces.length === 0) {
@@ -146,7 +146,7 @@ const describeValues = (values: RowValues, scope: Scope): ApprovalValue[] =>
 function describeRow(entity: string, rowId: number | string, scope: Scope): Inline {
   const path = ONLY_TEMPLATE.exec(String(rowId).trim())?.[1]?.trim() ?? "";
   if (entity === scope.entity && (path === "trigger.rowId" || path === "trigger.row.id")) {
-    return ["the row that started it"];
+    return ["the item that started it"];
   }
   const found = findStep(path, scope);
   if (
@@ -155,11 +155,11 @@ function describeRow(entity: string, rowId: number | string, scope: Scope): Inli
     found.step.entity === entity &&
     found.inside.join(".") === "row.id"
   ) {
-    return [`the row from step ${found.number}`];
+    return [`the item from step ${found.number}`];
   }
   return /^\d+$/.test(String(rowId))
-    ? [`row #${rowId}`]
-    : ["the row whose number is ", ...describeValue(rowId, scope)];
+    ? [`item #${rowId}`]
+    : ["the item whose number is ", ...describeValue(rowId, scope)];
 }
 
 const FILTER_WORDS: Record<FilterClause["op"], string> = {
@@ -217,7 +217,7 @@ function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
   const source =
     item.source === "path"
       ? item.path === "trigger.row" && item.fields && scope.entity !== null
-        ? ["the ", tableOf(scope.entity), " row"]
+        ? ["the ", tableOf(scope.entity)]
         : describePath(item.path, scope)
       : [...describeRow(item.entity, item.rowId, scope), " in ", tableOf(item.entity)];
   return {
@@ -357,12 +357,12 @@ function describeStep(
       };
     case "insert_row":
       return {
-        title: ["Add a row to ", tableOf(step.entity)],
+        title: ["Add an item to ", tableOf(step.entity)],
         blocks: [{ type: "values", title: null, values: describeValues(step.values, scope) }],
       };
     case "update_row":
       return {
-        title: ["Change a row of ", tableOf(step.entity)],
+        title: ["Change an item in ", tableOf(step.entity)],
         blocks: [
           { type: "text", text: ["Changes ", ...describeRow(step.entity, step.rowId, scope)] },
           { type: "values", title: null, values: describeValues(step.values, scope) },
@@ -370,11 +370,11 @@ function describeStep(
       };
     case "upsert_row":
       return {
-        title: ["Change a row of ", tableOf(step.entity), ", or add it"],
+        title: ["Change an item in ", tableOf(step.entity), ", or add it"],
         blocks: [
           {
             type: "values",
-            title: "The row where",
+            title: "The item where",
             values: describeValues(step.matchOn, scope),
           },
           { type: "values", title: "Gets", values: describeValues(step.values, scope) },
@@ -424,7 +424,7 @@ function describeStep(
               "This address gets ",
               ...(scope.entity === null
                 ? ["the times of the schedule"]
-                : ["the whole ", tableOf(scope.entity), " row"]),
+                : ["the whole ", tableOf(scope.entity), " item"]),
               index === 0 ? "." : ", and the results of all earlier steps.",
             ],
           },
@@ -496,16 +496,27 @@ function describeCalendarStep(
 }
 
 const TRIGGER_WORDS = {
-  "row.created": ["when a row is added to ", ""],
-  "row.updated": ["when a row of ", " changes"],
-  "row.deleted": ["when a row of ", " is deleted"],
+  "row.created": ["when something is added to ", ""],
+  "row.updated": ["when something in ", " changes"],
+  "row.deleted": ["when something is deleted from ", ""],
 } as const;
+
+/** Only the city, because "Europe/Amsterdam" is a name for computers. */
+function describeTimeZone(timeZone: string): Inline {
+  const city = /^[A-Za-z]+\/(?:[A-Za-z_]+\/)?([A-Za-z_-]+)$/.exec(timeZone)?.[1];
+  return city === undefined ? ["in ", { code: timeZone }] : [`${city.replaceAll("_", " ")} time`];
+}
 
 /** Continues a sentence such as "It runs". */
 export function describeTrigger(trigger: AutomationDefinition["trigger"]): Inline {
   if (trigger.type === "schedule") {
     const { cron, timeZone } = trigger;
-    return ["on a schedule: ", describeCron(cron) ?? { code: cron }, ", in ", { code: timeZone }];
+    const simple = describeSimpleCron(cron);
+    return [
+      ...(simple === null ? ["on a schedule: ", describeCron(cron) ?? { code: cron }] : [simple]),
+      ", ",
+      ...describeTimeZone(timeZone),
+    ];
   }
   const [before, after] = TRIGGER_WORDS[trigger.type];
   return [before, tableOf(trigger.entity), ...(after === "" ? [] : [after])];
