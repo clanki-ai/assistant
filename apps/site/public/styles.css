@@ -165,6 +165,22 @@ h2 {
 .says dd {
   max-width: 34rem;
 }
+.points {
+  margin-top: 2rem;
+  display: grid;
+  gap: 0 3rem;
+}
+.points > div {
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.points dt {
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+.points dd {
+  max-width: 30rem;
+}
 .services {
   margin-top: 2rem;
   display: grid;
@@ -289,7 +305,8 @@ footer {
 }
 @media (min-width: 44rem) {
   .says > div,
-  .split {
+  .split,
+  .points {
     grid-template-columns: 1fr 1fr;
   }
 }
