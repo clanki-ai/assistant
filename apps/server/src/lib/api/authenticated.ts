@@ -1,8 +1,11 @@
 import * as Effect from "effect/Effect";
 
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
+import type { Access } from "#/lib/auth-policy.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
+import type { Services } from "#/lib/services.ts";
 import { AppError } from "@clanki/contracts/errors";
+import type { Reach } from "@clanki/ontology/reach";
 
 class SignInRequired extends AppError {
   readonly _tag = "SignInRequired";
@@ -38,23 +41,47 @@ export const requireAnySession = Effect.fnUntraced(function* (request: Request) 
 });
 
 /** Of the owner. A guest hears the same as someone without a session. */
-export const requireSession = Effect.fnUntraced(function* (request: Request) {
+const requireSession = Effect.fnUntraced(function* (request: Request) {
   const session = yield* requireAnySession(request);
   const owner: Session =
     session.guest === null ? session : yield* Effect.fail(new SignInRequired());
   return owner;
 });
 
-export const requireDesktopSession = Effect.fnUntraced(function* (request: Request) {
-  const session = yield* requireSession(request);
-  const desktop: Session =
-    session.kind === "desktop" ? session : yield* Effect.fail(new DesktopAppOnly());
-  return desktop;
-});
+const describeOwner = (session: Session) => ({ session, userId: session.userId });
 
-export const requireAppSession = Effect.fnUntraced(function* (request: Request) {
-  const session = yield* requireSession(request);
-  const app: Session =
-    session.kind === "browser" ? yield* Effect.fail(new DesktopOrPhoneAppOnly()) : session;
-  return app;
-});
+/** What a handler gets to know about who calls it. */
+export type Callers = {
+  owner: ReturnType<typeof describeOwner>;
+  app: ReturnType<typeof describeOwner>;
+  desktop: ReturnType<typeof describeOwner>;
+  /** `reach` is everything for the owner and one space for a guest. */
+  guest: { session: Session; reach: Reach };
+  open: object;
+};
+
+export const requireCaller = {
+  owner: (request) => Effect.map(requireSession(request), describeOwner),
+  app: Effect.fnUntraced(function* (request) {
+    const session = yield* requireSession(request);
+    const app: Session =
+      session.kind === "browser" ? yield* Effect.fail(new DesktopOrPhoneAppOnly()) : session;
+    return describeOwner(app);
+  }),
+  desktop: Effect.fnUntraced(function* (request) {
+    const session = yield* requireSession(request);
+    const desktop: Session =
+      session.kind === "desktop" ? session : yield* Effect.fail(new DesktopAppOnly());
+    return describeOwner(desktop);
+  }),
+  guest: (request) =>
+    Effect.map(requireAnySession(request), (session) => ({
+      session,
+      reach: session.guest === null ? "everything" : { spaceId: session.guest.spaceId },
+    })),
+  open: () => Effect.succeed({}),
+} satisfies {
+  [A in Access]: (
+    request: Request,
+  ) => Effect.Effect<Callers[A], SignInRequired | DesktopAppOnly | DesktopOrPhoneAppOnly, Services>;
+};

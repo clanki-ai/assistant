@@ -3,8 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { appQueryApi } from "@clanki/contracts/api/endpoints";
 
-import { runSpaceApiEffect, whileSenderWaits } from "#/lib/api/effect.ts";
-import { apiSuccess } from "#/lib/api/response.ts";
+import { whileSenderWaits } from "#/lib/api/effect.ts";
 import { AppError } from "@clanki/contracts/errors";
 import { runEntityQuery } from "@clanki/ontology/entity-query";
 
@@ -20,17 +19,13 @@ class NotReadable extends AppError {
 }
 
 export const appQueryRoute = defineRoute(appQueryApi, {
-  POST: async ({ request, readBody }) =>
-    runSpaceApiEffect(request, (reach) =>
-      Effect.gen(function* () {
-        const input = yield* readBody(MAX_BODY_BYTES);
-        // Few can run at once, so one that a page has stopped must not keep its place.
-        const asking = whileSenderWaits(request, runEntityQuery(input, reach));
-        return apiSuccess(
-          yield* reach === "everything"
-            ? asking
-            : Effect.catchTag(asking, "QueryFailed", () => Effect.fail(new NotReadable())),
-        );
-      }),
-    ),
+  POST: ({ reach, request, readBody }) =>
+    Effect.gen(function* () {
+      const input = yield* readBody(MAX_BODY_BYTES);
+      // Few can run at once, so one that a page has stopped must not keep its place.
+      const asking = whileSenderWaits(request, runEntityQuery(input, reach));
+      return yield* reach === "everything"
+        ? asking
+        : Effect.catchTag(asking, "QueryFailed", () => Effect.fail(new NotReadable()));
+    }),
 });

@@ -29,8 +29,14 @@ type Endpoint<T extends EndpointTypes, Topics> = {
   topics: Topics;
 };
 
-export type ApiContract<Path extends string, Types extends Record<keyof Types, EndpointTypes>> = {
+export type ApiContract<
+  Path extends string,
+  Types extends Record<keyof Types, EndpointTypes>,
+  IdName extends string = never,
+> = {
   path: Path;
+  /** The params that are the number of a row, with how to call them when they are not. */
+  ids: Readonly<Record<IdName, string>> | undefined;
   endpoints: {
     [M in keyof Types]: Endpoint<
       Types[M],
@@ -39,7 +45,7 @@ export type ApiContract<Path extends string, Types extends Record<keyof Types, E
   };
 };
 
-type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest}`
+export type ParamNames<Path extends string> = Path extends `${infer Start}/${infer Rest}`
   ? ParamNames<Start> | ParamNames<Rest>
   : Path extends `$${infer Name}`
     ? Name
@@ -102,8 +108,13 @@ export function readEndpoint<
 export function defineApi<
   Path extends `/api/${string}`,
   Types extends { [Name in keyof Types]: Name extends Method ? EndpointTypes : never },
->(path: Path, endpoints: ApiContract<Path, Types>["endpoints"]): ApiContract<Path, Types> {
-  return { path, endpoints };
+  IdName extends ParamNames<Path> = never,
+>(
+  path: Path,
+  endpoints: ApiContract<Path, Types>["endpoints"],
+  ids?: Readonly<Record<IdName, string>>,
+): ApiContract<Path, Types, IdName> {
+  return { path, endpoints, ids };
 }
 
 function readParams(path: string, params: Record<string, string>) {

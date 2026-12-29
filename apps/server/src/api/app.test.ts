@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import { defineApi, notJson, readEndpoint } from "@clanki/contracts/api/contract";
-import { apiSuccess } from "#/lib/api/response.ts";
 import { testSession } from "#/test/session.ts";
 
 import { createApp } from "./app.ts";
@@ -14,7 +13,6 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () => Effect.succeed(getSession()),
 }));
 
-const answer = (data: unknown) => Promise.resolve(apiSuccess(data));
 const GET = readEndpoint({ data: Schema.Unknown, topics: "none" });
 const cancel = vi.fn<() => void>();
 const ticketSchema = Schema.Struct({
@@ -23,23 +21,26 @@ const ticketSchema = Schema.Struct({
 });
 const app = createApp([
   defineRoute(defineApi("/api/films/$id", { GET }), {
-    GET: ({ params }) => answer(params.id),
+    GET: ({ params }) => Effect.succeed(params.id),
   }),
   defineRoute(defineApi("/api/films/$id/actors/$actor", { GET }), {
-    GET: ({ params }) => answer(params),
+    GET: ({ params }) => Effect.succeed(params),
   }),
   defineRoute(
     defineApi("/api/tickets/$pages", { GET: readEndpoint({ data: ticketSchema, topics: "none" }) }),
     {
       GET: ({ params }) => {
         const ticket = { seats: [1, 2], pages: Number(params.pages), secret: "a.b" };
-        return Promise.resolve(apiSuccess(ticket));
+        return Effect.succeed(ticket);
       },
     },
   ),
+  defineRoute(defineApi("/api/seats/$row", { GET }, { row: "row number" }), {
+    GET: ({ params }) => Effect.succeed(params),
+  }),
   defineRoute(defineApi("/api/events", { GET: readEndpoint({ data: notJson, topics: "none" }) }), {
     GET: () =>
-      Promise.resolve(
+      Effect.succeed(
         new Response(new ReadableStream({ cancel }), { headers: { "x-kind": "events" } }),
       ),
   }),
@@ -68,6 +69,20 @@ describe("an API path", () => {
     expect(await refusal?.text()).not.toContain("a.b");
   });
 
+  it("has a number where the contract says so, and refuses anything else", async () => {
+    expect(await (await ask("/api/seats/7"))?.json()).toStrictEqual({ data: { row: 7 } });
+
+    const refusals = await Promise.all(
+      ["0", "-1", "abc", "1.5", "42abc"].map((row) => ask(`/api/seats/${row}`)),
+    );
+    for (const refusal of refusals) {
+      expect(refusal?.status).toBe(400);
+      expect(await refusal?.json()).toStrictEqual({
+        error: { code: "validation_error", message: "Invalid row number" },
+      });
+    }
+  });
+
   it.each(["/api/films", "/api/films//", "/api/films/1/actors", "/api/films/%E0"])(
     "%s leads to no route",
     async (path) => {
@@ -83,7 +98,7 @@ it("answers HEAD like GET, and stops what GET would send", async () => {
   expect(cancel).toHaveBeenCalledOnce();
 });
 
-it("needs a session, also for a route that does not check it", async () => {
+it("needs a session, also for a route that `auth-policy.ts` does not name", async () => {
   getSession.mockReturnValueOnce(null);
   expect((await ask("/api/films/1"))?.status).toBe(401);
 });
