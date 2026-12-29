@@ -30,8 +30,7 @@ import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrat
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { removeNoteSchema, saveNoteSchema } from "@clanki/contracts/notes/types";
 import { toToolInput } from "@clanki/contracts/tool-input";
-import type { IcloudSync } from "@clanki/integrations/icloud/icloud-sync";
-import type { IcloudSettings } from "@clanki/integrations/icloud/settings";
+import type { IcloudSync, IntegrationSettings } from "@clanki/integrations";
 import type { EntityQueries } from "@clanki/db/entity-queries";
 import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
@@ -66,8 +65,8 @@ const noInputSchema = toToolInput(jsonRecordSchema);
 export type ToolServices =
   | Db
   | EntityQueries
-  | IcloudSettings
   | IcloudSync
+  | IntegrationSettings
   | McpServers
   | McpSettings;
 

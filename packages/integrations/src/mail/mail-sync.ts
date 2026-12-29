@@ -19,11 +19,11 @@ import { gmailContract } from "../contracts/gmail.ts";
 import { createCredential, eraseRemoved } from "../credentials.ts";
 import { createIntegration, findIntegration } from "../integrations.ts";
 import { ensureIntegrationTable } from "../schema.ts";
+import { IntegrationSettings } from "../settings.ts";
 import { connectMail, SIGN_IN_TIMEOUT } from "./connection.ts";
 import { isMailError, NotConnected, toMailError } from "./errors.ts";
 import { createLiveMailbox, createLoginLimitError, type LiveMailbox } from "./live-mailbox.ts";
 import { LoginLimit, type LoginKind } from "./login-limit.ts";
-import { MailSettings } from "./settings.ts";
 import { findMailbox, listMailboxIds } from "./store.ts";
 
 export class MailSync extends Context.Service<
@@ -108,7 +108,7 @@ const cancelConnecting = MailSync.use(({ connecting }) =>
 );
 
 const testKey = Effect.fnUntraced(function* (address: string, key: string) {
-  const { provider, onError } = yield* MailSettings;
+  const { provider, onError } = yield* IntegrationSettings;
   const logins = yield* LoginLimit;
   // The connection that follows needs one too.
   const now = yield* Clock.currentTimeMillis;
@@ -130,7 +130,7 @@ const connect = Effect.fnUntraced(function* (
   { address, key: text }: ConnectMailboxInput,
   cancelled: Deferred.Deferred<never, ConnectCancelled>,
 ) {
-  const settings = yield* MailSettings;
+  const settings = yield* IntegrationSettings;
   const { provider, credentials } = settings;
   const key = provider.parseKey(text) ?? (yield* Effect.fail(new MailKeyInvalid()));
 
@@ -193,7 +193,7 @@ const connect = Effect.fnUntraced(function* (
 });
 
 const disconnect = Effect.fnUntraced(function* (integrationId: number) {
-  const settings = yield* MailSettings;
+  const settings = yield* IntegrationSettings;
   const { credentials } = settings;
   const found = yield* findMailbox(integrationId);
   yield* close(integrationId);

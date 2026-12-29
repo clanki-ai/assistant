@@ -6,8 +6,7 @@ import { integrationCalendarsApi } from "@clanki/contracts/api/endpoints";
 import { runAuthenticatedApiEffect } from "#/lib/api/effect.ts";
 import { requirePositiveIntParam } from "#/lib/api/params.ts";
 import { apiSuccess } from "#/lib/api/response.ts";
-import { chooseCalendar, listIcloudCalendars } from "@clanki/integrations/icloud/icloud-sync";
-import { requireIntegration } from "@clanki/integrations/integrations";
+import { chooseCalendar, listIcloudCalendars, requireIntegration } from "@clanki/integrations";
 
 export const integrationCalendarsRoute = defineRoute(integrationCalendarsApi, {
   GET: async ({ request, params }) =>

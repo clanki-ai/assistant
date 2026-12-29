@@ -8,7 +8,7 @@ import { setUpTestDatabase } from "@clanki/db/testing";
 import { integrationsRoute } from "./integrations.ts";
 
 let sender: AbortController;
-const save = vi.fn<() => number>(() => 1);
+const save = vi.fn<() => void>();
 vi.mock(import("#/lib/auth-session.ts"), () => ({
   getSessionFromRequest: () =>
     Effect.sync(() => {
@@ -16,9 +16,10 @@ vi.mock(import("#/lib/auth-session.ts"), () => ({
       return testSession;
     }),
 }));
-vi.mock(import("@clanki/integrations/mail/mail-sync"), async (importOriginal) => ({
+vi.mock(import("@clanki/integrations"), async (importOriginal) => ({
   ...(await importOriginal()),
-  connectMailbox: () => Effect.delay(Effect.sync(save), "10 millis"),
+  connectIntegration: () =>
+    Effect.sync(save).pipe(Effect.andThen(Effect.die("Saved")), Effect.delay("10 millis")),
 }));
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 setUpTestDatabase();

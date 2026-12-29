@@ -7,7 +7,6 @@ import {
   updateManagedEntity,
 } from "@clanki/ontology/entities";
 
-import { gmailContract } from "./contracts/gmail.ts";
 import type { IntegrationContract } from "./contracts/types.ts";
 
 const findFreeName = Effect.fnUntraced(function* (wanted: string) {
@@ -34,9 +33,13 @@ export const ensureIntegrationTable = Effect.fnUntraced(function* ({
   return name;
 });
 
-/** For tables that an older version of Clanki created. */
-export const updateIntegrationTables = Effect.gen(function* () {
-  const { type, version, table, indexes } = gmailContract;
+/** For a table that an older version of Clanki created. */
+export const updateIntegrationTable = Effect.fnUntraced(function* ({
+  type,
+  version,
+  table,
+  indexes,
+}: IntegrationContract) {
   const existing = yield* findManagedEntity(type);
   if (existing && existing.contractVersion !== version) {
     yield* updateManagedEntity(existing, table, { contractVersion: version, indexes });

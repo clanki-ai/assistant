@@ -2,11 +2,9 @@ import type { CallTool } from "@clanki/engine/automations/connected-tools";
 import { automationRunJob } from "@clanki/engine/automations/job";
 import { executeAutomationRun, recordAutomationRunFailure } from "@clanki/engine/automations/run";
 import { handleJob, JobPostponed, JobRunner, NonRetryableJobError } from "@clanki/engine/jobs";
+import { integrationJobs, type IntegrationServices } from "@clanki/integrations";
 import { IcloudNotReached, IcloudUnanswered } from "@clanki/integrations/icloud/errors";
 import { callIcloudTool } from "@clanki/integrations/icloud/tools";
-import { mailSyncJob } from "@clanki/integrations/mail/job";
-import { type MailSync, runMailSyncJob } from "@clanki/integrations/mail/mail-sync";
-import type { MailSettings } from "@clanki/integrations/mail/settings";
 import { McpUnavailable } from "@clanki/mcp/errors";
 import { callTool } from "@clanki/mcp/servers";
 import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
@@ -56,7 +54,7 @@ const callStepTool = Effect.fnUntraced(function* ({
   );
 });
 
-export const jobRunnerLayer = JobRunner.layer<TurnServices | MailSettings | MailSync>({
+export const jobRunnerLayer = JobRunner.layer<TurnServices | IntegrationServices>({
   handlers: [
     handleJob(automationRunJob, {
       run: Effect.fnUntraced(function* (job, context) {
@@ -96,7 +94,7 @@ export const jobRunnerLayer = JobRunner.layer<TurnServices | MailSettings | Mail
           ),
         ),
     }),
-    handleJob(mailSyncJob, { run: runMailSyncJob }),
+    ...integrationJobs,
     handleJob(notificationJob, { run: (job) => Effect.asVoid(sendToPhones(job)) }),
     handleJob(phoneNotificationJob, { run: sendToPhone }),
     handleJob(receiptJob, { run: checkReceipt }),

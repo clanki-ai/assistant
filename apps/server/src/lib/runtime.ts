@@ -16,12 +16,13 @@ import { startConnect, stopConnect } from "#/lib/connect/service.ts";
 import { subscribeAutomationsToRowEvents } from "@clanki/engine/automations/dispatch";
 import { endInterruptedAnswers } from "#/lib/chats/store.ts";
 import { startDeliveringMessages, stopAllChats } from "#/lib/chats/turns.ts";
-import { startIcloud, stopIcloud } from "@clanki/integrations/icloud/icloud-sync";
-import { stopMailboxes } from "@clanki/integrations/mail/mail-sync";
-import { updateIntegrationTables } from "@clanki/integrations/schema";
-import { failInterruptedSyncRuns } from "@clanki/integrations/sync-runs";
+import {
+  failInterruptedSyncRuns,
+  stopIntegrations,
+  updateIntegrationTables,
+} from "@clanki/integrations";
 import { createMissingLinkIndexes } from "@clanki/ontology/links";
-import { startMail } from "#/lib/mail.ts";
+import { startIntegrations } from "#/lib/integrations.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 import { tellParent } from "#/lib/parent.ts";
 import { runEffect, startServices, stopServices } from "#/lib/services.ts";
@@ -66,8 +67,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   }
 
   subscribeAutomationsToRowEvents(captureUnexpectedError);
-  await runEffect(startMail);
-  await runEffect(startIcloud);
+  await runEffect(startIntegrations);
 
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
   runEffect(runTailscale("check")).catch(captureUnexpectedError);
@@ -93,8 +93,7 @@ export async function stopRuntime(): Promise<void> {
   // The port already refuses requests by now, and the devices could otherwise begin new work.
   await runEffect(stopConnect);
   // Before the jobs, which would otherwise wait for mail until they are interrupted.
-  await runEffect(stopMailboxes);
-  await runEffect(stopIcloud);
+  await runEffect(stopIntegrations);
   await runEffect(Scheduler.use((scheduler) => scheduler.stop));
   await Promise.all([
     runEffect(JobRunner.use((runner) => runner.stop(STOP_LIMITS.jobs))),
