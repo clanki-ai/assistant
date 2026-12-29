@@ -46,6 +46,7 @@ vi.mock(import("@clanki/db/changes"), { spy: true });
 const KEY = "abcdefghijklmnop";
 const INPUT = { type: "gmail", address: "ada@gmail.com", key: KEY } as const;
 const unreachable = createMailError({ code: "mail_unreachable", message: "Unreachable" });
+const refused = createMailError({ code: "mail_key_refused", message: "Refused" });
 const unreadable = createMailError({ code: "mail_message_unreadable", message: "Unreadable" });
 const MANY_PARTS = `Content-Type: multipart/mixed; boundary=b\r\n\r\n${"--b\r\n\r\n".repeat(1001)}`;
 const onError = vi.fn<ReportError>();
@@ -186,6 +187,17 @@ const settle = Effect.fnUntraced(function* <A, E, R>(work: Effect.Effect<A, E, R
 const waitFor = (check: () => void | Promise<void>) => Effect.promise(() => vi.waitFor(check));
 const waitForLogins = (count: number) => waitFor(() => expect(mail.logins).toBe(count));
 
+/** A query in every minute lets the queries before a login keep up with the test clock. */
+const countMinutesUntilLogin = Effect.fnUntraced(function* (count: number) {
+  let minutes = 0;
+  while (mail.logins < count) {
+    yield* TestClock.adjust("1 minute");
+    yield* Effect.promise(listIntegrations);
+    minutes += 1;
+  }
+  return minutes;
+});
+
 const listSubjects = () =>
   Effect.promise(async () => {
     const rows = await db.all(
@@ -269,6 +281,40 @@ it.effect("connects again after a drop, and waits longer each time that fails", 
     yield* waitFor(async () =>
       expect(await listIntegrations()).toMatchObject([{ lastSyncError: "Unreachable" }]),
     );
+  }).pipe(Effect.provide(services)),
+);
+
+/** The oldest of these logins stops counting a minute later. */
+const useAutomaticLogins = Effect.fnUntraced(function* (count: number) {
+  const logins = yield* LoginLimit;
+  yield* Effect.forEach(Array.from({ length: count }), () => logins.take("automatic"));
+  yield* TestClock.adjust("59 minutes");
+});
+
+it.effect("waits an hour after a refusal, also when a login is allowed sooner", () =>
+  Effect.gen(function* () {
+    yield* useAutomaticLogins(39);
+    yield* connect;
+    mail.signIn = Effect.fail(refused);
+    yield* mail.drop;
+    yield* waitFor(() => expect(mail.open).toBe(0));
+    yield* TestClock.adjust("1 second");
+    yield* waitForLogins(3);
+
+    expect(yield* countMinutesUntilLogin(4)).toBeGreaterThanOrEqual(60);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("connects as soon as a login is allowed when it only ran out of logins", () =>
+  Effect.gen(function* () {
+    yield* useAutomaticLogins(40);
+    yield* connect;
+    yield* mail.drop;
+    yield* waitFor(async () =>
+      expect((await listIntegrations()).at(0)?.lastSyncError).toContain("very often"),
+    );
+
+    expect(yield* countMinutesUntilLogin(3)).toBeLessThan(30);
   }).pipe(Effect.provide(services)),
 );
 
