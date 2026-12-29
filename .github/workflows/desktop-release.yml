@@ -65,6 +65,8 @@ jobs:
       - name: Build, sign and notarize
         env:
           CLANKI_VERSION: ${{ env.TAG }}
+          # The default of 7 takes more than twice as long, for files that are 0.6% smaller.
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: 5
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
