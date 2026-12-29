@@ -12,6 +12,7 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { gmailContract } from "../contracts/gmail.ts";
 import { ensureIntegrationTable } from "../schema.ts";
+import { IntegrationSettings } from "../settings.ts";
 import type { MailboxSnapshot, MailConnection } from "./connection.ts";
 import { createMailError, isMailError, NotConnected } from "./errors.ts";
 import {
@@ -23,7 +24,6 @@ import {
   type EmailRow,
 } from "./message.ts";
 import { createSyncRun, type SyncRun } from "./runs.ts";
-import { MailSettings } from "./settings.ts";
 import {
   findMailbox,
   forgetMessages,
@@ -128,7 +128,7 @@ type Track = (messages: TrackedMessage[]) => Effect.Effect<void, never, Db>;
 /** May stop anywhere, also by a crash, and the next one goes on. Only one may run per mailbox. */
 export const syncMailbox = Effect.fn("syncMailbox")(function* (options: SyncMailboxOptions) {
   const { integrationId, isRequested } = options;
-  const { onError } = yield* MailSettings;
+  const { onError } = yield* IntegrationSettings;
   const found = yield* findMailbox(integrationId);
   if (!found) {
     return yield* Effect.fail(new NotConnected());
@@ -191,7 +191,7 @@ const createSession = Effect.fnUntraced(function* (
   integration: typeof integrations.$inferSelect,
   run: SyncRun,
 ) {
-  const { provider, onError } = yield* MailSettings;
+  const { provider, onError } = yield* IntegrationSettings;
   const { userId, lastSyncAt } = integration;
   const { stats } = run;
   const table = yield* ensureIntegrationTable(gmailContract);

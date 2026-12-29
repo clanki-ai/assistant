@@ -4,20 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./icloud/errors": "./src/icloud/errors.ts",
     "./icloud/events": "./src/icloud/events.ts",
-    "./icloud/icloud-sync": "./src/icloud/icloud-sync.ts",
-    "./icloud/settings": "./src/icloud/settings.ts",
     "./icloud/tool-inputs": "./src/icloud/tool-inputs.ts",
-    "./icloud/tools": "./src/icloud/tools.ts",
-    "./integrations": "./src/integrations.ts",
-    "./mail/job": "./src/mail/job.ts",
-    "./mail/connection": "./src/mail/connection.ts",
-    "./mail/login-limit": "./src/mail/login-limit.ts",
-    "./mail/mail-sync": "./src/mail/mail-sync.ts",
-    "./mail/settings": "./src/mail/settings.ts",
-    "./schema": "./src/schema.ts",
-    "./sync-runs": "./src/sync-runs.ts"
+    "./icloud/tools": "./src/icloud/tools.ts"
   },
   "dependencies": {
     "@clanki/contracts": "workspace:*",

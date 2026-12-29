@@ -7,11 +7,13 @@ import * as TestClock from "effect/testing/TestClock";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import type { ReportError } from "@clanki/contracts/errors";
+import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { createCredentialStore } from "@clanki/db/credentials";
 import { Db } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 
+import { IntegrationSettings } from "../settings.ts";
 import { addEvent, changeEvent, deleteEvent, planChange, planDeletion } from "./events.ts";
 import {
   chooseCalendar,
@@ -20,7 +22,6 @@ import {
   stopIcloud,
   syncIcloud,
 } from "./icloud-sync.ts";
-import { IcloudSettings } from "./settings.ts";
 import { callIcloudTool } from "./tools.ts";
 
 const USER = "user-1";
@@ -118,7 +119,8 @@ afterEach(() => {
 
 const services = Layer.mergeAll(
   IcloudSync.layer,
-  Layer.succeed(IcloudSettings, {
+  Layer.succeed(IntegrationSettings, {
+    provider: gmail,
     credentials: createCredentialStore({ find: () => "secret", findOrCreate: () => "secret" }),
     onError: vi.fn<ReportError>(),
   }),

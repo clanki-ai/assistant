@@ -29,6 +29,7 @@ import { createLink } from "@clanki/ontology/links";
 import { deleteRow, insertRows, listRows } from "@clanki/ontology/rows";
 
 import { requireIntegration } from "../integrations.ts";
+import { IntegrationSettings } from "../settings.ts";
 import { connectMail, MailServer, type ConnectMailOptions } from "./connection.ts";
 import { createMailError, type MailError } from "./errors.ts";
 import { LoginLimit } from "./login-limit.ts";
@@ -40,7 +41,6 @@ import {
   stopMailboxes,
   syncMailboxNow,
 } from "./mail-sync.ts";
-import { MailSettings } from "./settings.ts";
 
 vi.mock(import("@clanki/db/changes"), { spy: true });
 
@@ -157,7 +157,7 @@ function createMail() {
   return Object.assign(state, { connect });
 }
 
-const settings = Layer.succeed(MailSettings, {
+const settings = Layer.succeed(IntegrationSettings, {
   provider: gmail,
   credentials: createCredentialStore({ find: () => "secret", findOrCreate: () => "secret" }),
   onError,

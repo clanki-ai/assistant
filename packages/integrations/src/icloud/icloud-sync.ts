@@ -26,6 +26,7 @@ import { icloudContract } from "../contracts/icloud.ts";
 import { createCredential, eraseRemoved } from "../credentials.ts";
 import { createIntegration, findIntegration } from "../integrations.ts";
 import { ensureIntegrationTable } from "../schema.ts";
+import { IntegrationSettings } from "../settings.ts";
 import { downloadEvents, listCalendars, type Calendar, type IcloudLogin } from "./caldav.ts";
 import {
   CalendarNotFound,
@@ -35,7 +36,6 @@ import {
   IcloudRefused,
 } from "./errors.ts";
 import { getPeriod, readEvents, type CalendarContent, type EventRow } from "./read.ts";
-import { IcloudSettings } from "./settings.ts";
 
 const SYNC_INTERVAL = "15 minutes";
 
@@ -99,7 +99,7 @@ const findAccount = Effect.fnUntraced(function* (integrationId: number) {
 });
 
 const readLogin = Effect.fnUntraced(function* ({ integrationId, address, credentialId }: Account) {
-  const { credentials, onError } = yield* IcloudSettings;
+  const { credentials, onError } = yield* IntegrationSettings;
   const key = yield* credentials.read(credentialId).pipe(
     Effect.catchTag("UnreadableCredentialError", (error) => {
       onError(error, { source: "icloud_credentials", integrationId });
@@ -435,7 +435,7 @@ export const saveEvent = Effect.fnUntraced(function* (
 });
 
 const startPolling = Effect.fnUntraced(function* (integrationId: number) {
-  const { onError } = yield* IcloudSettings;
+  const { onError } = yield* IntegrationSettings;
   const { polling } = yield* IcloudSync;
   const report = (error: unknown) =>
     Effect.sync(() => onError(error, { source: "icloud_sync", integrationId }));
@@ -472,7 +472,7 @@ export const connectIcloud = Effect.fn("connectIcloud")(function* (
   userId: string,
   { address, key: text }: ConnectIcloudInput,
 ) {
-  const settings = yield* IcloudSettings;
+  const settings = yield* IntegrationSettings;
   const key = text
     .toLowerCase()
     .replaceAll(/[^a-z]/g, "")
@@ -557,7 +557,7 @@ export const chooseCalendar = Effect.fn("chooseCalendar")(function* (
 
 /** Also deletes the events, which would otherwise look current. */
 export const disconnectIcloud = Effect.fn("disconnectIcloud")(function* (integrationId: number) {
-  const settings = yield* IcloudSettings;
+  const settings = yield* IntegrationSettings;
   const icloudSync = yield* IcloudSync;
   const disconnect = Effect.gen(function* () {
     const account = yield* findAccount(integrationId);

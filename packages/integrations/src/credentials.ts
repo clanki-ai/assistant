@@ -3,15 +3,13 @@ import * as FiberHandle from "effect/FiberHandle";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 
-import { AppError, type ReportError } from "@clanki/contracts/errors";
-import type { CredentialStore } from "@clanki/db/credentials";
+import { AppError } from "@clanki/contracts/errors";
+
+import type { IntegrationSettings } from "./settings.ts";
 
 const ERASE_RETRY = "30 seconds";
 
-export type CredentialSettings = {
-  readonly credentials: CredentialStore;
-  readonly onError: ReportError;
-};
+type CredentialSettings = IntegrationSettings["Service"];
 
 type CredentialKind = "mail" | "icloud";
 

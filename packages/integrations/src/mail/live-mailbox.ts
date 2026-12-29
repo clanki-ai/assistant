@@ -16,6 +16,7 @@ import { announce } from "@clanki/db/changes";
 import { query } from "@clanki/db/service";
 import { enqueueJob } from "@clanki/engine/jobs";
 
+import { IntegrationSettings } from "../settings.ts";
 import { connectMail, type MailConnection } from "./connection.ts";
 import {
   createMailError,
@@ -26,7 +27,6 @@ import {
 } from "./errors.ts";
 import { mailSyncJob } from "./job.ts";
 import { LoginLimit, type LoginKind } from "./login-limit.ts";
-import { MailSettings } from "./settings.ts";
 import { findMailbox } from "./store.ts";
 import { createReadingState, saveReceivedBytes, syncMailbox } from "./sync.ts";
 
@@ -122,7 +122,7 @@ export const createLiveMailbox = Effect.fnUntraced(function* (
   integrationId: number,
   firstLogin: LoginKind,
 ) {
-  const { provider, credentials, onError } = yield* MailSettings;
+  const { provider, credentials, onError } = yield* IntegrationSettings;
   const logins = yield* LoginLimit;
   const outOfLogins = createLoginLimitError(provider);
   const reading = createReadingState();
