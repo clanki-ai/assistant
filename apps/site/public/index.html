@@ -22,10 +22,6 @@
         <div class="stage">
           <div>
             <h1>Your own assistant, on your own Mac</h1>
-            <p class="lead">
-              Clanki keeps track of your parcels, trips and plans, and answers when you ask. It is
-              open source, and you decide what it may see and do.
-            </p>
             <div class="get">
               <a class="download" href="https://github.com/clanki-ai/assistant/releases/latest"
                 >Download for Mac</a
@@ -63,205 +59,196 @@
         </div>
       </div>
     </header>
-    <main class="wrap">
-      <section>
-        <h2>You stay in control</h2>
-        <dl class="points">
-          <div>
-            <dt>It runs on your computer</dt>
-            <dd>
-              Clanki and everything it keeps for you are on your own Mac or server, not on one of
-              ours.
-            </dd>
-          </div>
-          <div>
-            <dt>It is open source</dt>
-            <dd>
-              Anyone can <a href="https://github.com/clanki-ai/assistant">read the code</a> and
-              check what Clanki does. You can also read the notes that it keeps about you.
-            </dd>
-          </div>
-          <div>
-            <dt>You choose the AI</dt>
-            <dd>
-              Use your own Claude or Grok plan, and switch when you want. To answer you, Clanki
-              sends what it needs to that AI.
-            </dd>
-          </div>
-          <div>
-            <dt>It asks first</dt>
-            <dd>
-              Clanki asks before it sets up something new, or changes something in another service.
-              It never sends or deletes your mail.
-            </dd>
-          </div>
-        </dl>
-      </section>
-      <section>
-        <h2>Just say what you need</h2>
-        <dl class="says">
-          <div>
-            <dt>“Keep track of my parcels.”</dt>
-            <dd>
-              Clanki finds them in your mail, so you do not have to search for tracking numbers.
-            </dd>
-          </div>
-          <div>
-            <dt>“Every morning, tell me which mail needs an answer and what is on my calendar.”</dt>
-            <dd>Start the day knowing what matters, without going through your inbox first.</dd>
-          </div>
-          <div>
-            <dt>“Remind me on Thursday to call the garage, unless they already sent me a mail.”</dt>
-            <dd>Clanki checks first, and only bothers you when it is still needed.</dd>
-          </div>
-          <div>
-            <dt>“Keep my trips together, with the bookings from my mail.”</dt>
-            <dd>
-              The train, the hotel and your plans are in one place, instead of in ten different
-              mails.
-            </dd>
-          </div>
-          <div>
-            <dt>“Find a quiet hotel near Lyon for the first week of May.”</dt>
-            <dd>
-              Clanki searches the web while you do something else. It remembers what you told it
-              before, such as that you travel with a dog.
-            </dd>
-          </div>
-        </dl>
-      </section>
-      <section class="split apps">
-        <div>
-          <h2>Make your own apps, just by asking</h2>
-          <p class="quote">“Make me an app that shows my next trip, day by day.”</p>
-          <p>
-            For the things you look at often, Clanki makes an app that is only yours: your next
-            trip, the parcels on their way, or what is on this week. It always shows the latest.
-          </p>
-          <p>Not quite right? Just say what should be different.</p>
-        </div>
-        <div
-          class="app"
-          role="img"
-          aria-label="Example: an app that shows a trip to Lyon, with the train, the hotel and the plans of each day."
-        >
-          <p class="name">Lyon</p>
-          <p class="count">3 to 7 May</p>
-          <div class="groups">
+    <main>
+      <section class="band control">
+        <div class="wrap">
+          <h2>You stay in control</h2>
+          <dl class="points">
             <div>
-              <b>Monday</b>
-              <p>Train to Lyon<span>09:15</span></p>
-              <p>Check in at the hotel<span>15:00</span></p>
+              <dt>It runs on your computer</dt>
+              <dd>
+                Clanki and everything it keeps for you are on your own Mac or server, not on one of
+                ours.
+              </dd>
             </div>
             <div>
-              <b>Tuesday</b>
-              <p>Museum<span>11:00</span></p>
-              <p>Dinner with Emma<span>19:30</span></p>
+              <dt>It is open source</dt>
+              <dd>
+                Anyone can <a href="https://github.com/clanki-ai/assistant">read the code</a> and
+                check what Clanki does. You can also read the notes that it keeps about you.
+              </dd>
+            </div>
+            <div>
+              <dt>You choose the AI</dt>
+              <dd>
+                Use your own Claude or Grok plan, and switch when you want. To answer you, Clanki
+                sends what it needs to that AI.
+              </dd>
+            </div>
+            <div>
+              <dt>It asks first</dt>
+              <dd>
+                Clanki asks before it sets up something new, or changes something in another
+                service. It never sends or deletes your mail.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section class="band talk">
+        <div class="wrap split">
+          <h2>Just say what you need</h2>
+          <div class="thread">
+            <p class="ask">Keep track of my parcels.</p>
+            <div class="reply">
+              <p>Make a list of parcels, and add new ones from your mail?</p>
+              <p class="choice"><span>Approve</span><span>Deny</span></p>
+            </div>
+            <p class="ask">
+              Every morning, tell me which mail needs an answer and what is on my calendar.
+            </p>
+            <p class="when">The next morning</p>
+            <p class="reply">
+              Good morning. Two mails need an answer: the school about Friday, and Noah about the
+              invoice. You have the dentist at 14:00.
+            </p>
+            <p class="ask">
+              Remind me on Thursday to call the garage, unless they already sent me a mail.
+            </p>
+            <p class="when">Thursday</p>
+            <p class="reply">
+              The garage has not sent you anything yet, so it is time to call them.
+            </p>
+            <p class="ask">Find a quiet hotel near Lyon for the first week of May.</p>
+            <p class="when">A few minutes later</p>
+            <p class="reply">
+              I found three quiet hotels. All of them take dogs, because you travel with yours.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="plain">
+        <div class="wrap split apps">
+          <div>
+            <h2>Make your own apps, just by asking</h2>
+            <p class="quote">“Make me an app that shows my next trip, day by day.”</p>
+            <p>
+              For the things you look at often, Clanki makes an app that is only yours: your next
+              trip, the parcels on their way, or what is on this week. It always shows the latest.
+            </p>
+            <p>Not quite right? Just say what should be different.</p>
+          </div>
+          <div
+            class="app"
+            role="img"
+            aria-label="Example: an app that shows a trip to Lyon, with the train, the hotel and the plans of each day."
+          >
+            <p class="name">Lyon</p>
+            <p class="count">3 to 7 May</p>
+            <div class="groups">
+              <div>
+                <b>Monday</b>
+                <p>Train to Lyon<span>09:15</span></p>
+                <p>Check in at the hotel<span>15:00</span></p>
+              </div>
+              <div>
+                <b>Tuesday</b>
+                <p>Museum<span>11:00</span></p>
+                <p>Dinner with Emma<span>19:30</span></p>
+              </div>
             </div>
           </div>
         </div>
       </section>
-      <section>
-        <h2>Works with what you already use</h2>
-        <dl class="services">
-          <div>
-            <dt>Gmail</dt>
-            <dd>Finds what is in your mail</dd>
-          </div>
-          <div>
-            <dt>iCloud Calendar</dt>
-            <dd>Knows your plans</dd>
-          </div>
-          <div>
-            <dt>Atlassian</dt>
-            <dd>Helps with Jira and Confluence</dd>
-          </div>
-          <div>
-            <dt>Fireflies</dt>
-            <dd>Finds what was said in meetings</dd>
-          </div>
-          <div>
-            <dt>GitHub</dt>
-            <dd>Looks up issues and code</dd>
-          </div>
-          <div>
-            <dt>Granola</dt>
-            <dd>Finds your meeting notes</dd>
-          </div>
-          <div>
-            <dt>Homey</dt>
-            <dd>Controls your smart home</dd>
-          </div>
-          <div>
-            <dt>Linear</dt>
-            <dd>Finds and updates issues</dd>
-          </div>
-          <div>
-            <dt>Miro</dt>
-            <dd>Reads and adds to your boards</dd>
-          </div>
-          <div>
-            <dt>Notion</dt>
-            <dd>Finds and updates your pages</dd>
-          </div>
-          <div>
-            <dt>Readwise</dt>
-            <dd>Finds what you highlighted</dd>
-          </div>
-          <div>
-            <dt>Todoist</dt>
-            <dd>Keeps up your to-do list</dd>
-          </div>
-        </dl>
-        <p class="more">You decide which of these Clanki may use.</p>
-        <p class="more soft">Is yours not here? You can add any service that has an MCP server.</p>
-      </section>
-      <section class="split">
-        <h2>With you on your iPhone</h2>
-        <div>
-          <p>
-            Ask something on the go, take a photo, or send Clanki a link from another app. You hear
-            from it when it has an answer or needs your OK.
+      <section class="plain">
+        <div class="wrap">
+          <h2>Works with what you already use</h2>
+          <ul class="names">
+            <li>Gmail</li>
+            <li>iCloud Calendar</li>
+            <li>Notion</li>
+            <li>Todoist</li>
+            <li>Linear</li>
+            <li>GitHub</li>
+            <li>Atlassian</li>
+            <li>Granola</li>
+            <li>Fireflies</li>
+            <li>Readwise</li>
+            <li>Miro</li>
+            <li>Homey</li>
+          </ul>
+          <p class="more">
+            Clanki can read your mail and calendar, find your notes and tasks, and control your
+            smart home. You decide which of these it may use.
           </p>
-          <p>
-            Going somewhere together? Share a trip with family or friends. They see only what you
-            share, and cannot change it.
-          </p>
-          <p class="soft">
-            The iPhone app is still in a private test. People you share with need it too.
+          <p class="more soft">
+            Is yours not here? You can add any service that has an MCP server.
           </p>
         </div>
       </section>
-      <section class="split">
-        <h2>Run it where you want</h2>
-        <div>
-          <p>On your Mac: download the app above, or install it from the terminal.</p>
-          <div class="command">
-            <code tabindex="0">curl -fsSL https://clanki.ai/install.sh | sh</code
-            ><button type="button">Copy</button>
-          </div>
-          <p>
-            Or on a server: a Mac or Linux computer that is always on, which you use from your
-            phone.
-          </p>
-          <div class="command">
-            <code tabindex="0">curl -fsSL https://clanki.ai/server.sh | sh</code
-            ><button type="button">Copy</button>
-          </div>
-          <div class="command">
-            <code tabindex="0">~/.local/bin/clanki setup</code><button type="button">Copy</button>
-          </div>
-          <p>
-            <a href="https://github.com/clanki-ai/assistant/blob/main/docs/run-a-server.md"
-              >Read how to run it on a server</a
+      <section class="plain">
+        <div class="wrap split">
+          <div>
+            <h2>With you on your iPhone</h2>
+            <div
+              class="notice"
+              role="img"
+              aria-label="Example: a notification from Clanki on a phone, which says that it is time to call the garage."
             >
-          </p>
+              <img src="/icon.svg" alt="" width="40" height="40" />
+              <div>
+                <p><b>Clanki</b><span>now</span></p>
+                <p>The garage has not sent you anything yet, so it is time to call them.</p>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p>
+              Ask something on the go, take a photo, or send Clanki a link from another app. You
+              hear from it when it has an answer or needs your OK.
+            </p>
+            <p>
+              Going somewhere together? Share a trip with family or friends. They see only what you
+              share, and cannot change it.
+            </p>
+            <p class="soft">
+              The iPhone app is still in a private test. People you share with need it too.
+            </p>
+          </div>
         </div>
       </section>
-      <footer class="soft">
-        <a href="https://github.com/clanki-ai/assistant">GitHub</a
-        ><a href="https://account.clanki.ai">Your account</a>
-      </footer>
+      <section class="band run">
+        <div class="wrap split">
+          <h2>Run it where you want</h2>
+          <div>
+            <p>On your Mac: download the app above, or install it from the terminal.</p>
+            <div class="command">
+              <code tabindex="0">curl -fsSL https://clanki.ai/install.sh | sh</code
+              ><button type="button">Copy</button>
+            </div>
+            <p>
+              Or on a server: a Mac or Linux computer that is always on, which you use from your
+              phone.
+            </p>
+            <div class="command">
+              <code tabindex="0">curl -fsSL https://clanki.ai/server.sh | sh</code
+              ><button type="button">Copy</button>
+            </div>
+            <div class="command">
+              <code tabindex="0">~/.local/bin/clanki setup</code><button type="button">Copy</button>
+            </div>
+            <p>
+              <a href="https://github.com/clanki-ai/assistant/blob/main/docs/run-a-server.md"
+                >Read how to run it on a server</a
+              >
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
+    <footer class="wrap soft">
+      <a href="https://github.com/clanki-ai/assistant">GitHub</a
+      ><a href="https://account.clanki.ai">Your account</a>
+    </footer>
   </body>
 </html>
