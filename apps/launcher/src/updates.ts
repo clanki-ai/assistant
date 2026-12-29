@@ -36,6 +36,7 @@ const releaseSchema = Schema.fromJsonString(
     version: Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+$/)),
     /** As HTML. */
     notes: Schema.String,
+    releasedAt: Schema.String,
   }),
 );
 type Release = typeof releaseSchema.Type;
@@ -92,5 +93,6 @@ export function watchForUpdates(getRunning: () => string) {
   return {
     getVersion,
     getNotes: () => (newer && getVersion() ? readReleaseNotes(newer.notes) : null),
+    getReleasedAt: () => (newer && getVersion() ? newer.releasedAt : null),
   };
 }

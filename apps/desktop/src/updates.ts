@@ -5,7 +5,11 @@ const FIRST_CHECK_MS = 15_000;
 const CHECK_EVERY_MS = 60 * 60_000;
 
 /** The notes are a list only when the updater is asked for those of every version in between. */
-type UpdateInfo = { version: string; releaseNotes?: string | unknown[] | null };
+type UpdateInfo = {
+  version: string;
+  releaseDate: string;
+  releaseNotes?: string | unknown[] | null;
+};
 
 /** What this uses of `electron-updater`. */
 type Updater = {
@@ -34,6 +38,7 @@ export type Updates = ReturnType<typeof watchForUpdates>;
 export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options) {
   let version: string | null = null;
   let notes: string | null = null;
+  let releasedAt: string | null = null;
   // It also logs the errors that it emits.
   updater.logger = log;
   if (feed !== null) {
@@ -42,6 +47,7 @@ export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options
   updater.on("update-downloaded", (info) => {
     version = info.version;
     notes = typeof info.releaseNotes === "string" ? readReleaseNotes(info.releaseNotes) : null;
+    releasedAt = info.releaseDate;
     onDownloaded();
   });
 
@@ -57,6 +63,7 @@ export function watchForUpdates({ updater, feed, onWake, onDownloaded }: Options
     /** The downloaded one. */
     getVersion: () => version,
     getNotes: () => notes,
+    getReleasedAt: () => releasedAt,
     install: () => {
       if (version !== null) {
         updater.quitAndInstall();

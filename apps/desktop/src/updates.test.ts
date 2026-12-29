@@ -13,15 +13,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+type DownloadedInfo = { version: string; releaseDate: string; releaseNotes?: string };
+
 function start(feed: string | null = null) {
-  const downloaded = { tell: (_info: { version: string; releaseNotes?: string }) => {} };
+  const downloaded = { tell: (_info: DownloadedInfo) => {} };
   const updater = {
     logger: null,
     setFeedURL: vi.fn<(feed: unknown) => void>(),
-    on: (
-      _event: "update-downloaded",
-      listener: (info: { version: string; releaseNotes?: string }) => void,
-    ) => {
+    on: (_event: "update-downloaded", listener: (info: DownloadedInfo) => void) => {
       downloaded.tell = listener;
     },
     checkForUpdates: vi.fn<() => Promise<null>>(() => Promise.reject(new Error("Offline"))),
@@ -38,7 +37,11 @@ function start(feed: string | null = null) {
     onDownloaded,
   });
   const download = (version: string) =>
-    downloaded.tell({ version, releaseNotes: "<p>Faster &amp; nicer</p>" });
+    downloaded.tell({
+      version,
+      releaseDate: "2026-01-02T03:04:05.000Z",
+      releaseNotes: "<p>Faster &amp; nicer</p>",
+    });
   return { updater, updates, wake, onDownloaded, download };
 }
 
@@ -69,7 +72,7 @@ it("installs only an update that is downloaded", async () => {
   expect(ask("install")).toStrictEqual({
     type: "update",
     id: 7,
-    state: { current: "1.0.0", version: null, notes: null },
+    state: { current: "1.0.0", version: null, notes: null, releasedAt: null },
   });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
@@ -80,6 +83,7 @@ it("installs only an update that is downloaded", async () => {
     current: "1.0.0",
     version: "1.2.3",
     notes: "Faster & nicer",
+    releasedAt: "2026-01-02T03:04:05.000Z",
   });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
@@ -97,7 +101,7 @@ it("leaves other messages of the server alone, and has no update from source", (
     {
       type: "update",
       id: 1,
-      state: { current: null, version: null, notes: null },
+      state: { current: null, version: null, notes: null, releasedAt: null },
     },
   );
 });

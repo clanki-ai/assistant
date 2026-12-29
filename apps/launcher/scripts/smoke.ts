@@ -126,7 +126,11 @@ function publish(version: string, source?: string, file = archive) {
   writeFileSync(join(releases, `${file}.sha256`), `${hash}  ${file}\n`);
   writeFileSync(
     join(releases, "clanki-server.json"),
-    JSON.stringify({ version, notes: "<ul><li>Faster</li></ul>" }),
+    JSON.stringify({
+      version,
+      notes: "<ul><li>Faster</li></ul>",
+      releasedAt: "2026-01-02T03:04:05Z",
+    }),
   );
 }
 

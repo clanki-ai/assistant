@@ -7,8 +7,10 @@ export const desktopUpdateSchema = Schema.Struct({
   current: Schema.NullOr(Schema.String),
   /** The newer version that is downloaded, and installed when Clanki starts again. */
   version: Schema.NullOr(Schema.String),
-  /** What its release says, as text. */
+  /** What its release says, as text with only `**bold**`. */
   notes: Schema.NullOr(Schema.String),
+  /** When it was released. Older launchers do not say. */
+  releasedAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** Whether the last update went back to `current`. Only a server without the desktop app can. */
   hasFailed: Schema.optionalKey(Schema.Boolean),
 });

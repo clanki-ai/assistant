@@ -10,6 +10,7 @@ type Updates = {
   /** The downloaded one. */
   getVersion: () => string | null;
   getNotes: () => string | null;
+  getReleasedAt: () => string | null;
   hasFailed?: () => boolean;
   /** Stops the server. */
   install: () => void;
@@ -36,6 +37,7 @@ export function answerUpdateRequest(
       current,
       version: updates?.getVersion() ?? null,
       notes: updates?.getNotes() ?? null,
+      releasedAt: updates?.getReleasedAt() ?? null,
       ...(updates?.hasFailed ? { hasFailed: updates.hasFailed() } : {}),
     },
   };

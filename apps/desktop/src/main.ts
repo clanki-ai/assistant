@@ -408,6 +408,7 @@ function answerAppUpdate(request: Request): Response {
         current: app.isPackaged ? app.getVersion() : null,
         version: updates?.getVersion() ?? null,
         notes: updates?.getNotes() ?? null,
+        releasedAt: updates?.getReleasedAt() ?? null,
       }
     : null;
   return Response.json({ data });
