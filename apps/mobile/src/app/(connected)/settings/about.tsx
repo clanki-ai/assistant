@@ -1,6 +1,7 @@
 import { nativeApplicationVersion, nativeBuildVersion } from "expo-application";
 import { useRouter } from "expo-router";
-import { createdAt, isEmbeddedLaunch, updateId } from "expo-updates";
+import { createdAt, isEmbeddedLaunch, updateId, useUpdates } from "expo-updates";
+import { useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 
 import {
@@ -14,6 +15,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
+import { hasUnfinishedInput, restartToUpdate } from "#/lib/app-update.ts";
 import { useSpace } from "#/lib/connection.ts";
 import { formatTime } from "#/lib/format-time.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -26,13 +28,7 @@ export default function AboutScreen() {
   const isGuest = useSpace() !== null;
   return (
     <Page>
-      <Section title="This phone">
-        <RowGroup>
-          {/* Not the version in the configuration, which an update brings along. */}
-          <InfoRow title="App" value={`${nativeApplicationVersion} (${nativeBuildVersion})`} />
-          <UpdateRow />
-        </RowGroup>
-      </Section>
+      <PhoneSection />
       {isGuest ? null : <ComputerSection />}
       <Section title="Legal">
         <RowGroup>
@@ -45,6 +41,48 @@ export default function AboutScreen() {
         </RowGroup>
       </Section>
     </Page>
+  );
+}
+
+function PhoneSection() {
+  const { isUpdatePending, isRestarting } = useUpdates();
+  const [error, setError] = useState<string | null>(null);
+
+  const restart = () => {
+    setError(null);
+    restartToUpdate().catch(() =>
+      setError("Close Clanki and open it again to use the new version."),
+    );
+  };
+  const ask = () => {
+    if (!hasUnfinishedInput()) {
+      restart();
+      return;
+    }
+    Alert.alert("Restart Clanki?", "You will lose what you wrote but did not send.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Restart", style: "destructive", onPress: restart },
+    ]);
+  };
+
+  return (
+    <Section title="This phone">
+      <RowGroup>
+        {/* Not the version in the configuration, which an update brings along. */}
+        <InfoRow title="App" value={`${nativeApplicationVersion} (${nativeBuildVersion})`} />
+        <UpdateRow />
+        {isUpdatePending ? (
+          <ActionRow
+            icon="arrow.down.circle"
+            title="Restart to update"
+            detail="A new version is ready"
+            isDisabled={isRestarting}
+            onPress={ask}
+          />
+        ) : null}
+      </RowGroup>
+      <ErrorAlert title="Could not restart Clanki" error={error} />
+    </Section>
   );
 }
 

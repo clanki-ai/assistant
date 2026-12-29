@@ -1,5 +1,6 @@
 import { TextInput, type TextInputProps } from "react-native";
 
+import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { useColors } from "#/lib/theme.ts";
 
 type TextFieldProps = Pick<
@@ -17,6 +18,7 @@ type TextFieldProps = Pick<
 /** For an address, a link or a code, so iOS corrects and fills in nothing. */
 export function TextField(props: TextFieldProps) {
   const colors = useColors();
+  useUnfinishedInput(Boolean(props.value));
   return (
     <TextInput
       {...props}

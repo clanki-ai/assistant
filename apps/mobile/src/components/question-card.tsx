@@ -6,6 +6,7 @@ import { describeAnswers, useQuestionForm } from "@clanki/client/questions";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { useColors } from "#/lib/theme.ts";
 import {
   canAnswer,
@@ -32,6 +33,9 @@ export function QuestionCard({ chatId, part, hidesKeyboard = true }: QuestionCar
 function OpenQuestion({ chatId, part, hidesKeyboard }: Required<QuestionCardProps>) {
   const colors = useColors();
   const form = useQuestionForm(chatId, part);
+  useUnfinishedInput(
+    form.answers.some((answer) => answer.choices.length > 0 || answer.text !== ""),
+  );
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- the keyboard would push the question off the screen
   useEffect(() => {
     if (hidesKeyboard) {
