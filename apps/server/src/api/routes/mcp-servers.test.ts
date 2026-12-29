@@ -184,9 +184,8 @@ it("refuses an answer that is not from the server that the user signed in to", a
 });
 
 it("lets only the phone that began a sign-in complete it", async () => {
-  catalog.push({ id: "notes", name: "My Notes", description: "", url: notes.url });
   session = { ...testSession, kind: "app", id: "phone" };
-  const back = new URL(await signIn(choose({ catalogId: "notes" })));
+  const back = new URL(await signIn());
   expect(back.origin + back.pathname).toBe(MCP_RETURN_URL);
 
   const answer = Object.fromEntries(back.searchParams);
@@ -202,11 +201,6 @@ it("lets only the phone that began a sign-in complete it", async () => {
   expect(status).toBe(200);
   expect(await list()).toStrictEqual([parseData(mcpSignInApi.endpoints.POST.data, text)]);
   expect(await complete()).toMatchObject({ status: 409 });
-});
-
-it("does not call an address that a phone chose", async () => {
-  session = { ...testSession, kind: "app" };
-  expect(await add(notes.url)).toMatchObject({ status: 403 });
 });
 
 const codeStepSchema = Schema.Struct({

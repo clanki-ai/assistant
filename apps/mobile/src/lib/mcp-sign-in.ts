@@ -10,7 +10,11 @@ import {
 } from "@clanki/client/data/mcp-servers";
 import { MCP_RETURN_URL } from "@clanki/contracts/connect/account";
 import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
-import { mcpSignInAnswerSchema, type McpSignInStep } from "@clanki/contracts/integrations/mcp";
+import {
+  type AddMcpServer,
+  mcpSignInAnswerSchema,
+  type McpSignInStep,
+} from "@clanki/contracts/integrations/mcp";
 import { parseOrNull } from "@clanki/contracts/parse";
 
 export const ON_COMPUTER = "open the Clanki app on the computer that it runs on.";
@@ -24,36 +28,34 @@ export type SignInCode = Extract<McpSignInStep, { type: "code" }>;
 /** Gets null once the code is of no use any more. */
 type ShowCode = (code: SignInCode | null) => void;
 
-/** Gives whether the server is connected, because the user can also close the page. */
+/** Gives the connected server, or null when the user closed the page. */
 const follow = Effect.fnUntraced(function* (step: McpSignInStep, showCode: ShowCode) {
   if (step.type === "connected") {
-    return true;
+    return step.server;
   }
   if (step.type === "code") {
     showCode(step);
-    yield* Effect.ensuring(
+    return yield* Effect.ensuring(
       keepWaitingForMcpSignIn,
       Effect.sync(() => showCode(null)),
     );
-    return true;
   }
   const result = yield* Effect.promise(() =>
     openAuthSessionAsync(step.url, MCP_RETURN_URL, { preferUniversalLinks: true }),
   );
   if (result.type !== "success") {
-    return false;
+    return null;
   }
   const { searchParams } = new URL(result.url);
   const answer = parseOrNull(mcpSignInAnswerSchema, Object.fromEntries(searchParams));
   if (!answer) {
-    return false;
+    return null;
   }
-  yield* completeMcpSignIn(answer);
-  return true;
+  return yield* completeMcpSignIn(answer);
 });
 
-export const connectMcpServer = (catalogId: string) => (showCode: ShowCode) =>
-  Effect.flatMap(addMcpServer({ catalogId }), (step) => follow(step, showCode));
+export const connectMcpServer = (server: AddMcpServer) => (showCode: ShowCode) =>
+  Effect.flatMap(addMcpServer(server), (step) => follow(step, showCode));
 
 export const signInAgain = (id: string) => (showCode: ShowCode) =>
   Effect.flatMap(signInToMcpServer(id), (step) => follow(step, showCode));

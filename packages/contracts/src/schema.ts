@@ -78,7 +78,7 @@ type TaggedStruct<Key extends string> = Schema.Constraint & {
 };
 
 /** Trimming hides the checks that follow from the AI, so `told` repeats them. */
-const trimmedText = (told: Schema.JsonObject) =>
+export const trimmedText = (told: Schema.JsonObject) =>
   Schema.String.check(Schema.makeFilter(() => true, { toJsonSchema: () => [told, true] })).pipe(
     Schema.decode(SchemaTransformation.trim()),
   );

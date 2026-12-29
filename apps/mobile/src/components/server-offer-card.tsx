@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Text, View } from "react-native";
 
 import { sendMessage } from "@clanki/client/data/chats";
@@ -8,8 +8,9 @@ import { getContinueMessage, getServerOffer, type ServerOffer } from "@clanki/cl
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { McpConnectForm } from "#/components/mcp-connect-form.tsx";
 import { McpAccess, McpSignIn } from "#/components/mcp-sign-in.tsx";
-import { connectMcpServer, ON_COMPUTER, signInAgain } from "#/lib/mcp-sign-in.ts";
+import { connectMcpServer, signInAgain } from "#/lib/mcp-sign-in.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -27,7 +28,10 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
   const colors = useColors();
   const { data: servers, error } = useScreenQuery(mcpServersQuery());
   const send = useMutation(sendMessage);
-  const offer = servers && getServerOffer(offered, servers);
+  /** Only a custom server needs this, because nothing else says which one the user added here. */
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const offer = servers && getServerOffer(addedId ?? offered, servers);
+  const isForm = offer?.type === "custom" && isLatest;
   const connected =
     offer?.type === "added" && offer.server.status === "connected" ? offer.server : null;
 
@@ -59,7 +63,7 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
           >
             {getTitle(offer)}
           </Text>
-          <BodyText isMuted>{getText(offer)}</BodyText>
+          {isForm ? null : <BodyText isMuted>{getText(offer)}</BodyText>}
         </View>
       ) : error ? null : (
         <BodyText isMuted>Loading…</BodyText>
@@ -77,8 +81,10 @@ export function ServerOfferCard({ chatId, offered, isLatest }: ServerOfferCardPr
           name={offer.entry.name}
           catalogId={offer.entry.id}
           label="Connect"
-          write={connectMcpServer(offer.entry.id)}
+          write={connectMcpServer({ catalogId: offer.entry.id })}
         />
+      ) : isForm ? (
+        <McpConnectForm onConnected={({ id }) => setAddedId(id)} />
       ) : offer?.type === "added" && !connected ? (
         <>
           <ErrorAlert title="Clanki cannot use this service now" error={offer.server.lastError} />
@@ -123,7 +129,7 @@ function getText(offer: ServerOffer): string {
     case "available":
       return offer.entry.description;
     case "custom":
-      return `To connect an MCP server of your own, ${ON_COMPUTER}`;
+      return "You can add one in Settings → Connected services.";
     default:
       return "This service is not connected any more.";
   }

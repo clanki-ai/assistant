@@ -66,6 +66,7 @@ function OwnerScreens() {
           <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
           <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
           <Stack.Screen name="settings/services/index" options={{ title: "Connected services" }} />
+          <Stack.Screen name="settings/services/custom" options={{ title: "Custom server" }} />
           <Stack.Screen name="settings/services/synced/[type]" options={{ title: "" }} />
           <Stack.Screen name="settings/services/mcp/[id]" options={{ title: "" }} />
           <Stack.Screen name="settings/sharing/index" options={{ title: "Sharing" }} />
@@ -97,6 +98,7 @@ function GuestScreens() {
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/providers" />
         <Stack.Screen name="settings/services/index" />
+        <Stack.Screen name="settings/services/custom" />
         <Stack.Screen name="settings/services/synced/[type]" />
         <Stack.Screen name="settings/services/mcp/[id]" />
         <Stack.Screen name="settings/sharing/index" />
