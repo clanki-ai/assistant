@@ -8,7 +8,9 @@ import { useMutation, useQuery } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { PhoneAccess } from "#/components/settings/PhoneAccess.tsx";
+import { ServerChoice } from "#/components/settings/ServerChoice.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
+import { isDesktopApp } from "#/lib/desktop-app.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import type { Device } from "@clanki/contracts/api/devices";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +28,7 @@ export function AccountSection() {
   return (
     <div className="space-y-6">
       <ErrorAlert title="Could not sign out" error={leave.error} />
+      {isDesktopApp ? <ServerChoice isElsewhere={session.kind === "app"} /> : null}
       {devices ? <PhoneAccess devices={devices} kind={session.kind} /> : null}
       <SettingsGroup
         title="Devices with access"
