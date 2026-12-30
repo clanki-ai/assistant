@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import { isObject } from "effect/Predicate";
 
-import { listRows } from "@clanki/ontology/rows";
+import { listRows, readStoredRows } from "@clanki/ontology/rows";
 
 import { StepFailed } from "./errors.ts";
 import { getRunContextValue, resolveRowId } from "./templates.ts";
@@ -57,7 +57,7 @@ const resolveEntityRowContextValue = Effect.fnUntraced(function* (
   }
 
   const rows = yield* listRows(item.entity, { filters: { id: rowId }, limit: 1 });
-  const row = rows.at(0);
+  const [row] = yield* readStoredRows(item.entity, rows);
   if (!row) {
     return yield* Effect.fail(
       new StepFailed(`Context entity_row "${item.entity}" #${rowId} not found`),

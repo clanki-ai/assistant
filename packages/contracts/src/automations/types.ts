@@ -127,7 +127,7 @@ const runAgentStepSchema = Schema.Struct({
   ),
 }).annotate({
   description:
-    "Has an LLM read, sort or write something. It uses the model of this chat, and only the user can pick another, on the page of the automation.",
+    "Has an LLM read, sort or write something. It knows the current date and time, and sees dates in the time zone of the user, so put no date arithmetic in the prompt. It uses the model of this chat, and only the user can pick another, on the page of the automation.",
 });
 
 /** Its report goes to the thread, so later steps get nothing of it. */
