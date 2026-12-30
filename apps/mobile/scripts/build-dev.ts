@@ -5,7 +5,7 @@ import { easFor } from "./eas.ts";
  * from. The README says what to do once before this works.
  */
 const eas = easFor("development");
-const app = eas.build("development", "Clanki-dev.ipa");
+const app = await eas.build("development", "Clanki-dev.ipa");
 process.stdout.write("\nUploading the app to expo.dev.\n");
 const link = eas.upload(app);
 process.stdout.write(`\nOpen this link on your iPhone and tap Install:\n${link}\n`);

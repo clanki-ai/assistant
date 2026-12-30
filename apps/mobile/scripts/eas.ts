@@ -1,8 +1,10 @@
-import { spawnSync } from "node:child_process";
+import { spawnSync, type StdioOptions } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import * as Schema from "effect/Schema";
+
+import { SHARED_BUILDS, withBuildLock } from "./shared-builds.ts";
 
 const readUpload = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ url: Schema.String })),
@@ -34,9 +36,10 @@ export function easFor(variant: "development" | "release") {
       : stop(`${advice}\n\n${command} said: ${error?.message ?? (stderr.trim() || stdout.trim())}`);
   }
 
-  function run(what: string, args: string[]) {
+  function run(what: string, args: string[], lock?: number) {
     // `inherit`, because EAS asks for the Apple account.
-    const { status } = spawnSync("pnpm", ["eas", ...args], { cwd: folder, env, stdio: "inherit" });
+    const stdio: StdioOptions = ["inherit", "inherit", "inherit", lock ?? "ignore"];
+    const { status } = spawnSync("pnpm", ["eas", ...args], { cwd: folder, env, stdio });
     if (status !== 0) {
       stop(`${what} failed. See above for the reason.`);
     }
@@ -54,7 +57,7 @@ export function easFor(variant: "development" | "release") {
     }
   }
 
-  function build(profile: Profile, file: string) {
+  async function build(profile: Profile, file: string) {
     read("xcodebuild", ["-version"], "Install Xcode from the App Store, and open it once.");
     read("fastlane", ["--version"], "Install fastlane: `brew install fastlane`.");
     read("pod", ["--version"], "Install CocoaPods: `brew install cocoapods`.");
@@ -63,7 +66,7 @@ export function easFor(variant: "development" | "release") {
     mkdirSync(join(folder, "build"), { recursive: true });
     rmSync(app, { force: true });
     const options = ["--platform", "ios", "--profile", profile, "--local", "--output", app];
-    run("The build", ["build", ...options]);
+    await withBuildLock(SHARED_BUILDS, (lock) => run("The build", ["build", ...options], lock));
     return app;
   }
 

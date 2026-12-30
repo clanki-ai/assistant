@@ -12,8 +12,11 @@ import {
   statSync,
   utimesSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
+/** Of this Mac, for all worktrees. */
+export const SHARED_BUILDS = join(homedir(), "Library/Caches/clanki-simulator-builds");
 const KEPT_BUILDS = 5;
 /** What `lockf` answers when another process has the lock. */
 const LOCKED = 75;
