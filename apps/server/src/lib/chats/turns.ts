@@ -113,7 +113,7 @@ import type {
 type EndedBy =
   /** Nothing stopped it: it is done, or it failed. */
   | "itself"
-  /** The user stopped it, or the assistant when it is a task. */
+  /** The assistant stopped its task, or the user started over. */
   | "stop"
   /** Another answer takes its place at once, so nobody hears that this one ended. */
   | "replacement"
@@ -733,7 +733,7 @@ function describeMessage({ role, parts }: Pick<ChatMessage, "role" | "parts">): 
 const OUTCOMES: Record<TaskReport["status"], string> = {
   done: "It is done.",
   failed: "It failed, so its work can be unfinished. What it did before that stays.",
-  stopped: "The user stopped it, so its work can be unfinished. What it did before that stays.",
+  stopped: "It was stopped, so its work can be unfinished. What it did before that stays.",
 };
 
 const describeReport = ({ taskId, title, status, error, text }: TaskReport) =>
@@ -1047,7 +1047,7 @@ function planRetry({ parentId }: TurnChat, turn: Turn, end: TurnEnd) {
   };
 }
 
-/** Nobody may read or hear that the user stopped it when the server did, or their next message. */
+/** An answer that the server or the next message ended must not count as stopped. */
 function describeStop({ endedBy, answer }: Turn, end: TurnEnd): TurnEnd {
   if (end.status !== "stopped") {
     return end;
@@ -1350,11 +1350,6 @@ export const answerQuestion = Effect.fnUntraced(function* (
     yield* announceHistory(chat);
   });
   yield* alone(chatId, answer);
-});
-
-export const stopChat = Effect.fnUntraced(function* (chatId: string, userId: string) {
-  yield* findChatRow(chatId, userId);
-  yield* alone(chatId, stopTurn(chatId));
 });
 
 /** Only with `alone()`, so that it also stops an answer that is about to take the place of another. */

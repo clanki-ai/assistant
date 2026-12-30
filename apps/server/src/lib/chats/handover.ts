@@ -60,7 +60,7 @@ function describeMessage({ role, status, error, parts }: ChatMessage): object[] 
   }
   const entries = parts.flatMap((part) => describePart(role, part));
   if (status === "stopped") {
-    return [...entries, { from: "clanki", text: "The user stopped this answer." }];
+    return [...entries, { from: "clanki", text: "This answer was stopped." }];
   }
   return error === null
     ? entries

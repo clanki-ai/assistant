@@ -12,7 +12,6 @@ import {
   chatMessageApi,
   chatMessagesApi,
   chatQuestionApi,
-  chatStopApi,
   chatTasksApi,
   scheduledTaskApi,
   scheduledTasksApi,
@@ -42,7 +41,7 @@ import { type ClientError, Refused } from "../errors.ts";
 import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts";
 import { toToolWords } from "../tool-labels.ts";
 
-export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
+const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
 const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
 
@@ -338,9 +337,6 @@ export const startNewThread = Effect.gen(function* () {
     yield* forget(chatQuery(thread.id));
   }
 });
-
-export const stopChat = (chatId: string) =>
-  request(chatStopApi, "POST", { params: { chatId } }).pipe(allowTime("30 seconds"));
 
 export const decideToolCall = ({
   decision,

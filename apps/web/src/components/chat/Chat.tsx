@@ -11,9 +11,7 @@ import {
   chatTasksQuery,
   findWish,
   getText,
-  isRunning as isChatRunning,
   needsAiSettings,
-  stopChat,
   takeMessageBack,
 } from "@clanki/client/data/chats";
 import { type ClientError, withoutRepeat } from "@clanki/client/errors";
@@ -179,7 +177,6 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
 
   const visibleArea = useVisibleArea();
   const { data: chat, error: loadError, reload } = useQuery(chatId ? chatQuery(chatId) : null);
-  const isRunning = chat !== undefined && isChatRunning(chat);
   // Not as empty rows: the list would not notice that one shrinks, and go on offering "Latest".
   const messages = useMemo(() => withoutSilence(chat?.messages ?? NO_MESSAGES), [chat?.messages]);
   const hasMessages = messages.length > 0;
@@ -189,7 +186,6 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const { data: tasks } = useQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
   const approvals = useApprovals(chat, tasks, reload);
   const wish = chat ? findWish(chat) : null;
-  const stop = useMutation(stopChat);
   const changeModel = useMutation(changeChatModel);
   // Not in the message, which is gone once this worked.
   const takeBack = useMutation(takeMessageBack);
@@ -286,7 +282,6 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
         error={withoutRepeat(loadError, sendError)}
       />
       <AnswerError title="Could not send the message" error={sendError} />
-      <ErrorAlert title="Could not stop the answer" error={stop.error} />
       <ErrorAlert title="Could not take the message back" error={takeBack.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
       {chat?.parentId === null ? (
@@ -318,11 +313,8 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
             <NewChatModelPicker choice={newChatChoice} onChoose={setNewChatChoice} />
           )
         }
-        isRunning={isRunning}
         isSending={isSending}
-        isStopping={stop.isPending}
         onSend={(message, onSent) => {
-          stop.reset();
           send(message, {
             modelChoice: newChatChoice ?? undefined,
             onSent: () => {
@@ -330,11 +322,6 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
               virtualizer.scrollToEnd();
             },
           });
-        }}
-        onStop={() => {
-          if (chatId) {
-            stop.run(chatId);
-          }
         }}
       />
     </div>

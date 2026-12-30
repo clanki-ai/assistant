@@ -12,7 +12,7 @@ import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { removeNote, saveNote } from "#/lib/notes.ts";
 import { createAutomation, listAutomations } from "@clanki/engine/automations";
 import { deleteSession } from "#/lib/auth/sessions.ts";
-import { cleanUpChats } from "#/lib/chats/index.ts";
+import { cleanUpChats, stopAllChats } from "#/lib/chats/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import type { CreateAutomationInput } from "@clanki/contracts/automations/types";
 import {
@@ -34,7 +34,6 @@ import { chatEventsRoute as eventsRoute } from "./chats/$chatId/events.ts";
 import { chatImageRoute as imageRoute } from "./chats/$chatId/images/$imageId.ts";
 import { chatMessagesRoute as messagesRoute } from "./chats/$chatId/messages.ts";
 import { chatMessageRoute } from "./chats/$chatId/messages/$messageId.ts";
-import { chatStopRoute as stopRoute } from "./chats/$chatId/stop.ts";
 import { chatQuestionRoute } from "./chats/$chatId/questions/$questionId.ts";
 import { notesRoute } from "./notes.ts";
 import { threadRoute } from "./thread.ts";
@@ -219,20 +218,10 @@ describe("a question of the assistant", () => {
     });
   });
 
-  it("cannot be answered with an approval, or after the user stopped", async () => {
+  it("cannot be answered with an approval", async () => {
     const { id } = await askForColour();
 
     expect((await decide(id, "ask-1", "approve")).status).toBe(409);
-    await callApi(stopRoute, "POST", { params: { chatId: id } });
-
-    expect(await readError(await answerColour(id))).toStrictEqual({
-      status: 409,
-      code: "question_not_open",
-    });
-    expect(await waitForAnswer(id)).toMatchObject({
-      status: "stopped",
-      parts: [{ ...question, state: "cancelled", reply: null }],
-    });
   });
 });
 
@@ -340,24 +329,6 @@ describe("a tool call that needs approval", () => {
     const { id } = await askForBooks();
 
     expect((await decide(id, "call-9", "approve")).status).toBe(409);
-    expect(await entityNames()).toStrictEqual(["groceries"]);
-  });
-
-  it("is cancelled when the user stops the answer, and the model hears that", async () => {
-    const { id } = await askForBooks();
-
-    await callApi(stopRoute, "POST", { params: { chatId: id } });
-
-    expect(lastAnswer(await loadChat(id))).toMatchObject({
-      status: "stopped",
-      parts: [{ state: "cancelled" }],
-    });
-    expect((await decide(id, "call-1", "approve")).status).toBe(409);
-    await send(id, "Never mind");
-    await waitForAnswer(id);
-    expect(runTurn.mock.lastCall?.[0].message.text).toMatch(
-      /create_entity: did not run\.\]\n\nNever mind$/,
-    );
     expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 
@@ -539,15 +510,6 @@ describe("chats", () => {
     await waitForAnswer(id);
     const answer = ["notification", { chatId: id, about: "answer" }];
     expect(await notifications()).toStrictEqual([approval, answer]);
-
-    // The user stopped this one, so they know.
-    runTurn.mockImplementationOnce(async (_turn, signal) => {
-      await once(signal, "abort");
-    });
-    await send(id);
-    await callApi(stopRoute, "POST", { params: { chatId: id } });
-    await waitForAnswer(id);
-    expect(await notifications()).toHaveLength(2);
   });
 
   it("runs a call that needs no approval once, also when the vendor repeats it later", async () => {
@@ -601,42 +563,34 @@ describe("chats", () => {
     ]);
   });
 
-  it.each([
-    [
-      "the user stops it",
-      (chatId: string) => callApi(stopRoute, "POST", { params: { chatId } }),
-      { status: "stopped", error: null },
-    ],
-    [
-      "the services stop",
-      () => stopServices(),
-      { status: "failed", error: { code: "interrupted" } },
-    ],
-  ])("ends the vendor's work and frees the chat when %s", async (_name, stop, ended) => {
+  it("ends the vendor's work and frees the chat when the services stop", async () => {
     runTurn.mockImplementationOnce(async (_turn, signal) => {
       await once(signal, "abort");
     });
     const { id } = await startChat();
 
-    await stop(id);
+    await stopServices();
 
     expect(runTurn.mock.lastCall?.[1].aborted).toBe(true);
-    expect(lastAnswer(await loadChat(id))).toMatchObject(ended);
+    expect(lastAnswer(await loadChat(id))).toMatchObject({
+      status: "failed",
+      error: { code: "interrupted" },
+    });
     expect(await loadThread()).toStrictEqual({ id, activity: "idle" });
     expect((await send(id)).status).toBe(201);
     expect(await waitForAnswer(id)).toMatchObject({ status: "done" });
   });
 
-  it("tells a browser how the calls of a stopped answer ended", async () => {
+  it("tells a browser how the calls of an interrupted answer ended", async () => {
     const { id } = await askForBooks();
     const response = await callApi(eventsRoute, "GET", { params: { chatId: id } });
 
-    await callApi(stopRoute, "POST", { params: { chatId: id } });
+    await runEffect(stopAllChats);
 
     expect(await readEvents(response)).toMatchObject([
       { type: "chat" },
       { type: "tool-state", id: "call-1", state: "cancelled" },
-      { type: "end", status: "stopped" },
+      { type: "end", status: "failed" },
     ]);
   });
 
@@ -780,7 +734,6 @@ describe("chats", () => {
         }),
         callApi(chatMessageRoute, "DELETE", { params: { chatId: id, messageId: "1" } }),
         callApi(eventsRoute, "GET", { params: { chatId: id } }),
-        callApi(stopRoute, "POST", { params: { chatId: id } }),
         send(id),
         decide(id, "call-1", "approve"),
         answerColour(id),
@@ -788,11 +741,11 @@ describe("chats", () => {
 
     signedInUser.mockReturnValue(undefined);
     expect((await attempts()).map(({ status }) => status)).toStrictEqual(
-      Array.from({ length: 8 }).fill(401),
+      Array.from({ length: 7 }).fill(401),
     );
     signedInUser.mockReturnValue("user-2");
     expect((await attempts()).map(({ status }) => status)).toStrictEqual(
-      Array.from({ length: 8 }).fill(404),
+      Array.from({ length: 7 }).fill(404),
     );
     expect(await entityNames()).toStrictEqual(["groceries"]);
   });

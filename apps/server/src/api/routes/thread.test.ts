@@ -36,7 +36,6 @@ import { chatEventsRoute } from "./chats/$chatId/events.ts";
 import { chatMessagesRoute } from "./chats/$chatId/messages.ts";
 import { chatMessageRoute } from "./chats/$chatId/messages/$messageId.ts";
 import { chatQuestionRoute } from "./chats/$chatId/questions/$questionId.ts";
-import { chatStopRoute } from "./chats/$chatId/stop.ts";
 import { chatTasksRoute } from "./chats/$chatId/tasks.ts";
 import { toolCallRoute } from "./chats/$chatId/tool-calls/$callId.ts";
 import { scheduledTasksRoute } from "./scheduled-tasks.ts";
@@ -128,7 +127,6 @@ const takeBack = (chatId: string, messageId = 0) =>
   callApi(chatMessageRoute, "DELETE", { params: { chatId, messageId: String(messageId) } });
 const loadThread = async () => readThread(await callApi(threadRoute, "GET"));
 const startOver = () => callApi(threadRoute, "DELETE");
-const stop = (chatId: string) => callApi(chatStopRoute, "POST", { params: { chatId } });
 const load = async (chatId: string) =>
   readChat(await callApi(chatRoute, "GET", { params: { chatId } }));
 const loadTasks = async (chatId: string) =>
@@ -388,18 +386,7 @@ it("leads a notification about a task to the thread, and tells the thread what t
   await settled(chatId, 6);
 });
 
-it("tells the chat that the user stopped a task", async () => {
-  scriptTask("Trip");
-  const chatId = await startWithTasks("Trip");
-
-  await stop((await findTask(chatId, "Trip")).id);
-
-  const { messages } = await settled(chatId, 4);
-  expect(await findTask(chatId, "Trip")).toMatchObject({ state: "stopped" });
-  expect(messages[2]).toMatchObject({ role: "clanki", parts: [{ status: "stopped" }] });
-});
-
-it("does not report a task that the assistant itself stopped", async () => {
+it("does not report a task that the assistant stopped", async () => {
   scriptTask("Trip");
   const chatId = await startWithTasks("Trip");
   const { id } = await findTask(chatId, "Trip");
@@ -556,28 +543,6 @@ async function sendForTask(chatId: string, text: string, taskId: string) {
   // The database answers in order, so the call is past its own query then.
   await load(taskId);
 }
-
-it("stops a task that the user stops while the assistant updates it", async () => {
-  scriptTask("Trip");
-  const chatId = await startWithTasks("Trip");
-  const { id } = await findTask(chatId, "Trip");
-  script.set("Change it", (turn) =>
-    call(turn, "message_background_task", { id, message: "By train" }),
-  );
-  const { reached, goOn } = await holdNextEnd();
-
-  await send(chatId, "Change it");
-  await reached;
-  const stopping = stop(id);
-  // The database answers in order, so the stop is past its own query then.
-  await load(id);
-  goOn();
-  expect((await stopping).status).toBe(200);
-
-  const { messages } = await settled(chatId, 6);
-  expect(await findTask(chatId, "Trip")).toMatchObject({ state: "stopped" });
-  expect(messages[4]).toMatchObject({ parts: [{ taskId: id, status: "stopped" }] });
-});
 
 it("shows the report of a task that ended just before the assistant updates it", async () => {
   const { finish } = scriptTask("Trip");

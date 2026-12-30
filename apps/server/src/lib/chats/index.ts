@@ -16,7 +16,6 @@ export {
   sendToThread,
   startDeliveringMessages,
   stopAllChats,
-  stopChat,
   takeMessageBack,
   type TurnServices,
 } from "./turns.ts";

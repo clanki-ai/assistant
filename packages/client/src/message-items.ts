@@ -59,8 +59,7 @@ export function getMessageItems(
     add({ type: "waiting" });
   }
   if (status === "stopped") {
-    const text = parentId === null ? "You stopped this answer." : "This answer was stopped.";
-    add({ type: "stopped", text });
+    add({ type: "stopped", text: "This answer was stopped." });
   }
   if (error) {
     add({ type: "failed", error });
