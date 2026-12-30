@@ -22,7 +22,6 @@ import { appsQuery } from "@clanki/client/data/apps";
 import { scheduledTasksQuery } from "@clanki/client/data/chats";
 import { AttentionDot } from "#/components/attention-dot.tsx";
 import { AppIcon } from "#/components/app-icon.tsx";
-import { ClankiMark } from "#/components/clanki-mark.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
@@ -59,7 +58,11 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
         onDrawerStateChanged={(_, willShow) => setIsOpen(willShow)}
         renderNavigationView={() => (
           // It stays there when it is closed, where VoiceOver would still find it.
-          <View style={{ flex: 1 }} accessibilityElementsHidden={!isOpen}>
+          <View
+            style={{ flex: 1 }}
+            accessibilityElementsHidden={!isOpen}
+            onAccessibilityEscape={() => drawer.current?.closeDrawer()}
+          >
             <Sidebar onLeave={() => drawer.current?.closeDrawer()} />
           </View>
         )}
@@ -95,37 +98,6 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
         borderRightColor: colors.border,
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 12,
-          paddingLeft: 20,
-          paddingRight: 8,
-        }}
-      >
-        <ClankiMark size={32} />
-        <Text
-          accessibilityRole="header"
-          style={{ flex: 1, color: colors.text, fontSize: 20, fontWeight: "700" }}
-        >
-          Clanki
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close the menu"
-          onPress={onLeave}
-          style={({ pressed }) => ({
-            width: 44,
-            height: 44,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: pressed ? 0.5 : 1,
-          })}
-        >
-          <SymbolView name="xmark" size={17} weight="medium" tintColor={colors.mutedText} />
-        </Pressable>
-      </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingVertical: 16 }}>
         <SidebarHeader title="Apps" />
         {apps?.map(({ slug, name, icon }) => (
