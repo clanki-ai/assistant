@@ -74,10 +74,8 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
             </span>{" "}
             <InlineText text={view.title} />
           </p>
-          <Fold title="Details">
-            <div className="min-w-0 @md:col-span-2 @md:row-start-3">
-              <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
-            </div>
+          <Fold title="Details" className="min-w-0 @md:col-span-2 @md:row-start-3">
+            <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
           </Fold>
           <div className="flex flex-col gap-3 empty:hidden @md:col-span-2">
             <Warnings warnings={view.warnings} />

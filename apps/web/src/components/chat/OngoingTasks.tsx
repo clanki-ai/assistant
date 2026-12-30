@@ -74,7 +74,7 @@ function SeveralTasks({ tasks }: { tasks: readonly Task[] }) {
         />
       </button>
       {isOpen ? (
-        <ul className="m-0 list-none p-0 pl-4">
+        <ul className="m-0 list-none animate-in p-0 pl-4 duration-150 ease-out fade-in-0">
           {tasks.map(({ id, title }) => (
             <li key={id}>
               <Link
