@@ -8,7 +8,7 @@ import type { SavedApp } from "@clanki/client/message-items";
 import { describeSavedApp } from "@clanki/client/saved-app";
 import { ActivityDot } from "#/components/activity-dot.tsx";
 import { AppIcon } from "#/components/app-icon.tsx";
-import { useGrowIn } from "#/lib/motion.ts";
+import { pop, usePopIn } from "#/lib/motion.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -19,7 +19,8 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
   const { data: apps } = useScreenQuery(appsQuery());
   // Only of a card that the user saw while the app was made. The chat adds a card again when it scrolls.
   const [makingHeight, setMakingHeight] = useState<number | null>(null);
-  const growIn = useGrowIn(0.95, 200);
+  const popIn = usePopIn(0.95, 60);
+  const hasBecomeReady = makingHeight !== null && !app.isMaking;
   const { name, icon, status } = describeSavedApp(app, apps);
   return (
     <Pressable
@@ -44,7 +45,13 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <AppIcon icon={icon} isLarge />
+      {/* The key adds it again, which plays the animation. */}
+      <Animated.View
+        key={hasBecomeReady ? "ready" : "still"}
+        {...(hasBecomeReady ? { entering: pop } : null)}
+      >
+        <AppIcon icon={icon} isLarge />
+      </Animated.View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: colors.text, fontSize: 18, lineHeight: 24, fontWeight: "600" }}>
           {name}
@@ -58,7 +65,7 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
       </View>
       {app.isMaking ? null : (
         <Animated.View
-          {...(makingHeight === null ? null : { entering: growIn })}
+          {...(hasBecomeReady ? { entering: popIn } : null)}
           style={{
             paddingVertical: 8,
             paddingHorizontal: 18,

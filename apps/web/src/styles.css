@@ -117,6 +117,40 @@
 /* Tailwind's own is too weak to notice in a short animation. */
 @theme {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A spring with a bounce of 0.3 and a duration of 0.3s, for an animation of 360ms. Only for rare moments. */
+  --ease-spring: linear(
+    0,
+    0.072,
+    0.233,
+    0.423,
+    0.605,
+    0.757,
+    0.874,
+    0.955,
+    1.006,
+    1.034,
+    1.045,
+    1.045,
+    1.039,
+    1.031,
+    1.022,
+    1.014,
+    1.008,
+    1.004,
+    1
+  );
+  --animate-pop: pop 440ms;
+}
+
+/* For what is already on the screen, so it begins and ends at its own size. */
+@keyframes pop {
+  from {
+    animation-timing-function: var(--ease-out);
+  }
+  18% {
+    scale: 1.08;
+    animation-timing-function: var(--ease-spring);
+  }
 }
 
 /* At least 44 pixels for a finger, also when it looks smaller. */

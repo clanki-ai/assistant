@@ -23,9 +23,14 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
   if (app.isMaking && !hasSeenMaking) {
     setHasSeenMaking(true);
   }
+  const hasBecomeReady = hasSeenMaking && !app.isMaking;
   const content = (
     <>
-      <AppIcon icon={icon} size="large" />
+      <AppIcon
+        icon={icon}
+        size="large"
+        className={hasBecomeReady ? "motion-safe:animate-pop" : undefined}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-heading text-lg font-medium wrap-anywhere">{name}</span>
         <span className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -50,8 +55,8 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
         className={cn(
           buttonVariants(),
           "motion-safe:group-active:scale-97",
-          hasSeenMaking &&
-            "animate-in duration-200 ease-out fade-in-0 zoom-in-95 motion-reduce:zoom-in-100",
+          hasBecomeReady &&
+            "animate-in delay-60 duration-360 ease-spring fill-mode-backwards fade-in-0 zoom-in-95 motion-reduce:zoom-in-100",
         )}
       >
         Open

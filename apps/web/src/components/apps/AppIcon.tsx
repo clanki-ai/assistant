@@ -172,15 +172,17 @@ const SIZES = {
 export function AppIcon({
   icon: { symbol, color },
   size = "medium",
+  className,
 }: {
   icon: AppIconValue;
   size?: keyof typeof SIZES;
+  className?: string | undefined;
 }) {
   const Drawing = SYMBOLS[symbol];
   const { tile, drawing } = SIZES[size];
   return (
     <span
-      className={cn("flex shrink-0 items-center justify-center text-white", tile)}
+      className={cn("flex shrink-0 items-center justify-center text-white", tile, className)}
       style={{ backgroundColor: APP_COLOR_VALUES[color] }}
       aria-hidden
     >
