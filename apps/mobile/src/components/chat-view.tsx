@@ -6,13 +6,13 @@ import { SymbolView } from "expo-symbols";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Linking,
   Pressable,
   Text,
   View,
   type ViewProps,
 } from "react-native";
+import { KeyboardAvoidingView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApprovals } from "@clanki/client/approvals";
@@ -218,6 +218,8 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   // Undefined until it is known.
   const modelChoice = chat ?? newChatChoice ?? settings.data?.chat;
   const bottomSpace = Math.max(insets.bottom + 8, 12);
+  // There is no home indicator above the keyboard.
+  const keyboardOffset = bottomSpace - 12;
   const [footerHeight, setFooterHeight] = useState(COMPOSER_HEIGHT + bottomSpace);
 
   // Null until the list is there, or the notice would show for a moment.
@@ -233,15 +235,14 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       : null;
 
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      // There is no home indicator above the keyboard.
-      keyboardVerticalOffset={12 - bottomSpace}
-      style={{ flex: 1 }}
-    >
-      {/* The padding for the keyboard does not move what is absolute, so that needs a parent. */}
-      <View style={{ flex: 1 }}>
-        <Stack.Screen options={{ title: chat?.parentId ? chat.title : "Chat" }} />
+    <View style={{ flex: 1 }}>
+      <Stack.Screen options={{ title: chat?.parentId ? chat.title : "Chat" }} />
+      <KeyboardAvoidingView
+        // Moves the list and only then resizes it, because a new layout for each frame would stutter.
+        behavior="translate-with-padding"
+        keyboardVerticalOffset={-keyboardOffset}
+        style={{ flex: 1 }}
+      >
         {/* Also without a chat: the blur of iOS is only turned off for a list that is there when the screen appears. */}
         <FlatList
           ref={list}
@@ -307,23 +308,33 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           scrollIndicatorInsets={{ top: footerHeight, bottom: headerHeight }}
           automaticallyAdjustsScrollIndicatorInsets={false}
         />
-        {chat ? null : (
+      </KeyboardAvoidingView>
+      {chat ? null : (
+        <KeyboardAvoidingView
+          pointerEvents="none"
+          behavior="padding"
+          keyboardVerticalOffset={-keyboardOffset}
+          style={{ position: "absolute", left: 20, right: 20, top: 0, bottom: 0 }}
+        >
           <View
-            pointerEvents="none"
             style={{
-              position: "absolute",
-              left: 20,
-              right: 20,
-              top: headerHeight,
-              bottom: footerHeight,
+              flex: 1,
               justifyContent: "center",
+              marginTop: headerHeight,
+              marginBottom: footerHeight,
             }}
           >
             {chatId === null ? <Welcome /> : null}
             {chatId !== null && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
           </View>
-        )}
-        <EdgeFade edge="top" height={headerHeight + 12} />
+        </KeyboardAvoidingView>
+      )}
+      <EdgeFade edge="top" height={headerHeight + 12} />
+      <KeyboardStickyView
+        pointerEvents="box-none"
+        offset={{ opened: keyboardOffset }}
+        style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
+      >
         <EdgeFade edge="bottom" height={footerHeight + 24} />
         {/* Would cover the choices of a card. */}
         {isAtEnd || wish ? null : (
@@ -453,7 +464,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             }}
           />
         </View>
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardStickyView>
+    </View>
   );
 }

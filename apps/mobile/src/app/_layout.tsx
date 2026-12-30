@@ -1,5 +1,6 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar, useColorScheme } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { ClientContext } from "@clanki/client/react";
 import { useAppUpdate } from "#/lib/app-update.ts";
@@ -34,17 +35,19 @@ export default function Layout() {
   return (
     <ClientContext value={client}>
       <ThemeProvider value={theme}>
-        <AppUpdate />
-        {/* By itself, it follows iOS instead of the theme that the user chose. */}
-        <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
-        <Stack>
-          <Stack.Protected guard={session !== null}>
-            <Stack.Screen name="(connected)" options={{ headerShown: false }} />
-          </Stack.Protected>
-          <Stack.Protected guard={session === null}>
-            <Stack.Screen name="connect" options={{ title: "" }} />
-          </Stack.Protected>
-        </Stack>
+        <KeyboardProvider>
+          <AppUpdate />
+          {/* By itself, it follows iOS instead of the theme that the user chose. */}
+          <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+          <Stack>
+            <Stack.Protected guard={session !== null}>
+              <Stack.Screen name="(connected)" options={{ headerShown: false }} />
+            </Stack.Protected>
+            <Stack.Protected guard={session === null}>
+              <Stack.Screen name="connect" options={{ title: "" }} />
+            </Stack.Protected>
+          </Stack>
+        </KeyboardProvider>
       </ThemeProvider>
     </ClientContext>
   );
