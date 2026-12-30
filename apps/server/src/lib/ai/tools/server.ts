@@ -201,6 +201,8 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
       description: `Create an automation that runs when entity rows change, or on a schedule. The input schema explains each trigger and step.
 
 - Always give a description, in the language of the user: one or two plain sentences about what the automation does for them. They see the name, the description and when it runs before they approve, and the steps only when they open the details.
+- Let a schedule run as rarely as is still useful, and only between 8:00 and 22:00 unless the user asks for other hours. When a change of a row can start it instead, use that.
+- A watch for one thing, such as "let me know when my parcel arrives", needs an end: say in its description and brief what ends it, and a last day that makes sense. Have the brief report when that is reached. It does not stop by itself.
 - In a prompt or brief, call a table by its name in words, such as "Phone call" for phone_call, also in another language: the user then sees an icon next to it.
 - The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`,
       inputSchema: toToolInput(createAutomationToolSchema),
