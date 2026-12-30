@@ -85,7 +85,7 @@ const prepare = (notification: Parameters<typeof sendToPhones>[0]) =>
 const send = (notification: Parameters<typeof sendToPhones>[0]) =>
   Effect.flatMap(prepare(notification), (phones) => Effect.forEach(phones, sendToPhone));
 
-it.effect("tells Expo only that there is something, and in which chat", () =>
+it.effect("sends the text of the chat, or else only what there is", () =>
   Effect.gen(function* () {
     yield* connect(PHONE);
     accept("receipt-1");
@@ -94,14 +94,19 @@ it.effect("tells Expo only that there is something, and in which chat", () =>
     yield* send(about);
     yield* send({ ...about, about: "approval" });
     accept("receipt-3");
-    yield* send({ ...about, about: "question", taskId: "task-1" });
+    yield* send({ ...about, about: "question", taskId: "task-1", text: "Which day?" });
 
-    const rest = { to: PHONE, sound: "default", data: { chatId: "chat-1" }, collapseId: "chat-1" };
+    const rest = {
+      to: PHONE,
+      sound: "default",
+      data: { chatId: "chat-1" },
+      collapseId: "chat-1",
+    };
     expect(sentBodies()).toStrictEqual([
       [{ ...rest, body: "You have a new message." }],
       [{ ...rest, body: "Clanki needs your approval." }],
       // Leads to the chat, but stays when the chat has news.
-      [{ ...rest, body: "Clanki has a question for you.", collapseId: "task-1" }],
+      [{ ...rest, body: "Which day?", collapseId: "task-1" }],
     ]);
   }).pipe(Effect.provide(services)),
 );

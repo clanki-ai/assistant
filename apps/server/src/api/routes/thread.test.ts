@@ -220,7 +220,7 @@ it("notifies the phone when the chat answered a report, and not of the task itse
   await settled(chatId, 4);
 
   expect(await database.db.select().from(jobs)).toMatchObject([
-    { type: "notification", payload: JSON.stringify({ chatId, about: "answer" }) },
+    { type: "notification", payload: JSON.stringify({ chatId, about: "answer", text: "Ok." }) },
   ]);
 });
 
@@ -372,7 +372,9 @@ it("leads a notification about a task to the thread, and tells the thread what t
   expect(requests).toMatchObject([{ type: "question", id: "ask-1", questions: [DATE] }]);
   await vi.waitFor(async () => {
     const payloads = (await database.db.select().from(jobs)).map(({ payload }) => payload);
-    expect(payloads).toContain(JSON.stringify({ chatId, taskId: id, about: "question" }));
+    expect(payloads).toContain(
+      JSON.stringify({ chatId, taskId: id, about: "question", text: DATE.question }),
+    );
   });
   let state = "";
   script.set("What does it need?", async (turn) => {

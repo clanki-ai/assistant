@@ -20,6 +20,7 @@ import {
   questionsSchema,
   storedReplySchema,
 } from "@clanki/contracts/chats/questions";
+import { previewAnswer } from "./preview.ts";
 import { readText } from "./read-text.ts";
 import { planTaskRetry } from "./task-retries.ts";
 import {
@@ -605,7 +606,7 @@ export const saveAnswer = Effect.fnUntraced(function* (
       ...closeToolCalls(db, chatId),
       // The answer to the report of a task notifies instead.
       ...(status === "done" && parentId === null && !isReplaced && !isSilent(answer)
-        ? [notifyPhones(db, { chatId, about: "answer" })]
+        ? [notifyPhones(db, { chatId, about: "answer", text: previewAnswer(parts) })]
         : []),
       ...(retryAt
         ? [planTaskRetry(db, { taskId: chatId, userId: chat.userId, answerId: answer.id }, retryAt)]

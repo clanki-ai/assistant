@@ -203,7 +203,7 @@ describe("a question of the assistant", () => {
     expect(await loadThread()).toStrictEqual({ id, activity: "asking" });
     await vi.waitFor(async () =>
       expect(await notifications()).toStrictEqual([
-        ["notification", { chatId: id, about: "question" }],
+        ["notification", { chatId: id, about: "question", text: "Which colour?" }],
       ]),
     );
 
@@ -511,7 +511,7 @@ describe("chats", () => {
 
     await decide(id, "call-1", "approve");
     await waitForAnswer(id);
-    const answer = ["notification", { chatId: id, about: "answer" }];
+    const answer = ["notification", { chatId: id, about: "answer", text: "Done." }];
     expect(await notifications()).toStrictEqual([approval, answer]);
   });
 
