@@ -2,10 +2,11 @@ import * as Schema from "effect/Schema";
 
 import { modelChoiceSchema } from "../providers/model.ts";
 import { nonEmptyStringSchema, trimmed, withDefault } from "../schema.ts";
+import { chatFileMimeTypeSchema, MAX_CHAT_FILE_BYTES, MAX_CHAT_FILE_NAME } from "./files.ts";
 import {
   chatImageMimeTypeSchema,
   MAX_CHAT_IMAGE_BYTES,
-  MAX_CHAT_IMAGES_PER_MESSAGE,
+  MAX_CHAT_ATTACHMENTS_PER_MESSAGE,
 } from "./images.ts";
 import { questionPartSchema, questionReplySchema, questionsSchema } from "./questions.ts";
 import { taskReportSchema } from "./tasks.ts";
@@ -14,6 +15,11 @@ import { storedToolCallPartSchema, toolCallPartSchema, toolCallStateSchema } fro
 const textTypeSchema = Schema.Literals(["text", "reasoning"]);
 const textPartSchema = Schema.Struct({ type: textTypeSchema, text: Schema.String });
 const imagePartSchema = Schema.Struct({ type: Schema.Literal("image"), id: Schema.String });
+const filePartSchema = Schema.Struct({
+  type: Schema.Literal("file"),
+  id: Schema.String,
+  name: Schema.String,
+});
 const storedQuestionPartSchema = Schema.Struct({
   type: Schema.Literal("question"),
   id: Schema.String,
@@ -28,6 +34,7 @@ const switchPartSchema = Schema.Struct({
 const chatPartSchema = Schema.Union([
   textPartSchema,
   imagePartSchema,
+  filePartSchema,
   toolCallPartSchema,
   questionPartSchema,
   taskReportSchema,
@@ -37,6 +44,7 @@ const chatPartSchema = Schema.Union([
 export const storedPartSchema = Schema.Union([
   textPartSchema,
   imagePartSchema,
+  filePartSchema,
   storedToolCallPartSchema,
   storedQuestionPartSchema,
   taskReportSchema,
@@ -153,32 +161,40 @@ export const chatStreamEventSchema = Schema.Union([
   ...turnEventSchema.members,
 ]);
 
+const base64Schema = (maxBytes: number) =>
+  Schema.String.check(Schema.isBase64(), Schema.isMaxLength(Math.ceil(maxBytes / 3) * 4));
 const imageSchema = Schema.Struct({
   mimeType: chatImageMimeTypeSchema,
-  data: Schema.String.check(
-    Schema.isBase64(),
-    Schema.isMaxLength(Math.ceil(MAX_CHAT_IMAGE_BYTES / 3) * 4),
-  ),
+  data: base64Schema(MAX_CHAT_IMAGE_BYTES),
+});
+const fileSchema = Schema.Struct({
+  name: trimmed({ minLength: 1, maxLength: MAX_CHAT_FILE_NAME }),
+  mimeType: chatFileMimeTypeSchema,
+  data: base64Schema(MAX_CHAT_FILE_BYTES),
 });
 
 const userMessageFields = {
   text: trimmed({ maxLength: 100_000 }),
-  images: withDefault(
-    Schema.Array(imageSchema).check(Schema.isMaxLength(MAX_CHAT_IMAGES_PER_MESSAGE)),
-    [],
-  ),
+  images: withDefault(Schema.Array(imageSchema), []),
+  files: withDefault(Schema.Array(fileSchema), []),
 };
+type Contents = { text: string; images: readonly unknown[]; files: readonly unknown[] };
 const isNotEmpty = Schema.makeFilter(
-  ({ text, images }: { text: string; images: readonly unknown[] }) =>
-    text.length > 0 || images.length > 0 || "The message is empty",
+  ({ text, images, files }: Contents) =>
+    text.length > 0 || images.length + files.length > 0 || "The message is empty",
 );
-export const userMessageSchema = Schema.Struct(userMessageFields).check(isNotEmpty);
+const hasRoom = Schema.makeFilter(
+  ({ images, files }: Contents) =>
+    images.length + files.length <= MAX_CHAT_ATTACHMENTS_PER_MESSAGE ||
+    `A message can have ${MAX_CHAT_ATTACHMENTS_PER_MESSAGE} photos and files`,
+);
+export const userMessageSchema = Schema.Struct(userMessageFields).check(isNotEmpty, hasRoom);
 
 export const threadMessageSchema = Schema.Struct({
   ...userMessageFields,
   /** For the first message, instead of the one in the settings. */
   modelChoice: Schema.optionalKey(modelChoiceSchema),
-}).check(isNotEmpty);
+}).check(isNotEmpty, hasRoom);
 
 export const updateChatSchema = Schema.Struct({
   provider: Schema.String,

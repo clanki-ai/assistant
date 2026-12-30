@@ -74,6 +74,7 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
     createProvider: (name) => ({
       ...provider,
       displayName: name === "grok" ? "Grok" : "Claude",
+      fileTypes: name === "grok" ? [] : provider.fileTypes,
       openSession: (options) => {
         openedWith(options.tools.map((tool) => tool.name));
         sessionsOpened.push({ provider: name, model: options.model, id: options.id });
@@ -1035,6 +1036,38 @@ it("moves to another provider with the next message, in a new conversation each 
     ["switch", "Back again"],
   ]);
   expect(chat.messages[2]?.parts[0]).toStrictEqual({ type: "switch", to: "Grok" });
+});
+
+const BILL = { name: "bill.pdf", mimeType: "application/pdf", data: "aGk=" };
+
+it("refuses a file that the chosen provider cannot read", async () => {
+  const chatId = await startChat("Hi");
+  await settled(chatId, 2);
+  await choose(chatId, "grok");
+
+  const body = { text: "Pay this", files: [BILL] };
+  const response = await callApi(chatMessagesRoute, "POST", { params: { chatId }, body });
+
+  expect(response.status).toBe(422);
+  expect(JSON.stringify(await response.json())).toContain("Grok cannot read bill.pdf.");
+  expect((await load(chatId)).messages).toHaveLength(2);
+});
+
+it("tells the next provider about a file that it cannot read, sent before the switch", async () => {
+  const busy: PromiseWithResolvers<void> = Promise.withResolvers();
+  script.set("Hi", async ({ onText }) => {
+    await busy.promise;
+    onText("Hello.");
+  });
+  const chatId = await startChat("Hi");
+  const body = { text: "Pay this", files: [BILL] };
+  await callApi(chatMessagesRoute, "POST", { params: { chatId }, body });
+  await choose(chatId, "grok");
+  busy.resolve();
+
+  await settled(chatId, 4);
+  expect(sessionsOpened.at(-1)).toMatchObject({ provider: "grok" });
+  expect(heard.at(-1)).toMatch(/files that you cannot read[^\n]*"bill\.pdf"/);
 });
 
 it("goes on in the same conversation with another model of the provider", async () => {

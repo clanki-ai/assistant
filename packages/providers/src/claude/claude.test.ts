@@ -321,6 +321,22 @@ describe.skipIf(!claude)("Claude", () => {
     expect(messages).toMatch(/image\/png.*What is this\?.*A cat\..*Are you sure\?/);
   });
 
+  it("sends a PDF and a text as documents", async () => {
+    api.script({ type: "text", text: "Two files." });
+    const pdf = Buffer.from("%PDF-1.4").toString("base64");
+    await collect(openSession(), {
+      text: "What are these?",
+      files: [
+        { name: "bill.pdf", mimeType: "application/pdf", data: pdf },
+        { name: "list.txt", mimeType: "text/plain", data: Buffer.from("Crème").toString("base64") },
+      ],
+    });
+
+    const messages = JSON.stringify(api.requests()[0]?.messages);
+    expect(messages).toContain(`"media_type":"application/pdf","data":"${pdf}"`);
+    expect(messages).toMatch(/bill\.pdf.*Crème.*What are these\?/);
+  });
+
   it("sends the current system prompt in an old chat, and the same one when nothing changed", async () => {
     const { id } = openSession();
     const send = async (systemPrompt: string) => {

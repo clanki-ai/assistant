@@ -45,11 +45,13 @@ import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskRequests } from "#/components/task-requests.tsx";
 import { Welcome } from "#/components/welcome.tsx";
 import { useUnfinishedInput } from "#/lib/app-update.ts";
+import { isImage, type PickedFile, pickFiles, readFile } from "#/lib/pick-files.ts";
 import { type PickedImage, pickImages, readImage, takePhoto } from "#/lib/pick-images.ts";
 import { type SharedItems, useSharedItems } from "#/lib/shared-items.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
-import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
+import { ChatFileError } from "@clanki/contracts/chats/files";
+import { MAX_CHAT_ATTACHMENTS_PER_MESSAGE } from "@clanki/contracts/chats/images";
 import { withoutSilence } from "@clanki/contracts/chats/silence";
 import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
@@ -71,7 +73,8 @@ function Cell({ item, style, ...props }: ViewProps & { item: Row }) {
 
 const ANY_PART = { viewAreaCoveragePercentThreshold: 0 };
 
-const ATTACH_ERROR = "Choose another photo, or try again.";
+const ATTACH_ERROR = "Choose another photo or file, or try again.";
+const TOO_MANY = `A message can have ${MAX_CHAT_ATTACHMENTS_PER_MESSAGE} photos and files, so the rest was left out.`;
 
 type ChatViewProps = {
   chatId: string | null;
@@ -96,6 +99,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const isAtEnd = scrolledBackChatId === null || scrolledBackChatId !== chatId;
   const [draft, setDraft] = useState("");
   const [images, setImages] = useState<readonly PickedImage[]>([]);
+  const [files, setFiles] = useState<readonly PickedFile[]>([]);
   const [isPicking, setIsPicking] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [isCameraRefused, setIsCameraRefused] = useState(false);
@@ -134,7 +138,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const older = useOlderMessages(chat);
   const today = useToday();
   const rows: Row[] = chat ? [END_ROW, ...withoutSilence(chat.messages).toReversed()] : [];
-  useUnfinishedInput(draft.trim() !== "" || images.length > 0 || isSending);
+  useUnfinishedInput(draft.trim() !== "" || images.length + files.length > 0 || isSending);
 
   // `OngoingTasks` says so when these did not load.
   const { data: tasks } = useScreenQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
@@ -170,7 +174,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
     }
   };
 
-  const room = MAX_CHAT_IMAGES_PER_MESSAGE - images.length;
+  const room = MAX_CHAT_ATTACHMENTS_PER_MESSAGE - images.length - files.length;
   const attach = async (uris: readonly string[]) => {
     setAttachError(null);
     setImages((current) => [...current, ...uris.map((uri) => ({ id: uri, uri, image: null }))]);
@@ -184,6 +188,28 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
         setAttachError(ATTACH_ERROR);
       }
     }
+  };
+  const attachFiles = async () => {
+    setIsPicking(true);
+    setAttachError(null);
+    setIsCameraRefused(false);
+    try {
+      const picked = await pickFiles(fileTypes);
+      const added = picked.slice(0, room);
+      const uris = added.filter((file) => isImage(file)).map(({ uri }) => uri);
+      // Not awaited: they show at once, but take longer to read than files.
+      void attach(uris);
+      for (const file of added.filter((other) => !isImage(other))) {
+        const read = await readFile(file, fileTypes);
+        setFiles((current) => [...current, read]);
+      }
+      if (picked.length > room) {
+        setAttachError(TOO_MANY);
+      }
+    } catch (error_) {
+      setAttachError(error_ instanceof ChatFileError ? error_.message : ATTACH_ERROR);
+    }
+    setIsPicking(false);
   };
   const pick = async (choose: () => Promise<string[]>) => {
     setIsPicking(true);
@@ -213,15 +239,16 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       await attach(imageUris.slice(0, room));
     }
     if (imageUris.length > room) {
-      setAttachError(
-        `A message can have ${MAX_CHAT_IMAGES_PER_MESSAGE} photos, so the rest was left out.`,
-      );
+      setAttachError(TOO_MANY);
     }
   };
   useSharedItems(takesSharedItems ? addShared : null);
 
   // Undefined until it is known.
   const modelChoice = chat ?? newChatChoice ?? settings.data?.chat;
+  // Until the providers are there, only images, which each of them takes.
+  const fileTypes =
+    providers.data?.find(({ name }) => name === modelChoice?.provider)?.fileTypes ?? [];
   const bottomSpace = Math.max(insets.bottom + 8, 12);
   // There is no home indicator above the keyboard.
   const keyboardOffset = bottomSpace - 12;
@@ -406,7 +433,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           />
           <ErrorAlert title="Could not take the message back" error={takeBack.error} />
           <ErrorAlert title="Could not change the model" error={changeModel.error} />
-          <ErrorAlert title="Could not add the photos" error={attachError} />
+          <ErrorAlert title="Could not add the photos or files" error={attachError} />
           <ErrorAlert
             title="Could not open the camera"
             error={isCameraRefused ? "Clanki may not use the camera. Allow it in Settings." : null}
@@ -448,6 +475,8 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             isAttaching={isPicking || images.some(({ image }) => image === null)}
             text={draft}
             images={images}
+            files={files}
+            hasRoom={room > 0}
             modelPicker={
               providers.data && modelChoice !== undefined ? (
                 <ModelPicker
@@ -463,6 +492,10 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             }
             onTakePhoto={() => void attachFromCamera()}
             onChoosePhotos={() => void pick(() => pickImages(room))}
+            onChooseFiles={() => void attachFiles()}
+            onRemoveFile={(removed) =>
+              setFiles((current) => current.filter(({ id }) => id !== removed.id))
+            }
             onRemoveImage={(removed) =>
               setImages((current) => current.filter(({ id }) => id !== removed.id))
             }
@@ -470,7 +503,11 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             onSend={() => {
               const text = draft.trim();
               setDraft("");
-              const message = { text, images: images.flatMap(({ image }) => image ?? []) };
+              const message = {
+                text,
+                images: images.flatMap(({ image }) => image ?? []),
+                files: files.map(({ file }) => file),
+              };
               send(message, {
                 modelChoice: newChatChoice ?? undefined,
                 onSent: () => {
@@ -480,6 +517,9 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                     current.filter(
                       ({ image }) => image === null || !message.images.includes(image),
                     ),
+                  );
+                  setFiles((current) =>
+                    current.filter(({ file }) => !message.files.includes(file)),
                   );
                   scrollToLatest();
                 },

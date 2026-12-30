@@ -8,7 +8,7 @@ import { readText } from "./read-text.ts";
 export function describeMessage({ role, parts }: Pick<ChatMessage, "role" | "parts">): string {
   const text = readText(parts);
   if (role === "user") {
-    return text || "See the attached image.";
+    return text || "See what is attached.";
   }
   const reports = parts.filter((part) => part.type === "report");
   return reports.length > 0
@@ -31,6 +31,11 @@ const describeReport = ({ taskId, title, status, error, text }: TaskReport) =>
       : `${status === "done" ? "Its answer" : "What it wrote until then, which is not a finished answer"}:\n\n${text}`,
     "</task_report>",
   ].join("\n");
+
+export const describeUnreadableFiles = (files: ReadonlyArray<{ name: string }>) =>
+  files.length === 0
+    ? undefined
+    : `[Note from Clanki: the user attached files that you cannot read, so tell them: ${files.map(({ name }) => JSON.stringify(name)).join(", ")}.]`;
 
 /** The vendor may not save a turn that was stopped, and with it what the task has to do. */
 export function describeUnfinishedWork(history: readonly ChatMessage[]): string | undefined {

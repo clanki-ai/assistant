@@ -12,6 +12,7 @@ import { BodyText } from "#/components/body-text.tsx";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatTime } from "@clanki/client/format-time";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { FileChip } from "#/components/file-chip.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { QuestionCard } from "#/components/question-card.tsx";
 import { SavedAppCard } from "#/components/saved-app-card.tsx";
@@ -143,6 +144,8 @@ function MessageItemView({
       );
     case "image":
       return <Attachment chatId={chatId} imageId={item.imageId} />;
+    case "file":
+      return <FileChip name={item.name} />;
     case "question":
       return <QuestionCard chatId={chatId} part={item.part} />;
     case "approval":

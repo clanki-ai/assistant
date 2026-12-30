@@ -176,7 +176,7 @@ it.effect("shows the first message without loading the thread that it makes", ()
     server.answer(EVENTS, eventStream().answer);
     const thread = yield* open(threadQuery());
     expect(thread.read().data).toBeNull();
-    yield* sendMessage({ chatId: undefined, message: { text: "Hi", images: [] } });
+    yield* sendMessage({ chatId: undefined, message: { text: "Hi", images: [], files: [] } });
     const chat = yield* open(chatQuery("1"));
     expect(chat.read().data).toStrictEqual(makeChat("running", "Hi"));
     expect(thread.read().data).toStrictEqual({ id: "1", activity: "running" });
@@ -280,7 +280,7 @@ describe("a change elsewhere", () => {
     Effect.gen(function* () {
       const { server, connect, change, end } = follow();
       server.answer("POST /api/thread", data(makeChat("running")));
-      yield* sendMessage({ chatId: undefined, message: { text: "Hi", images: [] } });
+      yield* sendMessage({ chatId: undefined, message: { text: "Hi", images: [], files: [] } });
       const chat = yield* open(chatQuery("1"));
       server.answer(CHAT, data(makeChat("done")));
       yield* end;
@@ -381,7 +381,7 @@ it.effect("sends a message only once the model that the user chose before it is 
     const choosing = yield* Effect.forkChild(changeChatModel({ chatId: "1", choice }));
     yield* settle;
     expect(chat.read().data).toMatchObject(choice);
-    const message = { text: "Hi", images: [] };
+    const message = { text: "Hi", images: [], files: [] };
     const sending = yield* Effect.forkChild(sendMessage({ chatId: "1", message }));
     yield* settle;
     expect(server.requests).not.toContain("POST /api/chats/1/messages?after=1");
@@ -401,7 +401,7 @@ const toLines = (chat: Chat | undefined) =>
   ]);
 
 describe("a message that is on its way", () => {
-  const message = { text: "Hi", images: [] };
+  const message = { text: "Hi", images: [], files: [] };
 
   it.effect("shows at once, with an answer that begins, and goes away when it fails", () =>
     Effect.gen(function* () {
@@ -457,7 +457,7 @@ describe("a long chat", () => {
     error: null,
     parts: [],
   };
-  const message = { text: "Hi", images: [] };
+  const message = { text: "Hi", images: [], files: [] };
 
   it.effect("keeps its older messages when the server sends only the new ones", () =>
     Effect.gen(function* () {
@@ -620,7 +620,7 @@ describe("a chat in pages", () => {
 });
 
 describe("a sent message without a reply", () => {
-  const message = { text: "Hi", images: [] };
+  const message = { text: "Hi", images: [], files: [] };
   const mine: ChatMessage = {
     id: 3,
     role: "user",

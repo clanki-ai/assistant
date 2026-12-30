@@ -1,20 +1,36 @@
-import { ArrowUp, Paperclip, X } from "lucide-react";
+import { ArrowUp, FileText, Paperclip, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { ChatFileError, type ChatFileMimeType, readChatFile } from "@clanki/contracts/chats/files";
 import {
   CHAT_IMAGE_ACCEPT,
   ChatImageError,
-  MAX_CHAT_IMAGES_PER_MESSAGE,
+  MAX_CHAT_ATTACHMENTS_PER_MESSAGE,
   readChatImage,
 } from "@clanki/contracts/chats/images";
 import type { UserMessageInput } from "@clanki/contracts/chats/types";
 import { Button } from "@/components/ui/button";
 
-type PendingImage = { id: string; image: UserMessageInput["images"][number] };
+type Pending = { id: string } & (
+  | { type: "image"; image: UserMessageInput["images"][number] }
+  | { type: "file"; file: UserMessageInput["files"][number] }
+);
+
+const readPending = async (
+  file: File,
+  fileTypes: readonly ChatFileMimeType[],
+): Promise<Pending> => {
+  const id = crypto.randomUUID();
+  return file.type.startsWith("image/")
+    ? { id, type: "image", image: await readChatImage(file) }
+    : { id, type: "file", file: await readChatFile(file, fileTypes) };
+};
 
 type ChatComposerProps = {
   modelPicker: ReactNode;
+  /** What the chosen AI can read, besides images. */
+  fileTypes: readonly ChatFileMimeType[];
   /** A message that the user took back, to go on writing it. */
   returned: { text: string } | null;
   isSending: boolean;
@@ -24,7 +40,13 @@ type ChatComposerProps = {
   ) => void;
 };
 
-export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatComposerProps) {
+export function ChatComposer({
+  modelPicker,
+  fileTypes,
+  returned,
+  isSending,
+  onSend,
+}: ChatComposerProps) {
   const [input, setInput] = useState("");
   const [lastReturned, setLastReturned] = useState(returned);
   if (returned !== lastReturned) {
@@ -33,35 +55,35 @@ export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatC
       setInput(returned.text);
     }
   }
-  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
-  const [imageError, setImageError] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const canSend = (input.trim().length > 0 || pendingImages.length > 0) && !isSending;
+  const canSend = (input.trim().length > 0 || pending.length > 0) && !isSending;
 
-  const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
     event.target.value = "";
-    const availableSlots = MAX_CHAT_IMAGES_PER_MESSAGE - pendingImages.length;
-    setImageError(
+    const availableSlots = MAX_CHAT_ATTACHMENTS_PER_MESSAGE - pending.length;
+    setAttachError(
       files.length > availableSlots
-        ? `Only ${availableSlots} more image(s) can be added to this message.`
+        ? `Only ${availableSlots} more file(s) can be added to this message.`
         : null,
     );
 
-    const added: PendingImage[] = [];
+    const added: Pending[] = [];
     for (const file of files.slice(0, availableSlots)) {
       try {
-        added.push({ id: crypto.randomUUID(), image: await readChatImage(file) });
+        added.push(await readPending(file, fileTypes));
       } catch (readError) {
-        setImageError(
-          readError instanceof ChatImageError
+        setAttachError(
+          readError instanceof ChatImageError || readError instanceof ChatFileError
             ? readError.message
-            : "Could not read the selected image.",
+            : `Could not read ${file.name}.`,
         );
       }
     }
-    setPendingImages((current) => [...current, ...added]);
+    setPending((current) => [...current, ...added]);
   };
 
   const handleSubmit = (event: React.SubmitEvent) => {
@@ -69,16 +91,20 @@ export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatC
     if (!canSend) {
       return;
     }
-    setImageError(null);
+    setAttachError(null);
     const text = input.trim();
     setInput("");
     onSend(
-      { text, images: pendingImages.map(({ image }) => image) },
+      {
+        text,
+        images: pending.flatMap((item) => (item.type === "image" ? item.image : [])),
+        files: pending.flatMap((item) => (item.type === "file" ? item.file : [])),
+      },
       {
         onSent: () => {
           // It is back in the field when it seemed to fail. The user can have gone on writing.
           setInput((current) => (current.trim() === text ? "" : current));
-          setPendingImages((current) => current.filter((image) => !pendingImages.includes(image)));
+          setPending((current) => current.filter((item) => !pending.includes(item)));
         },
         onFailed: () =>
           setInput((current) => [text, current].filter((part) => part.trim() !== "").join("\n\n")),
@@ -88,25 +114,35 @@ export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatC
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <ErrorAlert title="Could not attach the image" error={imageError} />
+      <ErrorAlert title="Could not attach the file" error={attachError} />
 
       <div className="rounded-4xl border border-control bg-card transition-colors has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring">
-        {pendingImages.length > 0 ? (
+        {pending.length > 0 ? (
           <div className="flex flex-wrap gap-2 px-4 pt-4">
-            {pendingImages.map(({ id, image }) => (
-              <div key={id} className="relative overflow-hidden rounded-xl border border-border">
-                <img
-                  src={`data:${image.mimeType};base64,${image.data}`}
-                  alt="Pending upload"
-                  className="size-20 object-cover"
-                />
+            {pending.map((item) => (
+              <div
+                key={item.id}
+                className="relative overflow-hidden rounded-xl border border-border"
+              >
+                {item.type === "image" ? (
+                  <img
+                    src={`data:${item.image.mimeType};base64,${item.image.data}`}
+                    alt="Pending upload"
+                    className="size-20 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 max-w-60 items-center gap-2 pr-9 pl-3 text-sm">
+                    <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="truncate">{item.file.name}</span>
+                  </div>
+                )}
                 <Button
                   size="icon-xs"
                   variant="secondary"
                   className="absolute top-1 right-1"
-                  aria-label="Remove image"
+                  aria-label={item.type === "image" ? "Remove image" : `Remove ${item.file.name}`}
                   onClick={() =>
-                    setPendingImages((current) => current.filter((item) => item.id !== id))
+                    setPending((current) => current.filter(({ id }) => id !== item.id))
                   }
                 >
                   <X className="size-3" aria-hidden />
@@ -137,20 +173,20 @@ export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatC
           <input
             ref={fileInputRef}
             type="file"
-            accept={CHAT_IMAGE_ACCEPT}
+            accept={[CHAT_IMAGE_ACCEPT, ...fileTypes].join(",")}
             multiple
             hidden
             onChange={(event) => {
-              void handleImageSelection(event);
+              void handleSelection(event);
             }}
           />
           <Button
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
-            disabled={isSending || pendingImages.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
-            aria-label="Attach image"
-            title="Attach image"
+            disabled={isSending || pending.length >= MAX_CHAT_ATTACHMENTS_PER_MESSAGE}
+            aria-label="Attach file"
+            title="Attach file"
             onClick={() => fileInputRef.current?.click()}
           >
             <Paperclip aria-hidden />

@@ -6,7 +6,7 @@ import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 
-import { sendMessage } from "./messages.ts";
+import { requireReadableFiles, sendMessage } from "./messages.ts";
 import { getChat } from "./read-chat.ts";
 import { startTurn } from "./start-turn.ts";
 import { closeThread, findThreadRow, listTaskRows, type NewMessage } from "./store.ts";
@@ -39,7 +39,10 @@ export const sendToThread = Effect.fnUntraced(function* (
       return yield* sendMessage(thread.id, userId, input);
     }
     const choice = yield* modelChoice ? requireModelChoice(modelChoice) : getModelForNewThread;
-    const title = input.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) || "Image";
+    yield* requireReadableFiles(choice.provider, input);
+    const title =
+      input.text.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH) ||
+      (input.files[0]?.name ?? "Image");
     const chat = createThread(userId, choice, title);
     const message: NewMessage = { ...input, role: "user" };
     yield* alone(chat.id, startTurn({ chat, values: chat, message, waiting: [], history: [] }));

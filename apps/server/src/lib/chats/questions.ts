@@ -65,7 +65,7 @@ export const answerQuestion = Effect.fnUntraced(function* (
     }
     const text = describeReply(questions, reply);
     if (text !== "") {
-      yield* addMessage(chat, { role: "user", text, images: [] });
+      yield* addMessage(chat, { role: "user", text, images: [], files: [] });
     }
     // Last, so that the user can try again when the message could not be sent.
     yield* saveLateReply(chatId, questionId, reply);

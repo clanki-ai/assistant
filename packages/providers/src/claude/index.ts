@@ -111,7 +111,11 @@ function createToolServer(tools: readonly AgentTool[], turn: Turn) {
 }
 
 // oxlint-disable-next-line typescript/require-await -- the SDK takes an async iterable
-async function* toPrompt({ text, images = [] }: UserMessage): AsyncGenerator<SDKUserMessage> {
+async function* toPrompt({
+  text,
+  images = [],
+  files = [],
+}: UserMessage): AsyncGenerator<SDKUserMessage> {
   yield {
     type: "user",
     parent_tool_use_id: null,
@@ -121,6 +125,18 @@ async function* toPrompt({ text, images = [] }: UserMessage): AsyncGenerator<SDK
         ...images.map(({ data, mimeType }) => ({
           type: "image" as const,
           source: { type: "base64" as const, media_type: mimeType, data },
+        })),
+        ...files.map(({ name, mimeType, data }) => ({
+          type: "document" as const,
+          title: name,
+          source:
+            mimeType === "text/plain"
+              ? {
+                  type: "text" as const,
+                  media_type: mimeType,
+                  data: Buffer.from(data, "base64").toString("utf8"),
+                }
+              : { type: "base64" as const, media_type: mimeType, data },
         })),
         { type: "text", text },
       ],
@@ -366,6 +382,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
   return {
     displayName: "Claude",
     sharesSignIn: true,
+    fileTypes: ["application/pdf", "text/plain"],
     needsSignInCode: true,
     signInMethods: CLAUDE_SIGN_IN_METHODS,
 

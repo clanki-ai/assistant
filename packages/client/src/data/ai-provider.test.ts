@@ -12,6 +12,7 @@ const provider = {
   displayName: "Acme",
   status: { state: "signed-out", message: "Not signed in" },
   sharesSignIn: false,
+  fileTypes: [],
   signInMethods: [],
   signIn: null,
 };

@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { chatFileMimeTypeSchema } from "../chats/files.ts";
 import { modelChoiceSchema } from "../providers/model.ts";
 import { usageLimitSchema } from "../providers/limits.ts";
 import { providerStatusSchema } from "../providers/status.ts";
@@ -67,6 +68,8 @@ export const providerInfoSchema = Schema.Struct({
   displayName: Schema.String,
   status: providerStatusSchema,
   sharesSignIn: Schema.Boolean,
+  /** What it can read, besides images. */
+  fileTypes: Schema.Array(chatFileMimeTypeSchema),
   /** The first is the usual one. Empty when there is nothing to choose. */
   signInMethods: Schema.Array(signInMethodSchema),
   signIn: Schema.NullOr(signInStepSchema),

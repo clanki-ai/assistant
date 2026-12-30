@@ -366,6 +366,7 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
   return {
     displayName: "Grok",
     sharesSignIn: false,
+    fileTypes: [],
     needsSignInCode: false,
     signInMethods: [],
 

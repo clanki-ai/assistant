@@ -21,7 +21,7 @@ import * as Schema from "effect/Schema";
 
 import { type Database, Db, query } from "@clanki/db/service";
 import {
-  chatImages,
+  chatAttachments,
   chatMessages as messages,
   chats,
   chatToolCalls as toolCalls,
@@ -44,6 +44,7 @@ import {
   type ToolCallStep,
 } from "@clanki/contracts/chats/call-steps";
 import { INTERRUPTED } from "@clanki/contracts/chats/turn-events";
+import { chatFileMimeTypeSchema } from "@clanki/contracts/chats/files";
 import { chatImageMimeTypeSchema } from "@clanki/contracts/chats/images";
 import { isSilent } from "@clanki/contracts/chats/silence";
 import type { TaskReport } from "@clanki/contracts/chats/tasks";
@@ -126,6 +127,7 @@ const isOpen = or(eq(chats.isThread, true), eq(parents.isThread, true));
 
 const parseInserted = Schema.decodeUnknownSync(Schema.Tuple([Schema.Struct({ id: Schema.Int })]));
 const parseImageType = Schema.decodeUnknownSync(chatImageMimeTypeSchema);
+const parseFileType = Schema.decodeUnknownSync(chatFileMimeTypeSchema);
 const parseOrigin = Schema.decodeUnknownSync(Schema.fromJsonString(toolOriginSchema));
 const parseQuestions = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ questions: questionsSchema })),
@@ -274,10 +276,12 @@ export const removeWaitingMessage = Effect.fnUntraced(function* (chatId: string,
   if (!message) {
     return yield* Effect.fail(new MessageNotWaiting());
   }
-  const imageIds = parseStoredParts(JSON.parse(message.parts)).flatMap((part) =>
-    part.type === "image" ? part.id : [],
+  const attachmentIds = parseStoredParts(JSON.parse(message.parts)).flatMap((part) =>
+    part.type === "image" || part.type === "file" ? part.id : [],
   );
-  yield* query((db) => db.delete(chatImages).where(inArray(chatImages.id, imageIds)));
+  yield* query((db) =>
+    db.delete(chatAttachments).where(inArray(chatAttachments.id, attachmentIds)),
+  );
 });
 
 /** Questions are in the same table as the calls, because the AI asks them with a tool as well. */
@@ -534,18 +538,21 @@ function toStoredParts(parts: readonly ChatPart[]): string {
 
 export type NewMessage = UserMessageInput & { role: "user" | "clanki" };
 
-function toMessage(chatId: string, { role, text, images }: NewMessage) {
-  const storedImages = images.map(({ mimeType, data }) => ({
+function toMessage(chatId: string, { role, text, images, files }: NewMessage) {
+  const toStored = ({ mimeType, data }: { mimeType: string; data: string }) => ({
     id: crypto.randomUUID(),
     chatId,
     mimeType,
     data: Buffer.from(data, "base64"),
-  }));
+  });
+  const storedImages = images.map(toStored);
+  const storedFiles = files.map((file) => ({ name: file.name, row: toStored(file) }));
   const parts: ChatPart[] = [
     ...storedImages.map(({ id }) => ({ type: "image" as const, id })),
+    ...storedFiles.map(({ name, row }) => ({ type: "file" as const, id: row.id, name })),
     ...(text ? [{ type: "text" as const, text }] : []),
   ];
-  return { role, parts, storedImages };
+  return { role, parts, attachments: [...storedImages, ...storedFiles.map(({ row }) => row)] };
 }
 
 /** For when the assistant is free. */
@@ -553,7 +560,7 @@ export const saveWaitingMessage = Effect.fnUntraced(function* (
   chatId: string,
   message: NewMessage,
 ) {
-  const { role, parts, storedImages } = toMessage(chatId, message);
+  const { role, parts, attachments } = toMessage(chatId, message);
   const createdAt = new Date();
   const [inserted] = yield* query((db) =>
     db.batch([
@@ -561,7 +568,7 @@ export const saveWaitingMessage = Effect.fnUntraced(function* (
         .insert(messages)
         .values({ chatId, role, status: "waiting", parts: toStoredParts(parts), createdAt })
         .returning({ id: messages.id }),
-      ...storedImages.map((image) => db.insert(chatImages).values(image)),
+      ...attachments.map((row) => db.insert(chatAttachments).values(row)),
     ]),
   );
   const { id } = parseInserted(inserted)[0];
@@ -626,7 +633,7 @@ export const saveAnswerStart = Effect.fnUntraced(function* (
         : []),
       ...(added
         ? [
-            ...added.storedImages.map((image) => db.insert(chatImages).values(image)),
+            ...added.attachments.map((row) => db.insert(chatAttachments).values(row)),
             db.insert(messages).values({
               chatId,
               role: added.role,
@@ -648,22 +655,32 @@ export const saveAnswerStart = Effect.fnUntraced(function* (
 });
 
 /** In the order of these messages. */
-export const loadImages = Effect.fnUntraced(function* (
+export const loadAttachments = Effect.fnUntraced(function* (
   asked: ReadonlyArray<Pick<ChatMessage, "parts">>,
 ) {
-  const ids = asked.flatMap(({ parts }) =>
-    parts.flatMap((part) => (part.type === "image" ? part.id : [])),
+  const parts = asked.flatMap((message) =>
+    message.parts.filter((part) => part.type === "image" || part.type === "file"),
   );
+  const ids = parts.map(({ id }) => id);
   const rows = yield* query((db) =>
-    db.select().from(chatImages).where(inArray(chatImages.id, ids)),
+    db.select().from(chatAttachments).where(inArray(chatAttachments.id, ids)),
   );
-  const images = new Map(rows.map((row) => [row.id, row]));
-  return ids.flatMap((id) => {
-    const image = images.get(id);
-    return image
-      ? { mimeType: parseImageType(image.mimeType), data: image.data.toString("base64") }
-      : [];
-  });
+  const stored = new Map(rows.map((row) => [row.id, row]));
+  const images: Array<UserMessageInput["images"][number]> = [];
+  const files: Array<UserMessageInput["files"][number]> = [];
+  for (const part of parts) {
+    const row = stored.get(part.id);
+    if (!row) {
+      continue;
+    }
+    const data = row.data.toString("base64");
+    if (part.type === "image") {
+      images.push({ mimeType: parseImageType(row.mimeType), data });
+    } else {
+      files.push({ name: part.name, mimeType: parseFileType(row.mimeType), data });
+    }
+  }
+  return { images, files };
 });
 
 export const saveAnswerParts = ({ id, parts }: ChatMessage) =>
@@ -814,8 +831,8 @@ export const findChatImage = Effect.fnUntraced(function* (chatId: string, imageI
   const images = yield* query((db) =>
     db
       .select()
-      .from(chatImages)
-      .where(and(eq(chatImages.id, imageId), eq(chatImages.chatId, chatId))),
+      .from(chatAttachments)
+      .where(and(eq(chatAttachments.id, imageId), eq(chatAttachments.chatId, chatId))),
   );
   return images.at(0) ?? (yield* Effect.fail(new ImageNotFound()));
 });
