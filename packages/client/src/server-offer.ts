@@ -11,6 +11,8 @@ import {
 import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import type { ChatPart } from "@clanki/contracts/chats/types";
 
+import { canConnectServers } from "./connections.ts";
+
 const parseOffer = Schema.decodeUnknownOption(offerServerSchema);
 
 /** The server that the AI offers to connect here, or null when this is something else. */
@@ -26,7 +28,7 @@ export function getOfferedServer(part: ChatPart): string | null {
   return Option.getOrNull(parseOffer(part.input))?.server ?? null;
 }
 
-type ServerOffer =
+export type ServerOffer =
   | { type: "available"; entry: McpCatalogEntry }
   | { type: "added"; server: McpServerRecord }
   | { type: "gone" };
@@ -104,7 +106,7 @@ export function getServerCard({
 /** For the web app, which the desktop app shows too. */
 export function getWebServerCard(facts: CardFacts, kind: Device["kind"]): WebServerCard {
   const card = getServerCard(facts);
-  if (kind !== "browser") {
+  if (canConnectServers(kind)) {
     return card;
   }
   switch (card.type) {
@@ -122,9 +124,11 @@ export function getWebServerCard(facts: CardFacts, kind: Device["kind"]): WebSer
   }
 }
 
-/** Where the user chooses what Clanki can use there, or null when signing in was enough. */
-export const getAccessUrl = ({ catalogId }: Pick<McpServerRecord, "catalogId">) =>
-  mcpCatalog.find(({ id }) => id === catalogId)?.app?.accessUrl ?? null;
+/** Where the user chooses what Clanki can use there, or null when there is nothing to choose now. */
+export const getAccessUrl = ({ catalogId, status }: McpServerRecord) =>
+  status === "connected"
+    ? (mcpCatalog.find(({ id }) => id === catalogId)?.app?.accessUrl ?? null)
+    : null;
 
 /** Sent as the words of the user, so without a name that the server chose itself. */
 export function getContinueMessage({ catalogId }: McpServerRecord) {

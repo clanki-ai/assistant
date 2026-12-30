@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator } from "react-native";
 
+import { getSyncedStatus, getSyncProblem } from "@clanki/client/connections";
 import { entitiesQuery } from "@clanki/client/data/entities";
 import {
   chooseIcloudCalendar,
@@ -22,7 +23,6 @@ import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { confirm } from "#/lib/ask.ts";
 import { formatTime } from "#/lib/format-time.ts";
-import { isConnected } from "#/lib/services.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SyncedServiceScreen() {
@@ -47,7 +47,7 @@ export default function SyncedServiceScreen() {
       />
       {!integrations && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
       {integrations ? <BodyText isMuted>{service.description}</BodyText> : null}
-      {integration && isConnected(integration) ? (
+      {integration && getSyncedStatus(integration) ? (
         <ConnectedService service={service} integration={integration} />
       ) : integrations ? (
         <AppPasswordForm service={service} knownAddress={null} />
@@ -60,20 +60,22 @@ type ConnectedServiceProps = { service: SyncedServiceInfo; integration: Integrat
 
 function ConnectedService({ service, integration }: ConnectedServiceProps) {
   const { name, vendor, password, content } = service;
-  const { id, type, address, status, lastSyncAt, lastSyncError, failedMessages } = integration;
+  const { id, type, address, status, lastSyncAt, failedMessages } = integration;
   const router = useRouter();
   const sync = useMutation(syncIntegration);
   const disconnect = useMutation(disconnectIntegration);
   const { data: entities, error: entitiesError } = useScreenQuery(entitiesQuery());
   const table = entities?.find(({ managedBy }) => managedBy === type);
+  const problem = getSyncProblem(integration, sync.error);
   const isSyncing = sync.isPending || status === "syncing";
 
   return (
     <>
-      <ErrorAlert
-        title={`Could not check for new ${content}`}
-        error={lastSyncError ?? sync.error}
-      />
+      {problem?.type === "note" ? (
+        <BodyText>{problem.text}</BodyText>
+      ) : (
+        <ErrorAlert title={`Could not check for new ${content}`} error={problem?.error} />
+      )}
       <RowGroup>
         <InfoRow title={service.accountLabel} detail={address ?? undefined} />
         <InfoRow

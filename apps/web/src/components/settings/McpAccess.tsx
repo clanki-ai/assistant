@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 /** For a service where signing in alone gives access to only what is public. */
 export function McpAccess({ server }: { server: McpServerRecord }) {
   const url = getAccessUrl(server);
-  return url === null || server.status !== "connected" ? null : (
+  return url === null ? null : (
     <section className="flex flex-col items-start gap-3 text-sm" aria-label="What it can use">
       <div>
         <h4 className="font-medium">What it can use</h4>

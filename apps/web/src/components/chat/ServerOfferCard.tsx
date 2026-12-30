@@ -2,6 +2,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { KeyRound } from "lucide-react";
 import { type ReactElement, type ReactNode, useState } from "react";
 
+import { getServerStatus } from "@clanki/client/connections";
 import { sendMessage } from "@clanki/client/data/chats";
 import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
@@ -13,10 +14,10 @@ import {
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { StatusBadge } from "#/components/settings/IntegrationItem.tsx";
 import { McpAccess } from "#/components/settings/McpAccess.tsx";
 import { McpConnectEntry } from "#/components/settings/McpConnectEntry.tsx";
 import { McpConnectForm } from "#/components/settings/McpConnectForm.tsx";
-import { StatusBadge } from "#/components/settings/McpServer.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
 import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { useMcpConnect, useMcpSignInAgain } from "#/lib/mcp-sign-in.ts";
@@ -151,14 +152,14 @@ function ServerTitle({
 }
 
 function AddedServer({ server, children }: { server: McpServerRecord; children: ReactNode }) {
-  const { catalogId, name, host, status } = server;
+  const { catalogId, name, host } = server;
   return (
     <div className="flex flex-col items-start gap-3" role="group" aria-label={name}>
       <ServerTitle
         catalogId={catalogId}
         name={name}
         description={host}
-        badge={<StatusBadge status={status} />}
+        badge={<StatusBadge status={getServerStatus(server)} />}
       />
       <McpAccess server={server} />
       {children}

@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 
+import { getServices } from "@clanki/client/connections";
 import { devicesQuery } from "@clanki/client/data/account";
 import { aiSettingsQuery, providersQuery } from "@clanki/client/data/ai-provider";
 import { integrationsQuery } from "@clanki/client/data/integrations";
@@ -20,11 +21,6 @@ import { choose } from "#/lib/ask.ts";
 import { useConnection } from "#/lib/connection.ts";
 import { useModelName } from "#/lib/model-name.ts";
 import { getServerName } from "#/lib/server-name.ts";
-import {
-  describeServer,
-  describeSynced,
-  isConnected as isServiceConnected,
-} from "#/lib/services.ts";
 import { getThemeMode, setThemeMode, type ThemeMode } from "#/lib/theme-mode.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -205,12 +201,12 @@ function useServicesValue(): RowState {
   if (!integrations.data || !servers.data) {
     return { isLoading: true };
   }
-  const synced = integrations.data.filter((integration) => isServiceConnected(integration));
-  const states = [
-    ...synced.map((integration) => describeSynced(integration)),
-    ...servers.data.map((server) => describeServer(server)),
-  ];
-  return states.some((state) => state?.isAlert)
+  const { connected } = getServices({
+    integrations: integrations.data,
+    servers: servers.data,
+    canConnect: true,
+  });
+  return connected.some(({ status }) => status?.type === "needs-attention")
     ? { value: "Needs attention", isAlert: true }
-    : { value: String(states.length) };
+    : { value: String(connected.length) };
 }

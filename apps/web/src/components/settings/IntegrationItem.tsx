@@ -1,7 +1,19 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { ServiceStatus } from "@clanki/client/connections";
+import { Badge } from "@/components/ui/badge";
 import { ItemGroup } from "@/components/ui/item";
+
+const STATUS_VARIANTS = {
+  connected: "default",
+  busy: "secondary",
+  "needs-attention": "destructive",
+} as const;
+
+export function StatusBadge({ status: { type, label } }: { status: ServiceStatus }) {
+  return <Badge variant={STATUS_VARIANTS[type]}>{label}</Badge>;
+}
 
 export function IconTile({ children }: { children: ReactNode }) {
   return (
