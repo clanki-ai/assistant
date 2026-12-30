@@ -11,7 +11,8 @@
       "ignoreDependencies": ["cloudflare"]
     },
     "apps/desktop": {
-      "entry": ["scripts/{start,build,notes}.ts!"]
+      "entry": ["scripts/{start,build,notes}.ts!"],
+      "ignoreBinaries": ["vp"]
     },
     "apps/launcher": {
       "entry": ["scripts/*.ts!", "src/{launcher,cli}.ts!"],
