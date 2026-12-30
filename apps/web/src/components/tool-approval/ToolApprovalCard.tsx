@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
@@ -6,7 +5,7 @@ import type { ApprovalView } from "@clanki/client/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import { AppIcon } from "#/components/apps/AppIcon.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -15,7 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
 import {
   ApprovalBlocks,
@@ -30,11 +28,7 @@ type ToolApprovalCardProps = { chatId: string; call: ToolCallPart; approvals: Ap
 export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardProps) {
   const { decide, canDecide, getError } = approvals;
   const address = { chatId, callId: call.id };
-  const { view, decision, error } = useApprovalView(call);
-
-  if (view && decision !== null) {
-    return <DecidedCall view={view} decision={decision} />;
-  }
+  const { view, error } = useApprovalView(call);
 
   const buttons = (
     <>
@@ -174,35 +168,5 @@ function ApprovalContent({ view }: { view: ApprovalView }) {
       ) : null}
       <ApprovalBlocks steps={view.steps} blocks={view.blocks} />
     </>
-  );
-}
-
-function DecidedCall({ view, decision }: { view: ApprovalView; decision: string }) {
-  return (
-    <div className="flex w-full flex-col items-start gap-3 px-1 text-sm md:max-w-[90%] md:px-4">
-      <Fold
-        title={
-          <>
-            {decision}: <InlineText text={view.title} />
-          </>
-        }
-      >
-        <ApprovalContent view={view} />
-      </Fold>
-      {view.progress ? (
-        <p role="status" className="m-0 animate-pulse text-muted-foreground">
-          {view.progress}
-        </p>
-      ) : null}
-      {view.openApp === null ? null : (
-        <Link
-          to="/apps/$slug"
-          params={{ slug: view.openApp }}
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-        >
-          Open app
-        </Link>
-      )}
-    </div>
   );
 }

@@ -28,7 +28,6 @@ import {
   chatQuery,
   formatToolLabel,
   getCurrentStep,
-  getStepsTaken,
   loadOlderMessages,
   reloadChat,
   sendMessage,
@@ -339,55 +338,34 @@ it("names the latest step that runs, and nothing while it writes or waits for th
   expect(getCurrentStep(makeAnswer("stopped"))).toBeNull();
 });
 
-it("lists what it did only once the answer has ended, and never what it was thinking", () => {
-  const parts = [
-    { type: "reasoning", text: "Hmm." } as const,
-    toCall("1", "finished"),
-    toCall("2", "denied", "create_entity"),
-    TEXT,
-  ];
-  expect(getStepsTaken(makeAnswer("running", ...parts))).toStrictEqual([]);
-  expect(getStepsTaken(makeAnswer("done", ...parts)).map(({ label }) => label)).toStrictEqual([
-    "Looked something up",
-    "Creating a table · declined",
-  ]);
-});
-
-const labelOwn = (name: string, state: ToolCallPart["state"], input: unknown = {}) =>
-  formatToolLabel({ name, state, input });
+const label = (name: string, input: unknown = {}) => formatToolLabel({ name, input });
 
 it("says in plain words what a tool does, and never shows the name of one", () => {
-  expect(labelOwn("query_rows", "running")).toBe("Looking something up…");
-  expect(labelOwn("query_rows", "finished")).toBe("Looked something up");
-  expect(labelOwn("create_entity", "denied")).toBe("Creating a table");
-  expect(labelOwn("web_search", "finished", { query: "rain" })).toBe("Searched the web for “rain”");
-  expect(labelOwn("read_page", "running", { address: "https://post.example/a?b=1" })).toBe(
+  expect(label("query_rows")).toBe("Looking something up…");
+  expect(label("web_search", { query: "rain" })).toBe("Searching the web for “rain”…");
+  expect(label("read_page", { address: "https://post.example/a?b=1" })).toBe(
     "Reading a web page on post.example…",
   );
   const task = { title: "Quotes", brief: "Compare them." };
-  expect(labelOwn("start_background_task", "finished", task)).toBe(
-    "Started a background task: Quotes",
-  );
+  expect(label("start_background_task", task)).toBe("Starting a background task: Quotes…");
   const startAt = { time: "2026-01-31T09:00", timeZone: "Europe/Amsterdam" };
-  expect(labelOwn("start_background_task", "finished", { ...task, startAt })).toBe(
-    "Planned a task for later: Quotes",
+  expect(label("start_background_task", { ...task, startAt })).toBe(
+    "Planning a task for later: Quotes…",
   );
-  expect(labelOwn("tool_of_a_later_version", "finished")).toBe("Worked on your question");
-  expect(labelOwn("constructor", "failed")).toBe("Working on your question");
+  expect(label("tool_of_a_later_version")).toBe("Working on your question…");
+  expect(label("constructor")).toBe("Working on your question…");
 });
 
-const labelConnected = (tool: string, state: ToolCallPart["state"]) =>
+const labelConnected = (tool: string) =>
   formatToolLabel({
     name: "notes__tool",
     origin: { server: "Notes", host: "a.example", tool },
     input: {},
-    state,
   });
 
 it("keeps the name of a connected server, with its tool in words", () => {
-  expect(labelConnected("list_entities", "finished")).toBe("Notes: List entities");
-  expect(labelConnected("search-pages", "running")).toBe("Notes: Search pages…");
-  expect(labelConnected("getIssue", "finished")).toBe("Notes: Get Issue");
+  expect(labelConnected("search-pages")).toBe("Notes: Search pages…");
+  expect(labelConnected("getIssue")).toBe("Notes: Get Issue…");
 });
 
 it.effect("sends a message only once the model that the user chose before it is saved", () =>

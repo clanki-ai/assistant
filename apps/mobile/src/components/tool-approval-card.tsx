@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Keyboard, Text, View } from "react-native";
 
@@ -11,7 +10,6 @@ import {
   InlineText,
   VisibleText,
 } from "#/components/approval-blocks.tsx";
-import { BodyText } from "#/components/body-text.tsx";
 import { ButtonPair } from "#/components/button-pair.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -36,12 +34,10 @@ export function ToolApprovalCard({
   approvals,
   hidesKeyboard = true,
 }: ToolApprovalCardProps) {
-  const { view, decision, error } = useApprovalView(call, {
+  const { view, error } = useApprovalView(call, {
     isPaused: !useIsOnScreen(),
   });
-  return view && decision !== null ? (
-    <DecidedCall view={view} decision={decision} />
-  ) : (
+  return (
     <WaitingCall
       address={{ chatId, callId: call.id }}
       view={view}
@@ -218,33 +214,6 @@ function NameList({ names }: { names: string[] }) {
           {name}
         </Text>
       ))}
-    </View>
-  );
-}
-
-function DecidedCall({ view, decision }: { view: ApprovalView; decision: string }) {
-  const router = useRouter();
-  const { progress, openApp } = view;
-  return (
-    <View style={{ gap: 12 }}>
-      <Fold
-        label={`${decision}: ${getSpokenText(view.title)}`}
-        title={
-          <>
-            {decision}: <InlinePieces text={view.title} />
-          </>
-        }
-      >
-        <ApprovalContent view={view} />
-      </Fold>
-      {progress === null ? null : <BodyText isMuted>{progress}</BodyText>}
-      {openApp === null ? null : (
-        <Button
-          label="Open app"
-          isSmall
-          onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug: openApp } })}
-        />
-      )}
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { type ComponentRef, type ReactElement, type Ref, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
@@ -8,6 +9,7 @@ import { useSteadyText } from "@clanki/client/steady-text";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { ActivityDot } from "#/components/activity-dot.tsx";
+import { Button } from "#/components/button.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatTime } from "@clanki/client/format-time";
@@ -17,7 +19,6 @@ import { QuestionCard } from "#/components/question-card.tsx";
 import { ServerOfferCard } from "#/components/server-offer-card.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskReportLine } from "#/components/task-report-line.tsx";
-import { Fold } from "#/components/fold.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -147,6 +148,10 @@ function MessageItemView({
       return <QuestionCard chatId={chatId} part={item.part} />;
     case "approval":
       return <ToolApprovalCard chatId={chatId} call={item.call} approvals={approvals} />;
+    case "making-app":
+      return <BodyText isMuted>{item.text}</BodyText>;
+    case "saved-app":
+      return <OpenAppButton slug={item.slug} />;
     case "server-offer":
       return (
         <ServerOfferCard
@@ -166,8 +171,6 @@ function MessageItemView({
       return <SwitchLine to={item.to} />;
     case "current-step":
       return <CurrentStep step={item.step} />;
-    case "steps-taken":
-      return <StepsTaken steps={item.steps} />;
     case "waiting":
       return (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -248,6 +251,17 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
   );
 }
 
+function OpenAppButton({ slug }: { slug: string }) {
+  const router = useRouter();
+  return (
+    <Button
+      label="Open app"
+      isSmall
+      onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug } })}
+    />
+  );
+}
+
 function CurrentStep({ step }: { step: string }) {
   const colors = useColors();
   return (
@@ -260,21 +274,6 @@ function CurrentStep({ step }: { step: string }) {
       >
         {useSteadyText(step)}
       </Text>
-    </View>
-  );
-}
-
-function StepsTaken({ steps }: Pick<Extract<MessageItem, { type: "steps-taken" }>, "steps">) {
-  const colors = useColors();
-  return (
-    <View style={{ ...NOTE, gap: 6 }}>
-      <Fold title="What I did">
-        {steps.map(({ id, label }) => (
-          <Text key={id} style={{ color: colors.mutedText, fontSize: 15, lineHeight: 21 }}>
-            • {label}
-          </Text>
-        ))}
-      </Fold>
     </View>
   );
 }
