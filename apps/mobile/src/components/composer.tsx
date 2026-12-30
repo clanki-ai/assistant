@@ -31,7 +31,8 @@ const MAX_FONT_SCALE = 1.5;
 const BUTTON_SIZE = 44;
 const ROW_PADDING = 4;
 /** All parts move together, or the buttons would leave the field while it grows. */
-const RESIZE = LinearTransition.duration(200);
+const RESIZE_MS = 200;
+const RESIZE = LinearTransition.duration(RESIZE_MS);
 
 // Before iOS 26 there is no glass.
 const hasGlass = isGlassEffectAPIAvailable();
@@ -148,7 +149,7 @@ export function Composer({
           onChoosePhotos={onChoosePhotos}
         />
         {/* Hidden and not left out, because its sheet closes the keyboard and must stay. */}
-        <View
+        <Animated.View
           pointerEvents={isOpen ? "auto" : "none"}
           accessibilityElementsHidden={!isOpen}
           style={{
@@ -156,10 +157,13 @@ export function Composer({
             flexDirection: "row",
             justifyContent: "flex-end",
             opacity: isOpen ? 1 : 0,
+            transitionProperty: "opacity",
+            transitionDuration: RESIZE_MS,
+            transitionTimingFunction: "ease-in-out",
           }}
         >
           {modelPicker}
-        </View>
+        </Animated.View>
         <SendButton isDisabled={isSending || isAttaching || isEmpty} onPress={onSend} />
       </Animated.View>
     </AnimatedSurface>
@@ -202,6 +206,8 @@ function PhotoMenu({ isBusy, isDisabled, onTakePhoto, onChoosePhotos }: PhotoMen
   );
 }
 
+const SEND_CHANGE = { transitionDuration: 150, transitionTimingFunction: "ease" } as const;
+
 type SendButtonProps = { isDisabled: boolean; onPress: () => void };
 
 function SendButton({ isDisabled, onPress }: SendButtonProps) {
@@ -220,7 +226,7 @@ function SendButton({ isDisabled, onPress }: SendButtonProps) {
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <View
+      <Animated.View
         style={{
           width: 34,
           height: 34,
@@ -228,16 +234,30 @@ function SendButton({ isDisabled, onPress }: SendButtonProps) {
           justifyContent: "center",
           borderRadius: 17,
           backgroundColor: isDisabled ? colors.control : colors.primary,
+          transitionProperty: "backgroundColor",
+          ...SEND_CHANGE,
         }}
       >
-        <SymbolView
-          name="arrow.up"
-          size={16}
-          weight="semibold"
-          tintColor={isDisabled ? colors.mutedText : colors.primaryText}
-        />
-      </View>
+        <SendArrow color={colors.mutedText} isShown={isDisabled} />
+        <SendArrow color={colors.primaryText} isShown={!isDisabled} />
+      </Animated.View>
     </Pressable>
+  );
+}
+
+/** One for each color, because the color of a symbol cannot change slowly. */
+function SendArrow({ color, isShown }: { color: string; isShown: boolean }) {
+  return (
+    <Animated.View
+      style={{
+        position: "absolute",
+        opacity: isShown ? 1 : 0,
+        transitionProperty: "opacity",
+        ...SEND_CHANGE,
+      }}
+    >
+      <SymbolView name="arrow.up" size={16} weight="semibold" tintColor={color} />
+    </Animated.View>
   );
 }
 
