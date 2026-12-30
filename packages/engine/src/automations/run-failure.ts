@@ -1,5 +1,6 @@
 import { toReadableName } from "@clanki/contracts/names";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
+import { BROWSER_SERVICE } from "@clanki/contracts/integrations/browser";
 
 /** Has the full reason, for the assistant. */
 export const formatStepFailure = ({ key, type }: AutomationStep, reason: string) =>
@@ -44,6 +45,17 @@ const SERVICE_FAILURES: Explanations = [
   [/could not reach|too long to answer/, "The service could not be reached"],
 ];
 
+const PAGE_FAILURES: Explanations = [
+  [/input\.address is missing|no web address/, "The item has no web address to open"],
+  [/no website at this address/, "There is no website at this address"],
+  [/a file to download/, "This address gives a file to download, and not a page to read"],
+  [/shows no text/, "The page opened, but shows no text"],
+  [
+    /kind of computer|needs macOS|virtual machine \(/,
+    "The computer that runs Clanki cannot open web pages",
+  ],
+];
+
 const explain = (explanations: Explanations, reason: string) =>
   explanations.find(([pattern]) => pattern.test(reason))?.[1];
 
@@ -66,6 +78,9 @@ function explainStep(step: AutomationStep, reason: string): string {
     case "start_task":
       return "The background task could not be started";
     case "call_tool":
+      if (step.serverId === BROWSER_SERVICE.id) {
+        return explain(PAGE_FAILURES, reason) ?? "The page could not be opened";
+      }
       return explain(SERVICE_FAILURES, reason) ?? "The service could not do this";
     case "send_notification":
       return reason.includes("has no text")

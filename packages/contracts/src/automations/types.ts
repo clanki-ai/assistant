@@ -132,7 +132,7 @@ const startTaskStepSchema = Schema.Struct({
   ),
 }).annotate({
   description:
-    'Only on a schedule. Starts a background task with your tools, such as searching mail and rows, and the web. Its report comes to this chat, where you tell the user what matters. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and other steps to write rows. Later steps get nothing of what it found. It has the name of the automation, and its model, as with run_agent.',
+    'Only on a schedule. Starts a background task with your tools, such as searching mail and rows, and the web. It cannot open a web page: use call_tool with read_page for that. Its report comes to this chat, where you tell the user what matters. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and other steps to write rows. Later steps get nothing of what it found. It has the name of the automation, and its model, as with run_agent.',
 });
 
 const insertRowStepSchema = Schema.Struct({
