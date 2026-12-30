@@ -3,6 +3,7 @@ const OWN_TOOL_LABELS = {
   list_entities: "Looking at your tables",
   create_entity: "Creating a table",
   modify_entity: "Changing a table",
+  change_column_type: "Changing a table",
   list_links: "Looking at how your tables are connected",
   create_link: "Connecting two tables",
   query_rows: "Looking something up",

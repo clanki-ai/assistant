@@ -500,6 +500,14 @@ it("shows the names of new columns as words", () => {
   }
 });
 
+it("says in plain words what a column becomes", () => {
+  const input = { entity: "parcel", column: "expected_day", from: "text", to: "date" };
+
+  expect(write(view("change_column_type", input).title)).toBe(
+    "Change [Expected day] of [table Parcel] from text to a date",
+  );
+});
+
 it("shows every description that the AI gives, in full", () => {
   const description = "What I ordered. ".repeat(30).trim();
   const columns = [{ name: "eta", type: "text", description: "A date, as 2026-12-31" }];

@@ -14,6 +14,7 @@ import {
   ICLOUD_PREFIX,
 } from "@clanki/contracts/integrations/icloud-events";
 import {
+  changeColumnTypeSchema,
   createEntitySchema,
   createLinkSchema,
   updateEntitySchema,
@@ -37,6 +38,10 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
     case "modify_entity": {
       const parsed = parseOrNull(updateEntitySchema, input);
       return parsed && { kind: "modify_entity", ...parsed };
+    }
+    case "change_column_type": {
+      const parsed = parseOrNull(changeColumnTypeSchema, input);
+      return parsed && { kind: "change_column_type", ...parsed };
     }
     case "create_link": {
       const parsed = parseOrNull(createLinkSchema, input);

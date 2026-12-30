@@ -56,6 +56,7 @@ const inputs = {
     addColumns: columns,
     columnDescriptions: { pages: "How many" },
   },
+  change_column_type: { entity: "book", column: "pages", from: "text", to: "integer" },
   list_links: {},
   create_link: { source: "book", target: "shelf", linkName: "place", required: true },
   query_rows: { sql: "SELECT id FROM entity_book WHERE title = ? LIMIT ?", params: ["A", 5] },

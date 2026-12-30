@@ -184,9 +184,9 @@ const getNextRowId = (tableName: string) =>
  * A write reads the current state to know what the row will look like, so nothing may change in
  * between. All writes of the process must share this one.
  */
-const oneAtATime = Semaphore.withPermit(Semaphore.makeUnsafe(1));
+export const oneAtATime = Semaphore.withPermit(Semaphore.makeUnsafe(1));
 
-function readStoredValue(type: ColumnType | undefined, value: string | number) {
+export function readStoredValue(type: ColumnType | undefined, value: string | number) {
   switch (type) {
     case "boolean":
       return Boolean(value);
