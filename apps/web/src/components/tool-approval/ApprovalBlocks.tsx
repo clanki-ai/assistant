@@ -90,7 +90,16 @@ export function ApprovalWarning({ text }: { text: Inline }) {
   );
 }
 
-export function Fold({ title, children }: { title: ReactNode; children: ReactNode }) {
+export function Fold({
+  title,
+  className,
+  children,
+}: {
+  title: ReactNode;
+  /** Of the content. */
+  className?: string;
+  children: ReactNode;
+}) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -107,7 +116,11 @@ export function Fold({ title, children }: { title: ReactNode; children: ReactNod
           aria-hidden
         />
       </button>
-      {isOpen ? children : null}
+      {isOpen ? (
+        <div className={cn("animate-in duration-150 ease-out fade-in-0", className)}>
+          {children}
+        </div>
+      ) : null}
     </>
   );
 }
