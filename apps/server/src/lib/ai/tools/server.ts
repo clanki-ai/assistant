@@ -37,14 +37,14 @@ import type { Db } from "@clanki/db/service";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
 import { deleteApp, describeApps, setAppIcon } from "#/lib/apps.ts";
+import { defineTool, type ServerTool } from "#/lib/agent-tools/define.ts";
+import { untilAborted } from "#/lib/agent-tools/until-aborted.ts";
 import { createConnectedTools, describeConnectedTool } from "#/lib/connected-tools/index.ts";
 import { type KnownNotes, removeNote, saveNote } from "#/lib/notes.ts";
 
 import { connectedToolNameSchema, describeServers, offerServer } from "./connected.ts";
 import { saveApp } from "../app-writer.ts";
 import { describeAutomationRuns } from "./automation-runs.ts";
-import { untilAborted } from "../until-aborted.ts";
-import { defineTool, type ServerTool } from "./define.ts";
 
 class QueryStopped extends AppError {
   readonly _tag = "QueryStopped";

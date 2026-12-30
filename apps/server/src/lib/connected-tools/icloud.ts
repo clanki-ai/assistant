@@ -28,7 +28,7 @@ import {
 } from "@clanki/integrations/icloud/tools";
 import * as Effect from "effect/Effect";
 
-import { definePlannedTool } from "#/lib/ai/tools/define.ts";
+import { definePlannedTool } from "#/lib/agent-tools/define.ts";
 
 import type { ToolSource } from "./source.ts";
 

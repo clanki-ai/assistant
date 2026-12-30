@@ -35,7 +35,7 @@ ai:
           - packages/providers/**
           - packages/client/src/tool-approval/**
           - packages/contracts/src/{chats,providers}/**
-          - apps/server/src/lib/{ai,chats}/**
+          - apps/server/src/lib/{agent-tools,ai,chats}/**
           - apps/web/src/components/{chat,tool-approval}/**
 
 automations:

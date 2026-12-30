@@ -5,7 +5,7 @@ import type { McpServerNotFound, McpToolNotFound } from "@clanki/mcp/errors";
 import { type AgentTool, ToolFailed } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 
-import { untilAborted } from "../until-aborted.ts";
+import { untilAborted } from "./until-aborted.ts";
 import { runAgentTool } from "./run.ts";
 
 class TurnOver extends AppError {

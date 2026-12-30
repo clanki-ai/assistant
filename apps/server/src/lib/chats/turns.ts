@@ -7,7 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
 
-import type { ServerTool } from "#/lib/ai/tools/define.ts";
+import type { ServerTool } from "#/lib/agent-tools/define.ts";
 import type { ToolServices } from "#/lib/ai/tools/server.ts";
 import type { KnownNotes } from "#/lib/notes.ts";
 import type { ChatMessage, ChatStreamEvent } from "@clanki/contracts/chats/types";

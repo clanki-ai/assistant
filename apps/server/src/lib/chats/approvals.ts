@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import type { ServerTool } from "#/lib/ai/tools/define.ts";
+import type { ServerTool } from "#/lib/agent-tools/define.ts";
 import type { ToolCallDecision } from "@clanki/contracts/chats/types";
 import { AppError } from "@clanki/contracts/errors";
 

@@ -10,12 +10,12 @@ import { toToolInput } from "@clanki/contracts/tool-input";
 import { entityTableName } from "@clanki/db/raw-sql";
 import { listEntities, requireEntityByName } from "@clanki/ontology/entities";
 import { listLinks } from "@clanki/ontology/links";
+import { untilAborted } from "#/lib/agent-tools/until-aborted.ts";
 import { readCurrentSource, writeApp } from "#/lib/apps.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 
 import { findForbidden, REFUSED } from "./app-check.ts";
 import { getProvider } from "./service.ts";
-import { untilAborted } from "./until-aborted.ts";
 
 const MAX_ATTEMPTS = 3;
 
