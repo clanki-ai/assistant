@@ -10,12 +10,14 @@ import {
   Workflow,
 } from "lucide-react";
 
-import { chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
+import { chatQuery, chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
 import { desktopUpdateQuery, updateComputer } from "@clanki/client/data/account";
+import { getFaceState } from "@clanki/client/face";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { getActivity } from "@clanki/client/tasks";
 import { AppList } from "#/components/apps/AppList.tsx";
 import { ActivityDot } from "#/components/chat/ActivityDot.tsx";
+import { ClankiFace } from "#/components/ClankiFace.tsx";
 import { ScheduledTaskList } from "#/components/chat/ScheduledTaskList.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
@@ -55,6 +57,8 @@ export function AppSidebar() {
   // The chat says so when these did not load.
   const { data: tasks } = useQuery(thread ? chatTasksQuery(thread.id) : null);
   const activity = getActivity(thread, tasks ?? []);
+  // Only tells whether it writes, so other pages do not load the chat while nothing runs.
+  const { data: chat } = useQuery(thread && activity === "running" ? chatQuery(thread.id) : null);
   // A browser may not ask.
   const update = useQuery(session.kind === "browser" ? null : desktopUpdateQuery());
   const install = useMutation(updateComputer);
@@ -66,8 +70,8 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="pl-[calc(0.5rem+env(safe-area-inset-left))] pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className="flex h-[max(2rem,calc(var(--title-bar-height)-1rem))] items-center pr-3 pl-[max(0.75rem,calc(var(--window-buttons-width)-0.5rem))] font-heading text-base font-semibold">
-          Clanki
+        <div className="pl-[max(0.75rem,calc(var(--window-buttons-width)-0.5rem))]">
+          <ClankiFace size={48} state={getFaceState(activity, chat)} />
         </div>
         <SidebarMenu>
           <SidebarMenuItem>
