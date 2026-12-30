@@ -177,7 +177,13 @@ function Block({ node }: { node: Nodes }) {
       return (
         <ScrollView
           horizontal
-          style={{ borderRadius: 12, borderCurve: "continuous", backgroundColor: colors.card }}
+          style={{
+            // It would fill the height that a bubble could get.
+            flexGrow: 0,
+            borderRadius: 12,
+            borderCurve: "continuous",
+            backgroundColor: colors.card,
+          }}
           contentContainerStyle={{ padding: 12 }}
         >
           <Text
@@ -213,7 +219,7 @@ function Item({ item, marker }: { item: ListItem; marker: string }) {
       <ParagraphText style={{ minWidth: 16, fontVariant: ["tabular-nums"] }}>
         {isTask ? (item.checked ? "☑" : "☐") : marker}
       </ParagraphText>
-      <View style={{ flex: 1 }}>
+      <View style={{ flexShrink: 1 }}>
         <Blocks nodes={item.children} gap={6} />
       </View>
     </View>
@@ -237,7 +243,7 @@ function findNumberColumns({ children: [head, ...rows] }: Table): boolean[] {
 
 function TableBlock({ table }: { table: Table }) {
   const colors = useColors();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const areNumbers = findNumberColumns(table);
   const [head, ...rows] = table.children;
   const small = { fontSize: 15, lineHeight: 20 };
@@ -271,7 +277,8 @@ function TableBlock({ table }: { table: Table }) {
     );
   }
   return (
-    <View>
+    // The columns share a width, and have none of their own that a bubble could fit.
+    <View style={{ width, maxWidth: "100%" }}>
       {table.children.map((row, rowIndex) => (
         <View
           // oxlint-disable-next-line react/no-array-index-key -- see above
