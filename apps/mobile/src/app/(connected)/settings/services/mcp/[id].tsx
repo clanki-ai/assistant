@@ -19,6 +19,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { McpAccess, McpSignIn } from "#/components/mcp-sign-in.tsx";
 import { Page } from "#/components/page.tsx";
+import { RemoveButton } from "#/components/remove-button.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
 import { askName, choose as chooseFrom, confirm } from "#/lib/ask.ts";
 import { connectMcpServer, signInAgain } from "#/lib/mcp-sign-in.ts";
@@ -82,6 +83,15 @@ function Server({ server }: { server: McpServerRecord }) {
 
   return (
     <>
+      <RemoveButton
+        label={`Disconnect ${name}`}
+        title={`Disconnect ${name}?`}
+        message="To use it again, you have to sign in again."
+        action="Disconnect"
+        isRemoving={disconnect.isPending}
+        onRemove={() => disconnect.run(id, { onSuccess: () => router.back() })}
+      />
+      <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
       <ErrorAlert title={`Clanki cannot use ${name} now`} error={lastError} />
       <ErrorAlert title="Could not change the name" error={rename.error} />
       <RowGroup>
@@ -110,22 +120,6 @@ function Server({ server }: { server: McpServerRecord }) {
       />
       <McpAccess server={server} />
       <Tools server={server} />
-      <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
-      <RowGroup>
-        <ActionRow
-          isDestructive
-          title={disconnect.isPending ? "Disconnecting…" : "Disconnect"}
-          isDisabled={disconnect.isPending}
-          onPress={() =>
-            confirm({
-              title: `Disconnect ${name}?`,
-              message: "To use it again, you have to sign in again.",
-              action: "Disconnect",
-              onConfirm: () => disconnect.run(id, { onSuccess: () => router.back() }),
-            })
-          }
-        />
-      </RowGroup>
     </>
   );
 }
