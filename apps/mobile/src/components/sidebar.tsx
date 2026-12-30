@@ -48,7 +48,9 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
       <DrawerLayout
         ref={drawer}
         drawerWidth={Math.min(width * 0.82, MAX_WIDTH)}
-        drawerType={DrawerType.SLIDE}
+        // To slide the screen aside would move its header while a page opens, and iOS then puts the
+        // large title of that page at the wrong place until it is open.
+        drawerType={DrawerType.FRONT}
         drawerBackgroundColor={colors.background}
         drawerLockMode={isOnChat ? DrawerLockMode.UNLOCKED : DrawerLockMode.LOCKED_CLOSED}
         edgeWidth={width}
