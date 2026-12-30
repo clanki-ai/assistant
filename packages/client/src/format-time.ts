@@ -23,7 +23,7 @@ export const formatTime = (date: Date, now = new Date()) =>
   `${formatDay(date, now)} at ${clock.format(date)}`;
 
 /** For a time by itself. */
-export function formatTimeAlone(date: Date) {
-  const text = formatTime(date);
+export function formatTimeAlone(date: Date, now?: Date) {
+  const text = formatTime(date, now);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

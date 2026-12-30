@@ -170,7 +170,14 @@ export const startTurn = Effect.fnUntraced(function* ({
   const turn: Turn = {
     session,
     tools: new Map(tools.map((tool) => [tool.name, tool])),
-    answer: { id, role: "assistant", status: "running", error: null, parts: [] },
+    answer: {
+      id,
+      role: "assistant",
+      status: "running",
+      error: null,
+      parts: [],
+      createdAt: new Date(),
+    },
     known,
     listeners: new Set(),
     otherChanges: 0,

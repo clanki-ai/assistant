@@ -453,6 +453,7 @@ const loadMessages = Effect.fnUntraced(function* (chatId: string, only?: SQL) {
       id: row.id,
       role: row.role,
       status: row.status,
+      createdAt: row.createdAt,
       error:
         row.error === null
           ? null
@@ -553,17 +554,18 @@ export const saveWaitingMessage = Effect.fnUntraced(function* (
   message: NewMessage,
 ) {
   const { role, parts, storedImages } = toMessage(chatId, message);
+  const createdAt = new Date();
   const [inserted] = yield* query((db) =>
     db.batch([
       db
         .insert(messages)
-        .values({ chatId, role, status: "waiting", parts: toStoredParts(parts) })
+        .values({ chatId, role, status: "waiting", parts: toStoredParts(parts), createdAt })
         .returning({ id: messages.id }),
       ...storedImages.map((image) => db.insert(chatImages).values(image)),
     ]),
   );
   const { id } = parseInserted(inserted)[0];
-  const saved: ChatMessage = { id, role, status: "waiting", error: null, parts };
+  const saved: ChatMessage = { id, role, status: "waiting", error: null, parts, createdAt };
   return saved;
 });
 
@@ -764,6 +766,7 @@ export const saveAnswer = Effect.fnUntraced(function* (
     status: "waiting",
     error: null,
     parts: [report.part],
+    createdAt: new Date(),
   };
   return { threadId: report.threadId, message };
 });

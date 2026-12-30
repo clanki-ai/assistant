@@ -27,6 +27,8 @@ import type { Chat, ChatMessage as Message } from "@clanki/contracts/chats/types
 type ChatMessageProps = {
   chat: Chat;
   message: Message;
+  /** When it was sent, unless that is clear from the messages before it. */
+  heading: string | null;
   isLatest: boolean;
   approvals: Approvals;
   /** Around the first card that waits for the user. */
@@ -42,15 +44,30 @@ const isRequestItem = (item: MessageItem) =>
 export function ChatMessage({
   chat,
   message,
+  heading,
   isLatest,
   approvals,
   requestRef,
   onTakeBack,
 }: ChatMessageProps) {
+  const colors = useColors();
   const items = getMessageItems(chat, message, isLatest);
   const firstRequest = items.find(({ item }) => isRequestItem(item));
   return (
     <View style={{ gap: 10, alignItems: message.role === "user" ? "flex-end" : "stretch" }}>
+      {heading === null ? null : (
+        <Text
+          accessibilityRole="header"
+          style={{
+            alignSelf: "center",
+            paddingVertical: 6,
+            color: colors.mutedText,
+            fontSize: 13,
+          }}
+        >
+          {heading}
+        </Text>
+      )}
       {items.map(({ key, item }) => {
         const drawn = (
           <MessageItemView

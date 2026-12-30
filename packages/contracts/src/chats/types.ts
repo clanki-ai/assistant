@@ -58,6 +58,8 @@ const chatMessageSchema = Schema.Struct({
   status: Schema.Literals(["waiting", "running", "done", "stopped", "failed"]),
   error: Schema.NullOr(messageErrorSchema),
   parts: Schema.Array(chatPartSchema),
+  /** For an answer, when it began. Not from an older server, or in a chat that an older app saved. */
+  createdAt: Schema.optionalKey(Schema.DateFromString),
 });
 
 export const chatSchema = Schema.Struct({
