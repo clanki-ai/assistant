@@ -5,7 +5,12 @@ import { isObject } from "effect/Predicate";
 
 import { log } from "@clanki/contracts/log";
 import { topics } from "@clanki/contracts/topics";
-import type { AutomationRunStatus, AutomationStep } from "@clanki/contracts/automations/types";
+import type {
+  AutomationRunStatus,
+  AutomationStep,
+  RunContext,
+  TriggerEvent,
+} from "@clanki/contracts/automations/types";
 import { announce } from "@clanki/db/changes";
 import { automationRuns } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
@@ -72,6 +77,15 @@ function toStepError(
     : new StepFailed(message, { cause });
 }
 
+/** The row is stored with the event, but the steps know it as something of its own. */
+function splitEvent(event: TriggerEvent): Omit<RunContext, "steps"> {
+  if (event.type !== "schedule") {
+    return { trigger: event };
+  }
+  const { each, ...trigger } = event;
+  return { trigger, ...(each && { each }) };
+}
+
 /** Saved before the call of a tool, because nothing tells whether a call that was cut off worked. */
 const STARTED = { started: true };
 
@@ -95,6 +109,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
   }
 
   yield* markRunning(run.id);
+  const startingPoint = splitEvent(run.triggerSnapshot);
   const stepResults = { ...run.stepResults };
 
   // An interruption between a step and the save of its result would do the step again.
@@ -105,7 +120,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
     }
     stepResults[step.key] = yield* executeAutomationStep(
       step,
-      { trigger: run.triggerSnapshot, steps: { ...stepResults } },
+      { ...startingPoint, steps: { ...stepResults } },
       {
         userId: automation.userId,
         automationName: automation.name,

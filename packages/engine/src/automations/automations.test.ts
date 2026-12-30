@@ -74,8 +74,12 @@ describe("resolveRowValues", () => {
   });
 });
 
-const validate = (definition: AutomationDefinition) =>
-  Effect.runSync(validateAutomationDefinition(definition, new Map()));
+const validate = (definition: AutomationDefinition, eachColumns: string[] = []) =>
+  Effect.runSync(validateAutomationDefinition(definition, new Map(), eachColumns));
+
+const addToDigest = (code: string) => [
+  { key: "add", type: "insert_row" as const, entity: "digest", values: { code } },
+];
 
 describe("validateAutomationDefinition", () => {
   const classifyStep = {
@@ -161,6 +165,29 @@ describe("validateAutomationDefinition", () => {
     );
   });
 
+  it("knows the row of forEach, apart from the trigger", () => {
+    const trigger = {
+      type: "schedule" as const,
+      cron: "0 8 * * *",
+      timeZone: "Europe/Amsterdam",
+    };
+    const forEach = { entity: "parcel" };
+    const check = (code: string) =>
+      validate({ version: 1, trigger, forEach, steps: addToDigest(code) }, ["id", "code"]);
+
+    expect(() => check("{{each.row.code}} {{each.rowId}} {{trigger.previousAt}}")).not.toThrow();
+    expect(() => check("{{each.row.color}}")).toThrow(/Unknown column "color" of "parcel"/);
+    expect(() => check("{{trigger.row.code}}")).toThrow(/Unknown trigger field "row"/);
+    expect(() =>
+      validate({ version: 1, trigger, steps: addToDigest("{{each.row.code}}") }),
+    ).toThrow(/no each without forEach/);
+  });
+
+  it("refuses forEach when a row starts the automation", () => {
+    const forEach = { entity: "parcel" };
+    expect(() => validate({ ...validDefinition, forEach })).toThrow(/only works with a schedule/);
+  });
+
   it("rejects forward references to later steps", () => {
     expect(() =>
       validate({
@@ -237,9 +264,13 @@ describe("start_task", () => {
     brief: "Read the mail since {{trigger.previousAt}}",
   };
 
-  it("is refused when a row starts the automation", () => {
+  it("is refused when the automation runs for a row", () => {
     const trigger = { type: "row.created" as const, entity: "email" };
-    expect(() => validate({ version: 1, trigger, steps: [look] })).toThrow(/only .* on a schedule/);
+    const forEach = { entity: "email" };
+    expect(() => validate({ version: 1, trigger, steps: [look] })).toThrow(/not for a row/);
+    expect(() => validate({ version: 1, trigger: schedule, forEach, steps: [look] })).toThrow(
+      /not for a row/,
+    );
     expect(() => validate({ version: 1, trigger: schedule, steps: [look] })).not.toThrow();
   });
 

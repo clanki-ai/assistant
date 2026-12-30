@@ -154,7 +154,7 @@ const runWebhook = Effect.fnUntraced(function* (
       const response = await fetch(step.url, {
         method: step.method,
         headers: { "content-type": "application/json", ...step.headers },
-        body: JSON.stringify({ trigger: context.trigger, steps: context.steps }),
+        body: JSON.stringify(context),
         signal,
       });
       // An error can come with a body that never ends.

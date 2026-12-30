@@ -7,6 +7,7 @@ import type {
   AutomationStep,
   CallToolStep,
   FilterClause,
+  FilterDSL,
   StepCondition,
 } from "@clanki/contracts/automations/types";
 import { getPageHost, READ_PAGE_TOOL } from "@clanki/contracts/chats/read-page";
@@ -19,9 +20,12 @@ import { describeCron, describeSimpleCron } from "./schedule.ts";
 import { toClearName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, ApprovalValue, Inline } from "./types.ts";
 
+/** The part that says for which items it runs. */
+export const FOR_EACH_ID = "for each";
+
 export type ApprovalStep = {
   id: string;
-  /** Null for the trigger. */
+  /** Null for the trigger, and for the items that it runs for. */
   number: number | null;
   title: Inline;
   blocks: ApprovalBlock[];
@@ -30,9 +34,11 @@ export type ApprovalStep = {
 
 export type KnownServer = Pick<McpServerRecord, "id" | "name" | "host">;
 
-/** Without an entity, a schedule starts the automation. */
 type Scope = {
-  entity: string | null;
+  /** Of the item that starts it. Null for a schedule. */
+  startEntity: string | null;
+  /** Of the items that it runs for, one by one. */
+  eachEntity: string | null;
   steps: readonly AutomationStep[];
   servers: readonly KnownServer[];
 };
@@ -48,6 +54,7 @@ const EVENT_PATHS: Record<string, string> = {
   "trigger.entity": "the name of the table",
   "trigger.type": "what happened to the item",
   "trigger.occurredAt": "the time when it happened",
+  "each.entity": "the name of the table",
 };
 
 const TEMPLATE = /\{\{([^}]+)\}\}/g;
@@ -75,17 +82,20 @@ function findStep(path: string, { steps }: Scope) {
 }
 
 function describePath(path: string, scope: Scope): Inline {
-  const { entity } = scope;
   const [root, second = "", ...rest] = path.split(".");
-  if (root === "trigger") {
+  if (root === "trigger" || root === "each") {
+    const entity = root === "each" ? scope.eachEntity : scope.startEntity;
     const known = (entity === null ? SCHEDULE_PATHS : EVENT_PATHS)[path];
     if (known !== undefined) {
       return [known];
     }
     if (entity === null || (second !== "row" && second !== "rowId")) {
-      return [nameInside([second, ...rest]), " of what started it"];
+      return [
+        nameInside([second, ...rest]),
+        root === "each" ? " of what it runs for" : " of what started it",
+      ];
     }
-    if (second === "rowId" || path === "trigger.row.id") {
+    if (second === "rowId" || rest.join(".") === "id") {
       return ["the number of the ", tableOf(entity), " item"];
     }
     return rest.length === 0
@@ -147,8 +157,11 @@ const describeValues = (values: RowValues, scope: Scope): ApprovalValue[] =>
 /** Continues a word such as "Changes". */
 function describeRow(entity: string, rowId: number | string, scope: Scope): Inline {
   const path = ONLY_TEMPLATE.exec(String(rowId).trim())?.[1]?.trim() ?? "";
-  if (entity === scope.entity && (path === "trigger.rowId" || path === "trigger.row.id")) {
+  if (entity === scope.startEntity && (path === "trigger.rowId" || path === "trigger.row.id")) {
     return ["the item that started it"];
+  }
+  if (entity === scope.eachEntity && (path === "each.rowId" || path === "each.row.id")) {
+    return ["the item that it runs for"];
   }
   const found = findStep(path, scope);
   if (
@@ -188,6 +201,9 @@ const describeFilter = ({ field, op, value }: FilterClause, index: number): Appr
   ],
 });
 
+const describeFilters = (filter: FilterDSL | undefined) =>
+  (filter?.all ?? []).map((clause, index) => describeFilter(clause, index));
+
 /** Whether a step gives only yes or no there, or nothing when it was skipped. */
 function isYesOrNo(path: string, scope: Scope): boolean {
   const { step, inside: [field = "", ...rest] = [] } = findStep(path, scope) ?? {};
@@ -216,10 +232,14 @@ const listNames = (names: readonly string[]): Inline =>
   names.flatMap((name, index) => (index === 0 ? [nameOf(name)] : [", ", nameOf(name)]));
 
 function describeContext(item: AgentContextItem, scope: Scope): ApprovalBlock {
+  const rowEntity =
+    item.source === "path" && item.fields
+      ? { "trigger.row": scope.startEntity, "each.row": scope.eachEntity }[item.path]
+      : null;
   const source =
     item.source === "path"
-      ? item.path === "trigger.row" && item.fields && scope.entity !== null
-        ? ["the ", tableOf(scope.entity)]
+      ? rowEntity
+        ? ["the ", tableOf(rowEntity)]
         : describePath(item.path, scope)
       : [...describeRow(item.entity, item.rowId, scope), " in ", tableOf(item.entity)];
   return {
@@ -403,6 +423,7 @@ function describeStep(
         ],
       };
     case "webhook": {
+      const item = scope.startEntity ?? scope.eachEntity;
       const host = HOST.exec(step.url)?.[1];
       return {
         title: ["Send data to ", host ? { code: host } : "a web address"],
@@ -424,9 +445,9 @@ function describeStep(
             type: "warning",
             text: [
               "This address gets ",
-              ...(scope.entity === null
+              ...(item === null
                 ? ["the times of the schedule"]
-                : ["the whole ", tableOf(scope.entity), " item"]),
+                : ["the whole ", tableOf(item), " item"]),
               index === 0 ? "." : ", and the results of all earlier steps.",
             ],
           },
@@ -548,7 +569,7 @@ function describeTimeZone(timeZone: string): Inline {
 }
 
 /** Continues a sentence such as "It runs". */
-export function describeTrigger(trigger: AutomationDefinition["trigger"]): Inline {
+function describeTrigger(trigger: AutomationDefinition["trigger"]): Inline {
   if (trigger.type === "schedule") {
     const { cron, timeZone } = trigger;
     const simple = describeSimpleCron(cron);
@@ -566,18 +587,29 @@ export function describeTrigger(trigger: AutomationDefinition["trigger"]): Inlin
 export const callsTool = ({ steps }: AutomationDefinition) =>
   steps.some(({ type }) => type === "call_tool");
 
+/** Continues such a sentence too, and says for which items it runs. */
+export const describeStart = ({ trigger, forEach }: AutomationDefinition): Inline => [
+  ...describeTrigger(trigger),
+  ...(forEach ? [", for each ", tableOf(forEach.entity)] : []),
+];
+
 /** For a list, where it stands alone. */
-export const summarizeTrigger = (trigger: AutomationDefinition["trigger"]): Inline =>
-  describeTrigger(trigger).map((piece, index) =>
+export const summarizeStart = (definition: AutomationDefinition): Inline =>
+  describeStart(definition).map((piece, index) =>
     index === 0 && typeof piece === "string"
       ? piece.charAt(0).toUpperCase() + piece.slice(1)
       : piece,
   );
 
 const getScope = (
-  { trigger, steps }: AutomationDefinition,
+  { trigger, forEach, steps }: AutomationDefinition,
   servers: readonly KnownServer[],
-): Scope => ({ entity: trigger.type === "schedule" ? null : trigger.entity, steps, servers });
+): Scope => ({
+  startEntity: trigger.type === "schedule" ? null : trigger.entity,
+  eachEntity: forEach?.entity ?? null,
+  steps,
+  servers,
+});
 
 /** The steps that send data to others or act there, which the user must see before approving. */
 export function describeOutsideSteps(
@@ -596,16 +628,25 @@ export function describeDefinition(
   definition: AutomationDefinition,
   servers: readonly KnownServer[],
 ): ApprovalStep[] {
-  const { trigger, steps } = definition;
+  const { trigger, forEach, steps } = definition;
   const scope = getScope(definition, servers);
-  const filters = trigger.type === "schedule" ? [] : (trigger.filter?.all ?? []);
   return [
     {
       id: "trigger",
       number: null,
       title: ["Starts ", ...describeTrigger(trigger)],
-      blocks: filters.map((clause, index) => describeFilter(clause, index)),
+      blocks: trigger.type === "schedule" ? [] : describeFilters(trigger.filter),
     },
+    ...(forEach
+      ? [
+          {
+            id: FOR_EACH_ID,
+            number: null,
+            title: ["Runs once for each ", tableOf(forEach.entity)],
+            blocks: describeFilters(forEach.filter),
+          },
+        ]
+      : []),
     ...steps.map((step, index) => {
       const { title, blocks } = describeStep(step, index, scope);
       return {

@@ -6,7 +6,11 @@ import { readJsonSchema } from "./json-schema.ts";
 import { resolvePropertyEntries } from "./output-schema.ts";
 import { extractTemplatePaths } from "./templates.ts";
 import { listInputValues } from "@clanki/contracts/automations/tool-input";
-import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
+import type {
+  AutomationDefinition,
+  AutomationStep,
+  ForEach,
+} from "@clanki/contracts/automations/types";
 import type { RowValues } from "@clanki/contracts/ontology/types";
 
 type Reference = { path: string; location: string };
@@ -31,6 +35,8 @@ const SCHEDULE_TRIGGER_FIELDS: Record<string, FieldKind> = {
   previousAt: "leaf",
 };
 
+const EACH_FIELDS: Record<string, FieldKind> = { entity: "leaf", rowId: "leaf", row: "record" };
+
 const OUTPUT_FIELDS = {
   start_task: ["taskId", "skipped"],
   insert_row: ["row", "created", "skipped"],
@@ -43,25 +49,39 @@ const OUTPUT_FIELDS = {
 
 const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));
 
-const validateTriggerPath = Effect.fnUntraced(function* (
-  { type }: AutomationDefinition["trigger"],
-  segments: string[],
+const validateFieldPath = Effect.fnUntraced(function* (
+  root: "trigger" | "each",
+  fields: Record<string, FieldKind>,
+  [first, ...rest]: string[],
   location: string,
 ) {
-  const [first, ...rest] = segments;
-
   if (first === undefined) {
-    return yield* refuse(`Trigger reference must include a field in ${location}`);
+    return yield* refuse(`Reference to ${root} must include a field in ${location}`);
   }
 
-  const fields = type === "schedule" ? SCHEDULE_TRIGGER_FIELDS : ROW_TRIGGER_FIELDS;
   const fieldKind = Object.hasOwn(fields, first) ? fields[first] : undefined;
   if (fieldKind === undefined) {
-    return yield* refuse(`Unknown trigger field "${first}" in ${location}`);
+    return yield* refuse(`Unknown ${root} field "${first}" in ${location}`);
   }
 
   if (fieldKind === "leaf" && rest.length > 0) {
-    return yield* refuse(`Trigger field "${first}" is not an object in ${location}`);
+    return yield* refuse(`Field "${first}" of ${root} is not an object in ${location}`);
+  }
+});
+
+const validateEachPath = Effect.fnUntraced(function* (
+  forEach: ForEach | undefined,
+  columns: readonly string[],
+  segments: string[],
+  location: string,
+) {
+  if (!forEach) {
+    return yield* refuse(`There is no each without forEach, in ${location}`);
+  }
+  yield* validateFieldPath("each", EACH_FIELDS, segments, location);
+  const [, column] = segments;
+  if (column !== undefined && columns.length > 0 && !columns.includes(column)) {
+    return yield* refuse(`Unknown column "${column}" of "${forEach.entity}" in ${location}`);
   }
 });
 
@@ -103,9 +123,10 @@ const validateStepOutputPath = Effect.fnUntraced(function* (
 const validateReferencePath = Effect.fnUntraced(function* (
   path: string,
   currentStepIndex: number,
-  { steps, trigger }: AutomationDefinition,
+  { steps, trigger, forEach }: AutomationDefinition,
   location: string,
   tools: StepTools,
+  eachColumns: readonly string[],
 ) {
   const segments = path.split(".").filter(Boolean);
 
@@ -116,12 +137,18 @@ const validateReferencePath = Effect.fnUntraced(function* (
   const [root, ...rest] = segments;
 
   if (root === "trigger") {
-    yield* validateTriggerPath(trigger, rest, location);
+    const fields = trigger.type === "schedule" ? SCHEDULE_TRIGGER_FIELDS : ROW_TRIGGER_FIELDS;
+    yield* validateFieldPath(root, fields, rest, location);
+    return;
+  }
+
+  if (root === "each") {
+    yield* validateEachPath(forEach, eachColumns, rest, location);
     return;
   }
 
   if (root !== "steps") {
-    return yield* refuse(`Reference path must start with trigger. or steps. in ${location}`);
+    return yield* refuse(`Reference path must start with trigger., each. or steps. in ${location}`);
   }
 
   const stepKey = rest[0];
@@ -223,6 +250,7 @@ function collectStepReferences(step: AutomationStep, references: Reference[]): v
 export const validateAutomationReferences = Effect.fnUntraced(function* (
   definition: AutomationDefinition,
   tools: StepTools,
+  eachColumns: readonly string[],
 ) {
   for (const [stepIndex, step] of definition.steps.entries()) {
     const references: Reference[] = [];
@@ -235,6 +263,7 @@ export const validateAutomationReferences = Effect.fnUntraced(function* (
         definition,
         reference.location,
         tools,
+        eachColumns,
       );
     }
   }

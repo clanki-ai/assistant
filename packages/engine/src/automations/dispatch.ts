@@ -18,7 +18,7 @@ const findMatchingAutomations = Effect.fnUntraced(function* (event: OntologyEven
   const automations = yield* listEnabledAutomationsForTrigger(source.userId, entity, type);
   return automations.filter(
     ({ definition: { trigger } }) =>
-      trigger.type !== "schedule" && matchesFilter(trigger.filter, event),
+      trigger.type !== "schedule" && matchesFilter(trigger.filter, event.row),
   );
 });
 

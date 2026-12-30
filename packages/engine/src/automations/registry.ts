@@ -83,7 +83,13 @@ const checkDefinition = Effect.fnUntraced(function* (
   definition: AutomationDefinition,
 ) {
   const tools = yield* findStepTools(userId, definition);
-  yield* validateAutomationDefinition(definition, tools);
+  const { trigger, forEach } = definition;
+  const eachColumns = forEach ? yield* getEntityColumns(forEach.entity) : [];
+  yield* validateAutomationDefinition(
+    definition,
+    tools,
+    eachColumns.map(({ name }) => name),
+  );
   for (const step of definition.steps) {
     // Each run would refuse these too, but then it is too late to tell who writes the automation.
     switch (step.type) {
@@ -101,13 +107,15 @@ const checkDefinition = Effect.fnUntraced(function* (
     }
   }
 
-  const { trigger } = definition;
   if (trigger.type === "schedule") {
     yield* validateSchedule(trigger);
+  }
+  const rows = trigger.type === "schedule" ? forEach : trigger;
+  if (!rows) {
     return;
   }
 
-  const { entity, filter } = trigger;
+  const { entity, filter } = rows;
   const columns = yield* getEntityColumns(entity);
   // The entity may still have to be made, such as that of mail before a mailbox is connected.
   const unknown = filter?.all?.find(({ field }) => !columns.some(({ name }) => name === field));

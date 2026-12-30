@@ -9,7 +9,18 @@ import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 export const validateAutomationDefinition = Effect.fnUntraced(function* (
   definition: AutomationDefinition,
   tools: StepTools,
+  /** Empty while the entity of `forEach` does not exist. */
+  eachColumns: readonly string[],
 ) {
+  const { trigger, forEach } = definition;
+  if (forEach && trigger.type !== "schedule") {
+    return yield* Effect.fail(
+      new InvalidAutomation(
+        "forEach only works with a schedule. When a row starts the automation, use that row as trigger.row",
+      ),
+    );
+  }
+
   const stepKeys = new Set<string>();
 
   for (const step of definition.steps) {
@@ -19,10 +30,11 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
     stepKeys.add(step.key);
 
     if (step.type === "start_task") {
-      if (definition.trigger.type !== "schedule") {
+      // A task looks up rows itself, and the text of a row would become an instruction to it.
+      if (trigger.type !== "schedule" || forEach) {
         return yield* Effect.fail(
           new InvalidAutomation(
-            `Step "${step.key}" can only start a task on a schedule, not when a row changes`,
+            `Step "${step.key}" can only start a task on a schedule without forEach, not for a row`,
           ),
         );
       }
@@ -37,5 +49,5 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
     }
   }
 
-  yield* validateAutomationReferences(definition, tools);
+  yield* validateAutomationReferences(definition, tools, eachColumns);
 });

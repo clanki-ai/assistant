@@ -16,7 +16,10 @@ export function describeSimpleCron(cron: string): string | null {
   const [, minute = "", hour = "", day = ""] =
     /^([0-5]?\d) ([01]?\d|2[0-3]) \* \* (\*|[0-7]|1-5)$/.exec(cron) ?? [];
   if (minute === "") {
-    return null;
+    const words = describeCron(cron);
+    return words !== null && /^Every (minute|hour|\d+ (minutes|hours))$/.test(words)
+      ? words.toLowerCase()
+      : null;
   }
   const days = day === "*" ? "day" : day === "1-5" ? "weekday" : DAYS[Number(day)];
   return `every ${days} at ${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;

@@ -14,7 +14,7 @@ import {
   callsTool,
   describeDefinition,
   describeOutsideSteps,
-  describeTrigger,
+  describeStart,
   type KnownServer,
   tableOf,
 } from "./automation.ts";
@@ -191,7 +191,7 @@ function describeCreation(
   return {
     summary: [
       "Runs by itself ",
-      ...describeTrigger(definition.trigger),
+      ...describeStart(definition),
       enabled ? ", without asking again." : ", once you turn it on.",
     ],
     // Once decided, all steps show with their own warnings.
@@ -336,7 +336,7 @@ function describe(
         ...EMPTY,
         title: [`Delete automation ${current ? `“${current.name}”` : `#${details.input.id}`}`],
         summary: [
-          ...(current ? ["It runs ", ...describeTrigger(current.definition.trigger), ". "] : []),
+          ...(current ? ["It runs ", ...describeStart(current.definition), ". "] : []),
           "This cannot be undone.",
         ],
         approveLabel: "Delete",

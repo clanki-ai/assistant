@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -60,9 +60,15 @@ const summaryColumns = {
 };
 
 function toRunTrigger(event: TriggerEvent): RunTrigger {
-  return event.type === "schedule"
-    ? { type: event.type, scheduledAt: event.scheduledAt }
-    : { type: event.type, entity: event.entity, rowId: event.rowId };
+  if (event.type !== "schedule") {
+    return { type: event.type, entity: event.entity, rowId: event.rowId };
+  }
+  const { type, scheduledAt, each } = event;
+  return {
+    type,
+    scheduledAt,
+    ...(each && { each: { entity: each.entity, rowId: each.rowId } }),
+  };
 }
 
 function toSummary<Row extends { triggerSnapshot: string }>({ triggerSnapshot, ...row }: Row) {
@@ -154,6 +160,35 @@ export const findLatestAutomationRun = Effect.fnUntraced(function* (automationId
       .from(automationRuns)
       .where(eq(automationRuns.automationId, automationId))
       .orderBy(desc(automationRuns.id))
+      .limit(1),
+  );
+
+  const row = rows.at(0);
+  return row ? toAutomationRunRecord(row) : null;
+});
+
+/** Ends with the time, so that the runs of one row are next to each other in the index, in order. */
+export const scheduledRowEventId = (entity: string, rowId: number, scheduledAt: string) =>
+  `schedule:${entity}:${rowId}:${scheduledAt}`;
+
+export const findLatestScheduledRunOfRow = Effect.fnUntraced(function* (
+  automationId: number,
+  entity: string,
+  rowId: number,
+) {
+  const rows = yield* query((db) =>
+    db
+      .select()
+      .from(automationRuns)
+      .where(
+        and(
+          eq(automationRuns.automationId, automationId),
+          gt(automationRuns.eventId, scheduledRowEventId(entity, rowId, "")),
+          // Every time starts with a digit, and those come before this.
+          lt(automationRuns.eventId, scheduledRowEventId(entity, rowId, ":")),
+        ),
+      )
+      .orderBy(desc(automationRuns.eventId))
       .limit(1),
   );
 

@@ -1,4 +1,4 @@
-import type { AutomationStep } from "@clanki/contracts/automations/types";
+import type { AutomationDefinition, AutomationStep } from "@clanki/contracts/automations/types";
 import { BROWSER_SERVICE } from "@clanki/contracts/integrations/browser";
 import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
 import {
@@ -61,14 +61,22 @@ async function connectIcloud() {
   ]);
 }
 
-const save = (serverId: string, tool: string, input: Record<string, unknown>, owner = userId) => {
+const onMail = { trigger: { type: "row.created" as const, entity: "mail" } };
+
+const save = (
+  serverId: string,
+  tool: string,
+  input: Record<string, unknown>,
+  owner = userId,
+  start: Pick<AutomationDefinition, "trigger" | "forEach"> = onMail,
+) => {
   const step: AutomationStep = { key: "call", type: "call_tool", serverId, tool, input };
   return runEffect(
     createAutomation(owner, {
       name: "Test",
       enabled: true,
       modelChoice: { provider: "claude", model: null },
-      definition: { version: 1, trigger: { type: "row.created", entity: "mail" }, steps: [step] },
+      definition: { version: 1, ...start, steps: [step] },
     }),
   );
 };
@@ -164,6 +172,10 @@ const open = (address: string) => save(BROWSER_SERVICE.id, "read_page", { addres
 it("lets an automation open only a fixed address, or the one in a column of its row", async () => {
   await open("https://post.example/track?code=1");
   await open("{{trigger.row.link}}");
+  await save(BROWSER_SERVICE.id, "read_page", { address: "{{each.row.link}}" }, userId, {
+    trigger: { type: "schedule", cron: "0 * * * *", timeZone: "UTC" },
+    forEach: { entity: "parcel" },
+  });
   for (const address of [
     "https://post.example/{{trigger.row.link}}",
     "{{trigger.row.link}}{{trigger.row.link}}",

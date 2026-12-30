@@ -1,4 +1,4 @@
-import { ChevronDown, TriangleAlert, Zap } from "lucide-react";
+import { ChevronDown, Repeat, TriangleAlert, Zap } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { entitiesQuery } from "@clanki/client/data/entities";
@@ -16,6 +16,7 @@ import type {
   DiffPiece,
   Inline,
 } from "@clanki/client/tool-approval/types";
+import { FOR_EACH_ID } from "@clanki/client/tool-approval/automation";
 import type { ApprovalView } from "@clanki/client/tool-approval/view";
 import { DataChip } from "#/components/entities/DataChip.tsx";
 import { cn } from "@/lib/utils";
@@ -282,7 +283,12 @@ export function ApprovalBlocks({ steps, blocks }: Pick<ApprovalView, "steps" | "
               className="relative flex gap-3 pb-4 before:absolute before:top-7 before:bottom-1 before:left-3 before:w-px before:bg-border last:pb-0 last:before:hidden"
             >
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-foreground">
-                {number ?? <Zap className="size-3.5" aria-hidden />}
+                {number ??
+                  (id === FOR_EACH_ID ? (
+                    <Repeat className="size-3.5" aria-hidden />
+                  ) : (
+                    <Zap className="size-3.5" aria-hidden />
+                  ))}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <p className="m-0 font-medium text-foreground">

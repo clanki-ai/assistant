@@ -203,6 +203,42 @@ it("tells when a scheduled automation runs, and what it sends", () => {
   ]);
 });
 
+const eachOpenParcel = {
+  version: 1,
+  trigger: { type: "schedule", cron: "0 * * * *", timeZone: "Europe/Amsterdam" },
+  forEach: {
+    entity: "parcel",
+    filter: { all: [{ field: "status", op: "neq", value: "delivered" }] },
+  },
+};
+
+it("tells when an automation runs, and for which items", () => {
+  const change = {
+    key: "change",
+    type: "update_row",
+    entity: "parcel",
+    rowId: "{{each.rowId}}",
+    values: { checked: "{{trigger.scheduledAt}}", note: "{{each.row.code}}" },
+  };
+  const shown = view("create_automation", {
+    name: "Check",
+    definition: { ...eachOpenParcel, steps: [change] },
+  });
+
+  expect(write(shown.summary)).toBe(
+    "Runs by itself every hour, Amsterdam time, for each [table Parcel], without asking again.",
+  );
+  expect(print(shown)).toStrictEqual([
+    "* Starts every hour, Amsterdam time",
+    "* Runs once for each [table Parcel]",
+    "Only if [Status] is not “delivered”",
+    "1 Change an item in [table Parcel]",
+    "Changes the item that it runs for",
+    "Checked: the time in the schedule",
+    "Note: [Code] of the [table Parcel]",
+  ]);
+});
+
 it("shows the text of a notification, and who else gets it", () => {
   const tell = {
     key: "tell",
@@ -668,17 +704,26 @@ it("shows the whole address of a page that an automation opens", () => {
   ]);
 });
 
-it("tells from which column an automation takes the address of a page", () => {
-  const input = { address: "{{trigger.row.tracking_link}}" };
+const openAddressOf = (column: string, rest: object) => {
+  const input = { address: `{{${column}}}` };
   const step = { key: "look", type: "call_tool", serverId: "browser", tool: "read_page", input };
   const shown = view("create_automation", {
     name: "Track",
-    definition: { ...definition, steps: [step] },
+    definition: { ...rest, steps: [step] },
   });
+  return print(shown).slice(-2);
+};
 
-  expect(print(shown).slice(1)).toStrictEqual([
+it("tells from which column an automation takes the address of a page", () => {
+  const warning = "! Clanki opens whatever address is there, each time, without asking you.";
+
+  expect(openAddressOf("trigger.row.tracking_link", definition)).toStrictEqual([
     "1 Open the web page in [Tracking link] of the [table Email]",
-    "! Clanki opens whatever address is there, each time, without asking you.",
+    warning,
+  ]);
+  expect(openAddressOf("each.row.tracking_link", eachOpenParcel)).toStrictEqual([
+    "1 Open the web page in [Tracking link] of the [table Parcel]",
+    warning,
   ]);
 });
 

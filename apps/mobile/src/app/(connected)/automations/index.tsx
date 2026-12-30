@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 
 import { automationsQuery } from "@clanki/client/data/automations";
-import { summarizeTrigger } from "@clanki/client/tool-approval/automation";
+import { summarizeStart } from "@clanki/client/tool-approval/automation";
 import { getSpokenText } from "@clanki/client/tool-approval/text";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { SymbolTile } from "#/components/tile.tsx";
@@ -27,7 +27,7 @@ export default function AutomationsScreen() {
             />
           }
           title={name}
-          details={[getSpokenText(summarizeTrigger(definition.trigger))]}
+          details={[getSpokenText(summarizeStart(definition))]}
           value={enabled ? undefined : "Off"}
           onPress={() => router.push({ pathname: "/automations/[id]", params: { id: String(id) } })}
         />
