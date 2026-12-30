@@ -27,33 +27,38 @@ type PageProps = {
     | undefined;
   /** Buttons for the whole page, on the right of the bar, which stays in view. */
   actions?: React.ReactNode;
+  /** Next to the whole page, on the right. */
+  aside?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export function Page({ backTo, actions, children }: PageProps) {
+export function Page({ backTo, actions, aside, children }: PageProps) {
   return (
-    <>
-      <PageBar>
-        {backTo ? (
-          <Link
-            to={backTo.to}
-            params={backTo.params ?? {}}
-            aria-label={`Back to ${backTo.label}`}
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "min-w-0 shrink pl-1.5 text-muted-foreground",
-            )}
-          >
-            <ChevronLeft aria-hidden />
-            <span className="truncate">{backTo.label}</span>
-          </Link>
-        ) : null}
-        <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
-      </PageBar>
-      <div className="mx-auto w-full max-w-4xl px-4 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {children}
+    <div className="flex flex-1">
+      <div className="min-w-0 flex-1">
+        <PageBar>
+          {backTo ? (
+            <Link
+              to={backTo.to}
+              params={backTo.params ?? {}}
+              aria-label={`Back to ${backTo.label}`}
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "min-w-0 shrink pl-1.5 text-muted-foreground",
+              )}
+            >
+              <ChevronLeft aria-hidden />
+              <span className="truncate">{backTo.label}</span>
+            </Link>
+          ) : null}
+          <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
+        </PageBar>
+        <div className="mx-auto w-full max-w-4xl px-4 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </div>
-    </>
+      {aside}
+    </div>
   );
 }
 

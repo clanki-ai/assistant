@@ -1,4 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { Info } from "lucide-react";
+import { useState } from "react";
 
 import { preload } from "@clanki/client/cache";
 import {
@@ -19,11 +21,11 @@ import { useQuery } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/names";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { AboutTableDialog, AboutTablePanel } from "#/components/entities/AboutTable.tsx";
 import { RowValue } from "#/components/entities/RowValue.tsx";
 import { Page, PageTitle } from "#/components/Page.tsx";
-import { Fold } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { client, ignoreApiError } from "#/lib/client.ts";
-import { formatEntityDate } from "#/lib/entities/display.ts";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -33,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 const entityListBackTo = { to: "/data" as const, label: "Data" };
@@ -52,20 +55,10 @@ export const Route = createFileRoute("/_authenticated/data/$entity/")({
 const isNumber = ({ name, type, target }: ShownColumn) =>
   target === null && !name.endsWith("_at") && (type === "integer" || type === "real");
 
-function TableLink({ name }: { name: string }) {
-  return (
-    <Link
-      to="/data/$entity"
-      params={{ entity: name }}
-      className="touch-target font-medium underline underline-offset-4"
-    >
-      {toReadableName(name)}
-    </Link>
-  );
-}
-
 function EntityDetailPage() {
   const { entity: entityName } = Route.useParams();
+  const [showsDetails, setShowsDetails] = useState(false);
+  const hasRoom = useMediaQuery("(min-width: 80rem)");
   const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
   const { data: rows, error: rowsError } = useQuery(rowsQuery(entityName));
   const { data: links, error: linksError } = useQuery(linksQuery());
@@ -86,10 +79,6 @@ function EntityDetailPage() {
     );
   }
 
-  const entityLinks = links.filter(
-    (link) => link.source === entity.name || link.target === entity.name,
-  );
-
   const columns = getShownColumns(entity, links);
   const titleColumn = findTitleColumn(entity.columns);
   // The title comes first, because it opens the item.
@@ -99,7 +88,29 @@ function EntityDetailPage() {
     .map((column) => ({ ...column, decimals: rows ? countDecimals(rows, column) : null }));
 
   return (
-    <Page backTo={entityListBackTo}>
+    <Page
+      backTo={entityListBackTo}
+      actions={
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={showsDetails}
+          onClick={() => setShowsDetails(!showsDetails)}
+        >
+          <Info aria-hidden />
+          About this table
+        </Button>
+      }
+      aside={
+        showsDetails && hasRoom ? <AboutTablePanel entity={entity} links={links} /> : undefined
+      }
+    >
+      <AboutTableDialog
+        isOpen={showsDetails && !hasRoom}
+        onClose={() => setShowsDetails(false)}
+        entity={entity}
+        links={links}
+      />
       <div className="space-y-6">
         <div className="space-y-2">
           <PageTitle>{toReadableName(entity.name)}</PageTitle>
@@ -109,7 +120,7 @@ function EntityDetailPage() {
         </div>
         <ErrorAlert title="Could not refresh the table" error={error} />
 
-        <section className="space-y-3">
+        <section className="flex flex-col gap-3">
           <h2 className="sr-only">Items</h2>
           <ErrorAlert
             title={rows ? "Could not refresh the items" : "Could not load the items"}
@@ -169,64 +180,63 @@ function EntityDetailPage() {
                 ))}
               </ul>
 
-              <Card className="hidden overflow-hidden py-0 md:block">
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{titleLabel}</TableHead>
-                        {otherColumns.map((column) => (
-                          <TableHead
-                            key={column.name}
-                            className={cn(isNumber(column) && "pr-6 text-right")}
+              {/* A little wider than the page, so that the focus ring of a link is not cut off. */}
+              <div className="-mx-1 hidden md:block">
+                <Table className="[&_:is(th,td):first-child]:pl-1 [&_:is(th,td):last-child]:pr-1">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{titleLabel}</TableHead>
+                      {otherColumns.map((column) => (
+                        <TableHead
+                          key={column.name}
+                          className={cn(isNumber(column) && "pr-6 text-right")}
+                        >
+                          {column.label}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell className="max-w-80 truncate">
+                          <Link
+                            to="/data/$entity/$rowId"
+                            params={{ entity: entity.name, rowId: String(row.id) }}
+                            className="touch-target font-medium underline decoration-ring underline-offset-4 hover:decoration-foreground"
                           >
-                            {column.label}
-                          </TableHead>
+                            {getRowTitle(row, titleColumn)}
+                          </Link>
+                        </TableCell>
+                        {otherColumns.map((column) => (
+                          <TableCell
+                            key={column.name}
+                            className={cn(
+                              "max-w-80 truncate",
+                              isNumber(column) && "pr-6 text-right tabular-nums",
+                            )}
+                          >
+                            {column.target !== null && typeof row[column.name] === "number" ? (
+                              <Link
+                                to="/data/$entity/$rowId"
+                                params={{
+                                  entity: column.target,
+                                  rowId: String(row[column.name]),
+                                }}
+                                className="touch-target underline decoration-ring underline-offset-4 hover:decoration-foreground"
+                              >
+                                <RowValue row={row} column={column} />
+                              </Link>
+                            ) : (
+                              <RowValue row={row} column={column} decimals={column.decimals} />
+                            )}
+                          </TableCell>
                         ))}
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((row) => (
-                        <TableRow key={row.id}>
-                          <TableCell className="max-w-80 truncate">
-                            <Link
-                              to="/data/$entity/$rowId"
-                              params={{ entity: entity.name, rowId: String(row.id) }}
-                              className="touch-target font-medium underline decoration-ring underline-offset-4 hover:decoration-foreground"
-                            >
-                              {getRowTitle(row, titleColumn)}
-                            </Link>
-                          </TableCell>
-                          {otherColumns.map((column) => (
-                            <TableCell
-                              key={column.name}
-                              className={cn(
-                                "max-w-80 truncate",
-                                isNumber(column) && "pr-6 text-right tabular-nums",
-                              )}
-                            >
-                              {column.target !== null && typeof row[column.name] === "number" ? (
-                                <Link
-                                  to="/data/$entity/$rowId"
-                                  params={{
-                                    entity: column.target,
-                                    rowId: String(row[column.name]),
-                                  }}
-                                  className="touch-target underline decoration-ring underline-offset-4 hover:decoration-foreground"
-                                >
-                                  <RowValue row={row} column={column} />
-                                </Link>
-                              ) : (
-                                <RowValue row={row} column={column} decimals={column.decimals} />
-                              )}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
               <p className="m-0 text-xs text-muted-foreground">
                 {rows.length < 100
                   ? `${rows.length} item${rows.length === 1 ? "" : "s"}`
@@ -235,58 +245,6 @@ function EntityDetailPage() {
             </>
           )}
         </section>
-
-        <div className="space-y-6 text-sm">
-          <Fold title="About this table">
-            <div className="space-y-6">
-              <section className="space-y-3">
-                <h2 className="font-heading text-base font-medium">Columns</h2>
-                {columns.length === 0 ? (
-                  <p className="m-0 text-sm text-muted-foreground">No columns yet.</p>
-                ) : (
-                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                    {columns.map((column) => (
-                      <li key={column.name} className="text-sm wrap-anywhere">
-                        {column.label}
-                        {column.description ? (
-                          <span className="block text-muted-foreground">{column.description}</span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              {entityLinks.length > 0 ? (
-                <section className="space-y-3">
-                  <h2 className="font-heading text-base font-medium">Links to other data</h2>
-                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                    {entityLinks.map((link) => (
-                      <li key={link.id}>
-                        <p className="m-0 text-sm">
-                          {link.source === entity.name ? (
-                            <>
-                              The column {toReadableName(link.linkName)} links to{" "}
-                              <TableLink name={link.target} />
-                            </>
-                          ) : (
-                            <>
-                              <TableLink name={link.source} /> links here, in its column{" "}
-                              {toReadableName(link.linkName)}
-                            </>
-                          )}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-              <p className="m-0 text-sm text-muted-foreground">
-                Created {formatEntityDate(entity.createdAt)}
-              </p>
-            </div>
-          </Fold>
-        </div>
       </div>
     </Page>
   );
