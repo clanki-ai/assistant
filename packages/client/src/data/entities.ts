@@ -224,7 +224,10 @@ function formatTime(time: number, timeZone: string | undefined): string {
   return format.format(time);
 }
 
-/** Integrations store times in milliseconds. A smaller number would be from before 1974, and a larger one is no date. */
+/**
+ * A table of the user can have times as numbers, from before there was a type for them. A smaller
+ * number would be from before 1974, and a larger one is no date.
+ */
 const isTime = (name: string, value: number) =>
   name.endsWith("_at") && value > 1e11 && value <= 8.64e15;
 

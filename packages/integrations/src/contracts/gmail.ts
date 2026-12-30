@@ -1,9 +1,8 @@
 import type { IntegrationContract } from "./types.ts";
 
-/** Migration 0032 wrote the same descriptions for the mailboxes from before. */
 export const gmailContract: IntegrationContract = {
   type: "gmail",
-  version: 4,
+  version: 5,
   table: {
     name: "email",
     description: "Mail from the connected mailbox, as of the last sync. One row for each message.",
@@ -35,9 +34,9 @@ export const gmailContract: IntegrationContract = {
       },
       {
         name: "received_at",
-        type: "integer",
+        type: "datetime",
         required: true,
-        description: "When it arrived, in milliseconds since 1970 (UTC)",
+        description: "The moment it arrived. SQL gives it in milliseconds since 1970 (UTC)",
       },
     ],
   },

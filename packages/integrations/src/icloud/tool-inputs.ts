@@ -18,14 +18,15 @@ const timeSchema = Schema.Union([
 
 const start = timeSchema.annotate({
   description:
-    "2026-01-31T09:00 is the time on the clock in time_zone, and 2026-01-31 a whole day. Also takes a number as in starts_at of a row",
+    "2026-01-31T09:00 is the time on the clock in time_zone, and 2026-01-31 a whole day. Also takes starts_at of a row, as text or as a number",
 });
 const end = timeSchema.annotate({
   description:
     "Like start. For whole days it is the day after the last day. When left out, a new event takes an hour or one day, and one that exists keeps its length",
 });
 const wholeDays = Schema.Union([Schema.Boolean, Schema.Literals([0, 1])]).annotate({
-  description: "Only needed when start is a number. Takes a number as in is_all_day of a row too",
+  description:
+    "Only needed when start is starts_at of a row. Takes a number as in is_all_day of a row too",
 });
 const timeZone = nonEmptyStringSchema.annotate({
   description:

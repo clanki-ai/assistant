@@ -2,7 +2,7 @@ import type { IntegrationContract } from "./types.ts";
 
 export const icloudContract: IntegrationContract = {
   type: "icloud",
-  version: 1,
+  version: 2,
   table: {
     name: "event",
     description:
@@ -12,17 +12,17 @@ export const icloudContract: IntegrationContract = {
       { name: "title", type: "text", required: false, description: "What the event is called" },
       {
         name: "starts_at",
-        type: "integer",
+        type: "datetime",
         required: true,
         description:
-          "When it starts, in milliseconds since 1970 (UTC). For an event of whole days, midnight in the time zone of the computer that runs Clanki",
+          "The moment it starts. SQL gives it in milliseconds since 1970 (UTC). For an event of whole days, midnight in the time zone of the computer that runs Clanki",
       },
       {
         name: "ends_at",
-        type: "integer",
+        type: "datetime",
         required: true,
         description:
-          "When it ends, in milliseconds since 1970 (UTC). For an event of whole days, the midnight after the last day",
+          "The moment it ends. SQL gives it in milliseconds since 1970 (UTC). For an event of whole days, the midnight after the last day",
       },
       {
         name: "is_all_day",

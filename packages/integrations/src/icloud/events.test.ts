@@ -8,6 +8,7 @@ import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import type { ReportError } from "@clanki/contracts/errors";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
+import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 import { createCredentialStore } from "@clanki/db/credentials";
 import { Db } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
@@ -34,6 +35,7 @@ const database = setUpTestDatabase();
 let stored: Map<string, { text: string; etag: string }>;
 let requests: string[];
 let written: string[];
+let rows: Array<OntologyEvent["row"]>;
 let onRequest: (method: string, url: string) => Promise<Response | null>;
 
 const toEvent = (uid: string, title: string, ...lines: string[]) =>
@@ -93,7 +95,9 @@ beforeEach(async () => {
   stored = new Map();
   requests = [];
   written = [];
+  rows = [];
   onRequest = () => Promise.resolve(null);
+  vi.stubEnv("TZ", "Europe/Amsterdam");
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -108,12 +112,14 @@ beforeEach(async () => {
   subscribeToRowEvents("test", ({ type, row, source }) =>
     Effect.sync(() => {
       written.push(`${source.type} ${type} ${String(row.title)}`);
+      rows.push(row);
       return { getStatements: () => [], topics: [] };
     }),
   );
   await createTestUser(database.db);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -185,6 +191,39 @@ it.effect("adds an event once when answers get lost and the step runs again", ()
     expect(structured).toStrictEqual({ event: 1 });
     expect(written).toStrictEqual(["automation row.created Dentist"]);
   }).pipe(Effect.provide(services)),
+);
+
+it.effect(
+  "lets an automation plan at the times of another event, with a time and of whole days",
+  () =>
+    Effect.gen(function* () {
+      const id = yield* connect;
+      put("review", toEvent("review", "Review"));
+      const trip = toEvent("trip", "Trip").replaceAll(/:(\d{8})T\d+Z/g, ";VALUE=DATE:$1");
+      put("trip", trip.replace("DTEND;VALUE=DATE:20260410", "DTEND;VALUE=DATE:20260412"));
+      rows = [];
+      yield* syncIcloud(id);
+      const planned = [...rows];
+
+      stored.clear();
+      for (const { title, starts_at, ends_at, is_all_day } of planned) {
+        const input = { calendar: "Home", title: `${String(title)} 2` };
+        const times = { start: starts_at, end: ends_at, whole_days: is_all_day };
+        yield* callIcloudTool({ ...add, id: String(title), input: { ...input, ...times } });
+      }
+      expect(rows.slice(2)).toMatchObject(
+        planned.map(({ title, starts_at, ends_at, is_all_day }) => ({
+          title: `${String(title)} 2`,
+          starts_at,
+          ends_at,
+          is_all_day,
+        })),
+      );
+      expect(planned).toMatchObject([
+        { starts_at: "2026-04-10T11:00:00+02:00", is_all_day: false },
+        { starts_at: "2026-04-10T00:00:00+02:00", is_all_day: true },
+      ]);
+    }).pipe(Effect.provide(services)),
 );
 
 it.effect("starts no automation for an event of an automation that only the sync could save", () =>
