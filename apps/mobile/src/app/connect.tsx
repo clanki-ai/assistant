@@ -97,7 +97,7 @@ export default function ConnectScreen() {
   useEffect(() => listenForLinks(onOpenedLink), []);
 
   return (
-    <Page hasTextField keepsOffset={!wasGuest}>
+    <Page hasTextField>
       <ErrorAlert title={notice?.title ?? ""} error={notice?.error} />
       {wasGuest ? (
         <BodyText>Do you have a new link? Open it on this phone, or scan its code.</BodyText>
