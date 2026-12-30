@@ -41,10 +41,13 @@ export const Route = createFileRoute("/_authenticated/automations/$id/runs")({
     const automationId = parseAutomationId(params.id);
     await Promise.all([
       client.run(preload(automationsQuery())).then((automations) => {
-        const trigger = automations.find(({ id }) => id === automationId)?.definition.trigger;
-        return trigger && "entity" in trigger
-          ? client.run(preloadRowNames([trigger.entity]))
-          : null;
+        const definition = automations.find(({ id }) => id === automationId)?.definition;
+        if (!definition) {
+          return null;
+        }
+        const { trigger, forEach } = definition;
+        const rows = trigger.type === "schedule" ? forEach : trigger;
+        return rows ? client.run(preloadRowNames([rows.entity])) : null;
       }),
       automationId === null
         ? null
@@ -194,22 +197,25 @@ function RunCard({ run }: { run: AutomationRunSummary }) {
 }
 
 function RunTrigger({ trigger }: { trigger: Trigger }) {
-  if (trigger.type === "schedule") {
-    return <span>Scheduled for {formatEntityDate(new Date(trigger.scheduledAt))}</span>;
+  const item = trigger.type === "schedule" ? trigger.each : trigger;
+  if (item) {
+    return (
+      <Link
+        to="/data/$entity/$rowId"
+        params={{ entity: item.entity, rowId: String(item.rowId) }}
+        className="touch-target underline decoration-ring underline-offset-4 hover:decoration-foreground"
+      >
+        <LinkedRowName
+          entity={item.entity}
+          rowId={item.rowId}
+          fallback={`${toReadableName(item.entity)} #${item.rowId}`}
+        />
+      </Link>
+    );
   }
-  return (
-    <Link
-      to="/data/$entity/$rowId"
-      params={{ entity: trigger.entity, rowId: String(trigger.rowId) }}
-      className="touch-target underline decoration-ring underline-offset-4 hover:decoration-foreground"
-    >
-      <LinkedRowName
-        entity={trigger.entity}
-        rowId={trigger.rowId}
-        fallback={`${toReadableName(trigger.entity)} #${trigger.rowId}`}
-      />
-    </Link>
-  );
+  return trigger.type === "schedule" ? (
+    <span>Scheduled for {formatEntityDate(new Date(trigger.scheduledAt))}</span>
+  ) : null;
 }
 
 function RunStatusBadge({ status }: { status: AutomationRunStatus }) {

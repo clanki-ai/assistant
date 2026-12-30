@@ -78,7 +78,7 @@ const TRIGGER_TYPES: Record<string, FoundTypes> = {
 /** The path must exist, apart from the columns of rows and what tools answer. */
 const findReferenceTypes = Effect.fnUntraced(function* (
   path: string,
-  { trigger, steps }: AutomationDefinition,
+  { trigger, forEach, steps }: AutomationDefinition,
   tools: StepTools,
 ) {
   const [root, name = "", ...rest] = path.split(".").filter(Boolean);
@@ -86,8 +86,9 @@ const findReferenceTypes = Effect.fnUntraced(function* (
     const step = steps.find(({ key }) => key === name);
     return step ? yield* findOutputTypes(step, rest, tools) : "nothing";
   }
-  if (name === "row" && trigger.type !== "schedule") {
-    return yield* findRowTypes(trigger.entity, rest);
+  const source = root === "each" ? forEach : trigger;
+  if (name === "row" && source && "entity" in source) {
+    return yield* findRowTypes(source.entity, rest);
   }
   return rest.length > 0 ? "unknown" : (TRIGGER_TYPES[name] ?? only("string"));
 });

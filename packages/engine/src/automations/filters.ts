@@ -1,5 +1,3 @@
-import type { OntologyEvent } from "@clanki/contracts/ontology/types";
-
 import type { FilterClause, FilterDSL } from "@clanki/contracts/automations/types";
 
 /** A number can stand for a boolean, because SQL and older automations write 1 and 0. */
@@ -53,6 +51,9 @@ function evaluateClause(row: Record<string, unknown>, clause: FilterClause): boo
   }
 }
 
-export function matchesFilter(filter: FilterDSL | undefined, event: OntologyEvent): boolean {
-  return filter?.all?.every((clause) => evaluateClause(event.row, clause)) ?? true;
+export function matchesFilter(
+  filter: FilterDSL | undefined,
+  row: Record<string, unknown>,
+): boolean {
+  return filter?.all?.every((clause) => evaluateClause(row, clause)) ?? true;
 }

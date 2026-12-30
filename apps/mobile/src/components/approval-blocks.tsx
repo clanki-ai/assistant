@@ -6,6 +6,7 @@ import { entitiesQuery } from "@clanki/client/data/entities";
 import { DataChipText } from "#/components/data-chip-text.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
+import { FOR_EACH_ID } from "@clanki/client/tool-approval/automation";
 import {
   describeRest,
   getPieceText,
@@ -408,7 +409,11 @@ export function ApprovalBlocks({ steps, blocks, isOnCard = false }: ApprovalBloc
               }}
             >
               {number === null ? (
-                <SymbolView name="bolt.fill" size={12} tintColor={colors.link} />
+                <SymbolView
+                  name={id === FOR_EACH_ID ? "repeat" : "bolt.fill"}
+                  size={12}
+                  tintColor={colors.link}
+                />
               ) : (
                 <Text
                   maxFontSizeMultiplier={1.2}

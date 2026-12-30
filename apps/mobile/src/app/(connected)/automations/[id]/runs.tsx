@@ -26,10 +26,15 @@ const RUN_ICONS: Record<AutomationRunSummary["status"], SymbolViewProps["name"]>
   failed: "exclamationmark.circle.fill",
 };
 
-const describeTrigger = (trigger: RunTrigger): Inline =>
-  trigger.type === "schedule"
+function describeTrigger(trigger: RunTrigger): Inline {
+  const item = trigger.type === "schedule" ? trigger.each : trigger;
+  if (item) {
+    return [{ table: `${toReadableName(item.entity)} #${item.rowId}` }];
+  }
+  return trigger.type === "schedule"
     ? [`Scheduled for ${formatTime(new Date(trigger.scheduledAt))}`]
-    : [{ table: `${toReadableName(trigger.entity)} #${trigger.rowId}` }];
+    : [];
+}
 
 export default function AutomationRunsScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);

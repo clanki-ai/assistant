@@ -68,7 +68,7 @@ const stepFields = {
 };
 
 const rowIdReferenceSchema = Schema.Union([positiveIntSchema, nonEmptyStringSchema]).annotate({
-  description: "An id, or a template such as {{trigger.rowId}}",
+  description: "An id, or a template such as {{trigger.rowId}} or {{each.rowId}}",
 });
 
 const templatedValuesSchema = recordOf(rowValueSchema).pipe(
@@ -86,9 +86,12 @@ const agentContextItemSchema = unionBy("source", [
     ...fieldSelectionFields,
     source: Schema.Literal("path"),
     path: nonEmptyStringSchema.check(
-      Schema.isPattern(/^(trigger(\.[a-zA-Z0-9_]+)*|steps\.[a-z][a-z0-9_-]*(\.[a-zA-Z0-9_]+)*)$/u, {
-        message: "Path must start with trigger. or steps.<stepKey>",
-      }),
+      Schema.isPattern(
+        /^((trigger|each)(\.[a-zA-Z0-9_]+)*|steps\.[a-z][a-z0-9_-]*(\.[a-zA-Z0-9_]+)*)$/u,
+        {
+          message: "Path must start with trigger., each. or steps.<stepKey>",
+        },
+      ),
     ),
   }),
   Schema.Struct({
@@ -132,7 +135,7 @@ const startTaskStepSchema = Schema.Struct({
   ),
 }).annotate({
   description:
-    'Only on a schedule. Starts a background task with your tools, such as searching mail and rows, and the web. It cannot open a web page: use call_tool with read_page for that. Its report comes to this chat, where you tell the user what matters. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and other steps to write rows. Later steps get nothing of what it found. It has the name of the automation, and its model, as with run_agent.',
+    'Only on a schedule without forEach. Starts a background task with your tools, such as searching mail and rows, and the web. It cannot open a web page: use call_tool with read_page for that. Its report comes to this chat, where you tell the user what matters. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and other steps to write rows. Later steps get nothing of what it found. It has the name of the automation, and its model, as with run_agent.',
 });
 
 const insertRowStepSchema = Schema.Struct({
@@ -236,15 +239,29 @@ const scheduleTriggerSchema = strictStruct({
   }),
 }).annotate({
   description:
-    "Runs at fixed times. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row, and no step but start_task can search or list rows. After the server was off or asleep, it runs once, not once for each time it missed.",
+    "Runs at fixed times. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row: use forEach to do something for each row. No step but start_task can search or list rows. After the server was off or asleep, it runs once, not once for each time it missed.",
+});
+
+const forEachSchema = strictStruct({
+  entity: identifierSchema,
+  filter: Schema.optionalKey(
+    filterSchema.annotate({
+      description:
+        'Rows that do not match all clauses get no run, so prefer it over a condition on a step. neq also matches an empty value. is_null and is_not_null need no value. Example: { "all": [{ "field": "status", "op": "neq", "value": "delivered" }] }',
+    }),
+  ),
+}).annotate({
+  description:
+    "Only with a schedule. Runs the steps once for each row of the entity, such as every hour for each parcel that is not delivered yet. Each row gets its own run. Steps can use {{each.rowId}}, and its columns as {{each.row.status}}. trigger.previousAt is then the last time for that row.",
 });
 
 export const automationDefinitionSchema = strictStruct({
   version: Schema.Literal(1),
   trigger: Schema.Union([rowTriggerSchema, scheduleTriggerSchema]),
+  forEach: Schema.optionalKey(forEachSchema),
   steps: Schema.Array(automationStepSchema).check(Schema.isMinLength(1)).annotate({
     description:
-      "Run one after another. A template puts in a value of the trigger or of an earlier step, by its key: {{trigger.row.subject}}, {{steps.classify.tracking_code}}.",
+      "Run one after another. A template puts in a value of the trigger, of the row of forEach, or of an earlier step by its key: {{trigger.row.subject}}, {{each.row.status}}, {{steps.classify.tracking_code}}.",
   }),
 });
 
@@ -321,16 +338,25 @@ export type SearchAutomationRunsInput = typeof searchAutomationRunsSchema.Type;
 export type ListAutomationRunsOptions = typeof listAutomationRunsQuerySchema.Type;
 export type AutomationRunStatus = typeof automationRunStatusSchema.Type;
 
+const eachSchema = Schema.Struct({
+  entity: identifierSchema,
+  rowId: positiveIntSchema,
+  row: jsonRecordSchema,
+});
+
 const scheduleEventSchema = Schema.Struct({
   id: nonEmptyStringSchema,
   type: Schema.Literal("schedule"),
   /** The time in the schedule, which is earlier than the run when the server was not running. */
   scheduledAt: nonEmptyStringSchema,
   previousAt: Schema.NullOr(nonEmptyStringSchema),
+  /** The row that the run is for. */
+  each: Schema.optionalKey(eachSchema),
 });
 
 export const triggerEventSchema = Schema.Union([ontologyEventSchema, scheduleEventSchema]);
 
+export type ForEach = typeof forEachSchema.Type;
 export type ScheduleTrigger = typeof scheduleTriggerSchema.Type;
 export type ScheduleEvent = typeof scheduleEventSchema.Type;
 export type TriggerEvent = typeof triggerEventSchema.Type;
@@ -342,7 +368,11 @@ const runTriggerSchema = Schema.Union([
     entity: identifierSchema,
     rowId: positiveIntSchema,
   }),
-  Schema.Struct({ type: Schema.Literal("schedule"), scheduledAt: nonEmptyStringSchema }),
+  Schema.Struct({
+    type: Schema.Literal("schedule"),
+    scheduledAt: nonEmptyStringSchema,
+    each: Schema.optionalKey(Schema.Struct({ entity: identifierSchema, rowId: positiveIntSchema })),
+  }),
 ]);
 
 export type RunTrigger = typeof runTriggerSchema.Type;
@@ -360,6 +390,8 @@ export type AutomationRunSummary = typeof automationRunSummarySchema.Type;
 
 export type RunContext = {
   trigger: TriggerEvent;
+  /** The row that the run is for, when the automation has a `forEach`. */
+  each?: ScheduleEvent["each"];
   steps: Record<string, unknown>;
 };
 

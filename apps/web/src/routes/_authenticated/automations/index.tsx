@@ -10,7 +10,7 @@ import { Page, PageTitle } from "#/components/Page.tsx";
 import { InlineText } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { client } from "#/lib/client.ts";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
-import { summarizeTrigger } from "@clanki/client/tool-approval/automation";
+import { summarizeStart } from "@clanki/client/tool-approval/automation";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -90,7 +90,7 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
             </div>
 
             <p className="m-0 mt-2 text-sm text-muted-foreground">
-              <InlineText text={summarizeTrigger(automation.definition.trigger)} />
+              <InlineText text={summarizeStart(automation.definition)} />
             </p>
           </Link>
         </li>

@@ -26,7 +26,7 @@ class NoWebAddress extends AppError {
 function checkInput({ address }: Record<string, unknown>): string | null {
   if (typeof address === "string" && address.includes("{{")) {
     return readRowAddress(address) === null
-      ? "input.address must be one of two things: the whole address as fixed text, or exactly one column of the row that starts the automation, such as {{trigger.row.link}}, with nothing before or after it"
+      ? "input.address must be one of two things: the whole address as fixed text, or exactly one column of the row that starts the automation or of its forEach, such as {{trigger.row.link}} or {{each.row.link}}, with nothing before or after it"
       : null;
   }
   return parseOrNull(readPageSchema, { address })
@@ -37,7 +37,7 @@ function checkInput({ address }: Record<string, unknown>): string | null {
 const readPageTool = {
   server,
   description:
-    "Open one web page and read its text, in a new browser without any sign-in. The address is either the whole address as fixed text, or exactly one column of the row that starts the automation, such as {{trigger.row.link}}, with nothing before or after it. No other templates work, because the user approves which addresses are opened. A row without a whole web address in that column makes the run fail. The text of the answer is the title and the text of the page, and the links are only in its output.",
+    "Open one web page and read its text, in a new browser without any sign-in. The address is either the whole address as fixed text, or exactly one column of the row that starts the automation or of its forEach, such as {{trigger.row.link}} or {{each.row.link}}, with nothing before or after it. No other templates work, because the user approves which addresses are opened. A row without a whole web address in that column makes the run fail. The text of the answer is the title and the text of the page, and the links are only in its output.",
   input: toToolInput(readPageSchema)["~standard"].jsonSchema.input(),
   output: toToolInput(pageSchema)["~standard"].jsonSchema.output(),
   checkInput,
