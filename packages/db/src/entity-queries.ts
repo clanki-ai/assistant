@@ -99,6 +99,14 @@ export class EntityQueries extends Context.Service<
   );
 }
 
+/** For who will soon ask something, and would otherwise wait until a process has started. */
+export const prepareToQuery = Effect.gen(function* () {
+  const { processes } = yield* EntityQueries;
+  const places = Array.from({ length: MAX_PROCESSES }, () => Pool.get(processes));
+  // Not awaited, because all of them can be busy.
+  yield* Effect.forkDetach(Effect.scoped(Effect.all(places, { concurrency: "unbounded" })));
+});
+
 const ask = (child: ChildProcess, message: EntityQuery) =>
   Effect.callback<unknown>((resume) => {
     const settle = (answer: Effect.Effect<unknown>) => {

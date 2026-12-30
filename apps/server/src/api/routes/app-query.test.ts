@@ -11,6 +11,7 @@ import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
 
 import { appQueryRoute } from "./app-query.ts";
+import { appRoute } from "./apps/$slug.ts";
 
 vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -41,4 +42,17 @@ it("ends a query when the sender leaves, and has its place free then", async () 
   sender.abort();
   expect((await asking).status).toBe(503);
   expect(await countUsed()).toBe(0);
+});
+
+it("starts the processes for the data of an app when that opens", async () => {
+  const app = { action: "create", name: "parcels", brief: "Lists", tables: [] } as const;
+  await runEffect(writeApp(app, "<p>", null));
+
+  expect((await callApi(appRoute, "GET", { params: { slug: "parcels" } })).status).toBe(200);
+
+  await vi.waitFor(async () =>
+    expect(
+      await runEffect(EntityQueries.use(({ processes }) => Pool.stats(processes))),
+    ).toMatchObject({ idle: 2, used: 0 }),
+  );
 });
