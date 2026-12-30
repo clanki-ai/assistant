@@ -12,7 +12,7 @@ import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
 import type * as Effect from "effect/Effect";
 
-import { defineTool } from "./define.ts";
+import { defineTool } from "#/lib/agent-tools/define.ts";
 
 type Action<Args extends readonly unknown[], R> = (
   ...args: Args

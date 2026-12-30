@@ -6,7 +6,7 @@ import { callTool, setToolApproval } from "@clanki/mcp/servers";
 import { findTool, listConnectedTools, needsApproval } from "@clanki/mcp/tools";
 import * as Effect from "effect/Effect";
 
-import { defineTool } from "#/lib/ai/tools/define.ts";
+import { defineTool } from "#/lib/agent-tools/define.ts";
 
 import type { ToolSource } from "./source.ts";
 
