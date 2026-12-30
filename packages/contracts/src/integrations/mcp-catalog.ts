@@ -28,11 +28,35 @@ export type McpCatalogEntry = {
  */
 export const mcpCatalog: readonly McpCatalogEntry[] = [
   {
+    id: "airtable",
+    name: "Airtable",
+    description: "Finds and edits your records",
+    url: "https://mcp.airtable.com/mcp",
+  },
+  {
     id: "atlassian",
     name: "Atlassian",
     description: "Works with Jira and Confluence",
     url: "https://mcp.atlassian.com/v2/mcp",
     freeReads: { except: [] },
+  },
+  {
+    id: "cal",
+    name: "Cal.com",
+    description: "Manages your bookings",
+    url: "https://mcp.cal.com/mcp",
+  },
+  {
+    id: "clickup",
+    name: "ClickUp",
+    description: "Finds and edits your tasks",
+    url: "https://mcp.clickup.com/mcp",
+  },
+  {
+    id: "evernote",
+    name: "Evernote",
+    description: "Finds and adds notes",
+    url: "https://mcp.evernote.com/mcp",
   },
   {
     id: "fireflies",
@@ -79,6 +103,13 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
     freeReads: { except: [] },
   },
   {
+    id: "monday",
+    name: "monday.com",
+    description: "Works with your boards",
+    url: "https://mcp.monday.com/mcp",
+    freeReads: { except: [] },
+  },
+  {
     id: "notion",
     name: "Notion",
     description: "Finds and edits your pages",
@@ -91,6 +122,12 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
     description: "Finds your highlights and articles",
     url: "https://mcp2.readwise.io/mcp",
     freeReads: { except: [] },
+  },
+  {
+    id: "ticktick",
+    name: "TickTick",
+    description: "Reads and manages your tasks",
+    url: "https://mcp.ticktick.com",
   },
   {
     id: "todoist",
