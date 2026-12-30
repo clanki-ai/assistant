@@ -136,6 +136,11 @@ export const diskSpaceQuery = defineQuery(() => ({
 
 const installDesktopUpdate = request(desktopUpdateApi, "POST");
 
+export const switchAutomaticUpdates = (isAutomatic: boolean) =>
+  request(desktopUpdateApi, "PUT", { body: { isAutomatic } }).pipe(
+    Effect.tap((state) => show(desktopUpdateQuery(), state)),
+  );
+
 /** Installing has taken more than a minute on a Mac. */
 const LONGEST_UPDATE_MS = 3 * 60_000;
 

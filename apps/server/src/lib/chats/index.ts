@@ -8,4 +8,10 @@ export { followChat, getChat, getChatImage, getThread } from "./read-chat.ts";
 export { cancelScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
 export { getTasks } from "./tasks.ts";
 export { endThread, sendToThread } from "./thread.ts";
-export { chatsLayer, cleanUpChats, stopAllChats, type TurnServices } from "./turns.ts";
+export {
+  chatsLayer,
+  cleanUpChats,
+  hasRunningChats,
+  stopAllChats,
+  type TurnServices,
+} from "./turns.ts";

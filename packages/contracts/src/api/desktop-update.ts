@@ -15,8 +15,12 @@ export const desktopUpdateSchema = Schema.Struct({
   hasFailed: Schema.optionalKey(Schema.Boolean),
   /** Whether it looks for a newer version now, or downloads one. Older launchers do not say. */
   isLooking: Schema.optionalKey(Schema.Boolean),
+  /** Whether it installs new versions at night. Only a server without the desktop app can. */
+  isAutomatic: Schema.optionalKey(Schema.Boolean),
 });
 export type DesktopUpdate = typeof desktopUpdateSchema.Type;
+
+export const switchAutomaticUpdatesSchema = strictStruct({ isAutomatic: Schema.Boolean });
 
 /**
  * What the server asks the desktop app, or the launcher of a server without it. That launcher can be

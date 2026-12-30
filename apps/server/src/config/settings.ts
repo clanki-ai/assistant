@@ -32,6 +32,13 @@ const settingsSchema = Schema.Struct({
     }),
     {},
   ),
+  updates: withDefault(
+    Schema.Struct({
+      /** Whether a server without the desktop app installs new versions itself. Null means yes. */
+      isAutomatic: withDefault(Schema.NullOr(Schema.Boolean), null),
+    }),
+    {},
+  ),
 });
 
 export type Settings = typeof settingsSchema.Type;

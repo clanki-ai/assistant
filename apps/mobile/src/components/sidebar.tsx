@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { appsQuery } from "@clanki/client/data/apps";
 import { scheduledTasksQuery } from "@clanki/client/data/chats";
+import { AttentionDot } from "#/components/attention-dot.tsx";
 import { AppIcon } from "#/components/app-icon.tsx";
 import { ClankiMark } from "#/components/clanki-mark.tsx";
 import { BodyText } from "#/components/body-text.tsx";
@@ -28,6 +29,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { formatTime } from "#/lib/format-time.ts";
 import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
 import { useColors } from "#/lib/theme.ts";
+import { useUpdateNotice } from "#/lib/update-notice.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 const MAX_WIDTH = 340;
@@ -76,6 +78,7 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
   const { top, bottom } = useSafeAreaInsets();
   const { data: apps, error, reload, isReloading } = useScreenQuery(appsQuery());
   const scheduled = useScreenQuery(scheduledTasksQuery());
+  const updateNotice = useUpdateNotice();
 
   const go = (to: Parameters<typeof router.push>[0]) => {
     router.push(to);
@@ -188,6 +191,7 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
         <SidebarRow
           icon={<PageIcon name="gearshape" />}
           title="Settings"
+          attention={updateNotice}
           onPress={() => go("/settings")}
         />
       </View>
@@ -224,15 +228,23 @@ function PageIcon({ name }: { name: SymbolViewProps["name"] }) {
   );
 }
 
-type SidebarRowProps = { icon: ReactElement; title: string; detail?: string; onPress: () => void };
+type SidebarRowProps = {
+  icon: ReactElement;
+  title: string;
+  detail?: string;
+  /** A dot, with what VoiceOver says for it. */
+  attention?: string | undefined;
+  onPress: () => void;
+};
 
-function SidebarRow({ icon, title, detail, onPress }: SidebarRowProps) {
+function SidebarRow({ icon, title, detail, attention, onPress }: SidebarRowProps) {
   const colors = useColors();
+  const spokenValue = detail ?? attention;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityValue={detail === undefined ? undefined : { text: detail }}
+      accessibilityValue={spokenValue === undefined ? undefined : { text: spokenValue }}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: 52,
@@ -256,6 +268,7 @@ function SidebarRow({ icon, title, detail, onPress }: SidebarRowProps) {
           </Text>
         )}
       </View>
+      {attention === undefined ? null : <AttentionDot />}
     </Pressable>
   );
 }

@@ -24,6 +24,7 @@ const EXCEPTIONS = {
 
   "GET /api/desktop-update": "app",
   "POST /api/desktop-update": "app",
+  "PUT /api/desktop-update": "app",
   "POST /api/desktop-update/look": "app",
   "POST /api/mcp-servers": "app",
   "POST /api/mcp-servers/$id/sign-in": "app",

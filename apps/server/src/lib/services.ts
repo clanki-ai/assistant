@@ -20,6 +20,7 @@ import { PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/auth/tailscale.ts";
 import { automationsLayer } from "#/lib/automations.ts";
+import { AutomaticUpdates } from "#/lib/automatic-updates.ts";
 import { chatsLayer } from "#/lib/chats/index.ts";
 import { connectedToolsLayer } from "#/lib/connected-tools/index.ts";
 import { Connect } from "#/lib/connect/service.ts";
@@ -35,6 +36,7 @@ const layer = jobRunnerLayer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       AiRequests.layer,
+      AutomaticUpdates.layer,
       Connect.layer,
       FailureLimiter.layer,
       PhoneAddress.layer,

@@ -5,6 +5,7 @@ import {
   desktopUpdateQuery,
   diskSpaceQuery,
   lookForUpdateQuery,
+  switchAutomaticUpdates,
   updateComputer,
 } from "@clanki/client/data/account";
 import { appUpdateQuery, installAppUpdate } from "@clanki/client/data/desktop";
@@ -12,6 +13,7 @@ import { describeDiskSpace } from "@clanki/client/disk-space";
 import { type Mutation, useMutation, useQuery } from "@clanki/client/react";
 import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { isDesktopApp } from "#/lib/desktop-app.ts";
 import { Button } from "@/components/ui/button";
@@ -80,6 +82,7 @@ function Versions() {
   useQuery(lookForUpdateQuery());
   const updateApp = useMutation(installAppUpdate);
   const updateServer = useMutation(updateComputer);
+  const switchAutomatic = useMutation(switchAutomaticUpdates);
   const isUpdating = updateServer.isPending;
 
   return (
@@ -104,6 +107,17 @@ function Versions() {
           // The new version can have another page.
           onInstall={() => updateServer.run(undefined, { onSuccess: () => location.reload() })}
         />
+      )}
+      {server.data?.isAutomatic === undefined ? null : (
+        <SwitchItem
+          title="Update automatically"
+          description="At night, when Clanki is not busy."
+          isOn={server.data.isAutomatic}
+          isChanging={switchAutomatic.isPending}
+          onChange={(isOn) => switchAutomatic.run(isOn)}
+        >
+          <ErrorAlert title="Could not change automatic updates" error={switchAutomatic.error} />
+        </SwitchItem>
       )}
     </>
   );

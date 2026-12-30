@@ -13,11 +13,12 @@ Most versions share one Node, by hard links. A release therefore has two archive
 still has all its files, so deleting one never breaks another.
 
 The launcher looks for a new version every hour, and when an app opens Settings, About. It downloads
-that with `install.sh --download`. For an update from the phone it stops the server, copies the
-database, and starts the new version. When that works it changes `current`. Otherwise it puts the copy
-back and starts the old version, as it also does after a power cut halfway. The launcher itself keeps
-running and only gets replaced at the next start of the service, so **a new server must work with the
-launchers of older versions**:
+that with `install.sh --download`. It installs that when the server asks: for a user who chose "Restart
+to update", or by itself at night, when nothing is busy (`lib/automatic-updates.ts` in `apps/server`).
+Then it stops the server, copies the database, and starts the new version. When that works it changes
+`current`. Otherwise it puts the copy back and starts the old version, as it also does after a power cut
+halfway. The launcher itself keeps running and only gets replaced at the next start of the service, so
+**a new server must work with the launchers of older versions**:
 
 - `describeVersion` in `src/paths.ts` says which files they need, and where.
 - They read `clanki-server.json` of a release, which "Server release" writes.
