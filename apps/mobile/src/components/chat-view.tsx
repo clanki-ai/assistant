@@ -18,14 +18,18 @@ import { useApprovals } from "@clanki/client/approvals";
 import { aiSettingsQuery, providersQuery } from "@clanki/client/data/ai-provider";
 import {
   changeChatModel,
+  chatQuery,
   chatTasksQuery,
   findWish,
   getText,
   isRunning as isChatRunning,
+  needsAiSettings,
+  stopChat,
   takeMessageBack,
 } from "@clanki/client/data/chats";
-import { Refused } from "@clanki/client/errors";
+import { withoutRepeat } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
+import { useSendMessage } from "@clanki/client/send-message";
 import { getRequestingTasks } from "@clanki/client/tasks";
 import { ChatMessage } from "#/components/chat-message.tsx";
 import { Button } from "#/components/button.tsx";
@@ -43,11 +47,9 @@ import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { type PickedImage, pickImages, readImage, takePhoto } from "#/lib/pick-images.ts";
 import { type SharedItems, useSharedItems } from "#/lib/shared-items.ts";
 import { useColors } from "#/lib/theme.ts";
-import { useChat } from "#/lib/use-chat.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
 import { withoutSilence } from "@clanki/contracts/chats/silence";
-import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import type { ChatMessage as Message } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
@@ -106,24 +108,24 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       }
     });
 
-  const { chat, error, load, isLoading, send, isSending, sendError, stop } = useChat(
-    chatId,
-    (message) => {
-      // It is back in the field when it seemed to fail. The user can have gone on writing.
-      setDraft((current) => (current.trim() === message.text ? "" : current));
-      setImages((current) =>
-        current.filter(({ image }) => image === null || !message.images.includes(image)),
-      );
-      scrollToLatest();
-    },
-    returnText,
-  );
+  const {
+    data: chat,
+    error,
+    reload,
+    isReloading,
+  } = useScreenQuery(chatId === null ? null : chatQuery(chatId));
+  const {
+    send,
+    isSending,
+    error: sendError,
+  } = useSendMessage({ chatId: chatId ?? undefined, chat });
+  const stop = useMutation(stopChat);
   useUnfinishedInput(draft.trim() !== "" || images.length > 0 || isSending);
 
   // `OngoingTasks` says so when these did not load.
   const { data: tasks } = useScreenQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
   const requesting = getRequestingTasks(tasks ?? []);
-  const approvals = useApprovals(chat, tasks, load);
+  const approvals = useApprovals(chat, tasks, reload);
   const wish = chat ? findWish(chat) : null;
   const holdRequest = () => {
     const wishId = wish?.messageId ?? null;
@@ -149,7 +151,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
     if (chatId !== null) {
       takeBack.run(
         { chatId, messageId: message.id },
-        { onSuccess: () => returnText(getText(message)), onError: load },
+        { onSuccess: () => returnText(getText(message)), onError: reload },
       );
     }
   };
@@ -336,18 +338,14 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           ) : null}
           <LoadError
             title="Could not load the chat"
-            error={sendError ? null : error}
-            isRetrying={isLoading}
-            onRetry={load}
+            error={withoutRepeat(error, sendError)}
+            isRetrying={isReloading}
+            onRetry={reload}
           />
           <ErrorAlert
             title="Could not send the message"
             error={sendError}
-            action={
-              sendError instanceof Refused && sendError.code === AI_NOT_CONFIGURED ? (
-                <SetupHint />
-              ) : null
-            }
+            action={sendError && needsAiSettings(sendError) ? <SetupHint /> : null}
           />
           <ErrorAlert title="Could not stop the answer" error={stop.error} />
           <LoadError
@@ -433,10 +431,21 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
               stop.reset();
               const text = draft.trim();
               setDraft("");
-              send(
-                { text, images: images.flatMap(({ image }) => image ?? []) },
-                newChatChoice ?? undefined,
-              );
+              const message = { text, images: images.flatMap(({ image }) => image ?? []) };
+              send(message, {
+                modelChoice: newChatChoice ?? undefined,
+                onSent: () => {
+                  // It is back in the field when it seemed to fail. The user can have gone on writing.
+                  setDraft((current) => (current.trim() === text ? "" : current));
+                  setImages((current) =>
+                    current.filter(
+                      ({ image }) => image === null || !message.images.includes(image),
+                    ),
+                  );
+                  scrollToLatest();
+                },
+                onFailed: () => returnText(text),
+              });
             }}
             onStop={() => {
               if (chatId !== null) {

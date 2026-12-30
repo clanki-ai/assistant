@@ -33,6 +33,10 @@ export class Unexpected extends Data.TaggedError("Unexpected")<{ readonly messag
 
 export type ClientError = Unreachable | Refused | Unreadable | SessionEnded | Unexpected;
 
+/** Null when the alert of the other error says the same already. */
+export const withoutRepeat = (error: ClientError | null, shown: ClientError | null) =>
+  error?.message === shown?.message ? null : error;
+
 export function isClientError(error: unknown): error is ClientError {
   return (
     error instanceof Unreachable ||

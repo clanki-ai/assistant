@@ -13,14 +13,14 @@ import {
   getText,
   isRunning as isChatRunning,
   needsAiSettings,
-  sendMessage,
   stopChat,
   takeMessageBack,
 } from "@clanki/client/data/chats";
-import type { ClientError } from "@clanki/client/errors";
+import { type ClientError, withoutRepeat } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { type Approvals, useApprovals } from "@clanki/client/approvals";
 import { getMessageItems, type MessageItem } from "@clanki/client/message-items";
+import { useSendMessage } from "@clanki/client/send-message";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { getRequestingTasks } from "@clanki/client/tasks";
@@ -184,7 +184,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const messages = useMemo(() => withoutSilence(chat?.messages ?? NO_MESSAGES), [chat?.messages]);
   const hasMessages = messages.length > 0;
 
-  const send = useMutation(sendMessage);
+  const { send, isSending, error: sendError } = useSendMessage({ chatId, chat });
   // `OngoingTasks` says so when these did not load.
   const { data: tasks } = useQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
   const approvals = useApprovals(chat, tasks, reload);
@@ -283,9 +283,9 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
     <div className="flex flex-col gap-2">
       <ErrorAlert
         title={chat ? "Could not refresh the chat" : "Could not load the chat"}
-        error={loadError}
+        error={withoutRepeat(loadError, sendError)}
       />
-      <AnswerError title="Could not send the message" error={send.error} />
+      <AnswerError title="Could not send the message" error={sendError} />
       <ErrorAlert title="Could not stop the answer" error={stop.error} />
       <ErrorAlert title="Could not take the message back" error={takeBack.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
@@ -319,19 +319,17 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
           )
         }
         isRunning={isRunning}
-        isSending={send.isPending}
+        isSending={isSending}
         isStopping={stop.isPending}
         onSend={(message, onSent) => {
           stop.reset();
-          send.run(
-            { chatId, message, modelChoice: newChatChoice ?? undefined },
-            {
-              onSuccess: () => {
-                onSent();
-                virtualizer.scrollToEnd();
-              },
+          send(message, {
+            modelChoice: newChatChoice ?? undefined,
+            onSent: () => {
+              onSent();
+              virtualizer.scrollToEnd();
             },
-          );
+          });
         }}
         onStop={() => {
           if (chatId) {

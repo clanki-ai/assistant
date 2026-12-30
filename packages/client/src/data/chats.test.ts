@@ -8,6 +8,7 @@ import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { Chat, ChatMessage } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
 
+import { Unreachable } from "../errors.ts";
 import { Session } from "../session.ts";
 import {
   data,
@@ -405,3 +406,41 @@ it.effect("sends a message only once the model that the user chose before it is 
     expect(server.requests).toContain("POST /api/chats/1/messages");
   }).pipe(Effect.provide(services)),
 );
+
+describe("a sent message without a reply", () => {
+  const message = { text: "Hi", images: [] };
+  const mine: ChatMessage = {
+    id: 3,
+    role: "user",
+    status: "done",
+    error: null,
+    parts: [{ type: "text", text: "Hi" }],
+  };
+  const CHAT = "GET /api/chats/1";
+  const chat = makeChat("done");
+  const withMine = { ...chat, messages: [...chat.messages, mine] };
+
+  it.effect("is sent when the chat has it, also as the first one", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer(CHAT, data(chat));
+      yield* open(chatQuery("1"));
+      server.answer(CHAT, data(withMine));
+      yield* sendMessage({ chatId: "1", message });
+      server.answer("GET /api/thread", data({ id: "1", activity: "idle" }));
+      yield* sendMessage({ chatId: undefined, message });
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("has failed when only an older one says the same, or the chat does not load", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer(CHAT, data(withMine));
+      yield* open(chatQuery("1"));
+      const sending = sendMessage({ chatId: "1", message });
+      expect(yield* Effect.flip(sending)).toBeInstanceOf(Unreachable);
+      server.answer(CHAT, null);
+      expect(yield* Effect.flip(sending)).toBeInstanceOf(Unreachable);
+    }).pipe(Effect.provide(services)),
+  );
+});

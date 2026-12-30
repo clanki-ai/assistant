@@ -1,5 +1,6 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -36,7 +37,7 @@ import {
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 
-import { defineQuery, forget, optimistic, preload, reload, show, update } from "../cache.ts";
+import { defineQuery, forget, optimistic, peek, preload, reload, show, update } from "../cache.ts";
 import { type ClientError, Refused } from "../errors.ts";
 import { allowTime, request, requestDataUrl, requestEvents } from "../request.ts";
 import { toToolWords } from "../tool-labels.ts";
@@ -128,8 +129,6 @@ export const threadQuery = defineQuery(() => ({
   load: request(threadApi, "GET"),
   saved: { name: "thread", schema: threadApi.endpoints.GET.data },
 }));
-
-export const reloadThread = reload(threadQuery());
 
 /** Of a chat from before the thread was started over, or a wrong link. */
 export const isChatGone = (error: ClientError | null) =>
@@ -237,6 +236,34 @@ export const chatImageQuery = defineQuery((chatId: string, imageId: string) => (
   staleAfter: Duration.infinity,
 }));
 
+export type SentMessage = {
+  message: UserMessageInput;
+  /** From `getLastId()`. */
+  after: number;
+};
+
+/** Of the chat before a message is sent. Infinite when it was not loaded, or an older one would count as sent. */
+export const getLastId = (chatId: string | undefined, chat: Chat | undefined) =>
+  chatId === undefined ? 0 : (chat?.messages.at(-1)?.id ?? Infinity);
+
+/** The server can have a message although its answer got lost. */
+export function hasArrived(chat: Chat, { message, after }: SentMessage): boolean {
+  return chat.messages.some(
+    ({ id, role, parts }) =>
+      id > after &&
+      role === "user" &&
+      parts.map((part) => (part.type === "text" ? part.text : "")).join("") === message.text &&
+      parts.filter(({ type }) => type === "image").length === message.images.length,
+  );
+}
+
+/** Loads the chat to see it. */
+const isInChat = Effect.fnUntraced(function* (chatId: string | undefined, sent: SentMessage) {
+  // The first message can have made the thread.
+  const id = chatId ?? (yield* reload(threadQuery()))?.id;
+  return id !== undefined && hasArrived(yield* reload(chatQuery(id)), sent);
+});
+
 /** Holds a message until the choice before it is saved, or the model from before would answer it. */
 const choosing = Semaphore.makeUnsafe(1);
 
@@ -252,18 +279,29 @@ export const sendMessage = Effect.fnUntraced(function* ({
   modelChoice?: ModelChoice | undefined;
 }) {
   yield* choosing.withPermit(Effect.void);
+  const before = chatId === undefined ? undefined : yield* peek(chatQuery(chatId));
+  const sent = { message, after: getLastId(chatId, before) };
   const send =
     chatId === undefined
       ? request(threadApi, "POST", { body: { ...message, ...(modelChoice && { modelChoice }) } })
       : request(chatMessagesApi, "POST", { params: { chatId }, body: message });
-  // Photos take a while on a mobile network.
-  const chat = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
-  yield* show(chatQuery(chat.id), chat);
-  if (chatId === undefined) {
-    const thread: Thread = { id: chat.id, activity: "running" };
-    yield* show(threadQuery(), thread);
-  }
-  return chat;
+  const sending = Effect.gen(function* () {
+    // Photos take a while on a mobile network.
+    const chat = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
+    yield* show(chatQuery(chat.id), chat);
+    if (chatId === undefined) {
+      const thread: Thread = { id: chat.id, activity: "running" };
+      yield* show(threadQuery(), thread);
+    }
+  });
+  yield* sending.pipe(
+    Effect.catch((error) =>
+      // Leaving the screen interrupts a load, which must not hide the error.
+      Effect.flatMap(Effect.exit(isInChat(chatId, sent)), (exit) =>
+        Exit.isSuccess(exit) && exit.value ? Effect.void : Effect.fail(error),
+      ),
+    ),
+  );
 });
 
 export const takeMessageBack = Effect.fnUntraced(function* ({
