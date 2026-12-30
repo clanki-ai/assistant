@@ -1,6 +1,7 @@
 import { authenticateAsync } from "expo-local-authentication";
 import { useState } from "react";
-import { Share } from "react-native";
+import { Share, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { getDeviceName, replacePairingLink, usesTailscale } from "@clanki/client/data/account";
 import { useMutation } from "@clanki/client/react";
@@ -9,6 +10,8 @@ import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { QrCode } from "#/components/qr-code.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
+import { useGrowIn } from "#/lib/motion.ts";
+import { useColors } from "#/lib/theme.ts";
 import { formatTime } from "@clanki/client/format-time";
 
 /** `known` are the devices from before the link. */
@@ -33,9 +36,11 @@ async function confirmOwner(): Promise<"confirmed" | "cancelled"> {
 }
 
 export function ConnectDevice({ devices }: { devices: readonly Device[] }) {
+  const colors = useColors();
   const create = useMutation(replacePairingLink);
   const [shown, setShown] = useState<Shown | null>(null);
   const [checkError, setCheckError] = useState<Error | null>(null);
+  const growIn = useGrowIn(0.97, 250);
   const added = shown && devices.find(({ id }) => !shown.known.has(id));
 
   const connect = async () => {
@@ -58,10 +63,15 @@ export function ConnectDevice({ devices }: { devices: readonly Device[] }) {
       <ErrorAlert title="Could not make a link" error={checkError ?? create.error} />
       <RowGroup>
         {added ? (
-          <InfoRow
-            title={`${getDeviceName(added)} is connected`}
-            detail="If it is not yours, remove it from the list."
-          />
+          // The group behind it has the color of the lines, which would flash.
+          <View style={{ backgroundColor: colors.card }}>
+            <Animated.View entering={growIn}>
+              <InfoRow
+                title={`${getDeviceName(added)} is connected`}
+                detail="If it is not yours, remove it from the list."
+              />
+            </Animated.View>
+          </View>
         ) : shown ? (
           <DeviceLink link={shown.link} />
         ) : null}
