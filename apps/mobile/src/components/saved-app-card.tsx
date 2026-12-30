@@ -1,11 +1,14 @@
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { appsQuery } from "@clanki/client/data/apps";
 import type { SavedApp } from "@clanki/client/message-items";
 import { describeSavedApp } from "@clanki/client/saved-app";
 import { ActivityDot } from "#/components/activity-dot.tsx";
 import { AppIcon } from "#/components/app-icon.tsx";
+import { useGrowIn } from "#/lib/motion.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -14,6 +17,9 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
   const colors = useColors();
   // The sidebar says so when they did not load.
   const { data: apps } = useScreenQuery(appsQuery());
+  // Only of a card that the user saw while the app was made. The chat adds a card again when it scrolls.
+  const [makingHeight, setMakingHeight] = useState<number | null>(null);
+  const growIn = useGrowIn(0.95, 200);
   const { name, icon, status } = describeSavedApp(app, apps);
   return (
     <Pressable
@@ -21,7 +27,12 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
       accessibilityLabel={app.isMaking ? `${name}. ${status}` : `Open ${name}`}
       disabled={app.isMaking}
       onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug: app.slug } })}
+      onLayout={
+        app.isMaking ? ({ nativeEvent }) => setMakingHeight(nativeEvent.layout.height) : undefined
+      }
       style={({ pressed }) => ({
+        // Its text is shorter once the app is ready, which would move the chat.
+        minHeight: app.isMaking ? undefined : (makingHeight ?? undefined),
         flexDirection: "row",
         alignItems: "center",
         gap: 14,
@@ -46,7 +57,8 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
         </View>
       </View>
       {app.isMaking ? null : (
-        <View
+        <Animated.View
+          {...(makingHeight === null ? null : { entering: growIn })}
           style={{
             paddingVertical: 8,
             paddingHorizontal: 18,
@@ -56,7 +68,7 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
           }}
         >
           <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "600" }}>Open</Text>
-        </View>
+        </Animated.View>
       )}
     </Pressable>
   );
