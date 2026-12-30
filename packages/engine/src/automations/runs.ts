@@ -1,6 +1,7 @@
-import { and, desc, eq, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lt, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 
 import { type Database, query } from "@clanki/db/service";
@@ -14,6 +15,7 @@ import type {
   AutomationRecord,
   AutomationRunStatus,
   AutomationRunSummary,
+  CallToolStep,
   ListAutomationRunsOptions,
   RunTrigger,
   SearchAutomationRunsInput,
@@ -159,6 +161,47 @@ export const findLatestAutomationRun = Effect.fnUntraced(function* (automationId
 
   const row = rows.at(0);
   return row ? toAutomationRunRecord(row) : null;
+});
+
+/**
+ * The text that a step got in the newest run before this one, or null when it called something else then.
+ * A run that failed does not count, so that the next one reports the same change again.
+ */
+export const findPreviousText = Effect.fnUntraced(function* (
+  automationId: number,
+  runId: number,
+  { key, serverId, tool, input }: CallToolStep,
+) {
+  // Without a text, the step was skipped.
+  const text = sql<
+    string | null
+  >`json_extract(${automationRuns.stepResults}, ${`$."${key}".text`})`;
+  const [previous] = yield* query((db) =>
+    db
+      .select({ text, definitionSnapshot: automationRuns.definitionSnapshot })
+      .from(automationRuns)
+      .where(
+        and(
+          eq(automationRuns.automationId, automationId),
+          lt(automationRuns.id, runId),
+          eq(automationRuns.status, "success"),
+          isNotNull(text),
+        ),
+      )
+      .orderBy(desc(automationRuns.id))
+      .limit(1),
+  );
+  if (!previous) {
+    return null;
+  }
+  const { steps } = parseDefinition(previous.definitionSnapshot);
+  const step = steps.find((candidate) => candidate.key === key);
+  const isSame =
+    step?.type === "call_tool" &&
+    step.serverId === serverId &&
+    step.tool === tool &&
+    Equal.equals(step.input, input);
+  return isSame ? previous.text : null;
 });
 
 // Run these in one batch, so that a run and its job never exist without each other. Whoever does also

@@ -16,6 +16,7 @@ import { StepFailed } from "./errors.ts";
 import { readJsonSchema } from "./json-schema.ts";
 import { toStructuredOutputJsonSchema } from "./output-schema.ts";
 import { parseWebhookResponseBody } from "./response-body.ts";
+import { findPreviousText } from "./runs.ts";
 import {
   isMissingValue,
   resolveRowId,
@@ -54,6 +55,7 @@ export type StepServices<R = never> = {
 
 type StepOptions = StepServices & {
   userId: string;
+  automationId: number;
   automationName: string;
   automationRunId: number;
   /** Unlike the number of the run, no other database has the same. */
@@ -206,7 +208,7 @@ function readJson(text: string): unknown {
 const runCallTool = Effect.fnUntraced(function* (
   step: CallToolStep,
   context: RunContext,
-  { userId, automationRunId, stepId }: StepOptions,
+  { userId, automationId, automationRunId, stepId }: StepOptions,
 ) {
   const { serverId, tool } = step;
   const { describe, call } = yield* ConnectedTools;
@@ -244,7 +246,10 @@ const runCallTool = Effect.fnUntraced(function* (
       ),
     );
   }
-  return { output, text };
+  const previousText = yield* findPreviousText(automationId, automationRunId, step);
+  const changed = text !== previousText;
+  // Each run is kept, so do not save the same text twice.
+  return { output, text, changed, previousText: changed ? previousText : null };
 });
 
 // Only waiting for others can be interrupted, not a write.

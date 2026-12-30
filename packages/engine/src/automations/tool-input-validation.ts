@@ -55,7 +55,10 @@ const findOutputTypes = Effect.fnUntraced(function* (
   }
   switch (step.type) {
     case "call_tool":
-      return field === "text"
+      if (field === "changed") {
+        return only("boolean");
+      }
+      return field === "text" || field === "previousText"
         ? only("string")
         : readJsonSchema(tools.get(step.key)?.output ?? {}).findTypes(rest);
     case "send_notification":

@@ -108,6 +108,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
       { trigger: run.triggerSnapshot, steps: { ...stepResults } },
       {
         userId: automation.userId,
+        automationId: automation.id,
         automationName: automation.name,
         automationRunId: run.id,
         stepId: `${run.eventId}/${automation.id}/${step.key}`,

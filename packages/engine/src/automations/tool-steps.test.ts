@@ -18,7 +18,7 @@ import { RowSource } from "@clanki/ontology/write-context";
 
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { ConnectedTools, type ToolSchemas } from "./connected-tools.ts";
-import { createAutomation } from "./registry.ts";
+import { createAutomation, updateAutomation } from "./registry.ts";
 import { findLatestAutomationRun, listAutomationRuns } from "./runs.ts";
 import { automationsWith, handleRun } from "../testing/automations.ts";
 
@@ -76,16 +76,18 @@ const create = (steps: AutomationStep[]) =>
     definition: { version: 1, trigger: { type: "row.created", entity: "mail" }, steps },
   });
 
-const start = Effect.fnUntraced(function* (steps: AutomationStep[]) {
-  const { id } = yield* create(steps);
-  yield* insertRows("mail", [{ subject: "Milk" }]).pipe(
+const trigger = Effect.fnUntraced(function* (id: number, subject: string) {
+  yield* insertRows("mail", [{ subject }]).pipe(
     Effect.provideService(RowSource, { type: "api", userId }),
   );
   const loadRun = findLatestAutomationRun(id);
   const run = yield* loadRun;
   assert(run);
-  return { loadRun, execute: handleRun(run).execute };
+  return { loadRun, ...handleRun(run) };
 });
+
+const start = (steps: AutomationStep[]) =>
+  Effect.flatMap(create(steps), ({ id }) => trigger(id, "Milk"));
 
 const answer = (structured: Record<string, unknown> | null, told = "Done") =>
   Effect.succeed({ text: told, structured });
@@ -237,5 +239,100 @@ it.effect("tells the user in plain words that a page could not be opened", () =>
 
     const [listed] = yield* listAutomationRuns(id, { limit: 1 });
     expect(listed?.error).toBe("Step 1 failed: The page could not be opened.");
+  }).pipe(Effect.provide(testServices)),
+);
+
+/** What the step `read` gives in a new run, in which the tool answers this. */
+const readAgain = Effect.fnUntraced(function* (id: number, told: string) {
+  callTool.mockReturnValueOnce(answer(null, told));
+  const { execute, loadRun } = yield* trigger(id, "Milk");
+  yield* execute;
+  return (yield* loadRun)?.stepResults?.read;
+});
+
+const read = step("read", { page: 1 }, "ping");
+
+it.effect("tells whether an answer changed since the last run, with the earlier text", () =>
+  Effect.gen(function* () {
+    const { id } = yield* create([read]);
+
+    expect(yield* readAgain(id, "Sent")).toMatchObject({ changed: true, previousText: null });
+    expect(yield* readAgain(id, "Sent")).toMatchObject({ changed: false, previousText: null });
+    expect(yield* readAgain(id, "Here")).toMatchObject({ changed: true, previousText: "Sent" });
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("compares with the last answer when runs after it were skipped or failed", () =>
+  Effect.gen(function* () {
+    const when = { path: "trigger.row.subject", op: "eq", value: "Milk" } as const;
+    const { id } = yield* create([{ ...read, when }]);
+    yield* readAgain(id, "Sent");
+
+    const skipped = yield* trigger(id, "Bread");
+    yield* skipped.execute;
+    expect(yield* skipped.loadRun).toMatchObject({ stepResults: { read: { skipped: true } } });
+    const failed = yield* trigger(id, "Milk");
+    callTool.mockReturnValueOnce(Effect.fail(new NonRetryableJobError("Broken")));
+    yield* Effect.flip(failed.execute);
+
+    expect(yield* readAgain(id, "Here")).toMatchObject({ changed: true, previousText: "Sent" });
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("tells a change again when the run that saw it failed in a later step", () =>
+  Effect.gen(function* () {
+    const { id } = yield* create([read, step("note", { title: "a" })]);
+    const runWith = Effect.fnUntraced(function* (told: string, note: ReturnType<typeof callTool>) {
+      callTool.mockImplementation(({ tool }) => (tool === "ping" ? answer(null, told) : note));
+      const { execute, recordFailure, loadRun } = yield* trigger(id, "Milk");
+      yield* execute.pipe(Effect.catch(recordFailure));
+      return yield* loadRun;
+    });
+
+    yield* runWith("Sent", answer({ note: {} }));
+    const failed = yield* runWith("Here", Effect.fail(new NonRetryableJobError("Limit reached")));
+    expect(failed?.status).toBe("failed");
+
+    expect(yield* runWith("Here", answer({ note: {} }))).toMatchObject({
+      status: "success",
+      stepResults: { read: { changed: true, previousText: "Sent" } },
+    });
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("does not compare with the answer from before the step was edited", () =>
+  Effect.gen(function* () {
+    const { id, definition } = yield* create([read]);
+    yield* readAgain(id, "Sent");
+
+    const steps = [step("read", { page: 2 }, "ping")];
+    yield* updateAutomation(id, userId, { definition: { ...definition, steps } });
+
+    expect(yield* readAgain(id, "Sent")).toMatchObject({ changed: true, previousText: null });
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("lets later steps use whether the answer changed, and the earlier text", () =>
+  Effect.gen(function* () {
+    const when = { path: "steps.read.changed", op: "truthy" } as const;
+    const { id } = yield* create([
+      read,
+      { ...step("note", { title: "{{steps.read.previousText}} to {{steps.read.text}}" }), when },
+    ]);
+    for (const told of ["Sent", "Sent", "Here"]) {
+      callTool.mockImplementation(({ tool }) =>
+        tool === "ping" ? answer(null, told) : answer({ note: {} }),
+      );
+      yield* (yield* trigger(id, "Milk")).execute;
+    }
+
+    const notes = callTool.mock.calls.flatMap(([call]) =>
+      call.tool === "create_note" ? [call.input] : [],
+    );
+    expect(notes).toStrictEqual([{ title: " to Sent" }, { title: "Sent to Here" }]);
+    const error = yield* Effect.flip(
+      create([read, step("note", { title: "a", count: "{{steps.read.changed}}" })]),
+    );
+    expect(error.message).toMatch(/which is boolean/);
   }).pipe(Effect.provide(testServices)),
 );

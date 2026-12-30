@@ -38,7 +38,7 @@ const OUTPUT_FIELDS = {
   upsert_row: ["row", "created", "skipped"],
   webhook: ["status", "body", "skipped"],
   send_notification: ["phones", "skipped"],
-  call_tool: ["output", "text", "skipped"],
+  call_tool: ["output", "text", "changed", "previousText", "skipped"],
 };
 
 const refuse = (message: string) => Effect.fail(new InvalidAutomation(message));

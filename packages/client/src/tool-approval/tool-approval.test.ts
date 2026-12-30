@@ -172,6 +172,25 @@ it("names the server of a tool from what is connected, and shows all of the inpu
   ]);
 });
 
+it("tells in words that a step needs a changed answer, and reads the earlier one", () => {
+  const read = { key: "page", type: "call_tool", serverId: "server-1", tool: "read_note" };
+  const paths = ["steps.page.previousText", "steps.page.text"];
+  const compare = {
+    ...agent,
+    when: { path: "steps.page.changed", op: "truthy" },
+    context: paths.map((path) => ({ source: "path", path })),
+  };
+  const input = { name: "Changes", definition: { ...definition, steps: [read, compare] } };
+
+  const step = view("create_automation", input).steps.at(-1);
+
+  expect(step?.blocks.flatMap((block) => printBlock(block)).slice(0, 3)).toStrictEqual([
+    "Only if [Answer changed] from step 1 is yes",
+    "Reads [Previous text] from step 1",
+    "Reads [Text] from step 1",
+  ]);
+});
+
 it("shows the whole brief of a task that an automation starts", () => {
   const trigger = { type: "schedule", cron: "0 8 * * *", timeZone: "Europe/Amsterdam" };
   const brief = `Read my mail since {{trigger.previousAt}}.\n${"Look well.\n".repeat(50)}The end.`;

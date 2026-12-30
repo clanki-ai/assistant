@@ -61,10 +61,12 @@ const nameInside = (keys: readonly string[]) => ({
 
 const ROW_STEPS = new Set<AutomationStep["type"]>(["insert_row", "update_row", "upsert_row"]);
 
-/** Where these steps keep what they got back. */
-const ANSWERS: Partial<Record<AutomationStep["type"], string>> = {
-  webhook: "body",
-  call_tool: "output",
+/** Clearer names for what these steps give. */
+const RESULT_NAMES: Record<string, string> = {
+  "webhook.body": "answer",
+  "call_tool.output": "answer",
+  "call_tool.changed": "answer_changed",
+  "call_tool.previousText": "previous_text",
 };
 
 function findStep(path: string, { steps }: Scope) {
@@ -97,13 +99,14 @@ function describePath(path: string, scope: Scope): Inline {
     return [{ code: path }];
   }
   const { step, number, inside } = found;
-  if (inside.length === 0) {
+  const [field, ...deeper] = inside;
+  if (field === undefined) {
     return [`the result of step ${number}`];
   }
   return ROW_STEPS.has(step.type) && inside.join(".") === "row.id"
     ? [`the number of the item from step ${number}`]
     : [
-        nameInside(ANSWERS[step.type] === inside[0] ? ["answer", ...inside.slice(1)] : inside),
+        nameInside([RESULT_NAMES[`${step.type}.${field}`] ?? field, ...deeper]),
         ` from step ${number}`,
       ];
 }
@@ -195,7 +198,7 @@ function isYesOrNo(path: string, scope: Scope): boolean {
     return false;
   }
   if (step.type !== "run_agent") {
-    return ["created", "updated", "skipped"].includes(field);
+    return ["created", "updated", "changed", "skipped"].includes(field);
   }
   const property = readFields(step.outputSchema)[field];
   return isObject(property) && "type" in property && property.type === "boolean";

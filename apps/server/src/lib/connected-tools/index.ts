@@ -53,6 +53,16 @@ export const createConnectedTools = Effect.fnUntraced(function* (userId: string)
   return [...(yield* createMcpTools(userId)), ...(yield* createIcloudTools(userId))];
 });
 
+/** Here and not in the description of `create_automation`, of which Claude gets only the first part. */
+const STEP_RESULT = {
+  output: "The structured answer, or the JSON in its text",
+  text: "The answer as text",
+  changed: "Whether text differs from the last run that succeeded. Also true on the first run",
+  previousText: "The text of that run when it changed, and null on the first run",
+  toTellWhenSomethingChanged:
+    'Clanki remembers the last text, so never make a table to remember or compare it. Make one automation with a schedule and 3 steps: this call_tool step, for example with the key "read"; a run_agent step with "when": { "path": "steps.read.changed", "op": "truthy" }, so that the AI runs only after a change; and send_notification with a when on its answer. Give run_agent steps.read.previousText and steps.read.text as context, and tell it what to compare and what to answer when previousText is null. Do the same when only a part matters, such as the first item of a list, or when something unimportant changes each time, such as "5 minutes ago": run_agent compares that part and ignores the rest.',
+};
+
 /** What an automation needs to use the tool that the AI sees under this name. */
 export const describeConnectedTool = Effect.fnUntraced(function* (userId: string, name: string) {
   const found =
@@ -64,5 +74,12 @@ export const describeConnectedTool = Effect.fnUntraced(function* (userId: string
     return yield* Effect.fail(new McpToolNotFound());
   }
   const { server, description, input, output } = described;
-  return { ...found, server, description, inputSchema: input, outputSchema: output };
+  return {
+    ...found,
+    server,
+    description,
+    inputSchema: input,
+    outputSchema: output,
+    stepResult: STEP_RESULT,
+  };
 });
