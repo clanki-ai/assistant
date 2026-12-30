@@ -534,17 +534,31 @@ export const summarizeTrigger = (trigger: AutomationDefinition["trigger"]): Inli
       : piece,
   );
 
-export function describeDefinition(
+const getScope = (
   { trigger, steps }: AutomationDefinition,
   servers: readonly KnownServer[],
+): Scope => ({ entity: trigger.type === "schedule" ? null : trigger.entity, steps, servers });
+
+/** The steps that send data to others or act there, which the user must see before approving. */
+export function describeOutsideSteps(
+  definition: AutomationDefinition,
+  servers: readonly KnownServer[],
+): Inline[] {
+  const scope = getScope(definition, servers);
+  return definition.steps.flatMap((step, index) =>
+    step.type === "webhook" || step.type === "call_tool"
+      ? [describeStep(step, index, scope).title]
+      : [],
+  );
+}
+
+export function describeDefinition(
+  definition: AutomationDefinition,
+  servers: readonly KnownServer[],
 ): ApprovalStep[] {
-  const isScheduled = trigger.type === "schedule";
-  const scope = {
-    entity: isScheduled ? null : trigger.entity,
-    steps,
-    servers,
-  };
-  const filters = isScheduled ? [] : (trigger.filter?.all ?? []);
+  const { trigger, steps } = definition;
+  const scope = getScope(definition, servers);
+  const filters = trigger.type === "schedule" ? [] : (trigger.filter?.all ?? []);
   return [
     {
       id: "trigger",

@@ -11,6 +11,7 @@ import {
   type ApprovalStep,
   callsTool,
   describeDefinition,
+  describeOutsideSteps,
   describeTrigger,
   type KnownServer,
   tableOf,
@@ -28,8 +29,10 @@ export type ApprovalView = {
   summary: Inline;
   /** The new columns without a description, in words. */
   names: string[];
-  warnings: string[];
+  warnings: Inline[];
   steps: ApprovalStep[];
+  /** Whether the steps are only for who wants to look, while the call waits. */
+  hasFoldedSteps: boolean;
   /** What belongs to no step. */
   blocks: ApprovalBlock[];
   approveLabel: string;
@@ -47,6 +50,7 @@ const EMPTY = {
   names: [],
   warnings: [],
   steps: [],
+  hasFoldedSteps: false,
   blocks: [],
   approveLabel: "Approve",
   isDestructive: false,
@@ -170,13 +174,21 @@ function compareValue(name: string, before: string | undefined, after: string | 
 function describeCreation(
   { description, enabled, definition }: CreateAutomationToolInput,
   servers: readonly KnownServer[],
+  isWaiting: boolean,
 ) {
   return {
-    summary: enabled
-      ? ["Runs by itself ", ...describeTrigger(definition.trigger), ", without asking again."]
-      : ["Stays off until you turn it on."],
+    summary: [
+      "Runs by itself ",
+      ...describeTrigger(definition.trigger),
+      enabled ? ", without asking again." : ", once you turn it on.",
+    ],
+    // Once decided, all steps show with their own warnings.
+    warnings: isWaiting ? describeOutsideSteps(definition, servers) : [],
     steps: describeDefinition(definition, servers),
-    blocks: description ? [quoteBlock("Description", description)] : [],
+    hasFoldedSteps: true,
+    blocks: description
+      ? [{ type: "long" as const, title: null, text: description, isCode: false, isWhole: true }]
+      : [],
     approveLabel: "Create",
   };
 }
@@ -265,7 +277,7 @@ function describe(
       return {
         ...EMPTY,
         title: [`Create automation “${details.input.name}”`],
-        ...describeCreation(details.input, servers),
+        ...describeCreation(details.input, servers, isWaiting),
       };
     case "update_automation":
       return {
@@ -319,7 +331,7 @@ function describe(
   }
 }
 
-/** Shows everything that decides what runs, the same on every device. */
+/** Holds everything that decides what runs, the same on every device. */
 export function getApprovalView(
   call: ToolCallPart,
   details: ToolApprovalDetails,
@@ -332,12 +344,15 @@ export function getApprovalView(
   return {
     ...view,
     warnings: [
+      ...view.warnings,
       ...(isWaiting && needsAutomation(details) && !current
-        ? ["This automation does not exist any more."]
+        ? [["This automation does not exist any more."]]
         : []),
       ...(hidden > 0
         ? [
-            `This has ${hidden === 1 ? "a character" : `${hidden} characters`} that you normally cannot see.`,
+            [
+              `This has ${hidden === 1 ? "a character" : `${hidden} characters`} that you normally cannot see.`,
+            ],
           ]
         : []),
     ],

@@ -110,7 +110,7 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
           </View>
         </>
       ) : null}
-      {view && view.server === null ? <ApprovalContent view={view} /> : null}
+      {view && view.server === null ? <WaitingContent view={view} /> : null}
       <ErrorAlert title="Could not load what this changes" error={error} />
       <ButtonPair
         main={
@@ -166,7 +166,25 @@ function Title({ view }: { view: ApprovalView | null }) {
 }
 
 const Warnings = ({ warnings }: Pick<ApprovalView, "warnings">) =>
-  warnings.map((warning) => <ApprovalWarning key={warning} text={[warning]} />);
+  // oxlint-disable-next-line react/no-array-index-key -- two steps can read the same
+  warnings.map((warning, index) => <ApprovalWarning key={index} text={warning} />);
+
+function WaitingContent({ view }: { view: ApprovalView }) {
+  if (!view.hasFoldedSteps) {
+    return <ApprovalContent view={view} />;
+  }
+  return (
+    <>
+      <ApprovalBlocks steps={[]} blocks={view.blocks} />
+      <Warnings warnings={view.warnings} />
+      <View style={{ gap: 8 }}>
+        <Fold title="Details">
+          <ApprovalBlocks steps={view.steps} blocks={[]} />
+        </Fold>
+      </View>
+    </>
+  );
+}
 
 function ApprovalContent({ view }: { view: ApprovalView }) {
   return (

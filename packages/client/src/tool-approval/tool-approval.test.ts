@@ -121,6 +121,26 @@ it("tells what a new automation does, and where data goes", () => {
   ]);
 });
 
+it("sums up a new automation, and names each step that sends data to others", () => {
+  const call = { key: "note", type: "call_tool", serverId: "server-1", tool: "create_note" };
+  const steps = [agent, insert, webhook, call];
+  const input = { name: "Track parcels", definition: { ...definition, steps } };
+  const on = view("create_automation", input);
+  const off = view("create_automation", { ...input, enabled: false });
+
+  expect(on.hasFoldedSteps).toBe(true);
+  expect(write(on.summary)).toBe(
+    "Runs by itself when something is added to [table Email], without asking again.",
+  );
+  expect(write(off.summary)).toBe(
+    "Runs by itself when something is added to [table Email], once you turn it on.",
+  );
+  expect(on.warnings.map((warning) => write(warning))).toStrictEqual([
+    "Send data to [hooks.example.com]",
+    "Use [Create note] from [Notes]",
+  ]);
+});
+
 it("names the server of a tool from what is connected, and shows all of the input", () => {
   const call = {
     key: "note",
@@ -387,7 +407,7 @@ it("names the automation that goes away, and says when it is gone already", () =
   });
   expect(view("delete_automation", { id: 12 })).toMatchObject({
     title: ["Delete automation #12"],
-    warnings: ["This automation does not exist any more."],
+    warnings: [["This automation does not exist any more."]],
   });
 });
 
@@ -493,7 +513,7 @@ it("names the characters that could disguise a text", () => {
     "U+E0041",
   ]);
   expect(view("create_entity", { name: `a${invisible}\n` }).warnings).toStrictEqual([
-    "This has 3 characters that you normally cannot see.",
+    ["This has 3 characters that you normally cannot see."],
   ]);
 });
 
