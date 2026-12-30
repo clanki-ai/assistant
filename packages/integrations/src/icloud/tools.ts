@@ -3,16 +3,46 @@ import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import type { AppError } from "@clanki/contracts/errors";
+import {
+  type AddEventPlan,
+  addEventPlanSchema,
+  type ChangeEventPlan,
+  changeEventPlanSchema,
+  type DeleteEventPlan,
+  deleteEventPlanSchema,
+} from "@clanki/contracts/integrations/icloud-events";
 import { describeIssues, jsonRecordSchema, parseUnknown } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
 import type { ToolCall, ToolSchemas } from "@clanki/engine/automations";
 
-import { EventNotFound, InvalidEvent } from "./errors.ts";
-import { addEvent, planAddition, planAndChange, planAndDelete } from "./events.ts";
+import {
+  EventNotFound,
+  IcloudNotReached,
+  IcloudUnanswered,
+  InvalidEvent,
+  NothingToChange,
+} from "./errors.ts";
+import {
+  addEvent,
+  changeEvent,
+  deleteEvent,
+  planAddition,
+  planAndChange,
+  planAndDelete,
+  planChange,
+  planDeletion,
+} from "./events.ts";
 import { AUTOMATION_UID, findAccounts, listIcloudCalendars } from "./icloud-sync.ts";
-import { changeEventInput, createAddEventInput, deleteEventInput } from "./tool-inputs.ts";
+import {
+  type AddEventInput,
+  type ChangeEventInput,
+  changeEventInput,
+  createAddEventInput,
+  deleteEventInput,
+} from "./tool-inputs.ts";
 
-export const ICLOUD_DESCRIPTIONS = {
+const DESCRIPTIONS = {
   add_event:
     "Add an event to a calendar of the user in iCloud. It cannot have guests, and cannot repeat. The table of events shows it at once, if it starts within a year. Answers with the id of its row, or null.",
   change_event:
@@ -39,26 +69,84 @@ const toJson = <T>(schema: Schema.Codec<T, unknown>) =>
     "The schema of a tool is not an object",
   );
 
-const createSchemas = (calendars: readonly string[]) =>
-  new Map<string, ToolSchemas>([
+const describeTools = (calendars: readonly string[]) =>
+  new Map<string, ToolSchemas & { description: string }>([
     [
       "add_event",
-      { input: toJson(createAddEventInput(calendars)), output: toJson(addedEventSchema) },
+      {
+        description: DESCRIPTIONS.add_event,
+        input: toJson(createAddEventInput(calendars)),
+        output: toJson(addedEventSchema),
+      },
     ],
-    ["change_event", { input: toJson(changeEventInput), output: toJson(doneSchema) }],
-    ["delete_event", { input: toJson(deleteEventInput), output: toJson(doneSchema) }],
+    [
+      "change_event",
+      {
+        description: DESCRIPTIONS.change_event,
+        input: toJson(changeEventInput),
+        output: toJson(doneSchema),
+      },
+    ],
+    [
+      "delete_event",
+      {
+        description: DESCRIPTIONS.delete_event,
+        input: toJson(deleteEventInput),
+        output: toJson(doneSchema),
+      },
+    ],
   ]);
 
-/** Null when the AI cannot use the calendars now, such as while Apple refuses the password. */
-export const findAddInput = Effect.fnUntraced(function* (userId: string) {
+/**
+ * For a chat, where the user approves the plan that `prepare` makes, and `run` does only that. Null
+ * when the AI cannot use the calendars now, such as while Apple refuses the password.
+ */
+export const findIcloudTools = Effect.fnUntraced(function* (userId: string) {
   const found = yield* findCalendars(userId);
-  return found && found.account.status !== "error" ? createAddEventInput(found.names) : null;
+  if (!found || found.account.status === "error") {
+    return null;
+  }
+  const source = { type: "chat", userId } as const;
+  return {
+    add_event: {
+      description: DESCRIPTIONS.add_event,
+      inputSchema: toToolInput(createAddEventInput(found.names)),
+      prepare: (input: AddEventInput) => planAddition(userId, input),
+      planSchema: toToolInput(addEventPlanSchema),
+      run: (plan: AddEventPlan) =>
+        Effect.map(addEvent(userId, plan, crypto.randomUUID(), source), (event) => ({
+          added: true,
+          event,
+        })),
+    },
+    change_event: {
+      description: DESCRIPTIONS.change_event,
+      inputSchema: toToolInput(changeEventInput),
+      prepare: (input: ChangeEventInput) =>
+        Effect.filterOrFail(
+          planChange(userId, input),
+          ({ after }) => Object.keys(after).length > 0,
+          () => new NothingToChange(),
+        ),
+      planSchema: toToolInput(changeEventPlanSchema),
+      run: (plan: ChangeEventPlan) =>
+        Effect.as(changeEvent(userId, plan, source), { changed: true }),
+    },
+    delete_event: {
+      description: DESCRIPTIONS.delete_event,
+      inputSchema: toToolInput(deleteEventInput),
+      prepare: (input: { event: number }) => planDeletion(userId, input),
+      planSchema: toToolInput(deleteEventPlanSchema),
+      run: (plan: DeleteEventPlan) =>
+        Effect.as(deleteEvent(userId, plan, source), { deleted: true }),
+    },
+  };
 });
 
 /** Null for a tool that does not exist, or when iCloud is not connected. */
-export const findIcloudSchemas = Effect.fnUntraced(function* (userId: string, tool: string) {
+export const describeIcloudTool = Effect.fnUntraced(function* (userId: string, tool: string) {
   const found = yield* findCalendars(userId);
-  return (found && createSchemas(found.names).get(tool)) ?? null;
+  return (found && describeTools(found.names).get(tool)) ?? null;
 });
 
 const read = <T>(schema: Schema.Codec<T, unknown>, input: unknown) =>
@@ -93,3 +181,7 @@ export const callIcloudTool = Effect.fnUntraced(function* ({
       return yield* Effect.fail(new EventNotFound());
   }
 });
+
+/** Also without an answer: the same call again does nothing twice. */
+export const canCallIcloudToolAgain = (error: AppError) =>
+  error instanceof IcloudNotReached || error instanceof IcloudUnanswered;

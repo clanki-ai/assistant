@@ -4,11 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./icloud/errors": "./src/icloud/errors.ts",
-    "./icloud/events": "./src/icloud/events.ts",
-    "./icloud/tool-inputs": "./src/icloud/tool-inputs.ts",
-    "./icloud/tools": "./src/icloud/tools.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@clanki/contracts": "workspace:*",
