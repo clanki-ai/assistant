@@ -9,7 +9,8 @@ import { integrationsRoute } from "./integrations.ts";
 
 let sender: AbortController;
 const save = vi.fn<() => void>();
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () =>
     Effect.sync(() => {
       sender.abort();

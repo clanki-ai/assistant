@@ -8,11 +8,11 @@ import { AppError } from "@clanki/contracts/errors";
 
 import { getConfig } from "#/config/index.ts";
 import {
+  createToken,
   INVITE_LIFETIME_MINUTES,
   LINK_LIFETIME_MINUTES,
   saveOneTimeToken,
-} from "#/lib/auth/links.ts";
-import { createToken } from "#/lib/auth/tokens.ts";
+} from "#/lib/auth/index.ts";
 
 import { listRelayDevices } from "./devices.ts";
 import { getConnectKeys } from "./keys.ts";

@@ -6,7 +6,7 @@ import { MCP_RETURN_URL } from "@clanki/contracts/connect/account";
 import { MCP_RETURN_PORT_HEADER, mcpReturnPortSchema } from "@clanki/contracts/integrations/mcp";
 import { McpSettings } from "@clanki/mcp/settings";
 import type { SignInPlace } from "@clanki/mcp/sign-in";
-import type { Session } from "#/lib/auth/sessions.ts";
+import type { Session } from "#/lib/auth/index.ts";
 import { getConfig } from "#/config/index.ts";
 import { credentials } from "#/lib/credentials.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";

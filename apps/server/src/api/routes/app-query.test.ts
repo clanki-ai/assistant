@@ -12,7 +12,8 @@ import { testSession } from "#/test/session.ts";
 
 import { appQueryRoute } from "./app-query.ts";
 
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed(testSession),
 }));
 setUpTestHome();

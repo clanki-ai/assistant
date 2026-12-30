@@ -1,8 +1,7 @@
 import * as Effect from "effect/Effect";
 
-import { getSessionFromRequest } from "#/lib/auth-session.ts";
+import { getSessionFromRequest, type Session } from "#/lib/auth/index.ts";
 import type { Access } from "#/lib/auth-policy.ts";
-import type { Session } from "#/lib/auth/sessions.ts";
 import type { Services } from "#/lib/services.ts";
 import { AppError } from "@clanki/contracts/errors";
 import type { Reach } from "@clanki/ontology/reach";

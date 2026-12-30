@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { devicesApi } from "@clanki/contracts/api/endpoints";
 
-import { listSessions } from "#/lib/auth/sessions.ts";
+import { listSessions } from "#/lib/auth/index.ts";
 import type { Device } from "@clanki/contracts/api/devices";
 
 export const devicesRoute = defineRoute(devicesApi, {

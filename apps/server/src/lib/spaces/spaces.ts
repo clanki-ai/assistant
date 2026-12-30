@@ -19,7 +19,7 @@ import { query } from "@clanki/db/service";
 import { requireEntityByName } from "@clanki/ontology/entities";
 
 import { listApps, readApp } from "#/lib/apps.ts";
-import { announceEnd } from "#/lib/auth/session-end.ts";
+import { announceEnd } from "#/lib/auth/index.ts";
 
 import { listMembers } from "./members.ts";
 import { deleteSpaceApp, takeOutOfSpace } from "./space-apps.ts";

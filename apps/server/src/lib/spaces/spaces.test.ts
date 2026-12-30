@@ -16,8 +16,7 @@ import { RowSource } from "@clanki/ontology/write-context";
 import * as Effect from "effect/Effect";
 
 import { deleteApp, writeApp } from "#/lib/apps.ts";
-import { deleteUnusedLinks } from "#/lib/auth/links.ts";
-import { createSession, listSessions } from "#/lib/auth/sessions.ts";
+import { createSession, deleteUnusedLinks, listSessions } from "#/lib/auth/index.ts";
 import { saveConnect } from "#/lib/connect/devices.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { answerDevice } from "#/server.ts";

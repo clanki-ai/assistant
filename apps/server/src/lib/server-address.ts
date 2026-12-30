@@ -8,7 +8,7 @@ import { renderUnicodeCompact } from "uqr";
 import { parseOrNull } from "@clanki/contracts/parse";
 
 import { getConfig, type AppConfig } from "#/config/index.ts";
-import { createOneTimeLink, LINK_LIFETIME_MINUTES } from "#/lib/auth/links.ts";
+import { createOneTimeLink, LINK_LIFETIME_MINUTES } from "#/lib/auth/index.ts";
 
 const FILE = "server-address";
 /** Other devices cannot open these over HTTPS. */

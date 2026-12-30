@@ -12,14 +12,15 @@ import { readMissingLabels } from "@clanki/mcp/servers";
 import { startNotesServer } from "@clanki/mcp/testing";
 import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
-import type { Session } from "#/lib/auth/sessions.ts";
+import type { Session } from "#/lib/auth/index.ts";
 import { credentials } from "#/lib/credentials.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
 
 let session: Session | null;
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed(session),
 }));
 const catalog = vi.hoisted((): McpCatalogEntry[] => []);

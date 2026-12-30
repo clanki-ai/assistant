@@ -7,11 +7,14 @@ import { AppError } from "@clanki/contracts/errors";
 
 import { getConfig, getLocalSecret } from "#/config/index.ts";
 import { apiNoContent } from "#/lib/api/response.ts";
-import { getSessionFromRequest } from "#/lib/auth-session.ts";
-import { formatSessionCookie } from "#/lib/auth/cookie.ts";
+import {
+  deleteSession,
+  formatSessionCookie,
+  getSessionFromRequest,
+  type Session,
+} from "#/lib/auth/index.ts";
 import { exchangeForSession } from "#/api/exchange.ts";
 import { getTrustedOrigins } from "#/lib/phone-address.ts";
-import { deleteSession, type Session } from "#/lib/auth/sessions.ts";
 import { describeGuest } from "#/lib/spaces/members.ts";
 
 class NoAccessYet extends AppError {

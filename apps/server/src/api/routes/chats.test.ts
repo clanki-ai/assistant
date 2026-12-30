@@ -11,7 +11,7 @@ import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { removeNote, saveNote } from "#/lib/notes.ts";
 import { createAutomation, listAutomations } from "@clanki/engine/automations";
-import { deleteSession } from "#/lib/auth/sessions.ts";
+import { deleteSession } from "#/lib/auth/index.ts";
 import { cleanUpChats, stopAllChats } from "#/lib/chats/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import type { CreateAutomationInput } from "@clanki/contracts/automations/types";
@@ -59,7 +59,8 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
   return { ...(await importOriginal()), createProvider: () => provider };
 });
 vi.mock(import("@clanki/db/changes"), { spy: true });
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => {
     const id = signedInUser();
     return Effect.succeed(id ? { ...testSession, userId: id } : null);

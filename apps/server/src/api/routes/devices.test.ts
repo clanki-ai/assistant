@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { exchangeForSession } from "#/api/exchange.ts";
 import { getTrustedOrigins, PhoneAddress } from "#/lib/phone-address.ts";
-import { createSession, findSession } from "#/lib/auth/sessions.ts";
+import { createSession } from "#/lib/auth/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
 import { deviceSchema, pairingLinkSchema } from "@clanki/contracts/api/devices";
@@ -19,10 +19,17 @@ const PHONE = "https://mac.example.ts.net";
 const SECRET = "the-local-secret";
 
 const database = setUpTestDatabase();
-let token = "";
-vi.mock(import("#/lib/auth-session.ts"), () => ({
-  getSessionFromRequest: () => findSession(token, "cookie"),
-}));
+let sender: Record<string, string> = {};
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    getSessionFromRequest: () =>
+      original.getSessionFromRequest(new Request("http://127.0.0.1:3000", { headers: sender })),
+  };
+});
+const asBrowser = (token: string) => ({ cookie: `clanki_session_3000=${token}` });
+const asApp = (token: string) => ({ authorization: `Bearer ${token}` });
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
 async function open(credential: { secret: string } | { link: string }): Promise<string> {
@@ -66,7 +73,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   await createTestUser(database.db);
   await setPhoneAddress(PHONE);
-  token = await open({ secret: SECRET });
+  sender = asBrowser(await open({ secret: SECRET }));
 });
 afterEach(async () => {
   await stopServices();
@@ -77,14 +84,14 @@ it("a browser cannot connect devices", async () => {
   const link = await createLink();
   const phone = await open({ link: getToken((await createLink()).href) });
 
-  token = phone;
+  sender = asBrowser(phone);
   const refused = [
     await callApi(linksRoute, "POST"),
     await callApi(linkRoute, "DELETE", { params: { id: link.id } }),
   ];
   expect(refused.map(({ status }) => status)).toStrictEqual([403, 403]);
 
-  token = "";
+  sender = {};
   expect((await callApi(linksRoute, "POST")).status).toBe(401);
   expect((await callApi(devicesRoute, "GET")).status).toBe(401);
 });
@@ -114,6 +121,16 @@ describe("a pairing link", () => {
 it("lists the devices, and removes phones but not the desktop app", async () => {
   const app = await runEffect(createSession("app", "iPhone"));
   const phone = await pair();
+  const desktop = sender;
+  const getStatus = async (headers: typeof sender) => {
+    sender = headers;
+    const { status } = await callApi(devicesRoute, "GET");
+    sender = desktop;
+    return status;
+  };
+  expect([await getStatus(asBrowser(phone)), await getStatus(asApp(app))]).toStrictEqual([
+    200, 200,
+  ]);
   const devices = await listDevices();
   expect(devices.map(({ kind, device, isCurrent }) => ({ kind, device, isCurrent }))).toStrictEqual(
     expect.arrayContaining([
@@ -132,7 +149,8 @@ it("lists the devices, and removes phones but not the desktop app", async () => 
   expect(await remove("desktop")).toBe(404);
   expect(await remove("browser")).toBe(200);
   expect(await remove("app")).toBe(200);
-  expect(await runEffect(findSession(phone, "cookie"))).toBeNull();
-  expect(await runEffect(findSession(app, "bearer"))).toBeNull();
+  expect([await getStatus(asBrowser(phone)), await getStatus(asApp(app))]).toStrictEqual([
+    401, 401,
+  ]);
   expect(await listDevices()).toHaveLength(1);
 });

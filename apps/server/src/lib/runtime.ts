@@ -13,7 +13,7 @@ import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { startAutomaticUpdates } from "#/lib/automatic-updates.ts";
 import { forgetServerAddress } from "#/lib/server-address.ts";
-import { deleteUnusedLinks } from "#/lib/auth/links.ts";
+import { deleteUnusedLinks } from "#/lib/auth/index.ts";
 import { runTailscale } from "#/lib/tailscale.ts";
 import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
 import { startConnect, stopConnect } from "#/lib/connect/service.ts";

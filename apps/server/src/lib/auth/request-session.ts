@@ -1,8 +1,9 @@
 import * as Effect from "effect/Effect";
 
 import { getTrustedOrigins } from "#/lib/phone-address.ts";
-import { readSessionCookie } from "#/lib/auth/cookie.ts";
-import { findSession } from "#/lib/auth/sessions.ts";
+
+import { readSessionCookie } from "./cookie.ts";
+import { findSession } from "./sessions.ts";
 
 /** With this header, the cookie does not count, whatever the header says. */
 function readBearerToken(authorization: string): string {

@@ -2,10 +2,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
-import { runEffect, stopServices } from "./services.ts";
-import { getSessionFromRequest } from "./auth-session.ts";
-import { formatSessionCookie } from "./auth/cookie.ts";
-import { createSession, type Session } from "./auth/sessions.ts";
+import { runEffect, stopServices } from "#/lib/services.ts";
+
+import { formatSessionCookie } from "./cookie.ts";
+import { getSessionFromRequest } from "./request-session.ts";
+import { createSession, type Session } from "./sessions.ts";
 
 const URL_OF_SERVER = "http://127.0.0.1:3000/api/entities";
 vi.stubEnv("CLANKI_HOME", "/nonexistent");
