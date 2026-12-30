@@ -14,7 +14,7 @@ import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
 import { hasUnfinishedInput, restartToUpdate } from "#/lib/app-update.ts";
 import { useSpace } from "#/lib/connection.ts";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTimeAlone } from "#/lib/format-time.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 /** Enough to find it on expo.dev. */
@@ -192,7 +192,7 @@ function UpdateRow() {
   return (
     <InfoRow
       title="Update"
-      detail={createdAt ? formatTime(createdAt) : undefined}
+      detail={createdAt ? formatTimeAlone(createdAt) : undefined}
       value={updateId.slice(0, SHORT_ID)}
     />
   );

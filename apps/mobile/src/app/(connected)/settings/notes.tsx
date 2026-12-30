@@ -4,7 +4,7 @@ import { notesQuery } from "@clanki/client/data/notes";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { InfoRow, RowGroup } from "#/components/section.tsx";
+import { InfoRow, RowGroup, Section } from "#/components/section.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function NotesScreen() {
@@ -12,9 +12,6 @@ export default function NotesScreen() {
 
   return (
     <Page>
-      <BodyText isMuted>
-        What Clanki always knows. To change or remove a note, ask Clanki in the chat.
-      </BodyText>
       {!notes && !error ? <ActivityIndicator accessibilityLabel="Loading the notes" /> : null}
       <LoadError
         title={notes ? "Could not refresh the notes" : "Could not load the notes"}
@@ -23,14 +20,19 @@ export default function NotesScreen() {
         onRetry={reload}
       />
       {notes && notes.length > 0 ? (
-        <RowGroup>
-          {notes.map(({ topic, text }) => (
-            <InfoRow key={topic} title={topic} detail={text} />
-          ))}
-        </RowGroup>
+        <Section
+          title="What Clanki remembers"
+          hint="To change or remove a note, ask Clanki in the chat."
+        >
+          <RowGroup>
+            {notes.map(({ topic, text }) => (
+              <InfoRow key={topic} title={topic} text={text} />
+            ))}
+          </RowGroup>
+        </Section>
       ) : null}
       {notes?.length === 0 ? (
-        <BodyText>No notes yet. Tell Clanki in the chat what it should remember.</BodyText>
+        <BodyText isMuted>No notes yet. Tell Clanki in the chat what it should remember.</BodyText>
       ) : null}
     </Page>
   );

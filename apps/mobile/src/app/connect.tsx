@@ -11,8 +11,10 @@ import {
 } from "@clanki/client/pairing-link";
 import { useMutation } from "@clanki/client/react";
 import { BodyText } from "#/components/body-text.tsx";
+import { ClankiMark } from "#/components/clanki-mark.tsx";
 import { Button } from "#/components/button.tsx";
 import { CodeScanner } from "#/components/code-scanner.tsx";
+import { HeadlineText } from "#/components/headline-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Page } from "#/components/page.tsx";
 import { TextField } from "#/components/text-field.tsx";
@@ -56,6 +58,8 @@ export default function ConnectScreen() {
   const [notice, setNotice] = useState(getNotice);
   const wasGuest = getNotice()?.isForGuest === true;
   const [text, setText] = useState("");
+  const hasLink = text.trim() !== "";
+  const [isTyping, setIsTyping] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
   const pairing = useMutation(openLink);
 
@@ -85,33 +89,48 @@ export default function ConnectScreen() {
       {wasGuest ? (
         <BodyText>Do you have a new link? Open it on this phone, or scan its code.</BodyText>
       ) : (
-        <>
-          <BodyText>{WHERE_TO_GET_A_LINK}</BodyText>
-          <BodyText isMuted>
-            Did someone invite you to see what they share? Open their link on this phone, or scan
-            its code.
-          </BodyText>
-        </>
+        <View style={{ alignItems: "center", gap: 16, paddingVertical: 12 }}>
+          {/* The keyboard would push it behind the clock. */}
+          {isTyping ? null : <ClankiMark size={64} />}
+          <View style={{ gap: 8 }}>
+            <HeadlineText>Connect to your Clanki</HeadlineText>
+            {isTyping ? null : (
+              <BodyText isCentered isMuted>
+                {WHERE_TO_GET_A_LINK}
+              </BodyText>
+            )}
+          </View>
+        </View>
       )}
-      <CodeScanner onScan={(code) => void connect(code)} />
+      <CodeScanner isPrimary={!hasLink} onScan={(code) => void connect(code)} />
       <View style={{ gap: 12 }}>
-        <BodyText isMuted>Or paste a link</BodyText>
         <TextField
           accessibilityLabel="Pairing link"
-          placeholder="Link"
+          placeholder="Or paste a link"
           value={text}
           onChangeText={setText}
+          onFocus={() => setIsTyping(true)}
+          onBlur={() => setIsTyping(false)}
           keyboardType="url"
           returnKeyType="go"
           onSubmitEditing={() => void connect(text)}
         />
-        <Button
-          label={pairing.isPending ? "Connecting…" : "Connect"}
-          isDisabled={pairing.isPending || text.trim() === ""}
-          onPress={() => void connect(text)}
-        />
+        {hasLink ? (
+          <Button
+            label={pairing.isPending ? "Connecting…" : "Connect"}
+            isPrimary
+            isDisabled={pairing.isPending}
+            onPress={() => void connect(text)}
+          />
+        ) : null}
       </View>
       <ErrorAlert title="Could not connect" error={linkError ?? pairing.error} />
+      {wasGuest ? null : (
+        <BodyText isCentered isMuted>
+          Did someone invite you to see what they share? Open their link on this phone, or scan its
+          code.
+        </BodyText>
+      )}
     </Page>
   );
 }

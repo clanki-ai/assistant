@@ -11,12 +11,10 @@ import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, RowAction, RowGroup, RowText, Section } from "#/components/section.tsx";
 import { confirm } from "#/lib/ask.ts";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatDay, formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { Device } from "@clanki/contracts/api/devices";
-
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 export default function DevicesScreen() {
   const devices = useScreenQuery(devicesQuery());
@@ -28,7 +26,13 @@ export default function DevicesScreen() {
 
   const groups = [
     { title: "This phone", devices: devices.data?.filter(({ isCurrent }) => isCurrent) },
-    { title: "Other devices", devices: devices.data?.filter(({ isCurrent }) => !isCurrent) },
+    {
+      title: "Other devices",
+      hint: devices.data?.some(({ kind, isCurrent }) => kind === "desktop" && !isCurrent)
+        ? "The desktop app always keeps access."
+        : undefined,
+      devices: devices.data?.filter(({ isCurrent }) => !isCurrent),
+    },
   ];
 
   return (
@@ -42,9 +46,9 @@ export default function DevicesScreen() {
         isRetrying={devices.isReloading}
         onRetry={devices.reload}
       />
-      {groups.map(({ title, devices: shown }) =>
+      {groups.map(({ title, hint, devices: shown }) =>
         shown && shown.length > 0 ? (
-          <Section key={title} title={title}>
+          <Section key={title} title={title} hint={hint}>
             <RowGroup>
               {shown.map((device) => (
                 <DeviceRow
@@ -121,7 +125,7 @@ function DeviceRow({ device, isRemoving, isDisabled, error, onRemove }: DeviceRo
           detail={
             device.isCurrent
               ? `Added ${formatTime(device.createdAt)}`
-              : `Added ${formatTime(device.createdAt)}\nLast used ${day.format(device.lastUsedAt)}`
+              : `Added ${formatTime(device.createdAt)}\nLast used ${formatDay(device.lastUsedAt)}`
           }
         />
         {canRemove ? (

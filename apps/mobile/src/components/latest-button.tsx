@@ -16,18 +16,17 @@ export function LatestButton({ bottom, onPress }: LatestButtonProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Go to the latest message"
-      hitSlop={6}
       onPress={onPress}
-      style={{ position: "absolute", bottom, alignSelf: "center" }}
+      style={{ position: "absolute", bottom, right: 8 }}
     >
       <Surface
         {...(hasGlass ? { isInteractive: true } : {})}
         style={{
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           alignItems: "center",
           justifyContent: "center",
-          borderRadius: 20,
+          borderRadius: 22,
           borderWidth: hasGlass ? 0 : 1,
           borderColor: colors.border,
           backgroundColor: hasGlass ? undefined : colors.card,

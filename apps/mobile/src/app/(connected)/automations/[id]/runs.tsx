@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { Text, View } from "react-native";
 
 import {
@@ -16,6 +17,13 @@ import { MoreFooter } from "#/components/more-footer.tsx";
 import { formatTime } from "#/lib/format-time.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
+
+const RUN_ICONS: Record<AutomationRunSummary["status"], SymbolViewProps["name"]> = {
+  pending: "clock",
+  running: "arrow.triangle.2.circlepath",
+  success: "checkmark.circle.fill",
+  failed: "exclamationmark.circle.fill",
+};
 
 const describeTrigger = (trigger: RunTrigger): Inline =>
   trigger.type === "schedule"
@@ -66,19 +74,28 @@ function Run({ run }: { run: AutomationRunSummary }) {
   const summary = describeTrigger(trigger);
   const muted = { color: colors.mutedText, fontSize: 15, lineHeight: 20 };
   return (
-    <View style={{ paddingVertical: 14, paddingHorizontal: 20, gap: 2 }}>
-      <Text style={{ color: status === "failed" ? colors.error : colors.text, fontSize: 17 }}>
-        {AUTOMATION_RUN_LABELS[status]}
-      </Text>
-      {startedAt ? <Text style={muted}>Started {formatTime(startedAt)}</Text> : null}
-      <Text style={muted} accessibilityLabel={getSpokenText(summary)}>
-        <InlinePieces text={summary} />
-      </Text>
-      {error ? (
-        <Text selectable numberOfLines={12} style={{ color: colors.text, fontSize: 15 }}>
-          {error}
+    <View style={{ flexDirection: "row", gap: 12, paddingVertical: 12, paddingHorizontal: 16 }}>
+      <SymbolView
+        name={RUN_ICONS[status]}
+        size={22}
+        tintColor={
+          status === "failed" ? colors.error : status === "success" ? colors.text : colors.mutedText
+        }
+      />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: status === "failed" ? colors.error : colors.text, fontSize: 17 }}>
+          {AUTOMATION_RUN_LABELS[status]}
         </Text>
-      ) : null}
+        {startedAt ? <Text style={muted}>Started {formatTime(startedAt)}</Text> : null}
+        <Text style={muted} accessibilityLabel={getSpokenText(summary)}>
+          <InlinePieces text={summary} />
+        </Text>
+        {error ? (
+          <Text selectable numberOfLines={12} style={{ color: colors.text, fontSize: 15 }}>
+            {error}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }

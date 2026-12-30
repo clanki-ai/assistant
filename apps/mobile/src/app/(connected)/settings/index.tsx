@@ -93,14 +93,14 @@ export default function SettingsScreen() {
             isLink
             icon="person.2"
             title="Sharing"
-            {...describe(spaces, ({ length }) => String(length))}
+            {...describe(spaces, ({ length }) => describeCount(length))}
             onPress={() => router.push("/settings/sharing")}
           />
           <ActionRow
             isLink
             icon="note.text"
             title="Notes"
-            {...describe(notes, ({ length }) => String(length))}
+            {...describe(notes, ({ length }) => describeCount(length))}
             onPress={() => router.push("/settings/notes")}
           />
         </RowGroup>
@@ -115,6 +115,7 @@ export default function SettingsScreen() {
             onPress={() => router.push("/settings/notifications")}
           />
           <ActionRow
+            isChoice
             icon="circle.lefthalf.filled"
             title="Theme"
             value={THEMES.find(({ value }) => value === theme)?.label}
@@ -143,10 +144,11 @@ export default function SettingsScreen() {
               isLink
               icon="laptopcomputer.and.iphone"
               title="Devices with access"
-              {...describe(devices, ({ length }) => String(length))}
+              {...describe(devices, ({ length }) => describeCount(length))}
               onPress={() => router.push("/settings/devices")}
             />
             <ActionRow
+              isDestructive
               icon="rectangle.portrait.and.arrow.right"
               title={end.isPending ? "Signing out…" : "Sign out"}
               isDisabled={end.isPending}
@@ -191,6 +193,8 @@ function useProvidersValue(): RowState {
     : { value: "Not available", isAlert: true };
 }
 
+const describeCount = (count: number) => (count === 0 ? "None" : String(count));
+
 function useServicesValue(): RowState {
   const integrations = useScreenQuery(integrationsQuery());
   const servers = useScreenQuery(mcpServersQuery());
@@ -208,5 +212,5 @@ function useServicesValue(): RowState {
   });
   return connected.some(({ status }) => status?.type === "needs-attention")
     ? { value: "Needs attention", isAlert: true }
-    : { value: String(connected.length) };
+    : { value: describeCount(connected.length) };
 }

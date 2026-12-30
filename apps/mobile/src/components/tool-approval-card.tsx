@@ -12,6 +12,7 @@ import {
   VisibleText,
 } from "#/components/approval-blocks.tsx";
 import { BodyText } from "#/components/body-text.tsx";
+import { ButtonPair } from "#/components/button-pair.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Fold } from "#/components/fold.tsx";
@@ -72,9 +73,9 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
   return (
     <View
       style={{
-        gap: 12,
-        padding: 14,
-        borderRadius: 14,
+        gap: 16,
+        padding: 16,
+        borderRadius: 26,
         borderCurve: "continuous",
         borderWidth: 1,
         borderColor: colors.border,
@@ -89,15 +90,15 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
             style={{
               flex: 1,
               color: colors.text,
-              fontSize: 16,
-              lineHeight: 22,
+              fontSize: 18,
+              lineHeight: 24,
               fontWeight: view && view.server !== null ? "400" : "600",
             }}
           >
             <Title view={view} />
           </Text>
         </View>
-        {view && view.summary.length > 0 ? <InlineText text={view.summary} isMuted /> : null}
+        {view && view.summary.length > 0 ? <InlineText text={view.summary} /> : null}
       </View>
       {view && view.server !== null ? (
         <>
@@ -111,16 +112,8 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
       ) : null}
       {view && view.server === null ? <ApprovalContent view={view} /> : null}
       <ErrorAlert title="Could not load what this changes" error={error} />
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Button
-            label="Deny"
-            isSmall
-            isDisabled={!canDecide}
-            onPress={() => decide(address, "deny")}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
+      <ButtonPair
+        main={
           <Button
             label={view?.approveLabel ?? "Approve"}
             isPrimary
@@ -129,11 +122,20 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
             isDisabled={!canDecide || !view || error !== null}
             onPress={() => decide(address, "approve")}
           />
-        </View>
-      </View>
+        }
+        other={
+          <Button
+            label="Deny"
+            isSmall
+            isDisabled={!canDecide}
+            onPress={() => decide(address, "deny")}
+          />
+        }
+      />
       {view && view.server !== null ? (
         <Button
           label="Always allow"
+          isPlain
           isSmall
           isDisabled={!canDecide || error !== null}
           onPress={() => decide(address, "always")}

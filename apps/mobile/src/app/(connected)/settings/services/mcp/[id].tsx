@@ -98,7 +98,7 @@ function Server({ server }: { server: McpServerRecord }) {
             })
           }
         />
-        <InfoRow title="Address" detail={host} />
+        <InfoRow title="Address" text={host} />
         <InfoRow title="Status" value={getServerStatus(server).label} />
       </RowGroup>
       <McpSignIn

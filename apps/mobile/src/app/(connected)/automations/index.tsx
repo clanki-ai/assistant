@@ -2,7 +2,9 @@ import { useRouter } from "expo-router";
 
 import { automationsQuery } from "@clanki/client/data/automations";
 import { summarizeTrigger } from "@clanki/contracts/chats/tool-approval/automation";
+import { getSpokenText } from "@clanki/contracts/chats/tool-approval/text";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
+import { SymbolTile } from "#/components/tile.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function AutomationsScreen() {
@@ -19,8 +21,14 @@ export default function AutomationsScreen() {
       getKey={({ id }) => String(id)}
       renderItem={({ id, name, enabled, definition }) => (
         <ListRow
+          image={
+            <SymbolTile
+              symbol={definition.trigger.type === "schedule" ? "clock.fill" : "bolt.fill"}
+            />
+          }
           title={name}
-          details={[summarizeTrigger(definition.trigger), ...(enabled ? [] : ["Off"])]}
+          details={[getSpokenText(summarizeTrigger(definition.trigger))]}
+          value={enabled ? undefined : "Off"}
           onPress={() => router.push({ pathname: "/automations/[id]", params: { id: String(id) } })}
         />
       )}

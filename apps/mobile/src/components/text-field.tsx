@@ -8,6 +8,8 @@ type TextFieldProps = Pick<
   | "placeholder"
   | "value"
   | "onChangeText"
+  | "onFocus"
+  | "onBlur"
   | "editable"
   | "keyboardType"
   | "returnKeyType"
@@ -23,6 +25,7 @@ export function TextField(props: TextFieldProps) {
     <TextInput
       {...props}
       placeholderTextColor={colors.mutedText}
+      selectionColor={colors.link}
       autoCapitalize="none"
       autoCorrect={false}
       textContentType="none"
@@ -30,9 +33,11 @@ export function TextField(props: TextFieldProps) {
         minHeight: 50,
         paddingHorizontal: 16,
         fontSize: 17,
-        borderRadius: 14,
+        borderRadius: 16,
         borderCurve: "continuous",
-        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.fieldBorder,
+        backgroundColor: colors.background,
         color: props.editable === false ? colors.mutedText : colors.text,
       }}
     />
