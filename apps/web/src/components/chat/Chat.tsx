@@ -44,13 +44,13 @@ import type { ChatMessage } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 import { CurrentStep } from "./CurrentStep.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
 import { OngoingTasks } from "./OngoingTasks.tsx";
+import { SavedAppCard } from "./SavedAppCard.tsx";
 import { ServerOfferCard } from "./ServerOfferCard.tsx";
 import { TaskBrief, TaskReportLine } from "./TaskMessages.tsx";
 import { TaskRequests } from "./TaskRequests.tsx";
@@ -143,22 +143,8 @@ function MessageItemView({
       return <QuestionCard chatId={chatId} part={item.part} />;
     case "approval":
       return <ToolApprovalCard chatId={chatId} call={item.call} approvals={approvals} />;
-    case "making-app":
-      return (
-        <p role="status" className="m-0 animate-pulse px-4 text-sm text-muted-foreground">
-          {item.text}
-        </p>
-      );
-    case "saved-app":
-      return (
-        <Link
-          to="/apps/$slug"
-          params={{ slug: item.slug }}
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mx-4")}
-        >
-          Open app
-        </Link>
-      );
+    case "app":
+      return <SavedAppCard app={item.app} />;
     case "server-offer":
       return (
         <ServerOfferCard

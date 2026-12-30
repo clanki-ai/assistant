@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { type ComponentRef, type ReactElement, type Ref, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
@@ -9,13 +8,13 @@ import { useSteadyText } from "@clanki/client/steady-text";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { ActivityDot } from "#/components/activity-dot.tsx";
-import { Button } from "#/components/button.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatTime } from "@clanki/client/format-time";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { QuestionCard } from "#/components/question-card.tsx";
+import { SavedAppCard } from "#/components/saved-app-card.tsx";
 import { ServerOfferCard } from "#/components/server-offer-card.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskReportLine } from "#/components/task-report-line.tsx";
@@ -148,10 +147,8 @@ function MessageItemView({
       return <QuestionCard chatId={chatId} part={item.part} />;
     case "approval":
       return <ToolApprovalCard chatId={chatId} call={item.call} approvals={approvals} />;
-    case "making-app":
-      return <BodyText isMuted>{item.text}</BodyText>;
-    case "saved-app":
-      return <OpenAppButton slug={item.slug} />;
+    case "app":
+      return <SavedAppCard app={item.app} />;
     case "server-offer":
       return (
         <ServerOfferCard
@@ -247,17 +244,6 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
       onError={() => setHasFailed(true)}
       resizeMode="contain"
       style={style}
-    />
-  );
-}
-
-function OpenAppButton({ slug }: { slug: string }) {
-  const router = useRouter();
-  return (
-    <Button
-      label="Open app"
-      isSmall
-      onPress={() => router.push({ pathname: "/apps/[slug]", params: { slug } })}
     />
   );
 }

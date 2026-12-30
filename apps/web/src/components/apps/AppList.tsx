@@ -40,7 +40,7 @@ export function AppList({ onOpen }: { onOpen: () => void }) {
               isActive={pathname === `/apps/${slug}`}
               render={<Link to="/apps/$slug" params={{ slug }} onClick={onOpen} />}
             >
-              <AppIcon icon={icon} isSmall />
+              <AppIcon icon={icon} size="small" />
               <span>{name}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
