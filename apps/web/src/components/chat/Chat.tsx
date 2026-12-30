@@ -315,13 +315,14 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
           )
         }
         isSending={isSending}
-        onSend={(message, onSent) => {
+        onSend={(message, { onSent, onFailed }) => {
           send(message, {
             modelChoice: newChatChoice ?? undefined,
             onSent: () => {
               onSent();
               virtualizer.scrollToEnd();
             },
+            onFailed,
           });
         }}
       />

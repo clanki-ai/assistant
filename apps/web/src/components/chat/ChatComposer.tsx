@@ -18,7 +18,10 @@ type ChatComposerProps = {
   /** A message that the user took back, to go on writing it. */
   returned: { text: string } | null;
   isSending: boolean;
-  onSend: (message: UserMessageInput, onSent: () => void) => void;
+  onSend: (
+    message: UserMessageInput,
+    callbacks: { onSent: () => void; onFailed: () => void },
+  ) => void;
 };
 
 export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatComposerProps) {
@@ -68,11 +71,19 @@ export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatC
     }
     setImageError(null);
     const text = input.trim();
-    onSend({ text, images: pendingImages.map(({ image }) => image) }, () => {
-      // It can seem to fail first, and then the user can have gone on writing.
-      setInput((current) => (current.trim() === text ? "" : current));
-      setPendingImages((current) => current.filter((image) => !pendingImages.includes(image)));
-    });
+    setInput("");
+    onSend(
+      { text, images: pendingImages.map(({ image }) => image) },
+      {
+        onSent: () => {
+          // It is back in the field when it seemed to fail. The user can have gone on writing.
+          setInput((current) => (current.trim() === text ? "" : current));
+          setPendingImages((current) => current.filter((image) => !pendingImages.includes(image)));
+        },
+        onFailed: () =>
+          setInput((current) => [text, current].filter((part) => part.trim() !== "").join("\n\n")),
+      },
+    );
   };
 
   return (
@@ -119,9 +130,7 @@ export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatC
           placeholder="Message Clanki…"
           enterKeyHint="send"
           rows={2}
-          // Not disabled, which would take the focus away from a user who goes on typing.
-          readOnly={isSending}
-          className="block field-sizing-content max-h-[40dvh] min-h-18 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base outline-none placeholder:text-muted-foreground read-only:opacity-50 md:text-[0.9375rem] pointer-coarse:text-base"
+          className="block field-sizing-content max-h-[40dvh] min-h-18 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base outline-none placeholder:text-muted-foreground md:text-[0.9375rem] pointer-coarse:text-base"
         />
 
         <div className="flex items-center gap-1 px-2 pb-2">
