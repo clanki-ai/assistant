@@ -58,3 +58,12 @@ it("does not pass on text that the user never saw", () => {
   expect(handover).not.toContain("nothing to add");
   expect(handover).toContain("the user saw no answer");
 });
+
+it("tells the next AI what the user said no to", () => {
+  const declined: ChatMessage = {
+    ...say(2, ""),
+    parts: [{ type: "tool-call", id: "1", name: "delete_app", input: {}, state: "denied" }],
+  };
+
+  expect(describeHandover([declined])).toContain("the user said no");
+});

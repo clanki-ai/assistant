@@ -10,6 +10,7 @@ import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 
 import {
+  CallDeclined,
   CallNotWaiting,
   CallRefused,
   ContainmentBroken,
@@ -49,8 +50,6 @@ export type ToolGate = {
 
 /** Both vendors move larger results to a file, which the agent has no tool to read. */
 const MAX_RESULT_BYTES = 38_000;
-
-const DECLINED = "The user declined this call.";
 
 /**
  * The only way to run a tool. It asks the user itself, so nothing depends on the SDK asking first.
@@ -95,7 +94,9 @@ export function createToolGate(options: {
       yield* waitForApproval(yield* open(vendorCall));
       return { allowed: true as const };
     },
-    Effect.catchTag("CallRefused", ({ message }) => Effect.succeed({ refused: message })),
+    Effect.catchTag(["CallRefused", "CallDeclined"], ({ message }) =>
+      Effect.succeed({ refused: message }),
+    ),
     track,
     Effect.uninterruptible,
   );
@@ -132,6 +133,9 @@ export function createToolGate(options: {
     },
     Effect.catchTag("CallRefused", ({ message }) =>
       Effect.succeed({ text: message, isError: true }),
+    ),
+    Effect.catchTag("CallDeclined", ({ message }) =>
+      Effect.succeed({ text: message, isError: false }),
     ),
     track,
     Effect.uninterruptible,
@@ -229,7 +233,7 @@ export function createToolGate(options: {
       return yield* Effect.fail(new TurnEnded({ cause: signal.reason }));
     }
     if (!approved) {
-      return yield* Effect.fail(new CallRefused(DECLINED));
+      return yield* Effect.fail(new CallDeclined());
     }
   });
 

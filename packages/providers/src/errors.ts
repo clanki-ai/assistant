@@ -133,6 +133,19 @@ export class CallRefused extends AppError {
   }
 }
 
+/** The user said no, which is no failure. The message goes to the model. */
+export class CallDeclined extends AppError {
+  readonly _tag = "CallDeclined";
+
+  constructor() {
+    super(
+      "The user said no to this call, so it was not done. This is their decision and not a failure: do not try it again, change it or reach the same another way.",
+      "call_declined",
+      409,
+    );
+  }
+}
+
 /** The message goes to the model. */
 export class ToolFailed extends AppError {
   readonly _tag = "ToolFailed";

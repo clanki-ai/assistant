@@ -19,6 +19,9 @@ export function describeOutcome(state: ToolCallPart["state"]): string {
   if (state === "finished") {
     return "done";
   }
+  if (state === "denied") {
+    return "not done, because the user said no. Do not try it again";
+  }
   return state === "failed"
     ? "failed, or may still take effect. Check before you try again"
     : "did not run";

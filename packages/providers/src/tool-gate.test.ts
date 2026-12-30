@@ -146,10 +146,8 @@ describe("ToolGate", () => {
     await vi.waitFor(() => expect(events).toHaveLength(1));
     await gate.decide("call-1", false);
 
-    expect(await both).toStrictEqual([
-      { refused: "The user declined this call." },
-      { text: "The user declined this call.", isError: true },
-    ]);
+    const message: unknown = expect.stringMatching(/^The user said no to this call.*not a failure/);
+    expect(await both).toStrictEqual([{ refused: message }, { text: message, isError: false }]);
     expect(deleteRow).not.toHaveBeenCalled();
     expect(states()).toStrictEqual(["denied"]);
   });
