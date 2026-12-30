@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import { Stack, useRouter } from "expo-router";
+import { useEffect } from "react";
 import { ActivityIndicator, Alert, RefreshControl, ScrollView } from "react-native";
 
 import { reload } from "@clanki/client/cache";
@@ -12,21 +13,32 @@ import { AppIcon } from "#/components/app-icon.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
+import { chooseConnection } from "#/lib/choose-connection.ts";
+import { useConnection } from "#/lib/connection.ts";
+import { renameSpace } from "#/lib/connections.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 const reloadSpace = Effect.all([reload(appsQuery()), reload(entitiesQuery())], {
   concurrency: "unbounded",
 });
 
-/** All that a guest has. The owner can have given the space another name since it was saved. */
-export function SpaceView({ savedName }: { savedName: string }) {
+/** All that a guest has. */
+export function SpaceView({ name }: { name: string }) {
   const router = useRouter();
-  const name = useScreenQuery(sessionQuery()).data?.guest?.space ?? savedName;
+  const { id } = useConnection();
+  const newestName = useScreenQuery(sessionQuery()).data?.guest?.space;
   const { data: apps, error: appsError } = useScreenQuery(appsQuery());
   const { data: tables, error: tablesError } = useScreenQuery(entitiesQuery());
   const refresh = useMutation(reloadSpace);
   const leave = useMutation(leaveSpace);
   const error = appsError ?? tablesError;
+
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- the phone keeps it outside of React
+  useEffect(() => {
+    if (newestName !== undefined && newestName !== name) {
+      renameSpace(id, newestName);
+    }
+  }, [id, name, newestName]);
 
   const askToLeave = () =>
     Alert.alert(`Leave “${name}”?`, "To open it again, you need a new link.", [
@@ -41,6 +53,9 @@ export function SpaceView({ savedName }: { savedName: string }) {
       refreshControl={<RefreshControl refreshing={refresh.isPending} onRefresh={refresh.run} />}
     >
       <Stack.Screen options={{ title: name }} />
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={chooseConnection}>Switch</Stack.Toolbar.Button>
+      </Stack.Toolbar>
       <LoadError
         title={`Could not load “${name}”`}
         error={error}

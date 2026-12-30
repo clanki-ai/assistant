@@ -19,7 +19,7 @@ import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskReportLine } from "#/components/task-report-line.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
-import { useConnection } from "#/lib/connection.ts";
+import { useSession } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { Chat, ChatMessage as Message } from "@clanki/contracts/chats/types";
@@ -177,7 +177,7 @@ function SwitchLine({ to }: { to: string }) {
 
 function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
   const colors = useColors();
-  const connection = useConnection();
+  const connection = useSession();
   const isDirect = connection.type === "token";
   const { data, error } = useScreenQuery(isDirect ? null : chatImageQuery(chatId, imageId));
   const [hasFailed, setHasFailed] = useState(false);

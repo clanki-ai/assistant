@@ -14,7 +14,7 @@ import menuIcon from "../../../assets/menu.png";
 
 export default function HomeScreen() {
   const space = useSpace();
-  return space === null ? <ThreadScreen /> : <SpaceView savedName={space} />;
+  return space === null ? <ThreadScreen /> : <SpaceView name={space} />;
 }
 
 function ThreadScreen() {

@@ -1,20 +1,24 @@
 import { createContext, use, useSyncExternalStore } from "react";
 
-import { client } from "#/lib/client.ts";
 import { getSpace, type ServerSession } from "@clanki/client/platform";
-import { getSession } from "#/lib/session.ts";
+import { type Connection, getOpenConnection, subscribeToConnections } from "#/lib/connections.ts";
 
-export const useSession = () => useSyncExternalStore(client.session.subscribe, getSession);
+/** Null when there is none. */
+export const useOpenConnection = () =>
+  useSyncExternalStore(subscribeToConnections, getOpenConnection);
 
-export const ConnectionContext = createContext<ServerSession | null>(null);
+export const ConnectionContext = createContext<Connection | null>(null);
 
-export function useConnection(): ServerSession {
-  const session = use(ConnectionContext);
-  if (!session) {
+/** The one that the screen belongs to. */
+export function useConnection(): Connection {
+  const connection = use(ConnectionContext);
+  if (!connection) {
     throw new Error("Use this inside the connected screens");
   }
-  return session;
+  return connection;
 }
 
+export const useSession = (): ServerSession => useConnection().session;
+
 /** The name of the space that this phone is a guest of, or null when it is the owner's. */
-export const useSpace = () => getSpace(useConnection());
+export const useSpace = () => getSpace(useSession());

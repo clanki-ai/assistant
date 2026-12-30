@@ -18,7 +18,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
 import { choose } from "#/lib/ask.ts";
-import { useConnection } from "#/lib/connection.ts";
+import { useSession } from "#/lib/connection.ts";
 import { useModelName } from "#/lib/model-name.ts";
 import { getServerName } from "#/lib/server-name.ts";
 import { getThemeMode, setThemeMode, type ThemeMode } from "#/lib/theme-mode.ts";
@@ -33,7 +33,7 @@ const THEMES: ReadonlyArray<{ value: ThemeMode; label: string }> = [
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const name = getServerName(useConnection());
+  const name = getServerName(useSession());
   const { data: info, error, reload, isReloading } = useScreenQuery(sessionQuery());
   const end = useMutation(signOut);
   const leave = useMutation(leaveSession);

@@ -27,8 +27,8 @@ function parentElement(node: ESTree.Node): ESTree.JSXElement | null {
   return null;
 }
 
-/** An item of a native menu is not a view, but tells iOS what to write. */
-const TAKES_TEXT = /Text$|^Stack\.Toolbar\.MenuAction$/;
+/** An item of a native menu or toolbar is not a view, but tells iOS what to write. */
+const TAKES_TEXT = /Text$|^Stack\.Toolbar\.(MenuAction|Button)$/;
 
 export const noWebMarkupInNativeApp = defineRule({
   meta: {

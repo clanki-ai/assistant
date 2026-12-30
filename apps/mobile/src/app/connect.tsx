@@ -1,3 +1,4 @@
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, Keyboard, View } from "react-native";
 
@@ -18,8 +19,9 @@ import { HeadlineText } from "#/components/headline-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Page } from "#/components/page.tsx";
 import { TextField } from "#/components/text-field.tsx";
+import { useOpenConnection } from "#/lib/connection.ts";
+import { getNotice } from "#/lib/connections.ts";
 import { listenForLinks } from "#/lib/opened-link.ts";
-import { getNotice } from "#/lib/session.ts";
 
 const LINK_ERRORS: Record<PairingLinkProblem, string> = {
   "not-a-link": "This is not a link that connects a phone.",
@@ -55,6 +57,8 @@ const openLink = ({ server, token }: PairingLink) =>
   openSession({ link: token, app: "iPhone" }, server);
 
 export default function ConnectScreen() {
+  const router = useRouter();
+  const isAdding = useOpenConnection() !== null;
   const [notice, setNotice] = useState(getNotice);
   const wasGuest = getNotice()?.isForGuest === true;
   const [text, setText] = useState("");
@@ -85,6 +89,12 @@ export default function ConnectScreen() {
 
   return (
     <Page hasTextField>
+      {isAdding ? (
+        <Stack.Toolbar placement="left">
+          {/* Not back: a link can have opened the app with this screen, and nothing behind it. */}
+          <Stack.Toolbar.Button onPress={() => router.dismissTo("/")}>Cancel</Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      ) : null}
       <ErrorAlert title={notice?.title ?? ""} error={notice?.error} />
       {wasGuest ? (
         <BodyText>Do you have a new link? Open it on this phone, or scan its code.</BodyText>

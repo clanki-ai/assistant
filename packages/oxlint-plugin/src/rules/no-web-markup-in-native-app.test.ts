@@ -12,6 +12,10 @@ ruleTester.run("no-web-markup-in-native-app", noWebMarkupInNativeApp, {
       code: "const a = <Stack.Toolbar.MenuAction>Apps</Stack.Toolbar.MenuAction>;",
     },
     {
+      name: "a button of a native toolbar",
+      code: "const a = <Stack.Toolbar.Button>Cancel</Stack.Toolbar.Button>;",
+    },
+    {
       name: "text of a prop",
       code: `const a = <Button label={ok ? "Yes" : "No"} />;`,
     },

@@ -5,11 +5,11 @@ import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
 import { PortalHost } from "react-native-teleport";
 
 import { serveApp } from "@clanki/client/data/apps";
+import { useClient } from "@clanki/client/react";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Page } from "#/components/page.tsx";
 import { AppWebViewContext } from "#/lib/app-web-view.ts";
-import { client } from "#/lib/client.ts";
 
 export function AppView({ slug, source }: { slug: string; source: string }) {
   const [hasStopped, setHasStopped] = useState(false);
@@ -29,6 +29,7 @@ export function AppView({ slug, source }: { slug: string; source: string }) {
 
 /** Shows the page of an app in the web view that all apps share. */
 function AppPage({ slug, source, onStop }: { slug: string; source: string; onStop: () => void }) {
+  const client = useClient();
   const navigation = useNavigation();
   const { show, send } = use(AppWebViewContext);
   const place = useId();
@@ -88,7 +89,7 @@ function AppPage({ slug, source, onStop }: { slug: string; source: string; onSto
       hide();
       stopServing();
     };
-  }, [slug, source, navigation, show, send, place, onStop]);
+  }, [client, slug, source, navigation, show, send, place, onStop]);
 
   return (
     <View style={{ flex: 1 }}>

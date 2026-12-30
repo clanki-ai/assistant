@@ -2,7 +2,7 @@ import { Unreachable } from "@clanki/client/errors";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
-import { useConnection, useSpace } from "#/lib/connection.ts";
+import { useSession, useSpace } from "#/lib/connection.ts";
 import { getServerName } from "#/lib/server-name.ts";
 
 type LoadErrorProps = {
@@ -13,7 +13,7 @@ type LoadErrorProps = {
 };
 
 export function LoadError({ title, error, isRetrying, onRetry }: LoadErrorProps) {
-  const connection = useConnection();
+  const connection = useSession();
   const space = useSpace();
   const computer = space === null ? "your Clanki" : `“${space}” right now`;
   const isUnreachable = error instanceof Unreachable;

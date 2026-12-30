@@ -1,10 +1,10 @@
 import { Stack } from "expo-router";
 
-import { getSpace } from "@clanki/client/platform";
+import { ClientContext } from "@clanki/client/react";
 import { AppWebViewProvider } from "#/components/app-web-view.tsx";
 import { SidebarLayout } from "#/components/sidebar.tsx";
 import { CHAT_HEADER } from "#/lib/chat-header.ts";
-import { ConnectionContext, useSession } from "#/lib/connection.ts";
+import { ConnectionContext, useOpenConnection, useSpace } from "#/lib/connection.ts";
 import { useAppsWidget } from "#/lib/apps-widget.ts";
 import { useNotifications } from "#/lib/notifications.ts";
 
@@ -25,19 +25,25 @@ const LARGE_TITLE = { headerLargeTitleEnabled: true } as const;
 const withBackButton = { headerBackButtonDisplayMode: "minimal" } as const;
 
 export default function ConnectedLayout() {
-  const session = useSession();
-  if (!session) {
+  const connection = useOpenConnection();
+  if (!connection) {
     return null;
   }
   return (
-    <ConnectionContext value={session}>
-      <AppsWidget />
-      <AppWebViewProvider>
-        {getSpace(session) === null ? <OwnerScreens /> : <GuestScreens />}
-      </AppWebViewProvider>
+    // The key makes everything new after a switch, so that no screen keeps what it showed.
+    <ConnectionContext key={connection.id} value={connection}>
+      <ClientContext value={connection.client}>
+        <AppsWidget />
+        <Notifications />
+        <AppWebViewProvider>
+          <Screens />
+        </AppWebViewProvider>
+      </ClientContext>
     </ConnectionContext>
   );
 }
+
+const Screens = () => (useSpace() === null ? <OwnerScreens /> : <GuestScreens />);
 
 const openApp = (
   <Stack.Screen
@@ -56,36 +62,30 @@ const about = [
 
 function OwnerScreens() {
   return (
-    <>
-      <Notifications />
-      <SidebarLayout>
-        <Stack screenOptions={withBackButton}>
-          <Stack.Screen name="index" options={{ title: "Chat", ...CHAT_HEADER }} />
-          <Stack.Screen name="chats/[chatId]" options={{ title: "", ...CHAT_HEADER }} />
-          <Stack.Screen name="entities/index" options={{ title: "Data", ...LARGE_TITLE }} />
-          <Stack.Screen name="entities/[entity]/index" options={LARGE_TITLE} />
-          <Stack.Screen
-            name="automations/index"
-            options={{ title: "Automations", ...LARGE_TITLE }}
-          />
-          <Stack.Screen name="automations/[id]/runs" options={{ title: "Recent runs" }} />
-          <Stack.Screen name="scheduled-tasks/[taskId]" options={{ title: "Starts later" }} />
-          {openApp}
-          <Stack.Screen name="settings/index" options={{ title: "Settings", ...LARGE_TITLE }} />
-          <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
-          <Stack.Screen name="settings/services/index" options={{ title: "Connections" }} />
-          <Stack.Screen name="settings/services/custom" options={{ title: "Custom server" }} />
-          <Stack.Screen name="settings/services/synced/[type]" options={{ title: "" }} />
-          <Stack.Screen name="settings/services/mcp/[id]" options={{ title: "" }} />
-          <Stack.Screen name="settings/sharing/index" options={{ title: "Sharing" }} />
-          <Stack.Screen name="settings/sharing/[spaceId]" options={{ title: "" }} />
-          <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />
-          <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
-          <Stack.Screen name="settings/devices" options={{ title: "Devices with access" }} />
-          {about}
-        </Stack>
-      </SidebarLayout>
-    </>
+    <SidebarLayout>
+      <Stack screenOptions={withBackButton}>
+        <Stack.Screen name="index" options={{ title: "Chat", ...CHAT_HEADER }} />
+        <Stack.Screen name="chats/[chatId]" options={{ title: "", ...CHAT_HEADER }} />
+        <Stack.Screen name="entities/index" options={{ title: "Data", ...LARGE_TITLE }} />
+        <Stack.Screen name="entities/[entity]/index" options={LARGE_TITLE} />
+        <Stack.Screen name="automations/index" options={{ title: "Automations", ...LARGE_TITLE }} />
+        <Stack.Screen name="automations/[id]/runs" options={{ title: "Recent runs" }} />
+        <Stack.Screen name="scheduled-tasks/[taskId]" options={{ title: "Starts later" }} />
+        {openApp}
+        <Stack.Screen name="settings/index" options={{ title: "Settings", ...LARGE_TITLE }} />
+        <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
+        <Stack.Screen name="settings/services/index" options={{ title: "Connections" }} />
+        <Stack.Screen name="settings/services/custom" options={{ title: "Custom server" }} />
+        <Stack.Screen name="settings/services/synced/[type]" options={{ title: "" }} />
+        <Stack.Screen name="settings/services/mcp/[id]" options={{ title: "" }} />
+        <Stack.Screen name="settings/sharing/index" options={{ title: "Sharing" }} />
+        <Stack.Screen name="settings/sharing/[spaceId]" options={{ title: "" }} />
+        <Stack.Screen name="settings/notes" options={{ title: "Notes" }} />
+        <Stack.Screen name="settings/notifications" options={{ title: "Notifications" }} />
+        <Stack.Screen name="settings/devices" options={{ title: "Devices with access" }} />
+        {about}
+      </Stack>
+    </SidebarLayout>
   );
 }
 

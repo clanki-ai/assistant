@@ -4,8 +4,8 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { ClientContext } from "@clanki/client/react";
 import { useAppUpdate } from "#/lib/app-update.ts";
-import { client } from "#/lib/client.ts";
-import { useSession } from "#/lib/connection.ts";
+import { useOpenConnection } from "#/lib/connection.ts";
+import { pairingClient } from "#/lib/connections.ts";
 import { useColors } from "#/lib/theme.ts";
 import { applyThemeMode } from "#/lib/theme-mode.ts";
 
@@ -17,7 +17,7 @@ function AppUpdate() {
 }
 
 export default function Layout() {
-  const session = useSession();
+  const connection = useOpenConnection();
   const colors = useColors();
   const isDark = useColorScheme() === "dark";
   const base = isDark ? DarkTheme : DefaultTheme;
@@ -33,19 +33,18 @@ export default function Layout() {
     },
   };
   return (
-    <ClientContext value={client}>
+    <ClientContext value={pairingClient}>
       <ThemeProvider value={theme}>
         <KeyboardProvider>
           <AppUpdate />
           {/* By itself, it follows iOS instead of the theme that the user chose. */}
           <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
           <Stack>
-            <Stack.Protected guard={session !== null}>
+            <Stack.Protected guard={connection !== null}>
               <Stack.Screen name="(connected)" options={{ headerShown: false }} />
             </Stack.Protected>
-            <Stack.Protected guard={session === null}>
-              <Stack.Screen name="connect" options={{ title: "" }} />
-            </Stack.Protected>
+            {/* Over the open connection, to add another one. */}
+            <Stack.Screen name="connect" options={{ title: "", presentation: "modal" }} />
           </Stack>
         </KeyboardProvider>
       </ThemeProvider>

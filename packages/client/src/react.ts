@@ -10,7 +10,7 @@ import type { ClientError } from "./errors.ts";
 
 export const ClientContext = createContext<Client | null>(null);
 
-function useClient(): Client {
+export function useClient(): Client {
   const client = use(ClientContext);
   if (!client) {
     throw new Error("Use this inside a ClientContext");

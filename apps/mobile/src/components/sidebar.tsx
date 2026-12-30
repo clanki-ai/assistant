@@ -26,8 +26,12 @@ import { ClankiMark } from "#/components/clanki-mark.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
+import { Chevron } from "#/components/section.tsx";
+import { chooseConnection } from "#/lib/choose-connection.ts";
+import { useSession } from "#/lib/connection.ts";
 import { formatTime } from "#/lib/format-time.ts";
 import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
+import { getConnectionName } from "#/lib/server-name.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useUpdateNotice } from "#/lib/update-notice.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -75,6 +79,7 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
 function Sidebar({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const colors = useColors();
+  const connectionName = getConnectionName(useSession());
   const { top, bottom } = useSafeAreaInsets();
   const { data: apps, error, reload, isReloading } = useScreenQuery(appsQuery());
   const scheduled = useScreenQuery(scheduledTasksQuery());
@@ -104,13 +109,32 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
           paddingRight: 8,
         }}
       >
-        <ClankiMark size={32} />
-        <Text
-          accessibilityRole="header"
-          style={{ flex: 1, color: colors.text, fontSize: 20, fontWeight: "700" }}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Switch, ${connectionName}`}
+          onPress={chooseConnection}
+          style={({ pressed }) => ({
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            opacity: pressed ? 0.5 : 1,
+          })}
         >
-          Clanki
-        </Text>
+          <ClankiMark size={32} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontSize: 20, fontWeight: "700" }}>Clanki</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text
+                numberOfLines={1}
+                style={{ flexShrink: 1, color: colors.mutedText, fontSize: 15 }}
+              >
+                {connectionName}
+              </Text>
+              <Chevron isChoice />
+            </View>
+          </View>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close the menu"

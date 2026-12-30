@@ -1,7 +1,6 @@
-import { getSpace } from "@clanki/client/platform";
 import { readAppLink } from "#/lib/app-link.ts";
 import { receiveLink } from "#/lib/opened-link.ts";
-import { getSession } from "#/lib/session.ts";
+import { getOpenConnection } from "#/lib/connections.ts";
 
 /**
  * Every app and website can open our links. One to an unknown screen crashes a release build, so
@@ -9,11 +8,10 @@ import { getSession } from "#/lib/session.ts";
  * the others.
  */
 export function redirectSystemPath({ path }: { path: string }): string | null {
-  const session = getSession();
-  // A guest who was removed only finds out after they opened their new link, which then waits.
-  const canConnect = session === null || getSpace(session) !== null;
-  if (path.startsWith("clanki://connect?") && canConnect) {
+  if (path.startsWith("clanki://connect?")) {
     receiveLink(path);
+    // Without a connection, that screen is there already.
+    return getOpenConnection() === null ? null : "/connect";
   }
   return readAppLink(path);
 }
