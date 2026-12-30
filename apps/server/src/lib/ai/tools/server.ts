@@ -6,6 +6,7 @@ import {
   createAutomation,
   deleteAutomation,
   listAutomations,
+  listAutomationsWithColumn,
   requireAutomation,
   updateAutomation,
 } from "@clanki/engine/automations";
@@ -16,10 +17,13 @@ import {
   updateAutomationToolSchema,
 } from "@clanki/contracts/automations/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
+import { changeColumnType } from "@clanki/ontology/column-type";
 import { createEntity, listEntities, updateEntity } from "@clanki/ontology/entities";
 import { runEntityQuery } from "@clanki/ontology/entity-query";
 import { createLink, listLinks } from "@clanki/ontology/links";
 import {
+  type ChangeColumnTypeInput,
+  changeColumnTypeSchema,
   createEntitySchema,
   createLinkSchema,
   updateEntitySchema,
@@ -59,6 +63,18 @@ class QueryStopped extends AppError {
 
 /** Vendors take nothing but an object. */
 const noInputSchema = toToolInput(jsonRecordSchema);
+
+const changeType = Effect.fnUntraced(function* (userId: string, input: ChangeColumnTypeInput) {
+  const column = yield* changeColumnType(input);
+  const apps = yield* describeApps;
+  return {
+    column,
+    automations: yield* listAutomationsWithColumn(userId, input.entity, input.column),
+    apps: apps
+      .filter(({ tables }) => tables.includes(input.entity))
+      .map(({ name, title }) => ({ name, title })),
+  };
+});
 
 export type ToolServices =
   | ConnectedTools
@@ -117,10 +133,18 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     defineTool({
       name: "modify_entity",
       description:
-        "Add columns to an existing entity, or change descriptions: of the entity with description, and of columns that exist with columnDescriptions, by name. Give each new column a description too. Renaming, removing columns and changing column types are not possible. A new column must be optional when the table has rows or an integration fills it. What an integration describes stays as it is.",
+        "Add columns to an existing entity, or change descriptions: of the entity with description, and of columns that exist with columnDescriptions, by name. Give each new column a description too. Renaming and removing columns are not possible, and change_column_type changes a type. A new column must be optional when the table has rows or an integration fills it. What an integration describes stays as it is.",
       inputSchema: toToolInput(updateEntitySchema),
       needsApproval: true,
       run: (input) => updateEntity(input),
+    }),
+    defineTool({
+      name: "change_column_type",
+      description:
+        "Change the type of one column that exists, such as from text to date, with all its values. It works only when every value fits the new type without losing anything. Text fits a number when it is only that number, such as 42 or -12.5, a boolean when it is yes, no, true, false, 1 or 0, a date when it is a day such as 2026-12-30, and a datetime when it has a time too, such as 2026-12-30T14:05. Everything fits text. A datetime does not fit a date, nor a date a datetime. Empty text becomes empty (null), which a required column does not take. When a value does not fit, nothing changes, and the answer says how many do not, with examples: tell the user. Not for id, the column of a link, or a column with isManaged.\n\nThe answer has the automations that use the column, with the problem of each that no longer works, and the apps that read its table. Look at each of them, because the values can be stored in another form now, such as milliseconds instead of text, and propose a fix for what no longer works. Correct the description of the column with modify_entity when it is no longer true.",
+      inputSchema: toToolInput(changeColumnTypeSchema),
+      needsApproval: true,
+      run: (input) => changeType(userId, input),
     }),
     defineTool({
       name: "list_links",

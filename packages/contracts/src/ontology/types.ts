@@ -88,6 +88,14 @@ export const updateEntitySchema = strictStruct({
   ),
 );
 
+export const changeColumnTypeSchema = strictStruct({
+  entity: identifierSchema,
+  column: identifierSchema,
+  /** The user approves a card that names it, so the change is refused when it is another one. */
+  from: columnTypeSchema.annotate({ description: "The type that the column has now" }),
+  to: columnTypeSchema,
+});
+
 export const createLinkSchema = Schema.Struct({
   source: identifierSchema,
   target: identifierSchema,
@@ -141,6 +149,7 @@ export type ColumnShape = Pick<EntityColumn, "name" | "type" | "required">;
 export type ColumnRecord = typeof columnRecordSchema.Type;
 export type CreateEntityInput = typeof createEntitySchema.Type;
 export type UpdateEntityInput = typeof updateEntitySchema.Type;
+export type ChangeColumnTypeInput = typeof changeColumnTypeSchema.Type;
 export type CreateLinkInput = typeof createLinkSchema.Type;
 export type ListRowsOptions = {
   sort?: string;

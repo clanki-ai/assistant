@@ -10,6 +10,7 @@ import type {
   DeleteEventPlan,
 } from "@clanki/contracts/integrations/icloud-events";
 import type {
+  ChangeColumnTypeInput,
   CreateEntityInput,
   CreateLinkInput,
   UpdateEntityInput,
@@ -18,6 +19,7 @@ import type {
 export type ToolApprovalDetails =
   | ({ kind: "create_entity" } & CreateEntityInput)
   | ({ kind: "modify_entity" } & UpdateEntityInput)
+  | ({ kind: "change_column_type" } & ChangeColumnTypeInput)
   | ({ kind: "create_link" } & CreateLinkInput)
   | { kind: "create_automation"; input: CreateAutomationToolInput }
   | { kind: "update_automation"; input: typeof updateAutomationToolSchema.Type }

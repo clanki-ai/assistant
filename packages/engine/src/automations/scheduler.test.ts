@@ -16,10 +16,16 @@ import { EntityQueries } from "@clanki/db/entity-queries";
 import { automations, jobs } from "@clanki/db/schema";
 import { Db, query } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
+import { changeColumnType } from "@clanki/ontology/column-type";
 import { createEntity } from "@clanki/ontology/entities";
 import { insertRows, listRows, updateRow } from "@clanki/ontology/rows";
 
-import { createAutomation, requireAutomation, updateAutomation } from "./registry.ts";
+import {
+  createAutomation,
+  listAutomationsWithColumn,
+  requireAutomation,
+  updateAutomation,
+} from "./registry.ts";
 import { recordAutomationRunFailure } from "./run.ts";
 import {
   findLatestAutomationRun,
@@ -309,6 +315,43 @@ it.effect.each([
     const { runs } = yield* runsAt(id, "2100-01-05T23:30:01Z");
     const rowIds = runs.map(({ trigger }) => trigger.type === "schedule" && trigger.each?.rowId);
     expect(rowIds).toStrictEqual(expected);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("finds the rows by a column that was text, and names what uses it", () =>
+  Effect.gen(function* () {
+    yield* createEntity({ name: "parcel", columns: ["expected_day", "note"].map(toText) });
+    yield* insertRows("parcel", [{ expected_day: "2100-01-05" }, { expected_day: "2100-01-06" }]);
+    const each = (op: "eq" | "contains", field: string, value: string) => ({
+      ...schedule("* * * * *"),
+      forEach: { entity: "parcel", filter: { all: [{ field, op, value }] } },
+    });
+    const broken = yield* create(each("eq", "expected_day", "tomorrow"));
+    const writes = yield* create({
+      ...schedule(),
+      steps: [
+        { key: "add", type: "insert_row", entity: "parcel", values: { expected_day: "soon" } },
+      ],
+    });
+    yield* create(each("contains", "note", "expected_days"));
+
+    yield* changeColumnType({ entity: "parcel", column: "expected_day", from: "text", to: "date" });
+
+    const using = yield* listAutomationsWithColumn(userId, "parcel", "expected_day");
+    expect(using.map(({ id }) => id)).toStrictEqual([broken.id, writes.id]);
+    expect(using[0]?.problem).toMatch(/"expected_day" has the type date, so compare it with/);
+    expect(using[1]?.problem).toBeNull();
+    // Starts the process that reads rows, as above.
+    yield* listRows("parcel");
+    const all = [{ field: "expected_day", op: "lte" as const, value: "{{today}}" }];
+    const { id } = yield* create({
+      ...schedule("* * * * *"),
+      forEach: { entity: "parcel", filter: { all } },
+    });
+    yield* TestClock.setTime(Date.parse("2100-01-05T12:00:00Z"));
+    yield* startSchedules;
+    const { runs } = yield* runsAt(id, "2100-01-05T12:00:01Z");
+    expect(runs).toMatchObject([{ trigger: { each: { rowId: 1 } } }]);
   }).pipe(Effect.provide(services)),
 );
 

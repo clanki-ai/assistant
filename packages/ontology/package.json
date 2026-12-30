@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./column-type": "./src/column-type.ts",
     "./entities": "./src/entities.ts",
     "./entity-query": "./src/entity-query.ts",
     "./events": "./src/events.ts",

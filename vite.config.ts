@@ -431,7 +431,12 @@ export default defineConfig({
         },
       },
       {
-        files: ["packages/ontology/src/rows.ts", "**/*.test.ts"],
+        // Another type starts no automations, because the rows mean the same as before.
+        files: [
+          "packages/ontology/src/rows.ts",
+          "packages/ontology/src/column-type.ts",
+          "**/*.test.ts",
+        ],
         rules: { "clanki/rows-only-writes": "off" },
       },
       {

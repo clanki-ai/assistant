@@ -1,4 +1,4 @@
-import type { ColumnType, EntityColumn } from "@clanki/contracts/ontology/types";
+import type { ColumnShape, ColumnType, EntityColumn } from "@clanki/contracts/ontology/types";
 import { quoteIdentifier } from "@clanki/db/raw-sql";
 
 const SQL_TYPES: Record<ColumnType, string> = {
@@ -13,7 +13,7 @@ const SQL_TYPES: Record<ColumnType, string> = {
   datetime: "DATETIME",
 };
 
-function columnSql(column: EntityColumn): string {
+function columnSql(column: ColumnShape): string {
   return [
     quoteIdentifier(column.name),
     SQL_TYPES[column.type],
@@ -32,6 +32,14 @@ export function buildCreateTableSql(tableName: string, columns: readonly EntityC
 
 export function buildAddColumnSql(tableName: string, column: EntityColumn): string {
   return `ALTER TABLE ${quoteIdentifier(tableName)} ADD COLUMN ${columnSql(column)}`;
+}
+
+/**
+ * Changes only what the table declares, not the values in it. libSQL sees a new name when the two are
+ * not quoted the same.
+ */
+export function buildChangeColumnTypeSql(tableName: string, column: ColumnShape): string {
+  return `ALTER TABLE ${quoteIdentifier(tableName)} ALTER COLUMN ${quoteIdentifier(column.name)} TO ${columnSql(column)}`;
 }
 
 export function buildAddForeignKeyColumnSql(

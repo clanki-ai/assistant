@@ -60,6 +60,28 @@ export const listAutomations = Effect.fnUntraced(function* (userId: string) {
   return rows.map((row) => toAutomationRecord(row));
 });
 
+/**
+ * Rather one too many than one too few, because only a filter can be checked: what a step or a
+ * condition does with the column has to be read. `problem` is null when nothing is known to be wrong.
+ */
+export const listAutomationsWithColumn = Effect.fnUntraced(function* (
+  userId: string,
+  entity: string,
+  column: string,
+) {
+  const mention = new RegExp(String.raw`(?<![a-z0-9_])${column}(?![a-z0-9_])`, "u");
+  const using = (yield* listAutomations(userId)).filter(({ definition }) => {
+    const text = JSON.stringify(definition);
+    return text.includes(`"entity":${JSON.stringify(entity)}`) && mention.test(text);
+  });
+  return yield* Effect.forEach(using, ({ id, name, definition }) =>
+    checkRowFilter(definition).pipe(
+      Effect.match({ onSuccess: () => null, onFailure: ({ message }) => message }),
+      Effect.map((problem) => ({ id, name, problem })),
+    ),
+  );
+});
+
 export const requireAutomation = Effect.fnUntraced(function* (id: number, userId: string) {
   const rows = yield* query((db) =>
     db
@@ -78,6 +100,29 @@ export const getAutomationByIdForExecution = Effect.fnUntraced(function* (id: nu
   );
   const row = rows.at(0);
   return row ? toAutomationRecord(row) : null;
+});
+
+/** The only check that depends on the types of the columns. */
+const checkRowFilter = Effect.fnUntraced(function* ({ trigger, forEach }: AutomationDefinition) {
+  const rows = trigger.type === "schedule" ? forEach : trigger;
+  if (!rows) {
+    return;
+  }
+
+  const { entity, filter } = rows;
+  const columns = yield* getEntityColumns(entity);
+  // The entity may still have to be made, such as that of mail before a mailbox is connected.
+  const unknown = filter?.all?.find(({ field }) => !columns.some(({ name }) => name === field));
+  if (columns.length > 0 && unknown) {
+    return yield* Effect.fail(
+      new InvalidAutomation(`Unknown column "${unknown.field}" in the filter on "${entity}"`),
+    );
+  }
+  const today = findToday(trigger, new Date().toISOString());
+  const problem = findFilterProblem(filter, columns, today);
+  if (problem !== null) {
+    return yield* Effect.fail(new InvalidAutomation(`${problem}, in the filter on "${entity}"`));
+  }
 });
 
 const checkDefinition = Effect.fnUntraced(function* (
@@ -112,25 +157,7 @@ const checkDefinition = Effect.fnUntraced(function* (
   if (trigger.type === "schedule") {
     yield* validateSchedule(trigger);
   }
-  const rows = trigger.type === "schedule" ? forEach : trigger;
-  if (!rows) {
-    return;
-  }
-
-  const { entity, filter } = rows;
-  const columns = yield* getEntityColumns(entity);
-  // The entity may still have to be made, such as that of mail before a mailbox is connected.
-  const unknown = filter?.all?.find(({ field }) => !columns.some(({ name }) => name === field));
-  if (columns.length > 0 && unknown) {
-    return yield* Effect.fail(
-      new InvalidAutomation(`Unknown column "${unknown.field}" in the filter on "${entity}"`),
-    );
-  }
-  const today = findToday(trigger, new Date().toISOString());
-  const problem = findFilterProblem(filter, columns, today);
-  if (problem !== null) {
-    return yield* Effect.fail(new InvalidAutomation(`${problem}, in the filter on "${entity}"`));
-  }
+  yield* checkRowFilter(definition);
 });
 
 export const createAutomation = Effect.fnUntraced(function* (

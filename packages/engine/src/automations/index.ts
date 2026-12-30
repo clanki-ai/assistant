@@ -10,6 +10,7 @@ export {
   createAutomation,
   deleteAutomation,
   listAutomations,
+  listAutomationsWithColumn,
   requireAutomation,
   updateAutomation,
 } from "./registry.ts";

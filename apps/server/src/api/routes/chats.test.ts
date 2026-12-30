@@ -235,6 +235,7 @@ describe("a tool call that needs approval", () => {
     const calls = [
       ["create_entity", createBooks.args],
       ["modify_entity", { name: "groceries", addColumns: [{ name: "price", type: "text" }] }],
+      ["change_column_type", { entity: "groceries", column: "name", from: "text", to: "integer" }],
       ["create_link", { source: "groceries", target: "shops", linkName: "shop" }],
       ["create_automation", notifyOnGroceries],
       ["update_automation", { id: automationId, name: "Changed" }],

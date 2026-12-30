@@ -5,7 +5,7 @@ import type {
   AutomationRecord,
   CreateAutomationToolInput,
 } from "@clanki/contracts/automations/types";
-import type { EntityColumn } from "@clanki/contracts/ontology/types";
+import type { ColumnType, EntityColumn } from "@clanki/contracts/ontology/types";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import { toReadableName } from "@clanki/contracts/names";
 
@@ -135,6 +135,31 @@ function describeModification({ name, description, addColumns, columnDescription
       ...Object.entries(columnDescriptions),
     ]),
     approveLabel: addsColumns ? "Add" : "Change",
+  };
+}
+
+const TYPE_WORDS: Record<ColumnType, string> = {
+  text: "text",
+  integer: "a whole number",
+  real: "a number with decimals",
+  boolean: "yes or no",
+  date: "a date",
+  datetime: "a date with a time",
+};
+
+type ChangeType = Extract<ToolApprovalDetails, { kind: "change_column_type" }>;
+
+function describeTypeChange({ entity, column, from, to }: ChangeType) {
+  return {
+    title: [
+      "Change ",
+      { name: toClearName(column) },
+      " of ",
+      tableOf(entity),
+      ` from ${TYPE_WORDS[from]} to ${TYPE_WORDS[to]}`,
+    ],
+    summary: ["No information gets lost. If a value does not fit, nothing changes."],
+    approveLabel: "Change",
   };
 }
 
@@ -301,6 +326,8 @@ function describe(
       };
     case "modify_entity":
       return { ...EMPTY, ...describeModification(details) };
+    case "change_column_type":
+      return { ...EMPTY, ...describeTypeChange(details) };
     case "create_link":
       return { ...EMPTY, ...describeLink(details), approveLabel: "Link" };
     case "create_automation":
