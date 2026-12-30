@@ -14,6 +14,7 @@ import {
   rowsQuery,
   type ShownColumn,
 } from "@clanki/client/data/entities";
+import { preloadTimeZone } from "@clanki/client/data/time-zone";
 import { useQuery } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/names";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_authenticated/data/$entity/")({
     await Promise.all([
       client.run(preloadEntity(params.entity)),
       client.run(preloadLinkedNames(params.entity)),
+      client.run(preloadTimeZone),
       client.run(preload(rowsQuery(params.entity))).catch(ignoreApiError("entity_not_found")),
     ]);
   },

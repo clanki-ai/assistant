@@ -28,6 +28,7 @@ import { PageTitle } from "#/components/page-title.tsx";
 import { formatNumber, getListColumns, toPieces } from "#/lib/row-display.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
+import { useTimeZone } from "#/lib/use-time-zone.ts";
 
 /** That fits above the card as a whole. */
 const MAX_TITLE_LENGTH = 100;
@@ -49,6 +50,7 @@ export default function RowScreen() {
   const entities = useScreenQuery(entitiesQuery());
   const links = useScreenQuery(linksQuery());
   const loaded = useScreenQuery(rowQuery(name, rowId));
+  const timeZone = useTimeZone();
   const reload = useMutation(reloadRow);
   const refresh = () => reload.run({ entity: name, rowId });
 
@@ -73,9 +75,9 @@ export default function RowScreen() {
           const { target } = column;
           const number =
             column.name === compared?.name
-              ? formatNumber(row, column, decimals === "" ? null : Number(decimals))
+              ? formatNumber(row, column, decimals === "" ? null : Number(decimals), timeZone)
               : null;
-          return toPieces(number ?? formatValue(row, column)).map((text, index) => ({
+          return toPieces(number ?? formatValue(row, column, timeZone)).map((text, index) => ({
             key: `${column.name} ${index}`,
             label: index === 0 ? column.label : null,
             text,

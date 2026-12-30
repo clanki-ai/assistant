@@ -13,7 +13,7 @@ import { type Db, query } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
 import type { EntityQueries } from "@clanki/db/entity-queries";
 import { automations } from "@clanki/db/schema";
-import { listRows, readBooleans } from "@clanki/ontology/rows";
+import { listRows, readStoredRows } from "@clanki/ontology/rows";
 
 import { matchesFilter } from "./filters.ts";
 import { toAutomationRecord } from "./registry.ts";
@@ -44,7 +44,7 @@ const listMatchingRows = Effect.fnUntraced(
         limit: PAGE_SIZE,
         ...(last && { beforeId: last.id }),
       });
-      const rows = yield* readBooleans(entity, page);
+      const rows = yield* readStoredRows(entity, page);
       matching.push(
         ...Arr.zipWith(page, rows, ({ id }, row) => ({ rowId: id, row })).filter(({ row }) =>
           matchesFilter(filter, row),

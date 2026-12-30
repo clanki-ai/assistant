@@ -9,6 +9,7 @@ import {
   scheduledTaskSchema,
   type StartTaskInput,
 } from "@clanki/contracts/chats/tasks";
+import { getTimeZone } from "@clanki/contracts/dates";
 import { AppError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
@@ -41,8 +42,6 @@ class ScheduledTaskNotFound extends AppError {
     super("It has started already, or was cancelled", "scheduled_task_not_found", 404);
   }
 }
-
-const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const formatTime = (date: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeStyle: "short", timeZone }).format(

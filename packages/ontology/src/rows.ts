@@ -4,9 +4,11 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 
+import { formatMoment } from "@clanki/contracts/dates";
 import { AppError } from "@clanki/contracts/errors";
 import type {
   ColumnShape,
+  ColumnType,
   ExternalKey,
   ListRowsOptions,
   OntologyEvent,
@@ -184,20 +186,32 @@ const getNextRowId = (tableName: string) =>
  */
 const oneAtATime = Semaphore.withPermit(Semaphore.makeUnsafe(1));
 
-/** SQLite keeps a boolean as 1 or 0. An automation has to see what the column says it is. */
-export const readBooleans = Effect.fnUntraced(function* (
+function readStoredValue(type: ColumnType | undefined, value: string | number) {
+  switch (type) {
+    case "boolean":
+      return Boolean(value);
+    case "datetime":
+      return formatMoment(Number(value));
+    default:
+      return value;
+  }
+}
+
+/**
+ * An automation has to see what the column says it is: a boolean instead of 1 or 0, and a moment as
+ * ISO text in the time zone of the user instead of milliseconds. It can write all of it back.
+ */
+export const readStoredRows = Effect.fnUntraced(function* (
   entityName: string,
   rows: readonly SavedRow[],
 ) {
   const columns = yield* getEntityColumns(entityName);
-  const booleans = new Set(
-    columns.filter(({ type }) => type === "boolean").map(({ name }) => name),
-  );
+  const types = new Map(columns.map(({ name, type }) => [name, type]));
   return rows.map((row): RowValues =>
     Object.fromEntries(
       Object.entries(row).map(([name, value]) => [
         name,
-        booleans.has(name) && value !== null ? Boolean(value) : value,
+        value === null ? null : readStoredValue(types.get(name), value),
       ]),
     ),
   );
@@ -215,7 +229,7 @@ const writeWithEvents = Effect.fnUntraced(function* (
   getStatements: (db: Database) => Array<BatchItem<"sqlite">> = () => [],
 ) {
   const source = yield* RowSource;
-  const rowsOfEvents = yield* readBooleans(
+  const rowsOfEvents = yield* readStoredRows(
     entity,
     changes.map(({ row }) => row),
   );

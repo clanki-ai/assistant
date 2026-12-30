@@ -11,6 +11,8 @@ const COLUMN_TYPES = {
   INTEGER: "integer",
   REAL: "real",
   BOOLEAN: "boolean",
+  DATE: "date",
+  DATETIME: "datetime",
 } as const;
 
 type ColumnRow = {

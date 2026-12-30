@@ -1,10 +1,9 @@
 import * as Effect from "effect/Effect";
 
+import { getTimeZone } from "@clanki/contracts/dates";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import { loadSettings, updateSettings } from "#/config/settings.ts";
-
-const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // oxlint-disable-next-line node/no-process-env -- not a setting: Node reads its time zone here
 const { env } = process;

@@ -18,7 +18,17 @@ export const identifierSchema = Schema.String.check(
   }),
 );
 
-const columnTypeSchema = Schema.Literals(["text", "integer", "real", "boolean"]);
+const columnTypeSchema = Schema.Literals([
+  "text",
+  "integer",
+  "real",
+  "boolean",
+  "date",
+  "datetime",
+]).annotate({
+  description:
+    "date is a calendar day, such as a delivery day or a birthday. datetime is a moment with a time, such as when something arrived. Never use text or integer for these.",
+});
 
 const descriptionSchema = trimmed({ minLength: 1, maxLength: 500 });
 

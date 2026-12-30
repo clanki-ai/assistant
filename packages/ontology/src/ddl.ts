@@ -7,6 +7,10 @@ const SQL_TYPES: Record<ColumnType, string> = {
   real: "REAL",
   // SQLite keeps it as 1 or 0. The name tells it from an integer.
   boolean: "BOOLEAN",
+  // Text such as 2026-12-30.
+  date: "DATE",
+  // Milliseconds since 1970 in UTC.
+  datetime: "DATETIME",
 };
 
 function columnSql(column: EntityColumn): string {

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Database } from "@clanki/db/service";
 import { integrationExternalIds, integrations, ontologyEntities } from "@clanki/db/schema";
@@ -30,6 +30,10 @@ beforeEach(() => {
     events.push(event);
     return Effect.succeed({ getStatements: () => [], topics: [] });
   });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 const failToStore = () =>
@@ -192,6 +196,26 @@ describe("row events", () => {
       { type: "row.deleted", rowId: 1, row: { ...stored[0], seen: false } },
     ]);
     expect(created[0]).toStrictEqual({ id: 1, title: "Alien", score: 9, seen: 1, notes: null });
+  });
+
+  it("carry days and times as text that can be saved again unchanged", async () => {
+    vi.stubEnv("TZ", "Asia/Kolkata");
+    const columns = [
+      { name: "due", type: "date" as const, required: false },
+      { name: "arrival", type: "datetime" as const, required: false },
+    ];
+    await runWithDb(createEntity({ name: "parcel", columns }));
+    const stored = await runWithDb(
+      insertRows("parcel", [{ due: "2026-12-30", arrival: "2026-12-30T14:05" }, {}]),
+    );
+
+    const [first, empty] = events.map(({ row }) => row);
+    expect(first).toStrictEqual({ id: 1, due: "2026-12-30", arrival: "2026-12-30T14:05:00+05:30" });
+    expect(empty).toStrictEqual({ id: 2, due: null, arrival: null });
+    const arrival = Date.parse("2026-12-30T08:35Z");
+    expect(stored[0]).toStrictEqual({ id: 1, due: "2026-12-30", arrival });
+    const filters = { due: "2026-12-30", arrival: "2026-12-30T08:35Z" };
+    expect(await runWithDb(listRows("parcel", { filters }))).toStrictEqual([stored[0]]);
   });
 
   it.each<[string, () => Promise<unknown>]>([

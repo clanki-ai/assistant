@@ -62,7 +62,7 @@ describe("parseBody", () => {
     [
       "a value",
       { name: "book", addColumns: [{ name: "a", type: 1 }] },
-      'addColumns.0.type: Expected "text" | "integer" | "real" | "boolean"',
+      'addColumns.0.type: Expected "text" | "integer" | "real" | "boolean" | "date" | "datetime"',
     ],
     ["what the user chose", { name: "book", addColumns: [] }, "At least one change is required"],
   ])("says what is wrong with %s", async (_, body, message) => {

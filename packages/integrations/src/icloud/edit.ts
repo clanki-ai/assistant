@@ -1,7 +1,8 @@
+import { getTimeZone, toWall } from "@clanki/contracts/dates";
 import type { EventWhen } from "@clanki/contracts/integrations/icloud-events";
 
 import { InvalidEvent } from "./errors.ts";
-import { addDays, getTimeZone, isTimeZone, toWall } from "./times.ts";
+import { addDays, isTimeZone } from "./times.ts";
 
 /** Without the breaks that keep a line short. What is not changed is written as it was. */
 type Line = { raw: string; name: string; params: string; value: string };

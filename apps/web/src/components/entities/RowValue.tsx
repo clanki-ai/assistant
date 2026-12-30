@@ -5,6 +5,7 @@ import {
   rowTitlesQuery,
   type ShownColumn,
 } from "@clanki/client/data/entities";
+import { getUserTimeZone, timeZoneQuery } from "@clanki/client/data/time-zone";
 import { useQuery } from "@clanki/client/react";
 import type { RowValues } from "@clanki/contracts/ontology/types";
 
@@ -17,14 +18,16 @@ type RowValueProps = {
 
 /** A link to another table shows the name of that row. */
 export function RowValue({ row, column, decimals = null }: RowValueProps) {
+  const { data: timeZone } = useQuery(timeZoneQuery());
+  const text = formatValue(row, column, getUserTimeZone(timeZone));
   const value = row[column.name];
   if (decimals !== null && typeof value === "number") {
     return value.toFixed(decimals);
   }
   return column.target !== null && typeof value === "number" ? (
-    <LinkedRowName entity={column.target} rowId={value} fallback={formatValue(row, column)} />
+    <LinkedRowName entity={column.target} rowId={value} fallback={text} />
   ) : (
-    formatValue(row, column)
+    text
   );
 }
 
