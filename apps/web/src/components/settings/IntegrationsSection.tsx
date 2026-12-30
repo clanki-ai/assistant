@@ -1,12 +1,13 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { ArrowLeft, Plus } from "lucide-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
+import { canConnectServers, getServices, type ServiceItem } from "@clanki/client/connections";
 import { integrationsQuery } from "@clanki/client/data/integrations";
 import { checkMcpServers, mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
-import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
-import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
+import type { SyncedServiceInfo } from "@clanki/client/synced-services";
+import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { SyncedServiceDetails, SyncedServiceItem } from "#/components/settings/SyncedService.tsx";
@@ -32,7 +33,7 @@ type Opened =
 
 export function IntegrationsSection() {
   const { session } = route.useRouteContext();
-  const canConnect = session.kind !== "browser";
+  const canConnect = canConnectServers(session.kind);
   const { data: integrations, ...synced } = useQuery(integrationsQuery());
   const { data: servers, ...mcp } = useQuery(mcpServersQuery());
   const check = useMutation(checkMcpServers);
@@ -47,46 +48,16 @@ export function IntegrationsSection() {
 
   const findSynced = ({ type }: SyncedServiceInfo) =>
     integrations?.find((integration) => integration.type === type);
-  const isConnected = (service: SyncedServiceInfo) =>
-    (findSynced(service)?.status ?? "disconnected") !== "disconnected";
-  const connectedServices = syncedServices.filter((service) => isConnected(service));
   const server =
     opened?.type === "server" ? servers?.find(({ id }) => id === opened.id) : undefined;
-  const hasServers = servers !== undefined && servers.length > 0;
-  const entries =
-    canConnect && servers
-      ? mcpCatalog.filter(({ id }) => !servers.some(({ catalogId }) => catalogId === id))
-      : [];
+  const services = getServices({ integrations, servers, canConnect });
   const close = () => setOpened(null);
-  const showSynced = (service: SyncedServiceInfo) => (
-    <SyncedServiceItem
-      key={service.type}
-      service={service}
-      integration={findSynced(service)}
-      onOpen={() => setOpened({ type: "synced", service })}
-    />
-  );
-  const availableServices = integrations
-    ? syncedServices.filter((service) => !isConnected(service))
-    : [];
-  const available = [
-    ...availableServices.map((service) => ({ name: service.name, item: showSynced(service) })),
-    ...entries.map((entry) => ({
-      name: entry.name,
-      item: (
-        <IntegrationItem
-          key={entry.id}
-          icon={<ServiceIcon id={entry.id} name={entry.name} />}
-          name={entry.name}
-          description={entry.description}
-          onOpen={() => {
-            setOpened({ type: "entry", entry });
-            connect.start({ catalogId: entry.id });
-          }}
-        />
-      ),
-    })),
-  ].toSorted((one, other) => one.name.localeCompare(other.name));
+  const open = (next: Opened) => {
+    setOpened(next);
+    if (next.type === "entry") {
+      connect.start({ catalogId: next.entry.id });
+    }
+  };
 
   const syncedProblem = (
     <ErrorAlert
@@ -104,7 +75,7 @@ export function IntegrationsSection() {
         error={mcp.error}
         action={<RetryButton isBusy={mcp.isLoading} onRetry={mcp.reload} />}
       />
-      <ErrorAlert title="Could not check the connections" error={check.error} />
+      <ErrorAlert title="Could not check the connections" error={mcp.error ? null : check.error} />
     </>
   );
 
@@ -150,33 +121,18 @@ export function IntegrationsSection() {
       {(!integrations && !synced.error) || (!servers && !mcp.error) ? (
         <CollectionStatusCard message="Loading your services…" />
       ) : null}
-      {connectedServices.length > 0 || hasServers ? (
+      {services.connected.length > 0 ? (
         <IntegrationGroup title="Connected">
-          {connectedServices.map((service) => showSynced(service))}
-          {servers?.map((connected) => (
-            <McpServerItem
-              key={connected.id}
-              server={connected}
-              onOpen={() => setOpened({ type: "server", id: connected.id })}
-            />
+          {services.connected.map((item) => (
+            <Service key={item.id} item={item} onOpen={open} />
           ))}
         </IntegrationGroup>
       ) : null}
-      {availableServices.length > 0 || canConnect ? (
+      {services.available.length > 0 ? (
         <IntegrationGroup title="Available">
-          {available.map(({ item }) => item)}
-          {canConnect ? (
-            <IntegrationItem
-              icon={
-                <IconTile>
-                  <Plus className="size-5" aria-hidden />
-                </IconTile>
-              }
-              name="Custom server"
-              description="Add an MCP server"
-              onOpen={() => setOpened({ type: "custom" })}
-            />
-          ) : null}
+          {services.available.map((item) => (
+            <Service key={item.id} item={item} onOpen={open} />
+          ))}
         </IntegrationGroup>
       ) : null}
       {canConnect ? null : (
@@ -186,6 +142,61 @@ export function IntegrationsSection() {
       )}
     </>
   );
+}
+
+function Service({
+  item,
+  onOpen,
+}: {
+  item: ServiceItem;
+  onOpen: (opened: Opened) => void;
+}): ReactElement {
+  switch (item.type) {
+    case "synced": {
+      const { service, status } = item;
+      return (
+        <SyncedServiceItem
+          service={service}
+          status={status}
+          onOpen={() => onOpen({ type: "synced", service })}
+        />
+      );
+    }
+    case "server": {
+      const { id, server, status } = item;
+      return (
+        <McpServerItem
+          server={server}
+          status={status}
+          onOpen={() => onOpen({ type: "server", id })}
+        />
+      );
+    }
+    case "entry": {
+      const { id, entry } = item;
+      return (
+        <IntegrationItem
+          icon={<ServiceIcon id={id} name={entry.name} />}
+          name={entry.name}
+          description={entry.description}
+          onOpen={() => onOpen({ type: "entry", entry })}
+        />
+      );
+    }
+    case "custom":
+      return (
+        <IntegrationItem
+          icon={
+            <IconTile>
+              <Plus className="size-5" aria-hidden />
+            </IconTile>
+          }
+          name="Custom server"
+          description="Add an MCP server"
+          onOpen={() => onOpen({ type: "custom" })}
+        />
+      );
+  }
 }
 
 function RetryButton({ isBusy, onRetry }: { isBusy: boolean; onRetry: () => void }) {

@@ -8,6 +8,7 @@
     "./apps/phone-page": "./src/apps/phone-page.ts",
     "./cache": "./src/cache.ts",
     "./client": "./src/client.ts",
+    "./connections": "./src/connections.ts",
     "./data/*": "./src/data/*.ts",
     "./disk-space": "./src/disk-space.ts",
     "./errors": "./src/errors.ts",

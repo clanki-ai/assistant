@@ -2,6 +2,12 @@ import { KeyRound, Unplug } from "lucide-react";
 import { useId, useState } from "react";
 
 import {
+  getServerStatus,
+  needsSignIn,
+  type ServiceItem,
+  TOOL_APPROVALS,
+} from "@clanki/client/connections";
+import {
   disconnectMcpServer,
   renameMcpServer,
   setMcpToolApproval,
@@ -11,7 +17,7 @@ import { getToolLabels } from "@clanki/client/tool-labels";
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
-import { IntegrationItem } from "#/components/settings/IntegrationItem.tsx";
+import { IntegrationItem, StatusBadge } from "#/components/settings/IntegrationItem.tsx";
 import { McpAccess } from "#/components/settings/McpAccess.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
 import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
@@ -29,39 +35,22 @@ import {
 } from "@/components/ui/item";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-const STATUS_BADGES = {
-  connected: { label: "Connected", variant: "default" },
-  expired: { label: "Sign in again", variant: "destructive" },
-  error: { label: "Needs attention", variant: "destructive" },
-} as const;
-
-export function StatusBadge({ status }: Pick<McpServerRecord, "status">) {
-  const { label, variant } = STATUS_BADGES[status];
-  return <Badge variant={variant}>{label}</Badge>;
-}
-
 function CustomBadge({ catalogId }: Pick<McpServerRecord, "catalogId">) {
   return catalogId === null ? <Badge variant="outline">Custom</Badge> : null;
 }
 
-/** Shows nothing for "connected", which the group of the card says already. */
-function ProblemBadge({ server: { status, tools } }: { server: McpServerRecord }) {
-  if (status !== "connected") {
-    return <StatusBadge status={status} />;
-  }
-  return tools.some(({ changedSinceAllowed }) => changedSinceAllowed) ? (
-    <Badge variant="destructive">Review changes</Badge>
-  ) : null;
-}
-
-export function McpServerItem({ server, onOpen }: { server: McpServerRecord; onOpen: () => void }) {
+export function McpServerItem({
+  server,
+  status,
+  onOpen,
+}: Pick<Extract<ServiceItem, { type: "server" }>, "server" | "status"> & { onOpen: () => void }) {
   const { name, host, catalogId } = server;
   return (
     <IntegrationItem
       icon={<ServiceIcon id={catalogId} name={name} />}
       name={name}
       badge={<CustomBadge catalogId={catalogId} />}
-      status={<ProblemBadge server={server} />}
+      status={status ? <StatusBadge status={status} /> : null}
       description={host}
       onOpen={onOpen}
     />
@@ -77,7 +66,7 @@ export function McpServerDetails({
   canSignIn: boolean;
   onDisconnected: () => void;
 }) {
-  const { id, name, host, catalogId, status, lastError } = server;
+  const { id, name, host, catalogId, lastError } = server;
   const [isConfirming, setIsConfirming] = useState(false);
   const disconnect = useMutation(disconnectMcpServer);
   const signIn = useMcpSignInAgain(id);
@@ -92,7 +81,7 @@ export function McpServerDetails({
               {name}
             </span>
             <CustomBadge catalogId={catalogId} />
-            <StatusBadge status={status} />
+            <StatusBadge status={getServerStatus(server)} />
           </h3>
           <p className="m-0 truncate text-sm text-muted-foreground">{host}</p>
         </div>
@@ -107,7 +96,7 @@ export function McpServerDetails({
             {canSignIn ? (
               <Button
                 size="sm"
-                variant={status === "expired" ? "default" : "outline"}
+                variant={needsSignIn(server) ? "default" : "outline"}
                 disabled={signIn.isStarting}
                 onClick={signIn.start}
               >
@@ -125,7 +114,7 @@ export function McpServerDetails({
               Disconnect
             </Button>
           </div>
-          {!canSignIn && status === "expired" ? (
+          {!canSignIn && needsSignIn(server) ? (
             <p className="m-0 text-sm text-muted-foreground">
               To sign in again, open the Clanki app on your computer or phone.
             </p>
@@ -155,11 +144,6 @@ export function McpServerDetails({
     </div>
   );
 }
-
-const APPROVALS = [
-  { value: "ask", label: "Ask" },
-  { value: "allow", label: "Always allow" },
-] as const;
 
 function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
   const change = useMutation(setMcpToolApproval);
@@ -201,7 +185,7 @@ function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
                     disabled={change.isPending}
                     aria-label={`Approval for ${label}`}
                   >
-                    {APPROVALS.map(({ value, label: choice }) => (
+                    {TOOL_APPROVALS.map(({ value, label: choice }) => (
                       <ToggleGroupItem
                         key={value}
                         value={value}

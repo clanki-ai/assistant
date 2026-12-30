@@ -1,6 +1,7 @@
 import { RefreshCw, Unplug } from "lucide-react";
 import { useState } from "react";
 
+import { getSyncedStatus, getSyncProblem, type ServiceItem } from "@clanki/client/connections";
 import { entitiesQuery } from "@clanki/client/data/entities";
 import { disconnectIntegration, syncIntegration } from "@clanki/client/data/integrations";
 import { useMutation, useQuery } from "@clanki/client/react";
@@ -10,42 +11,25 @@ import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { AppPasswordForm } from "#/components/settings/AppPasswordForm.tsx";
 import { IcloudCalendars } from "#/components/settings/IcloudCalendars.tsx";
-import { IntegrationItem } from "#/components/settings/IntegrationItem.tsx";
+import { IntegrationItem, StatusBadge } from "#/components/settings/IntegrationItem.tsx";
 import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type StatusBadge = { label: string; variant: "default" | "secondary" | "destructive" };
-
-const STATUS_BADGES: Record<IntegrationRecord["status"], StatusBadge | null> = {
-  connected: { label: "Connected", variant: "default" },
-  syncing: { label: "Importing", variant: "secondary" },
-  error: { label: "Needs attention", variant: "destructive" },
-  disconnected: null,
-};
-
 export function SyncedServiceItem({
   service,
-  integration,
+  status,
   onOpen,
-}: {
-  service: SyncedServiceInfo;
-  integration: IntegrationRecord | undefined;
-  onOpen: () => void;
-}) {
+}: Pick<Extract<ServiceItem, { type: "synced" }>, "service" | "status"> & { onOpen: () => void }) {
   const { type, name, summary } = service;
-  // The group says already that it is connected.
-  const badge =
-    integration && integration.status !== "connected" ? STATUS_BADGES[integration.status] : null;
   return (
     <IntegrationItem
       icon={<ServiceIcon id={type} name={name} />}
       name={name}
-      status={badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
+      status={status ? <StatusBadge status={status} /> : null}
       description={summary}
       onOpen={onOpen}
     />
@@ -60,7 +44,7 @@ export function SyncedServiceDetails({
   integration: IntegrationRecord | undefined;
 }) {
   const { type, name } = service;
-  const badge = integration ? STATUS_BADGES[integration.status] : null;
+  const status = getSyncedStatus(integration);
   return (
     <Card className="shrink-0" role="group" aria-label={name}>
       <CardHeader>
@@ -69,14 +53,14 @@ export function SyncedServiceDetails({
           <div className="min-w-0 flex-1 space-y-1">
             <CardTitle className="flex flex-wrap items-center gap-2">
               {name}
-              {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
+              {status ? <StatusBadge status={status} /> : null}
             </CardTitle>
             <CardDescription>{service.description}</CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {integration && integration.status !== "disconnected" ? (
+        {integration && status ? (
           <ConnectedService service={service} integration={integration} />
         ) : (
           <AppPasswordForm service={service} knownAddress={null} />
@@ -94,12 +78,13 @@ function ConnectedService({
   integration: IntegrationRecord;
 }) {
   const { name, vendor, password, content } = service;
-  const { id, address, status, lastSyncAt, lastSyncError, failedMessages } = integration;
+  const { id, address, status, lastSyncAt, failedMessages } = integration;
   const [isReplacingKey, setIsReplacingKey] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const sync = useMutation(syncIntegration);
   const disconnect = useMutation(disconnectIntegration);
   const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
+  const problem = getSyncProblem(integration, sync.error);
   const table = entities?.find(({ managedBy }) => managedBy === integration.type);
 
   if (isReplacingKey) {
@@ -122,15 +107,12 @@ function ConnectedService({
 
       <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
       <ErrorAlert title={`Could not find the table with your ${content}`} error={entitiesError} />
-      {lastSyncError && status !== "error" ? (
+      {problem?.type === "note" ? (
         <Alert>
-          <AlertDescription>{lastSyncError}</AlertDescription>
+          <AlertDescription>{problem.text}</AlertDescription>
         </Alert>
       ) : (
-        <ErrorAlert
-          title={`Could not check for new ${content}`}
-          error={lastSyncError ?? sync.error}
-        />
+        <ErrorAlert title={`Could not check for new ${content}`} error={problem?.error} />
       )}
 
       {failedMessages > 0 ? (

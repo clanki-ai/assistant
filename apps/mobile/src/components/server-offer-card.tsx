@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useEffectEvent, useState } from "react";
 import { Text, View } from "react-native";
 
+import { getServerStatus } from "@clanki/client/connections";
 import { sendMessage } from "@clanki/client/data/chats";
 import { mcpServersQuery, refreshMcpServers } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
@@ -122,7 +123,7 @@ function CardState({
           <Title
             icon={<ServiceIcon id={catalogId} name={name} />}
             name={name}
-            description="Connected"
+            description={getServerStatus(card.server).label}
           />
           <McpAccess server={card.server} />
           {card.canContinue ? <Continue server={card.server} chatId={chatId} /> : null}
