@@ -20,6 +20,7 @@ export function createScriptedProvider(script: {
   return {
     displayName: "Scripted",
     sharesSignIn: false,
+    fileTypes: ["application/pdf", "text/plain"],
     needsSignInCode: true,
     signInMethods: [
       { id: "plan", name: "Plan" },

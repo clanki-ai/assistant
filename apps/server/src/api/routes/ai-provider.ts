@@ -19,6 +19,7 @@ export const aiProvidersRoute = defineRoute(aiProvidersApi, {
           displayName: provider.displayName,
           status: yield* untilStopped(provider.status),
           sharesSignIn: provider.sharesSignIn,
+          fileTypes: provider.fileTypes,
           signInMethods: provider.signInMethods,
           signIn: yield* getSignInStep(name),
         };

@@ -1,3 +1,4 @@
+import type { ChatFileMimeType } from "@clanki/contracts/chats/files";
 import type { ToolOrigin } from "@clanki/contracts/chats/tool-calls";
 import type { Question, QuestionReply } from "@clanki/contracts/chats/questions";
 import type { UsageLimit } from "@clanki/contracts/providers/limits";
@@ -89,6 +90,8 @@ export type UserMessage = {
   text: string;
   /** Base64. */
   images?: ReadonlyArray<{ data: string; mimeType: ImageType }>;
+  /** Base64. Only of the `fileTypes` of the provider. */
+  files?: ReadonlyArray<{ name: string; data: string; mimeType: ChatFileMimeType }>;
 };
 
 type ImageType = "image/png" | "image/jpeg" | "image/gif" | "image/webp";
@@ -143,6 +146,8 @@ export type GenerateOptions = {
 export type AiProvider = {
   readonly displayName: string;
   readonly sharesSignIn: boolean;
+  /** What the vendor takes as it is, besides images. */
+  readonly fileTypes: readonly ChatFileMimeType[];
   readonly needsSignInCode: boolean;
   readonly signInMethods: readonly SignInMethod[];
   readonly status: Effect.Effect<ProviderStatus>;

@@ -1,15 +1,8 @@
-import { Button, Host, Image as SwiftImage, Menu, ProgressView } from "@expo/ui/swift-ui";
-import {
-  accessibilityLabel,
-  contentShape,
-  disabled,
-  frame,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { type ReactNode, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -20,9 +13,11 @@ import {
 } from "react-native";
 import Animated, { createAnimatedComponent, LinearTransition } from "react-native-reanimated";
 
+import { AttachMenu } from "#/components/attach-menu.tsx";
+import { FileChip } from "#/components/file-chip.tsx";
+import type { PickedFile } from "#/lib/pick-files.ts";
 import type { PickedImage } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
-import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
 
 const ROW_HEIGHT = 52;
 const LINE_HEIGHT = 20;
@@ -49,11 +44,16 @@ type ComposerProps = {
   isAttaching: boolean;
   text: string;
   images: readonly PickedImage[];
+  files: readonly PickedFile[];
+  /** For another photo or file. */
+  hasRoom: boolean;
   modelPicker: ReactNode;
   onChangeText: (text: string) => void;
   onTakePhoto: () => void;
   onChoosePhotos: () => void;
+  onChooseFiles: () => void;
   onRemoveImage: (image: PickedImage) => void;
+  onRemoveFile: (file: PickedFile) => void;
   onSend: () => void;
 };
 
@@ -62,147 +62,169 @@ export function Composer({
   isAttaching,
   text,
   images,
+  files,
+  hasRoom,
   modelPicker,
   onChangeText,
   onTakePhoto,
   onChoosePhotos,
+  onChooseFiles,
   onRemoveImage,
+  onRemoveFile,
   onSend,
 }: ComposerProps) {
   const colors = useColors();
   const { fontScale } = useWindowDimensions();
   const lineHeight = LINE_HEIGHT * Math.min(fontScale, MAX_FONT_SCALE);
   const [isFocused, setIsFocused] = useState(false);
-  const isEmpty = text.trim() === "" && images.length === 0;
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const hasAttachments = images.length + files.length > 0;
+  const isEmpty = text.trim() === "" && !hasAttachments;
   // One line until the user writes, so that the chat gets the room.
-  const isOpen = isFocused || text !== "" || images.length > 0 || fontScale > MAX_FONT_SCALE;
+  const isOpen = isFocused || text !== "" || hasAttachments || fontScale > MAX_FONT_SCALE;
   return (
-    <AnimatedSurface
-      layout={RESIZE}
-      style={{
-        borderRadius: 26,
-        borderCurve: "continuous",
-        backgroundColor: hasGlass ? undefined : colors.card,
-      }}
-    >
-      {images.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingTop: 14 }}
-        >
-          {images.map((image) => (
-            <Thumbnail
-              key={image.id}
-              uri={image.uri}
-              isDisabled={isSending}
-              onRemove={() => onRemoveImage(image)}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-      <AnimatedTextInput
+    <View>
+      <AnimatedSurface
         layout={RESIZE}
-        placeholder="Message Clanki…"
-        placeholderTextColor={colors.mutedText}
-        selectionColor={colors.link}
-        multiline
-        value={text}
-        onChangeText={onChangeText}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
-        style={[
-          { paddingTop: (ROW_HEIGHT - lineHeight) / 2, fontSize: 17, color: colors.text },
-          isOpen
-            ? {
-                minHeight: 40,
-                maxHeight: 160,
-                marginBottom: ROW_HEIGHT,
-                paddingBottom: 4,
-                paddingHorizontal: 18,
-              }
-            : {
-                height: ROW_HEIGHT,
-                marginLeft: ROW_PADDING + BUTTON_SIZE,
-                marginRight: ROW_PADDING + BUTTON_SIZE,
-              },
-        ]}
-      />
-      <Animated.View
-        layout={RESIZE}
-        pointerEvents="box-none"
         style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          padding: ROW_PADDING,
+          borderRadius: 26,
+          borderCurve: "continuous",
+          backgroundColor: hasGlass ? undefined : colors.card,
         }}
       >
-        <PhotoMenu
-          isBusy={isAttaching}
-          isDisabled={isSending || isAttaching || images.length >= MAX_CHAT_IMAGES_PER_MESSAGE}
-          onTakePhoto={onTakePhoto}
-          onChoosePhotos={onChoosePhotos}
+        {hasAttachments ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingTop: 14 }}
+          >
+            {images.map((image) => (
+              <Thumbnail
+                key={image.id}
+                uri={image.uri}
+                isDisabled={isSending}
+                onRemove={() => onRemoveImage(image)}
+              />
+            ))}
+            {files.map((picked) => (
+              <View key={picked.id} style={{ justifyContent: "center" }}>
+                <FileChip name={picked.file.name} isPending />
+                <RemoveBadge
+                  label={`Remove ${picked.file.name}`}
+                  isDisabled={isSending}
+                  onPress={() => onRemoveFile(picked)}
+                />
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
+        <AnimatedTextInput
+          layout={RESIZE}
+          placeholder="Message Clanki…"
+          placeholderTextColor={colors.mutedText}
+          selectionColor={colors.link}
+          multiline
+          value={text}
+          onChangeText={onChangeText}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          style={[
+            { paddingTop: (ROW_HEIGHT - lineHeight) / 2, fontSize: 17, color: colors.text },
+            isOpen
+              ? {
+                  minHeight: 40,
+                  maxHeight: 160,
+                  marginBottom: ROW_HEIGHT,
+                  paddingBottom: 4,
+                  paddingHorizontal: 18,
+                }
+              : {
+                  height: ROW_HEIGHT,
+                  marginLeft: ROW_PADDING + BUTTON_SIZE,
+                  marginRight: ROW_PADDING + BUTTON_SIZE,
+                },
+          ]}
         />
-        {/* Hidden and not left out, because its sheet closes the keyboard and must stay. */}
         <Animated.View
-          pointerEvents={isOpen ? "auto" : "none"}
-          accessibilityElementsHidden={!isOpen}
+          layout={RESIZE}
+          pointerEvents="box-none"
           style={{
-            flex: 1,
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
             flexDirection: "row",
-            justifyContent: "flex-end",
-            opacity: isOpen ? 1 : 0,
-            transitionProperty: "opacity",
-            transitionDuration: RESIZE_MS,
-            transitionTimingFunction: "ease-in-out",
+            alignItems: "center",
+            padding: ROW_PADDING,
           }}
         >
-          {modelPicker}
+          <AttachButton
+            isBusy={isAttaching}
+            isDisabled={isSending || isAttaching || !hasRoom}
+            isOpen={isMenuOpen}
+            onPress={() => setIsMenuOpen(true)}
+          />
+          {/* Hidden and not left out, because its sheet closes the keyboard and must stay. */}
+          <Animated.View
+            pointerEvents={isOpen ? "auto" : "none"}
+            accessibilityElementsHidden={!isOpen}
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              justifyContent: "flex-end",
+              opacity: isOpen ? 1 : 0,
+              transitionProperty: "opacity",
+              transitionDuration: RESIZE_MS,
+              transitionTimingFunction: "ease-in-out",
+            }}
+          >
+            {modelPicker}
+          </Animated.View>
+          <SendButton isDisabled={isSending || isAttaching || isEmpty} onPress={onSend} />
         </Animated.View>
-        <SendButton isDisabled={isSending || isAttaching || isEmpty} onPress={onSend} />
-      </Animated.View>
-    </AnimatedSurface>
+      </AnimatedSurface>
+      <AttachMenu
+        isOpen={isMenuOpen}
+        onClose={() => setIsMenuOpen(false)}
+        onTakePhoto={onTakePhoto}
+        onChoosePhotos={onChoosePhotos}
+        onChooseFiles={onChooseFiles}
+      />
+    </View>
   );
 }
 
-type PhotoMenuProps = {
+type AttachButtonProps = {
   isBusy: boolean;
   isDisabled: boolean;
-  onTakePhoto: () => void;
-  onChoosePhotos: () => void;
+  isOpen: boolean;
+  onPress: () => void;
 };
 
-function PhotoMenu({ isBusy, isDisabled, onTakePhoto, onChoosePhotos }: PhotoMenuProps) {
+function AttachButton({ isBusy, isDisabled, isOpen, onPress }: AttachButtonProps) {
   const colors = useColors();
   return (
-    <Host style={{ width: BUTTON_SIZE, height: BUTTON_SIZE, opacity: isDisabled ? 0.4 : 1 }}>
-      <Menu
-        label={
-          isBusy ? (
-            <ProgressView modifiers={[frame({ width: BUTTON_SIZE, height: BUTTON_SIZE })]} />
-          ) : (
-            <SwiftImage
-              systemName="plus"
-              size={19}
-              color={colors.text}
-              modifiers={[
-                frame({ width: BUTTON_SIZE, height: BUTTON_SIZE }),
-                contentShape(shapes.rectangle()),
-              ]}
-            />
-          )
-        }
-        modifiers={[accessibilityLabel("Add photos"), disabled(isDisabled)]}
-      >
-        <Button label="Take photo" systemImage="camera" onPress={onTakePhoto} />
-        <Button label="Choose photos" systemImage="photo" onPress={onChoosePhotos} />
-      </Menu>
-    </Host>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Add photos or files"
+      accessibilityState={{ expanded: isOpen }}
+      disabled={isDisabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: BUTTON_SIZE,
+        height: BUTTON_SIZE,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: isDisabled ? 0.4 : pressed ? 0.5 : 1,
+      })}
+    >
+      {isBusy ? (
+        <ActivityIndicator />
+      ) : (
+        <SymbolView name="plus" size={19} tintColor={colors.text} />
+      )}
+    </Pressable>
   );
 }
 
@@ -272,26 +294,35 @@ function Thumbnail({ uri, isDisabled, onRemove }: ThumbnailProps) {
         source={{ uri }}
         style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: colors.card }}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Remove photo"
-        disabled={isDisabled}
-        hitSlop={10}
-        onPress={onRemove}
-        style={{
-          position: "absolute",
-          top: 4,
-          right: 4,
-          width: 22,
-          height: 22,
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: 11,
-          backgroundColor: colors.background,
-        }}
-      >
-        <SymbolView name="xmark" size={10} weight="bold" tintColor={colors.text} />
-      </Pressable>
+      <RemoveBadge label="Remove photo" isDisabled={isDisabled} onPress={onRemove} />
     </View>
+  );
+}
+
+type RemoveBadgeProps = { label: string; isDisabled: boolean; onPress: () => void };
+
+function RemoveBadge({ label, isDisabled, onPress }: RemoveBadgeProps) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={isDisabled}
+      hitSlop={10}
+      onPress={onPress}
+      style={{
+        position: "absolute",
+        top: 4,
+        right: 4,
+        width: 22,
+        height: 22,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 11,
+        backgroundColor: colors.background,
+      }}
+    >
+      <SymbolView name="xmark" size={10} weight="bold" tintColor={colors.text} />
+    </Pressable>
   );
 }

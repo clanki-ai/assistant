@@ -80,6 +80,8 @@ function describePart(from: ChatMessage["role"], part: ChatPart): object[] {
       return part.text.trim() === "" ? [] : [{ from, text: shorten(part.text.trim(), MAX_TEXT) }];
     case "image":
       return [{ from, text: "[An image, which you cannot see]" }];
+    case "file":
+      return [{ from, text: `[A file, ${JSON.stringify(part.name)}, which you cannot see]` }];
     case "tool-call":
       return [
         {

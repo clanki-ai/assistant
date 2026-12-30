@@ -316,7 +316,8 @@ export function hasArrived(chat: Chat, { message, after }: SentMessage): boolean
       id > after &&
       role === "user" &&
       parts.map((part) => (part.type === "text" ? part.text : "")).join("") === message.text &&
-      parts.filter(({ type }) => type === "image").length === message.images.length,
+      parts.filter(({ type }) => type === "image").length === message.images.length &&
+      parts.filter(({ type }) => type === "file").length === message.files.length,
   );
 }
 
@@ -381,9 +382,10 @@ export const sendMessage = Effect.fnUntraced(function* ({
           query: { after: settledId?.toString() },
           body: message,
         });
+  const hasAttachments = message.images.length + message.files.length > 0;
   const sending = Effect.gen(function* () {
-    // Photos take a while on a mobile network.
-    const answer = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
+    // Photos and files take a while on a mobile network.
+    const answer = yield* hasAttachments ? allowTime("2 minutes")(send) : send;
     const chat = before && settledId !== undefined ? addOlder(answer, before, settledId) : answer;
     yield* show(chatQuery(chat.id), chat);
     if (chatId === undefined) {
@@ -399,8 +401,8 @@ export const sendMessage = Effect.fnUntraced(function* ({
       ),
     ),
   );
-  // Only the server can show an image, and only a chat that is there can tell whether it has arrived.
-  yield* chatId === undefined || before === undefined || message.images.length > 0
+  // Only the server can show an attachment, and only a chat that is there can tell whether it has arrived.
+  yield* chatId === undefined || before === undefined || hasAttachments
     ? sendOnce
     : optimistic(chatQuery(chatId), withSent(sent), sendOnce);
 });

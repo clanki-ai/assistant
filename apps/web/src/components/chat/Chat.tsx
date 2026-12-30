@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
-import { ArrowDown, ChevronLeft } from "lucide-react";
+import { ArrowDown, ChevronLeft, FileText } from "lucide-react";
 import {
   // oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
   useCallback,
@@ -29,6 +29,7 @@ import { type Approvals, useApprovals } from "@clanki/client/approvals";
 import { getMessageItems, type MessageItem } from "@clanki/client/message-items";
 import { getTimeHeading, useToday } from "@clanki/client/message-times";
 import { useOlderMessages } from "@clanki/client/older-messages";
+import { aiSettingsQuery, providersQuery } from "@clanki/client/data/ai-provider";
 import { useSendMessage } from "@clanki/client/send-message";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatEntityDate } from "#/lib/entities/display.ts";
@@ -38,6 +39,7 @@ import { MarkdownContent } from "#/components/MarkdownContent.tsx";
 import { PageBar } from "#/components/Page.tsx";
 import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.tsx";
 import { buildPath } from "@clanki/contracts/api/contract";
+import type { ProviderInfo } from "@clanki/contracts/api/schemas";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { withoutSilence } from "@clanki/contracts/chats/silence";
 import type { ChatMessage } from "@clanki/contracts/chats/types";
@@ -138,6 +140,13 @@ function MessageItemView({
           />
         </div>
       );
+    case "file":
+      return (
+        <div className="flex max-w-[90%] items-center gap-2 rounded-2xl border border-border px-4 py-2.5 text-sm">
+          <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="truncate">{item.name}</span>
+        </div>
+      );
     case "question":
       return <QuestionCard chatId={chatId} part={item.part} />;
     case "approval":
@@ -190,6 +199,8 @@ type Place = {
   measurements: VirtualItem[];
 };
 
+const NO_TYPES: ProviderInfo["fileTypes"] = [];
+
 /** Where the user left each chat, unless that was at its end. */
 const places = new Map<string, Place>();
 
@@ -213,6 +224,11 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const approvals = useApprovals(chat, tasks, reload);
   const wish = chat ? findWish(chat) : null;
   const changeModel = useMutation(changeChatModel);
+  // The model picker says so when these did not load.
+  const { data: providers } = useQuery(providersQuery());
+  const { data: settings } = useQuery(chatId ? null : aiSettingsQuery());
+  const providerName = (chat ?? newChatChoice ?? settings?.chat)?.provider;
+  const fileTypes = providers?.find(({ name }) => name === providerName)?.fileTypes ?? NO_TYPES;
   // Not in the message, which is gone once this worked.
   const takeBack = useMutation(takeMessageBack);
   const handleTakeBack = (message: ChatMessage) => {
@@ -376,6 +392,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
         </div>
       )}
       <ChatComposer
+        fileTypes={fileTypes}
         returned={returned}
         modelPicker={
           chat ? (

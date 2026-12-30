@@ -22,6 +22,7 @@ import {
   describeMessage,
   describeUnfinishedCalls,
   describeUnfinishedWork,
+  describeUnreadableFiles,
 } from "./prompt.ts";
 import { runTurn } from "./run-turn.ts";
 import {
@@ -37,7 +38,7 @@ import {
   endInterruptedAnswers,
   findChatRow,
   loadChat,
-  loadImages,
+  loadAttachments,
   type NewMessage,
   saveAnswerStart,
 } from "./store.ts";
@@ -165,7 +166,10 @@ export const startTurn = Effect.fnUntraced(function* ({
     message,
     isSwitch ? provider.displayName : null,
   );
-  const images = yield* loadImages(asked);
+  const { images, files } = yield* loadAttachments(asked);
+  // The user can have switched to this provider while the message waited.
+  const isReadable = ({ mimeType }: (typeof files)[number]) =>
+    provider.fileTypes.includes(mimeType);
 
   const turn: Turn = {
     session,
@@ -200,10 +204,12 @@ export const startTurn = Effect.fnUntraced(function* ({
           ? [describeHandover(history, hasOlder)]
           : [describeUnfinishedCalls(history.at(-1)), describeLeftQuestions(history.at(-1))]),
         ...asked.map(describeMessage),
+        describeUnreadableFiles(files.filter((file) => !isReadable(file))),
       ]
         .filter(Boolean)
         .join("\n\n"),
       images,
+      files: files.filter(isReadable),
     }),
   );
 });
@@ -284,7 +290,7 @@ export const startTask = (
       parentId: parent.id,
       parentCallId: callId,
     };
-    const message: NewMessage = { role: "clanki", text: brief, images: [] };
+    const message: NewMessage = { role: "clanki", text: brief, images: [], files: [] };
     yield* alone(
       task.id,
       requirePlace(
@@ -302,7 +308,7 @@ const messageTask = (
   Effect.gen(function* () {
     const { running } = yield* Turns;
     const task = yield* findTask(parent, id);
-    const next: NewMessage = { role: "clanki", text: message, images: [] };
+    const next: NewMessage = { role: "clanki", text: message, images: [], files: [] };
     yield* alone(
       id,
       Effect.suspend(() => {

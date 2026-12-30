@@ -496,7 +496,8 @@ export const chatMessages = sqliteTable(
   ],
 );
 
-export const chatImages = sqliteTable(
+/** Images and files. */
+export const chatAttachments = sqliteTable(
   "assistant_images",
   {
     id: text().primaryKey(),

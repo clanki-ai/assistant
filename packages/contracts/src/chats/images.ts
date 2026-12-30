@@ -8,7 +8,8 @@ const CHAT_IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/g
 export const CHAT_IMAGE_ACCEPT = CHAT_IMAGE_MIME_TYPES.join(",");
 
 export const MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024;
-export const MAX_CHAT_IMAGES_PER_MESSAGE = 5;
+/** Images and files together. */
+export const MAX_CHAT_ATTACHMENTS_PER_MESSAGE = 5;
 
 export const chatImageMimeTypeSchema = Schema.Literals(CHAT_IMAGE_MIME_TYPES);
 

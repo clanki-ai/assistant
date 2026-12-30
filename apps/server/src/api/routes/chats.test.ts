@@ -772,6 +772,16 @@ describe("chats", () => {
     ]);
   });
 
+  it("passes a file on under its name", async () => {
+    const file = { name: "bill.pdf", mimeType: "application/pdf", data: PIXEL };
+    const body = { text: "", files: [file] };
+    const chat = parseChat(await readData(await callApi(threadRoute, "POST", { body })));
+    await waitForAnswer(chat.id);
+
+    expect(chat.messages[0]?.parts).toMatchObject([{ type: "file", name: "bill.pdf" }]);
+    expect(runTurn.mock.lastCall?.[0].message.files).toStrictEqual([file]);
+  });
+
   it("gives an automation that it makes its own model", async () => {
     const { modelChoice: _, ...args } = notifyOnGroceries;
     runTurn.mockImplementationOnce(async ({ gate }) => {

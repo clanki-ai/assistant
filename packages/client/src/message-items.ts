@@ -27,6 +27,7 @@ export type MessageItem =
   /** What the AI of the chat wrote to a background task. */
   | { type: "brief"; text: string }
   | { type: "image"; imageId: string }
+  | { type: "file"; name: string }
   | { type: "question"; part: QuestionPart }
   /** It waits for the user. */
   | { type: "approval"; call: ToolCallPart }
@@ -92,6 +93,8 @@ function getPartItem(
       return null;
     case "image":
       return { type: "image", imageId: part.id };
+    case "file":
+      return { type: "file", name: part.name };
     case "question":
       return { type: "question", part };
     case "report":
