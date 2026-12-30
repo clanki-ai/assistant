@@ -14,7 +14,7 @@ A personal assistant that works on your own data, and runs on your own computer.
 
 ## Start
 
-You need a Mac with an Apple chip (M1 or newer) and macOS 13 or newer.
+You need a Mac with an Apple chip (M1 or newer) and macOS 14 or newer.
 
 1. Open the [latest version](https://github.com/clanki-ai/assistant/releases/latest) and download the
    file that ends in `.dmg`.

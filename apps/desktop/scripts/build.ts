@@ -4,7 +4,7 @@
  * notarize it with `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Nothing here publishes:
  * `.github/workflows/desktop-release.yml` adds the files to a release.
  */
-import { cpSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -16,12 +16,16 @@ const repository = join(desktop, "../..");
 const output = join(repository, "dist/desktop");
 const app = join(output, "app");
 const server = join(output, "server");
+const installer = join(output, "installer");
 
 const signed = process.argv.includes("--signed");
 /** Only the app, which takes a fraction of the time. */
 const appOnly = process.argv.includes("--dir");
 /** A release passes its tag on. */
 const version = process.env.CLANKI_VERSION?.replace(/^v/, "") ?? "0.0.0";
+
+/** For the virtual machine of `packages/vm`. The app looks at the version of Darwin before it updates. */
+const OLDEST_MACOS = { version: "14.0", darwin: "23.0.0" };
 
 async function buildApp() {
   await bundle(desktop, { main: "src/main.ts" }, app, ["electron"]);
@@ -49,7 +53,7 @@ await buildInstaller({
   config: {
     appId: "ai.clanki.desktop",
     productName: "Clanki",
-    directories: { output: join(output, "installer") },
+    directories: { output: installer },
     electronVersion: readVersion(dirname(require.resolve("electron/package.json"))),
     electronDist: dirname(electronApp),
     files: ["main.mjs", "package.json"],
@@ -75,6 +79,7 @@ await buildInstaller({
     forceCodeSigning: signed,
     mac: {
       category: "public.app-category.productivity",
+      minimumSystemVersion: OLDEST_MACOS.version,
       icon: join(desktop, "assets/icon.png"),
       notarize: signed,
       ...(signed ? {} : { identity: null }),
@@ -83,3 +88,9 @@ await buildInstaller({
     publish: { provider: "github", owner: "clanki-ai", repo: "assistant" },
   },
 });
+if (!appOnly) {
+  appendFileSync(
+    join(installer, "latest-mac.yml"),
+    `minimumSystemVersion: ${OLDEST_MACOS.darwin}\n`,
+  );
+}
