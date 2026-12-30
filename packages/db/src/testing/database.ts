@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { sql } from "drizzle-orm";
 import type * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -24,15 +25,20 @@ export const runWithDb = <A, E>(effect: Effect.Effect<A, E, Db | EntityQueries>)
 
 export async function openTestDatabase() {
   const directory = mkdtempSync(join(tmpdir(), "clanki-test-"));
-  const options = { file: join(directory, "test.db"), migrationsFolder };
-  const db = await initDatabase(options);
+  const open = async () => {
+    const db = await initDatabase({ file: join(directory, "test.db"), migrationsFolder });
+    // Each write would wait for the disk, and with it the whole process. In CI that can take seconds.
+    await db.run(sql`PRAGMA synchronous = OFF`);
+    return db;
+  };
+  const db = await open();
 
   return {
     db,
     directory,
     reopen: () => {
       closeDatabase();
-      return initDatabase(options);
+      return open();
     },
     dispose: () => {
       closeDatabase();
