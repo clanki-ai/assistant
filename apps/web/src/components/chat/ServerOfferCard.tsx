@@ -1,15 +1,14 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { KeyRound } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 
 import { sendMessage } from "@clanki/client/data/chats";
 import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation, useQuery } from "@clanki/client/react";
 import {
   getContinueMessage,
-  getServerOffer,
-  isOver,
-  type ServerOffer,
+  getWebServerCard,
+  type WebServerCard,
 } from "@clanki/client/server-offer";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
@@ -35,26 +34,19 @@ type ServerOfferCardProps = {
 };
 
 export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: ServerOfferCardProps) {
+  const { session } = route.useRouteContext();
   const { data: servers, error } = useQuery(mcpServersQuery());
-  /** Only a custom server needs this, because nothing else says which one the user added here. */
   const [addedId, setAddedId] = useState<string | null>(null);
-  const offer = servers && getServerOffer(addedId ?? offered, servers);
-  if (isOver(offered, isLatest) && addedId === null) {
+  const card = getWebServerCard({ offered, addedId, servers, isLatest, isAnswering }, session.kind);
+  if (card.type === "hidden") {
     return null;
   }
 
   return (
     <Card className="my-0.75 w-full gap-3 rounded-2xl [--card-spacing:--spacing(3.5)] md:max-w-[90%]">
       <CardContent className="flex flex-col gap-3">
-        {offer ? (
-          <Offer
-            offer={offer}
-            chatId={chatId}
-            canContinue={isLatest && !isAnswering}
-            onAdded={({ id }) => setAddedId(id)}
-          />
-        ) : error ? null : (
-          <Note>Loading…</Note>
+        {card.type === "loading" && error ? null : (
+          <CardState card={card} chatId={chatId} onAdded={({ id }) => setAddedId(id)} />
         )}
         <ErrorAlert
           title={servers ? "Could not refresh the connections" : "Could not load the connections"}
@@ -65,57 +57,63 @@ export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: Serv
   );
 }
 
-function Note({ children }: { children: ReactNode }) {
-  return <p className="m-0 text-sm text-muted-foreground">{children}</p>;
-}
-
-function Offer({
-  offer,
+function CardState({
+  card,
   chatId,
-  canContinue,
   onAdded,
 }: {
-  offer: ServerOffer;
+  card: Exclude<WebServerCard, { type: "hidden" }>;
   chatId: string;
-  canContinue: boolean;
   onAdded: (server: McpServerRecord) => void;
-}) {
-  const { session } = route.useRouteContext();
-  const canConnect = session.kind !== "browser";
-  switch (offer.type) {
-    case "added":
-      return (
-        <AddedServer
-          server={offer.server}
-          chatId={chatId}
-          canSignIn={canConnect}
-          canContinue={canContinue}
-        />
-      );
-    case "available":
-      return canConnect ? (
-        <AvailableServer entry={offer.entry} />
-      ) : (
+}): ReactElement {
+  switch (card.type) {
+    case "loading":
+      return <Note>Loading…</Note>;
+    case "address-form":
+      return <McpConnectForm onConnected={onAdded} />;
+    case "connect":
+      return <AvailableServer entry={card.entry} />;
+    case "connect-in-app":
+      return card.entry ? (
         <>
           <ServerTitle
-            catalogId={offer.entry.id}
-            name={offer.entry.name}
-            description={offer.entry.description}
+            catalogId={card.entry.id}
+            name={card.entry.name}
+            description={card.entry.description}
           />
           <Note>To connect it, open the Clanki app on your computer or phone.</Note>
         </>
-      );
-    case "custom":
-      return canConnect ? (
-        <McpConnectForm onConnected={onAdded} />
       ) : (
         <Note>
           To connect an MCP server of your own, open the Clanki app on your computer or phone.
         </Note>
       );
-    default:
+    case "sign-in-again":
+      return (
+        <AddedServer server={card.server}>
+          <SignInAgain server={card.server} />
+        </AddedServer>
+      );
+    case "sign-in-again-in-app":
+      return (
+        <AddedServer server={card.server}>
+          <CannotUse server={card.server} />
+          <Note>To sign in again, open the Clanki app on your computer or phone.</Note>
+        </AddedServer>
+      );
+    case "connected":
+      return (
+        <AddedServer server={card.server}>
+          {card.canContinue ? <Continue server={card.server} chatId={chatId} /> : null}
+        </AddedServer>
+      );
+    case "gone":
       return <Note>This service is not connected any more.</Note>;
   }
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return <p className="m-0 text-sm text-muted-foreground">{children}</p>;
 }
 
 const doNothing = () => {};
@@ -152,22 +150,8 @@ function ServerTitle({
   );
 }
 
-function AddedServer({
-  server,
-  chatId,
-  canSignIn,
-  canContinue,
-}: {
-  server: McpServerRecord;
-  chatId: string;
-  canSignIn: boolean;
-  canContinue: boolean;
-}) {
-  const { id, catalogId, name, host, status, lastError } = server;
-  const signIn = useMcpSignInAgain(id);
-  const send = useMutation(sendMessage);
-  const isConnected = status === "connected";
-
+function AddedServer({ server, children }: { server: McpServerRecord; children: ReactNode }) {
+  const { catalogId, name, host, status } = server;
   return (
     <div className="flex flex-col items-start gap-3" role="group" aria-label={name}>
       <ServerTitle
@@ -177,33 +161,48 @@ function AddedServer({
         badge={<StatusBadge status={status} />}
       />
       <McpAccess server={server} />
-      {isConnected && canContinue ? (
-        <Button
-          size="sm"
-          disabled={send.isPending}
-          onClick={() => send.run({ chatId, message: getContinueMessage(server) })}
-        >
-          Continue
-        </Button>
-      ) : null}
+      {children}
+    </div>
+  );
+}
+
+function Continue({ server, chatId }: { server: McpServerRecord; chatId: string }) {
+  const send = useMutation(sendMessage);
+  return (
+    <>
+      <Button
+        size="sm"
+        disabled={send.isPending}
+        onClick={() => send.run({ chatId, message: getContinueMessage(server) })}
+      >
+        Continue
+      </Button>
       <ErrorAlert title="Could not send the message" error={send.error} />
-      {isConnected ? null : signIn.page === null ? (
+    </>
+  );
+}
+
+function CannotUse({ server }: { server: McpServerRecord }) {
+  return <ErrorAlert title="Clanki cannot use this service now" error={server.lastError} />;
+}
+
+function SignInAgain({ server }: { server: McpServerRecord }) {
+  const signIn = useMcpSignInAgain(server.id);
+  return (
+    <>
+      {signIn.page === null ? (
         <>
-          <ErrorAlert title="Clanki cannot use this service now" error={lastError} />
+          <CannotUse server={server} />
           <ErrorAlert title="Could not sign in" error={signIn.error} />
-          {canSignIn ? (
-            <Button size="sm" disabled={signIn.isStarting} onClick={signIn.start}>
-              <KeyRound aria-hidden />
-              {signIn.isStarting ? "Opening the sign-in…" : "Sign in again"}
-            </Button>
-          ) : (
-            <Note>To sign in again, open the Clanki app on your computer or phone.</Note>
-          )}
+          <Button size="sm" disabled={signIn.isStarting} onClick={signIn.start}>
+            <KeyRound aria-hidden />
+            {signIn.isStarting ? "Opening the sign-in…" : "Sign in again"}
+          </Button>
         </>
       ) : (
         <McpSignInSteps page={signIn.page} onCancel={signIn.cancel} />
       )}
       <ErrorAlert title="Could not cancel the sign-in" error={signIn.cancelError} />
-    </div>
+    </>
   );
 }

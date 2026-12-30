@@ -1,15 +1,11 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { type ReactElement, useEffect, useEffectEvent, useState } from "react";
 import { Text, View } from "react-native";
 
 import { sendMessage } from "@clanki/client/data/chats";
 import { mcpServersQuery, refreshMcpServers } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
-import {
-  getContinueMessage,
-  getServerOffer,
-  isOver,
-  type ServerOffer,
-} from "@clanki/client/server-offer";
+import { getContinueMessage, getServerCard, type ServerCard } from "@clanki/client/server-offer";
+import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
@@ -34,23 +30,19 @@ type ServerOfferCardProps = {
 export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: ServerOfferCardProps) {
   const colors = useColors();
   const { data: servers, error } = useScreenQuery(mcpServersQuery());
-  const send = useMutation(sendMessage);
-  /** Only a custom server needs this, because nothing else says which one the user added here. */
   const [addedId, setAddedId] = useState<string | null>(null);
-  const offer = servers && getServerOffer(addedId ?? offered, servers);
-  const connected =
-    offer?.type === "added" && offer.server.status === "connected" ? offer.server : null;
+  const card = getServerCard({ offered, addedId, servers, isLatest, isAnswering });
 
   const refresh = useMutation(refreshMcpServers);
   const refreshNow = useEffectEvent(() => refresh.run());
-  const isWaiting = useIsOnScreen() && isLatest && connected === null;
+  const isWaiting = useIsOnScreen() && isLatest && card.type !== "connected";
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- nothing tells the phone when the user connects it on the computer instead
   useEffect(() => {
     const interval = isWaiting ? setInterval(refreshNow, REFRESH_MS) : undefined;
     return () => clearInterval(interval);
   }, [isWaiting]);
 
-  if (isOver(offered, isLatest) && addedId === null) {
+  if (card.type === "hidden") {
     return null;
   }
   return (
@@ -64,83 +56,122 @@ export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: Serv
         borderColor: colors.border,
       }}
     >
-      {offer ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {offer.type === "added" ? (
-            <ServiceIcon id={offer.server.catalogId} name={offer.server.name} />
-          ) : offer.type === "available" ? (
-            <ServiceIcon id={offer.entry.id} name={offer.entry.name} />
-          ) : null}
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text
-              accessibilityRole="header"
-              style={{ color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: "600" }}
-            >
-              {getTitle(offer)}
-            </Text>
-            {offer.type === "custom" ? null : <BodyText isMuted>{getText(offer)}</BodyText>}
-          </View>
-        </View>
-      ) : error ? null : (
-        <BodyText isMuted>Loading…</BodyText>
+      {card.type === "loading" && error ? null : (
+        <CardState card={card} chatId={chatId} onAdded={({ id }) => setAddedId(id)} />
       )}
       <ErrorAlert
         title={servers ? "Could not refresh the connections" : "Could not load the connections"}
         error={error}
       />
-      {offer?.type === "available" ? (
-        <McpSignIn
-          name={offer.entry.name}
-          catalogId={offer.entry.id}
-          label="Connect"
-          write={connectMcpServer({ catalogId: offer.entry.id })}
-        />
-      ) : offer?.type === "custom" ? (
-        <McpConnectForm onConnected={({ id }) => setAddedId(id)} />
-      ) : offer?.type === "added" && !connected ? (
-        <>
-          <ErrorAlert title="Clanki cannot use this service now" error={offer.server.lastError} />
-          <McpSignIn
-            name={offer.server.name}
-            catalogId={offer.server.catalogId}
-            label="Sign in again"
-            write={signInAgain(offer.server.id)}
-          />
-        </>
-      ) : null}
-      {connected ? <McpAccess server={connected} /> : null}
-      {connected && isLatest && !isAnswering ? (
-        <Button
-          label="Continue"
-          isPrimary
-          isSmall
-          isDisabled={send.isPending}
-          onPress={() => send.run({ chatId, message: getContinueMessage(connected) })}
-        />
-      ) : null}
-      <ErrorAlert title="Could not send the message" error={send.error} />
     </View>
   );
 }
 
-function getTitle(offer: ServerOffer): string {
-  switch (offer.type) {
-    case "added":
-      return offer.server.name;
-    case "available":
-      return offer.entry.name;
-    default:
-      return "Custom MCP server";
+function CardState({
+  card,
+  chatId,
+  onAdded,
+}: {
+  card: Exclude<ServerCard, { type: "hidden" }>;
+  chatId: string;
+  onAdded: (server: McpServerRecord) => void;
+}): ReactElement {
+  switch (card.type) {
+    case "loading":
+      return <BodyText isMuted>Loading…</BodyText>;
+    case "address-form":
+      return (
+        <>
+          <Title name="Custom MCP server" />
+          <McpConnectForm onConnected={onAdded} />
+        </>
+      );
+    case "connect": {
+      const { id, name, description } = card.entry;
+      return (
+        <>
+          <Title icon={<ServiceIcon id={id} name={name} />} name={name} description={description} />
+          <McpSignIn
+            name={name}
+            catalogId={id}
+            label="Connect"
+            write={connectMcpServer({ catalogId: id })}
+          />
+        </>
+      );
+    }
+    case "sign-in-again": {
+      const { id, name, host, catalogId, lastError } = card.server;
+      return (
+        <>
+          <Title icon={<ServiceIcon id={catalogId} name={name} />} name={name} description={host} />
+          <ErrorAlert title="Clanki cannot use this service now" error={lastError} />
+          <McpSignIn
+            name={name}
+            catalogId={catalogId}
+            label="Sign in again"
+            write={signInAgain(id)}
+          />
+        </>
+      );
+    }
+    case "connected": {
+      const { name, catalogId } = card.server;
+      return (
+        <>
+          <Title
+            icon={<ServiceIcon id={catalogId} name={name} />}
+            name={name}
+            description="Connected"
+          />
+          <McpAccess server={card.server} />
+          {card.canContinue ? <Continue server={card.server} chatId={chatId} /> : null}
+        </>
+      );
+    }
+    case "gone":
+      return <BodyText isMuted>This service is not connected any more.</BodyText>;
   }
 }
 
-function getText(offer: Exclude<ServerOffer, { type: "custom" }>): string {
-  switch (offer.type) {
-    case "added":
-      return offer.server.status === "connected" ? "Connected" : offer.server.host;
-    case "available":
-      return offer.entry.description;
-    default:
-      return "This service is not connected any more.";
-  }
+function Title({
+  icon,
+  name,
+  description,
+}: {
+  icon?: ReactElement;
+  name: string;
+  description?: string;
+}) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      {icon}
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text
+          accessibilityRole="header"
+          style={{ color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: "600" }}
+        >
+          {name}
+        </Text>
+        {description === undefined ? null : <BodyText isMuted>{description}</BodyText>}
+      </View>
+    </View>
+  );
+}
+
+function Continue({ server, chatId }: { server: McpServerRecord; chatId: string }) {
+  const send = useMutation(sendMessage);
+  return (
+    <>
+      <Button
+        label="Continue"
+        isPrimary
+        isSmall
+        isDisabled={send.isPending}
+        onPress={() => send.run({ chatId, message: getContinueMessage(server) })}
+      />
+      <ErrorAlert title="Could not send the message" error={send.error} />
+    </>
+  );
 }
