@@ -1,8 +1,6 @@
 import type { ScheduledTask, Task, TaskReport } from "@clanki/contracts/chats/tasks";
 import type { Thread } from "@clanki/contracts/chats/types";
 
-import { isApprovalVisible } from "./approvals.ts";
-
 const start = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
   day: "numeric",
@@ -13,16 +11,9 @@ const start = new Intl.DateTimeFormat(undefined, {
 
 export const formatStart = ({ startsAt }: ScheduledTask) => start.format(startsAt);
 
-/** The tasks that have a card in the thread: for what they ask, or for what runs since the user approved it. */
+/** The tasks that have a card in the thread, for what they ask. */
 export const getRequestingTasks = (tasks: readonly Task[]): readonly Task[] =>
-  tasks
-    .map((task) => ({
-      ...task,
-      requests: task.requests.filter(
-        (request) => request.type === "question" || isApprovalVisible(request),
-      ),
-    }))
-    .filter(({ requests }) => requests.length > 0);
+  tasks.filter(({ requests }) => requests.length > 0);
 
 /** Of the thread, or of its tasks when one of those needs the user. */
 export function getActivity(thread: Thread | undefined, tasks: readonly Task[]) {
@@ -34,11 +25,10 @@ export function getActivity(thread: Thread | undefined, tasks: readonly Task[]) 
   if (waiting.length === 0) {
     return activity;
   }
-  return waiting.some(({ requests }) => requests.some(isRequestForApproval)) ? "waiting" : "asking";
+  return waiting.some(({ requests }) => requests.some(({ type }) => type === "tool-call"))
+    ? "waiting"
+    : "asking";
 }
-
-const isRequestForApproval = ({ type, state }: Task["requests"][number]) =>
-  type === "tool-call" && state === "waiting";
 
 export const REPORT_LABELS: Record<TaskReport["status"], string> = {
   done: "Done",

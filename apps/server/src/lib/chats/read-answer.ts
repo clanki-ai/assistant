@@ -70,9 +70,6 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
     return;
   }
   const activity = describeActivity(chat, turn);
-  if (event.type === "tool-call" && event.needsApproval) {
-    turn.approvalIds.add(event.id);
-  }
   publish(turn, toTurnEvent(event));
   if (event.type !== "text" && event.type !== "reasoning") {
     yield* saveAnswerParts(turn.answer);

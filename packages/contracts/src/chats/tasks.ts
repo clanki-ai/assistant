@@ -38,10 +38,7 @@ export const taskSchema = Schema.Struct({
   callId: Schema.NullOr(Schema.String),
   title: Schema.String,
   state: taskStateSchema,
-  /**
-   * What it asked the user, who answers in the thread. An approved call stays until it has run, so
-   * that they see that it runs.
-   */
+  /** What waits for the user, who answers in the thread. */
   requests: Schema.Array(Schema.Union([toolCallPartSchema, questionPartSchema])),
 });
 

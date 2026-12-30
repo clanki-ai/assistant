@@ -10,6 +10,9 @@ import type { Turn } from "./turns.ts";
 export const isWaitingQuestion = (part: ChatPart): part is QuestionPart =>
   part.type === "question" && part.state === "waiting";
 
+const isWaitingCall = (part: ChatPart): part is ToolCallPart =>
+  part.type === "tool-call" && part.state === "waiting";
+
 const isOpenCall = (part: ChatPart): part is ToolCallPart =>
   part.type === "tool-call" && isBusy(part.state);
 
@@ -21,20 +24,17 @@ export const isLeftAtQuestion = ({ parts }: Pick<ChatMessage, "parts">) =>
   parts.some((part) => part.type === "question" && part.state === "open");
 
 export function getActivity({ answer: { parts } }: Turn): NonNullable<Thread>["activity"] {
-  if (parts.some((part) => part.type === "tool-call" && part.state === "waiting")) {
+  if (parts.some(isWaitingCall)) {
     return "waiting";
   }
   return parts.some(isWaitingQuestion) ? "asking" : "running";
 }
 
-export const getRequests = ({ answer: { parts }, approvalIds }: Turn): Task["requests"] =>
-  parts.flatMap((part) =>
-    isWaitingQuestion(part) || (isOpenCall(part) && approvalIds.has(part.id)) ? [part] : [],
-  );
+export const getRequests = ({ answer: { parts } }: Turn): Task["requests"] =>
+  parts.flatMap((part) => (isWaitingQuestion(part) || isWaitingCall(part) ? [part] : []));
 
 /** What an open app shows of it outside of its own chat. */
 export const describeActivity = ({ parentId }: Pick<ChatRow, "parentId">, turn: Turn) =>
-  [
-    getActivity(turn),
-    ...(parentId === null ? [] : getRequests(turn).map(({ id, state }) => `${id} ${state}`)),
-  ].join("\n");
+  [getActivity(turn), ...(parentId === null ? [] : getRequests(turn).map(({ id }) => id))].join(
+    "\n",
+  );
