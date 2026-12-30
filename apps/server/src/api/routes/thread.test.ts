@@ -133,6 +133,8 @@ const load = async (chatId: string) =>
 const loadTasks = async (chatId: string) =>
   readTasks(await callApi(chatTasksRoute, "GET", { params: { chatId } }));
 
+/** The first answer in this file also starts all services, which takes over a second on a slow machine. */
+const ANSWER_LIMIT = { timeout: 4_500 };
 const settled = (chatId: string, count: number) =>
   vi.waitFor(async () => {
     const chat = await load(chatId);
@@ -140,7 +142,7 @@ const settled = (chatId: string, count: number) =>
     expect(chat.messages.at(-1)).toMatchObject({ role: "assistant" });
     expect(chat.messages.at(-1)?.status).not.toBe("running");
     return chat;
-  });
+  }, ANSWER_LIMIT);
 const findTask = async (chatId: string, title: string) => {
   const task = (await loadTasks(chatId)).find((candidate) => candidate.title === title);
   return task ?? expect.fail(`There is no task "${title}"`);
