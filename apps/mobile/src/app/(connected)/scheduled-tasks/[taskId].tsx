@@ -9,7 +9,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { Page } from "#/components/page.tsx";
 import { InfoRow, RowGroup, Section } from "#/components/section.tsx";
-import { formatTimeAlone } from "#/lib/format-time.ts";
+import { formatTimeAlone } from "@clanki/client/format-time";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function ScheduledTaskScreen() {

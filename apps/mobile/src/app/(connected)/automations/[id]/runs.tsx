@@ -15,7 +15,7 @@ import type { Inline } from "@clanki/client/tool-approval/types";
 import { InlinePieces } from "#/components/approval-blocks.tsx";
 import { ItemList } from "#/components/item-list.tsx";
 import { MoreFooter } from "#/components/more-footer.tsx";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTime } from "@clanki/client/format-time";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 

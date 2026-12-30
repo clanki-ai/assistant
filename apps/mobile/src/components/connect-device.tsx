@@ -9,7 +9,7 @@ import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { QrCode } from "#/components/qr-code.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTime } from "@clanki/client/format-time";
 
 /** `known` are the devices from before the link. */
 type Shown = { link: PairingLink; known: ReadonlySet<string> };
