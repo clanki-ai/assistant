@@ -610,12 +610,12 @@ importers:
       '@clanki/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fontsource-variable/bricolage-grotesque':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource-variable/nunito-sans':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource-variable/roboto':
-        specifier: ^5.2.10
-        version: 5.2.10
       '@sentry/react':
         specifier: ^10.62.0
         version: 10.62.0(react@19.2.7)
@@ -2730,11 +2730,11 @@ packages:
   '@floating-ui/utils@0.2.11':
     resolution: {integrity: sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg==}
 
+  '@fontsource-variable/bricolage-grotesque@6.0.2':
+    resolution: {integrity: sha512-anH/jB2zlIkEzkBE07wU9T3EwfdQudh3GYjXM2DByU2auQXc/zYytE9rl4rl8hiA/tp060EgmiDY1SodbKJQDg==}
+
   '@fontsource-variable/nunito-sans@5.2.7':
     resolution: {integrity: sha512-rflH5HeAoNjIkwftStzQvxqCJhIS+usMr/lfslWg/RCa499B5qxyjo+74R/QMM0geQt4AY1URlG7wAR1iq6KPQ==}
-
-  '@fontsource-variable/roboto@5.2.10':
-    resolution: {integrity: sha512-LJ0iLg6aHbLzN515gyHzmdTqJzd9NlI95cCg1DW0F5G7KkFqRLBBKBbqEJx4nSu4aby3IKmw3ZH6Fe928IfaSQ==}
 
   '@hono/node-server@2.2.0':
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
@@ -11248,9 +11248,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.11': {}
 
-  '@fontsource-variable/nunito-sans@5.2.7': {}
+  '@fontsource-variable/bricolage-grotesque@6.0.2': {}
 
-  '@fontsource-variable/roboto@5.2.10': {}
+  '@fontsource-variable/nunito-sans@5.2.7': {}
 
   '@hono/node-server@2.2.0(hono@4.13.28)':
     dependencies:

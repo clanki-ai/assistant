@@ -9,7 +9,7 @@ export function ActivityDot({ isWorking, label }: { isWorking: boolean; label?: 
         : { role: "img", "aria-label": label, title: label })}
       className={cn(
         "size-2 shrink-0 rounded-full",
-        isWorking ? "animate-pulse bg-muted-foreground" : "bg-link",
+        isWorking ? "animate-pulse bg-muted-foreground" : "bg-attention",
       )}
     />
   );

@@ -14,9 +14,7 @@ export function TaskRequests({
 }) {
   return (
     <section aria-label={`Background task: ${title}`} className="flex w-full flex-col gap-1">
-      <p className="m-0 px-1 text-xs wrap-anywhere text-muted-foreground md:px-4">
-        Background task: {title}
-      </p>
+      <p className="m-0 text-xs wrap-anywhere text-muted-foreground">Background task: {title}</p>
       {requests.map((request) =>
         request.type === "question" ? (
           <QuestionCard key={request.id} chatId={id} part={request} />

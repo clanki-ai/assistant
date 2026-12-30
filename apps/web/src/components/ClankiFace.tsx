@@ -33,7 +33,7 @@ export function ClankiFace({ size, state }: ClankiFaceProps) {
       width={size}
       height={size}
       viewBox="15 4 78 78"
-      className="clanki-face shrink-0"
+      className="clanki-face shrink-0 overflow-visible"
     >
       <Around x={52} y={60} className="clanki-head">
         <g transform="translate(-52 -60) rotate(-5 50 56)">
@@ -45,10 +45,17 @@ export function ClankiFace({ size, state }: ClankiFaceProps) {
               strokeLinejoin="round"
             >
               <path d={ANTENNA} className="clanki-edge" strokeWidth={4.5 + 2 * edge} />
-              <circle cx={53} cy={12} r={5.5} className="clanki-edge" strokeWidth={2 * edge} />
               <path d={ANTENNA} stroke={CREAM} strokeWidth={4.5} />
               <circle cx={53} cy={12} r={5.5} fill={CREAM} />
               <circle className="clanki-light" cx={53} cy={12} r={5.5} fill={AMBER} />
+              {/* On top of the glow, so that the lamp stays a lamp on a light page. */}
+              <circle
+                cx={53}
+                cy={12}
+                r={5.5 + edge / 2}
+                className="clanki-edge"
+                strokeWidth={edge}
+              />
             </g>
           </Around>
           <g className="clanki-edge" fill="none" strokeWidth={2 * edge}>

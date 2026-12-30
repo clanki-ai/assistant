@@ -23,6 +23,7 @@ import {
   needsAiSettings,
   takeMessageBack,
 } from "@clanki/client/data/chats";
+import { findCurrentRequest } from "@clanki/client/current-request";
 import { type ClientError, withoutRepeat } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { type Approvals, useApprovals } from "@clanki/client/approvals";
@@ -50,7 +51,9 @@ import { CurrentStep } from "./CurrentStep.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
+import { Requests } from "./ClankiRequest.tsx";
 import { OngoingTasks } from "./OngoingTasks.tsx";
+import { RequestNotice } from "./RequestNotice.tsx";
 import { SavedAppCard } from "./SavedAppCard.tsx";
 import { ServerOfferCard } from "./ServerOfferCard.tsx";
 import { TaskBrief, TaskReportLine } from "./TaskMessages.tsx";
@@ -116,13 +119,13 @@ function MessageItemView({
   switch (item.type) {
     case "user-text":
       return (
-        <div className="max-w-[90%] rounded-2xl bg-primary px-4 py-2.5 text-[0.9375rem] leading-relaxed text-primary-foreground">
+        <div className="max-w-[90%] rounded-2xl bg-bubble px-4 py-2.5 text-[0.9375rem] leading-relaxed text-foreground">
           <MarkdownContent content={item.text} variant="user" />
         </div>
       );
     case "answer":
       return (
-        <div className="max-w-[90%] rounded-2xl bg-muted px-4 py-2.5 text-[0.9375rem] leading-relaxed text-foreground">
+        <div className="max-w-full min-w-0 py-1 text-[0.9375rem] leading-relaxed text-foreground">
           <MarkdownContent content={item.text} variant="assistant" />
         </div>
       );
@@ -175,7 +178,7 @@ function MessageItemView({
         </p>
       );
     case "stopped":
-      return <p className="m-0 px-4 text-xs text-muted-foreground">{item.text}</p>;
+      return <p className="m-0 text-xs text-muted-foreground">{item.text}</p>;
     case "failed":
       return <AnswerError title="Could not finish the answer" error={item.error} />;
   }
@@ -198,6 +201,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const [returned, setReturned] = useState<{ text: string } | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const tasksRef = useRef<HTMLDivElement>(null);
   const place = useMemo(() => (chatId ? places.get(chatId) : undefined), [chatId]);
 
   const visibleArea = useVisibleArea();
@@ -211,7 +215,21 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   // `OngoingTasks` says so when these did not load.
   const { data: tasks } = useQuery(chat?.parentId === null ? chatTasksQuery(chat.id) : null);
   const approvals = useApprovals(chat, tasks, reload);
+  const currentRequest = findCurrentRequest(chat, tasks ?? []);
   const wish = chat ? findWish(chat) : null;
+  const [isRequestVisible, setIsRequestVisible] = useState(false);
+  const watchRequest = useCallback((card: HTMLElement) => {
+    // Until the observer answers, or the notice flashes when the chat opens.
+    setIsRequestVisible(true);
+    const observer = new IntersectionObserver(([entry]) =>
+      setIsRequestVisible(entry?.isIntersecting ?? false),
+    );
+    observer.observe(card);
+    return () => {
+      observer.disconnect();
+      setIsRequestVisible(false);
+    };
+  }, []);
   const changeModel = useMutation(changeChatModel);
   // Not in the message, which is gone once this worked.
   const takeBack = useMutation(takeMessageBack);
@@ -359,11 +377,15 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
       <ErrorAlert title="Could not take the message back" error={takeBack.error} />
       <ErrorAlert title="Could not change the model" error={changeModel.error} />
       {chat?.parentId === null ? (
-        <OngoingTasks threadId={chat.id} onShowRequests={() => virtualizer.scrollToEnd()} />
+        <OngoingTasks
+          threadId={chat.id}
+          onShowRequests={() => tasksRef.current?.scrollIntoView()}
+          hiddenRequest={isRequestVisible ? null : currentRequest}
+        />
       ) : null}
       {wish === null ? null : (
-        <div className="flex items-center gap-2 px-4 text-sm text-muted-foreground">
-          <p className="m-0 min-w-0 flex-1">{wish.text}</p>
+        <RequestNotice isCurrent={wish.isWaiting && !isRequestVisible}>
+          <p className="m-0 min-w-0 flex-1 text-muted-foreground">{wish.text}</p>
           {wish.messageId === null ? (
             <Link to="/" className={buttonVariants({ variant: "outline", size: "sm" })}>
               Go to the chat
@@ -373,7 +395,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
               Show
             </Button>
           )}
-        </div>
+        </RequestNotice>
       )}
       <ChatComposer
         returned={returned}
@@ -432,84 +454,88 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
 
       {/* The composer keeps its place in the tree, and with it the focus, when the first message is sent. */}
       <div className="relative min-h-0 flex-1">
-        <div ref={parentRef} className="h-full overflow-y-auto">
-          {chatId ? null : (
-            <div className="flex h-full flex-col justify-end px-4 pb-6">
-              <h2 className="m-0 text-center font-heading text-2xl font-medium">
-                What can I do for you?
-              </h2>
-            </div>
-          )}
-          <div
-            ref={contentRef}
-            className={`relative mx-auto max-w-2xl px-4 py-6 ${chatId ? "" : "hidden"}`}
-          >
-            {older.isLoading ? (
-              <p className="absolute inset-x-0 top-1 m-0 text-center text-xs text-muted-foreground">
-                Loading…
-              </p>
-            ) : null}
-            <ErrorAlert
-              title="Could not load older messages"
-              error={older.error}
-              action={
-                <Button size="sm" variant="outline" onClick={older.retry}>
-                  Try again
-                </Button>
-              }
-            />
-            {chat ? (
-              <div ref={virtualizer.containerRef} className="relative w-full">
-                {virtualItems.map((virtualItem) => {
-                  const message = messages[virtualItem.index];
-                  if (!message) {
-                    return null;
-                  }
-                  const isLatest = virtualItem.index === messages.length - 1;
-                  const items = getMessageItems(chat, message, isLatest);
-                  const heading = getTimeHeading(message, messages[virtualItem.index - 1], today);
-                  const isVisible = items.length > 0 || heading !== null;
-
-                  return (
-                    <div
-                      key={virtualItem.key}
-                      ref={virtualizer.measureElement}
-                      data-index={virtualItem.index}
-                      className={`absolute top-0 left-0 w-full ${isVisible ? "pb-4" : ""}`}
-                      aria-hidden={!isVisible}
-                    >
-                      {isVisible ? (
-                        <article
-                          className={`flex flex-col gap-2 ${message.role === "user" ? "items-end" : "items-start"}`}
-                        >
-                          {heading === null ? null : (
-                            <h2 className="m-0 self-center py-2 text-xs font-normal text-muted-foreground">
-                              {heading}
-                            </h2>
-                          )}
-                          {items.map(({ key, item }) => (
-                            <MessageItemView
-                              key={key}
-                              item={item}
-                              chatId={chat.id}
-                              approvals={approvals}
-                              onTakeBack={takeBack.isPending ? null : () => handleTakeBack(message)}
-                            />
-                          ))}
-                        </article>
-                      ) : null}
-                    </div>
-                  );
-                })}
+        <Requests current={currentRequest} watch={watchRequest}>
+          <div ref={parentRef} className="h-full overflow-y-auto">
+            {chatId ? null : (
+              <div className="flex h-full flex-col justify-end px-4 pb-6">
+                <h2 className="m-0 text-center font-heading text-2xl font-medium">
+                  What can I do for you?
+                </h2>
               </div>
-            ) : null}
-            <div className="flex w-full flex-col gap-4">
-              {getRequestingTasks(tasks ?? []).map((task) => (
-                <TaskRequests key={task.id} task={task} approvals={approvals} />
-              ))}
+            )}
+            <div
+              ref={contentRef}
+              className={`relative mx-auto max-w-2xl px-4 py-6 ${chatId ? "" : "hidden"}`}
+            >
+              {older.isLoading ? (
+                <p className="absolute inset-x-0 top-1 m-0 text-center text-xs text-muted-foreground">
+                  Loading…
+                </p>
+              ) : null}
+              <ErrorAlert
+                title="Could not load older messages"
+                error={older.error}
+                action={
+                  <Button size="sm" variant="outline" onClick={older.retry}>
+                    Try again
+                  </Button>
+                }
+              />
+              {chat ? (
+                <div ref={virtualizer.containerRef} className="relative w-full">
+                  {virtualItems.map((virtualItem) => {
+                    const message = messages[virtualItem.index];
+                    if (!message) {
+                      return null;
+                    }
+                    const isLatest = virtualItem.index === messages.length - 1;
+                    const items = getMessageItems(chat, message, isLatest);
+                    const heading = getTimeHeading(message, messages[virtualItem.index - 1], today);
+                    const isVisible = items.length > 0 || heading !== null;
+
+                    return (
+                      <div
+                        key={virtualItem.key}
+                        ref={virtualizer.measureElement}
+                        data-index={virtualItem.index}
+                        className={`absolute top-0 left-0 w-full ${isVisible ? "pb-4" : ""}`}
+                        aria-hidden={!isVisible}
+                      >
+                        {isVisible ? (
+                          <article
+                            className={`flex flex-col gap-2 ${message.role === "user" ? "items-end" : "items-start"}`}
+                          >
+                            {heading === null ? null : (
+                              <h2 className="m-0 self-center py-2 text-xs font-normal text-muted-foreground">
+                                {heading}
+                              </h2>
+                            )}
+                            {items.map(({ key, item }) => (
+                              <MessageItemView
+                                key={key}
+                                item={item}
+                                chatId={chat.id}
+                                approvals={approvals}
+                                onTakeBack={
+                                  takeBack.isPending ? null : () => handleTakeBack(message)
+                                }
+                              />
+                            ))}
+                          </article>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+              <div ref={tasksRef} className="flex w-full scroll-mt-4 flex-col gap-4">
+                {getRequestingTasks(tasks ?? []).map((task) => (
+                  <TaskRequests key={task.id} task={task} approvals={approvals} />
+                ))}
+              </div>
             </div>
           </div>
-        </div>
+        </Requests>
 
         {hasMessages ? (
           <Button
