@@ -33,7 +33,7 @@ import {
   planChange,
   planDeletion,
 } from "./events.ts";
-import { AUTOMATION_UID, findAccounts, listIcloudCalendars } from "./icloud-sync.ts";
+import { AUTOMATION_UID, findAccounts, listSyncedCalendars } from "./icloud-sync.ts";
 import {
   type AddEventInput,
   type ChangeEventInput,
@@ -57,8 +57,8 @@ const doneSchema = Schema.Struct({ done: Schema.Boolean });
 /** Null when iCloud is not connected, or all its calendars are off. */
 const findCalendars = Effect.fnUntraced(function* (userId: string) {
   const account = (yield* findAccounts).find((candidate) => candidate.userId === userId);
-  const calendars = account ? yield* listIcloudCalendars(account.integrationId) : [];
-  const names = calendars.flatMap(({ isSynced, name }) => (isSynced ? [name] : []));
+  const calendars = account ? yield* listSyncedCalendars(account.integrationId) : [];
+  const names = calendars.map(({ name }) => name);
   return account && names.length > 0 ? { account, names: [...new Set(names)] } : null;
 });
 

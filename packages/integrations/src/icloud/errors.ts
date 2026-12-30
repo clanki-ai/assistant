@@ -18,7 +18,7 @@ export class IcloudUnreachable extends AppError {
 
   constructor() {
     super(
-      "Clanki could not get your calendars from iCloud. It tries again later by itself.",
+      "Clanki could not reach iCloud. It tries again later by itself.",
       "icloud_unreachable",
       502,
     );

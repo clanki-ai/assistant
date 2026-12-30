@@ -17,6 +17,7 @@ import { IntegrationSettings } from "../settings.ts";
 import { addEvent, changeEvent, deleteEvent, planChange, planDeletion } from "./events.ts";
 import {
   chooseCalendar,
+  chooseIcloudPart,
   connectIcloud,
   IcloudSync,
   stopIcloud,
@@ -130,6 +131,7 @@ const connect = Effect.gen(function* () {
   yield* TestClock.setTime(Date.parse("2026-04-01T12:00:00Z"));
   const key = "abcd-efgh-ijkl-mnop";
   const id = yield* connectIcloud(USER, { type: "icloud", address: "ada@icloud.com", key });
+  yield* chooseIcloudPart(id, { part: "contacts", isSynced: false });
   yield* stopIcloud;
   yield* syncIcloud(id);
   written = [];

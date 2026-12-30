@@ -41,7 +41,7 @@ it("puts each service in one group, and an address of your own last", () => {
   const services = getServices({ integrations: [gmail], servers: [linear], canConnect: true });
   expect(services.connected.map((item) => getName(item))).toStrictEqual(["Gmail", "Our Linear"]);
   const available = services.available.map((item) => getName(item));
-  expect(available).toContain("iCloud Calendar");
+  expect(available).toContain("iCloud");
   expect(available).toContain("Notion");
   expect(available).not.toContain("Gmail");
   expect(available).not.toContain("Linear");
@@ -59,7 +59,7 @@ it("offers no servers where they cannot be connected, or before it knows which a
   const facts = { integrations: [gmail], servers: [linear], canConnect: true };
   for (const other of [{ canConnect: false }, { servers: undefined }]) {
     const { available } = getServices({ ...facts, ...other });
-    expect(available.map((item) => getName(item))).toStrictEqual(["iCloud Calendar"]);
+    expect(available.map((item) => getName(item))).toStrictEqual(["iCloud"]);
   }
   expect(getServices({ ...facts, integrations: undefined, servers: undefined })).toStrictEqual({
     connected: [],

@@ -2,7 +2,7 @@ import type { IntegrationContract } from "./types.ts";
 
 /** Migration 0032 wrote the same descriptions for the mailboxes from before. */
 export const gmailContract: IntegrationContract = {
-  type: "gmail",
+  id: "gmail",
   version: 4,
   table: {
     name: "email",

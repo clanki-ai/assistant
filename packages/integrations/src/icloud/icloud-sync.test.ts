@@ -16,6 +16,7 @@ import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { IntegrationSettings } from "../settings.ts";
 import {
   chooseCalendar,
+  chooseIcloudPart,
   connectIcloud,
   disconnectIcloud,
   IcloudSync,
@@ -33,7 +34,10 @@ const database = setUpTestDatabase();
 type Calendar = { name: string; version: string; events: string[] };
 /** By the last part of their address. */
 let calendars: Record<string, Calendar>;
+let contacts: Record<string, { version: string; card: string }>;
 let isRefusing: boolean;
+/** While Apple has trouble with only the contacts. */
+let areContactsDown: boolean;
 let requests: string[];
 let written: string[];
 
@@ -50,6 +54,9 @@ const toEvent = (uid: string, day: string, title: string) =>
     "END:VCALENDAR",
   ].join("\r\n");
 
+const toContact = (name: string, ...lines: string[]) =>
+  ["BEGIN:VCARD", "VERSION:3.0", `FN:${name}`, ...lines, "END:VCARD"].join("&#13;\n");
+
 /** Like Apple does, with `xmlns` on each element. */
 const toResponse = (href: string, prop: string) =>
   `<response xmlns="DAV:"><href>${href}</href><propstat><prop>${prop}</prop><status>HTTP/1.1 200 OK</status></propstat><propstat><prop><supported-calendar-component-set xmlns="urn:ietf:params:xml:ns:caldav"/></prop><status>HTTP/1.1 404 Not Found</status></propstat></response>`;
@@ -59,7 +66,52 @@ const toCollection = (id: string, { name, version }: Calendar, kind: string) =>
     `<displayname xmlns="DAV:">${name}</displayname><resourcetype xmlns="DAV:"><collection/><calendar xmlns="urn:ietf:params:xml:ns:caldav"/></resourcetype><getctag xmlns="http://calendarserver.org/ns/">${version}</getctag><supported-calendar-component-set xmlns="urn:ietf:params:xml:ns:caldav"><comp name="${kind}"/></supported-calendar-component-set>`,
   );
 
-function answer(url: string): string {
+function answerContacts(url: string, body: string): string {
+  if (url === "https://contacts.icloud.com/") {
+    return toResponse(
+      "/",
+      '<current-user-principal xmlns="DAV:"><href xmlns="DAV:">/1/principal/</href></current-user-principal>',
+    );
+  }
+  if (url === "https://contacts.icloud.com/1/principal/") {
+    return toResponse(
+      "/1/principal/",
+      '<addressbook-home-set xmlns="urn:ietf:params:xml:ns:carddav"><href xmlns="DAV:">https://p01-contacts.icloud.com:443/1/carddavhome/</href></addressbook-home-set>',
+    );
+  }
+  const book = toResponse(
+    "/1/carddavhome/card/",
+    '<getetag xmlns="DAV:">"book"</getetag><resourcetype xmlns="DAV:"><collection/><addressbook xmlns="urn:ietf:params:xml:ns:carddav"/></resourcetype>',
+  );
+  if (url.endsWith("/carddavhome/")) {
+    return `${toResponse("/1/carddavhome/", '<resourcetype xmlns="DAV:"><collection/></resourcetype>')}${book}`;
+  }
+  const cards = Object.entries(contacts).map(([id, contact]) => ({
+    href: `/1/carddavhome/card/${id}.vcf`,
+    ...contact,
+  }));
+  if (!body.includes("addressbook-multiget")) {
+    const versions = cards.map(({ href, version }) =>
+      toResponse(href, `<getetag xmlns="DAV:">${version}</getetag>`),
+    );
+    return [book, ...versions].join("");
+  }
+  return cards
+    .filter(({ href }) => body.includes(`<href>${href}</href>`))
+    .map(({ href, card }) => {
+      requests.push(`download ${href.split("/").at(-1)}`);
+      return toResponse(
+        href,
+        `<address-data xmlns="urn:ietf:params:xml:ns:carddav">${card}</address-data>`,
+      );
+    })
+    .join("");
+}
+
+function answer(url: string, body: string): string {
+  if (url.includes("contacts")) {
+    return answerContacts(url, body);
+  }
   if (url === "https://caldav.icloud.com/") {
     return toResponse(
       "/",
@@ -92,6 +144,8 @@ function answer(url: string): string {
 
 beforeEach(async () => {
   isRefusing = false;
+  areContactsDown = false;
+  contacts = {};
   requests = [];
   written = [];
   vi.stubGlobal(
@@ -101,17 +155,23 @@ beforeEach(async () => {
       requests.push(`${init?.method} ${url.split("/").at(-2)}`);
       const { authorization } = Object.fromEntries(new Headers(init?.headers));
       const isKnown = authorization === `Basic ${btoa("ada@icloud.com:abcd-efgh-ijkl-mnop")}`;
+      if (areContactsDown && url.includes("contacts")) {
+        return Promise.resolve(new Response(null, { status: 503 }));
+      }
+      const body = typeof init?.body === "string" ? init.body : "";
       return Promise.resolve(
         isRefusing || !isKnown
           ? new Response(null, { status: 401 })
-          : new Response(`<multistatus xmlns="DAV:">${answer(url)}</multistatus>`, { status: 207 }),
+          : new Response(`<multistatus xmlns="DAV:">${answer(url, body)}</multistatus>`, {
+              status: 207,
+            }),
       );
     }),
   );
   onError.mockClear();
   subscribeToRowEvents("test", ({ type, row }) =>
     Effect.sync(() => {
-      written.push(`${type} ${String(row.title)}`);
+      written.push(`${type} ${String(row.title ?? row.name)}`);
       return { getStatements: () => [], topics: [] };
     }),
   );
@@ -135,6 +195,13 @@ const listEvents = () =>
   Effect.promise(async () => {
     const rows = await database.db.all(
       sql`SELECT group_concat(calendar || ': ' || title, ', ' ORDER BY calendar, title) AS events FROM entity_event`,
+    );
+    return rows.at(0);
+  });
+const listContacts = () =>
+  Effect.promise(async () => {
+    const rows = await database.db.all(
+      sql`SELECT group_concat(name, ', ' ORDER BY name) AS names FROM entity_contact`,
     );
     return rows.at(0);
   });
@@ -297,5 +364,73 @@ it.effect("deletes the password and the events with a disconnect", () =>
 
     yield* connect;
     expect(yield* listEvents()).toStrictEqual({ events: "Home: gone" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("downloads only contacts that changed, and writes only what is different in them", () =>
+  Effect.gen(function* () {
+    calendars = {};
+    contacts = {
+      ada: { version: "1", card: toContact("Ada") },
+      bo: { version: "1", card: toContact("Bo") },
+      cy: { version: "1", card: toContact("Cy") },
+      family: { version: "1", card: toContact("Family", "X-ADDRESSBOOKSERVER-KIND:group") },
+    };
+    const id = yield* connect;
+    expect(yield* listContacts()).toStrictEqual({ names: "Ada, Bo, Cy" });
+
+    contacts = {
+      ada: { version: "2", card: toContact("Ada", "PHOTO;VALUE=uri:https://example.com/ada") },
+      bo: { version: "2", card: toContact("Bob") },
+      family: { version: "1", card: "" },
+    };
+    yield* syncIcloud(id);
+    expect(requests.filter((request) => request.startsWith("download"))).toStrictEqual([
+      "download ada.vcf",
+      "download bo.vcf",
+    ]);
+    expect(written).toStrictEqual(["row.updated Bob", "row.deleted Cy"]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("deletes what the user turns off, and reads it again when it is turned on", () =>
+  Effect.gen(function* () {
+    calendars = {
+      home: { name: "Home", version: "1", events: [toEvent("a", "20260410", "Party")] },
+    };
+    contacts = { ada: { version: "1", card: toContact("Ada") } };
+    const id = yield* connect;
+
+    for (const part of ["calendars", "contacts"] as const) {
+      yield* chooseIcloudPart(id, { part, isSynced: false });
+    }
+    yield* syncIcloud(id);
+    expect(requests).toStrictEqual([]);
+    expect(yield* listEvents()).toStrictEqual({ events: null });
+    expect(yield* listContacts()).toStrictEqual({ names: null });
+
+    for (const part of ["calendars", "contacts"] as const) {
+      yield* chooseIcloudPart(id, { part, isSynced: true });
+    }
+    yield* stopIcloud;
+    yield* syncIcloud(id);
+    expect(yield* listEvents()).toStrictEqual({ events: "Home: Party" });
+    expect(yield* listContacts()).toStrictEqual({ names: "Ada" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("keeps the contacts, and still reads events, while Apple has trouble with contacts", () =>
+  Effect.gen(function* () {
+    calendars = {};
+    contacts = { ada: { version: "1", card: toContact("Ada") } };
+    const id = yield* connect;
+
+    areContactsDown = true;
+    calendars = {
+      home: { name: "Home", version: "1", events: [toEvent("a", "20260410", "Party")] },
+    };
+    expect(yield* Effect.flip(syncIcloud(id))).toMatchObject({ code: "icloud_unreachable" });
+    expect(yield* listEvents()).toStrictEqual({ events: "Home: Party" });
+    expect(yield* listContacts()).toStrictEqual({ names: "Ada" });
   }).pipe(Effect.provide(services)),
 );

@@ -25,8 +25,10 @@ import {
 } from "../chats/types.ts";
 import {
   chooseCalendarSchema,
+  chooseIcloudPartSchema,
   connectIcloudSchema,
   icloudCalendarSchema,
+  icloudPartsSchema,
 } from "../integrations/icloud.ts";
 import { connectMailboxSchema } from "../integrations/mail/types.ts";
 import {
@@ -362,6 +364,16 @@ export const integrationSyncApi = defineApi(
   "/api/integrations/$id/sync",
   {
     POST: endpoint({ data: Schema.Null }),
+  },
+  { id: "integration id" },
+);
+
+/** What Clanki imports from iCloud. */
+export const integrationIcloudApi = defineApi(
+  "/api/integrations/$id/icloud",
+  {
+    GET: readEndpoint({ data: icloudPartsSchema, topics: () => [topics.integrations] }),
+    PATCH: endpoint({ body: chooseIcloudPartSchema, data: icloudPartsSchema }),
   },
   { id: "integration id" },
 );

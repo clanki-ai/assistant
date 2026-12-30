@@ -10,7 +10,7 @@ import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { AppPasswordForm } from "#/components/settings/AppPasswordForm.tsx";
-import { IcloudCalendars } from "#/components/settings/IcloudCalendars.tsx";
+import { IcloudParts } from "#/components/settings/IcloudParts.tsx";
 import { IntegrationItem, StatusBadge } from "#/components/settings/IntegrationItem.tsx";
 import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
@@ -85,7 +85,9 @@ function ConnectedService({
   const disconnect = useMutation(disconnectIntegration);
   const { data: entities, error: entitiesError } = useQuery(entitiesQuery());
   const problem = getSyncProblem(integration, sync.error);
-  const table = entities?.find(({ managedBy }) => managedBy === integration.type);
+  const tables = entities?.filter(
+    ({ managedBy }) => managedBy !== null && service.tables.includes(managedBy),
+  );
 
   if (isReplacingKey) {
     return (
@@ -138,7 +140,9 @@ function ConnectedService({
           <RefreshCw className={sync.isPending ? "animate-spin" : ""} aria-hidden />
           {status === "error" ? "Try again" : `Check for new ${content}`}
         </Button>
-        {table ? <EntityButton name={table.name} size="sm" /> : null}
+        {tables?.map((table) => (
+          <EntityButton key={table.name} name={table.name} size="sm" />
+        ))}
         <Button
           size="sm"
           variant="outline"
@@ -150,7 +154,7 @@ function ConnectedService({
         </Button>
       </div>
 
-      {integration.type === "icloud" ? <IcloudCalendars integrationId={id} /> : null}
+      {integration.type === "icloud" ? <IcloudParts integrationId={id} /> : null}
 
       <ConfirmDialog
         open={isConfirming}

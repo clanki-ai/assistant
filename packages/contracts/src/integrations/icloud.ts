@@ -33,3 +33,17 @@ export const chooseCalendarSchema = Schema.Struct({
 
 export type IcloudCalendar = typeof icloudCalendarSchema.Type;
 export type ChooseCalendarInput = typeof chooseCalendarSchema.Type;
+
+/** What the user wants from iCloud. */
+export const icloudPartsSchema = Schema.Struct({
+  calendars: Schema.Boolean,
+  contacts: Schema.Boolean,
+});
+
+export const chooseIcloudPartSchema = Schema.Struct({
+  part: Schema.Literals(["calendars", "contacts"]),
+  isSynced: Schema.Boolean,
+});
+
+export type IcloudParts = typeof icloudPartsSchema.Type;
+export type ChooseIcloudPartInput = typeof chooseIcloudPartSchema.Type;

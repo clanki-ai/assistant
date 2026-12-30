@@ -24,7 +24,7 @@ import {
 import {
   type Account,
   getIdPrefix,
-  listIcloudCalendars,
+  listSyncedCalendars,
   saveEvent,
   withIcloud,
 } from "./icloud-sync.ts";
@@ -63,8 +63,8 @@ const findRowId = Effect.fnUntraced(function* (integrationId: number, externalId
 });
 
 const findCalendar = Effect.fnUntraced(function* (integrationId: number, name: string) {
-  const calendars = yield* listIcloudCalendars(integrationId);
-  const [calendar, other] = calendars.filter((one) => one.isSynced && one.name === name);
+  const calendars = yield* listSyncedCalendars(integrationId);
+  const [calendar, other] = calendars.filter((one) => one.name === name);
   if (!calendar) {
     return yield* Effect.fail(
       new InvalidEvent(
@@ -87,8 +87,8 @@ type Icloud = Parameters<Parameters<typeof withIcloud>[1]>[0];
 const openEvent = Effect.fnUntraced(function* ({ account, login, find }: Icloud, rowId: number) {
   const externalId = yield* findExternalId(account.integrationId, rowId);
   const [calendarUrl = "", ...id] = externalId.split("#");
-  const calendars = yield* listIcloudCalendars(account.integrationId);
-  const calendar = calendars.find((one) => one.isSynced && one.url === calendarUrl);
+  const calendars = yield* listSyncedCalendars(account.integrationId);
+  const calendar = calendars.find((one) => one.url === calendarUrl);
   const url = find(externalId);
   const found = calendar && url !== undefined ? yield* downloadEvent(login, url) : null;
   if (!calendar || url === undefined || !found) {

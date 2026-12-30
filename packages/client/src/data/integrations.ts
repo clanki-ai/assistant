@@ -3,10 +3,14 @@ import * as Effect from "effect/Effect";
 import {
   integrationApi,
   integrationCalendarsApi,
+  integrationIcloudApi,
   integrationsApi,
   integrationSyncApi,
 } from "@clanki/contracts/api/endpoints";
-import type { ChooseCalendarInput } from "@clanki/contracts/integrations/icloud";
+import type {
+  ChooseCalendarInput,
+  ChooseIcloudPartInput,
+} from "@clanki/contracts/integrations/icloud";
 import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
 
 import { defineQuery, invalidate, update } from "../cache.ts";
@@ -37,6 +41,16 @@ const connectWith =
 
 export const connectGmail = connectWith("gmail");
 export const connectIcloud = connectWith("icloud");
+
+export const icloudPartsQuery = defineQuery((id: number) => ({
+  load: request(integrationIcloudApi, "GET", { params: { id: String(id) } }),
+}));
+
+export const chooseIcloudPart = ({ id, ...body }: { id: number } & ChooseIcloudPartInput) =>
+  request(integrationIcloudApi, "PATCH", { params: { id: String(id) }, body }).pipe(
+    allowTime(VENDOR_TIME),
+    Effect.tap((parts) => update(icloudPartsQuery(id), () => parts)),
+  );
 
 export const icloudCalendarsQuery = defineQuery((id: number) => ({
   load: request(integrationCalendarsApi, "GET", { params: { id: String(id) } }).pipe(

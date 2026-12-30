@@ -10,7 +10,7 @@ import type { Db } from "@clanki/db/service";
 import { handleJob } from "@clanki/engine/jobs";
 
 import { gmailContract } from "./contracts/gmail.ts";
-import { icloudContract } from "./contracts/icloud.ts";
+import { icloudContactsContract, icloudEventsContract } from "./contracts/icloud.ts";
 import type { IntegrationContract } from "./contracts/types.ts";
 import {
   connectIcloud,
@@ -39,9 +39,11 @@ import type { IntegrationSettings } from "./settings.ts";
 export { listIntegrations, requireIntegration } from "./integrations.ts";
 export { IntegrationSettings } from "./settings.ts";
 export { failInterruptedSyncRuns } from "./sync-runs.ts";
-/** Only iCloud has calendars. */
+/** Only iCloud has calendars, and lets the user choose what to import. */
 export {
   chooseCalendar,
+  chooseIcloudPart,
+  findIcloudParts,
   listIcloudCalendars,
   startIcloud,
   type IcloudSync,
@@ -71,8 +73,8 @@ export type IntegrationServices =
 type Work<A> = Effect.Effect<A, AppError & { readonly _tag: string }, IntegrationServices>;
 
 type Integration<Input> = {
-  /** The table that it fills. */
-  contract: IntegrationContract;
+  /** The tables that it fills. */
+  contracts: IntegrationContract[];
   /** Answers with the ID of the integration. */
   connect: (userId: string, input: Input) => Work<number>;
   disconnect: (id: number) => Work<void>;
@@ -85,7 +87,7 @@ type ConnectInputs = { gmail: ConnectMailboxInput; icloud: ConnectIcloudInput };
 
 const integrations: { [Type in IntegrationType]: Integration<ConnectInputs[Type]> } = {
   gmail: {
-    contract: gmailContract,
+    contracts: [gmailContract],
     connect: connectMailbox,
     disconnect: disconnectMailbox,
     sync: syncMailboxNow,
@@ -93,7 +95,7 @@ const integrations: { [Type in IntegrationType]: Integration<ConnectInputs[Type]
     stop: stopMailboxes,
   },
   icloud: {
-    contract: icloudContract,
+    contracts: [icloudEventsContract, icloudContactsContract],
     connect: connectIcloud,
     disconnect: disconnectIcloud,
     sync: syncIcloud,
@@ -125,8 +127,8 @@ export const syncIntegration = Effect.fnUntraced(function* (id: number, userId: 
 });
 
 export const updateIntegrationTables = Effect.forEach(
-  all,
-  ({ contract }) => updateIntegrationTable(contract),
+  all.flatMap(({ contracts }) => contracts),
+  updateIntegrationTable,
   { discard: true },
 );
 

@@ -134,7 +134,7 @@ const connect = Effect.fnUntraced(function* (
   const { provider, credentials } = settings;
   const key = provider.parseKey(text) ?? (yield* Effect.fail(new MailKeyInvalid()));
 
-  const existing = yield* findIntegration(userId, gmailContract.type);
+  const existing = yield* findIntegration(userId, "gmail");
   const previous = existing && (yield* findMailbox(existing.id))?.mailbox;
   const mailboxName = provider.getMailboxName(address);
   if (previous && provider.getMailboxName(previous.address) !== mailboxName) {
@@ -145,7 +145,7 @@ const connect = Effect.fnUntraced(function* (
 
   const save = Effect.gen(function* () {
     yield* ensureIntegrationTable(gmailContract);
-    const { id } = existing ?? (yield* createIntegration(userId, gmailContract.type));
+    const { id } = existing ?? (yield* createIntegration(userId, "gmail"));
     // First, because it fails when the key file is damaged. The previous password then stays in use.
     const credential = yield* createCredential(settings, "mail", key);
     yield* close(id);

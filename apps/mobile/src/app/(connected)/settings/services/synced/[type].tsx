@@ -5,13 +5,20 @@ import { getSyncedStatus, getSyncProblem } from "@clanki/client/connections";
 import { entitiesQuery } from "@clanki/client/data/entities";
 import {
   chooseIcloudCalendar,
+  chooseIcloudPart,
   disconnectIntegration,
   icloudCalendarsQuery,
+  icloudPartsQuery,
   integrationsQuery,
   syncIntegration,
 } from "@clanki/client/data/integrations";
 import { useMutation } from "@clanki/client/react";
-import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
+import {
+  type IcloudPartInfo,
+  icloudParts,
+  syncedServices,
+  type SyncedServiceInfo,
+} from "@clanki/client/synced-services";
 import { toReadableName } from "@clanki/contracts/names";
 import type { IcloudCalendar } from "@clanki/contracts/integrations/icloud";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
@@ -65,7 +72,9 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
   const sync = useMutation(syncIntegration);
   const disconnect = useMutation(disconnectIntegration);
   const { data: entities, error: entitiesError } = useScreenQuery(entitiesQuery());
-  const table = entities?.find(({ managedBy }) => managedBy === type);
+  const tables = entities?.filter(
+    ({ managedBy }) => managedBy !== null && service.tables.includes(managedBy),
+  );
   const problem = getSyncProblem(integration, sync.error);
   const isSyncing = sync.isPending || status === "syncing";
 
@@ -100,8 +109,9 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
             }
           />
         ) : null}
-        {table ? (
+        {tables?.map((table) => (
           <ActionRow
+            key={table.name}
             isLink
             title="Data"
             value={toReadableName(table.name)}
@@ -109,7 +119,7 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
               router.push({ pathname: "/entities/[entity]", params: { entity: table.name } })
             }
           />
-        ) : null}
+        ))}
         <ActionRow
           title={
             isSyncing ? "Checking…" : status === "error" ? "Try again" : `Check for new ${content}`
@@ -124,8 +134,67 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
           <AppPasswordForm service={service} knownAddress={address} />
         </Section>
       ) : null}
-      {type === "icloud" ? <Calendars integrationId={id} /> : null}
+      {type === "icloud" ? <Parts integrationId={id} /> : null}
     </>
+  );
+}
+
+function Parts({ integrationId }: { integrationId: number }) {
+  const {
+    data: chosen,
+    error,
+    reload,
+    isReloading,
+  } = useScreenQuery(icloudPartsQuery(integrationId));
+  return (
+    <>
+      <Section title="What to import">
+        <LoadError
+          title="Could not load what you import"
+          error={error}
+          isRetrying={isReloading}
+          onRetry={reload}
+        />
+        {!chosen && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+        {chosen ? (
+          <RowGroup>
+            {icloudParts.map((info) => (
+              <PartRow
+                key={info.part}
+                integrationId={integrationId}
+                info={info}
+                isOn={chosen[info.part]}
+              />
+            ))}
+          </RowGroup>
+        ) : null}
+        <BodyText isMuted>Turning one off deletes it from Clanki, but not from iCloud.</BodyText>
+      </Section>
+      {chosen?.calendars ? <Calendars integrationId={integrationId} /> : null}
+    </>
+  );
+}
+
+function PartRow({
+  integrationId,
+  info: { part, title, description },
+  isOn,
+}: {
+  integrationId: number;
+  info: IcloudPartInfo;
+  isOn: boolean;
+}) {
+  const change = useMutation(chooseIcloudPart);
+  return (
+    <SwitchRow
+      title={title}
+      detail={description}
+      isOn={isOn}
+      isChanging={change.isPending}
+      onChange={(isSynced) => change.run({ id: integrationId, part, isSynced })}
+    >
+      <ErrorAlert title="Could not change this" error={change.error} />
+    </SwitchRow>
   );
 }
 

@@ -301,6 +301,9 @@ export const icloudAccounts = sqliteTable("icloud_accounts", {
   credentialId: text("credential_id")
     .notNull()
     .references(() => storedCredentials.id),
+  /** What the user chose to import. */
+  syncsCalendars: integer("syncs_calendars", { mode: "boolean" }).notNull().default(true),
+  syncsContacts: integer("syncs_contacts", { mode: "boolean" }).notNull().default(false),
 });
 
 /** As of the last sync. */
@@ -331,6 +334,22 @@ export const icloudEvents = sqliteTable(
     endsAt: int("ends_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.integrationId, table.externalId] })],
+);
+
+/** The contacts that were read. A group of contacts is one too, but has no row. */
+export const icloudContacts = sqliteTable(
+  "icloud_contacts",
+  {
+    integrationId: int("integration_id")
+      .notNull()
+      .references(() => integrations.id, { onDelete: "cascade" }),
+    url: text().notNull(),
+    /** At Apple, so that only contacts that changed are downloaded. */
+    version: text().notNull(),
+    /** Of the row, so that only rows that changed are written. */
+    hash: text().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.integrationId, table.url] })],
 );
 
 export const mcpServers = sqliteTable("mcp_servers", {

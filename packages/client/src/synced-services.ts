@@ -1,4 +1,5 @@
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
+import type { IcloudParts } from "@clanki/contracts/integrations/icloud";
 import type { IntegrationType } from "@clanki/contracts/integrations/types";
 
 import { connectGmail, connectIcloud } from "./data/integrations.ts";
@@ -12,6 +13,8 @@ export type SyncedServiceInfo = {
   description: string;
   /** What it imports, in the middle of a sentence. */
   content: string;
+  /** What the tables that it fills have in `managedBy`. */
+  tables: string[];
   accountLabel: string;
   addressLabel: string;
   addressExample: string;
@@ -37,6 +40,7 @@ export const syncedServices: SyncedServiceInfo[] = [
     summary: "Imports your newest mail",
     description: "Imports your newest mail, without attachments.",
     content: "mail",
+    tables: ["gmail"],
     accountLabel: "Mailbox",
     addressLabel: "Your Gmail address",
     addressExample: "ada@gmail.com",
@@ -58,12 +62,13 @@ export const syncedServices: SyncedServiceInfo[] = [
   },
   {
     type: "icloud",
-    name: "iCloud Calendar",
+    name: "iCloud",
     vendor: "Apple",
-    summary: "Imports your events",
+    summary: "Imports your events and contacts",
     description:
-      "Imports the events of your iCloud calendars, up to a year ahead. Clanki can also add, change and delete events, but only after you approve.",
-    content: "events",
+      "Imports your contacts, and the events of your calendars up to a year ahead. Clanki can also add, change and delete events, but only after you approve.",
+    content: "iCloud data",
+    tables: ["icloud", "icloud_contacts"],
     accountLabel: "Apple Account",
     addressLabel: "The email address of your Apple Account",
     addressExample: "ada@icloud.com",
@@ -79,9 +84,21 @@ export const syncedServices: SyncedServiceInfo[] = [
         action: "turn on two-factor authentication",
       },
       access:
-        "An app-specific password gives access to your iCloud mail, contacts and calendars. Clanki uses only your calendars, and asks you before it changes an event.",
+        "An app-specific password gives access to your iCloud mail, contacts and calendars. Clanki does not use your mail, only reads your contacts, and asks you before it changes an event.",
     },
-    afterDisconnect: "The imported events are deleted from Clanki, but stay in iCloud.",
+    afterDisconnect:
+      "The imported events and contacts are deleted from Clanki, but stay in iCloud.",
     connect: connectIcloud,
   },
+];
+
+export type IcloudPartInfo = { part: keyof IcloudParts; title: string; description: string };
+
+export const icloudParts: IcloudPartInfo[] = [
+  {
+    part: "calendars",
+    title: "Calendars",
+    description: "Clanki can also change events, after you approve.",
+  },
+  { part: "contacts", title: "Contacts", description: "Clanki only reads them." },
 ];
