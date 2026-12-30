@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
+import { getTrustedOrigins } from "#/lib/phone-address.ts";
 import { readSessionCookie } from "#/lib/auth/cookie.ts";
 import { findSession } from "#/lib/auth/sessions.ts";
 

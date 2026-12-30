@@ -6,7 +6,7 @@ import { sessionsApi } from "@clanki/contracts/api/endpoints";
 import { replaceLocalSecret } from "#/config/index.ts";
 import { apiNoContent } from "#/lib/api/response.ts";
 import { formatSessionCookie } from "#/lib/auth/cookie.ts";
-import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
+import { getTrustedOrigins } from "#/lib/phone-address.ts";
 import { deleteAllSessions } from "#/lib/auth/sessions.ts";
 
 export const sessionsRoute = defineRoute(sessionsApi, {
