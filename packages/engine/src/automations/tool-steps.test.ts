@@ -26,7 +26,12 @@ const text = { type: "string" };
 const count = { type: "integer" };
 const createNoteInput = {
   type: "object",
-  properties: { title: text, count, tags: { type: "array", items: text } },
+  properties: {
+    title: text,
+    count,
+    isRead: { type: "boolean" },
+    tags: { type: "array", items: text },
+  },
   required: ["title"],
 };
 const noteOutput = {
@@ -57,6 +62,7 @@ beforeEach(async () => {
   const columns = [
     { ...column, name: "subject", type: "text" as const },
     { ...column, name: "size", type: "integer" as const },
+    { ...column, name: "is_read", type: "boolean" as const },
   ];
   await runWithDb(createEntity({ name: "mail", columns }));
 });
@@ -77,7 +83,7 @@ const create = (steps: AutomationStep[]) =>
 
 const start = Effect.fnUntraced(function* (steps: AutomationStep[]) {
   const { id } = yield* create(steps);
-  yield* insertRows("mail", [{ subject: "Milk" }]).pipe(
+  yield* insertRows("mail", [{ subject: "Milk", is_read: false }]).pipe(
     Effect.provideService(RowSource, { type: "api", userId }),
   );
   const loadRun = findLatestAutomationRun(id);
@@ -154,6 +160,33 @@ it.effect("sends values with their own type, and uses the answer in the next cal
       status: "success",
       stepResults: { last: { output: { note: { id: "n2" } }, text: "Done" } },
     });
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("sends a yes/no column of the trigger and of a saved row as a boolean", () =>
+  Effect.gen(function* () {
+    const { execute } = yield* start([
+      step("first", { title: "a", isRead: "{{trigger.row.is_read}}" }),
+      {
+        key: "mark",
+        type: "update_row",
+        entity: "mail",
+        rowId: "{{trigger.rowId}}",
+        values: { is_read: true },
+      },
+      {
+        ...step("last", { title: "b", isRead: "{{steps.mark.row.is_read}}" }),
+        when: { path: "steps.mark.row.is_read", op: "eq", value: true },
+      },
+    ]);
+    callTool.mockImplementation(() => answer({ note: {} }));
+
+    yield* execute;
+
+    expect(callTool.mock.calls.map(([{ input }]) => input)).toStrictEqual([
+      { title: "a", isRead: false },
+      { title: "b", isRead: true },
+    ]);
   }).pipe(Effect.provide(testServices)),
 );
 

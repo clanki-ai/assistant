@@ -1,5 +1,6 @@
 import type { RunContext, StepCondition } from "@clanki/contracts/automations/types";
 
+import { isSameValue } from "./filters.ts";
 import { getRunContextValue } from "./templates.ts";
 
 export function evaluateStepCondition(
@@ -15,9 +16,9 @@ export function evaluateStepCondition(
 
   switch (condition.op) {
     case "eq":
-      return value === condition.value;
+      return isSameValue(value, condition.value);
     case "neq":
-      return value !== condition.value;
+      return !isSameValue(value, condition.value);
     case "truthy":
       return isTruthy;
     case "falsy":
