@@ -1,6 +1,6 @@
 /**
- * What the service of the system runs: the server, as a child. Keep this small, because an update from
- * the phone replaces the server while this goes on. The new one runs from the next start of the service.
+ * What the service of the system runs: the server, as a child. An update starts the new server from
+ * here, to go back when that fails. Once it works, the launcher of the new version takes over.
  */
 import { renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -16,12 +16,11 @@ import { watchForUpdates } from "./updates.ts";
 const UPDATE_TIMEOUT_MS = 60_000;
 
 const stopping = new AbortController();
-let running = ownVersion;
 // This stopped halfway an update, such as by a power cut.
 let hasFailed = restoreDatabase(home);
 let server: Promise<Server> | undefined;
 let isUpdating = false;
-const updates = watchForUpdates(() => running);
+const updates = watchForUpdates();
 
 function start(version: string, startTimeoutMs?: number): Promise<Server> {
   const { node, host, entry } = describeVersion(version);
@@ -38,7 +37,7 @@ function start(version: string, startTimeoutMs?: number): Promise<Server> {
     ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
     answer: (message) =>
       Promise.resolve(
-        answerUpdateRequest(message, running, {
+        answerUpdateRequest(message, ownVersion, {
           ...updates,
           hasFailed: () => hasFailed,
           install,
@@ -65,13 +64,19 @@ async function update(old: Server, version: string): Promise<Server> {
     await updated?.stop();
     // The next start of the service puts the copy back.
     stopping.signal.throwIfAborted();
-    console.error(`Version ${version} did not start, so ${running} goes on.`, error);
+    console.error(`Version ${version} did not start, so ${ownVersion} goes on.`, error);
     restoreDatabase(home);
     hasFailed = true;
-    return start(running);
+    return start(ownVersion);
   }
-  running = version;
   deleteCopy(home);
+  // Until the new launcher answers, apps hear the old version, so they wait for this too.
+  await updated.stop();
+  if (!stopping.signal.aborted) {
+    const { node, launcher } = describeVersion(version);
+    // In the same process, so for the system the service goes on. Windows has no such thing, nor this service.
+    process.execve?.(node, [node, launcher], process.env);
+  }
   return updated;
 }
 
@@ -103,7 +108,7 @@ process.on("SIGINT", () => void stop());
 
 try {
   let current: Server | undefined;
-  server = start(running);
+  server = start(ownVersion);
   // An update puts another one in its place.
   while (current !== (await server)) {
     current = await server;

@@ -17,8 +17,10 @@ that with `install.sh --download`. It installs that when the server asks: for a 
 to update", or by itself at night, when nothing is busy (`lib/automatic-updates.ts` in `apps/server`).
 Then it stops the server, copies the database, and starts the new version. When that works it changes
 `current`. Otherwise it puts the copy back and starts the old version, as it also does after a power cut
-halfway. The launcher itself keeps running and only gets replaced at the next start of the service, so
-**a new server must work with the launchers of older versions**:
+halfway. Once the new server works, the launcher stops it and becomes the launcher of the new version, in
+the same process, which starts the server again. Up to 0.1.15 the old launcher goes on until the next
+start of the service. Either way the old launcher begins with the new server, so **a new server must work
+with the launchers of older versions**:
 
 - `describeVersion` in `src/paths.ts` says which files they need, and where.
 - They read `clanki-server.json` of a release, which "Server release" writes.

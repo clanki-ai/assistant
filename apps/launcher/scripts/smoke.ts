@@ -210,6 +210,8 @@ await startUpdate("99.0.2");
 await waitForUpdate(/"current":"99.0.2","version":null/);
 const getNode = (version: string) => statSync(join(program, "versions", version, "node")).ino;
 assert.equal(getNode("99.0.2"), getNode(builtVersion), "the update has a Node of its own");
+const newLauncher = `${program}/versions/99.0.2/launcher/launcher.mjs`;
+assert.equal(spawnSync("pgrep", ["-f", newLauncher]).status, 0, "the old launcher goes on");
 // From the link to the version in use.
 await kill();
 assert.match(await askUpdate(), /"current":"99.0.2"/);

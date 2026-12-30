@@ -15,6 +15,7 @@ export const describeVersion = (version: string) => ({
   node: join(versionsFolder, version, "node"),
   host: join(versionsFolder, version, "server/dist/host.mjs"),
   entry: join(versionsFolder, version, "server/dist/installed.mjs"),
+  launcher: join(versionsFolder, version, "launcher/launcher.mjs"),
   installScript: join(versionsFolder, version, "launcher/install.sh"),
 });
 /** A link to the version in use, so that the service needs no change for a new one. */
