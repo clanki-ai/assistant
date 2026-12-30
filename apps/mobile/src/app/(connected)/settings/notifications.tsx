@@ -89,7 +89,7 @@ export default function NotificationsScreen() {
       {data || isFirstLoad ? (
         <Section
           title="This phone"
-          hint="When Clanki answers, has a question or needs your approval, or an automation has news."
+          hint="When a background task has news, a question or needs your approval, or an automation has news."
         >
           <RowGroup>
             <SwitchRow

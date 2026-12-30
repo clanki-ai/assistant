@@ -174,10 +174,6 @@ const readSetup = async () => [
   await runEffect(listAutomations("user-1")),
 ];
 
-const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
-const notifications = async () =>
-  (await database.db.select().from(jobs)).map(({ type, payload }) => [type, parseJson(payload)]);
-
 const countThreadChanges = () =>
   vi.mocked(announce).mock.calls.filter(([changed]) => changed.includes(topics.thread)).length;
 
@@ -210,14 +206,9 @@ async function askForColour() {
 describe("a question of the assistant", () => {
   const question = { type: "question", id: "ask-1", questions: [COLOUR] };
 
-  it("waits for the user, tells the phone, and keeps the answer", async () => {
+  it("waits for the user, and keeps the answer", async () => {
     const { id } = await askForColour();
     expect(await loadThread()).toStrictEqual({ id, activity: "asking" });
-    await vi.waitFor(async () =>
-      expect(await notifications()).toStrictEqual([
-        ["notification", { chatId: id, about: "question", text: "Which colour?" }],
-      ]),
-    );
 
     expect((await answerColour(id)).status).toBe(200);
 
@@ -516,15 +507,12 @@ describe("chats", () => {
     expect(announce).toHaveBeenLastCalledWith([topics.chat(id)]);
   });
 
-  it("notify the phone when they need an approval, and when an answer is ready", async () => {
+  it("do not notify the phone about what the user just asked for", async () => {
     const { id } = await askForBooks();
-    const approval = ["notification", { chatId: id, about: "approval" }];
-    await vi.waitFor(async () => expect(await notifications()).toStrictEqual([approval]));
-
     await decide(id, "call-1", "approve");
     await waitForAnswer(id);
-    const answer = ["notification", { chatId: id, about: "answer", text: "Done." }];
-    expect(await notifications()).toStrictEqual([approval, answer]);
+
+    expect(await database.db.select().from(jobs)).toStrictEqual([]);
   });
 
   it("runs a call that needs no approval once, also when the vendor repeats it later", async () => {

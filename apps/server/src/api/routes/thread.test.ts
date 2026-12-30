@@ -318,6 +318,11 @@ it("has the call of a task that needs the user in the thread, until the user dec
   });
   const chatId = await startWithTasks("Books");
   const task = await waitForState(chatId, "Books", "waiting");
+  await vi.waitFor(async () =>
+    expect(await database.db.select().from(jobs)).toMatchObject([
+      { payload: JSON.stringify({ chatId, taskId: task.id, about: "approval" }) },
+    ]),
+  );
   expect(task.requests).toMatchObject([
     { type: "tool-call", id: "call-1", name: "create_entity", input: { name: "books" } },
   ]);
@@ -753,7 +758,6 @@ it("answers a message at once while a question is open, which stays open for lat
   scriptQuestion("Plan a trip");
   const chatId = await startChat("Plan a trip");
   await waitForQuestion(chatId);
-  await database.db.delete(jobs);
 
   await send(chatId, "My dog comes too");
 
@@ -764,8 +768,6 @@ it("answers a message at once while a question is open, which stays open for lat
     { status: "done", parts: [{ text: "Ok." }] },
   ]);
   expect(heard.at(-1)).toMatch(/did not answer them[^]*- Which weekend\?[^]*My dog comes too$/);
-  // Only of the answer to the message.
-  expect(await database.db.select().from(jobs)).toHaveLength(1);
 
   await stopServices();
   await startServer();
