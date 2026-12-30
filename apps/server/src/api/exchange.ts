@@ -5,7 +5,7 @@ import { apiNoContent, apiSuccess, readSmallBody } from "#/lib/api/response.ts";
 import { credentialSchema } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
 import { isTunnelled } from "#/lib/auth-policy.ts";
-import { createSession, redeemCredential, replaceCookieSession } from "#/lib/auth/index.ts";
+import { openSession, redeemCredential } from "#/lib/auth/index.ts";
 import { sendToPhones } from "#/lib/notifications.ts";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
@@ -96,14 +96,15 @@ export const exchangeForSession = Effect.fnUntraced(function* (
     yield* sendToPhones({ about: "device" });
   }
 
-  if (app) {
-    return apiSuccess({ token: yield* createSession("app", app, redeemed) }, 200);
-  }
-
-  const kind = usesSecret ? "desktop" : "browser";
-  return apiNoContent({
-    "set-cookie": yield* replaceCookieSession(request, auth.trustedOrigins, kind, redeemed),
-  });
+  const opened = yield* openSession(
+    request,
+    auth.trustedOrigins,
+    app ? { app } : { kind: usesSecret ? "desktop" : "browser" },
+    redeemed,
+  );
+  return opened.token === undefined
+    ? apiNoContent({ "set-cookie": opened.cookie })
+    : apiSuccess({ token: opened.token }, 200);
 });
 
 /** Browsers mark every request that can open a session with at least one of these. */

@@ -7,12 +7,7 @@ import { AppError } from "@clanki/contracts/errors";
 
 import { getConfig, getLocalSecret } from "#/config/index.ts";
 import { apiNoContent } from "#/lib/api/response.ts";
-import {
-  deleteSession,
-  formatSessionCookie,
-  getSessionFromRequest,
-  type Session,
-} from "#/lib/auth/index.ts";
+import { getSessionFromRequest, type Session, signOut } from "#/lib/auth/index.ts";
 import { exchangeForSession } from "#/api/exchange.ts";
 import { getTrustedOrigins } from "#/lib/phone-address.ts";
 import { describeGuest } from "#/lib/spaces/members.ts";
@@ -41,14 +36,7 @@ export const sessionRoute = defineRoute(
         return yield* exchangeForSession(request, { auth, getLocalSecret });
       }),
     DELETE: ({ request }) =>
-      Effect.gen(function* () {
-        const session = yield* getSessionFromRequest(request);
-        if (session) {
-          yield* deleteSession(session.id);
-        }
-        const cookie = formatSessionCookie(request, yield* getTrustedOrigins, null);
-        return apiNoContent({ "set-cookie": cookie });
-      }),
+      Effect.map(signOut(request), (cookie) => apiNoContent({ "set-cookie": cookie })),
   },
   { uninterruptible: ["POST"] },
 );

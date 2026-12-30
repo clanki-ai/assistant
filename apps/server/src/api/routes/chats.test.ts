@@ -11,7 +11,7 @@ import { chatToolCalls, jobs, sessions } from "@clanki/db/schema";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { removeNote, saveNote } from "#/lib/notes.ts";
 import { createAutomation, listAutomations } from "@clanki/engine/automations";
-import { deleteSession } from "#/lib/auth/index.ts";
+import { deleteDeviceSession } from "#/lib/auth/index.ts";
 import { cleanUpChats, stopAllChats } from "#/lib/chats/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import type { CreateAutomationInput } from "@clanki/contracts/automations/types";
@@ -720,7 +720,7 @@ describe("chats", () => {
     const reader = response.body?.getReader();
     expect(new TextDecoder().decode((await reader?.read())?.value)).toContain("call-1");
 
-    await runEffect(deleteSession(testSession.id));
+    await runEffect(deleteDeviceSession(testSession.id));
 
     expect((await reader?.read())?.done).toBe(true);
     expect(await entityNames()).toStrictEqual(["groceries"]);

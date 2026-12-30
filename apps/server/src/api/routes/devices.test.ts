@@ -3,9 +3,9 @@ import * as Schema from "effect/Schema";
 
 import { exchangeForSession } from "#/api/exchange.ts";
 import { getTrustedOrigins, PhoneAddress } from "#/lib/phone-address.ts";
-import { createSession } from "#/lib/auth/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
+import { openTestSession } from "#/test/open-session.ts";
 import { deviceSchema, pairingLinkSchema } from "@clanki/contracts/api/devices";
 import { apiSuccessSchema } from "@clanki/contracts/api/schemas";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
@@ -119,7 +119,7 @@ describe("a pairing link", () => {
 });
 
 it("lists the devices, and removes phones but not the desktop app", async () => {
-  const app = await runEffect(createSession("app", "iPhone"));
+  const app = await runEffect(openTestSession("app"));
   const phone = await pair();
   const desktop = sender;
   const getStatus = async (headers: typeof sender) => {

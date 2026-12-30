@@ -23,11 +23,12 @@ import { announce } from "@clanki/db/changes";
 import { oneTimeLinks } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
-import { createSession, deleteSession, getSessionFromRequest } from "#/lib/auth/index.ts";
+import { deleteDeviceSession, getSessionFromRequest } from "#/lib/auth/index.ts";
 import { TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { findInviteNeed } from "#/lib/spaces/members.ts";
 import { answerDevice } from "#/server.ts";
+import { openTestSession } from "#/test/open-session.ts";
 
 import { readAccountEmail } from "./account.ts";
 import { createConnectLink } from "./link.ts";
@@ -356,7 +357,7 @@ it("opens a session of kind app, and no other", async () => {
 
 it("lets the cookie of a browser or the desktop app do nothing", async () => {
   const { phone } = await setUpPhone();
-  const token = await runEffect(createSession("desktop"));
+  const token = await runEffect(openTestSession("desktop"));
   const cookie = `__Host-clanki_session=${token}; clanki_session_3000=${token}`;
   expect((await phone.request("/api/entities", { headers: { cookie } })).status).toBe(401);
 });
@@ -381,7 +382,7 @@ it("allows an unused link at the relay for 10 minutes, and a paired device until
   vi.setSystemTime(Date.now() + 10 * 60_000);
   await eventually(() => expect(phone.socket.devices).toStrictEqual(devices));
 
-  await runEffect(deleteSession(session?.id ?? ""));
+  await runEffect(deleteDeviceSession(session?.id ?? ""));
   await eventually(() => expect(phone.socket.devices).toStrictEqual([]));
 });
 
@@ -389,7 +390,7 @@ it("takes away a device whose session ended while the relay was gone", async () 
   const phone = await setUpPhone();
   const { session } = await pair(phone);
   phone.socket.close();
-  await runEffect(deleteSession(session?.id ?? ""));
+  await runEffect(deleteDeviceSession(session?.id ?? ""));
 
   expect((await connectServer(2)).devices).toStrictEqual([]);
 });

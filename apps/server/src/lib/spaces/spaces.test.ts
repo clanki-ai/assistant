@@ -16,11 +16,12 @@ import { RowSource } from "@clanki/ontology/write-context";
 import * as Effect from "effect/Effect";
 
 import { deleteApp, writeApp } from "#/lib/apps.ts";
-import { createSession, deleteUnusedLinks, listSessions } from "#/lib/auth/index.ts";
+import { deleteUnusedLinks, listSessions } from "#/lib/auth/index.ts";
 import { saveConnect } from "#/lib/connect/devices.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { answerDevice } from "#/server.ts";
 import { setUpTestHome } from "#/test/home.ts";
+import { openTestSession } from "#/test/open-session.ts";
 
 vi.mock(import("#/lib/runtime.ts"), () => ({
   startRuntime: () => Promise.resolve(),
@@ -78,7 +79,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   mkdirSync(getApps(), { recursive: true });
   await createTestUser(database.db);
-  owner = await runEffect(createSession("app", "iPhone"));
+  owner = await runEffect(openTestSession("app"));
   await runEffect(saveConnect(true));
   for (const name of ["chore", "salary"]) {
     const columns = [{ name: "title", type: "text", required: false }] as const;

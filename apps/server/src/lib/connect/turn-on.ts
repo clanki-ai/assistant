@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type * as Schema from "effect/Schema";
 
+import type { PairingLink } from "@clanki/contracts/api/devices";
 import {
   connectAccountApi,
   connectApi,
@@ -26,7 +27,7 @@ type Options = {
  * What the settings of the desktop app do, for a server without one: turns on Connect, has the owner
  * sign in, and gives a link for a device. The running server does it, because it holds the connection.
  */
-export async function turnOnConnect({ origin, secret, onSignIn }: Options): Promise<string> {
+export async function turnOnConnect({ origin, secret, onSignIn }: Options): Promise<PairingLink> {
   const { send, end } = await openLocalSession(origin, secret);
   try {
     await send(connectApi.path, "PUT", connectApi.endpoints.PUT.data, { isOn: true });
@@ -54,8 +55,7 @@ export async function turnOnConnect({ origin, secret, onSignIn }: Options): Prom
       }
       await sleep(CHECK_EVERY_MS);
     }
-    const { href } = await send(pairingLinksApi.path, "POST", pairingLinksApi.endpoints.POST.data);
-    return href;
+    return await send(pairingLinksApi.path, "POST", pairingLinksApi.endpoints.POST.data);
   } finally {
     await end();
   }
