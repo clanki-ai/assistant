@@ -11,6 +11,7 @@ import {
   Pressable,
   Text,
   View,
+  type ViewProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -55,6 +56,17 @@ const END_THRESHOLD = 40;
 /** Of a message field with one line, until it is measured. */
 const COMPOSER_HEIGHT = 52;
 
+const MESSAGE_GAP = 20;
+
+/** The list is upside down, so its first row is its end: what the tasks ask, and the space behind the footer. */
+const END_ROW = null;
+type Row = Message | typeof END_ROW;
+
+/** In a short chat, the end takes the space that is left, so that it starts at the same place in any chat. */
+function Cell({ item, style, ...props }: ViewProps & { item: Row }) {
+  return <View {...props} style={[style, item === END_ROW && { flexGrow: 1 }]} />;
+}
+
 const ANY_PART = { viewAreaCoveragePercentThreshold: 0 };
 
 const ATTACH_ERROR = "Choose another photo, or try again.";
@@ -71,7 +83,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const colors = useColors();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const list = useRef<FlatList<Message>>(null);
+  const list = useRef<FlatList<Row>>(null);
   const offset = useRef(0);
   const request = useRef<ComponentRef<typeof View>>(null);
   // Until the user scrolls, the top of a card stays in view while the heights around it change.
@@ -211,8 +223,8 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   // Null until the list is there, or the notice would show for a moment.
   const [visibleIds, setVisibleIds] = useState<readonly number[] | null>(null);
   // React Native refuses another function later. The React Compiler keeps this one.
-  const showVisible = ({ viewableItems }: { viewableItems: ReadonlyArray<{ item: Message }> }) =>
-    setVisibleIds(viewableItems.map(({ item }) => item.id));
+  const showVisible = ({ viewableItems }: { viewableItems: ReadonlyArray<{ item: Row }> }) =>
+    setVisibleIds(viewableItems.flatMap(({ item }) => item?.id ?? []));
   // Not while the user sees the card itself.
   const notice =
     wish !== null &&
@@ -234,34 +246,37 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
         <FlatList
           ref={list}
           inverted
-          data={chat ? withoutSilence(chat.messages).toReversed() : []}
-          keyExtractor={({ id }) => String(id)}
+          data={chat ? [END_ROW, ...withoutSilence(chat.messages).toReversed()] : []}
+          CellRendererComponent={Cell}
+          keyExtractor={(row) => (row === END_ROW ? "end" : String(row.id))}
           renderItem={({ item, index }) =>
-            chat ? (
+            item === END_ROW ? (
+              <View
+                style={{
+                  gap: MESSAGE_GAP,
+                  // The list already puts a gap after the last message.
+                  paddingBottom: footerHeight + 36 - (requesting.length === 0 ? MESSAGE_GAP : 0),
+                }}
+              >
+                {requesting.map((task) => (
+                  <TaskRequests key={task.id} task={task} approvals={approvals} />
+                ))}
+              </View>
+            ) : chat ? (
               <ChatMessage
                 chat={chat}
                 message={item}
-                isLatest={index === 0}
+                isLatest={index === 1}
                 approvals={approvals}
                 requestRef={item.id === wish?.messageId ? request : null}
                 onTakeBack={takeBack.isPending ? null : handleTakeBack}
               />
             ) : null
           }
-          // The list is upside down, so this is its end.
-          ListHeaderComponent={
-            requesting.length === 0 ? undefined : (
-              <View style={{ gap: 20 }}>
-                {requesting.map((task) => (
-                  <TaskRequests key={task.id} task={task} approvals={approvals} />
-                ))}
-              </View>
-            )
-          }
-          // Keeps the place of a user who reads back. Not at the last message, because the answer itself grows.
-          maintainVisibleContentPosition={
-            isAtEnd ? undefined : { minIndexForVisible: requesting.length === 0 ? 1 : 2 }
-          }
+          // Keeps the place of a user who reads back, by a row that is before the last message, because the
+          // answer itself grows. At the end it holds the end. Never undefined: once it is set again, iOS
+          // makes up for all that changed since it was last set, and the list jumps.
+          maintainVisibleContentPosition={{ minIndexForVisible: isAtEnd ? 0 : 2 }}
           onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
             // The user can pull a list further than it goes, also one that is too short to scroll.
             const furthest = contentSize.height - layoutMeasurement.height;
@@ -285,10 +300,8 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           // The list is upside down.
           contentContainerStyle={{
             flexGrow: 1,
-            justifyContent: "flex-end",
-            gap: 20,
+            gap: MESSAGE_GAP,
             paddingHorizontal: 16,
-            paddingTop: footerHeight + 36,
             paddingBottom: headerHeight + 12,
           }}
           scrollIndicatorInsets={{ top: footerHeight, bottom: headerHeight }}
