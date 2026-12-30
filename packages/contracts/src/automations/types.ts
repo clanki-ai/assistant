@@ -122,7 +122,7 @@ const runAgentStepSchema = Schema.Struct({
   outputSchema: jsonRecordSchema.pipe(
     Schema.annotateEncoded({
       description:
-        "A JSON Schema of the answer. Later steps use its fields, such as {{steps.classify.tracking_code}}.",
+        'A JSON Schema of the answer. Later steps use its fields, such as {{steps.classify.tracking_code}}. For a value that can be unknown, allow null, such as { "type": ["string", "null"] }, and say so in the prompt: an empty text is refused by a number, boolean, date or datetime column.',
     }),
   ),
 }).annotate({
