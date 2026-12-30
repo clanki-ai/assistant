@@ -20,8 +20,8 @@ import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
+import { RemoveButton } from "#/components/remove-button.tsx";
 import { ActionRow, InfoRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
-import { confirm } from "#/lib/ask.ts";
 import { formatTimeAlone } from "@clanki/client/format-time";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -71,6 +71,15 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
 
   return (
     <>
+      <RemoveButton
+        label={`Disconnect ${name}`}
+        title={`Disconnect ${name}?`}
+        message={`${service.afterDisconnect} The ${password.name} keeps working until you delete it at ${vendor}.`}
+        action="Disconnect"
+        isRemoving={disconnect.isPending}
+        onRemove={() => disconnect.run(id)}
+      />
+      <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
       {problem?.type === "note" ? (
         <BodyText>{problem.text}</BodyText>
       ) : (
@@ -116,22 +125,6 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
         </Section>
       ) : null}
       {type === "icloud" ? <Calendars integrationId={id} /> : null}
-      <ErrorAlert title={`Could not disconnect ${name}`} error={disconnect.error} />
-      <RowGroup>
-        <ActionRow
-          isDestructive
-          title={disconnect.isPending ? "Disconnecting…" : "Disconnect"}
-          isDisabled={disconnect.isPending}
-          onPress={() =>
-            confirm({
-              title: `Disconnect ${name}?`,
-              message: `${service.afterDisconnect} The ${password.name} keeps working until you delete it at ${vendor}.`,
-              action: "Disconnect",
-              onConfirm: () => disconnect.run(id),
-            })
-          }
-        />
-      </RowGroup>
     </>
   );
 }

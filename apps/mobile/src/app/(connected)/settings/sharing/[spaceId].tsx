@@ -26,6 +26,7 @@ import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
+import { RemoveButton } from "#/components/remove-button.tsx";
 import { ActionRow, RowAction, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { SpacePeople } from "#/components/space-people.tsx";
 import { askName, confirm } from "#/lib/ask.ts";
@@ -48,11 +49,11 @@ export default function SpaceScreen() {
       />
       {spaces && space ? (
         <>
+          <DeleteSpace space={space} />
           <SpaceName space={space} />
           <SpacePeople space={space} />
           <Apps space={space} spaces={spaces} />
           <Tables space={space} spaces={spaces} />
-          <DeleteSpace space={space} />
         </>
       ) : null}
       {spaces && !space ? <BodyText isMuted>This space no longer exists.</BodyText> : null}
@@ -230,23 +231,14 @@ function DeleteSpace({ space: { id, name } }: { space: Space }) {
   return (
     <>
       <ErrorAlert title="Could not delete the space" error={remove.error} />
-      <RowGroup>
-        <ActionRow
-          isDestructive
-          title={remove.isPending ? "Deleting…" : "Delete this space"}
-          detail="You keep its apps and tables, and nobody else sees them any more"
-          isDisabled={remove.isPending}
-          onPress={() =>
-            confirm({
-              title: `Delete ${name}?`,
-              message:
-                "Its apps and tables become private again. Its people are removed, and lose access at once.",
-              action: "Delete",
-              onConfirm: () => remove.run(id, { onSuccess: () => router.back() }),
-            })
-          }
-        />
-      </RowGroup>
+      <RemoveButton
+        label="Delete this space"
+        title={`Delete ${name}?`}
+        message="You keep its apps and tables, but only for yourself. Its people are removed, and lose access at once."
+        action="Delete"
+        isRemoving={remove.isPending}
+        onRemove={() => remove.run(id, { onSuccess: () => router.back() })}
+      />
     </>
   );
 }

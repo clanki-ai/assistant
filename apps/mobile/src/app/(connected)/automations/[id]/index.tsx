@@ -16,9 +16,9 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { PageTitle } from "#/components/page-title.tsx";
 import { Page } from "#/components/page.tsx";
+import { RemoveButton } from "#/components/remove-button.tsx";
 import { ActionRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { formatTimeAlone } from "@clanki/client/format-time";
-import { confirm } from "#/lib/ask.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -34,21 +34,14 @@ export default function AutomationScreen() {
       <Stack.Screen options={{ title: "Automation" }} />
       {automation ? (
         <>
-          <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button
-              icon="trash"
-              accessibilityLabel="Delete this automation"
-              disabled={remove.isPending}
-              onPress={() =>
-                confirm({
-                  title: `Delete “${automation.name}”?`,
-                  message: "It stops running, and its list of runs is gone too.",
-                  action: "Delete",
-                  onConfirm: () => remove.run(automation.id, { onSuccess: () => router.back() }),
-                })
-              }
-            />
-          </Stack.Toolbar>
+          <RemoveButton
+            label="Delete this automation"
+            title={`Delete “${automation.name}”?`}
+            message="It stops running, and its list of runs is gone too."
+            action="Delete"
+            isRemoving={remove.isPending}
+            onRemove={() => remove.run(automation.id, { onSuccess: () => router.back() })}
+          />
           <PageTitle>{automation.name}</PageTitle>
         </>
       ) : null}
