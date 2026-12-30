@@ -517,7 +517,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
             variant="secondary"
             inert={isAtEnd}
             className={cn(
-              "absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-md transition-[opacity,translate,background-color] duration-150 ease-out",
+              "absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-md transition-[opacity,translate,scale,background-color] duration-150 ease-out",
               isAtEnd && "translate-y-2 opacity-0 duration-120 motion-reduce:translate-y-0",
             )}
             onClick={() => virtualizer.scrollToEnd()}

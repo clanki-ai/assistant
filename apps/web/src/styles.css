@@ -136,6 +136,22 @@
   }
 }
 
+/* A button shrinks a little while it is pressed. Not one that opens a menu. */
+@utility press {
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not([aria-haspopup]) {
+      scale: 0.97;
+
+      /* As large as before, or a click on the edge would end next to the button and get lost. */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: calc(-2% - 1px);
+      }
+    }
+  }
+}
+
 /* Controls in the strip that moves the window get no clicks otherwise. */
 @utility window-no-drag {
   -webkit-app-region: no-drag;
