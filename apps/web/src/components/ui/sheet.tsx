@@ -9,7 +9,7 @@ function Sheet({ ...props }: SheetPrimitive.Root.Props) {
 function SheetContent({ className, ...props }: SheetPrimitive.Popup.Props) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-sm" />
+      <SheetPrimitive.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-sm" />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         className={cn(

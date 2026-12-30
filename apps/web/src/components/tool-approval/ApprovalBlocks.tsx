@@ -30,7 +30,7 @@ const getChangeStyle = (change: ApprovalChange | undefined) =>
   change &&
   cn(
     "rounded-md px-2 py-1 text-foreground",
-    change === "added" ? "bg-emerald-500/15" : "bg-destructive/10",
+    change === "added" ? "bg-success/15" : "bg-destructive/10 dark:bg-destructive/20",
   );
 
 export function VisibleText({ text, keepLines }: { text: string; keepLines?: boolean }) {
@@ -39,7 +39,7 @@ export function VisibleText({ text, keepLines }: { text: string; keepLines?: boo
       <mark
         // oxlint-disable-next-line react/no-array-index-key -- the pieces never move
         key={index}
-        className="mx-0.5 rounded bg-primary px-1 font-mono text-[11px] text-primary-foreground"
+        className="mx-0.5 rounded bg-foreground px-1 font-mono text-[11px] text-background"
       >
         {piece.text}
       </mark>
@@ -82,7 +82,7 @@ export function InlineText({ text, keepLines = false }: { text: Inline; keepLine
 export function ApprovalWarning({ text }: { text: Inline }) {
   return (
     <p className="m-0 flex gap-2 text-foreground">
-      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden />
       <span>
         <InlineText text={text} />
       </span>
@@ -113,9 +113,7 @@ export function Fold({ title, children }: { title: ReactNode; children: ReactNod
 }
 
 function ChangeLabel({ change }: { change: ApprovalChange | undefined }) {
-  return change ? (
-    <span className="font-sans text-sm text-muted-foreground">{CHANGE_LABELS[change]}: </span>
-  ) : null;
+  return change ? <span className="font-sans text-sm">{CHANGE_LABELS[change]}: </span> : null;
 }
 
 function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { type: "long" }>) {
@@ -144,7 +142,10 @@ function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { ty
       {rest.length > 0 ? (
         <button
           type="button"
-          className="touch-target font-sans text-sm font-medium text-primary hover:underline dark:text-amber-500"
+          className={cn(
+            "touch-target font-sans text-sm font-medium",
+            change ? "underline" : "text-link hover:underline",
+          )}
           onClick={() => setShown(shown + PARTS_PER_CLICK)}
         >
           {describeRest(rest)}
@@ -160,9 +161,7 @@ function ChangedText({ text, change }: DiffPiece) {
   const visible = <VisibleText text={shown} keepLines />;
   switch (change) {
     case "added":
-      return (
-        <ins className="rounded-sm bg-emerald-500/25 no-underline [del+&]:ml-1">{visible}</ins>
-      );
+      return <ins className="rounded-sm bg-success/25 no-underline [del+&]:ml-1">{visible}</ins>;
     case "removed":
       return <del className="rounded-sm bg-destructive/20">{visible}</del>;
     default:
@@ -179,7 +178,7 @@ function DiffPartText({ pieces, isFolded }: DiffPart) {
       <>
         <button
           type="button"
-          className="touch-target font-sans text-sm font-medium text-primary hover:underline dark:text-amber-500"
+          className="touch-target font-sans text-sm font-medium text-link hover:underline"
           onClick={() => setIsOpen(true)}
         >
           {describeRest([text], "unchanged")}
@@ -239,7 +238,7 @@ function Block({ block }: { block: ApprovalBlock }) {
       return (
         <div className="flex flex-col gap-1">
           {block.title ? <p className="m-0">{block.title}</p> : null}
-          <dl className="m-0 flex flex-col gap-1 rounded-lg bg-muted/60 px-3 py-2">
+          <dl className="m-0 flex flex-col gap-1 rounded-lg bg-muted px-3 py-2">
             {block.values.map(({ name, value, change }) => (
               <div
                 key={`${change} ${name}`}
@@ -248,7 +247,7 @@ function Block({ block }: { block: ApprovalBlock }) {
                   getChangeStyle(change),
                 )}
               >
-                <dt className="text-muted-foreground">
+                <dt className={change ? undefined : "text-muted-foreground"}>
                   <ChangeLabel change={change} />
                   <VisibleText text={name} />
                 </dt>

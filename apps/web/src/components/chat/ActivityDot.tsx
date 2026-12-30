@@ -7,7 +7,10 @@ export function ActivityDot({ isWorking, label }: { isWorking: boolean; label?: 
       {...(label === undefined
         ? { "aria-hidden": true }
         : { role: "img", "aria-label": label, title: label })}
-      className={cn("size-2 shrink-0 rounded-full bg-primary", isWorking && "animate-pulse")}
+      className={cn(
+        "size-2 shrink-0 rounded-full",
+        isWorking ? "animate-pulse bg-muted-foreground" : "bg-link",
+      )}
     />
   );
 }

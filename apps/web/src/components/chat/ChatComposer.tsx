@@ -90,7 +90,7 @@ export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatC
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
       <ErrorAlert title="Could not attach the image" error={imageError} />
 
-      <div className="rounded-4xl border border-ring/50 bg-card transition-colors has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring">
+      <div className="rounded-4xl border border-control bg-card transition-colors has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring">
         {pendingImages.length > 0 ? (
           <div className="flex flex-wrap gap-2 px-4 pt-4">
             {pendingImages.map(({ id, image }) => (

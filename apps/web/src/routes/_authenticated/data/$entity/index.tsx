@@ -136,7 +136,7 @@ function EntityDetailPage() {
                       params={{ entity: entity.name, rowId: String(row.id) }}
                       className="block no-underline"
                     >
-                      <Card size="sm" className="transition-colors hover:bg-muted/30">
+                      <Card size="sm" className="transition-colors hover:bg-muted">
                         <CardHeader>
                           <CardTitle className="truncate text-base">
                             {getRowTitle(row, titleColumn)}

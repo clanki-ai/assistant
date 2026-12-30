@@ -14,7 +14,7 @@ export function ConnectSignIn({ signIn }: { signIn: SignIn | null }) {
   const start = useMutation(signInToConnect);
 
   return (
-    <div className="space-y-3 rounded-2xl bg-muted/50 p-4 text-sm">
+    <div className="space-y-3 rounded-2xl bg-muted p-4 text-sm">
       {signIn ? (
         <>
           <p>Sign in on the page in your browser. Continue there only if it shows this code:</p>

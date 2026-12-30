@@ -76,7 +76,7 @@ function EntitiesIndexPage() {
                     <Link
                       to="/data/$entity"
                       params={{ entity: entity.name }}
-                      className="block px-4 py-4 no-underline -outline-offset-2 transition-colors hover:bg-muted/40"
+                      className="block px-4 py-4 no-underline -outline-offset-2 transition-colors hover:bg-muted"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <h2 className="m-0 min-w-0 font-heading md:truncate text-base font-medium">

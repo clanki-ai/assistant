@@ -39,7 +39,7 @@ function Limit({ limit, now }: { limit: UsageLimit; now: number }) {
         aria-valuetext={text}
         className="relative h-2 rounded-full bg-muted"
       >
-        <div className="h-full rounded-full bg-primary" style={{ width: `${left}%` }} />
+        <div className="h-full rounded-full bg-muted-foreground" style={{ width: `${left}%` }} />
         {evenLeft === null ? null : (
           <div
             className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"

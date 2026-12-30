@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ItemGroup } from "@/components/ui/item";
 
 const STATUS_VARIANTS = {
-  connected: "default",
+  connected: "success",
   busy: "secondary",
   "needs-attention": "destructive",
 } as const;
@@ -17,7 +17,7 @@ export function StatusBadge({ status: { type, label } }: { status: ServiceStatus
 
 export function IconTile({ children }: { children: ReactNode }) {
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted font-medium">
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary font-medium">
       {children}
     </span>
   );
@@ -60,7 +60,7 @@ export function IntegrationItem({
       <button
         type="button"
         onClick={onOpen}
-        className="flex h-full w-full items-center gap-3 border-border px-4 py-3 text-left text-sm transition-colors outline-none sm:rounded-2xl sm:border sm:p-3 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex h-full w-full items-center gap-3 border-border px-4 py-3 text-left text-sm transition-colors outline-none sm:rounded-2xl sm:border sm:p-3 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
       >
         {icon}
         <span className="min-w-0 flex-1 space-y-0.5">

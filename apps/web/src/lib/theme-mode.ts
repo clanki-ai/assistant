@@ -33,6 +33,9 @@ export function useThemeMode() {
       const isDark = mode === "auto" ? prefersDark.matches : mode === "dark";
       document.documentElement.classList.toggle("dark", isDark);
       document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", getComputedStyle(document.body).backgroundColor);
     };
     apply();
     prefersDark.addEventListener("change", apply);

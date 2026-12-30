@@ -15,16 +15,21 @@
   --popover-foreground: oklch(0.148 0.004 228.8);
   --primary: oklch(0.555 0.163 48.998);
   --primary-foreground: oklch(0.987 0.022 95.277);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
+  /* Orange text, icons and links. */
+  --link: oklch(0.555 0.163 48.998);
+  --secondary: oklch(0.935 0.005 214.3);
+  --secondary-foreground: oklch(0.218 0.008 223.9);
   --muted: oklch(0.963 0.002 197.1);
   --muted-foreground: oklch(0.51 0.021 213.5);
   --accent: oklch(0.963 0.002 197.1);
   --accent-foreground: oklch(0.218 0.008 223.9);
   --destructive: oklch(0.52 0.21 27.325);
+  /* Only as a tint behind text. */
+  --success: oklch(0.696 0.17 162.48);
+  --scrim: oklch(0 0 0 / 30%);
   --border: oklch(0.925 0.005 214.3);
-  --input: oklch(0.925 0.005 214.3);
-  --switch-off: oklch(0.65 0.015 214.3);
+  /* The edge of a field, and a switch that is off. */
+  --control: oklch(0.63 0.015 214.3);
   --ring: oklch(0.6 0.03 213.5);
   --radius: 0.45rem;
   --sidebar: oklch(0.987 0.002 197.1);
@@ -49,23 +54,24 @@
   --popover-foreground: oklch(0.987 0.002 197.1);
   --primary: oklch(0.555 0.163 48.998);
   --primary-foreground: oklch(0.987 0.022 95.277);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
+  --link: oklch(0.753 0.165 51.5);
+  --secondary: oklch(0.31 0.012 216.9);
+  --secondary-foreground: oklch(0.987 0.002 197.1);
   --muted: oklch(0.275 0.011 216.9);
   --muted-foreground: oklch(0.723 0.014 214.4);
   --accent: oklch(0.275 0.011 216.9);
   --accent-foreground: oklch(0.987 0.002 197.1);
-  --destructive: oklch(0.704 0.191 22.216);
+  --destructive: oklch(0.735 0.165 22.216);
+  --scrim: oklch(0 0 0 / 65%);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --switch-off: oklch(0.56 0.021 213.5);
+  --control: oklch(0.56 0.021 213.5);
   --ring: oklch(0.65 0.021 213.5);
   --sidebar: oklch(0.218 0.008 223.9);
   --sidebar-foreground: oklch(0.987 0.002 197.1);
   --sidebar-accent: oklch(0.31 0.012 216.9);
   --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.56 0.021 213.5);
+  --sidebar-ring: oklch(0.65 0.021 213.5);
   --clanki-edge: transparent;
 }
 
@@ -79,10 +85,12 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-switch-off: var(--switch-off);
+  --color-control: var(--control);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-scrim: var(--scrim);
+  --color-link: var(--link);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -320,6 +328,11 @@
   }
 }
 
+/* The usual border does not show on the grey of a bubble. */
+.chat-markdown {
+  --bubble-border: color-mix(in oklch, currentColor 18%, transparent);
+}
+
 .chat-markdown strong {
   font-weight: 700;
 }
@@ -330,6 +343,7 @@
 }
 
 .chat-markdown a {
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -390,7 +404,7 @@
 }
 
 .chat-markdown blockquote {
-  border-left: 3px solid var(--border);
+  border-left: 3px solid var(--bubble-border);
   padding-left: 0.85em;
   color: var(--muted-foreground);
 }
@@ -402,7 +416,7 @@
 
 .chat-markdown th,
 .chat-markdown td {
-  border: 1px solid var(--border);
+  border: 1px solid var(--bubble-border);
   padding: 0.4em 0.6em;
   text-align: left;
 }
@@ -417,6 +431,7 @@
 }
 
 .chat-markdown hr {
+  border-color: var(--bubble-border);
   margin-block: 0.85em;
 }
 
@@ -434,18 +449,22 @@
   padding: 0;
 }
 
+.chat-markdown-user a {
+  color: inherit;
+}
+
 .chat-markdown-user p {
   white-space: pre-line;
 }
 
 .chat-markdown-user code {
   border-color: color-mix(in oklch, var(--primary-foreground) 25%, transparent);
-  background: color-mix(in oklch, var(--primary-foreground) 12%, transparent);
+  background: oklch(0 0 0 / 15%);
 }
 
 .chat-markdown-user pre {
   border: 1px solid color-mix(in oklch, var(--primary-foreground) 20%, transparent);
-  background: color-mix(in oklch, var(--foreground) 15%, transparent);
+  background: oklch(0 0 0 / 15%);
   border-radius: 0.5rem;
   padding: 0.75rem;
   overflow-x: auto;
