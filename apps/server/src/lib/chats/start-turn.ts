@@ -183,6 +183,7 @@ export const startTurn = Effect.fnUntraced(function* ({
     otherChanges: 0,
     endedBy: "itself",
     mustAnswer: asked.some(({ role }) => role === "user"),
+    isBackground: isTask || asked.some(({ role }) => role === "clanki"),
     isRetry,
   };
   running.set(chat.id, turn);

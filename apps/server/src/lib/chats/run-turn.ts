@@ -41,6 +41,7 @@ export const runTurn = Effect.fnUntraced(function* (
     needsHandover: chat.needsHandover && !isComplete,
     notesHash: notes && isComplete ? hashNotes(notes) : null,
     isReplaced: turn.endedBy === "replacement",
+    isBackground: turn.isBackground,
     retryAt,
   }).pipe(Effect.catchCause((cause) => Effect.as(report(Cause.squash(cause)), null)));
   // From here on nobody can replace it, so the check has to follow at once.

@@ -717,10 +717,12 @@ export const saveAnswer = Effect.fnUntraced(function* (
   answer: EndedAnswer,
   {
     isReplaced,
+    isBackground,
     retryAt,
     ...saved
   }: Pick<ChatRow, "isSaved" | "notesHash" | "needsHandover"> & {
     isReplaced: boolean;
+    isBackground: boolean;
     retryAt: Date | null;
   },
 ) {
@@ -748,7 +750,7 @@ export const saveAnswer = Effect.fnUntraced(function* (
         .where(eq(chats.id, chatId)),
       ...closeToolCalls(db, chatId),
       // The answer to the report of a task notifies instead.
-      ...(status === "done" && parentId === null && !isReplaced && !isSilent(answer)
+      ...(isBackground && status === "done" && parentId === null && !isReplaced && !isSilent(answer)
         ? [notifyPhones(db, { chatId, about: "answer", text: previewAnswer(parts) })]
         : []),
       ...(retryAt

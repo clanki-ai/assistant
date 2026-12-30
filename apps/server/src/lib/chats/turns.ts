@@ -42,6 +42,11 @@ export type Turn = {
   endedBy: EndedBy;
   /** The user wrote something or had to approve something, so the assistant cannot stay silent. */
   mustAnswer: boolean;
+  /**
+   * It is a task, or tells what one found. Only then the phone hears of it: whoever just wrote a
+   * message is there to see the answer.
+   */
+  isBackground: boolean;
   /** It already is the second try after a usage limit. */
   isRetry: boolean;
 };

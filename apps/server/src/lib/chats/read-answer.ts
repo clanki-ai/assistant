@@ -99,6 +99,8 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
         : null;
   if (news) {
     turn.mustAnswer = true;
+  }
+  if (news && turn.isBackground) {
     // The answer goes on without it.
     const { parentId } = chat;
     const asker = parentId === null ? { chatId } : { chatId: parentId, taskId: chatId };
