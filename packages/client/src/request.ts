@@ -248,9 +248,8 @@ export const requestDataUrl = <Path extends string>(
 const SILENCE = "45 seconds";
 
 /** A phone has no `EventSource`, which also does not tell why the server refused. */
-export const requestEvents = <Path extends string, Event>(
-  contract: { readonly path: Path },
-  params: PathParams<Path>,
+export const requestEvents = <Event>(
+  path: string,
   schema: Schema.Decoder<Event>,
   onEvent: (event: Event) => void,
 ) =>
@@ -262,7 +261,7 @@ export const requestEvents = <Path extends string, Event>(
       Effect.sync(() => new AbortController()),
       (controller) => Effect.sync(() => controller.abort()),
     );
-    const response = yield* prepare(connection, buildPath(contract.path, params), {}).pipe(
+    const response = yield* prepare(connection, path, {}).pipe(
       Effect.flatMap((send) => reach(connection, () => send(gone.signal))),
       waitFor(connection, platform.timeout ?? SILENCE),
     );

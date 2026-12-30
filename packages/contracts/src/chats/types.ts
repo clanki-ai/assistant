@@ -107,8 +107,18 @@ const turnEventSchema = Schema.Union([
   }),
 ]);
 
+/** With `after`, the app has the messages up to that one, and gets only those that follow. */
+export const newMessagesQuerySchema = Schema.Struct({
+  after: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
+});
+
 export const chatStreamEventSchema = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("chat"), chat: chatSchema }),
+  Schema.Struct({
+    type: Schema.Literal("chat"),
+    chat: chatSchema,
+    /** Only when messages are left out: those up to this one. */
+    after: Schema.optionalKey(Schema.Finite),
+  }),
   /** A message that waits until this answer has ended. */
   Schema.Struct({ type: Schema.Literal("message-added"), message: chatMessageSchema }),
   Schema.Struct({ type: Schema.Literal("message-removed"), id: Schema.Finite }),

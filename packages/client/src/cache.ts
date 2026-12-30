@@ -60,6 +60,8 @@ export type QueryOptions<A> = {
     readonly isNeeded: (data: A) => boolean;
     readonly follow: (
       update: (change: (data: A) => A) => void,
+      /** Undefined before the first load. */
+      getData: () => A | undefined,
     ) => Effect.Effect<void, ClientError, ClientServices>;
   };
   readonly saved?: {
@@ -324,15 +326,18 @@ function makeEntry<A>(
     let mustLoad = mustLoadFirst;
     let failures = 0;
     let wasRefused = false;
-    const follow = options.live?.follow((change) => {
-      if (base !== undefined) {
-        base = change(base);
-        loadedAt = now();
-        error = null;
-        failures = 0;
-        publish();
-      }
-    });
+    const follow = options.live?.follow(
+      (change) => {
+        if (base !== undefined) {
+          base = change(base);
+          loadedAt = now();
+          error = null;
+          failures = 0;
+          publish();
+        }
+      },
+      () => base,
+    );
 
     for (;;) {
       if (!mustLoad && isOutdated() && !isLive()) {
