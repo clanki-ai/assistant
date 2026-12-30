@@ -3,7 +3,7 @@ import * as Layer from "effect/Layer";
 import { expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { EntityQueries } from "@clanki/db/entity-queries";
+import { entityQueriesLayer } from "@clanki/db/entity-queries";
 import { Db } from "@clanki/db/service";
 import { ConnectedTools } from "@clanki/engine/automations";
 
@@ -117,7 +117,7 @@ const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
 const services = Layer.mergeAll(
   Layer.succeed(Db, { query: notPartOfThis }),
   Layer.succeed(ConnectedTools, { describe: notPartOfThis, call: notPartOfThis }),
-  EntityQueries.layer,
+  entityQueriesLayer,
 );
 const createTools = () =>
   createOwnTools("owner", { provider: "claude", model: null }, { notes: null }).map((tool) => ({

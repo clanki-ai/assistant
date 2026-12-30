@@ -7,17 +7,19 @@ import { getDb } from "./connection.ts";
 
 export type { Database } from "./client.ts";
 
-export class Db extends Context.Service<
+export type Db = { readonly _: unique symbol };
+
+export const Db = Context.Service<
   Db,
   {
     /** Nothing can cancel a statement that has started, so interruption waits for it. */
     readonly query: <T>(run: (db: Database) => PromiseLike<T>) => Effect.Effect<T>;
   }
->()("@clanki/db/Db") {
-  static readonly layer = Layer.succeed(this, {
-    query: (run) => Effect.uninterruptible(Effect.promise(async () => run(getDb()))),
-  });
-}
+>("@clanki/db/Db");
+
+export const dbLayer = Layer.succeed(Db, {
+  query: (run) => Effect.uninterruptible(Effect.promise(async () => run(getDb()))),
+});
 
 export function query<T>(run: (db: Database) => PromiseLike<T>): Effect.Effect<T, never, Db> {
   return Db.use((db) => db.query(run));

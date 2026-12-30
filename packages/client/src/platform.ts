@@ -52,7 +52,9 @@ export type Relay = {
 
 export type SessionEnd = "signed-out" | "refused";
 
-export class Platform extends Context.Service<
+export type Platform = { readonly _: unique symbol };
+
+export const Platform = Context.Service<
   Platform,
   {
     readonly connection: Effect.Effect<Connection, SessionEnded>;
@@ -64,7 +66,7 @@ export class Platform extends Context.Service<
     readonly relay: Relay | null;
     readonly reportError: (error: unknown) => void;
   }
->()("@clanki/client/Platform") {}
+>("@clanki/client/Platform");
 
 export const explain = <A, E extends ClientError, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.catchDefect(effect, (defect) =>

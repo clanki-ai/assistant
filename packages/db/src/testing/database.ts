@@ -9,12 +9,13 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import { afterAll, afterEach, beforeEach } from "vite-plus/test";
 
-import { EntityQueries } from "../entity-queries.ts";
+import type { EntityQueries } from "../entity-queries.ts";
+import { entityQueriesLayer } from "../entity-queries.ts";
 import { user } from "../schema.ts";
-import { Db, type Database } from "../service.ts";
+import { type Db, dbLayer, type Database } from "../service.ts";
 import { closeDatabase, initDatabase, migrationsFolder } from "../startup.ts";
 
-export const testServices = Layer.merge(Db.layer, EntityQueries.layer);
+export const testServices = Layer.merge(dbLayer, entityQueriesLayer);
 
 /** One for a whole file, because each start of the process that reads takes long. */
 const runtime = ManagedRuntime.make(testServices);

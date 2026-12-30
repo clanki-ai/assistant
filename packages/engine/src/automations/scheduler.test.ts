@@ -9,7 +9,7 @@ import type { ReportError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
 import { jobs } from "@clanki/db/schema";
-import { Db, query } from "@clanki/db/service";
+import { dbLayer, query } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import { createAutomation, requireAutomation, updateAutomation } from "./registry.ts";
@@ -24,7 +24,7 @@ vi.mock(import("@clanki/db/changes"), { spy: true });
 const database = setUpTestDatabase();
 const onError = vi.fn<ReportError>();
 const services = Layer.merge(automationsWith({ onError }), nothingConnected).pipe(
-  Layer.provideMerge(Db.layer),
+  Layer.provideMerge(dbLayer),
 );
 let userId: string;
 

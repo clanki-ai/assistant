@@ -95,12 +95,14 @@ type AnyEntry = Pick<
   "invalidate" | "forget" | "resume" | "clear" | "topics" | "isWatched" | "refresh"
 >;
 
-export type Query<A> = { readonly find: (cache: Cache["Service"]) => Entry<A> };
-type AnyQuery = { readonly find: (cache: Cache["Service"]) => AnyEntry };
+export type Query<A> = { readonly find: (cache: typeof Cache.Service) => Entry<A> };
+type AnyQuery = { readonly find: (cache: typeof Cache.Service) => AnyEntry };
 
 export const NOTHING: QueryState<never> = { data: undefined, error: null, isLoading: false };
 
-export class Cache extends Context.Service<
+export type Cache = { readonly _: unique symbol };
+
+export const Cache = Context.Service<
   Cache,
   {
     readonly entries: Set<AnyEntry>;
@@ -113,73 +115,73 @@ export class Cache extends Context.Service<
     readonly followChanges: () => void;
     readonly clear: () => void;
   }
->()("@clanki/client/Cache") {
-  static readonly layer = (changesQuery: Query<Changes>) =>
-    Layer.effect(
-      this,
-      Effect.gen(function* () {
-        const fibers = yield* FiberSet.make<unknown, ClientError>();
-        const services = yield* Effect.context<Platform | Session>();
-        const clock = yield* Clock.Clock;
-        const entries = new Set<AnyEntry>();
-        const isActive = Latch.makeUnsafe(true);
-        let stopFollowing: (() => void) | null = null;
-        const cache: Cache["Service"] = {
-          entries,
-          fork: (effect) => {
-            const fiber = Effect.runForkWith(Context.add(services, Cache, cache))(explain(effect));
-            FiberSet.addUnsafe(fibers, fiber);
-            return fiber;
-          },
-          now: () => clock.currentTimeMillisUnsafe(),
-          isActive,
-          followChanges: () => {
-            const isNeeded =
-              isActive.isOpen() &&
-              [...entries].some(({ topics, isWatched }) => topics.size > 0 && isWatched());
-            if (isNeeded) {
-              stopFollowing ??= changes.subscribe(() => undefined);
-            } else {
-              stopFollowing?.();
-              stopFollowing = null;
-            }
-          },
-          clear: () => {
-            for (const entry of entries) {
-              entry.clear();
-            }
-          },
-        };
+>("@clanki/client/Cache");
 
-        const changes = changesQuery.find(cache);
-        let last = changes.getState();
-        // For good, so that it knows what was there before.
-        changes.hold(() => {
-          const before = last;
-          last = changes.getState();
-          // The first connection counts: what was loaded before it can have changed since.
-          // A connection that never began has hidden nothing, and neither has a session that ended.
-          if (
-            before.data === undefined ||
-            last.data === undefined ||
-            (!isFollowing(before) && before.data.connection === last.data.connection)
-          ) {
-            return;
+export const makeCacheLayer = (changesQuery: Query<Changes>) =>
+  Layer.effect(
+    Cache,
+    Effect.gen(function* () {
+      const fibers = yield* FiberSet.make<unknown, ClientError>();
+      const services = yield* Effect.context<Platform | Session>();
+      const clock = yield* Clock.Clock;
+      const entries = new Set<AnyEntry>();
+      const isActive = Latch.makeUnsafe(true);
+      let stopFollowing: (() => void) | null = null;
+      const cache: typeof Cache.Service = {
+        entries,
+        fork: (effect) => {
+          const fiber = Effect.runForkWith(Context.add(services, Cache, cache))(explain(effect));
+          FiberSet.addUnsafe(fibers, fiber);
+          return fiber;
+        },
+        now: () => clock.currentTimeMillisUnsafe(),
+        isActive,
+        followChanges: () => {
+          const isNeeded =
+            isActive.isOpen() &&
+            [...entries].some(({ topics, isWatched }) => topics.size > 0 && isWatched());
+          if (isNeeded) {
+            stopFollowing ??= changes.subscribe(() => undefined);
+          } else {
+            stopFollowing?.();
+            stopFollowing = null;
           }
-          const change = getLastChange(before, last);
-          for (const { topics, refresh } of entries) {
-            if (topics.size > 0 && mayHaveChanged(before, last, [...topics])) {
-              refresh(change);
-            }
+        },
+        clear: () => {
+          for (const entry of entries) {
+            entry.clear();
           }
-        });
-        return cache;
-      }),
-    );
-}
+        },
+      };
+
+      const changes = changesQuery.find(cache);
+      let last = changes.getState();
+      // For good, so that it knows what was there before.
+      changes.hold(() => {
+        const before = last;
+        last = changes.getState();
+        // The first connection counts: what was loaded before it can have changed since.
+        // A connection that never began has hidden nothing, and neither has a session that ended.
+        if (
+          before.data === undefined ||
+          last.data === undefined ||
+          (!isFollowing(before) && before.data.connection === last.data.connection)
+        ) {
+          return;
+        }
+        const change = getLastChange(before, last);
+        for (const { topics, refresh } of entries) {
+          if (topics.size > 0 && mayHaveChanged(before, last, [...topics])) {
+            refresh(change);
+          }
+        }
+      });
+      return cache;
+    }),
+  );
 
 function makeEntry<A>(
-  cache: Cache["Service"],
+  cache: typeof Cache.Service,
   key: string,
   options: QueryOptions<A>,
   place: { readonly take: () => void; readonly leave: () => void },
@@ -573,7 +575,7 @@ type Argument = string | number;
 export function defineQuery<Args extends readonly Argument[], A>(
   describe: (...args: Args) => QueryOptions<A>,
 ): (...args: Args) => Query<A> {
-  const caches = new WeakMap<Cache["Service"], Map<string, Entry<A>>>();
+  const caches = new WeakMap<typeof Cache.Service, Map<string, Entry<A>>>();
 
   return (...args) => {
     const key = JSON.stringify(args);

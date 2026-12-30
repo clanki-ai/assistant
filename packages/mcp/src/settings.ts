@@ -3,7 +3,9 @@ import * as Context from "effect/Context";
 import type { ReportError } from "@clanki/contracts/errors";
 import type { CredentialStore } from "@clanki/db/credentials";
 
-export class McpSettings extends Context.Service<
+export type McpSettings = { readonly _: unique symbol };
+
+export const McpSettings = Context.Service<
   McpSettings,
   {
     readonly credentials: CredentialStore;
@@ -11,4 +13,4 @@ export class McpSettings extends Context.Service<
     readonly getRedirectUrl: () => string;
     readonly onError: ReportError;
   }
->()("@clanki/mcp/McpSettings") {}
+>("@clanki/mcp/McpSettings");

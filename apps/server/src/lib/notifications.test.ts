@@ -8,11 +8,11 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import { jobs } from "@clanki/db/schema";
-import { Db, query } from "@clanki/db/service";
+import { dbLayer, query } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 import { NonRetryableJobError } from "@clanki/engine/jobs";
 
-import { SessionEnds } from "./auth/session-end.ts";
+import { sessionEndsLayer } from "./auth/session-end.ts";
 import { createSession, deleteSession, findSession } from "./auth/sessions.ts";
 import {
   checkReceipt,
@@ -26,7 +26,7 @@ import {
   turnOnNotifications,
 } from "./notifications.ts";
 
-const services = Layer.merge(Db.layer, SessionEnds.layer);
+const services = Layer.merge(dbLayer, sessionEndsLayer);
 const PHONE = "ExponentPushToken[phone]";
 const TABLET = "ExponentPushToken[tablet]";
 const about = { chatId: "chat-1", about: "answer" } as const;

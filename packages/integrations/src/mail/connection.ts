@@ -336,16 +336,18 @@ function describeMistake(error: unknown): Error {
 
 export type MailConnection = Effect.Success<ReturnType<typeof signIn>>;
 
-export class MailServer extends Context.Service<
+export type MailServer = { readonly _: unique symbol };
+
+export const MailServer = Context.Service<
   MailServer,
   {
     readonly connect: (
       options: ConnectMailOptions,
     ) => Effect.Effect<MailConnection, MailError, Scope.Scope>;
   }
->()("@clanki/integrations/mail/MailServer") {
-  static readonly layer = Layer.succeed(this, { connect: signIn });
-}
+>("@clanki/integrations/mail/MailServer");
+
+export const mailServerLayer = Layer.succeed(MailServer, { connect: signIn });
 
 export const connectMail = (options: ConnectMailOptions) =>
   MailServer.use(({ connect }) => connect(options)).pipe(

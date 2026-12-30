@@ -4,7 +4,9 @@ import type { ReportError } from "@clanki/contracts/errors";
 import type { MailProvider } from "@clanki/contracts/integrations/mail/provider";
 import type { CredentialStore } from "@clanki/db/credentials";
 
-export class IntegrationSettings extends Context.Service<
+export type IntegrationSettings = { readonly _: unique symbol };
+
+export const IntegrationSettings = Context.Service<
   IntegrationSettings,
   {
     readonly credentials: CredentialStore;
@@ -12,4 +14,4 @@ export class IntegrationSettings extends Context.Service<
     /** Only for mail. */
     readonly provider: MailProvider;
   }
->()("@clanki/integrations/IntegrationSettings") {}
+>("@clanki/integrations/IntegrationSettings");

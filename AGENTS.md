@@ -121,6 +121,10 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
   AI, jobs and other devices write without one.
 - Server code uses Effect 4. Follow `lib/chats/turns.ts` in `apps/server`, and trust
   `apps/server/node_modules/effect/AGENTS.md` over what you remember: version 4 renamed a lot.
+- Write a service without a class, like `Db` in `packages/db/src/service.ts`: a type and a `const` of
+  the same name, and its layer as `dbLayer`, or `makeDbLayer()` when it takes options. Its shape is
+  `typeof Db.Service`. Without the `unique symbol` in the type, the compiler confuses services with
+  similar shapes, and misses a layer that is not there.
 - An error that becomes a response extends `AppError`, which is never reported. One that must be
   reported extends `Error`. A failed query is a defect.
 - A check that protects something fails, instead of answering false. Never catch or ignore that.

@@ -15,19 +15,19 @@ import type { IntegrationContract } from "./contracts/types.ts";
 import {
   connectIcloud,
   disconnectIcloud,
-  IcloudSync,
+  icloudSyncLayer,
   startIcloud,
   stopIcloud,
   syncIcloud,
 } from "./icloud/icloud-sync.ts";
 import { requireIntegration } from "./integrations.ts";
-import { MailServer } from "./mail/connection.ts";
+import { mailServerLayer } from "./mail/connection.ts";
 import { mailSyncJob } from "./mail/job.ts";
-import { LoginLimit } from "./mail/login-limit.ts";
+import { loginLimitLayer } from "./mail/login-limit.ts";
 import {
   connectMailbox,
   disconnectMailbox,
-  MailSync,
+  mailSyncLayer,
   runMailSyncJob,
   startMailboxes,
   stopMailboxes,
@@ -44,10 +44,10 @@ export { chooseCalendar, listIcloudCalendars, type IcloudSync } from "./icloud/i
 
 /** Begins no work: that is for `startIntegrations`. */
 export const integrationsLayer = Layer.mergeAll(
-  LoginLimit.layer,
-  MailServer.layer,
-  MailSync.layer,
-  IcloudSync.layer,
+  loginLimitLayer,
+  mailServerLayer,
+  mailSyncLayer,
+  icloudSyncLayer,
 );
 
 export type IntegrationServices =

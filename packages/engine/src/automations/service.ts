@@ -14,8 +14,10 @@ import { makeScheduler } from "./scheduler.ts";
 /** What automations need from the app around them, next to `ConnectedTools`. */
 export type AutomationsOptions<R> = StepServices<R> & { onError: ReportError };
 
+export type Automations = { readonly _: unique symbol };
+
 /** Saves a run for each row and time that starts an automation. The job runner does them. */
-export class Automations extends Context.Service<
+export const Automations = Context.Service<
   Automations,
   {
     /** Starts the schedules. Not part of the layer, because the server first cleans up at startup. */
@@ -27,10 +29,10 @@ export class Automations extends Context.Service<
       context: JobContext,
     ) => ReturnType<typeof executeAutomationRun>;
   }
->()("@clanki/engine/automations/Automations") {
-  static readonly layer = <R>(options: AutomationsOptions<R>) =>
-    Layer.effect(this, makeAutomations(options));
-}
+>("@clanki/engine/automations/Automations");
+
+export const makeAutomationsLayer = <R>(options: AutomationsOptions<R>) =>
+  Layer.effect(Automations, makeAutomations(options));
 
 const makeAutomations = Effect.fnUntraced(function* <R>({
   generate,

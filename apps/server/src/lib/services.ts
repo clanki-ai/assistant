@@ -5,21 +5,21 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 
 import { AppError } from "@clanki/contracts/errors";
-import { EntityQueries } from "@clanki/db/entity-queries";
-import { Db } from "@clanki/db/service";
+import { entityQueriesLayer } from "@clanki/db/entity-queries";
+import { dbLayer } from "@clanki/db/service";
 import { integrationsLayer } from "@clanki/integrations";
-import { McpServers } from "@clanki/mcp/servers";
-import { McpSignIns } from "@clanki/mcp/sign-in";
-import { AiRequests } from "#/lib/ai/requests.ts";
-import { SignIns } from "#/lib/ai/sign-in.ts";
-import { FailureLimiter } from "#/lib/auth/limiter.ts";
-import { PhoneAddress } from "#/lib/auth/phone-address.ts";
-import { SessionEnds } from "#/lib/auth/session-end.ts";
-import { Tailscale } from "#/lib/auth/tailscale.ts";
+import { mcpServersLayer } from "@clanki/mcp/servers";
+import { mcpSignInsLayer } from "@clanki/mcp/sign-in";
+import { aiRequestsLayer } from "#/lib/ai/requests.ts";
+import { signInsLayer } from "#/lib/ai/sign-in.ts";
+import { failureLimiterLayer } from "#/lib/auth/limiter.ts";
+import { phoneAddressLayer } from "#/lib/auth/phone-address.ts";
+import { sessionEndsLayer } from "#/lib/auth/session-end.ts";
+import { tailscaleLayer } from "#/lib/auth/tailscale.ts";
 import { automationsLayer } from "#/lib/automations.ts";
-import { Turns } from "#/lib/chats/index.ts";
+import { turnsLayer } from "#/lib/chats/index.ts";
 import { connectedToolsLayer } from "#/lib/connected-tools/index.ts";
-import { Connect } from "#/lib/connect/service.ts";
+import { connectLayer } from "#/lib/connect/service.ts";
 import { integrationSettings } from "#/lib/integrations.ts";
 import { jobRunnerLayer } from "#/lib/jobs.ts";
 import { mcpSettings } from "#/lib/mcp.ts";
@@ -30,22 +30,22 @@ const layer = jobRunnerLayer.pipe(
   // What the jobs use, so it stops after them.
   Layer.provideMerge(
     Layer.mergeAll(
-      AiRequests.layer,
-      Connect.layer,
-      FailureLimiter.layer,
-      PhoneAddress.layer,
-      SessionEnds.layer,
-      SignIns.layer,
-      Tailscale.layer,
-      Turns.layer,
+      aiRequestsLayer,
+      connectLayer,
+      failureLimiterLayer,
+      phoneAddressLayer,
+      sessionEndsLayer,
+      signInsLayer,
+      tailscaleLayer,
+      turnsLayer,
       integrationsLayer,
       integrationSettings,
-      McpServers.layer,
-      McpSignIns.layer,
+      mcpServersLayer,
+      mcpSignInsLayer,
       mcpSettings,
     ),
   ),
-  Layer.provideMerge(Layer.merge(Db.layer, EntityQueries.layer)),
+  Layer.provideMerge(Layer.merge(dbLayer, entityQueriesLayer)),
 );
 
 export type Services = Layer.Success<typeof layer>;

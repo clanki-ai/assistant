@@ -50,7 +50,9 @@ type Download = {
 /** At the start of the ID of an event that an automation added. */
 export const AUTOMATION_UID = "clanki-automation-";
 
-export class IcloudSync extends Context.Service<
+export type IcloudSync = { readonly _: unique symbol };
+
+export const IcloudSync = Context.Service<
   IcloudSync,
   {
     /** Only for writing, so that a slow answer of Apple does not hold up a disconnect. */
@@ -66,18 +68,18 @@ export class IcloudSync extends Context.Service<
     readonly downloads: Map<number, ReadonlyMap<string, Download>>;
     readonly eraser: FiberHandle.FiberHandle;
   }
->()("@clanki/integrations/icloud/IcloudSync") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.all({
-      changes: Semaphore.make(1),
-      exchanges: Semaphore.make(1),
-      polling: FiberMap.make<number>(),
-      downloads: Effect.sync(() => new Map<number, ReadonlyMap<string, Download>>()),
-      eraser: FiberHandle.make(),
-    }),
-  );
-}
+>("@clanki/integrations/icloud/IcloudSync");
+
+export const icloudSyncLayer = Layer.effect(
+  IcloudSync,
+  Effect.all({
+    changes: Semaphore.make(1),
+    exchanges: Semaphore.make(1),
+    polling: FiberMap.make<number>(),
+    downloads: Effect.sync(() => new Map<number, ReadonlyMap<string, Download>>()),
+    eraser: FiberHandle.make(),
+  }),
+);
 
 export const findAccounts = query((db) =>
   db

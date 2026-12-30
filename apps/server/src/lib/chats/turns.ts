@@ -155,7 +155,9 @@ type Lock = { semaphore: Semaphore.Semaphore; users: number };
  */
 const MAX_TASKS = 4;
 
-export class Turns extends Context.Service<
+export type Turns = { readonly _: unique symbol };
+
+export const Turns = Context.Service<
   Turns,
   {
     readonly running: Map<string, Turn>;
@@ -167,20 +169,20 @@ export class Turns extends Context.Service<
     readonly deliveries: Queue.Queue<null>;
     readonly delivering: FiberHandle.FiberHandle;
   }
->()("@clanki/server/chats/Turns") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.all({
-      running: Effect.sync(() => new Map<string, Turn>()),
-      fibers: FiberMap.make<string>(),
-      locks: Effect.sync(() => new Map<string, Lock>()),
-      places: Semaphore.make(MAX_TASKS),
-      deliveries: Queue.sliding<null>(1),
-      // Made last, so that it stops first, and starts nothing while the answers stop.
-      delivering: FiberHandle.make(),
-    }),
-  );
-}
+>("@clanki/server/chats/Turns");
+
+export const turnsLayer = Layer.effect(
+  Turns,
+  Effect.all({
+    running: Effect.sync(() => new Map<string, Turn>()),
+    fibers: FiberMap.make<string>(),
+    locks: Effect.sync(() => new Map<string, Lock>()),
+    places: Semaphore.make(MAX_TASKS),
+    deliveries: Queue.sliding<null>(1),
+    // Made last, so that it stops first, and starts nothing while the answers stop.
+    delivering: FiberHandle.make(),
+  }),
+);
 
 export class NoRoomForTask extends AppError {
   readonly _tag = "NoRoomForTask";

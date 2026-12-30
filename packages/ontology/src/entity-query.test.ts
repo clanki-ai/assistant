@@ -10,9 +10,9 @@ import * as Pool from "effect/Pool";
 import * as TestClock from "effect/testing/TestClock";
 import { beforeEach } from "vite-plus/test";
 
-import { EntityQueries } from "@clanki/db/entity-queries";
+import { EntityQueries, entityQueriesLayer } from "@clanki/db/entity-queries";
 import { spaces, spaceTables } from "@clanki/db/schema";
-import { Db, query as queryDatabase } from "@clanki/db/service";
+import { dbLayer, query as queryDatabase } from "@clanki/db/service";
 import { runWithDb, setUpTestDatabase } from "@clanki/db/testing";
 
 import { createEntity } from "./entities.ts";
@@ -116,7 +116,7 @@ const outOfReach: Array<[what: string, query: string]> = [
 ];
 
 // One process answers all of these, as in the app.
-layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it) => {
+layer(Layer.provideMerge(entityQueriesLayer, dbLayer))("reading entities", (it) => {
   it.effect("gives the rows of entities, and says which it read", () =>
     Effect.gen(function* () {
       const answer = yield* run(

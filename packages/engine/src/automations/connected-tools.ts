@@ -27,8 +27,10 @@ export type ToolCall = ToolName & {
 
 export type ToolAnswer = { text: string; structured: Record<string, unknown> | null };
 
+export type ConnectedTools = { readonly _: unique symbol };
+
 /** The tools of everything that Clanki is connected to, which only the app around this knows. */
-export class ConnectedTools extends Context.Service<
+export const ConnectedTools = Context.Service<
   ConnectedTools,
   {
     /** Null for a tool that the user does not have. */
@@ -39,7 +41,7 @@ export class ConnectedTools extends Context.Service<
      */
     readonly call: (call: ToolCall) => Effect.Effect<ToolAnswer, AppError | NonRetryableJobError>;
   }
->()("@clanki/engine/automations/ConnectedTools") {}
+>("@clanki/engine/automations/ConnectedTools");
 
 export const findStepTools = Effect.fnUntraced(function* (
   userId: string,

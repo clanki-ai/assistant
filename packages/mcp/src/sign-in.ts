@@ -72,7 +72,9 @@ type SignIn = {
   readonly outcome: Deferred.Deferred<string, McpError | McpServerNotFound>;
 };
 
-export class McpSignIns extends Context.Service<
+export type McpSignIns = { readonly _: unique symbol };
+
+export const McpSignIns = Context.Service<
   McpSignIns,
   {
     /** It can be over before Clanki asks how it went. */
@@ -81,16 +83,16 @@ export class McpSignIns extends Context.Service<
     /** Each waits until the user typed a code, and ends by itself after its sign-in. */
     readonly codes: FiberSet.FiberSet;
   }
->()("@clanki/mcp/McpSignIns") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.all({
-      current: Effect.sync(() => ({ signIn: null })),
-      expiry: FiberHandle.make(),
-      codes: FiberSet.make(),
-    }),
-  );
-}
+>("@clanki/mcp/McpSignIns");
+
+export const mcpSignInsLayer = Layer.effect(
+  McpSignIns,
+  Effect.all({
+    current: Effect.sync(() => ({ signIn: null })),
+    expiry: FiberHandle.make(),
+    codes: FiberSet.make(),
+  }),
+);
 
 /** Changes nothing about a server that is saved already, or is being saved. */
 const endSignIn = Effect.fnUntraced(function* (signIn: SignIn, reason: string) {

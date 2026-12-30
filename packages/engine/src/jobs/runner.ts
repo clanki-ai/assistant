@@ -38,18 +38,20 @@ type JobRunnerOptions<R> = {
   endLimit: Duration.Input;
 };
 
+export type JobRunner = { readonly _: unique symbol };
+
 /** Runs a job at least once: again when the process dies, so handlers must cope with repeats. */
-export class JobRunner extends Context.Service<
+export const JobRunner = Context.Service<
   JobRunner,
   {
     /** Not part of the layer, because the server first cleans up at startup. */
     readonly start: Effect.Effect<void>;
     readonly stop: (grace: Duration.Input) => Effect.Effect<void>;
   }
->()("@clanki/engine/jobs/JobRunner") {
-  static readonly layer = <R>(options: JobRunnerOptions<R>) =>
-    Layer.effect(this, makeJobRunner(options));
-}
+>("@clanki/engine/jobs/JobRunner");
+
+export const makeJobRunnerLayer = <R>(options: JobRunnerOptions<R>) =>
+  Layer.effect(JobRunner, makeJobRunner(options));
 
 // The message is stored and logged, so it must not hold the values of a failed statement.
 function toError(cause: Cause.Cause<unknown>): Error {

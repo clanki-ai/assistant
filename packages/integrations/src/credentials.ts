@@ -9,7 +9,7 @@ import type { IntegrationSettings } from "./settings.ts";
 
 const ERASE_RETRY = "30 seconds";
 
-type CredentialSettings = IntegrationSettings["Service"];
+type CredentialSettings = typeof IntegrationSettings.Service;
 
 type CredentialKind = "mail" | "icloud";
 

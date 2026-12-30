@@ -8,7 +8,7 @@ import { beforeEach, vi } from "vite-plus/test";
 import type { ReportError } from "@clanki/contracts/errors";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 
-import { connectMail, MailServer } from "./connection.ts";
+import { connectMail, mailServerLayer } from "./connection.ts";
 
 const KEY = "abcdefghijklmnop";
 const onError = vi.fn<ReportError>();
@@ -53,7 +53,7 @@ it.effect("lists messages, and not what the server tells about a flag in between
     });
 
     expect(found).toStrictEqual([{ uid: 7, id: "10", receivedAt: new Date(1) }]);
-  }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
+  }).pipe(Effect.scoped, Effect.provide(mailServerLayer)),
 );
 
 it.effect("reports a mistake in the library at once, and asks for another connection", () =>
@@ -69,7 +69,7 @@ it.effect("reports a mistake in the library at once, and asks for another connec
       { source: "mail_connection" },
     );
     expect(inspect(onError.mock.calls, { depth: 10, showHidden: true })).not.toContain(KEY);
-  }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
+  }).pipe(Effect.scoped, Effect.provide(mailServerLayer)),
 );
 
 it.effect("tells when the structure of a message cannot be read, so that its source is", () =>
@@ -79,7 +79,7 @@ it.effect("tells when the structure of a message cannot be read, so that its sou
     const connection = yield* signIn;
 
     expect(yield* connection.readMessage(7)).toMatchObject({ structure: null });
-  }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
+  }).pipe(Effect.scoped, Effect.provide(mailServerLayer)),
 );
 
 it.effect("tells that a message is why the connection ended", () =>
@@ -94,7 +94,7 @@ it.effect("tells that a message is why the connection ended", () =>
     expect(yield* Effect.flip(connection.readMessage(1))).toMatchObject({
       code: "mail_message_unreadable",
     });
-  }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
+  }).pipe(Effect.scoped, Effect.provide(mailServerLayer)),
 );
 
 it.effect("does not leave all mail when the server hides spam", () =>
@@ -102,5 +102,5 @@ it.effect("does not leave all mail when the server hides spam", () =>
     const connection = yield* signIn;
     expect(yield* connection.listDiscardedIds).toBeNull();
     expect(mailboxOpen).not.toHaveBeenCalled();
-  }).pipe(Effect.scoped, Effect.provide(MailServer.layer)),
+  }).pipe(Effect.scoped, Effect.provide(mailServerLayer)),
 );

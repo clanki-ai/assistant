@@ -9,12 +9,16 @@ const MAX_KEYS = 1_000;
 
 type Window = { failures: number; endsAt: number };
 
-export class FailureLimiter extends Context.Service<
+export type FailureLimiter = { readonly _: unique symbol };
+
+export const FailureLimiter = Context.Service<
   FailureLimiter,
   { readonly windows: Map<string, Window> }
->()("@clanki/server/auth/FailureLimiter") {
-  static readonly layer = Layer.sync(this, () => ({ windows: new Map<string, Window>() }));
-}
+>("@clanki/server/auth/FailureLimiter");
+
+export const failureLimiterLayer = Layer.sync(FailureLimiter, () => ({
+  windows: new Map<string, Window>(),
+}));
 
 export const countFailure = Effect.fnUntraced(function* (key: string) {
   const { windows } = yield* FailureLimiter;

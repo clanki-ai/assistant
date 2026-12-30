@@ -7,6 +7,7 @@ import { noHooklessUseFunction } from "./rules/no-hookless-use-function.ts";
 import { noRawErrorAlert } from "./rules/no-raw-error-alert.ts";
 import { noRawSchema } from "./rules/no-raw-schema.ts";
 import { noRealTimeWaitInTests } from "./rules/no-real-time-wait-in-tests.ts";
+import { noServiceClass } from "./rules/no-service-class.ts";
 import { noTestInLoop } from "./rules/no-test-in-loop.ts";
 import { noTestTimeoutOrUnreasonedSkip } from "./rules/no-test-timeout-or-unreasoned-skip.ts";
 import { noThrowInEffect } from "./rules/no-throw-in-effect.ts";
@@ -28,6 +29,7 @@ export default definePlugin({
     "no-raw-error-alert": noRawErrorAlert,
     "no-raw-schema": noRawSchema,
     "no-real-time-wait-in-tests": noRealTimeWaitInTests,
+    "no-service-class": noServiceClass,
     "no-test-in-loop": noTestInLoop,
     "no-test-timeout-or-unreasoned-skip": noTestTimeoutOrUnreasonedSkip,
     "no-throw-in-effect": noThrowInEffect,

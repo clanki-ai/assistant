@@ -77,6 +77,8 @@ export default defineConfig({
       "eslint/max-lines-per-function": "off",
       "eslint/no-await-in-loop": "off",
       "eslint/no-negated-condition": "off",
+      // It refuses a type and a value of one name. TypeScript finds real duplicates.
+      "eslint/no-redeclare": "off",
       "eslint/require-await": "off",
       "eslint/require-unicode-regexp": "off",
       "typescript/prefer-readonly-parameter-types": "off",
@@ -347,6 +349,7 @@ export default defineConfig({
       "clanki/no-hookless-use-function": "error",
       "clanki/no-raw-error-alert": "error",
       "clanki/no-real-time-wait-in-tests": "error",
+      "clanki/no-service-class": "error",
       "clanki/no-test-in-loop": "error",
       "clanki/no-test-timeout-or-unreasoned-skip": "error",
       "clanki/no-throw-in-effect": "error",

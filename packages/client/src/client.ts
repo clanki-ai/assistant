@@ -18,8 +18,8 @@ export type Client = {
   ) => () => void;
   readonly pause: () => void;
   readonly resume: () => void;
-  readonly cache: Cache["Service"];
-  readonly session: Session["Service"];
+  readonly cache: typeof Cache.Service;
+  readonly session: typeof Session.Service;
 };
 
 /** The layer has to be ready at once. */

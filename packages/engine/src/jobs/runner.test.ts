@@ -14,7 +14,8 @@ import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import type { ReportError } from "@clanki/contracts/errors";
 import { jobs } from "@clanki/db/schema";
-import { Db, query } from "@clanki/db/service";
+import type { Db } from "@clanki/db/service";
+import { dbLayer, query } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 
 import {
@@ -22,6 +23,7 @@ import {
   handleJob,
   JobPostponed,
   JobRunner,
+  makeJobRunnerLayer,
   NonRetryableJobError,
   type JobContext,
   type JobType,
@@ -55,7 +57,7 @@ type Handler = Parameters<typeof handleJob<{ name: string }, Db>>[1];
 
 const makeRunner = (handler: Handler) =>
   Layer.build(
-    JobRunner.layer({ handlers: [handleJob(greet, handler)], onError, endLimit: "5 seconds" }),
+    makeJobRunnerLayer({ handlers: [handleJob(greet, handler)], onError, endLimit: "5 seconds" }),
   ).pipe(Effect.map((services) => Context.get(services, JobRunner)));
 
 const startRunner = (handler: Handler) => Effect.tap(makeRunner(handler), ({ start }) => start);
@@ -106,7 +108,7 @@ it.effect("retries a failing job, waiting longer each time", () =>
     const [first = Number.NaN, second = Number.NaN, third = Number.NaN] = startedAt;
     expect(second - first).toBeGreaterThanOrEqual(10_000);
     expect(third - second).toBeGreaterThanOrEqual(20_000);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("counts an attempt that something else interrupted as failed", () =>
@@ -117,7 +119,7 @@ it.effect("counts an attempt that something else interrupted as failed", () =>
     expect(yield* passTimeUntil((rows) => rows[0]?.lastError !== null)).toMatchObject([
       { attempts: 1, lockedBy: null },
     ]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("records a job that keeps failing and reports it once", () =>
@@ -133,7 +135,7 @@ it.effect("records a job that keeps failing and reports it once", () =>
     expect(run).toHaveBeenCalledTimes(MAX_ATTEMPTS);
     expect(onFailed).toHaveBeenCalledOnce();
     expect(onError).toHaveBeenCalledOnce();
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("does not retry when a handler says it is pointless", () =>
@@ -144,7 +146,7 @@ it.effect("does not retry when a handler says it is pointless", () =>
 
     expect(yield* untilFailed).toMatchObject([{ lastError: "no key" }]);
     expect(run).toHaveBeenCalledOnce();
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("stores and logs a failed statement without its values", () =>
@@ -166,7 +168,7 @@ it.effect("stores and logs a failed statement without its values", () =>
     );
     expect(written).toContain("INSERT INTO missing");
     expect(written).not.toContain("in-the-row");
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("gives every checkpoint its own set of attempts", () =>
@@ -187,7 +189,7 @@ it.effect("gives every checkpoint its own set of attempts", () =>
 
     yield* passTimeUntil((rows) => rows.length === 0, skipDelay);
     expect(calls).toBe(2 * MAX_ATTEMPTS - 1);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("takes over a job from a dead process only after its lease ends", () =>
@@ -205,7 +207,7 @@ it.effect("takes over a job from a dead process only after its lease ends", () =
 
     yield* untilDone;
     expect(startedAt).toBeGreaterThanOrEqual(NOW + 9_000);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("gives up on a job that killed the process at every attempt", () =>
@@ -221,7 +223,7 @@ it.effect("gives up on a job that killed the process at every attempt", () =>
     yield* untilFailed;
     expect(run).not.toHaveBeenCalled();
     expect(onFailed).toHaveBeenCalledOnce();
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("does not start a job twice while it outlasts its lease", () =>
@@ -241,7 +243,7 @@ it.effect("does not start a job twice while it outlasts its lease", () =>
 
     yield* untilDone;
     expect(run).toHaveBeenCalledOnce();
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 const makeEndless = Effect.gen(function* () {
@@ -273,7 +275,7 @@ it.effect("hands an interrupted job back at shutdown, once it has ended, without
     expect(yield* storedJobs).toMatchObject([
       { status: "pending", attempts: 0, lockedBy: null, lockedUntil: null },
     ]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("hands a job back when the services stop", () =>
@@ -283,7 +285,7 @@ it.effect("hands a job back when the services stop", () =>
     yield* Effect.scoped(Effect.andThen(startRunner({ run }), untilStarted));
 
     expect(yield* storedJobs).toMatchObject([{ status: "pending", attempts: 0, lockedBy: null }]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect(
@@ -304,7 +306,7 @@ it.effect(
       yield* passTimeUntil(() => stopping.pollUnsafe() !== undefined);
 
       expect(yield* storedJobs).toMatchObject([{ status: "pending", attempts: 0, lockedBy: null }]);
-    }).pipe(Effect.provide(Db.layer)),
+    }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("stops without a job that does not end, which keeps its lease until it does", () =>
@@ -336,7 +338,7 @@ it.effect("stops without a job that does not end, which keeps its lease until it
     expect(yield* passTimeUntil((rows) => rows[0]?.lockedBy === null)).toMatchObject([
       { status: "pending", attempts: 0 },
     ]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("keeps trying a job that has to wait, without counting that as a failure", () =>
@@ -356,7 +358,7 @@ it.effect("keeps trying a job that has to wait, without counting that as a failu
 
     expect(tries).toBe(MAX_ATTEMPTS + 2);
     expect(onError).not.toHaveBeenCalled();
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("fails a job at once when its payload cannot be read", () =>
@@ -367,7 +369,7 @@ it.effect("fails a job at once when its payload cannot be read", () =>
 
     expect(yield* untilFailed).toMatchObject([{ attempts: 1, lockedBy: null }]);
     expect(onError).toHaveBeenCalledOnce();
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("lets a job finish at shutdown when that does not take long", () =>
@@ -384,7 +386,7 @@ it.effect("lets a job finish at shutdown when that does not take long", () =>
     yield* Fiber.join(stopping);
 
     expect(yield* storedJobs).toStrictEqual([]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("interrupts a job that somebody else has taken over, and leaves it to them", () =>
@@ -399,7 +401,7 @@ it.effect("interrupts a job that somebody else has taken over, and leaves it to 
     yield* passTimeUntil(() => holdersAtEnd.length > 0);
 
     expect(yield* storedJobs).toMatchObject([{ lockedBy: "other", lockedUntil, attempts: 1 }]);
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );
 
 it.effect("takes no job before it is started", () =>
@@ -413,5 +415,5 @@ it.effect("takes no job before it is started", () =>
     yield* start;
     yield* untilDone;
     expect(run).toHaveBeenCalledOnce();
-  }).pipe(Effect.provide(Db.layer)),
+  }).pipe(Effect.provide(dbLayer)),
 );

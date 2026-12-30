@@ -9,7 +9,7 @@ import type { ReportError } from "@clanki/contracts/errors";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { createCredentialStore } from "@clanki/db/credentials";
 import { integrations, storedCredentials } from "@clanki/db/schema";
-import { Db } from "@clanki/db/service";
+import { dbLayer } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 
@@ -18,7 +18,7 @@ import {
   chooseCalendar,
   connectIcloud,
   disconnectIcloud,
-  IcloudSync,
+  icloudSyncLayer,
   startIcloud,
   stopIcloud,
   syncIcloud,
@@ -122,13 +122,13 @@ afterEach(() => {
 });
 
 const services = Layer.mergeAll(
-  IcloudSync.layer,
+  icloudSyncLayer,
   Layer.succeed(IntegrationSettings, {
     provider: gmail,
     credentials: createCredentialStore({ find: () => "secret", findOrCreate: () => "secret" }),
     onError,
   }),
-).pipe(Layer.provideMerge(Db.layer));
+).pipe(Layer.provideMerge(dbLayer));
 
 const listEvents = () =>
   Effect.promise(async () => {

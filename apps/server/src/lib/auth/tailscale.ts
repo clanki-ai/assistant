@@ -23,7 +23,9 @@ const TIMEOUT = "90 seconds";
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 
-export class Tailscale extends Context.Service<
+export type Tailscale = { readonly _: unique symbol };
+
+export const Tailscale = Context.Service<
   Tailscale,
   {
     readonly turn: Semaphore.Semaphore;
@@ -31,17 +33,17 @@ export class Tailscale extends Context.Service<
     readonly checks: FiberSet.FiberSet;
     readonly state: { turnedOff: number; pauseMs: number };
   }
->()("@clanki/server/auth/Tailscale") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.all({
-      turn: Semaphore.make(1),
-      pause: FiberHandle.make(),
-      checks: FiberSet.make(),
-      state: Effect.sync(() => ({ turnedOff: 0, pauseMs: FIRST_PAUSE_MS })),
-    }),
-  );
-}
+>("@clanki/server/auth/Tailscale");
+
+export const tailscaleLayer = Layer.effect(
+  Tailscale,
+  Effect.all({
+    turn: Semaphore.make(1),
+    pause: FiberHandle.make(),
+    checks: FiberSet.make(),
+    state: Effect.sync(() => ({ turnedOff: 0, pauseMs: FIRST_PAUSE_MS })),
+  }),
+);
 
 type Action = TailscaleRequest["action"];
 type Ask = (action: Action) => Effect.Effect<TailscaleState, ParentError, Tailscale>;

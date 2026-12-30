@@ -64,9 +64,10 @@ const createLoginLimit = Effect.gen(function* () {
   };
 });
 
-export class LoginLimit extends Context.Service<
-  LoginLimit,
-  Effect.Success<typeof createLoginLimit>
->()("@clanki/integrations/mail/LoginLimit") {
-  static readonly layer = Layer.effect(this, createLoginLimit);
-}
+export type LoginLimit = { readonly _: unique symbol };
+
+export const LoginLimit = Context.Service<LoginLimit, Effect.Success<typeof createLoginLimit>>(
+  "@clanki/integrations/mail/LoginLimit",
+);
+
+export const loginLimitLayer = Layer.effect(LoginLimit, createLoginLimit);

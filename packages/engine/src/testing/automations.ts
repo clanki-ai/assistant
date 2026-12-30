@@ -5,14 +5,14 @@ import type { ReportError } from "@clanki/contracts/errors";
 
 import {
   automationRunHandler,
-  Automations,
+  makeAutomationsLayer,
   type AutomationsOptions,
 } from "../automations/service.ts";
 
 const notPartOfThis = () => Effect.die(new Error("Not part of this test"));
 
 export const automationsWith = (options: Partial<AutomationsOptions<never>> = {}) =>
-  Automations.layer({
+  makeAutomationsLayer({
     generate: notPartOfThis,
     sendNotification: notPartOfThis,
     startTask: notPartOfThis,

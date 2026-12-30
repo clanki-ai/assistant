@@ -30,8 +30,10 @@ type State = {
 };
 const NOT_CONNECTED: State = { isConnected: false, account: null, signIn: null };
 
+export type Connect = { readonly _: unique symbol };
+
 /** The connection of this server to the relay, through which its devices reach it. */
-export class Connect extends Context.Service<
+export const Connect = Context.Service<
   Connect,
   {
     readonly turn: Semaphore.Semaphore;
@@ -39,17 +41,17 @@ export class Connect extends Context.Service<
     readonly answer: Deferred.Deferred<AnswerDevice>;
     readonly state: State;
   }
->()("@clanki/server/connect/Connect") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.all({
-      turn: Semaphore.make(1),
-      connection: FiberHandle.make(),
-      answer: Deferred.make<AnswerDevice>(),
-      state: Effect.sync(() => ({ ...NOT_CONNECTED })),
-    }),
-  );
-}
+>("@clanki/server/connect/Connect");
+
+export const connectLayer = Layer.effect(
+  Connect,
+  Effect.all({
+    turn: Semaphore.make(1),
+    connection: FiberHandle.make(),
+    answer: Deferred.make<AnswerDevice>(),
+    state: Effect.sync(() => ({ ...NOT_CONNECTED })),
+  }),
+);
 
 /** Most of what the relay says, it said before. */
 function changeState(state: State, changes: Partial<State>) {

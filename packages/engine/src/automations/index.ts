@@ -14,4 +14,4 @@ export {
   updateAutomation,
 } from "./registry.ts";
 export { listAutomationRuns, searchAutomationRuns } from "./runs.ts";
-export { automationRunHandler, Automations } from "./service.ts";
+export { automationRunHandler, Automations, makeAutomationsLayer } from "./service.ts";

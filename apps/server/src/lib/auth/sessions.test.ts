@@ -6,10 +6,10 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
-import { Db } from "@clanki/db/service";
+import { dbLayer } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 
-import { SessionEnds } from "./session-end.ts";
+import { sessionEndsLayer } from "./session-end.ts";
 import {
   createSession,
   deleteAllSessions,
@@ -20,7 +20,7 @@ import {
   whileSessionLasts,
 } from "./sessions.ts";
 
-const services = Layer.merge(Db.layer, SessionEnds.layer);
+const services = Layer.merge(dbLayer, sessionEndsLayer);
 
 setUpTestDatabase();
 

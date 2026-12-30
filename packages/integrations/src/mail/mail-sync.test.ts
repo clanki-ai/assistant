@@ -17,11 +17,11 @@ import type { ReportError } from "@clanki/contracts/errors";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { parseJsonRecord } from "@clanki/contracts/parse";
 import { topics } from "@clanki/contracts/topics";
-import { type Database, Db } from "@clanki/db/service";
+import { type Database, Db, dbLayer } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
 import { createCredentialStore } from "@clanki/db/credentials";
 import { integrations, integrationSyncRuns, jobs, storedCredentials } from "@clanki/db/schema";
-import { EntityQueries } from "@clanki/db/entity-queries";
+import { entityQueriesLayer } from "@clanki/db/entity-queries";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { createEntity } from "@clanki/ontology/entities";
 import { createLink } from "@clanki/ontology/links";
@@ -29,13 +29,13 @@ import { deleteRow, insertRows, listRows } from "@clanki/ontology/rows";
 
 import { requireIntegration } from "../integrations.ts";
 import { IntegrationSettings } from "../settings.ts";
-import { connectMail, MailServer, type ConnectMailOptions } from "./connection.ts";
+import { connectMail, MailServer, mailServerLayer, type ConnectMailOptions } from "./connection.ts";
 import { createMailError, type MailError } from "./errors.ts";
-import { LoginLimit } from "./login-limit.ts";
+import { LoginLimit, loginLimitLayer } from "./login-limit.ts";
 import {
   connectMailbox,
   disconnectMailbox,
-  MailSync,
+  mailSyncLayer,
   runMailSyncJob,
   stopMailboxes,
   syncMailboxNow,
@@ -162,9 +162,9 @@ const settings = Layer.succeed(IntegrationSettings, {
   onError,
 });
 const services = Layer.mergeAll(
-  EntityQueries.layer,
-  LoginLimit.layer,
-  MailSync.layer,
+  entityQueriesLayer,
+  loginLimitLayer,
+  mailSyncLayer,
   settings,
   Layer.succeed(MailServer, { connect: (options) => mail.connect(options) }),
 ).pipe(
@@ -174,7 +174,7 @@ const services = Layer.mergeAll(
       Effect.map(Db, ({ query }) => ({
         query: (run) => Effect.tap(query(run), () => afterQuery),
       })),
-    ).pipe(Layer.provide(Db.layer)),
+    ).pipe(Layer.provide(dbLayer)),
   ),
 );
 
@@ -268,7 +268,7 @@ it.effect("explains a refused connection without the password", () =>
     );
     expect(error).toMatchObject({ code: "mail_unreachable" });
     expect(inspect(error, { depth: 10, showHidden: true })).not.toContain(KEY);
-  }).pipe(Effect.provide(MailServer.layer)),
+  }).pipe(Effect.provide(mailServerLayer)),
 );
 
 it.effect("connects again after a drop, and waits longer each time that fails", () =>

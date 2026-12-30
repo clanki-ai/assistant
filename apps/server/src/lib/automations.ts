@@ -1,4 +1,4 @@
-import { Automations } from "@clanki/engine/automations";
+import { makeAutomationsLayer } from "@clanki/engine/automations";
 import { JobPostponed } from "@clanki/engine/jobs";
 import * as Effect from "effect/Effect";
 
@@ -7,7 +7,7 @@ import { NoRoomForTask, startThreadTask, type TurnServices } from "#/lib/chats/i
 import { sendAutomationNotification } from "#/lib/notifications.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-export const automationsLayer = Automations.layer<TurnServices>({
+export const automationsLayer = makeAutomationsLayer<TurnServices>({
   generate: generateStructured,
   sendNotification: sendAutomationNotification,
   startTask: ({ userId, modelChoice, ...task }) =>

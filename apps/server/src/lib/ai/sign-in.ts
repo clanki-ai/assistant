@@ -50,19 +50,21 @@ type SignIn = {
   readonly ended: Deferred.Deferred<void, SignInFailed>;
 };
 
-export class SignIns extends Context.Service<
+export type SignIns = { readonly _: unique symbol };
+
+export const SignIns = Context.Service<
   SignIns,
   {
     /** The last one can be over before the page asks how it went. */
     readonly last: Map<ProviderName, SignIn>;
     readonly fibers: FiberMap.FiberMap<ProviderName>;
   }
->()("@clanki/server/ai/SignIns") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.map(FiberMap.make<ProviderName>(), (fibers) => ({ last: new Map(), fibers })),
-  );
-}
+>("@clanki/server/ai/SignIns");
+
+export const signInsLayer = Layer.effect(
+  SignIns,
+  Effect.map(FiberMap.make<ProviderName>(), (fibers) => ({ last: new Map(), fibers })),
+);
 
 /** Only our own words: the text of other errors can hold anything. */
 function describeFailure(cause: Cause.Cause<AppError>): SignInFailed {

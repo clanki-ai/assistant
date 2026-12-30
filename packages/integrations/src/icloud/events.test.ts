@@ -9,7 +9,7 @@ import { afterEach, beforeEach, vi } from "vite-plus/test";
 import type { ReportError } from "@clanki/contracts/errors";
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
 import { createCredentialStore } from "@clanki/db/credentials";
-import { Db } from "@clanki/db/service";
+import { dbLayer } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 
@@ -18,7 +18,7 @@ import { addEvent, changeEvent, deleteEvent, planChange, planDeletion } from "./
 import {
   chooseCalendar,
   connectIcloud,
-  IcloudSync,
+  icloudSyncLayer,
   stopIcloud,
   syncIcloud,
 } from "./icloud-sync.ts";
@@ -118,13 +118,13 @@ afterEach(() => {
 });
 
 const services = Layer.mergeAll(
-  IcloudSync.layer,
+  icloudSyncLayer,
   Layer.succeed(IntegrationSettings, {
     provider: gmail,
     credentials: createCredentialStore({ find: () => "secret", findOrCreate: () => "secret" }),
     onError: vi.fn<ReportError>(),
   }),
-).pipe(Layer.provideMerge(Db.layer));
+).pipe(Layer.provideMerge(dbLayer));
 
 const connect = Effect.gen(function* () {
   yield* TestClock.setTime(Date.parse("2026-04-01T12:00:00Z"));

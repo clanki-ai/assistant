@@ -26,7 +26,9 @@ import { createLiveMailbox, createLoginLimitError, type LiveMailbox } from "./li
 import { LoginLimit, type LoginKind } from "./login-limit.ts";
 import { findMailbox, listMailboxIds } from "./store.ts";
 
-export class MailSync extends Context.Service<
+export type MailSync = { readonly _: unique symbol };
+
+export const MailSync = Context.Service<
   MailSync,
   {
     readonly live: Map<number, LiveMailbox>;
@@ -37,20 +39,20 @@ export class MailSync extends Context.Service<
     readonly connecting: { cancelled: Deferred.Deferred<never, ConnectCancelled> };
     readonly eraser: FiberHandle.FiberHandle;
   }
->()("@clanki/integrations/mail/MailSync") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.all({
-      live: Effect.sync(() => new Map<number, LiveMailbox>()),
-      keepers: FiberMap.make<number>(),
-      changes: Semaphore.make(1),
-      connecting: Effect.sync(() => ({
-        cancelled: Deferred.makeUnsafe<never, ConnectCancelled>(),
-      })),
-      eraser: FiberHandle.make(),
-    }),
-  );
-}
+>("@clanki/integrations/mail/MailSync");
+
+export const mailSyncLayer = Layer.effect(
+  MailSync,
+  Effect.all({
+    live: Effect.sync(() => new Map<number, LiveMailbox>()),
+    keepers: FiberMap.make<number>(),
+    changes: Semaphore.make(1),
+    connecting: Effect.sync(() => ({
+      cancelled: Deferred.makeUnsafe<never, ConnectCancelled>(),
+    })),
+    eraser: FiberHandle.make(),
+  }),
+);
 
 class ConnectCancelled extends AppError {
   readonly _tag = "ConnectCancelled";

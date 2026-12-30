@@ -1,5 +1,4 @@
 import { expect, it } from "@effect/vitest";
-import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { assert, beforeEach, vi } from "vite-plus/test";
@@ -35,7 +34,7 @@ const noteOutput = {
   required: ["note"],
 };
 
-const callTool = vi.fn<Context.Service.Shape<typeof ConnectedTools>["call"]>();
+const callTool = vi.fn<(typeof ConnectedTools.Service)["call"]>();
 const offered = new Map<string, ToolSchemas>([
   ["create_note", { input: createNoteInput, output: noteOutput }],
   ["ping", { input: {}, output: null }],

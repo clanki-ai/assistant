@@ -81,23 +81,25 @@ const startProcess = Effect.acquireRelease(
     }).pipe(Effect.timeoutOption(EXIT_LIMIT)),
 );
 
-export class EntityQueries extends Context.Service<
+export type EntityQueries = { readonly _: unique symbol };
+
+export const EntityQueries = Context.Service<
   EntityQueries,
   { readonly processes: Pool.Pool<ChildProcess> }
->()("@clanki/db/EntityQueries") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.map(
-      Pool.makeWithTTL({
-        acquire: startProcess,
-        min: 0,
-        max: MAX_PROCESSES,
-        timeToLive: IDLE_LIMIT,
-      }),
-      (processes) => ({ processes }),
-    ),
-  );
-}
+>("@clanki/db/EntityQueries");
+
+export const entityQueriesLayer = Layer.effect(
+  EntityQueries,
+  Effect.map(
+    Pool.makeWithTTL({
+      acquire: startProcess,
+      min: 0,
+      max: MAX_PROCESSES,
+      timeToLive: IDLE_LIMIT,
+    }),
+    (processes) => ({ processes }),
+  ),
+);
 
 const ask = (child: ChildProcess, message: EntityQuery) =>
   Effect.callback<unknown>((resume) => {

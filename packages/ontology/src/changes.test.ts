@@ -5,7 +5,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { type ChangeEvent, topics } from "@clanki/contracts/topics";
 import { followChanges, getLastChange } from "@clanki/db/changes";
-import { Db } from "@clanki/db/service";
+import { dbLayer } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 
 import { createEntity, updateEntity } from "./entities.ts";
@@ -14,7 +14,7 @@ import { deleteRow, insertRows, updateRow } from "./rows.ts";
 
 setUpTestDatabase();
 
-layer(Db.layer)((it) => {
+layer(dbLayer)((it) => {
   it.effect("tells which rows changed, once for many rows, and nothing of a failed write", () =>
     Effect.gen(function* () {
       yield* createEntity({ name: "film", columns: [] });

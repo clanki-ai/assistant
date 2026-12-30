@@ -3,14 +3,16 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-export class SessionEnds extends Context.Service<
+export type SessionEnds = { readonly _: unique symbol };
+
+export const SessionEnds = Context.Service<
   SessionEnds,
   { readonly waiting: Map<string, Set<Deferred.Deferred<void>>> }
->()("@clanki/server/auth/SessionEnds") {
-  static readonly layer = Layer.sync(this, () => ({
-    waiting: new Map<string, Set<Deferred.Deferred<void>>>(),
-  }));
-}
+>("@clanki/server/auth/SessionEnds");
+
+export const sessionEndsLayer = Layer.sync(SessionEnds, () => ({
+  waiting: new Map<string, Set<Deferred.Deferred<void>>>(),
+}));
 
 export const waitForEnd = Effect.fnUntraced(function* <A, E, R>(
   id: string,

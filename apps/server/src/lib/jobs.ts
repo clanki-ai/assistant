@@ -1,5 +1,5 @@
 import { type Automations, automationRunHandler } from "@clanki/engine/automations";
-import { handleJob, JobPostponed, JobRunner } from "@clanki/engine/jobs";
+import { handleJob, JobPostponed, makeJobRunnerLayer } from "@clanki/engine/jobs";
 import { integrationJobs, type IntegrationServices } from "@clanki/integrations";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
@@ -24,7 +24,7 @@ import {
 import { captureError } from "#/lib/sentry/capture.ts";
 import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 
-export const jobRunnerLayer = JobRunner.layer<Automations | TurnServices | IntegrationServices>({
+export const jobRunnerLayer = makeJobRunnerLayer<Automations | TurnServices | IntegrationServices>({
   handlers: [
     automationRunHandler,
     handleJob(scheduledTaskJob, {

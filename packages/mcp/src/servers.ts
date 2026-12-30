@@ -29,7 +29,9 @@ import { McpSettings } from "./settings.ts";
 
 const ERASE_RETRY = "30 seconds";
 
-export class McpServers extends Context.Service<
+export type McpServers = { readonly _: unique symbol };
+
+export const McpServers = Context.Service<
   McpServers,
   {
     /** For the steps of one change. Nothing waits for a server while it holds this. */
@@ -40,18 +42,18 @@ export class McpServers extends Context.Service<
     readonly turns: Map<string, Semaphore.Semaphore>;
     readonly eraser: FiberHandle.FiberHandle;
   }
->()("@clanki/mcp/McpServers") {
-  static readonly layer = Layer.effect(
-    this,
-    Effect.all({
-      changes: Semaphore.make(1),
-      checks: FiberMap.make<string, unknown, never>(),
-      calls: FiberSet.make(),
-      turns: Effect.sync(() => new Map<string, Semaphore.Semaphore>()),
-      eraser: FiberHandle.make(),
-    }),
-  );
-}
+>("@clanki/mcp/McpServers");
+
+export const mcpServersLayer = Layer.effect(
+  McpServers,
+  Effect.all({
+    changes: Semaphore.make(1),
+    checks: FiberMap.make<string, unknown, never>(),
+    calls: FiberSet.make(),
+    turns: Effect.sync(() => new Map<string, Semaphore.Semaphore>()),
+    eraser: FiberHandle.make(),
+  }),
+);
 
 type StoredServer = typeof mcpServers.$inferSelect;
 
