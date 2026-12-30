@@ -11,8 +11,11 @@ import { createCredentialStore } from "@clanki/db/credentials";
 import { integrations, storedCredentials } from "@clanki/db/schema";
 import { Db } from "@clanki/db/service";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
+import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 
+import { icloudContract } from "../contracts/icloud.ts";
+import { updateIntegrationTable } from "../schema.ts";
 import { IntegrationSettings } from "../settings.ts";
 import {
   chooseCalendar,
@@ -36,6 +39,7 @@ let calendars: Record<string, Calendar>;
 let isRefusing: boolean;
 let requests: string[];
 let written: string[];
+let starts: unknown[];
 
 const toEvent = (uid: string, day: string, title: string) =>
   [
@@ -94,6 +98,7 @@ beforeEach(async () => {
   isRefusing = false;
   requests = [];
   written = [];
+  starts = [];
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>((input, init) => {
@@ -112,6 +117,7 @@ beforeEach(async () => {
   subscribeToRowEvents("test", ({ type, row }) =>
     Effect.sync(() => {
       written.push(`${type} ${String(row.title)}`);
+      starts.push(row.starts_at);
       return { getStatements: () => [], topics: [] };
     }),
   );
@@ -185,6 +191,37 @@ it.effect("downloads only the calendar that changed, and writes only what change
       "REPORT work",
     ]);
     expect(written).toStrictEqual(["row.updated new"]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("writes no event again after the table of an older version got its types", () =>
+  Effect.gen(function* () {
+    vi.stubEnv("TZ", "Europe/Amsterdam");
+    yield* createEntity(
+      {
+        ...icloudContract.table,
+        columns: icloudContract.table.columns.map((column) =>
+          column.type === "datetime" ? { ...column, type: "integer" } : column,
+        ),
+      },
+      { managedBy: "icloud", contractVersion: 1 },
+    );
+    const party = toEvent("a", "20260410", "Party");
+    calendars = { home: { name: "Home", version: "1", events: [party] } };
+    const id = yield* connect;
+    expect(starts).toStrictEqual([Date.parse("2026-04-10T09:00Z")]);
+
+    yield* updateIntegrationTable(icloudContract);
+    // A restart forgets what was downloaded, and so does another version.
+    calendars = { home: { name: "Home", version: "2", events: [party] } };
+    yield* syncIcloud(id);
+    expect(requests).toContain("REPORT home");
+    expect(written).toStrictEqual([]);
+
+    const later = toEvent("a", "20260411", "Party");
+    calendars = { home: { name: "Home", version: "3", events: [later] } };
+    yield* syncIcloud(id);
+    expect(starts.at(-1)).toBe("2026-04-11T11:00:00+02:00");
   }).pipe(Effect.provide(services)),
 );
 

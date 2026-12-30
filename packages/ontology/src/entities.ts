@@ -14,7 +14,12 @@ import { announce } from "@clanki/db/changes";
 import { entityNameInSql, quoteIdentifier } from "@clanki/db/raw-sql";
 import { ontologyColumns, ontologyEntities } from "@clanki/db/schema";
 
-import { buildAddColumnSql, buildCreateIndexSql, buildCreateTableSql } from "./ddl.ts";
+import {
+  buildAddColumnSql,
+  buildChangeColumnTypeSql,
+  buildCreateIndexSql,
+  buildCreateTableSql,
+} from "./ddl.ts";
 import { getEntityColumns } from "./introspect.ts";
 import { isInReach, type Reach } from "./reach.ts";
 
@@ -215,12 +220,20 @@ export const createEntity = Effect.fnUntraced(function* (
   return yield* withColumns(entity);
 });
 
-/** Gives the table of an integration the descriptions and indexes of a newer contract. */
+/**
+ * Gives the table of an integration the descriptions, indexes and types of a newer contract. The values
+ * stay as they are, so a new type must store them the same way, as a datetime does with an integer.
+ */
 export const updateManagedEntity = Effect.fnUntraced(function* (
   { id, name, tableName }: typeof ontologyEntities.$inferSelect,
   { description, columns }: Pick<CreateEntityInput, "description" | "columns">,
   { contractVersion, indexes }: Required<Pick<CreateEntityOptions, "contractVersion" | "indexes">>,
 ) {
+  const types = new Map(columns.map((column) => [column.name, column.type]));
+  const retyped = (yield* getEntityColumns(name)).flatMap((column) => {
+    const type = types.get(column.name) ?? column.type;
+    return type === column.type ? [] : [{ ...column, type }];
+  });
   yield* query(async (db) => {
     await db.batch([
       db
@@ -234,6 +247,7 @@ export const updateManagedEntity = Effect.fnUntraced(function* (
           isManaged: true,
         }),
       ),
+      ...retyped.map((column) => db.run(sql.raw(buildChangeColumnTypeSql(tableName, column)))),
       ...indexes.map((column) => db.run(sql.raw(buildCreateIndexSql(tableName, column)))),
     ]);
     announce([topics.entities]);
