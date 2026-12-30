@@ -359,9 +359,11 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       >
         <EdgeFade edge="bottom" height={footerHeight + MESSAGE_GAP} />
         {/* Would cover the choices of a card. */}
-        {isAtEnd || wish ? null : (
-          <LatestButton bottom={footerHeight + 12} onPress={scrollToLatest} />
-        )}
+        <LatestButton
+          isShown={!isAtEnd && !wish}
+          bottom={footerHeight + 12}
+          onPress={scrollToLatest}
+        />
         <View
           pointerEvents="box-none"
           onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
