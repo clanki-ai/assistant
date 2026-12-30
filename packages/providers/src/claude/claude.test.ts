@@ -85,6 +85,7 @@ describe.skipIf(!claude)("Claude", () => {
   const createProvider = (dataDirectory = directory) =>
     createClaudeProvider({
       dataDirectory,
+      configDirectory: join(directory, "config"),
       env: { ANTHROPIC_BASE_URL: api.url, CLAUDE_CODE_OAUTH_TOKEN: "fake-token" },
     });
 

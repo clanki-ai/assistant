@@ -28,11 +28,16 @@ export type {
 type ProviderOptions = {
   dataDirectory: string;
   clankiHome: string;
+  claudeConfigDirectory: string | undefined;
   onError?: (error: unknown) => void;
 };
 
 const PROVIDERS = {
-  claude: ({ dataDirectory }) => createClaudeProvider({ dataDirectory: join(dataDirectory, "ai") }),
+  claude: ({ dataDirectory, claudeConfigDirectory }) =>
+    createClaudeProvider({
+      dataDirectory: join(dataDirectory, "ai"),
+      configDirectory: claudeConfigDirectory,
+    }),
   grok: ({ dataDirectory, clankiHome }) =>
     createGrokProvider({
       dataDirectory: join(dataDirectory, "ai"),

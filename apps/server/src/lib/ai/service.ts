@@ -21,10 +21,11 @@ export const getModelForNewThread = Effect.flatMap(loadAiSettings, ({ chat }) =>
 
 export const getProvider = Effect.fnUntraced(function* (name: string) {
   const provider = yield* requireProviderName(name);
-  const { dataDir, clankiHome } = getConfig();
+  const { dataDir, clankiHome, claudeConfigDir } = getConfig();
   return createProvider(provider, {
     dataDirectory: dataDir,
     clankiHome,
+    claudeConfigDirectory: claudeConfigDir,
     onError: (error) => captureUnexpectedError(error, { source: "ai_provider", provider }),
   });
 });

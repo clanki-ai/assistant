@@ -66,6 +66,8 @@ import {
 export type ClaudeOptions = {
   /** Sessions are tied to this path. */
   dataDirectory: string;
+  /** Only where to look: Claude Code and its SDK take it from the environment. */
+  configDirectory?: string | undefined;
   program?: string;
   env?: Record<string, string>;
 };
@@ -77,11 +79,11 @@ const notFoundSchema = z.object({ code: z.literal("SESSION_NOT_FOUND") });
 const isSessionNotFound = (error: unknown) => notFoundSchema.safeParse(error).success;
 
 /** The SDK also says "not found" when it may not look, and then the transcript may still exist. */
-async function checkTranscriptsReadable(): Promise<void> {
-  const configured = process.env.CLAUDE_CONFIG_DIR?.trim();
-  const config = (configured === "" ? undefined : configured) ?? join(homedir(), ".claude");
+async function checkTranscriptsReadable(
+  configDirectory = join(homedir(), ".claude"),
+): Promise<void> {
   try {
-    await readdir(join(config, "projects"));
+    await readdir(join(configDirectory, "projects"));
   } catch (error) {
     if (!z.object({ code: z.literal("ENOENT") }).safeParse(error).success) {
       throw error;
@@ -472,7 +474,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
           if (!isSessionNotFound(error)) {
             throw error;
           }
-          await checkTranscriptsReadable();
+          await checkTranscriptsReadable(options.configDirectory);
         }
       }),
 

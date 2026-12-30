@@ -116,6 +116,7 @@ const envSchema = Schema.Struct({
     originOf("https", "https://account.clanki.ai"),
     "https://account.clanki.ai",
   ),
+  CLAUDE_CONFIG_DIR: optionalText,
   DESKTOP_APP: optionalText,
   LAUNCHER: optionalText,
   SENTRY_DSN: optionalText,
@@ -141,6 +142,8 @@ export type AppConfig = {
   /** The origin of the service that has the accounts of the relay. */
   connectAccount: string;
   clankiHome: string;
+  /** Where Claude Code keeps its own files, unless it is the default. */
+  claudeConfigDir: string | undefined;
   sentry: {
     dsn: string | undefined;
     release: string | undefined;
@@ -195,6 +198,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     connectRelay: new URL(values.CONNECT_RELAY).origin,
     connectAccount: new URL(values.CONNECT_ACCOUNT).origin,
     clankiHome,
+    claudeConfigDir: values.CLAUDE_CONFIG_DIR,
     sentry: {
       dsn: values.SENTRY_DSN,
       release: values.SENTRY_RELEASE,
