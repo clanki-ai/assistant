@@ -80,19 +80,19 @@ function QuestionField({ question, answer, isDisabled, onToggle, onWrite }: Ques
       {question.options.map(({ label, description, isRecommended }) => (
         <label
           key={label}
-          className="flex cursor-pointer items-start gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors hover:bg-muted has-checked:bg-muted pointer-coarse:py-3"
+          className="flex cursor-pointer items-start gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors hover:bg-muted has-checked:bg-secondary pointer-coarse:py-3"
         >
           <input
             type={question.multiSelect ? "checkbox" : "radio"}
             name={name}
-            className="mt-0.5 size-4 shrink-0 accent-primary"
+            className="mt-0.5 size-4 shrink-0 accent-primary dark:accent-link"
             checked={answer?.choices.includes(label) ?? false}
             onChange={() => onToggle(label)}
           />
           <span className="min-w-0 wrap-anywhere">
             {label}
             {isRecommended ? (
-              <Badge variant="secondary" className="ml-2">
+              <Badge variant="outline" className="ml-2">
                 Recommended
               </Badge>
             ) : null}

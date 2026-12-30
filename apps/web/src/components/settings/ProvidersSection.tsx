@@ -72,8 +72,8 @@ export function ProvidersSection() {
 }
 
 const STATE_BADGES = {
-  ready: { label: "Signed in", variant: "secondary" },
-  "signed-out": { label: "Signed out", variant: "outline" },
+  ready: { label: "Signed in", variant: "success" },
+  "signed-out": { label: "Signed out", variant: "secondary" },
   unavailable: { label: "Not available", variant: "destructive" },
   unknown: { label: "Could not check", variant: "destructive" },
 } as const;
@@ -273,7 +273,7 @@ function SignInSteps({
     );
   }
   return (
-    <div className="flex flex-col items-start gap-3 rounded-2xl bg-muted/50 p-4">
+    <div className="flex flex-col items-start gap-3 rounded-2xl bg-muted p-4">
       <p className="m-0">1. Open the sign-in page of {displayName} and sign in.</p>
       <a
         href={localUrl ?? step.url}

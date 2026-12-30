@@ -103,7 +103,7 @@ function DeviceItem({
       <ItemContent>
         <ItemTitle>
           {name}
-          {device.isCurrent ? <Badge variant="secondary">This device</Badge> : null}
+          {device.isCurrent ? <Badge variant="outline">This device</Badge> : null}
         </ItemTitle>
         <ItemDescription>
           Added {formatEntityDate(device.createdAt)} · Last used {day.format(device.lastUsedAt)}

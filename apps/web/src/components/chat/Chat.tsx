@@ -115,9 +115,7 @@ function MessageItemView({
   switch (item.type) {
     case "user-text":
       return (
-        <div
-          className={`max-w-[90%] rounded-2xl bg-primary px-4 py-2.5 text-[0.9375rem] leading-relaxed text-primary-foreground ${item.isWaiting ? "opacity-60" : ""}`}
-        >
+        <div className="max-w-[90%] rounded-2xl bg-primary px-4 py-2.5 text-[0.9375rem] leading-relaxed text-primary-foreground">
           <MarkdownContent content={item.text} variant="user" />
         </div>
       );
@@ -131,7 +129,7 @@ function MessageItemView({
       return <TaskBrief text={item.text} />;
     case "image":
       return (
-        <div className="overflow-hidden rounded-2xl border border-primary/20">
+        <div className="overflow-hidden rounded-2xl border border-border">
           <img
             src={buildPath(chatImageApi.path, { chatId, imageId: item.imageId })}
             alt="Attachment"

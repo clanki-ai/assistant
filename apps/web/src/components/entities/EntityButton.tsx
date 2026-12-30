@@ -11,7 +11,7 @@ type EntityButtonProps = {
 
 const buttonClassName = (size: "xs" | "sm") =>
   cn(
-    "touch-target inline-flex max-w-full shrink-0 items-center gap-1 rounded-2xl border border-border bg-muted/50 align-middle font-medium text-foreground no-underline transition-colors hover:bg-muted",
+    "touch-target inline-flex max-w-full shrink-0 items-center gap-1 rounded-2xl border border-foreground/20 align-middle font-medium text-foreground no-underline transition-colors hover:bg-foreground/7",
     size === "xs" ? "h-5 px-2 text-xs" : "h-6 px-2.5 text-xs",
   );
 

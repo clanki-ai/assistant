@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 
 export function McpSignInSteps({ page, onCancel }: { page: McpSignInPage; onCancel: () => void }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-2xl bg-muted/50 p-4 text-sm">
+    <div className="flex flex-col items-start gap-3 rounded-2xl bg-muted p-4 text-sm">
       {page.type === "code" ? (
         <>
           <p className="m-0">1. Copy this code.</p>

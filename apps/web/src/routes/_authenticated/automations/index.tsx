@@ -72,7 +72,7 @@ function AutomationList({ automations }: { automations: readonly AutomationRecor
           <Link
             to="/automations/$id"
             params={{ id: String(automation.id) }}
-            className="block px-4 py-4 no-underline -outline-offset-2 transition-colors hover:bg-muted/40"
+            className="block px-4 py-4 no-underline -outline-offset-2 transition-colors hover:bg-muted"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
