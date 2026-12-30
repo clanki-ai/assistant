@@ -1,14 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
+import { STAY_SILENT_TOOL } from "@clanki/contracts/chats/silence";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { Chat, ChatMessage } from "@clanki/contracts/chats/types";
 import { topics } from "@clanki/contracts/topics";
 
 import { Unreachable } from "../errors.ts";
+import { SavedAnswers, type SavedAnswersStore } from "../saved.ts";
 import { Session } from "../session.ts";
 import {
   data,
@@ -26,6 +29,8 @@ import {
   formatToolLabel,
   getCurrentStep,
   getStepsTaken,
+  loadOlderMessages,
+  reloadChat,
   sendMessage,
   startNewThread,
   takeMessageBack,
@@ -59,7 +64,7 @@ it.effect("follows an answer, also when the connection breaks, until it is done"
   Effect.gen(function* () {
     const server = fakeServer();
     const stream = eventStream();
-    server.answer("GET /api/chats/1", data(makeChat("running")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("running")));
     server.answer(EVENTS, stream.answer);
     const chat = yield* open(chatQuery("1"));
 
@@ -101,7 +106,7 @@ it.effect("closes the stream when the screen goes away, and when it went silent"
   Effect.gen(function* () {
     const server = fakeServer();
     const streams = [eventStream(), eventStream()] as const;
-    server.answer("GET /api/chats/1", data(makeChat("running")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("running")));
     server.answer(EVENTS, streams[0].answer);
     const chat = yield* open(chatQuery("1"));
     yield* after("45 seconds");
@@ -120,7 +125,7 @@ it.effect("stops following when the session has ended", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     const stream = eventStream();
-    server.answer("GET /api/chats/1", data(makeChat("running")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("running")));
     server.answer(EVENTS, stream.answer);
     yield* open(chatQuery("1"));
     server.answer(EVENTS, refusal("unauthorized", 401));
@@ -139,10 +144,10 @@ it.effect("loads the chat once more when the server refuses its events", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     const stream = eventStream();
-    server.answer("GET /api/chats/1", data(makeChat("running")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("running")));
     server.answer(EVENTS, stream.answer);
     const chat = yield* open(chatQuery("1"));
-    server.answer("GET /api/chats/1", data(makeChat("done", "Hello")));
+    server.answer("GET /api/chats/1?last=50&from=1", data(makeChat("done", "Hello")));
     server.answer(EVENTS, refusal("broken", 500));
     stream.end();
     yield* settle;
@@ -155,7 +160,7 @@ it.effect("says that it cannot read an event", () =>
   Effect.gen(function* () {
     const server = fakeServer();
     const stream = eventStream();
-    server.answer("GET /api/chats/1", data(makeChat("running")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("running")));
     server.answer(EVENTS, stream.answer);
     const chat = yield* open(chatQuery("1"));
     stream.send({ type: "new-in-a-later-version" });
@@ -176,7 +181,7 @@ it.effect("shows the first message without loading the thread that it makes", ()
     const chat = yield* open(chatQuery("1"));
     expect(chat.read().data).toStrictEqual(makeChat("running", "Hi"));
     expect(thread.read().data).toStrictEqual({ id: "1", activity: "running" });
-    expect(server.requests).not.toContain("GET /api/chats/1");
+    expect(server.requests).not.toContain("GET /api/chats/1?last=50");
   }).pipe(Effect.provide(services)),
 );
 
@@ -184,7 +189,7 @@ it.effect("shows the messages that wait while it follows an answer, from here or
   Effect.gen(function* () {
     const server = fakeServer();
     const stream = eventStream();
-    server.answer("GET /api/chats/1", data(makeChat("running")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("running")));
     server.answer(EVENTS, stream.answer);
     server.answer("DELETE /api/chats/1/messages/2", data({ removed: true }));
     const chat = yield* open(chatQuery("1"));
@@ -205,7 +210,7 @@ it.effect("shows the messages that wait while it follows an answer, from here or
 );
 
 describe("a change elsewhere", () => {
-  const CHAT = "GET /api/chats/1";
+  const CHAT = "GET /api/chats/1?last=50";
   const follow = () => {
     const server = fakeServer();
     const changes = eventStream();
@@ -293,7 +298,7 @@ it.effect("has no thread after starting over, and does not ask for the old one a
   Effect.gen(function* () {
     const server = fakeServer();
     server.answer("GET /api/thread", data({ id: "1", activity: "idle" }));
-    server.answer("GET /api/chats/1", data(makeChat("done")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("done")));
     server.answer("DELETE /api/thread", data({ ended: true }));
     const thread = yield* open(threadQuery());
     const chat = yield* open(chatQuery("1"));
@@ -301,7 +306,7 @@ it.effect("has no thread after starting over, and does not ask for the old one a
     yield* settle;
     expect(thread.read().data).toBeNull();
     expect(chat.read().error).toBeNull();
-    expect(server.requests.filter((name) => name === "GET /api/chats/1")).toHaveLength(1);
+    expect(server.requests.filter((name) => name === "GET /api/chats/1?last=50")).toHaveLength(1);
   }).pipe(Effect.provide(services)),
 );
 
@@ -390,7 +395,7 @@ it.effect("sends a message only once the model that the user chose before it is 
     const server = fakeServer();
     const saved = lateAnswer();
     const choice = { provider: "grok", model: "big" };
-    server.answer("GET /api/chats/1", data(makeChat("done")));
+    server.answer("GET /api/chats/1?last=50", data(makeChat("done")));
     server.answer("PATCH /api/chats/1", saved.answer);
     server.answer("POST /api/chats/1/messages?after=1", data({ ...makeChat("done"), ...choice }));
     const chat = yield* open(chatQuery("1"));
@@ -423,7 +428,7 @@ describe("a message that is on its way", () => {
   it.effect("shows at once, with an answer that begins, and goes away when it fails", () =>
     Effect.gen(function* () {
       const server = fakeServer();
-      server.answer("GET /api/chats/1", data(makeChat("done", "Hello")));
+      server.answer("GET /api/chats/1?last=50", data(makeChat("done", "Hello")));
       const chat = yield* open(chatQuery("1"));
       const late = lateAnswer();
       server.answer("POST /api/chats/1/messages?after=1", late.answer);
@@ -445,7 +450,7 @@ describe("a message that is on its way", () => {
     Effect.gen(function* () {
       const server = fakeServer();
       const stream = eventStream();
-      server.answer("GET /api/chats/1", data(makeChat("running", "Hello")));
+      server.answer("GET /api/chats/1?last=50", data(makeChat("running", "Hello")));
       server.answer(EVENTS, stream.answer);
       const chat = yield* open(chatQuery("1"));
       server.answer("POST /api/chats/1/messages", lateAnswer().answer);
@@ -480,7 +485,7 @@ describe("a long chat", () => {
     Effect.gen(function* () {
       const server = fakeServer();
       const stream = eventStream();
-      server.answer("GET /api/chats/1", data(old));
+      server.answer("GET /api/chats/1?last=50", data(old));
       server.answer(
         "POST /api/chats/1/messages?after=1",
         data({ ...old, messages: [mine, answer] }),
@@ -504,7 +509,7 @@ describe("a long chat", () => {
   it.effect("shows no message twice when an older server sends all of them", () =>
     Effect.gen(function* () {
       const server = fakeServer();
-      server.answer("GET /api/chats/1", data(old));
+      server.answer("GET /api/chats/1?last=50", data(old));
       server.answer(
         "POST /api/chats/1/messages?after=1",
         data({ ...old, messages: [...old.messages, mine, answer] }),
@@ -535,7 +540,7 @@ describe("a long chat", () => {
       const asking: ChatMessage = { ...answer, id: 2, status: "done", parts: [question] };
       const later: ChatMessage = { ...answer, status: "done", parts: toText("Fine") };
       server.answer(
-        "GET /api/chats/1",
+        "GET /api/chats/1?last=50",
         data({ ...old, messages: [...old.messages, asking, later] }),
       );
       yield* open(chatQuery("1"));
@@ -543,6 +548,97 @@ describe("a long chat", () => {
       expect(server.requests).toContain("POST /api/chats/1/messages?after=1");
     }).pipe(Effect.provide(services)),
   );
+});
+
+const line = (id: number, text = `Message ${id}`): ChatMessage => ({
+  id,
+  role: "user",
+  status: "done",
+  error: null,
+  parts: [{ type: "text", text }],
+});
+const lines = (first: number, last: number) =>
+  Array.from({ length: last - first + 1 }, (_, index) => line(first + index));
+const page = (first: number, last: number, hasOlder: boolean) =>
+  data({ ...makeChat("done"), messages: lines(first, last), hasOlder });
+const LATEST = "GET /api/chats/1?last=50";
+const older = (before: number) => `GET /api/chats/1/messages?before=${before}&last=50`;
+const toSummary = (chat: Chat | undefined) => [
+  chat?.messages.map(({ id }) => id).join(" "),
+  chat?.hasOlder,
+];
+
+describe("a chat in pages", () => {
+  it.effect("keeps the older messages when the latest ones load again", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer(LATEST, page(5, 6, true));
+      const chat = yield* open(chatQuery("1"));
+      server.answer(older(5), data({ messages: lines(3, 4), hasOlder: true }));
+      yield* loadOlderMessages("1");
+      expect(toSummary(chat.read().data)).toStrictEqual(["3 4 5 6", true]);
+
+      server.answer(LATEST, page(6, 8, true));
+      yield* reloadChat("1");
+      expect(toSummary(chat.read().data)).toStrictEqual(["3 4 5 6 7 8", true]);
+
+      server.answer(older(3), data({ messages: lines(1, 2), hasOlder: false }));
+      yield* loadOlderMessages("1");
+      expect(toSummary(chat.read().data)).toStrictEqual(["1 2 3 4 5 6 7 8", false]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("begins again at the latest messages when it missed some before those", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer(LATEST, page(5, 6, true));
+      const chat = yield* open(chatQuery("1"));
+      server.answer(LATEST, page(8, 9, true));
+      yield* reloadChat("1");
+      expect(toSummary(chat.read().data)).toStrictEqual(["8 9", true]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("goes on past messages that show nothing", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer(LATEST, page(5, 6, true));
+      const chat = yield* open(chatQuery("1"));
+      const silent: ChatMessage = {
+        ...line(4),
+        role: "assistant",
+        parts: [
+          { type: "tool-call", id: "quiet", name: STAY_SILENT_TOOL, input: {}, state: "finished" },
+        ],
+      };
+      server.answer(older(5), data({ messages: [silent], hasOlder: true }));
+      server.answer(older(4), data({ messages: [line(3)], hasOlder: true }));
+      yield* loadOlderMessages("1");
+      expect(toSummary(chat.read().data)).toStrictEqual(["3 4 5 6", true]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("saves only the latest messages on the device", () => {
+    const write = vi.fn<SavedAnswersStore["write"]>(() => Effect.void);
+    return Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer(LATEST, page(1, 60, false));
+      const chat = yield* open(chatQuery("1"));
+      expect(chat.read().data?.messages).toHaveLength(60);
+      expect(write.mock.lastCall?.[1]).toMatchObject({
+        hasOlder: true,
+        messages: lines(11, 60).map(({ id }) => ({ id })),
+      });
+    }).pipe(
+      Effect.provide(
+        Layer.fresh(services).pipe(
+          Layer.provideMerge(
+            Layer.succeed(SavedAnswers, { read: () => Effect.void, write, clear: Effect.void }),
+          ),
+        ),
+      ),
+    );
+  });
 });
 
 describe("a sent message without a reply", () => {
@@ -554,7 +650,7 @@ describe("a sent message without a reply", () => {
     error: null,
     parts: [{ type: "text", text: "Hi" }],
   };
-  const CHAT = "GET /api/chats/1";
+  const CHAT = "GET /api/chats/1?last=50";
   const chat = makeChat("done");
   const withMine = { ...chat, messages: [...chat.messages, mine] };
 

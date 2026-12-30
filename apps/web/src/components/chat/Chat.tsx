@@ -1,8 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ChevronLeft } from "lucide-react";
-// oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  // oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  // oxlint-disable-next-line no-restricted-imports -- as above
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactElement } from "react";
 
 import {
@@ -18,6 +27,7 @@ import { type ClientError, withoutRepeat } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { type Approvals, useApprovals } from "@clanki/client/approvals";
 import { getMessageItems, type MessageItem } from "@clanki/client/message-items";
+import { useOlderMessages } from "@clanki/client/older-messages";
 import { useSendMessage } from "@clanki/client/send-message";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatEntityDate } from "#/lib/entities/display.ts";
@@ -236,6 +246,26 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
     }
   }, [hasMessages, virtualizer]);
 
+  const firstId = messages[0]?.id;
+  const lastFirstId = useRef(firstId);
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- keeps the place of the user when older messages are added above it
+  useLayoutEffect(() => {
+    const index = messages.findIndex(({ id }) => id === lastFirstId.current);
+    lastFirstId.current = firstId;
+    const start = index > 0 ? virtualizer.measurementsCache[index]?.start : undefined;
+    if (start !== undefined) {
+      parentRef.current?.scrollBy({ top: start });
+    }
+  }, [firstId, messages, virtualizer]);
+
+  const older = useOlderMessages(chat);
+  const loadOlderNearStart = useEffectEvent(() => {
+    const list = parentRef.current;
+    if (list && list.scrollTop < list.clientHeight) {
+      older.loadMore();
+    }
+  });
+
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- keeps the end in view when the list or its content changes size
   useEffect(() => {
     const list = parentRef.current;
@@ -254,6 +284,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
         isFollowing = false;
       }
       lastTop = scrollTop;
+      loadOlderNearStart();
     };
     // Not with `anchorTo` of the virtualizer, which knows only the messages: with the padding and what the
     // tasks ask below them, it takes a user who scrolled back a little to be at the end.
@@ -261,6 +292,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
       if (isFollowing) {
         list.scrollTo({ top: list.scrollHeight });
       }
+      loadOlderNearStart();
     });
     list.addEventListener("scroll", handleScroll, { passive: true });
     observer.observe(list);
@@ -367,7 +399,24 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
               </h2>
             </div>
           )}
-          <div ref={contentRef} className={`mx-auto max-w-2xl px-4 py-6 ${chatId ? "" : "hidden"}`}>
+          <div
+            ref={contentRef}
+            className={`relative mx-auto max-w-2xl px-4 py-6 ${chatId ? "" : "hidden"}`}
+          >
+            {older.isLoading ? (
+              <p className="absolute inset-x-0 top-1 m-0 text-center text-xs text-muted-foreground">
+                Loading…
+              </p>
+            ) : null}
+            <ErrorAlert
+              title="Could not load older messages"
+              error={older.error}
+              action={
+                <Button size="sm" variant="outline" onClick={older.retry}>
+                  Try again
+                </Button>
+              }
+            />
             {chat ? (
               <div ref={virtualizer.containerRef} className="relative w-full">
                 {virtualItems.map((virtualItem) => {
