@@ -14,7 +14,7 @@ import {
   type SaveAppInput,
   type SetAppIconInput,
 } from "@clanki/contracts/apps/types";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import { AppError } from "@clanki/contracts/errors";
 import { log } from "@clanki/contracts/log";
 import { parseOrNull } from "@clanki/contracts/parse";

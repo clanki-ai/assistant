@@ -1,17 +1,21 @@
-import { deleteAppSchema, saveAppSchema } from "../../apps/types.ts";
+import { deleteAppSchema, saveAppSchema } from "@clanki/contracts/apps/types";
 import {
   automationIdSchema,
   createAutomationToolSchema,
   updateAutomationToolSchema,
-} from "../../automations/types.ts";
+} from "@clanki/contracts/automations/types";
 import {
   addEventPlanSchema,
   changeEventPlanSchema,
   deleteEventPlanSchema,
   ICLOUD_PREFIX,
-} from "../../integrations/icloud-events.ts";
-import { createEntitySchema, createLinkSchema, updateEntitySchema } from "../../ontology/types.ts";
-import { parseOrNull } from "../../parse.ts";
+} from "@clanki/contracts/integrations/icloud-events";
+import {
+  createEntitySchema,
+  createLinkSchema,
+  updateEntitySchema,
+} from "@clanki/contracts/ontology/types";
+import { parseOrNull } from "@clanki/contracts/parse";
 
 import type { ToolApprovalDetails } from "./types.ts";
 

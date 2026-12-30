@@ -1,19 +1,19 @@
-import type { deleteAppSchema, SaveAppInput } from "../../apps/types.ts";
+import type { deleteAppSchema, SaveAppInput } from "@clanki/contracts/apps/types";
 import type {
   automationIdSchema,
   CreateAutomationToolInput,
   updateAutomationToolSchema,
-} from "../../automations/types.ts";
+} from "@clanki/contracts/automations/types";
 import type {
   AddEventPlan,
   ChangeEventPlan,
   DeleteEventPlan,
-} from "../../integrations/icloud-events.ts";
+} from "@clanki/contracts/integrations/icloud-events";
 import type {
   CreateEntityInput,
   CreateLinkInput,
   UpdateEntityInput,
-} from "../../ontology/types.ts";
+} from "@clanki/contracts/ontology/types";
 
 export type ToolApprovalDetails =
   | ({ kind: "create_entity" } & CreateEntityInput)

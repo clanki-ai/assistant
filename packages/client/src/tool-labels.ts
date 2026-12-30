@@ -1,4 +1,4 @@
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 
 /** `search_pages` and `searchPages` become words, for the name of a tool of a connected service. */
 export const toToolWords = (name: string): string =>

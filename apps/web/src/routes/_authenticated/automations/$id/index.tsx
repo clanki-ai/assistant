@@ -20,7 +20,7 @@ import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
 import { ApprovalBlocks } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { client } from "#/lib/client.ts";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import { callsTool, describeDefinition } from "@clanki/contracts/chats/tool-approval/automation";
+import { callsTool, describeDefinition } from "@clanki/client/tool-approval/automation";
 import type { AutomationDefinition } from "@clanki/contracts/automations/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";

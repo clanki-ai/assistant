@@ -20,7 +20,7 @@ import type {
   AutomationRunSummary,
   RunTrigger as Trigger,
 } from "@clanki/contracts/automations/types";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

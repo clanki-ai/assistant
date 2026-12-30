@@ -24,11 +24,6 @@
     "./chats/questions": "./src/chats/questions.ts",
     "./chats/silence": "./src/chats/silence.ts",
     "./chats/tasks": "./src/chats/tasks.ts",
-    "./chats/tool-approval/automation": "./src/chats/tool-approval/automation.ts",
-    "./chats/tool-approval/parse": "./src/chats/tool-approval/parse.ts",
-    "./chats/tool-approval/text": "./src/chats/tool-approval/text.ts",
-    "./chats/tool-approval/types": "./src/chats/tool-approval/types.ts",
-    "./chats/tool-approval/view": "./src/chats/tool-approval/view.ts",
     "./chats/tool-calls": "./src/chats/tool-calls.ts",
     "./chats/tool-labels": "./src/chats/tool-labels.ts",
     "./chats/turn-events": "./src/chats/turn-events.ts",
@@ -46,6 +41,7 @@
     "./integrations/types": "./src/integrations/types.ts",
     "./licenses": "./src/licenses.ts",
     "./log": "./src/log.ts",
+    "./names": "./src/names.ts",
     "./notes/types": "./src/notes/types.ts",
     "./ontology/types": "./src/ontology/types.ts",
     "./parse": "./src/parse.ts",
@@ -59,8 +55,6 @@
     "./topics": "./src/topics.ts"
   },
   "dependencies": {
-    "cronstrue": "^3.71.0",
-    "diff": "^8.0.4",
     "effect": "catalog:"
   },
   "devDependencies": {

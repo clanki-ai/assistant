@@ -1,4 +1,4 @@
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 
 /** Has the full reason, for the assistant. */

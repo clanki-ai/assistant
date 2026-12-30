@@ -18,8 +18,8 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Fold } from "#/components/fold.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
-import { getSpokenText } from "@clanki/contracts/chats/tool-approval/text";
-import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
+import { getSpokenText } from "@clanki/client/tool-approval/text";
+import type { ApprovalView } from "@clanki/client/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 
 type ToolApprovalCardProps = {

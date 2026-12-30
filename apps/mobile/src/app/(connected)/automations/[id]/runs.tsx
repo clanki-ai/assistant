@@ -9,8 +9,9 @@ import {
 } from "@clanki/client/data/automations";
 import { useMutation } from "@clanki/client/react";
 import type { AutomationRunSummary, RunTrigger } from "@clanki/contracts/automations/types";
-import { getSpokenText, toReadableName } from "@clanki/contracts/chats/tool-approval/text";
-import type { Inline } from "@clanki/contracts/chats/tool-approval/types";
+import { getSpokenText } from "@clanki/client/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
+import type { Inline } from "@clanki/client/tool-approval/types";
 import { InlinePieces } from "#/components/approval-blocks.tsx";
 import { ItemList } from "#/components/item-list.tsx";
 import { MoreFooter } from "#/components/more-footer.tsx";

@@ -12,7 +12,7 @@ import {
 } from "@clanki/client/data/integrations";
 import { useMutation } from "@clanki/client/react";
 import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import type { IcloudCalendar } from "@clanki/contracts/integrations/icloud";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { AppPasswordForm } from "#/components/app-password-form.tsx";

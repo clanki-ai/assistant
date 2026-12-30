@@ -10,7 +10,7 @@ import { Page, PageTitle } from "#/components/Page.tsx";
 import { InlineText } from "#/components/tool-approval/ApprovalBlocks.tsx";
 import { client } from "#/lib/client.ts";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
-import { summarizeTrigger } from "@clanki/contracts/chats/tool-approval/automation";
+import { summarizeTrigger } from "@clanki/client/tool-approval/automation";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

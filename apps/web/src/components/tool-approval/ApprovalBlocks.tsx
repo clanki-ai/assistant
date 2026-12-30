@@ -8,15 +8,15 @@ import {
   markTables,
   splitHidden,
   splitLongText,
-} from "@clanki/contracts/chats/tool-approval/text";
+} from "@clanki/client/tool-approval/text";
 import type {
   ApprovalBlock,
   ApprovalChange,
   DiffPart,
   DiffPiece,
   Inline,
-} from "@clanki/contracts/chats/tool-approval/types";
-import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
+} from "@clanki/client/tool-approval/types";
+import type { ApprovalView } from "@clanki/client/tool-approval/view";
 import { DataChip } from "#/components/entities/DataChip.tsx";
 import { cn } from "@/lib/utils";
 

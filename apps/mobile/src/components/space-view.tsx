@@ -7,7 +7,7 @@ import { appsQuery } from "@clanki/client/data/apps";
 import { entitiesQuery } from "@clanki/client/data/entities";
 import { leaveSpace, sessionQuery } from "@clanki/client/data/session";
 import { useMutation } from "@clanki/client/react";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import { AppIcon } from "#/components/app-icon.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";

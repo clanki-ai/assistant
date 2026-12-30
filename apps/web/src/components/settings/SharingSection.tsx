@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { createSpace, spacesQuery } from "@clanki/client/data/spaces";
 import { useMutation, useQuery } from "@clanki/client/react";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import type { Space } from "@clanki/contracts/spaces/types";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { NameDialog } from "#/components/settings/NameDialog.tsx";

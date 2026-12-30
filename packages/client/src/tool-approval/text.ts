@@ -1,3 +1,5 @@
+import { toWords } from "@clanki/contracts/names";
+
 import type { Inline } from "./types.ts";
 
 /** These hide, break lines or reorder text without being seen. */
@@ -87,20 +89,6 @@ export function describeRest(
   const lines = rest.split("\n").length;
   return lines > 1 ? `Show ${lines} ${kind} lines` : `Show ${rest.length} ${kind} characters`;
 }
-
-const ACRONYMS = new Set(["html", "id", "url"]);
-
-function toWords(identifier: string, separator: RegExp): string {
-  const text = identifier
-    .split(separator)
-    .filter((word) => word !== "")
-    .map((word) => (ACRONYMS.has(word) ? word.toUpperCase() : word))
-    .join(" ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Turns the name of a table, column or app, such as `tracking_url`, into words. */
-export const toReadableName = (identifier: string): string => toWords(identifier, /[_-]/);
 
 const PLAIN_NAME = /^[a-z0-9]+(?:[_-][a-z0-9]+)*$/;
 

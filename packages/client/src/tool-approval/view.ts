@@ -1,7 +1,11 @@
-import type { AppIcon } from "../../apps/icon.ts";
-import type { AutomationRecord, CreateAutomationToolInput } from "../../automations/types.ts";
-import type { EntityColumn } from "../../ontology/types.ts";
-import type { ToolCallPart } from "../tool-calls.ts";
+import type { AppIcon } from "@clanki/contracts/apps/icon";
+import type {
+  AutomationRecord,
+  CreateAutomationToolInput,
+} from "@clanki/contracts/automations/types";
+import type { EntityColumn } from "@clanki/contracts/ontology/types";
+import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
+import { toReadableName } from "@clanki/contracts/names";
 
 import {
   type ApprovalStep,
@@ -13,7 +17,7 @@ import {
 } from "./automation.ts";
 import { describeEventChange, describeEventDeletion, describeNewEvent } from "./calendar.ts";
 import { compareLong, compareSteps } from "./compare.ts";
-import { countHidden, toClearName, toReadableName } from "./text.ts";
+import { countHidden, toClearName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, Inline, ToolApprovalDetails } from "./types.ts";
 
 export type ApprovalView = {
