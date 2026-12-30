@@ -1,7 +1,7 @@
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { LetterTile } from "#/components/settings/IntegrationItem.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
+import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import type { McpConnect } from "#/lib/mcp-sign-in.ts";
 import { Button } from "@/components/ui/button";
 
@@ -16,7 +16,7 @@ export function McpConnectEntry({
   return (
     <div className="flex flex-col gap-4 text-sm" role="group" aria-label={name}>
       <div className="flex items-center gap-3">
-        <LetterTile name={name} />
+        <ServiceIcon id={id} name={name} />
         <div className="min-w-0 flex-1">
           <h3 className="font-heading text-base font-medium">{name}</h3>
           <p className="m-0 text-muted-foreground">{description}</p>

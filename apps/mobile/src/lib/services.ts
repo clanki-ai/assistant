@@ -1,12 +1,5 @@
-import type { SymbolViewProps } from "expo-symbols";
-
-import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
+import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
-
-export const SYNCED_ICONS: Record<IntegrationType, SymbolViewProps["name"]> = {
-  gmail: "envelope",
-  icloud: "calendar",
-};
 
 type Status = { value: string; isAlert?: boolean };
 

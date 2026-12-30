@@ -11,10 +11,6 @@ export function IconTile({ children }: { children: ReactNode }) {
   );
 }
 
-export function LetterTile({ name }: { name: string }) {
-  return <IconTile>{String.fromCodePoint(name.codePointAt(0) ?? 63).toUpperCase()}</IconTile>;
-}
-
 /** Separate cards in two columns when there is room for them. */
 export function IntegrationGroup({ title, children }: { title: string; children: ReactNode }) {
   return (

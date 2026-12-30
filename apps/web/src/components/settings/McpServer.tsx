@@ -11,9 +11,10 @@ import { getToolLabels } from "@clanki/client/tool-labels";
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
-import { IntegrationItem, LetterTile } from "#/components/settings/IntegrationItem.tsx";
+import { IntegrationItem } from "#/components/settings/IntegrationItem.tsx";
 import { McpAccess } from "#/components/settings/McpAccess.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
+import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { useMcpSignInAgain } from "#/lib/mcp-sign-in.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function McpServerItem({ server, onOpen }: { server: McpServerRecord; onO
   const { name, host, catalogId } = server;
   return (
     <IntegrationItem
-      icon={<LetterTile name={name} />}
+      icon={<ServiceIcon id={catalogId} name={name} />}
       name={name}
       badge={<CustomBadge catalogId={catalogId} />}
       status={<ProblemBadge server={server} />}
@@ -84,7 +85,7 @@ export function McpServerDetails({
   return (
     <div className="flex flex-col gap-5" role="group" aria-label={name}>
       <div className="flex items-center gap-3">
-        <LetterTile name={name} />
+        <ServiceIcon id={catalogId} name={name} />
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-2 font-heading font-medium">
             <span className="truncate" title={name}>

@@ -1,4 +1,4 @@
-import { CalendarDays, type LucideIcon, Mail, RefreshCw, Unplug } from "lucide-react";
+import { RefreshCw, Unplug } from "lucide-react";
 import { useState } from "react";
 
 import { entitiesQuery } from "@clanki/client/data/entities";
@@ -10,15 +10,14 @@ import { EntityButton } from "#/components/entities/EntityButton.tsx";
 import { ConfirmDialog } from "#/components/settings/ConfirmDialog.tsx";
 import { AppPasswordForm } from "#/components/settings/AppPasswordForm.tsx";
 import { IcloudCalendars } from "#/components/settings/IcloudCalendars.tsx";
-import { IconTile, IntegrationItem } from "#/components/settings/IntegrationItem.tsx";
+import { IntegrationItem } from "#/components/settings/IntegrationItem.tsx";
+import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { formatEntityDate } from "#/lib/entities/display.ts";
-import type { IntegrationRecord, IntegrationType } from "@clanki/contracts/integrations/types";
+import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-const ICONS: Record<IntegrationType, LucideIcon> = { gmail: Mail, icloud: CalendarDays };
 
 type StatusBadge = { label: string; variant: "default" | "secondary" | "destructive" };
 
@@ -39,17 +38,12 @@ export function SyncedServiceItem({
   onOpen: () => void;
 }) {
   const { type, name, summary } = service;
-  const Icon = ICONS[type];
   // The group says already that it is connected.
   const badge =
     integration && integration.status !== "connected" ? STATUS_BADGES[integration.status] : null;
   return (
     <IntegrationItem
-      icon={
-        <IconTile>
-          <Icon className="size-5" aria-hidden />
-        </IconTile>
-      }
+      icon={<ServiceIcon id={type} name={name} />}
       name={name}
       status={badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
       description={summary}
@@ -66,15 +60,12 @@ export function SyncedServiceDetails({
   integration: IntegrationRecord | undefined;
 }) {
   const { type, name } = service;
-  const Icon = ICONS[type];
   const badge = integration ? STATUS_BADGES[integration.status] : null;
   return (
     <Card className="shrink-0" role="group" aria-label={name}>
       <CardHeader>
         <div className="flex items-start gap-3">
-          <IconTile>
-            <Icon className="size-5" aria-hidden />
-          </IconTile>
+          <ServiceIcon id={type} name={name} />
           <div className="min-w-0 flex-1 space-y-1">
             <CardTitle className="flex flex-wrap items-center gap-2">
               {name}

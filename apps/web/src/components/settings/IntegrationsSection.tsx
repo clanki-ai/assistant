@@ -18,11 +18,11 @@ import {
   IconTile,
   IntegrationGroup,
   IntegrationItem,
-  LetterTile,
 } from "#/components/settings/IntegrationItem.tsx";
 import { McpConnectEntry } from "#/components/settings/McpConnectEntry.tsx";
 import { McpConnectForm } from "#/components/settings/McpConnectForm.tsx";
 import { McpServerItem, McpServerDetails } from "#/components/settings/McpServer.tsx";
+import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { useMcpConnect } from "#/lib/mcp-sign-in.ts";
 import { Button } from "@/components/ui/button";
 
@@ -82,7 +82,7 @@ export function IntegrationsSection() {
       item: (
         <IntegrationItem
           key={entry.id}
-          icon={<LetterTile name={entry.name} />}
+          icon={<ServiceIcon id={entry.id} name={entry.name} />}
           name={entry.name}
           description={entry.description}
           onOpen={() => {
