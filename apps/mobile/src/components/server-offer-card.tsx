@@ -15,6 +15,7 @@ import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { McpConnectForm } from "#/components/mcp-connect-form.tsx";
 import { McpAccess, McpSignIn } from "#/components/mcp-sign-in.tsx";
+import { ServiceIcon } from "#/components/service-icon.tsx";
 import { connectMcpServer, signInAgain } from "#/lib/mcp-sign-in.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
@@ -64,14 +65,21 @@ export function ServerOfferCard({ chatId, offered, isLatest, isAnswering }: Serv
       }}
     >
       {offer ? (
-        <View style={{ gap: 4 }}>
-          <Text
-            accessibilityRole="header"
-            style={{ color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: "600" }}
-          >
-            {getTitle(offer)}
-          </Text>
-          {offer.type === "custom" ? null : <BodyText isMuted>{getText(offer)}</BodyText>}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          {offer.type === "added" ? (
+            <ServiceIcon id={offer.server.catalogId} name={offer.server.name} />
+          ) : offer.type === "available" ? (
+            <ServiceIcon id={offer.entry.id} name={offer.entry.name} />
+          ) : null}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text
+              accessibilityRole="header"
+              style={{ color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: "600" }}
+            >
+              {getTitle(offer)}
+            </Text>
+            {offer.type === "custom" ? null : <BodyText isMuted>{getText(offer)}</BodyText>}
+          </View>
         </View>
       ) : error ? null : (
         <BodyText isMuted>Loading…</BodyText>

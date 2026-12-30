@@ -14,12 +14,12 @@ import {
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
-import { LetterTile } from "#/components/settings/IntegrationItem.tsx";
 import { McpAccess } from "#/components/settings/McpAccess.tsx";
 import { McpConnectEntry } from "#/components/settings/McpConnectEntry.tsx";
 import { McpConnectForm } from "#/components/settings/McpConnectForm.tsx";
 import { StatusBadge } from "#/components/settings/McpServer.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
+import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { useMcpConnect, useMcpSignInAgain } from "#/lib/mcp-sign-in.ts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -97,7 +97,11 @@ function Offer({
         <AvailableServer entry={offer.entry} />
       ) : (
         <>
-          <ServerTitle name={offer.entry.name} description={offer.entry.description} />
+          <ServerTitle
+            catalogId={offer.entry.id}
+            name={offer.entry.name}
+            description={offer.entry.description}
+          />
           <Note>To connect it, open the Clanki app on your computer or phone.</Note>
         </>
       );
@@ -122,17 +126,19 @@ function AvailableServer({ entry }: { entry: McpCatalogEntry }) {
 }
 
 function ServerTitle({
+  catalogId,
   name,
   description,
   badge,
 }: {
+  catalogId: string | null;
   name: string;
   description: string;
   badge?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-3 text-sm">
-      <LetterTile name={name} />
+      <ServiceIcon id={catalogId} name={name} />
       <div className="min-w-0 flex-1">
         <h3 className="flex items-center gap-2 font-heading text-base font-medium">
           <span className="truncate" title={name}>
@@ -157,14 +163,19 @@ function AddedServer({
   canSignIn: boolean;
   canContinue: boolean;
 }) {
-  const { id, name, host, status, lastError } = server;
+  const { id, catalogId, name, host, status, lastError } = server;
   const signIn = useMcpSignInAgain(id);
   const send = useMutation(sendMessage);
   const isConnected = status === "connected";
 
   return (
     <div className="flex flex-col items-start gap-3" role="group" aria-label={name}>
-      <ServerTitle name={name} description={host} badge={<StatusBadge status={status} />} />
+      <ServerTitle
+        catalogId={catalogId}
+        name={name}
+        description={host}
+        badge={<StatusBadge status={status} />}
+      />
       <McpAccess server={server} />
       {isConnected && canContinue ? (
         <Button

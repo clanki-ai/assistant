@@ -8,11 +8,11 @@ import { useMutation } from "@clanki/client/react";
 import { syncedServices, type SyncedServiceInfo } from "@clanki/client/synced-services";
 import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
 import { ErrorAlert } from "#/components/error-alert.tsx";
-import { LetterTile } from "#/components/letter-tile.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
-import { describeServer, describeSynced, isConnected, SYNCED_ICONS } from "#/lib/services.ts";
+import { ServiceIcon } from "#/components/service-icon.tsx";
+import { describeServer, describeSynced, isConnected } from "#/lib/services.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -39,7 +39,7 @@ export default function ServicesScreen() {
       <ActionRow
         key={service.type}
         isLink
-        icon={SYNCED_ICONS[service.type]}
+        image={<ServiceIcon id={service.type} name={service.name} />}
         title={service.name}
         detail={service.summary}
         {...describeSynced(find(service))}
@@ -65,7 +65,7 @@ export default function ServicesScreen() {
         <ActionRow
           key={server.id}
           isLink
-          image={<LetterTile name={server.name} />}
+          image={<ServiceIcon id={server.catalogId} name={server.name} />}
           title={server.name}
           detail={server.host}
           {...describeServer(server)}
@@ -89,7 +89,7 @@ export default function ServicesScreen() {
               <ActionRow
                 key={id}
                 isLink
-                image={<LetterTile name={name} />}
+                image={<ServiceIcon id={id} name={name} />}
                 title={name}
                 detail={description}
                 onPress={() => openServer(id)}
