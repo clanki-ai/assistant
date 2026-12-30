@@ -8,6 +8,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Pool from "effect/Pool";
 import * as TestClock from "effect/testing/TestClock";
+import { vi } from "vite-plus/test";
 
 import { EntityQueries } from "@clanki/db/entity-queries";
 import { ontologyEntities, spaces, spaceTables } from "@clanki/db/schema";
@@ -347,6 +348,21 @@ layer(Layer.provideMerge(EntityQueries.layer, Db.layer))("reading entities", (it
         { films: 3 },
       ]);
     }),
+  );
+
+  it.effect("follows the time zone, also when it changes", () =>
+    Effect.gen(function* () {
+      const sql = "SELECT strftime('%H', '2026-07-01 11:10', 'localtime') AS hour";
+      for (const [zone, hour] of [
+        ["Asia/Tokyo", "20"],
+        ["America/New_York", "07"],
+      ]) {
+        vi.stubEnv("TZ", zone);
+        expect((yield* runEntityQuery({ sql, params: [] }, "everything")).rows).toStrictEqual([
+          { hour },
+        ]);
+      }
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))),
   );
 
   it.effect("names the entity when listing its rows takes too long", () =>

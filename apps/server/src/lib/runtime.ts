@@ -14,6 +14,7 @@ import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
 import { startAutomaticUpdates } from "#/lib/automatic-updates.ts";
 import { forgetServerAddress } from "#/lib/server-address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/index.ts";
+import { applyTimeZone } from "#/lib/time-zone.ts";
 import { runTailscale } from "#/lib/tailscale.ts";
 import type { AnswerDevice } from "#/lib/connect/relay-socket.ts";
 import { startConnect, stopConnect } from "#/lib/connect/service.ts";
@@ -57,6 +58,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   await startServices();
   // Refuses to start with a damaged file, instead of failing later in the background.
   await runEffect(loadSettings);
+  await runEffect(applyTimeZone);
   await runEffect(createMissingLinkIndexes);
   await runEffect(updateIntegrationTables);
   tellParent("migrated");

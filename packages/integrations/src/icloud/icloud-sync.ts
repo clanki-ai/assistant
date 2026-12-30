@@ -36,12 +36,14 @@ import {
   IcloudRefused,
 } from "./errors.ts";
 import { getPeriod, readEvents, type CalendarContent, type EventRow } from "./read.ts";
+import { getTimeZone } from "./times.ts";
 
 const SYNC_INTERVAL = "15 minutes";
 
 type Events = Map<string, EventRow & { calendar: string }>;
 type Download = {
   version: string | undefined;
+  /** With the time zone, on which the moments of whole days depend. */
   day: string;
   /** By the address of the event, which is needed to change it. */
   content: Map<string, CalendarContent>;
@@ -151,7 +153,7 @@ const download = Effect.fnUntraced(function* (integrationId: number, login: Iclo
   const { downloads } = yield* IcloudSync;
   const now = yield* Clock.currentTimeMillis;
   // The period moves on, so what did not change is still downloaded once a day.
-  const day = new Date(now).toDateString();
+  const day = `${new Date(now).toDateString()} ${getTimeZone()}`;
   const calendars = yield* listCalendars(login);
   const stored = yield* listIcloudCalendars(integrationId);
   const ignored = new Set(stored.flatMap(({ url, isSynced }) => (isSynced ? [] : [url])));

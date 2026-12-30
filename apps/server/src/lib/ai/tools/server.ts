@@ -202,7 +202,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
 
 - Always give a description, in the language of the user: one or two plain sentences about what the automation does for them. They see the name, the description and when it runs before they approve, and the steps only when they open the details.
 - In a prompt or brief, call a table by its name in words, such as "Phone call" for phone_call, also in another language: the user then sees an icon next to it.
-- The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`,
+- The user is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`,
       inputSchema: toToolInput(createAutomationToolSchema),
       needsApproval: true,
       run: (input) => createAutomation(userId, { ...input, modelChoice }),

@@ -11,18 +11,20 @@ const { settingsFile } = setUpTestHome();
 const load = () => Effect.runPromise(loadSettings);
 const readFile = (): unknown => JSON.parse(readFileSync(settingsFile, "utf8"));
 
-const DEFAULTS = { ai: { chat: null }, updates: { isAutomatic: null } };
+const DEFAULTS = { ai: { chat: null }, timeZone: null, updates: { isAutomatic: null } };
 
 it("has defaults without a file, and writes only what differs from them", async () => {
   expect(await load()).toStrictEqual(DEFAULTS);
 
   const changed = {
     ai: { chat: { provider: "claude" as const, model: null } },
+    timeZone: "Asia/Tokyo",
     updates: { isAutomatic: false },
   };
   await Effect.runPromise(updateSettings(() => changed));
   expect(readFile()).toStrictEqual({
     ai: { chat: { provider: "claude" } },
+    timeZone: "Asia/Tokyo",
     updates: { isAutomatic: false },
   });
   expect(await load()).toStrictEqual(changed);
@@ -46,6 +48,7 @@ it.each([
   ["[]", /Expected object/],
   ['{ "ia": {} }', /ia/],
   ['{ "ai": { "chat": { "provider": "claude", "model": 1 } } }', /ai\.chat\.model/],
+  ['{ "timeZone": "Mars/Olympus" }', /timeZone: Enter a time zone/],
   ['{ "ai": { "chat": { "provider": "x" } } }', /ai\.chat\.provider: Unknown provider/],
 ])("refuses %s, says why, and does not overwrite it", async (content, problem) => {
   writeFileSync(settingsFile, content);

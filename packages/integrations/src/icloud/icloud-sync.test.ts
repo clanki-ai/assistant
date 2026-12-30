@@ -118,6 +118,7 @@ beforeEach(async () => {
   await createTestUser(database.db);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -184,6 +185,21 @@ it.effect("downloads only the calendar that changed, and writes only what change
       "REPORT work",
     ]);
     expect(written).toStrictEqual(["row.updated new"]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("moves events of whole days after the time zone changed", () =>
+  Effect.gen(function* () {
+    vi.stubEnv("TZ", "Europe/Amsterdam");
+    const birthday = toEvent("a", "20260410", "Birthday").replaceAll(
+      /:(\d{8})T\d+Z/g,
+      ";VALUE=DATE:$1",
+    );
+    calendars = { home: { name: "Home", version: "1", events: [birthday] } };
+    const id = yield* connect;
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    yield* syncIcloud(id);
+    expect(written).toStrictEqual(["row.updated Birthday"]);
   }).pipe(Effect.provide(services)),
 );
 

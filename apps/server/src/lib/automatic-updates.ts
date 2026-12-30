@@ -15,7 +15,7 @@ import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
 import { canUpdateAtNight, runDesktopUpdate } from "./desktop-update.ts";
 
-/** Hours in the time zone of the computer. */
+/** Hours in the time zone that the owner chose. */
 const NIGHT = { from: 3, to: 5 };
 const CHECK_EVERY = "10 minutes";
 const LAST_TRY = "automatic-update";

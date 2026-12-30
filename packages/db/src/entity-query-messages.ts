@@ -10,6 +10,8 @@ export const entityQuerySchema = Schema.Struct({
   /** The only ones that exist for the query, which knows their names and not their tables. */
   entities: Schema.Array(Schema.Struct({ name: Schema.String, tableName: Schema.String })),
   maxCharacters: Schema.Finite,
+  /** For "localtime" in the query. The user can change it while the process runs. */
+  timeZone: Schema.String,
 });
 
 export const entityQueryAnswerSchema = Schema.Union([

@@ -251,5 +251,8 @@ function runQuery({ file, sql, params, maxCharacters, entities }: EntityQuery): 
 const parseQuery = Schema.decodeUnknownSync(entityQuerySchema);
 
 process.on("message", (message) => {
-  process.send?.(runQuery(parseQuery(message)));
+  const query = parseQuery(message);
+  // oxlint-disable-next-line node/no-process-env -- SQLite reads its time zone here
+  process.env.TZ = query.timeZone;
+  process.send?.(runQuery(query));
 });
