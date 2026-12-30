@@ -1,3 +1,5 @@
+import { basename } from "node:path";
+
 import type { IConfiguration, ICruiseOptions, IForbiddenRuleType } from "dependency-cruiser";
 
 const mayImport: Record<string, string[]> = {
@@ -48,6 +50,14 @@ const mayImport: Record<string, string[]> = {
   "apps/mobile": ["packages/client", "packages/contracts", "packages/licenses"],
 };
 
+/** Folders that others use only through their `index.ts`, each with the files that may do more. */
+const modules: Record<string, string[]> = {
+  "apps/server/src/lib/auth": [],
+  // Holds up the store, to test what happens at the same time.
+  "apps/server/src/lib/chats": [String.raw`^apps/server/src/api/routes/thread\.test\.ts$`],
+  "apps/server/src/lib/connected-tools": [],
+};
+
 function inside(folders: string[]) {
   return folders.map((folder) => `^${folder}/`);
 }
@@ -69,26 +79,30 @@ const forbidden: IForbiddenRuleType[] = [
     from: { path: "^(apps|packages)/", pathNot: inside(Object.keys(mayImport)) },
     to: {},
   },
-  {
-    name: "chats-through-its-index",
-    comment:
-      "The other files are how chats work inside. One test holds up the store, to test what happens at the same time.",
+  ...Object.entries(modules).map(([folder, exceptions]): IForbiddenRuleType => ({
+    name: `${basename(folder)}-through-its-index`,
+    comment: "The other files are how it works inside.",
     severity: "error",
-    from: {
-      path: "^apps/server/",
-      pathNot: [
-        "^apps/server/src/lib/chats/",
-        String.raw`^apps/server/src/api/routes/thread\.test\.ts$`,
-      ],
-    },
-    to: { path: "^apps/server/src/lib/chats/", pathNot: String.raw`/index\.ts$` },
+    from: { path: "^(apps|packages)/", pathNot: [...inside([folder]), ...exceptions] },
+    to: { path: inside([folder]), pathNot: `^${folder}/index\\.ts$` },
+  })),
+  {
+    name: "no-circular-imports",
+    comment: "Which file runs first would depend on who imports them. Types are gone by then.",
+    severity: "error",
+    from: {},
+    to: { circular: true, viaOnly: { dependencyTypesNot: ["type-only"] } },
   },
   {
-    name: "auth-through-its-index",
-    comment: "The other files are how signing in works inside.",
+    name: "tools-in-one-direction",
+    comment:
+      "The tools of the AI include the connected tools, and `agent-tools` defines both. An import back would be a loop between folders.",
     severity: "error",
-    from: { path: "^apps/server/", pathNot: "^apps/server/src/lib/auth/" },
-    to: { path: "^apps/server/src/lib/auth/", pathNot: String.raw`/index\.ts$` },
+    from: { path: "^apps/server/src/lib/(agent-tools|connected-tools)/" },
+    to: {
+      path: "^apps/server/src/lib/(ai/tools|connected-tools)/",
+      pathNot: "^apps/server/src/lib/$1/",
+    },
   },
   {
     name: "local-sign-in-not-deployed",
