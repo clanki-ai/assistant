@@ -15,10 +15,11 @@ import { captureError } from "#/lib/sentry/capture.ts";
 
 /**
  * Notifications for the phone app. They go through the push service of Expo, which passes them on to
- * Apple. About a chat, Expo gets only the texts below and its ID: nothing of what it is about.
- * An automation sends the text that the user approved, which can hold their data.
+ * Apple. Both can read the start of an answer or question, and the text of an automation, which can
+ * hold data of the user. About an approval they get only the text below.
  */
 const EXPO_URL = "https://exp.host/--/api/v2/push";
+/** For when there is no text of the chat to show. */
 const TEXTS = {
   answer: "You have a new message.",
   approval: "Clanki needs your approval.",
@@ -33,6 +34,8 @@ const notificationFields = {
   about: Schema.Literals(["answer", "approval", "question"]),
   /** The background task that asks, in the thread. */
   taskId: Schema.optionalKey(Schema.String),
+  /** What the assistant wrote or asks. */
+  text: Schema.optionalKey(Schema.String),
 };
 const notificationSchema = Schema.Struct(notificationFields);
 type Notification = typeof notificationSchema.Type;
@@ -72,9 +75,18 @@ export const receiptJob: JobType<typeof receiptSchema.Type> = {
   payload: receiptSchema,
 };
 
+/** Without half an emoji at the end, which is not valid text. */
+const shorten = (text: string, maxLength: number) =>
+  text.length > maxLength
+    ? `${text.slice(0, maxLength - 1).replace(/[\uD800-\uDBFF]$/, "")}…`
+    : text;
+
 /** To store together with what it is about. */
-export const notifyPhones = (db: Database, notification: Notification) =>
-  enqueueJob(db, notificationJob, notification);
+export const notifyPhones = (db: Database, { text = "", ...notification }: Notification) =>
+  enqueueJob(db, notificationJob, {
+    ...notification,
+    ...(text === "" ? {} : { text: shorten(text, MAX_MESSAGE_LENGTH) }),
+  });
 
 class NotAPhone extends AppError {
   readonly _tag = "NotAPhone";
@@ -206,12 +218,6 @@ export const sendToPhones = Effect.fnUntraced(function* (
   return phones.length;
 });
 
-/** Without half an emoji at the end, which is not valid text. */
-const shorten = (text: string, maxLength: number) =>
-  text.length > maxLength
-    ? `${text.slice(0, maxLength - 1).replace(/[\uD800-\uDBFF]$/, "")}…`
-    : text;
-
 export const sendAutomationNotification: SendNotification<Db> = ({ id, title, message }) =>
   sendToPhones({
     about: "automation",
@@ -235,7 +241,7 @@ function describeNotification(notification: PhoneNotification) {
       return { body: TEXTS.device, collapseId: "device" };
     default:
       return {
-        body: TEXTS[notification.about],
+        body: notification.text ?? TEXTS[notification.about],
         data: { chatId: notification.chatId },
         // The next answer of the thread must not take the place of what a task still waits for.
         collapseId: notification.taskId ?? notification.chatId,

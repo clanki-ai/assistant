@@ -91,18 +91,21 @@ const followEvent = Effect.fnUntraced(function* (chat: TurnChat, turn: Turn, eve
     // The user can have written something before it asked.
     yield* Queue.offer(deliveries, null);
   }
-  const about =
+  const news =
     event.type === "question"
-      ? "question"
+      ? {
+          about: "question" as const,
+          text: event.questions.map(({ question }) => question).join("\n"),
+        }
       : event.type === "tool-call" && event.needsApproval
-        ? "approval"
+        ? { about: "approval" as const }
         : null;
-  if (about) {
+  if (news) {
     turn.mustAnswer = true;
     // The answer goes on without it.
     const { parentId } = chat;
     const asker = parentId === null ? { chatId } : { chatId: parentId, taskId: chatId };
-    yield* query((db) => notifyPhones(db, { ...asker, about })).pipe(
+    yield* query((db) => notifyPhones(db, { ...asker, ...news })).pipe(
       Effect.catchCause((cause) => report(Cause.squash(cause))),
     );
   }
