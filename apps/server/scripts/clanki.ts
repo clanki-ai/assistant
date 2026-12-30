@@ -9,8 +9,8 @@ import { getConfig, getLocalSecret } from "../src/config/index.ts";
 import { connectDatabase, isDataDirectoryInUse } from "@clanki/db/startup";
 import { Db } from "@clanki/db/service";
 import { describeLink, readServerAddress } from "../src/lib/server-address.ts";
-import { createOneTimeLink } from "../src/lib/auth/index.ts";
-import { isConnectOn, listRelayDevices } from "../src/lib/connect/devices.ts";
+import { createOneTimeLink, listRelayDevices } from "../src/lib/auth/index.ts";
+import { isConnectOn } from "../src/lib/connect/devices.ts";
 import { createConnectLink } from "../src/lib/connect/link.ts";
 import { turnOnConnect } from "../src/lib/connect/turn-on.ts";
 

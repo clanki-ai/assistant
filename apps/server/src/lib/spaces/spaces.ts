@@ -1,25 +1,18 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
 import type { Space } from "@clanki/contracts/spaces/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
-import {
-  ontologyEntities,
-  sessions,
-  spaceApps,
-  spaceMembers,
-  spaces,
-  spaceTables,
-} from "@clanki/db/schema";
+import { ontologyEntities, spaceApps, spaces, spaceTables } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 import { requireEntityByName } from "@clanki/ontology/entities";
 
 import { listApps, readApp } from "#/lib/apps.ts";
-import { announceEnd } from "#/lib/auth/index.ts";
+import { closeStreamsOfRemovedMembers } from "#/lib/auth/index.ts";
 
 import { listMembers } from "./members.ts";
 import { deleteSpaceApp, takeOutOfSpace } from "./space-apps.ts";
@@ -85,19 +78,11 @@ export const renameSpace = Effect.fnUntraced(function* (id: string, name: string
 /** Its members lose their access. Its tables and apps stay, and are private then. */
 export const deleteSpace = Effect.fnUntraced(function* (id: string) {
   yield* requireSpace(id);
-  const ended = yield* query(async (db) => {
-    const members = db
-      .select({ id: spaceMembers.id })
-      .from(spaceMembers)
-      .where(eq(spaceMembers.spaceId, id));
-    const [deleted] = await db.batch([
-      db.delete(sessions).where(inArray(sessions.memberId, members)).returning({ id: sessions.id }),
-      db.delete(spaces).where(eq(spaces.id, id)),
-    ]);
+  yield* query(async (db) => {
+    await db.delete(spaces).where(eq(spaces.id, id));
     announce([topics.spaces]);
-    return deleted;
   });
-  yield* Effect.forEach(ended, (session) => announceEnd(session.id));
+  yield* closeStreamsOfRemovedMembers;
 });
 
 export const shareTable = Effect.fnUntraced(function* (spaceId: string, entity: string) {

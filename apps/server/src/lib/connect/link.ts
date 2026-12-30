@@ -7,9 +7,8 @@ import { MAX_DEVICES } from "@clanki/contracts/connect/relay";
 import { AppError } from "@clanki/contracts/errors";
 
 import { getConfig } from "#/config/index.ts";
-import { createConnectToken } from "#/lib/auth/index.ts";
+import { createConnectToken, listRelayDevices } from "#/lib/auth/index.ts";
 
-import { listRelayDevices } from "./devices.ts";
 import { getConnectKeys } from "./keys.ts";
 
 class TooManyDevices extends AppError {

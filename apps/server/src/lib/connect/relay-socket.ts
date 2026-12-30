@@ -22,9 +22,9 @@ import { parseOrNull } from "@clanki/contracts/parse";
 
 import { getConfig } from "#/config/index.ts";
 import { TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
+import { listRelayDevices } from "#/lib/auth/index.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
 
-import { listRelayDevices } from "./devices.ts";
 import { getConnectKeys } from "./keys.ts";
 
 /** Answers a request of the device that has the token with this hash. */

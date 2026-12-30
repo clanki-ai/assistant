@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lte, ne } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
@@ -9,13 +9,13 @@ import { AppError } from "@clanki/contracts/errors";
 import { topics } from "@clanki/contracts/topics";
 
 import type { Redeemed } from "./links.ts";
-import { announceEnd, waitForEnd } from "./session-end.ts";
+import { announceEnd, listWaiting, waitForEnd } from "./session-end.ts";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * DAY_MS;
 
-export type Guest = { readonly memberId: string; readonly spaceId: string };
+type Guest = { readonly memberId: string; readonly spaceId: string };
 
 export type Session = Omit<
   typeof sessions.$inferSelect,
@@ -161,6 +161,23 @@ export const deleteDeviceSession = Effect.fnUntraced(function* (id: string) {
 export const deleteAllSessions = Effect.gen(function* () {
   yield* query((db) => db.batch([db.delete(oneTimeLinks), db.delete(sessions)]));
   yield* announceEnd("all");
+});
+
+/**
+ * For after a member or their space was deleted. The database deletes their sessions and links with
+ * them, in one step, so that nobody gets in meanwhile. But it does so without a word to what those
+ * sessions have open. This closes that, and `whileSessionLasts()` starts nothing any more.
+ */
+export const closeStreamsOfRemovedMembers = Effect.gen(function* () {
+  const waiting = yield* listWaiting;
+  const rows = yield* query((db) =>
+    db.select({ id: sessions.id }).from(sessions).where(inArray(sessions.id, waiting)),
+  );
+  const existing = new Set(rows.map(({ id }) => id));
+  yield* Effect.forEach(
+    waiting.filter((id) => !existing.has(id)),
+    announceEnd,
+  );
 });
 
 export const whileSessionLasts = Effect.fnUntraced(function* <E, R>(
