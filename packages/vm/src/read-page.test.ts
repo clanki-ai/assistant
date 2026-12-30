@@ -5,12 +5,18 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import { Vm } from "./index.ts";
+import { afterEach, vi } from "vite-plus/test";
+
+import { type RunningVm, Vm } from "./index.ts";
 import { readPage } from "./read-page.ts";
 
 const parseQuestion = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ id: Schema.Number, method: Schema.String })),
 );
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const run = () => Effect.die(new Error("Not part of this test"));
 
@@ -38,7 +44,7 @@ function fakeBrowser(texts: ReadonlyArray<string | null>, errorText?: string) {
         return {};
     }
   };
-  const open = () =>
+  const open = vi.fn<RunningVm["open"]>(() =>
     Effect.gen(function* () {
       const pieces = yield* Queue.unbounded<Uint8Array>();
       return {
@@ -54,11 +60,12 @@ function fakeBrowser(texts: ReadonlyArray<string | null>, errorText?: string) {
           }),
         read: Queue.take(pieces),
       };
-    });
-  return Vm.layerOf(Effect.succeed({ run, open }));
+    }),
+  );
+  return { open, layer: Vm.layerOf(Effect.succeed({ run, open })) };
 }
 
-const read = (browser: ReturnType<typeof fakeBrowser>) =>
+const read = ({ layer }: Pick<ReturnType<typeof fakeBrowser>, "layer">) =>
   Effect.gen(function* () {
     const reading = yield* Effect.forkChild(
       readPage("https://a.example").pipe(
@@ -68,7 +75,7 @@ const read = (browser: ReturnType<typeof fakeBrowser>) =>
     );
     yield* TestClock.adjust("40 seconds");
     return yield* Fiber.join(reading);
-  }).pipe(Effect.provide(browser));
+  }).pipe(Effect.provide(layer));
 
 it.effect("waits until the text of a page stops changing", () =>
   Effect.gen(function* () {
@@ -94,5 +101,14 @@ it.effect("fails for a page without text, or one that is not public", () =>
     expect(yield* read(fakeBrowser(["x"], "net::ERR_NAME_NOT_RESOLVED"))).toBe(
       "Failed: There is no website at this address.",
     );
+  }),
+);
+
+it.effect("shows the times on a page in the time zone of the user", () =>
+  Effect.gen(function* () {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const browser = fakeBrowser(["Delivery at 20:10"]);
+    yield* read(browser);
+    expect(browser.open).toHaveBeenCalledWith("env", expect.arrayContaining(["TZ=Asia/Tokyo"]));
   }),
 );
