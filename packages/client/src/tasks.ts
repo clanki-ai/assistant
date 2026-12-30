@@ -15,7 +15,7 @@ export const formatStart = ({ startsAt }: ScheduledTask) => start.format(startsA
 export const getRequestingTasks = (tasks: readonly Task[]): readonly Task[] =>
   tasks.filter(({ requests }) => requests.length > 0);
 
-/** Of the thread, or of its tasks when one of those needs the user. */
+/** Of the thread and its tasks together. What needs the user goes first. */
 export function getActivity(thread: Thread | undefined, tasks: readonly Task[]) {
   const activity = thread?.activity ?? "idle";
   if (activity === "waiting" || activity === "asking") {
@@ -23,7 +23,7 @@ export function getActivity(thread: Thread | undefined, tasks: readonly Task[]) 
   }
   const waiting = tasks.filter(({ state }) => state === "waiting");
   if (waiting.length === 0) {
-    return activity;
+    return tasks.some(({ state }) => state === "running") ? "running" : activity;
   }
   return waiting.some(({ requests }) => requests.some(({ type }) => type === "tool-call"))
     ? "waiting"

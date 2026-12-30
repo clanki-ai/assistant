@@ -40,7 +40,7 @@ const PAGES = [
 ] as const;
 
 const ACTIVITY_LABELS = {
-  running: "Answering",
+  running: "Working",
   waiting: "Waiting for your approval",
   asking: "Has a question for you",
 };
@@ -56,8 +56,8 @@ export function AppSidebar() {
   // The chat says so when these did not load.
   const { data: tasks } = useQuery(thread ? chatTasksQuery(thread.id) : null);
   const activity = getActivity(thread, tasks ?? []);
-  // Only tells whether it writes, so other pages do not load the chat while nothing runs.
-  const { data: chat } = useQuery(thread && activity === "running" ? chatQuery(thread.id) : null);
+  // Only tells whether it writes, so other pages do not load the chat while it does not answer.
+  const { data: chat } = useQuery(thread?.activity === "running" ? chatQuery(thread.id) : null);
   const { server, app, ready, isUpdating, updateError, install } = useUpdates(session.kind);
   const currentVersion = server.data?.current ?? null;
   const newVersion = ready?.version ?? null;
@@ -76,8 +76,9 @@ export function AppSidebar() {
             >
               <ClankiFace size={80} state={getFaceState(activity, chat)} />
               <span>Chat</span>
-              {activity === "idle" ? null : (
-                <span className="absolute top-3 right-3">
+              {/* The chat itself says what it does or needs. */}
+              {activity === "idle" || pathname === "/" ? null : (
+                <span className="absolute top-3 right-3 flex">
                   <ActivityDot
                     isWorking={activity === "running"}
                     label={ACTIVITY_LABELS[activity]}
