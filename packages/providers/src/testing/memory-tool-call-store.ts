@@ -40,6 +40,15 @@ export class MemoryToolCallStore implements ToolCallStore {
       return true;
     });
   }
+
+  addSearchResults(key: ToolCallKey, addresses: readonly string[]): Effect.Effect<void> {
+    return Effect.sync(() => {
+      const call = this.calls.get(keyOf(key));
+      if (call) {
+        this.calls.set(keyOf(key), { ...call, result: addresses.join("\n") });
+      }
+    });
+  }
 }
 
 function keyOf({ sessionId, callId }: ToolCallKey) {

@@ -3,8 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./read-page": "./src/read-page.ts"
+  },
   "scripts": {
+    "read-page": "node scripts/read-page.ts",
     "run-in-vm": "node scripts/run.ts"
   },
   "dependencies": {

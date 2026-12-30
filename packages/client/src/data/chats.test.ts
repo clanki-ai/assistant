@@ -356,6 +356,9 @@ it("says in plain words what a tool does, and never shows the name of one", () =
   expect(labelOwn("query_rows", "finished")).toBe("Looked something up");
   expect(labelOwn("create_entity", "denied")).toBe("Creating a table");
   expect(labelOwn("web_search", "finished", { query: "rain" })).toBe("Searched the web for “rain”");
+  expect(labelOwn("read_page", "running", { address: "https://post.example/a?b=1" })).toBe(
+    "Reading a web page on post.example…",
+  );
   const task = { title: "Quotes", brief: "Compare them." };
   expect(labelOwn("start_background_task", "finished", task)).toBe(
     "Started a background task: Quotes",

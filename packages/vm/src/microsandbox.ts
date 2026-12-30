@@ -5,10 +5,10 @@ import { join } from "node:path";
 
 import type { ReportError } from "@clanki/contracts/errors";
 import * as Effect from "effect/Effect";
-import type { Sandbox } from "microsandbox";
+import type { ExecHandle, Sandbox } from "microsandbox";
 
 import { VmFailed, VmUnsupported } from "./errors.ts";
-import type { RunProgram, VmSettings } from "./index.ts";
+import type { RunningVm, VmSettings } from "./index.ts";
 
 /**
  * What `ensureRuntime` downloads, from the release on GitHub with the version of the package. Update
@@ -50,6 +50,8 @@ const checkSupport = Effect.gen(function* () {
   return checksum;
 });
 
+const STOPPED = "The virtual machine stopped working.";
+
 const attempt = <A>(message: string, run: (signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new VmFailed(message, { cause }) });
 
@@ -75,8 +77,16 @@ const linkShortPath = (folder: string, onError: ReportError) =>
     (parent) => join(parent, "vm"),
   );
 
-/** It holds nothing worth saving, so it need not shut down. It also ends with this process. */
-const stop = (sandbox: Sandbox) => sandbox.killWithTimeout(STOP_LIMIT_MS);
+/**
+ * It holds nothing worth saving, so it need not shut down. It also ends with this process. Unlike
+ * `kill`, this waits for the last files that microsandbox writes, so `linkShortPath` can clean up.
+ */
+const stop = (sandbox: Sandbox) => sandbox.destroy({ force: true, timeoutMs: STOP_LIMIT_MS });
+
+/** It can have ended by itself, which `kill` calls an error and `wait` does not. */
+const end = async (program: ExecHandle) => {
+  await program.kill().catch(() => program.wait());
+};
 
 export const startMicrosandbox = Effect.fn("startMicrosandbox")(function* (settings: VmSettings) {
   const { getFolder, onError } = settings;
@@ -119,18 +129,40 @@ export const startMicrosandbox = Effect.fn("startMicrosandbox")(function* (setti
     { interruptible: true },
   );
 
-  const run: RunProgram = Effect.fnUntraced(function* (program, args) {
-    const running = yield* attempt("The virtual machine stopped working.", () =>
-      // With `env`, a program that does not exist gives an exit code. Here it would be an error.
-      sandbox.execStream("env", [program, ...args]),
+  const run: RunningVm["run"] = Effect.fnUntraced(function* (program, args) {
+    // With `env`, a program that does not exist gives an exit code. Here it would be an error.
+    const running = yield* attempt(STOPPED, () => sandbox.execStream("env", [program, ...args]));
+    const output = yield* attempt(STOPPED, () => running.collect()).pipe(
+      Effect.onInterrupt(() => cleanUp(onError, () => end(running))),
     );
-    const output = yield* attempt("The virtual machine stopped working.", () =>
-      running.collect(),
-    ).pipe(Effect.onInterrupt(() => cleanUp(onError, () => running.kill())));
     return { exitCode: output.code, stdout: output.stdout(), stderr: output.stderr() };
+  });
+
+  const open: RunningVm["open"] = Effect.fnUntraced(function* (program, args) {
+    const running = yield* Effect.acquireRelease(
+      attempt(STOPPED, () =>
+        sandbox.execStreamWith("env", (options) => options.args([program, ...args]).stdinPipe()),
+      ),
+      (started) => cleanUp(onError, () => end(started)),
+    );
+    const input = yield* attempt(STOPPED, () => running.takeStdin());
+    return {
+      write: (text) => attempt(STOPPED, async () => input?.write(text)),
+      read: attempt(STOPPED, async () => {
+        for (;;) {
+          const event = await running.recv();
+          if (event === null || event.kind === "exited") {
+            return null;
+          }
+          if (event.kind === "stdout") {
+            return event.data;
+          }
+        }
+      }),
+    };
   });
 
   // Its address gets ready 2 seconds after the start, and Chromium then drops what it is loading.
   yield* run("sh", ["-c", "echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6"]);
-  return run;
+  return { run, open };
 });

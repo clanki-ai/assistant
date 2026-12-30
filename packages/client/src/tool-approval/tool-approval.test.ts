@@ -644,3 +644,10 @@ it("tells what an automation does to a calendar", () => {
     "! Clanki does not ask you before each of these.",
   ]);
 });
+
+it("shows the whole address of a page that the AI wants to open", () => {
+  const address = `https://post.example/track?note=${"a".repeat(1000)}`;
+  const { title, blocks } = view("read_page", { address });
+  expect(write(title)).toBe("Open a page on [post.example]");
+  expect(blocks).toMatchObject([{ text: address, isWhole: true }]);
+});

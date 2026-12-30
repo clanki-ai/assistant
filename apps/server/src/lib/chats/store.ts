@@ -86,6 +86,16 @@ export const createToolCallStore = Effect.fnUntraced(function* (chatId: string) 
       db
         .query((database) => takeStep(database, isCall(chatId, callId), ...step))
         .pipe(Effect.map((moved) => moved.length > 0)),
+
+    addSearchResults: ({ callId }, addresses) =>
+      db
+        .query((database) =>
+          database
+            .update(toolCalls)
+            .set({ result: addresses.join("\n") })
+            .where(and(isCall(chatId, callId), eq(toolCalls.name, "web_search"))),
+        )
+        .pipe(Effect.asVoid),
   };
   return store;
 });

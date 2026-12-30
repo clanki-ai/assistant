@@ -30,6 +30,7 @@ export type ToolApprovalDetails =
   | { kind: "add_event"; plan: AddEventPlan }
   | { kind: "change_event"; plan: ChangeEventPlan }
   | { kind: "delete_event"; plan: DeleteEventPlan }
+  | { kind: "read_page"; address: string }
   | { kind: "fallback" };
 
 export type ApprovalChange = "added" | "removed";

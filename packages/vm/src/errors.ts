@@ -16,3 +16,11 @@ export class VmFailed extends AppError {
     super(message, "vm_failed", 502, options);
   }
 }
+
+export class PageUnreadable extends AppError {
+  readonly _tag = "PageUnreadable";
+
+  constructor(message: string) {
+    super(message, "page_unreadable", 502);
+  }
+}

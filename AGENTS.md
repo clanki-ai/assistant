@@ -137,8 +137,10 @@ pnpm --silent pr-screenshots --before "Login, light=before.png" --after "Login, 
 - A tool of a connected server runs without asking only when the owner allowed it, or when a service of
   the catalog with `freeReads` labels it as read-only. Anyone can write such a label, so it counts for
   nothing else. Give a service `freeReads` only after checking its tools as described there.
-- The AI must not open web addresses, because an address can carry the owner's data away. For the same
-  reason it never connects an MCP server, and never passes the address of one.
+- An address can carry the owner's data away. So `read_page` asks first for one that the AI wrote or
+  changed, and `lib/known-addresses.ts` decides which it did not: never count text there that the AI can
+  shape, such as a note, a brief or the result of a query. It never connects an MCP server, and never
+  passes the address of one.
 - Never put a page at `MCP_RETURN_URL` that passes the sign-in of an MCP server on: a stranger could then
   send someone the sign-in of their own Clanki, and get the access.
 - The AI only reads rows. Integrations write them, and the automations that the owner approved.
