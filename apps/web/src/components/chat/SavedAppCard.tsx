@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { appsQuery } from "@clanki/client/data/apps";
 import type { SavedApp } from "@clanki/client/message-items";
@@ -17,6 +18,11 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
   // The sidebar says so when they did not load.
   const { data: apps } = useQuery(appsQuery());
   const { name, icon, status } = describeSavedApp(app, apps);
+  // The list mounts a card again when it scrolls back into view, and then nothing became ready.
+  const [hasSeenMaking, setHasSeenMaking] = useState(app.isMaking);
+  if (app.isMaking && !hasSeenMaking) {
+    setHasSeenMaking(true);
+  }
   const content = (
     <>
       <AppIcon icon={icon} size="large" />
@@ -40,7 +46,15 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
       className={cn(CARD, "group no-underline hover:bg-muted")}
     >
       {content}
-      <span className={buttonVariants()}>Open</span>
+      <span
+        className={cn(
+          buttonVariants(),
+          hasSeenMaking &&
+            "animate-in duration-200 ease-out fade-in-0 zoom-in-95 motion-reduce:zoom-in-100",
+        )}
+      >
+        Open
+      </span>
     </Link>
   );
 }
