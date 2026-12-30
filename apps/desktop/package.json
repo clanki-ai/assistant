@@ -4,7 +4,7 @@
   "type": "module",
   "main": "src/main.ts",
   "scripts": {
-    "start": "pnpm --filter @clanki/web build && node scripts/start.ts",
+    "start": "vp run --cache @clanki/web#build && node scripts/start.ts",
     "dev": "node scripts/start.ts --dev-server",
     "installer": "node scripts/build.ts",
     "notes": "node scripts/notes.ts"
