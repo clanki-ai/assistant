@@ -4,13 +4,13 @@ import { jobs, oneTimeLinks, sessions, spaceMembers, spaces } from "@clanki/db/s
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
 import {
+  createConnectToken,
   createOneTimeLink,
-  createSession,
-  deleteAllSessions,
   getSessionFromRequest,
-  saveOneTimeToken,
+  signOutEverywhere,
 } from "#/lib/auth/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
+import { openTestSession } from "#/test/open-session.ts";
 
 import { exchangeForSession } from "./exchange.ts";
 
@@ -86,12 +86,12 @@ describe("one-time links", () => {
 });
 
 it("a new device of the owner is announced on their phones, a guest is not", async () => {
-  await runEffect(createSession("app", "iPhone"));
+  await runEffect(openTestSession("app"));
   await database.db.update(sessions).set({ pushToken: "ExponentPushToken[phone]" });
   await database.db.insert(spaces).values({ id: "space", name: "Family" });
   await database.db.insert(spaceMembers).values({ id: "ada", spaceId: "space", name: "Ada" });
 
-  const invite = await runEffect(saveOneTimeToken(10, { relayDevice: null, memberId: "ada" }));
+  const invite = await runEffect(createConnectToken({ relayDevice: "x", memberId: "ada" }));
   await send({ link: invite.token, app: "iPhone" });
   expect(await database.db.$count(jobs)).toBe(0);
 
@@ -199,7 +199,7 @@ describe("sessions", () => {
       await exchange({ link: await createLink() }),
     ];
     const link = await createLink();
-    await runEffect(deleteAllSessions);
+    await runEffect(signOutEverywhere(new Request(LOCAL)));
 
     expect(await Promise.all(cookies.map((cookie) => findSession(cookie)))).toStrictEqual([
       null,

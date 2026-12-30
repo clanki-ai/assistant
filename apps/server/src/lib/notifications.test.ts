@@ -12,13 +12,9 @@ import { Db, query } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 import { NonRetryableJobError } from "@clanki/engine/jobs";
 
-import {
-  authLayer,
-  createSession,
-  deleteSession,
-  getSessionFromRequest,
-} from "#/lib/auth/index.ts";
+import { authLayer, deleteDeviceSession, getSessionFromRequest } from "#/lib/auth/index.ts";
 import { PhoneAddress } from "#/lib/phone-address.ts";
+import { openTestSession } from "#/test/open-session.ts";
 import {
   checkReceipt,
   hasNotifications,
@@ -56,7 +52,7 @@ afterEach(() => {
 });
 
 const openSession = Effect.fnUntraced(function* (kind: "app" | "browser") {
-  const token = yield* createSession(kind);
+  const token = yield* openTestSession(kind);
   const headers =
     kind === "app"
       ? { authorization: `Bearer ${token}` }
@@ -151,7 +147,7 @@ it.effect("sends the text of an automation, and replaces it when the step runs a
 
 it.effect("sends nothing to a phone that was removed", () =>
   Effect.gen(function* () {
-    yield* deleteSession((yield* connect(PHONE)).id);
+    yield* deleteDeviceSession((yield* connect(PHONE)).id);
 
     yield* send(about);
 

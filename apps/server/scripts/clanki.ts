@@ -44,8 +44,8 @@ async function withDatabase<T, E>(work: Effect.Effect<T, E, Db>): Promise<T> {
 }
 
 /** Only the link when another program reads it. */
-function printLink(link: string) {
-  process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link}\n`);
+function printLink(link: { href: string; expiresAt: Date }) {
+  process.stdout.write(process.stdout.isTTY ? describeLink(link) : `${link.href}\n`);
 }
 
 /** Writes links to the database, because another program could listen on the port of the server. */
@@ -77,14 +77,14 @@ async function main() {
     );
   }
   if (command === "link") {
-    printLink((await withDatabase(createOneTimeLink(address.baseUrl))).href);
+    printLink(await withDatabase(createOneTimeLink(address.baseUrl)));
     return;
   }
   if (command === "link --connect") {
     if (!(await withDatabase(isConnectOn))) {
       throw new Error("Connect is off. Turn it on with `clanki connect` first.");
     }
-    printLink((await withDatabase(createConnectLink)).href);
+    printLink(await withDatabase(createConnectLink));
     return;
   }
   if (command === "connect --first" && (await withDatabase(listRelayDevices)).length > 0) {

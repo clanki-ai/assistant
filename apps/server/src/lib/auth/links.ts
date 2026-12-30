@@ -8,14 +8,13 @@ import { query } from "@clanki/db/service";
 import { createToken, formatToken, hashSecret, matchesHash, parseToken } from "./tokens.ts";
 
 /** Long enough to send a link to another device. Not longer, because others can see it on screen. */
-export const LINK_LIFETIME_MINUTES = 10;
+const LINK_LIFETIME_MINUTES = 10;
 /** Long, because the owner sends it to someone else. */
-export const INVITE_LIFETIME_MINUTES = 24 * 60;
+const INVITE_LIFETIME_MINUTES = 24 * 60;
 
 export type Redeemed = Pick<typeof oneTimeLinks.$inferSelect, "relayDevice" | "memberId">;
 
-/** `relayDevice` is what the relay of Connect knows the device by that will use the token. */
-export const saveOneTimeToken = Effect.fnUntraced(function* (
+const saveOneTimeToken = Effect.fnUntraced(function* (
   lifetimeMinutes: number,
   { relayDevice, memberId }: Redeemed,
 ) {
@@ -36,6 +35,16 @@ export const saveOneTimeToken = Effect.fnUntraced(function* (
   );
   return { id: token.id, token: formatToken(token), expiresAt };
 });
+
+/**
+ * For a link through Connect, which opens a session of the owner, or of `memberId` when that is given.
+ * `relayDevice` is what the relay knows the device by that will use the token.
+ */
+export const createConnectToken = (redeemed: { relayDevice: string; memberId: string | null }) =>
+  saveOneTimeToken(
+    redeemed.memberId === null ? LINK_LIFETIME_MINUTES : INVITE_LIFETIME_MINUTES,
+    redeemed,
+  );
 
 /** Browsers send what is behind the `#` to no server, so the token is in no log or `Referer`. */
 export const createOneTimeLink = Effect.fnUntraced(function* (baseUrl: string) {

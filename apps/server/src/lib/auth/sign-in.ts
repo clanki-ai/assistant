@@ -46,18 +46,24 @@ export const redeemCredential = Effect.fnUntraced(function* (
   return redeemed;
 });
 
-/** In place of the session that the sender had. Answers with the cookie of the new one. */
-export const replaceCookieSession = Effect.fnUntraced(function* (
+/**
+ * An app gets a token to keep. A browser and the desktop app get a cookie, and the session that they had
+ * ends.
+ */
+export const openSession = Effect.fnUntraced(function* (
   request: Request,
   trustedOrigins: string[],
-  kind: Exclude<Session["kind"], "app">,
+  opener: { app: string } | { kind: Exclude<Session["kind"], "app"> },
   redeemed: Redeemed | null,
 ) {
+  if ("app" in opener) {
+    return { token: yield* createSession("app", opener.app, redeemed) };
+  }
   const previous = yield* findSession(readSessionCookie(request, trustedOrigins), "cookie");
   const device = describeDevice(request.headers.get("user-agent"));
-  const token = yield* createSession(kind, device, redeemed);
+  const token = yield* createSession(opener.kind, device, redeemed);
   if (previous) {
     yield* deleteSession(previous.id);
   }
-  return formatSessionCookie(request, trustedOrigins, token);
+  return { cookie: formatSessionCookie(request, trustedOrigins, token) };
 });
