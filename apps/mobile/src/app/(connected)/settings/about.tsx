@@ -8,6 +8,7 @@ import {
   desktopUpdateQuery,
   diskSpaceQuery,
   lookForUpdateQuery,
+  switchAutomaticUpdates,
   updateComputer,
 } from "@clanki/client/data/account";
 import { describeDiskSpace } from "@clanki/client/disk-space";
@@ -16,7 +17,7 @@ import { useMutation } from "@clanki/client/react";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
+import { ActionRow, InfoRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { hasUnfinishedInput, restartToUpdate } from "#/lib/app-update.ts";
 import { useSpace } from "#/lib/connection.ts";
 import { formatTimeAlone } from "#/lib/format-time.ts";
@@ -93,6 +94,7 @@ function ComputerSection() {
   useScreenQuery(lookForUpdateQuery());
   const { data: space, error: spaceError, ...disk } = useScreenQuery(diskSpaceQuery());
   const install = useMutation(updateComputer);
+  const switchAutomatic = useMutation(switchAutomaticUpdates);
 
   // It runs from source, without the desktop app, so its owner updates it in another way. It is also too
   // old to tell its disk space.
@@ -174,6 +176,20 @@ function ComputerSection() {
                 />
               </>
             ) : null}
+            {update.isAutomatic === undefined ? null : (
+              <SwitchRow
+                title="Update automatically"
+                detail="At night, when Clanki is not busy"
+                isOn={update.isAutomatic}
+                isChanging={switchAutomatic.isPending}
+                onChange={(isOn) => switchAutomatic.run(isOn)}
+              >
+                <ErrorAlert
+                  title="Could not change automatic updates"
+                  error={switchAutomatic.error}
+                />
+              </SwitchRow>
+            )}
           </RowGroup>
         ) : null}
         {space ? (

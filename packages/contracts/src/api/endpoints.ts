@@ -50,7 +50,7 @@ import { connectStateSchema, switchConnectSchema } from "./connect.ts";
 import { unionBy } from "../schema.ts";
 import { topics } from "../topics.ts";
 import { defineApi, endpoint, noContent, notJson, readEndpoint } from "./contract.ts";
-import { desktopUpdateSchema } from "./desktop-update.ts";
+import { desktopUpdateSchema, switchAutomaticUpdatesSchema } from "./desktop-update.ts";
 import {
   deviceSchema,
   notificationsSchema,
@@ -220,6 +220,7 @@ export const desktopUpdateApi = defineApi("/api/desktop-update", {
   GET: readEndpoint({ data: Schema.NullOr(desktopUpdateSchema), topics: "none" }),
   /** Starts the app again with the update. */
   POST: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
+  PUT: endpoint({ body: switchAutomaticUpdatesSchema, data: Schema.NullOr(desktopUpdateSchema) }),
 });
 /** Looks for a newer version now. The answer comes before the result, with `isLooking`. */
 export const lookForUpdateApi = defineApi("/api/desktop-update/look", {

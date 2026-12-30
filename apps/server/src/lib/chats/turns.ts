@@ -174,6 +174,11 @@ export const stopTurn = (chatId: string) =>
     return FiberMap.remove(fibers, chatId);
   });
 
+/** Also when an answer only waits for the user, or is about to start. */
+export const hasRunningChats = Turns.use(({ running, locks }) =>
+  Effect.sync(() => running.size > 0 || locks.size > 0),
+);
+
 /** Ends what the last run of the server left unfinished. Only for before the first answer starts. */
 export const cleanUpChats = endInterruptedAnswers();
 

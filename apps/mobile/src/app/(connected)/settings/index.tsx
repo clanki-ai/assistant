@@ -22,6 +22,7 @@ import { useConnection } from "#/lib/connection.ts";
 import { useModelName } from "#/lib/model-name.ts";
 import { getServerName } from "#/lib/server-name.ts";
 import { getThemeMode, setThemeMode, type ThemeMode } from "#/lib/theme-mode.ts";
+import { useUpdateNotice } from "#/lib/update-notice.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 const THEMES: ReadonlyArray<{ value: ThemeMode; label: string }> = [
@@ -44,6 +45,7 @@ export default function SettingsScreen() {
   const spaces = useScreenQuery(spacesQuery());
   const providers = useProvidersValue();
   const services = useServicesValue();
+  const updateNotice = useUpdateNotice();
   const [theme, setTheme] = useState(getThemeMode);
 
   const askToForget = () =>
@@ -131,6 +133,7 @@ export default function SettingsScreen() {
             icon="info.circle"
             title="About"
             value={nativeApplicationVersion ?? undefined}
+            attention={updateNotice}
             onPress={() => router.push("/settings/about")}
           />
         </RowGroup>

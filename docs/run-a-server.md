@@ -40,8 +40,10 @@ on when you close the app.
 
 ## Update
 
-Clanki downloads new versions by itself. To install one, open Settings → About in the Clanki app on your
-phone, or in the desktop app, and choose "Restart to update". When the new version does not start,
+Clanki downloads new versions by itself, and installs them between 3:00 and 5:00 at night, in the time
+zone of that computer. When a chat or an automation is still busy, it tries again later. You can turn
+this off in Settings → About, in the Clanki app on your phone or in the desktop app. To install a new
+version at once, choose "Restart to update" there. When the new version does not start,
 Clanki goes back to the one you had, with your data as it was. You can also run the two commands from
 [Install](#install) again. Your devices stay connected.
 

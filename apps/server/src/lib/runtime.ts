@@ -11,6 +11,7 @@ import { Automations } from "@clanki/engine/automations";
 import { JobRunner } from "@clanki/engine/jobs";
 import { stopAiRequests } from "#/lib/ai/requests.ts";
 import { cancelAllSignIns } from "#/lib/ai/sign-in.ts";
+import { startAutomaticUpdates } from "#/lib/automatic-updates.ts";
 import { forgetServerAddress } from "#/lib/auth/address.ts";
 import { deleteUnusedLinks } from "#/lib/auth/links.ts";
 import { runTailscale } from "#/lib/auth/tailscale.ts";
@@ -82,6 +83,7 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
   await runEffect(JobRunner.use((runner) => runner.start));
   await runEffect(Automations.use((automations) => automations.start));
   await runEffect(startDeliveringMessages);
+  await runEffect(startAutomaticUpdates);
   holder.clankiHasStarted = true;
 }
 

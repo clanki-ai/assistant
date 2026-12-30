@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 
+import { AttentionDot } from "#/components/attention-dot.tsx";
 import { useColors } from "#/lib/theme.ts";
 
 /** What the rows of a group have on their left and right. */
@@ -194,6 +195,8 @@ type ActionRowProps = RowContent & {
   image?: ReactElement;
   /** Whether the value asks for something from the user. */
   isAlert?: boolean;
+  /** A dot, with what VoiceOver says for it. */
+  attention?: string | undefined;
   isLink?: boolean;
   /** Whether it opens a menu, from which the user chooses the value. */
   isChoice?: boolean;
@@ -211,6 +214,7 @@ export function ActionRow({
   value,
   isLoading = false,
   isAlert = false,
+  attention,
   isLink = false,
   isChoice = false,
   isDestructive = false,
@@ -222,7 +226,9 @@ export function ActionRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, detail, isLoading ? "Loading" : value].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, detail, isLoading ? "Loading" : value, attention]
+        .filter(Boolean)
+        .join(", ")}
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -257,6 +263,7 @@ export function ActionRow({
         </Text>
       ) : null}
       {isLoading ? <ActivityIndicator /> : null}
+      {attention === undefined ? null : <AttentionDot />}
       {isLink || isChoice ? <Chevron isChoice={isChoice} /> : null}
     </Pressable>
   );

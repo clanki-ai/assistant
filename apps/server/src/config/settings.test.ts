@@ -11,14 +11,20 @@ const { settingsFile } = setUpTestHome();
 const load = () => Effect.runPromise(loadSettings);
 const readFile = (): unknown => JSON.parse(readFileSync(settingsFile, "utf8"));
 
-const DEFAULTS = { ai: { chat: null } };
+const DEFAULTS = { ai: { chat: null }, updates: { isAutomatic: null } };
 
 it("has defaults without a file, and writes only what differs from them", async () => {
   expect(await load()).toStrictEqual(DEFAULTS);
 
-  const changed = { ai: { chat: { provider: "claude" as const, model: null } } };
+  const changed = {
+    ai: { chat: { provider: "claude" as const, model: null } },
+    updates: { isAutomatic: false },
+  };
   await Effect.runPromise(updateSettings(() => changed));
-  expect(readFile()).toStrictEqual({ ai: { chat: { provider: "claude" } } });
+  expect(readFile()).toStrictEqual({
+    ai: { chat: { provider: "claude" } },
+    updates: { isAutomatic: false },
+  });
   expect(await load()).toStrictEqual(changed);
 
   await Effect.runPromise(updateSettings(() => DEFAULTS));

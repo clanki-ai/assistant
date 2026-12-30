@@ -44,6 +44,7 @@ export class JobRunner extends Context.Service<
   {
     /** Not part of the layer, because the server first cleans up at startup. */
     readonly start: Effect.Effect<void>;
+    readonly hasRunningJobs: Effect.Effect<boolean>;
     readonly stop: (grace: Duration.Input) => Effect.Effect<void>;
   }
 >()("@clanki/engine/jobs/JobRunner") {
@@ -277,6 +278,8 @@ const makeJobRunner = Effect.fnUntraced(function* <R>({
     start: Effect.sync(() => {
       runPolling(Effect.andThen(forgetOldFailures, poll));
     }),
+
+    hasRunningJobs: Effect.map(FiberMap.size(running), (count) => count > 0),
 
     stop: Effect.fnUntraced(function* (grace: Duration.Input) {
       yield* FiberHandle.clear(polling);
