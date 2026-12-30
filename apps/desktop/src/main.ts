@@ -21,6 +21,7 @@ import {
   desktopAppUpdateApi,
   desktopConnectionApi,
   desktopServerChoiceApi,
+  lookForAppUpdateApi,
 } from "@clanki/contracts/api/desktop";
 import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 
@@ -397,11 +398,19 @@ function updateMenu(): void {
 /** Its own server tells the page about the update of both. */
 const isApart = () => source?.origin === DESKTOP_APP_ORIGIN || (!server && !devServerUrl);
 
-function answerAppUpdate(request: Request): Response {
-  if (request.method === "POST") {
-    // After the answer, because this closes the page.
-    setImmediate(() => updates?.install());
-    return new Response(null, { status: 204 });
+function answerAppUpdate(request: Request): Response | null {
+  switch (`${request.method} ${new URL(request.url).pathname}`) {
+    case `GET ${desktopAppUpdateApi.path}`:
+      break;
+    case `POST ${desktopAppUpdateApi.path}`:
+      // After the answer, because this closes the page.
+      setImmediate(() => updates?.install());
+      return new Response(null, { status: 204 });
+    case `POST ${lookForAppUpdateApi.path}`:
+      updates?.look();
+      break;
+    default:
+      return null;
   }
   const data: DesktopUpdate | null = isApart()
     ? {
@@ -409,6 +418,7 @@ function answerAppUpdate(request: Request): Response {
         version: updates?.getVersion() ?? null,
         notes: updates?.getNotes() ?? null,
         releasedAt: updates?.getReleasedAt() ?? null,
+        isLooking: updates?.isLooking() ?? false,
       }
     : null;
   return Response.json({ data });
@@ -416,9 +426,6 @@ function answerAppUpdate(request: Request): Response {
 
 function answerLocalPage(request: Request): Response | null {
   switch (`${request.method} ${new URL(request.url).pathname}`) {
-    case `GET ${desktopAppUpdateApi.path}`:
-    case `POST ${desktopAppUpdateApi.path}`:
-      return answerAppUpdate(request);
     case `POST ${desktopServerChoiceApi.path}`:
       if (devServerUrl) {
         const message = "This does not work with a development server.";
@@ -427,7 +434,7 @@ function answerLocalPage(request: Request): Response | null {
       openSetup();
       return new Response(null, { status: 204 });
     default:
-      return null;
+      return answerAppUpdate(request);
   }
 }
 
@@ -448,10 +455,11 @@ async function prepareAppPages(): Promise<void> {
     runOnThisComputer: () => switchServer(returnToLocalServer),
   });
   serveApp(connected.protocol, webBuild, async (request) => {
-    const { pathname } = new URL(request.url);
-    if (pathname === desktopAppUpdateApi.path) {
-      return answerAppUpdate(request);
+    const appUpdate = answerAppUpdate(request);
+    if (appUpdate) {
+      return appUpdate;
     }
+    const { pathname } = new URL(request.url);
     // Only the setup window may connect to another server.
     if (request.method === "DELETE" && pathname === desktopConnectionApi.path) {
       return answerSetup(request);

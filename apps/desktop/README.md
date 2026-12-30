@@ -45,5 +45,9 @@ bottom of the sidebar shows the notes of the release and restarts to install it,
 Update" in the menu does that right away. Until then a check
 mark is there, with the version of the app as its tooltip.
 
+An app that uses a server on another computer has its own version and update. The button at the bottom
+of the sidebar and the one in Settings, About then update both: first the server, then the app.
+"Restart to Update" in the menu is only about the app.
+
 To try an update out, build two versions with `CLANKI_VERSION`, both signed, serve the folder of
 the newer one over HTTP and start the older one with `CLANKI_UPDATE_FEED` set to that address.
