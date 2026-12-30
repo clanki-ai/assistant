@@ -1,5 +1,7 @@
 import { Pressable, Text } from "react-native";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 
+import { TRANSITION_EASE_OUT } from "#/lib/motion.ts";
 import { useColors } from "#/lib/theme.ts";
 
 type ButtonProps = {
@@ -23,6 +25,7 @@ export function Button({
   isPlain = false,
 }: ButtonProps) {
   const colors = useColors();
+  const isStill = useReducedMotion();
   // A pale orange or red would look like a mistake, and its text could not be read.
   const [backgroundColor, color] = isDisabled
     ? [colors.card, colors.mutedText]
@@ -37,32 +40,41 @@ export function Button({
       accessibilityLabel={label}
       disabled={isDisabled}
       onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: isSmall ? 44 : 50,
-        paddingVertical: 8,
-        paddingHorizontal: 20,
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 25,
-        borderCurve: "continuous",
-        borderWidth: isDisabled && !isPlain ? 1 : 0,
-        borderColor: colors.border,
-        backgroundColor: isPlain ? undefined : backgroundColor,
-        opacity: pressed ? 0.7 : 1,
-      })}
     >
-      <Text
-        // Or large text breaks a word in two.
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={{
-          color,
-          fontSize: isSmall ? 16 : 17,
-          fontWeight: "600",
-        }}
-      >
-        {label}
-      </Text>
+      {({ pressed }) => (
+        <Animated.View
+          style={{
+            minHeight: isSmall ? 44 : 50,
+            paddingVertical: 8,
+            paddingHorizontal: 20,
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: 25,
+            borderCurve: "continuous",
+            borderWidth: isDisabled && !isPlain ? 1 : 0,
+            borderColor: colors.border,
+            backgroundColor: isPlain ? undefined : backgroundColor,
+            opacity: pressed ? 0.7 : 1,
+            transform: [{ scale: pressed && !isDisabled && !isStill ? 0.97 : 1 }],
+            transitionProperty: "transform",
+            transitionDuration: 120,
+            transitionTimingFunction: TRANSITION_EASE_OUT,
+          }}
+        >
+          <Text
+            // Or large text breaks a word in two.
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              color,
+              fontSize: isSmall ? 16 : 17,
+              fontWeight: "600",
+            }}
+          >
+            {label}
+          </Text>
+        </Animated.View>
+      )}
     </Pressable>
   );
 }
