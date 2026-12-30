@@ -44,8 +44,9 @@ import type { ChatMessage } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-import { CurrentStep, StepsTaken } from "./AnswerSteps.tsx";
+import { CurrentStep } from "./CurrentStep.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ChatModelPicker, NewChatModelPicker } from "./ModelPicker.tsx";
@@ -142,6 +143,22 @@ function MessageItemView({
       return <QuestionCard chatId={chatId} part={item.part} />;
     case "approval":
       return <ToolApprovalCard chatId={chatId} call={item.call} approvals={approvals} />;
+    case "making-app":
+      return (
+        <p role="status" className="m-0 animate-pulse px-4 text-sm text-muted-foreground">
+          {item.text}
+        </p>
+      );
+    case "saved-app":
+      return (
+        <Link
+          to="/apps/$slug"
+          params={{ slug: item.slug }}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mx-4")}
+        >
+          Open app
+        </Link>
+      );
     case "server-offer":
       return (
         <ServerOfferCard
@@ -157,8 +174,6 @@ function MessageItemView({
       return <SwitchLine to={item.to} />;
     case "current-step":
       return <CurrentStep step={item.step} />;
-    case "steps-taken":
-      return <StepsTaken steps={item.steps} />;
     case "waiting":
       return (
         <p className="m-0 flex items-center gap-1 pl-1 text-xs text-muted-foreground">

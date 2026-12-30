@@ -70,67 +70,34 @@ export function getCurrentStep(message: ChatMessage): string | null {
   return isWaiting || message.parts.at(-1)?.type === "text" ? null : "Thinking…";
 }
 
-export const getStepsTaken = (message: ChatMessage): Array<{ id: string; label: string }> =>
-  message.status === "running"
-    ? []
-    : getToolCalls(message).map((call) => ({
-        id: call.id,
-        label: [formatToolLabel(call), TOOL_STATE_LABELS[call.state]].filter(Boolean).join(" · "),
-      }));
-
-const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
-  waiting: "waiting for your approval",
-  // The label says so itself.
-  ready: null,
-  running: null,
-  finished: null,
-  failed: "failed",
-  denied: "declined",
-  cancelled: "cancelled",
-};
-
 const parseSearch = Schema.decodeUnknownOption(Schema.Struct({ query: Schema.String }));
 const parseReadPage = Schema.decodeUnknownOption(readPageSchema);
 const parseStart = Schema.decodeUnknownOption(startTaskSchema);
 
 /** With what the call is about, when its input tells. */
-function getOwnLabel(name: string, input: unknown) {
+function describeOwnTool(name: string, input: unknown): string {
   const label = getOwnToolLabel(name);
   const search = name === "web_search" ? Option.getOrNull(parseSearch(input)) : null;
   const page = name === READ_PAGE_TOOL ? Option.getOrNull(parseReadPage(input)) : null;
   const task = name === START_TASK_TOOL ? Option.getOrNull(parseStart(input)) : null;
   if (search) {
-    return {
-      doing: `${label.doing} for “${search.query}”`,
-      done: `${label.done} for “${search.query}”`,
-    };
+    return `${label} for “${search.query}”`;
   }
   if (page) {
-    const host = getPageHost(page.address);
-    return { doing: `${label.doing} on ${host}`, done: `${label.done} on ${host}` };
+    return `${label} on ${getPageHost(page.address)}`;
   }
   if (task) {
-    const { doing, done } = task.startAt
-      ? { doing: "Planning a task for later", done: "Planned a task for later" }
-      : label;
-    return { doing: `${doing}: ${task.title}`, done: `${done}: ${task.title}` };
+    return `${task.startAt ? "Planning a task for later" : label}: ${task.title}`;
   }
   return label;
 }
 
-export function formatToolLabel({
+export const formatToolLabel = ({
   name,
   origin,
   input,
-  state,
-}: Pick<ToolCallPart, "name" | "origin" | "input" | "state">): string {
-  const end = state === "ready" || state === "running" ? "…" : "";
-  if (origin) {
-    return `${origin.server}: ${toToolWords(origin.tool)}${end}`;
-  }
-  const { doing, done } = getOwnLabel(name, input);
-  return `${state === "finished" ? done : doing}${end}`;
-}
+}: Pick<ToolCallPart, "name" | "origin" | "input">): string =>
+  origin ? `${origin.server}: ${toToolWords(origin.tool)}…` : `${describeOwnTool(name, input)}…`;
 
 /** The chat that the user is looking at, unless they opened a task. Its data is null before the first message. */
 export const threadQuery = defineQuery(() => ({

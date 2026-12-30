@@ -44,7 +44,6 @@ it("shows the parts in order, and then how the answer goes or ended", () => {
   expect(getTypes(thread, { ...answer, status: "failed", error, parts })).toStrictEqual([
     "answer",
     "server-offer",
-    "steps-taken",
     "failed",
   ]);
 });
@@ -62,4 +61,24 @@ it("lets the user take back only what still waits", () => {
     "waiting",
   ]);
   expect(getTypes(thread, message)).toStrictEqual(["user-text"]);
+});
+
+const typesOfCall = (call: Partial<ToolCallPart>) =>
+  getTypes(thread, { ...answer, parts: [{ ...waitingCall, ...call }] });
+
+it("shows a call only while it waits for the user, whatever they decide", () => {
+  const input = { name: "films", columns: [] };
+  expect(typesOfCall({ name: "create_entity", input })).toStrictEqual(["approval"]);
+  expect(typesOfCall({ name: "create_entity", input, state: "finished" })).toStrictEqual([]);
+  expect(typesOfCall({ name: "create_entity", input, state: "denied" })).toStrictEqual([]);
+});
+
+it("tells that an app is being made, and offers to open it only once it is saved", () => {
+  const app = {
+    name: "save_app",
+    input: { action: "create", name: "parcels-this-week", brief: "Show my parcels." },
+  };
+  expect(typesOfCall({ ...app, state: "running" })).toStrictEqual(["making-app"]);
+  expect(typesOfCall({ ...app, state: "finished" })).toStrictEqual(["saved-app"]);
+  expect(typesOfCall({ ...app, state: "failed" })).toStrictEqual([]);
 });

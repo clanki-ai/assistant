@@ -39,16 +39,12 @@ export type ApprovalView = {
   names: string[];
   warnings: Inline[];
   steps: ApprovalStep[];
-  /** Whether the steps are only for who wants to look, while the call waits. */
+  /** Whether the steps are only for who wants to look. */
   hasFoldedSteps: boolean;
   /** What belongs to no step. */
   blocks: ApprovalBlock[];
   approveLabel: string;
   isDestructive: boolean;
-  /** For a call that takes long: what happens while it runs. */
-  progress: string | null;
-  /** The app that the user can open now. */
-  openApp: string | null;
 };
 
 const EMPTY = {
@@ -62,8 +58,6 @@ const EMPTY = {
   blocks: [],
   approveLabel: "Approve",
   isDestructive: false,
-  progress: null,
-  openApp: null,
 };
 
 /** Whether the card compares with, or names, an automation that exists. */
@@ -186,7 +180,6 @@ function compareValue(name: string, before: string | undefined, after: string | 
 function describeCreation(
   { description, enabled, definition }: CreateAutomationToolInput,
   servers: readonly KnownServer[],
-  isWaiting: boolean,
 ) {
   return {
     summary: [
@@ -194,8 +187,7 @@ function describeCreation(
       ...describeStart(definition),
       enabled ? ", without asking again." : ", once you turn it on.",
     ],
-    // Once decided, all steps show with their own warnings.
-    warnings: isWaiting ? describeOutsideSteps(definition, servers) : [],
+    warnings: describeOutsideSteps(definition, servers),
     steps: describeDefinition(definition, servers),
     hasFoldedSteps: true,
     blocks: description
@@ -232,7 +224,6 @@ function describeReads(tables: readonly string[], current: AppSummary | null): A
 
 function describeSavedApp(
   { action, name, brief, icon, tables }: SaveApp,
-  state: ToolCallPart["state"],
   current: AppSummary | null,
 ) {
   const isNew = action === "create";
@@ -251,11 +242,6 @@ function describeSavedApp(
         : []),
     ],
     approveLabel: isNew ? "Create" : "Change",
-    progress:
-      state === "running"
-        ? "Making the page and checking that it is safe. This can take a few minutes."
-        : null,
-    openApp: state === "finished" ? name : null,
   };
 }
 
@@ -295,11 +281,10 @@ function describeUpdate(
 }
 
 function describe(
-  { name, input, origin, state }: ToolCallPart,
+  { name, input, origin }: ToolCallPart,
   details: ToolApprovalDetails,
   current: AutomationRecord | null,
   servers: readonly KnownServer[],
-  isWaiting: boolean,
   app: AppSummary | null,
 ): ApprovalView {
   switch (details.kind) {
@@ -322,14 +307,13 @@ function describe(
       return {
         ...EMPTY,
         title: [`Create automation “${details.input.name}”`],
-        ...describeCreation(details.input, servers, isWaiting),
+        ...describeCreation(details.input, servers),
       };
     case "update_automation":
       return {
         ...EMPTY,
         title: [`Change automation ${current ? `“${current.name}”` : `#${details.input.id}`}`],
-        // Once it ran, there is nothing left to compare with.
-        ...describeUpdate(details.input, isWaiting ? current : null, servers),
+        ...describeUpdate(details.input, current, servers),
       };
     case "delete_automation":
       return {
@@ -343,7 +327,7 @@ function describe(
         isDestructive: true,
       };
     case "save_app":
-      return { ...EMPTY, ...describeSavedApp(details.input, state, isWaiting ? app : null) };
+      return { ...EMPTY, ...describeSavedApp(details.input, app) };
     case "delete_app":
       return {
         ...EMPTY,
@@ -394,17 +378,16 @@ export function getApprovalView(
   servers: readonly KnownServer[],
   app: AppSummary | null,
 ): ApprovalView {
-  const isWaiting = call.state === "waiting";
-  const view = describe(call, details, current, servers, isWaiting, app);
+  const view = describe(call, details, current, servers, app);
   const hidden = countHidden(call.input);
   return {
     ...view,
     warnings: [
       ...view.warnings,
-      ...(isWaiting && needsAutomation(details) && !current
+      ...(needsAutomation(details) && !current
         ? [["This automation does not exist any more."]]
         : []),
-      ...(isWaiting && needsApp(details) && !app ? [["This app does not exist any more."]] : []),
+      ...(needsApp(details) && !app ? [["This app does not exist any more."]] : []),
       ...(hidden > 0
         ? [
             [
@@ -414,20 +397,4 @@ export function getApprovalView(
         : []),
     ],
   };
-}
-
-const DECISIONS: Record<ToolCallPart["state"], string | null> = {
-  waiting: null,
-  ready: "Approved",
-  running: "Approved",
-  finished: "Approved",
-  failed: "Approved, but failed",
-  denied: "Denied",
-  cancelled: "Cancelled",
-};
-
-/** Null for a call that waits, or that never needed an approval. */
-export function getDecision({ state }: ToolCallPart, { kind }: ToolApprovalDetails): string | null {
-  // Most pages open without asking.
-  return kind === "fallback" || kind === "read_page" ? null : DECISIONS[state];
 }

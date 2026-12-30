@@ -7,7 +7,7 @@ import type { Task } from "@clanki/contracts/chats/tasks";
 import type { Chat, ToolCallDecision } from "@clanki/contracts/chats/types";
 
 import { appsQuery } from "./data/apps.ts";
-import { automationsForApprovalQuery, automationsQuery } from "./data/automations.ts";
+import { automationsForApprovalQuery } from "./data/automations.ts";
 import { decideToolCall } from "./data/chats.ts";
 import { mcpServersQuery } from "./data/mcp-servers.ts";
 import type { ClientError } from "./errors.ts";
@@ -17,7 +17,6 @@ import type { ToolApprovalDetails } from "./tool-approval/types.ts";
 import {
   type ApprovalView,
   getApprovalView,
-  getDecision,
   needsApp,
   needsAutomation,
   needsServers,
@@ -86,46 +85,36 @@ export function useApprovals(
   };
 }
 
-/** Whether the chat shows the call by itself, apart from the other things that the AI did. */
-export const isApprovalVisible = (call: ToolCallPart) =>
-  call.state === "waiting" ||
-  getDecision(call, parseToolApprovalDetails(call.name, call.input)) !== null;
-
 type ApprovalState = {
   /** Null until it can say what the call changes. */
   view: ApprovalView | null;
-  /** Null while the call waits. */
-  decision: string | null;
   error: ClientError | null;
 };
 
+/** Of a call that waits for the user. */
 export function useApprovalView(
   call: ToolCallPart,
   { isPaused = false }: { isPaused?: boolean } = {},
 ): ApprovalState {
   const details = parseToolApprovalDetails(call.name, call.input);
-  const decision = getDecision(call, details);
-  const isWaiting = call.state === "waiting";
-  const query = isWaiting ? automationsForApprovalQuery(call.id) : automationsQuery();
-  const { data, error } = useQuery(needsAutomation(details) ? query : null, { isPaused });
+  const { data, error } = useQuery(
+    needsAutomation(details) ? automationsForApprovalQuery(call.id) : null,
+    { isPaused },
+  );
   const current = findAutomation(data, details);
   const usesServers = needsServers(details, current);
   const connected = useQuery(usesServers ? mcpServersQuery() : null, { isPaused });
   const servers = usesServers ? connected.data : [];
-  // Once the app is saved, there is nothing left to compare with.
-  const comparesApp = isWaiting && needsApp(details);
+  const comparesApp = needsApp(details);
   const apps = useQuery(comparesApp ? appsQuery() : null, { isPaused });
   const isKnown =
-    (!needsAutomation(details) || !isWaiting || data !== undefined) &&
-    (!comparesApp || apps.data !== undefined);
+    (!needsAutomation(details) || data !== undefined) && (!comparesApp || apps.data !== undefined);
   return {
     view:
       isKnown && servers
         ? getApprovalView(call, details, current, servers, findApp(apps.data, details))
         : null,
-    decision,
-    // The number of the automation is enough for a call that is over.
-    error: (isWaiting ? error : null) ?? connected.error ?? apps.error,
+    error: error ?? connected.error ?? apps.error,
   };
 }
 

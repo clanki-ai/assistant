@@ -3,9 +3,9 @@ import type { TaskReport } from "@clanki/contracts/chats/tasks";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { Chat, ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
 
-import { isApprovalVisible } from "./approvals.ts";
-import { getCurrentStep, getStepsTaken, isRequest } from "./data/chats.ts";
+import { getCurrentStep, isRequest } from "./data/chats.ts";
 import { getOfferedServer } from "./server-offer.ts";
+import { parseToolApprovalDetails } from "./tool-approval/parse.ts";
 
 /**
  * One thing that a message shows. Each app draws every type in a `switch` without a `default`, so that a
@@ -18,12 +18,14 @@ export type MessageItem =
   | { type: "brief"; text: string }
   | { type: "image"; imageId: string }
   | { type: "question"; part: QuestionPart }
+  /** It waits for the user. */
   | { type: "approval"; call: ToolCallPart }
+  | { type: "making-app"; text: string }
+  | { type: "saved-app"; slug: string }
   | { type: "server-offer"; offered: string; isLatest: boolean; isAnswering: boolean }
   | { type: "report"; report: TaskReport }
   | { type: "switch"; to: string }
   | { type: "current-step"; step: string }
-  | { type: "steps-taken"; steps: ReadonlyArray<{ id: string; label: string }> }
   /** The user can still take the message back. */
   | { type: "waiting" }
   | { type: "stopped"; text: string }
@@ -50,10 +52,6 @@ export function getMessageItems(
   const step = getCurrentStep(message);
   if (step !== null) {
     add({ type: "current-step", step });
-  }
-  const steps = getStepsTaken(message);
-  if (steps.length > 0) {
-    add({ type: "steps-taken", steps });
   }
   if (role === "user" && status === "waiting") {
     add({ type: "waiting" });
@@ -90,9 +88,24 @@ function getPartItem(
       if (offered !== null) {
         return { type: "server-offer", offered, isLatest, isAnswering: status === "running" };
       }
-      return isApprovalVisible(part) ? { type: "approval", call: part } : null;
+      return part.state === "waiting" ? { type: "approval", call: part } : getAppItem(part);
     }
   }
+}
+
+/** Making an app takes long, and the user wants to open it. Of other calls, the answer tells enough. */
+function getAppItem({ name, input, state }: ToolCallPart): MessageItem | null {
+  const details = parseToolApprovalDetails(name, input);
+  if (details.kind !== "save_app") {
+    return null;
+  }
+  if (state === "running") {
+    return {
+      type: "making-app",
+      text: "Making the page and checking that it is safe. This can take a few minutes.",
+    };
+  }
+  return state === "finished" ? { type: "saved-app", slug: details.input.name } : null;
 }
 
 function getTextItem(
