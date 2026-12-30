@@ -9,7 +9,7 @@ export type McpCatalogEntry = {
   app?: {
     /** Not a secret. A sign-in with a code needs none, so Clanki has none to keep. */
     clientId: string;
-    /** Where the user chooses what the app can read. */
+    /** Where the user chooses what the app can use. */
     accessUrl: string;
   };
 };
@@ -34,8 +34,8 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
   {
     id: "github",
     name: "GitHub",
-    description: "Reads your issues and code",
-    url: "https://api.githubcopilot.com/mcp/readonly",
+    description: "Works with your issues and code",
+    url: "https://api.githubcopilot.com/mcp/",
     app: {
       clientId: "Iv23liBiYEP6TXOZ85HE",
       accessUrl: "https://github.com/apps/clanki-ai/installations/new",

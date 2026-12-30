@@ -5,6 +5,8 @@ import { sql } from "drizzle-orm";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
+import { mcpCatalog } from "@clanki/contracts/integrations/mcp-catalog";
+
 import { closeDatabase, initDatabase, migrationsFolder } from "./startup.ts";
 import { setUpTestDatabase } from "./testing/database.ts";
 
@@ -120,5 +122,31 @@ it("turns off automations with tools in an AI step, and leaves the others alone"
   ]);
   expect(await db.all(sql`SELECT definition_snapshot FROM automation_runs`)).toStrictEqual([
     { definition_snapshot: cleaned },
+  ]);
+});
+
+it("moves GitHub to the address that can write, and keeps its access and approvals", async () => {
+  const old = await openAt("0041_agent_step_tools");
+  await old.run(sql`UPDATE user SET id = 'user-1'`);
+  await old.run(
+    sql`INSERT INTO stored_credentials (id, kind, sealed, created_at) VALUES ('key', 'mcp', 'x', 1)`,
+  );
+  await old.run(sql`INSERT INTO mcp_servers
+    (id, user_id, url, name, catalog_id, status, credential_id, created_at) VALUES
+    ('github', 'user-1', 'https://api.githubcopilot.com/mcp/readonly', 'GitHub', 'github', 'connected', 'key', 1),
+    ('notes', 'user-1', 'https://notes.example/mcp/readonly', 'Notes', NULL, 'connected', NULL, 2)`);
+  await old.run(sql`INSERT INTO mcp_tools (server_id, name, input_schema, approval) VALUES
+    ('github', 'issue_read', '{}', 'allow')`);
+
+  const db = await openAt("0042_github_write_address");
+  const github = mcpCatalog.find(({ id }) => id === "github");
+  expect(
+    await db.all(sql`SELECT url, status, credential_id FROM mcp_servers ORDER BY created_at`),
+  ).toStrictEqual([
+    { url: github?.url, status: "connected", credential_id: "key" },
+    { url: "https://notes.example/mcp/readonly", status: "connected", credential_id: null },
+  ]);
+  expect(await db.all(sql`SELECT name, approval FROM mcp_tools`)).toStrictEqual([
+    { name: "issue_read", approval: "allow" },
   ]);
 });

@@ -124,7 +124,7 @@ export function McpAccess({ server }: { server: McpServerRecord }) {
   return url === null ? null : (
     <>
       <BodyText isMuted>
-        Clanki sees only what is public, until you choose what else it can read.
+        Clanki sees only what is public, until you choose what else it can use.
       </BodyText>
       <OpenPage label={`Choose on ${server.name}`} url={url} />
     </>

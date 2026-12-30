@@ -8,11 +8,11 @@ import { buttonVariants } from "@/components/ui/button";
 export function McpAccess({ server }: { server: McpServerRecord }) {
   const url = getAccessUrl(server);
   return url === null || server.status !== "connected" ? null : (
-    <section className="flex flex-col items-start gap-3 text-sm" aria-label="What it can read">
+    <section className="flex flex-col items-start gap-3 text-sm" aria-label="What it can use">
       <div>
-        <h4 className="font-medium">What it can read</h4>
+        <h4 className="font-medium">What it can use</h4>
         <p className="m-0 text-muted-foreground">
-          Clanki sees only what is public, until you choose what else it can read.
+          Clanki sees only what is public, until you choose what else it can use.
         </p>
       </div>
       <a
