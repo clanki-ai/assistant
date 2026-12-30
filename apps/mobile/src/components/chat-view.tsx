@@ -241,8 +241,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           renderItem={({ item, index }) =>
             chat ? (
               <ChatMessage
-                chatId={chat.id}
-                isTask={chat.parentId !== null}
+                chat={chat}
                 message={item}
                 isLatest={index === 0}
                 approvals={approvals}
