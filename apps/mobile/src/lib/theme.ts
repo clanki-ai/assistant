@@ -17,6 +17,8 @@ const light = {
   added: "#d9f4ea",
   removed: "#fce4e5",
   scrim: "rgba(0, 0, 0, 0.3)",
+  /** Around Clanki's cream face, which a light page would swallow. */
+  faceEdge: "#cfa468",
 };
 const dark: typeof light = {
   background: "#090b0c",
@@ -33,6 +35,7 @@ const dark: typeof light = {
   added: "#0b2c22",
   removed: "#3a191b",
   scrim: "rgba(0, 0, 0, 0.65)",
+  faceEdge: "transparent",
 };
 
 export function useColors(): typeof light {

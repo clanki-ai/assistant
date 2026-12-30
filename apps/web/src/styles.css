@@ -33,6 +33,8 @@
   --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
   --sidebar-border: oklch(0.925 0.005 214.3);
   --sidebar-ring: oklch(0.6 0.03 213.5);
+  /* Around Clanki's cream face, which a light page would swallow. */
+  --clanki-edge: #cfa468;
   /* The window buttons of the macOS app are on top of the page. Zero in a browser. */
   --title-bar-height: env(titlebar-area-height, 0px);
   --window-buttons-width: env(titlebar-area-x, 0px);
@@ -64,6 +66,7 @@
   --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.56 0.021 213.5);
+  --clanki-edge: transparent;
 }
 
 @theme inline {
@@ -153,6 +156,141 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Clanki's face, of `ClankiFace.tsx`. Each moving part has its middle at zero. */
+.clanki-edge {
+  stroke: var(--clanki-edge);
+}
+
+.clanki-face:not([data-state="still"]) .clanki-eye {
+  animation: clanki-blink 4.4s infinite;
+}
+
+.clanki-face[data-state="resting"] .clanki-light {
+  animation: clanki-glow 2.6s ease-in-out infinite alternate;
+}
+
+.clanki-mouth {
+  display: none;
+}
+
+/* The eye and the mouth alone are too small to see next to a line of text, so the whole head moves. */
+.clanki-face[data-state="writing"] {
+  .clanki-head {
+    animation: clanki-chat 0.3s ease-in-out infinite alternate;
+  }
+
+  .clanki-rest-mouth {
+    display: none;
+  }
+
+  .clanki-mouth {
+    display: inline;
+    animation: clanki-talk 0.2s ease-in-out infinite alternate;
+  }
+}
+
+.clanki-face[data-state="thinking"] {
+  .clanki-head {
+    animation: clanki-rock 1.5s ease-in-out infinite alternate;
+  }
+
+  .clanki-pupil {
+    animation: clanki-roll 1.1s linear infinite;
+  }
+
+  .clanki-antenna {
+    animation: clanki-twitch 1.4s ease-in-out infinite;
+  }
+
+  .clanki-light {
+    animation: clanki-glow 0.35s steps(1) infinite alternate;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clanki-face * {
+    animation: none !important;
+  }
+}
+
+@keyframes clanki-blink {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes clanki-glow {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes clanki-rock {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes clanki-chat {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes clanki-talk {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1.1);
+  }
+}
+
+@keyframes clanki-roll {
+  0%,
+  100% {
+    transform: translate(3px, 0);
+  }
+  25% {
+    transform: translate(0, 3px);
+  }
+  50% {
+    transform: translate(-3px, 0);
+  }
+  75% {
+    transform: translate(0, -3px);
+  }
+}
+
+@keyframes clanki-twitch {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70%,
+  90% {
+    transform: rotate(-14deg);
+  }
+  80% {
+    transform: rotate(10deg);
   }
 }
 

@@ -2,8 +2,11 @@ import { Stack } from "expo-router";
 import { use } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import { threadQuery } from "@clanki/client/data/chats";
+import { chatQuery, chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
+import { getFaceState } from "@clanki/client/face";
+import { getActivity } from "@clanki/client/tasks";
 import { ChatView } from "#/components/chat-view.tsx";
+import { ClankiFace } from "#/components/clanki-face.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { SpaceView } from "#/components/space-view.tsx";
@@ -23,6 +26,7 @@ function ThreadScreen() {
 
   return (
     <View style={{ flex: 1 }}>
+      <Stack.Screen options={{ headerTitle: showFace }} />
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button
           icon={menuIcon}
@@ -46,4 +50,16 @@ function ThreadScreen() {
       )}
     </View>
   );
+}
+
+// The header calls this as a function, where the face cannot load anything.
+const showFace = () => <ThreadFace />;
+
+/** At the top of the chat. The chat below loads the same, and says so when that failed. */
+function ThreadFace() {
+  const { data: thread } = useScreenQuery(threadQuery());
+  const { data: tasks } = useScreenQuery(thread ? chatTasksQuery(thread.id) : null);
+  const { data: chat } = useScreenQuery(thread ? chatQuery(thread.id) : null);
+  const activity = getActivity(thread ?? undefined, tasks ?? []);
+  return <ClankiFace size={56} state={getFaceState(activity, chat)} />;
 }

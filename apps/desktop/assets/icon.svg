@@ -1,8 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <!-- The icon of the phone app, `apps/mobile/assets/icon.svg`, in the shape that macOS expects: a
        square of 824 with round corners, in the middle of 1024. iOS cuts its own corners; macOS does
-       not. After a change there, copy its colors and path here, and write the picture with
+       not. After a change there, copy its colors and face here, and write the picture with
        `sips -s format png icon.svg -o icon.png`, which has to keep its transparent corners. -->
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#bb4d00" />
-  <path transform="translate(100 100) scale(0.8046875)" fill="#fffbeb" d="M621.8 603.8L733.6 603.8Q730.3 658.8 703.5 701.5Q676.8 744.1 629.1 768.1Q581.4 792 514.4 792Q462.1 792 420.5 773.9Q379 755.7 349.7 721.7Q320.3 687.6 305 639.4Q289.6 591.1 289.6 531.3L289.6 493.5Q289.6 433.6 305.5 385.2Q321.4 336.7 351.1 302.7Q380.9 268.7 422.4 250.3Q463.9 232 515.2 232Q583.3 232 630.2 256.7Q677.2 281.4 703.2 324.8Q729.2 368.2 734.4 423.5L622.2 423.5Q620.3 390.6 609.1 367.6Q597.9 344.6 575.2 332.8Q552.6 321 515.2 321Q487.1 321 466.2 331.5Q445.2 342 431 363.3Q416.8 384.6 409.9 417Q403 449.3 403 492.7L403 531.3Q403 573.5 409.3 605.5Q415.7 637.5 429 659.4Q442.2 681.3 463.4 692.3Q484.5 703.3 514.4 703.3Q549.6 703.3 572.4 692.1Q595.2 680.9 607.4 658.8Q619.6 636.8 621.8 603.8Z" />
+  <g transform="translate(100 100) scale(8.24)">
+    <g transform="translate(50 50) scale(1.1) translate(-52.5 -45.5) rotate(-5 50 56)">
+      <path fill="none" stroke="#fffbeb" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" d="M60 31V20L53 12" />
+      <circle cx="53" cy="12" r="5.5" fill="#fdb768" />
+      <rect x="76.5" y="51" width="12" height="12" rx="3" fill="#f1d6a4" />
+      <rect x="20" y="30" width="60" height="48" rx="22" fill="#fffbeb" />
+      <g transform="rotate(-8 37 40.5)">
+        <rect x="29" y="35" width="16" height="11" rx="2.5" fill="#f1d6a4" />
+        <path fill="#4a1d02" d="M33.1 38a1.1 1.1 0 1 1-2.2 0a1.1 1.1 0 0 1 2.2 0zM43.1 38a1.1 1.1 0 1 1-2.2 0a1.1 1.1 0 0 1 2.2 0zM33.1 43a1.1 1.1 0 1 1-2.2 0a1.1 1.1 0 0 1 2.2 0zM43.1 43a1.1 1.1 0 1 1-2.2 0a1.1 1.1 0 0 1 2.2 0z" />
+      </g>
+      <circle cx="62" cy="53" r="12" fill="#fdb768" />
+      <circle cx="62" cy="53" r="8.6" fill="#fffbeb" />
+      <circle cx="62" cy="53" r="5" fill="#4a1d02" />
+      <circle cx="63.8" cy="51.2" r="1.7" fill="#fffbeb" />
+      <circle cx="37" cy="56" r="4.4" fill="#4a1d02" />
+      <circle cx="38.5" cy="54.5" r="1.4" fill="#fffbeb" />
+      <path fill="none" stroke="#4a1d02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M40 67.6q4.25 -4.4 8.5 0t8.5 0" />
+    </g>
+  </g>
 </svg>
