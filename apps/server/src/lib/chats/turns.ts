@@ -55,7 +55,7 @@ export type TurnChat = Pick<
   | "needsHandover"
   | "notesHash"
   | "parentId"
->;
+> & { parentCallId?: ChatRow["parentCallId"] };
 type Lock = { semaphore: Semaphore.Semaphore; users: number };
 
 /**

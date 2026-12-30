@@ -6,6 +6,7 @@ import {
   createAutomationToolSchema,
   updateAutomationToolSchema,
 } from "@clanki/contracts/automations/types";
+import { READ_PAGE_TOOL, readPageSchema } from "@clanki/contracts/chats/read-page";
 import {
   addEventPlanSchema,
   changeEventPlanSchema,
@@ -72,6 +73,10 @@ function parseKnownTool(toolName: string, input: unknown): ToolApprovalDetails |
     case `${ICLOUD_PREFIX}__delete_event`: {
       const plan = parseOrNull(deleteEventPlanSchema, input);
       return plan && { kind: "delete_event", plan };
+    }
+    case READ_PAGE_TOOL: {
+      const parsed = parseOrNull(readPageSchema, input);
+      return parsed && { kind: "read_page", ...parsed };
     }
     default:
       return null;

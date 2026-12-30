@@ -7,6 +7,7 @@ import { AGENT_MAX_STEPS, createSystemPrompt } from "#/lib/ai/tools/index.ts";
 import { createAgentTools } from "#/lib/ai/tools/server.ts";
 import { createTaskTools } from "#/lib/ai/tools/tasks.ts";
 import { describeNotes, hashNotes, type KnownNotes, loadNotes } from "#/lib/notes.ts";
+import { READ_PAGE_TOOL } from "@clanki/contracts/chats/read-page";
 import type { MessageTaskInput, StartTaskInput } from "@clanki/contracts/chats/tasks";
 import type { ChatMessage } from "@clanki/contracts/chats/types";
 import type { AppError } from "@clanki/contracts/errors";
@@ -125,9 +126,13 @@ export const startTurn = Effect.fnUntraced(function* ({
     { provider: chat.provider, model: chat.model },
     known,
   );
-  // The user would have to open a task for the card of a server.
+  const isLeftOut = (name: string) =>
+    // The user would have to open a task for the card of a server.
+    name === OFFER_SERVER_TOOL ||
+    // Nobody waits for the task of an automation, so nobody would notice what it opens.
+    (name === READ_PAGE_TOOL && !chat.parentCallId);
   const tools = isTask
-    ? agentTools.filter(({ name }) => name !== OFFER_SERVER_TOOL)
+    ? agentTools.filter(({ name }) => !isLeftOut(name))
     : [...agentTools, ...(yield* createParentTools(chat))];
   // In a message, because a new note in the system prompt would make every chat miss the vendor's cache.
   const news = hashNotes(notes) === chat.notesHash ? undefined : describeNotes(notes);

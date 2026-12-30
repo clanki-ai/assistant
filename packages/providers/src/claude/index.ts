@@ -44,6 +44,7 @@ import { parseClaudeLimits } from "./limits.ts";
 import {
   allowBuiltIns,
   ClaudeGuard,
+  findSearchResults,
   findWebSearches,
   LOCKDOWN_ENVIRONMENT,
   LOCKDOWN_OPTIONS,
@@ -195,6 +196,7 @@ const run = Effect.fn("runClaude")(function* (input: {
   onText?: Turn["onText"];
   onReasoning?: Turn["onReasoning"];
   onWebSearch?: Turn["onWebSearch"];
+  onSearchResults?: Turn["onSearchResults"];
 }) {
   const { guard } = input;
   const seen: { signedOut: boolean; result?: SDKResultMessage } = { signedOut: false };
@@ -218,6 +220,15 @@ const run = Effect.fn("runClaude")(function* (input: {
         return Effect.forEach(
           findWebSearches(message),
           (search) => Effect.promise(() => onWebSearch(search)),
+          { discard: true },
+        );
+      }
+    } else if (message.type === "user") {
+      const { onSearchResults } = input;
+      if (onSearchResults) {
+        return Effect.forEach(
+          findSearchResults(message),
+          (results) => Effect.promise(() => onSearchResults(results)),
           { discard: true },
         );
       }
@@ -412,6 +423,7 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
           onText: turn.onText,
           onReasoning: turn.onReasoning,
           onWebSearch: turn.onWebSearch,
+          onSearchResults: turn.onSearchResults,
           options: {
             ...base,
             ...allowBuiltIns({ webSearch, questions }),

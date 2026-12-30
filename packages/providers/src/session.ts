@@ -31,6 +31,7 @@ type TurnGate = {
 const WEB_SEARCH = "web_search";
 
 export type WebSearch = { id: string; query: string };
+export type SearchResults = { id: string; addresses: string[] };
 
 export type Turn = {
   message: UserMessage;
@@ -41,6 +42,8 @@ export type Turn = {
   onReasoning: (delta: string) => void;
   /** Records a search that the vendor runs itself, so nothing here can hold it back. */
   onWebSearch: (search: WebSearch) => Promise<void>;
+  /** Records which addresses a search found, if the vendor tells. */
+  onSearchResults: (results: SearchResults) => Promise<void>;
   /** Rejects when the turn ends before the user answers. */
   ask: (id: string, questions: readonly Question[]) => Promise<QuestionReply>;
   /** What the model must hear again after a summary, if anything. */
@@ -134,6 +137,8 @@ export function createSession({
           onReasoning: (delta) => emit({ type: "reasoning", delta }),
           ask: (questionId, asked) => runPromise(questions.ask(questionId, asked)),
           onWebSearch: (search) => runPromise(recordSearch(search)),
+          onSearchResults: ({ id: callId, addresses }) =>
+            runPromise(options.toolCalls.addSearchResults({ sessionId: id, callId }, addresses)),
           recall: recall && (() => runPromise(recall)),
           onForgot: () => emit({ type: "forgot" }),
         }),

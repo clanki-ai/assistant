@@ -21,6 +21,7 @@
     "./automations/types": "./src/automations/types.ts",
     "./chats/call-steps": "./src/chats/call-steps.ts",
     "./chats/images": "./src/chats/images.ts",
+    "./chats/read-page": "./src/chats/read-page.ts",
     "./chats/questions": "./src/chats/questions.ts",
     "./chats/silence": "./src/chats/silence.ts",
     "./chats/tasks": "./src/chats/tasks.ts",

@@ -19,4 +19,6 @@ export type ToolCallStore<Step extends [from: string, to: string] = ToolCallStep
   add: (call: ToolCallRecord) => Effect.Effect<boolean>;
   /** Must be one atomic step. False when the call is not in the state `from`. */
   move: (key: ToolCallKey, ...step: [...Step, result?: string]) => Effect.Effect<boolean>;
+  /** For a web search, which is `finished` before it has any. */
+  addSearchResults: (key: ToolCallKey, addresses: readonly string[]) => Effect.Effect<void>;
 };

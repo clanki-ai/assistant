@@ -296,8 +296,11 @@ export function createToolGate(options: {
           )
         : parsed.value,
     );
-    const needsApproval =
-      typeof tool.needsApproval === "boolean" ? tool.needsApproval : yield* tool.needsApproval;
+    const asks =
+      typeof tool.needsApproval === "function"
+        ? tool.needsApproval(structuredClone(input))
+        : tool.needsApproval;
+    const needsApproval = typeof asks === "boolean" ? asks : yield* asks;
     const state = needsApproval ? "waiting" : "ready";
     if (
       !(yield* store.add({ sessionId, callId: id, ...shown, input: structuredClone(input), state }))

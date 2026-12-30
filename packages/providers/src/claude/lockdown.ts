@@ -5,7 +5,7 @@ import * as Result from "effect/Result";
 import { z } from "zod";
 
 import { foreignToolError } from "../errors.ts";
-import type { Block, WebSearch } from "../session.ts";
+import type { Block, SearchResults, WebSearch } from "../session.ts";
 import { parseSupportedVersion } from "./program.ts";
 
 export const SERVER_NAME = "clanki";
@@ -18,6 +18,13 @@ const WEB_SEARCH_TOOL = "WebSearch";
 /** Claude Code shows nothing itself: it takes the answers from what `canUseTool` returns. */
 export const QUESTION_TOOL = "AskUserQuestion";
 const webSearchInputSchema = z.object({ query: z.string() });
+/** The texts are from the model that searched. */
+const webSearchOutputSchema = z.object({
+  query: z.string(),
+  results: z.array(
+    z.union([z.object({ content: z.array(z.object({ url: z.string() })) }), z.string()]),
+  ),
+});
 
 /** Parts of an answer that do nothing on this machine or at the vendor. */
 const HARMLESS_CONTENT = new Set([
@@ -92,6 +99,23 @@ export function findWebSearches(message: SDKMessage): WebSearch[] {
     const input = webSearchInputSchema.safeParse(part.input).data;
     return input ? [{ id: part.id, query: input.query }] : [];
   });
+}
+
+/** Our own tools give no `tool_use_result` like this, and only the record of a search takes it. */
+export function findSearchResults(message: SDKMessage): SearchResults[] {
+  if (message.type !== "user" || typeof message.message.content === "string") {
+    return [];
+  }
+  const output = webSearchOutputSchema.safeParse(message.tool_use_result).data;
+  if (!output) {
+    return [];
+  }
+  const addresses = output.results.flatMap((result) =>
+    typeof result === "string" ? [] : result.content.map(({ url }) => url),
+  );
+  return message.message.content.flatMap((part) =>
+    part.type === "tool_result" ? [{ id: part.tool_use_id, addresses }] : [],
+  );
 }
 
 export class ClaudeGuard {

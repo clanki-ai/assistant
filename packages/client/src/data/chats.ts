@@ -20,6 +20,7 @@ import {
 } from "@clanki/contracts/api/endpoints";
 import { canAnswer, type QuestionReply } from "@clanki/contracts/chats/questions";
 import { START_TASK_TOOL, startTaskSchema } from "@clanki/contracts/chats/tasks";
+import { getPageHost, READ_PAGE_TOOL, readPageSchema } from "@clanki/contracts/chats/read-page";
 import { getOwnToolLabel } from "@clanki/contracts/chats/tool-labels";
 import { applyTurnEvent, findRunningMessage } from "@clanki/contracts/chats/turn-events";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
@@ -87,18 +88,24 @@ const TOOL_STATE_LABELS: Record<ToolCallPart["state"], string | null> = {
 };
 
 const parseSearch = Schema.decodeUnknownOption(Schema.Struct({ query: Schema.String }));
+const parseReadPage = Schema.decodeUnknownOption(readPageSchema);
 const parseStart = Schema.decodeUnknownOption(startTaskSchema);
 
 /** With what the call is about, when its input tells. */
 function getOwnLabel(name: string, input: unknown) {
   const label = getOwnToolLabel(name);
   const search = name === "web_search" ? Option.getOrNull(parseSearch(input)) : null;
+  const page = name === READ_PAGE_TOOL ? Option.getOrNull(parseReadPage(input)) : null;
   const task = name === START_TASK_TOOL ? Option.getOrNull(parseStart(input)) : null;
   if (search) {
     return {
       doing: `${label.doing} for “${search.query}”`,
       done: `${label.done} for “${search.query}”`,
     };
+  }
+  if (page) {
+    const host = getPageHost(page.address);
+    return { doing: `${label.doing} on ${host}`, done: `${label.done} on ${host}` };
   }
   if (task) {
     const { doing, done } = task.startAt

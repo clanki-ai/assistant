@@ -1,3 +1,4 @@
+import { getPageHost } from "@clanki/contracts/chats/read-page";
 import type { AppIcon } from "@clanki/contracts/apps/icon";
 import type { AppSummary } from "@clanki/contracts/apps/types";
 import type {
@@ -357,6 +358,16 @@ function describe(
       return { ...EMPTY, ...describeEventChange(details.plan) };
     case "delete_event":
       return { ...EMPTY, ...describeEventDeletion(details.plan), isDestructive: true };
+    case "read_page":
+      return {
+        ...EMPTY,
+        title: ["Open a page on ", { code: getPageHost(details.address) }],
+        summary: [
+          "The AI wrote this address itself, and the website sees all of it. Check that it holds nothing private.",
+        ],
+        blocks: [{ type: "long", title: null, text: details.address, isCode: true, isWhole: true }],
+        approveLabel: "Open",
+      };
     case "fallback": {
       const text = JSON.stringify(input ?? null, null, 2);
       return origin
@@ -417,5 +428,6 @@ const DECISIONS: Record<ToolCallPart["state"], string | null> = {
 
 /** Null for a call that waits, or that never needed an approval. */
 export function getDecision({ state }: ToolCallPart, { kind }: ToolApprovalDetails): string | null {
-  return kind === "fallback" ? null : DECISIONS[state];
+  // Most pages open without asking.
+  return kind === "fallback" || kind === "read_page" ? null : DECISIONS[state];
 }

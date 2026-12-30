@@ -52,6 +52,7 @@ describe("ToolGate", () => {
   const deleteRow = vi.fn<PromiseTool>();
 
   let prepare: AgentTool["prepare"];
+  let needsApproval: AgentTool["needsApproval"];
 
   const createGate = () => {
     controller = new AbortController();
@@ -64,7 +65,7 @@ describe("ToolGate", () => {
           name: "delete_row",
           description: "Deletes a row",
           inputSchema: z.object({ id: z.string() }),
-          needsApproval: true,
+          needsApproval,
           prepare: (...args) => prepare?.(...args) ?? Effect.succeed(args[0]),
           execute: toExecute(deleteRow),
         },
@@ -101,6 +102,7 @@ describe("ToolGate", () => {
     store = new MemoryToolCallStore();
     events = [];
     prepare = undefined;
+    needsApproval = true;
     deleteRow.mockReset().mockResolvedValue(null);
     gate = createGate();
   });
@@ -167,6 +169,20 @@ describe("ToolGate", () => {
     });
     expect([...store.calls.values()].map((record) => record.input)).toStrictEqual([input]);
     expect(deleteRow).toHaveBeenCalledExactlyOnceWith(input, expect.any(AbortSignal), "call-1");
+  });
+
+  it("asks only for the input that the tool wants an approval for", async () => {
+    needsApproval = (input) => Effect.succeed(JSON.stringify(input) !== '{"id":"row-1"}');
+    gate = createGate();
+
+    await gate.run(call("call-1", "row-1"));
+    expect(deleteRow).toHaveBeenCalledOnce();
+
+    const waiting = gate.run(call("call-2", "row-2"));
+    await vi.waitFor(() => expect(states()).toStrictEqual(["finished", "waiting"]));
+    await gate.decide("call-2", false);
+    await waiting;
+    expect(deleteRow).toHaveBeenCalledOnce();
   });
 
   it("shows, records and runs what the tool made of the input", async () => {

@@ -15,10 +15,13 @@ function fakeVm() {
       () => Effect.sync(() => (seen.stopped += 1)),
     );
     yield* Effect.sleep("2 seconds");
-    return (program: string) =>
-      program === "crash"
-        ? Effect.fail(new VmFailed("The virtual machine stopped working."))
-        : Effect.succeed({ exitCode: 0, stdout: program, stderr: "" });
+    return {
+      run: (program: string) =>
+        program === "crash"
+          ? Effect.fail(new VmFailed("The virtual machine stopped working."))
+          : Effect.succeed({ exitCode: 0, stdout: program, stderr: "" }),
+      open: () => Effect.die(new Error("Not part of this test")),
+    };
   });
   return { seen, layer: Vm.layerOf(start) };
 }
