@@ -4,14 +4,15 @@ import { defineRoute } from "#/api/route.ts";
 import { chatMessagesApi } from "@clanki/contracts/api/endpoints";
 
 import { apiSuccess } from "#/lib/api/response.ts";
-import { onlyAfter, sendMessage } from "#/lib/chats/index.ts";
+import { getOlderMessages, sendMessage } from "#/lib/chats/index.ts";
 
 export const chatMessagesRoute = defineRoute(chatMessagesApi, {
+  GET: ({ userId, params, readQuery }) =>
+    Effect.flatMap(readQuery(), (page) => getOlderMessages(params.chatId, userId, page)),
   POST: ({ userId, params, readBody, readQuery }) =>
     Effect.gen(function* () {
       const { after } = yield* readQuery();
       const message = yield* readBody();
-      const chat = yield* sendMessage(params.chatId, userId, message);
-      return apiSuccess(onlyAfter(chat, after), 201);
+      return apiSuccess(yield* sendMessage(params.chatId, userId, message, after), 201);
     }),
 });

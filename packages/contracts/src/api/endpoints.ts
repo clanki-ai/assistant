@@ -13,7 +13,10 @@ import { questionReplySchema } from "../chats/questions.ts";
 import { scheduledTaskSchema, taskSchema } from "../chats/tasks.ts";
 import {
   chatSchema,
+  latestMessagesQuerySchema,
+  messagePageSchema,
   newMessagesQuerySchema,
+  olderMessagesQuerySchema,
   toolCallDecisionSchema,
   threadMessageSchema,
   threadSchema,
@@ -150,7 +153,11 @@ export const threadApi = defineApi("/api/thread", {
   DELETE: endpoint({ data: Schema.Struct({ ended: isTrue }) }),
 });
 export const chatApi = defineApi("/api/chats/$chatId", {
-  GET: readEndpoint({ data: chatSchema, topics: (getParam) => [topics.chat(getParam("chatId"))] }),
+  GET: readEndpoint({
+    query: latestMessagesQuerySchema,
+    data: chatSchema,
+    topics: (getParam) => [topics.chat(getParam("chatId"))],
+  }),
   PATCH: endpoint({ body: updateChatSchema, data: updateChatSchema }),
 });
 export const chatEventsApi = defineApi("/api/chats/$chatId/events", {
@@ -160,6 +167,8 @@ export const chatImageApi = defineApi("/api/chats/$chatId/images/$imageId", {
   GET: readEndpoint({ data: notJson, topics: "none" }),
 });
 export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
+  /** Older ones stay as they are, so no topic tells about them. */
+  GET: readEndpoint({ query: olderMessagesQuerySchema, data: messagePageSchema, topics: "none" }),
   POST: endpoint({ query: newMessagesQuerySchema, body: userMessageSchema, data: chatSchema }),
 });
 /** Only for a message that still waits. */

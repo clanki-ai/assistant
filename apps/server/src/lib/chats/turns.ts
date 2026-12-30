@@ -31,7 +31,11 @@ export type Turn = {
   tools: ReadonlyMap<string, ServerTool>;
   answer: ChatMessage;
   known: KnownNotes;
-  listeners: Set<(event: ChatStreamEvent) => void>;
+  listeners: Set<{
+    send: (event: ChatStreamEvent) => void;
+    /** It has the messages up to this one, and does not get those. */
+    after: number | undefined;
+  }>;
   /** How often the other messages of the chat have changed. */
   otherChanges: number;
   /** Set as soon as something stops it. It can still be done or fail before it notices. */

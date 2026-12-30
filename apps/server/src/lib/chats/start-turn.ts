@@ -52,6 +52,9 @@ import {
   type TurnServices,
 } from "./turns.ts";
 
+/** More than fit in a handover, unless they are very short. */
+const RECENT_MESSAGES = 200;
+
 /** Answers all that waits, and this message. Needs a place, and that nothing runs in the chat. */
 export const goOn = Effect.fnUntraced(function* (
   { id, userId }: Pick<ChatRow, "id" | "userId">,
@@ -60,7 +63,11 @@ export const goOn = Effect.fnUntraced(function* (
 ) {
   yield* endInterruptedAnswers(id);
   const current = yield* findChatRow(id, userId);
-  const { messages } = yield* loadChat(current);
+  // A task can have to be told all that it did not finish.
+  const { messages, hasOlder } = yield* loadChat(
+    current,
+    current.parentId === null ? { last: RECENT_MESSAGES } : undefined,
+  );
   const waiting = messages.filter(({ status }) => status === "waiting");
   const history = messages.filter(({ status }) => status !== "waiting");
   const isAskedByUser = [...waiting, message].some((asked) => asked?.role === "user");
@@ -74,6 +81,7 @@ export const goOn = Effect.fnUntraced(function* (
     message,
     waiting,
     history,
+    hasOlder,
     isRetry,
   });
 });
@@ -104,6 +112,7 @@ export const startTurn = Effect.fnUntraced(function* ({
   message,
   waiting,
   history,
+  hasOlder,
   isRetry = false,
 }: {
   chat: TurnChat;
@@ -113,6 +122,8 @@ export const startTurn = Effect.fnUntraced(function* ({
   message: NewMessage | null;
   waiting: readonly ChatMessage[];
   history: readonly ChatMessage[];
+  /** Whether there were messages before `history`. */
+  hasOlder?: boolean | undefined;
   isRetry?: boolean;
 }) {
   const { running, fibers } = yield* Turns;
@@ -178,7 +189,7 @@ export const startTurn = Effect.fnUntraced(function* ({
         news,
         isTask ? describeUnfinishedWork(history) : undefined,
         ...(chat.needsHandover
-          ? [describeHandover(history)]
+          ? [describeHandover(history, hasOlder)]
           : [describeUnfinishedCalls(history.at(-1)), describeLeftQuestions(history.at(-1))]),
         ...asked.map(describeMessage),
       ]
