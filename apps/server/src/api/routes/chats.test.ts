@@ -183,8 +183,8 @@ const countThreadChanges = () =>
 
 async function askForBooks() {
   runTurn.mockImplementationOnce(async ({ gate, onText }) => {
-    const { isError } = await gate.run(createBooks);
-    onText(isError ? "Not done." : "Done.");
+    const { text } = await gate.run(createBooks);
+    onText(text.includes("The user said no") ? "Not done." : "Done.");
   });
   const chat = await startChat("Track my books");
   await waitForApproval(chat.id);

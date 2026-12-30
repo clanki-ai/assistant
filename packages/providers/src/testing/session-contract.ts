@@ -185,7 +185,7 @@ export function describeSessions(vendor: FakeVendor): void {
       expect(events).toContainEqual({ type: "tool-finished", id: "call-1", outcome: "denied" });
       expect(events.at(-1)).toStrictEqual({ type: "done", stopped: false });
       expect(createRow).not.toHaveBeenCalled();
-      expect(vendor.received()).toContain("declined");
+      expect(vendor.received()).toContain("The user said no to this call");
     });
 
     it("refuses an approval for another call, a second approval and a late one", async () => {
