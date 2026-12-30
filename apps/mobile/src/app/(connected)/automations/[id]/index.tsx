@@ -1,29 +1,54 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 
-import { automationsQuery } from "@clanki/client/data/automations";
+import { automationsQuery, deleteAutomation } from "@clanki/client/data/automations";
 import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
+import { useMutation } from "@clanki/client/react";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
 import { callsTool, describeDefinition } from "@clanki/client/tool-approval/automation";
 import { ApprovalBlocks } from "#/components/approval-blocks.tsx";
 import { BodyText } from "#/components/body-text.tsx";
+import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { PageTitle } from "#/components/page-title.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
 import { formatTimeAlone } from "@clanki/client/format-time";
+import { confirm } from "#/lib/ask.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function AutomationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const remove = useMutation(deleteAutomation);
   const { data: automations, error, reload, isReloading } = useScreenQuery(automationsQuery());
   const automation = automations?.find((candidate) => String(candidate.id) === id);
 
   return (
     <Page>
       <Stack.Screen options={{ title: "Automation" }} />
-      {automation ? <PageTitle>{automation.name}</PageTitle> : null}
+      {automation ? (
+        <>
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Button
+              icon="trash"
+              accessibilityLabel="Delete this automation"
+              disabled={remove.isPending}
+              onPress={() =>
+                confirm({
+                  title: `Delete “${automation.name}”?`,
+                  message: "It stops running, and its list of runs is gone too.",
+                  action: "Delete",
+                  onConfirm: () => remove.run(automation.id, { onSuccess: () => router.back() }),
+                })
+              }
+            />
+          </Stack.Toolbar>
+          <PageTitle>{automation.name}</PageTitle>
+        </>
+      ) : null}
+      <ErrorAlert title="Could not delete the automation" error={remove.error} />
       {!automations && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
       <LoadError
         title="Could not load the automation"
@@ -32,7 +57,7 @@ export default function AutomationScreen() {
         onRetry={reload}
       />
       {automation ? <Automation automation={automation} /> : null}
-      {automations && !automation ? (
+      {automations && !automation && !remove.isPending && !remove.isSuccess ? (
         <BodyText isMuted>This automation no longer exists.</BodyText>
       ) : null}
     </Page>

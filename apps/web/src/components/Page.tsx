@@ -25,10 +25,12 @@ type PageProps = {
         label: string;
       }
     | undefined;
+  /** Buttons for the whole page, on the right of the bar, which stays in view. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export function Page({ backTo, children }: PageProps) {
+export function Page({ backTo, actions, children }: PageProps) {
   return (
     <>
       <PageBar>
@@ -46,6 +48,7 @@ export function Page({ backTo, children }: PageProps) {
             <span className="truncate">{backTo.label}</span>
           </Link>
         ) : null}
+        <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
       </PageBar>
       <div className="mx-auto w-full max-w-4xl px-4 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {children}

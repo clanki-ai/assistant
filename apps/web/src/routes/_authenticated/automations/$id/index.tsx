@@ -67,15 +67,10 @@ function AutomationDetailPage() {
   }
 
   return (
-    <Page backTo={automationBackTo}>
-      <div className="space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 space-y-2">
-            <PageTitle>{automation.name}</PageTitle>
-            {automation.description ? (
-              <p className="m-0 text-sm">{automation.description}</p>
-            ) : null}
-          </div>
+    <Page
+      backTo={automationBackTo}
+      actions={
+        <>
           <Link
             to="/automations/$id/runs"
             params={{ id: String(automation.id) }}
@@ -84,6 +79,23 @@ function AutomationDetailPage() {
             <History aria-hidden />
             Recent runs
           </Link>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={remove.isPending}
+            onClick={() => setIsConfirming(true)}
+          >
+            <Trash2 aria-hidden />
+            {remove.isPending ? "Deleting…" : "Delete"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-6">
+        <ErrorAlert title="Could not delete the automation" error={remove.error} />
+        <div className="space-y-2">
+          <PageTitle>{automation.name}</PageTitle>
+          {automation.description ? <p className="m-0 text-sm">{automation.description}</p> : null}
         </div>
 
         <ErrorAlert title="Could not refresh the automation" error={error} />
@@ -130,22 +142,10 @@ function AutomationDetailPage() {
           <Definition definition={automation.definition} />
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="m-0 text-xs text-muted-foreground">
-            Created {formatEntityDate(automation.createdAt)} · Updated{" "}
-            {formatEntityDate(automation.updatedAt)}
-          </p>
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={remove.isPending}
-            onClick={() => setIsConfirming(true)}
-          >
-            <Trash2 aria-hidden />
-            {remove.isPending ? "Deleting…" : "Delete"}
-          </Button>
-        </div>
-        <ErrorAlert title="Could not delete the automation" error={remove.error} />
+        <p className="m-0 text-xs text-muted-foreground">
+          Created {formatEntityDate(automation.createdAt)} · Updated{" "}
+          {formatEntityDate(automation.updatedAt)}
+        </p>
         <ConfirmDialog
           open={isConfirming}
           onOpenChange={setIsConfirming}
