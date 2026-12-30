@@ -10,15 +10,15 @@ import {
 } from "lucide-react";
 
 import { chatQuery, chatTasksQuery, threadQuery } from "@clanki/client/data/chats";
-import { desktopUpdateQuery, updateComputer } from "@clanki/client/data/account";
 import { getFaceState } from "@clanki/client/face";
-import { useMutation, useQuery } from "@clanki/client/react";
+import { useQuery } from "@clanki/client/react";
 import { getActivity } from "@clanki/client/tasks";
 import { AppList } from "#/components/apps/AppList.tsx";
 import { ActivityDot } from "#/components/chat/ActivityDot.tsx";
 import { ClankiFace } from "#/components/ClankiFace.tsx";
 import { ScheduledTaskList } from "#/components/chat/ScheduledTaskList.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
+import { useUpdates } from "#/hooks/use-updates.ts";
 import { openReportIssueDialog } from "#/lib/sentry/report-issue.ts";
 import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -58,11 +58,9 @@ export function AppSidebar() {
   const activity = getActivity(thread, tasks ?? []);
   // Only tells whether it writes, so other pages do not load the chat while nothing runs.
   const { data: chat } = useQuery(thread && activity === "running" ? chatQuery(thread.id) : null);
-  // A browser may not ask.
-  const update = useQuery(session.kind === "browser" ? null : desktopUpdateQuery());
-  const install = useMutation(updateComputer);
-  const currentVersion = update.data?.current ?? null;
-  const newVersion = update.data?.version ?? null;
+  const { server, app, ready, isUpdating, updateError, install } = useUpdates(session.kind);
+  const currentVersion = server.data?.current ?? null;
+  const newVersion = ready?.version ?? null;
   const pathname = useLocation({ select: (location) => location.pathname });
   const closeSheet = () => setOpenMobile(false);
 
@@ -97,12 +95,8 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t pl-[calc(0.5rem+env(safe-area-inset-left))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <ErrorAlert
-          title="Could not look for an update"
-          // It cannot be reached while it restarts.
-          error={install.isPending ? null : update.error}
-        />
-        <ErrorAlert title="Could not finish the update" error={install.error} />
+        <ErrorAlert title="Could not look for an update" error={server.error ?? app.error} />
+        <ErrorAlert title="Could not finish the update" error={updateError} />
         <nav aria-label="Pages" className="[--radius:var(--radius-xl)]">
           <SidebarMenu>
             {PAGES.map(({ to, label, icon: Icon }) => (
@@ -140,16 +134,13 @@ export function AppSidebar() {
                       <Button
                         size="icon-xs"
                         className="absolute inset-y-0 right-2 my-auto rounded-full"
-                        aria-label={install.isPending ? "Updating…" : `Update to ${newVersion}`}
-                        disabled={install.isPending}
-                        // The new version can have another page.
-                        onClick={() =>
-                          install.run(undefined, { onSuccess: () => location.reload() })
-                        }
+                        aria-label={isUpdating ? "Updating…" : `Update to ${newVersion}`}
+                        disabled={isUpdating}
+                        onClick={install}
                       />
                     }
                   >
-                    {install.isPending ? (
+                    {isUpdating ? (
                       <LoaderCircle className="animate-spin" aria-hidden />
                     ) : (
                       <ArrowDownToLine aria-hidden />
@@ -160,22 +151,20 @@ export function AppSidebar() {
                       <h2 className="font-heading font-medium">Update ready</h2>
                       <p className="text-xs text-muted-foreground">
                         {newVersion}
-                        {update.data?.releasedAt
-                          ? ` · ${day.format(new Date(update.data.releasedAt))}`
-                          : null}
+                        {ready?.releasedAt ? ` · ${day.format(new Date(ready.releasedAt))}` : null}
                       </p>
                     </div>
-                    {update.data?.notes ? (
+                    {ready?.notes ? (
                       <p className="max-h-64 overflow-y-auto whitespace-pre-wrap">
                         {/* Every second part is what was between two `**`. */}
-                        {update.data.notes
+                        {ready.notes
                           .split("**")
                           .map((text, index) =>
                             index % 2 === 1 ? <strong key={text}>{text}</strong> : text,
                           )}
                       </p>
                     ) : null}
-                    {update.data?.hasFailed && !install.isPending ? (
+                    {server.data?.hasFailed && !isUpdating ? (
                       <ErrorAlert
                         title="The last update did not work"
                         error={`Clanki went back to version ${currentVersion}. Your data is still there.`}

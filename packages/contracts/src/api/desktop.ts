@@ -48,3 +48,8 @@ export const desktopAppUpdateApi = defineApi("/api/desktop-app-update", {
   /** Starts the app again with the update. */
   POST: endpoint({ data: noContent }),
 });
+
+/** Looks for a newer app now. The answer comes before the result, with `isLooking`. */
+export const lookForAppUpdateApi = defineApi("/api/desktop-app-update/look", {
+  POST: endpoint({ data: Schema.NullOr(desktopUpdateSchema) }),
+});

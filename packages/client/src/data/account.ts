@@ -13,10 +13,18 @@ import {
   pairingLinksApi,
   tailscaleApi,
 } from "@clanki/contracts/api/endpoints";
+import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 import type { Device, PairingLink } from "@clanki/contracts/api/devices";
 
-import { defineQuery, invalidate, show, update } from "../cache.ts";
-import { Refused, Unreachable } from "../errors.ts";
+import {
+  type ClientServices,
+  defineQuery,
+  invalidate,
+  type Query,
+  show,
+  update,
+} from "../cache.ts";
+import { type ClientError, Refused, Unreachable } from "../errors.ts";
 import { request } from "../request.ts";
 
 export const getDeviceName = ({ kind, device }: Device) =>
@@ -104,23 +112,30 @@ export const desktopUpdateQuery = defineQuery(() => ({
   refreshEvery: "1 minute",
 }));
 
-/**
- * Has the computer look for a newer version now, and keeps `desktopUpdateQuery` up to date until it is
- * done. Only for a screen about versions. `desktopUpdateQuery` has the errors.
- */
-export const lookForUpdateQuery = defineQuery(() => ({
-  load: Effect.gen(function* () {
-    let state = yield* request(lookForUpdateApi, "POST");
-    yield* show(desktopUpdateQuery(), state);
+type Asking = Effect.Effect<DesktopUpdate | null, ClientError, ClientServices>;
+
+/** Shows in `query` what `look` started, until that is done. `query` has the errors. */
+export const followLook = (query: Query<DesktopUpdate | null>, look: Asking, check: Asking) =>
+  Effect.gen(function* () {
+    let state = yield* look;
+    yield* show(query, state);
     while (state?.isLooking) {
       yield* Effect.sleep(ASK_AGAIN_AFTER);
-      state = yield* request(desktopUpdateApi, "GET");
-      yield* show(desktopUpdateQuery(), state);
+      state = yield* check;
+      yield* show(query, state);
     }
     return null;
   }).pipe(
-    // Also a server from before it could look.
+    // Also a server or an app from before it could look.
     Effect.catchTag(["Unreachable", "Refused"], () => Effect.succeed(null)),
+  );
+
+/** Has the computer look for a newer version now. Only for a screen about versions. */
+export const lookForUpdateQuery = defineQuery(() => ({
+  load: followLook(
+    desktopUpdateQuery(),
+    request(lookForUpdateApi, "POST"),
+    request(desktopUpdateApi, "GET"),
   ),
 }));
 

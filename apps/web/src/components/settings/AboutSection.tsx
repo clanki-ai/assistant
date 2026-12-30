@@ -2,19 +2,18 @@ import { getRouteApi } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 
 import {
-  desktopUpdateQuery,
   diskSpaceQuery,
   lookForUpdateQuery,
   switchAutomaticUpdates,
-  updateComputer,
 } from "@clanki/client/data/account";
-import { appUpdateQuery, installAppUpdate } from "@clanki/client/data/desktop";
+import { lookForAppUpdateQuery } from "@clanki/client/data/desktop";
 import { describeDiskSpace } from "@clanki/client/disk-space";
-import { type Mutation, useMutation, useQuery } from "@clanki/client/react";
+import { useMutation, useQuery } from "@clanki/client/react";
 import type { DesktopUpdate } from "@clanki/contracts/api/desktop-update";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { SwitchItem } from "#/components/settings/SwitchItem.tsx";
 import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
+import { useUpdates } from "#/hooks/use-updates.ts";
 import { isDesktopApp } from "#/lib/desktop-app.ts";
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
@@ -30,6 +29,7 @@ const LicenseList = lazy(async () => {
 
 export function AboutSection() {
   const { session } = route.useRouteContext();
+  const { server, app, ready, isUpdating, updateError, install } = useUpdates(session.kind);
   const [showsLicenses, setShowsLicenses] = useState(false);
 
   if (showsLicenses) {
@@ -40,8 +40,18 @@ export function AboutSection() {
     );
   }
   return (
-    <SettingsGroup title="Clanki">
-      {session.kind === "browser" ? null : <Versions />}
+    <SettingsGroup
+      title="Clanki"
+      action={
+        ready ? (
+          <Button size="sm" disabled={isUpdating} onClick={install}>
+            {isUpdating ? "Updating…" : "Restart to update"}
+          </Button>
+        ) : null
+      }
+      problem={<ErrorAlert title="Could not finish the update" error={updateError} />}
+    >
+      {session.kind === "browser" ? null : <Versions server={server} app={app} />}
       <DiskSpace />
       <Item>
         <ItemContent>
@@ -76,38 +86,16 @@ function DiskSpace() {
 }
 
 /** One when the desktop app runs the server, and otherwise of both. */
-function Versions() {
-  const app = useQuery(isDesktopApp ? appUpdateQuery() : null);
-  const server = useQuery(desktopUpdateQuery());
+function Versions({ server, app }: Pick<ReturnType<typeof useUpdates>, "server" | "app">) {
   useQuery(lookForUpdateQuery());
-  const updateApp = useMutation(installAppUpdate);
-  const updateServer = useMutation(updateComputer);
+  useQuery(isDesktopApp ? lookForAppUpdateQuery() : null);
   const switchAutomatic = useMutation(switchAutomaticUpdates);
-  const isUpdating = updateServer.isPending;
 
   return (
     <>
-      {app.data || app.error ? (
-        <Version
-          name="This app"
-          update={app.data}
-          error={app.error}
-          install={updateApp}
-          onInstall={() => updateApp.run()}
-        />
-      ) : null}
+      {app.data || app.error ? <Version name="This app" {...app} /> : null}
       {/* It runs from source, without anything that updates it. */}
-      {server.data === null ? null : (
-        <Version
-          name={app.data ? "Clanki" : "Version"}
-          update={server.data}
-          // It cannot be reached while it restarts.
-          error={isUpdating ? null : server.error}
-          install={updateServer}
-          // The new version can have another page.
-          onInstall={() => updateServer.run(undefined, { onSuccess: () => location.reload() })}
-        />
-      )}
+      {server.data === null ? null : <Version name={app.data ? "Clanki" : "Version"} {...server} />}
       {server.data?.isAutomatic === undefined ? null : (
         <SwitchItem
           title="Update automatically"
@@ -125,16 +113,12 @@ function Versions() {
 
 function Version({
   name,
-  update,
+  data: update,
   error,
-  install,
-  onInstall,
 }: {
   name: string;
-  update: DesktopUpdate | null | undefined;
+  data: DesktopUpdate | null | undefined;
   error: Error | null;
-  install: Pick<Mutation<void, void>, "isPending" | "error">;
-  onInstall: () => void;
 }) {
   return (
     <Item>
@@ -160,21 +144,13 @@ function Version({
           </ItemDescription>
         ) : null}
         <ErrorAlert title="Could not load the version" error={error} />
-        <ErrorAlert title="Could not finish the update" error={install.error} />
-        {update?.hasFailed && !install.isPending && !install.error ? (
+        {update?.hasFailed ? (
           <ErrorAlert
             title="The update did not work"
             error={`Clanki went back to version ${update.current}. Your data is still there.`}
           />
         ) : null}
       </ItemContent>
-      {update?.version ? (
-        <ItemActions>
-          <Button size="sm" disabled={install.isPending} onClick={onInstall}>
-            {install.isPending ? "Updating…" : "Restart to update"}
-          </Button>
-        </ItemActions>
-      ) : null}
     </Item>
   );
 }

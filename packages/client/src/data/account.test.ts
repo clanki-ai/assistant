@@ -30,6 +30,7 @@ import {
   tailscaleQuery,
   updateComputer,
 } from "./account.ts";
+import { appUpdateQuery, lookForAppUpdateQuery, updateServerAndApp } from "./desktop.ts";
 
 const DEVICES = "GET /api/devices";
 const makeDevice = (id: string) => ({
@@ -230,5 +231,73 @@ it.effect("says so when the computer does not come back from an update", () =>
     }
     const error = yield* Effect.flip(Effect.flatten(Fiber.join(updating)));
     expect(error.message).toContain("has not come back yet");
+  }).pipe(Effect.provide(services)),
+);
+
+const APP = "clanki-app://clanki/api/desktop-app-update";
+const INSTALL_SERVER = "POST /api/desktop-update";
+
+const openBoth = Effect.fnUntraced(function* (
+  server: ReturnType<typeof fakeServer>,
+  states: { server: object; app: object },
+) {
+  server.answer(UPDATE, data(states.server));
+  server.answer(INSTALL_SERVER, data(states.server));
+  server.answer(`GET ${APP}`, data(states.app));
+  server.answer(`POST ${APP}`, () => new Response(null, { status: 204 }));
+  yield* open(desktopUpdateQuery());
+  yield* open(appUpdateQuery());
+  const updating = yield* Effect.forkChild(Effect.exit(updateServerAndApp));
+  yield* settle;
+  return updating;
+});
+
+it.effect("updates the app once the server is back with its new version", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const updating = yield* openBoth(server, { server: downloaded, app: downloaded });
+    server.answer(UPDATE, null);
+    yield* wait("3 seconds");
+    expect(server.requests).not.toContain(`POST ${APP}`);
+
+    server.answer(UPDATE, data({ ...upToDate, current: "1.1.0" }));
+    yield* wait("3 seconds");
+    expect(yield* Fiber.join(updating)).toMatchObject({ _tag: "Success" });
+    expect(server.requests).toContain(`POST ${APP}`);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("keeps the app open when the server went back to the version it had", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const updating = yield* openBoth(server, { server: downloaded, app: downloaded });
+    server.answer(UPDATE, data({ ...downloaded, hasFailed: true }));
+    yield* wait("3 seconds");
+    expect(yield* Fiber.join(updating)).toMatchObject({ _tag: "Success" });
+    expect(server.requests).not.toContain(`POST ${APP}`);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("leaves the server alone when only the app has an update", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    const updating = yield* openBoth(server, { server: upToDate, app: downloaded });
+    expect(yield* Fiber.join(updating)).toMatchObject({ _tag: "Success" });
+    expect(server.requests).toContain(`POST ${APP}`);
+    expect(server.requests).not.toContain(INSTALL_SERVER);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("shows a newer app as soon as this computer has it", () =>
+  Effect.gen(function* () {
+    const server = fakeServer();
+    server.answer(`GET ${APP}`, data(upToDate));
+    const update = yield* open(appUpdateQuery());
+    server.answer(`POST ${APP}/look`, data({ ...upToDate, isLooking: true }));
+    server.answer(`GET ${APP}`, data({ ...downloaded, isLooking: false }));
+    yield* open(lookForAppUpdateQuery());
+    expect(update.read().data).toMatchObject({ version: null, isLooking: true });
+    yield* wait("3 seconds");
+    expect(update.read().data).toMatchObject({ version: "1.1.0", isLooking: false });
   }).pipe(Effect.provide(services)),
 );
