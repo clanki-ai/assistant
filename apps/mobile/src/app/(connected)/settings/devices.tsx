@@ -11,7 +11,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, RowAction, RowGroup, RowText, Section } from "#/components/section.tsx";
 import { confirm } from "#/lib/ask.ts";
-import { formatDay, formatTime } from "#/lib/format-time.ts";
+import { formatDay, formatTime } from "@clanki/client/format-time";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 import type { Device } from "@clanki/contracts/api/devices";

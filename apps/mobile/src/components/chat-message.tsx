@@ -10,7 +10,7 @@ import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { ActivityDot } from "#/components/activity-dot.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { describeAnswerError } from "@clanki/client/limits";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTime } from "@clanki/client/format-time";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { QuestionCard } from "#/components/question-card.tsx";

@@ -12,7 +12,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { QrCode } from "#/components/qr-code.tsx";
 import { ActionRow, InfoRow, RowAction, RowGroup, Section } from "#/components/section.tsx";
 import { askName, confirm } from "#/lib/ask.ts";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTime } from "@clanki/client/format-time";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 type Invite = { memberId: string; href: string; hasReplaced: boolean };

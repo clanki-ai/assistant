@@ -22,7 +22,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { confirm } from "#/lib/ask.ts";
-import { formatTimeAlone } from "#/lib/format-time.ts";
+import { formatTimeAlone } from "@clanki/client/format-time";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SyncedServiceScreen() {

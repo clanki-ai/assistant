@@ -13,6 +13,7 @@
     "./disk-space": "./src/disk-space.ts",
     "./errors": "./src/errors.ts",
     "./face": "./src/face.ts",
+    "./format-time": "./src/format-time.ts",
     "./limits": "./src/limits.ts",
     "./member-status": "./src/member-status.ts",
     "./message-items": "./src/message-items.ts",

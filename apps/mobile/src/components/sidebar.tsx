@@ -25,7 +25,7 @@ import { AppIcon } from "#/components/app-icon.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTime } from "@clanki/client/format-time";
 import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useUpdateNotice } from "#/lib/update-notice.ts";

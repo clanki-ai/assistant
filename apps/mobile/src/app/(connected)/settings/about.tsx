@@ -20,7 +20,7 @@ import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { hasUnfinishedInput, restartToUpdate } from "#/lib/app-update.ts";
 import { useSpace } from "#/lib/connection.ts";
-import { formatTimeAlone } from "#/lib/format-time.ts";
+import { formatTimeAlone } from "@clanki/client/format-time";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 /** Enough to find it on expo.dev. */
