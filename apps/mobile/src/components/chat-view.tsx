@@ -28,6 +28,7 @@ import {
 } from "@clanki/client/data/chats";
 import { withoutRepeat } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
+import { getTimeHeading, useToday } from "@clanki/client/message-times";
 import { useOlderMessages } from "@clanki/client/older-messages";
 import { useSendMessage } from "@clanki/client/send-message";
 import { getRequestingTasks } from "@clanki/client/tasks";
@@ -131,6 +132,8 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
     error: sendError,
   } = useSendMessage({ chatId: chatId ?? undefined, chat });
   const older = useOlderMessages(chat);
+  const today = useToday();
+  const rows: Row[] = chat ? [END_ROW, ...withoutSilence(chat.messages).toReversed()] : [];
   useUnfinishedInput(draft.trim() !== "" || images.length > 0 || isSending);
 
   // `OngoingTasks` says so when these did not load.
@@ -249,7 +252,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
         <FlatList
           ref={list}
           inverted
-          data={chat ? [END_ROW, ...withoutSilence(chat.messages).toReversed()] : []}
+          data={rows}
           CellRendererComponent={Cell}
           keyExtractor={(row) => (row === END_ROW ? "end" : String(row.id))}
           renderItem={({ item, index }) =>
@@ -269,6 +272,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
               <ChatMessage
                 chat={chat}
                 message={item}
+                heading={getTimeHeading(item, rows[index + 1], today)}
                 isLatest={index === 1}
                 approvals={approvals}
                 requestRef={item.id === wish?.messageId ? request : null}

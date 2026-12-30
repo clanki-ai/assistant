@@ -361,12 +361,14 @@ const withSent =
       return chat;
     }
     const id = (chat.messages.at(-1)?.id ?? 0) + 1;
+    const createdAt = new Date();
     const mine: ChatMessage = {
       id,
       role: "user",
       status: "done",
       error: null,
       parts: [{ type: "text", text: sent.message.text }],
+      createdAt,
     };
     const answer: ChatMessage = {
       id: id + 1,
@@ -374,6 +376,7 @@ const withSent =
       status: "running",
       error: null,
       parts: [],
+      createdAt,
     };
     return { ...chat, messages: [...chat.messages, mine, ...(isRunning(chat) ? [] : [answer])] };
   };

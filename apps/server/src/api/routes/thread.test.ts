@@ -652,6 +652,8 @@ it("keeps messages that come during an answer, and answers them together with a 
 
   const sent = await readChat(await send(chatId, "First"));
   expect(sent.messages.at(-1)).toMatchObject({ role: "user", status: "waiting" });
+  // Also of the answer that is being written.
+  expect(sent.messages.filter(({ createdAt }) => createdAt === undefined)).toStrictEqual([]);
   task.finish();
   await vi.waitFor(async () => expect((await load(chatId)).messages).toHaveLength(6));
   await send(chatId, "Second");

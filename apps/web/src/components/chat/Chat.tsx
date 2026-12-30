@@ -27,6 +27,7 @@ import { type ClientError, withoutRepeat } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
 import { type Approvals, useApprovals } from "@clanki/client/approvals";
 import { getMessageItems, type MessageItem } from "@clanki/client/message-items";
+import { getTimeHeading, useToday } from "@clanki/client/message-times";
 import { useOlderMessages } from "@clanki/client/older-messages";
 import { useSendMessage } from "@clanki/client/send-message";
 import { describeAnswerError } from "@clanki/client/limits";
@@ -193,6 +194,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   // Not as empty rows: the list would not notice that one shrinks, and go on offering "Latest".
   const messages = useMemo(() => withoutSilence(chat?.messages ?? NO_MESSAGES), [chat?.messages]);
   const hasMessages = messages.length > 0;
+  const today = useToday();
 
   const { send, isSending, error: sendError } = useSendMessage({ chatId, chat });
   // `OngoingTasks` says so when these did not load.
@@ -426,7 +428,8 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
                   }
                   const isLatest = virtualItem.index === messages.length - 1;
                   const items = getMessageItems(chat, message, isLatest);
-                  const isVisible = items.length > 0;
+                  const heading = getTimeHeading(message, messages[virtualItem.index - 1], today);
+                  const isVisible = items.length > 0 || heading !== null;
 
                   return (
                     <div
@@ -440,6 +443,11 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
                         <article
                           className={`flex flex-col gap-2 ${message.role === "user" ? "items-end" : "items-start"}`}
                         >
+                          {heading === null ? null : (
+                            <h2 className="m-0 self-center py-2 text-xs font-normal text-muted-foreground">
+                              {heading}
+                            </h2>
+                          )}
                           {items.map(({ key, item }) => (
                             <MessageItemView
                               key={key}
