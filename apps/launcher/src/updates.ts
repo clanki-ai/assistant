@@ -56,7 +56,7 @@ function deleteVersionsExcept(kept: string[]) {
 async function downloadNewer(running: string): Promise<Release | null> {
   const release = parseOrNull(
     releaseSchema,
-    await run("curl", ["-fsSL", `${RELEASE}/clanki-server.json`]),
+    await run("curl", ["-fsSL", "--max-time", "60", `${RELEASE}/clanki-server.json`]),
   );
   if (!release) {
     throw new Error(`${RELEASE}/clanki-server.json is not a release.`);
@@ -74,17 +74,23 @@ async function downloadNewer(running: string): Promise<Release | null> {
 
 export function watchForUpdates(getRunning: () => string) {
   let newer: Release | null = null;
+  let looking: Promise<void> | null = null;
 
-  const check = () => {
+  const download = async () => {
     const running = getRunning();
-    downloadNewer(running).then(
-      (release) => {
-        // An update can have ended in the meantime.
-        newer = running === getRunning() ? release : null;
-      },
+    try {
+      const release = await downloadNewer(running);
+      // An update can have ended in the meantime.
+      newer = running === getRunning() ? release : null;
+    } catch (error) {
       // Offline, for one. The next check tries again.
-      (error: unknown) => console.error("Could not get the newest version.", error),
-    );
+      console.error("Could not get the newest version.", error);
+    }
+  };
+  const check = () => {
+    looking ??= download().finally(() => {
+      looking = null;
+    });
   };
   setTimeout(check, FIRST_CHECK_MS).unref();
   setInterval(check, CHECK_EVERY_MS).unref();
@@ -94,5 +100,7 @@ export function watchForUpdates(getRunning: () => string) {
     getVersion,
     getNotes: () => (newer && getVersion() ? readReleaseNotes(newer.notes) : null),
     getReleasedAt: () => (newer && getVersion() ? newer.releasedAt : null),
+    isLooking: () => looking !== null,
+    look: check,
   };
 }

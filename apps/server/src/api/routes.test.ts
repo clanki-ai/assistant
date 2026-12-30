@@ -266,6 +266,7 @@ it.each(["browser", "app"] as const)("refuses the session of a %s only here", as
     ...(kind === "browser"
       ? [
           { name: "POST /api/desktop-update", status: 403 },
+          { name: "POST /api/desktop-update/look", status: 403 },
           { name: "POST /api/mcp-servers", status: 403 },
           { name: "POST /api/mcp-servers/$id/sign-in", status: 403 },
           { name: "POST /api/mcp-sign-in", status: 403 },

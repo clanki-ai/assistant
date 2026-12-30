@@ -23,7 +23,9 @@ function start(feed: string | null = null) {
     on: (_event: "update-downloaded", listener: (info: DownloadedInfo) => void) => {
       downloaded.tell = listener;
     },
-    checkForUpdates: vi.fn<() => Promise<null>>(() => Promise.reject(new Error("Offline"))),
+    checkForUpdates: vi.fn<() => Promise<{ downloadPromise?: Promise<unknown> } | null>>(() =>
+      Promise.reject(new Error("Offline")),
+    ),
     quitAndInstall: vi.fn<() => void>(),
   };
   const wake = { check: () => {} };
@@ -72,7 +74,7 @@ it("installs only an update that is downloaded", async () => {
   expect(ask("install")).toStrictEqual({
     type: "update",
     id: 7,
-    state: { current: "1.0.0", version: null, notes: null, releasedAt: null },
+    state: { current: "1.0.0", version: null, notes: null, releasedAt: null, isLooking: false },
   });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
@@ -84,6 +86,7 @@ it("installs only an update that is downloaded", async () => {
     version: "1.2.3",
     notes: "Faster & nicer",
     releasedAt: "2026-01-02T03:04:05.000Z",
+    isLooking: false,
   });
   await vi.runOnlyPendingTimersAsync();
   expect(updater.quitAndInstall).not.toHaveBeenCalled();
@@ -95,13 +98,33 @@ it("installs only an update that is downloaded", async () => {
   expect(updater.quitAndInstall).toHaveBeenCalledOnce();
 });
 
+it("looks when it is asked to, once at a time, until the download is done", async () => {
+  const { updater, updates } = start();
+  const send = (message: object) => answerUpdateRequest(message, "1.0.0", updates);
+  const isLooking = () => send({ type: "update", id: 1, action: "check" })?.state.isLooking;
+  const download = Promise.withResolvers<null>();
+  updater.checkForUpdates.mockResolvedValue({ downloadPromise: download.promise });
+
+  expect(send({ type: "look-for-update" })).toBeNull();
+  send({ type: "look-for-update" });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(updater.checkForUpdates).toHaveBeenCalledOnce();
+  expect(isLooking()).toBe(true);
+
+  download.reject(new Error("Offline"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(isLooking()).toBe(false);
+  send({ type: "look-for-update" });
+  expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
+});
+
 it("leaves other messages of the server alone, and has no update from source", () => {
   expect(answerUpdateRequest({ type: "tailscale", id: 1, action: "check" }, null, null)).toBeNull();
   expect(answerUpdateRequest({ type: "update", id: 1, action: "check" }, null, null)).toStrictEqual(
     {
       type: "update",
       id: 1,
-      state: { current: null, version: null, notes: null, releasedAt: null },
+      state: { current: null, version: null, notes: null, releasedAt: null, isLooking: false },
     },
   );
 });

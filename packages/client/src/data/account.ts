@@ -8,6 +8,7 @@ import {
   desktopUpdateApi,
   devicesApi,
   diskSpaceApi,
+  lookForUpdateApi,
   pairingLinkApi,
   pairingLinksApi,
   tailscaleApi,
@@ -92,6 +93,8 @@ export const deletePairingLink = (id: string) =>
 export const replacePairingLink = (previous: PairingLink | null) =>
   previous ? Effect.andThen(deletePairingLink(previous.id), createPairingLink) : createPairingLink;
 
+const ASK_AGAIN_AFTER = "3 seconds";
+
 /**
  * The computer looks for updates itself. This only asks whether one is ready, which the phone app
  * may do too.
@@ -99,6 +102,26 @@ export const replacePairingLink = (previous: PairingLink | null) =>
 export const desktopUpdateQuery = defineQuery(() => ({
   load: request(desktopUpdateApi, "GET"),
   refreshEvery: "1 minute",
+}));
+
+/**
+ * Has the computer look for a newer version now, and keeps `desktopUpdateQuery` up to date until it is
+ * done. Only for a screen about versions. `desktopUpdateQuery` has the errors.
+ */
+export const lookForUpdateQuery = defineQuery(() => ({
+  load: Effect.gen(function* () {
+    let state = yield* request(lookForUpdateApi, "POST");
+    yield* show(desktopUpdateQuery(), state);
+    while (state?.isLooking) {
+      yield* Effect.sleep(ASK_AGAIN_AFTER);
+      state = yield* request(desktopUpdateApi, "GET");
+      yield* show(desktopUpdateQuery(), state);
+    }
+    return null;
+  }).pipe(
+    // Also a server from before it could look.
+    Effect.catchTag(["Unreachable", "Refused"], () => Effect.succeed(null)),
+  ),
 }));
 
 /** Null for a server from before it could tell. */
@@ -113,7 +136,6 @@ export const diskSpaceQuery = defineQuery(() => ({
 
 const installDesktopUpdate = request(desktopUpdateApi, "POST");
 
-const ASK_AGAIN_AFTER = "3 seconds";
 /** Installing has taken more than a minute on a Mac. */
 const LONGEST_UPDATE_MS = 3 * 60_000;
 

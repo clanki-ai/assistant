@@ -24,7 +24,7 @@ import { chatQuestionRoute } from "./routes/chats/$chatId/questions/$questionId.
 import { toolCallRoute } from "./routes/chats/$chatId/tool-calls/$callId.ts";
 import { connectAccountRoute } from "./routes/connect-account.ts";
 import { connectRoute } from "./routes/connect.ts";
-import { desktopUpdateRoute } from "./routes/desktop-update.ts";
+import { desktopUpdateRoute, lookForUpdateRoute } from "./routes/desktop-update.ts";
 import { devicesRoute } from "./routes/devices.ts";
 import { deviceRoute } from "./routes/devices/$id.ts";
 import { diskSpaceRoute } from "./routes/disk-space.ts";
@@ -89,6 +89,7 @@ export const routes: ApiRoute[] = [
   connectRoute,
   connectAccountRoute,
   desktopUpdateRoute,
+  lookForUpdateRoute,
   devicesRoute,
   deviceRoute,
   diskSpaceRoute,
