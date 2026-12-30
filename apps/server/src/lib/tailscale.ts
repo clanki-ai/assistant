@@ -31,7 +31,7 @@ export class Tailscale extends Context.Service<
     readonly checks: FiberSet.FiberSet;
     readonly state: { turnedOff: number; pauseMs: number };
   }
->()("@clanki/server/auth/Tailscale") {
+>()("@clanki/server/Tailscale") {
   static readonly layer = Layer.effect(
     this,
     Effect.all({

@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { tailscaleApi } from "@clanki/contracts/api/endpoints";
 
-import { runTailscale } from "#/lib/auth/tailscale.ts";
+import { runTailscale } from "#/lib/tailscale.ts";
 
 const MAX_BODY_BYTES = 1_024;
 

@@ -8,7 +8,7 @@ import { loadCheckoutHome } from "@clanki/home";
 import { getConfig, getLocalSecret } from "../src/config/index.ts";
 import { connectDatabase, isDataDirectoryInUse } from "@clanki/db/startup";
 import { Db } from "@clanki/db/service";
-import { describeLink, readServerAddress } from "../src/lib/auth/address.ts";
+import { describeLink, readServerAddress } from "../src/lib/server-address.ts";
 import { createOneTimeLink } from "../src/lib/auth/links.ts";
 import { isConnectOn, listRelayDevices } from "../src/lib/connect/devices.ts";
 import { createConnectLink } from "../src/lib/connect/link.ts";

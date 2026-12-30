@@ -6,7 +6,7 @@ import { pairingLinksApi } from "@clanki/contracts/api/endpoints";
 import { createOneTimeLink } from "#/lib/auth/links.ts";
 import { isConnectOn } from "#/lib/connect/devices.ts";
 import { createConnectLink } from "#/lib/connect/link.ts";
-import { getPhoneAddress } from "#/lib/auth/phone-address.ts";
+import { getPhoneAddress } from "#/lib/phone-address.ts";
 import { AppError } from "@clanki/contracts/errors";
 
 class NotReachable extends AppError {

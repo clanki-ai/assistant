@@ -1,10 +1,10 @@
 import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
 import { getConfig } from "#/config/index.ts";
-import { saveServerAddress, showWayIn } from "#/lib/auth/address.ts";
+import { saveServerAddress, showWayIn } from "#/lib/server-address.ts";
 import { isApiPath, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
-import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
-import { stopTailscaleRetries as stopRetries } from "#/lib/auth/tailscale.ts";
+import { getTrustedOrigins } from "#/lib/phone-address.ts";
+import { stopTailscaleRetries as stopRetries } from "#/lib/tailscale.ts";
 import { createErrorPage, wantsPage } from "#/lib/error-page.ts";
 import { redirectFromLocalhost, rejectUntrustedRequest, setClientIp } from "#/lib/request-guard.ts";
 import { startRuntime as start } from "#/lib/runtime.ts";

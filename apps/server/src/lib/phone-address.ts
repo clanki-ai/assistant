@@ -6,7 +6,7 @@ import { getConfig } from "#/config/index.ts";
 
 /** Where phones reach this server through Tailscale. Not saved, so only trusted after a check that it works. */
 export class PhoneAddress extends Context.Service<PhoneAddress, { current: string | null }>()(
-  "@clanki/server/auth/PhoneAddress",
+  "@clanki/server/PhoneAddress",
 ) {
   static readonly layer = Layer.sync(this, () => ({ current: null }));
 }
