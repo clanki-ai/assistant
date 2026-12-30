@@ -4,10 +4,21 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import { jsonRecordSchema, parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
 
-type Tool = { name: string; description?: string; inputSchema: object; outputSchema?: object };
+type Tool = {
+  name: string;
+  description?: string;
+  inputSchema: object;
+  outputSchema?: object;
+  annotations?: { readOnlyHint?: boolean };
+};
 
 const TOOLS: Tool[] = [
-  { name: "search_notes", description: "Finds notes by their text.", inputSchema: {} },
+  {
+    name: "search_notes",
+    description: "Finds notes by their text.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  },
   { name: "create_note", description: "Writes a new note in a notebook.", inputSchema: {} },
   { name: "list_notebooks", inputSchema: {} },
 ];

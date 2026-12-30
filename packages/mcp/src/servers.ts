@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { and, asc, eq, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -87,6 +87,9 @@ export const findCatalogEntry = (url: string) =>
 export const getCatalogId = ({ catalogId, url }: Pick<StoredServer, "catalogId" | "url">) =>
   catalogId ?? findCatalogEntry(url)?.id ?? null;
 
+const findEntry = (server: Pick<StoredServer, "catalogId" | "url">) =>
+  mcpCatalog.find(({ id }) => id === getCatalogId(server)) ?? null;
+
 /** Without the address, whose query can hold a key. */
 export const listServers = Effect.fnUntraced(function* (userId: string) {
   const servers = yield* listStoredServers(userId);
@@ -96,6 +99,7 @@ export const listServers = Effect.fnUntraced(function* (userId: string) {
         serverId: mcpTools.serverId,
         name: mcpTools.name,
         description: mcpTools.description,
+        readOnly: mcpTools.readOnly,
         approval: mcpTools.approval,
         changedSinceAllowed: mcpTools.changedSinceAllowed,
       })
@@ -113,9 +117,10 @@ export const listServers = Effect.fnUntraced(function* (userId: string) {
     lastError,
     tools: tools
       .filter(({ serverId }) => serverId === id)
-      .map(({ name: tool, description, approval, changedSinceAllowed }) => ({
+      .map(({ name: tool, description, readOnly, approval, changedSinceAllowed }) => ({
         name: tool,
         description,
+        isReadOnly: readOnly ?? false,
         approval,
         changedSinceAllowed,
       })),
@@ -160,8 +165,15 @@ const removeOtherTools = (db: Database, serverId: string, tools: Array<{ name: s
 
 type ToolRow = typeof mcpTools.$inferInsert;
 
-/** Marks each tool that is not what the server said before, whatever the order of its keys. */
-const toToolRows = Effect.fnUntraced(function* (serverId: string, tools: McpTool[]) {
+/**
+ * Marks each tool that is not what the server said before, whatever the order of its keys. A service
+ * that Clanki knows can describe a tool that only reads in other words without that.
+ */
+const toToolRows = Effect.fnUntraced(function* (
+  serverId: string,
+  entry: McpCatalogEntry | null,
+  tools: McpTool[],
+) {
   const stored = yield* query((db) =>
     db.select().from(mcpTools).where(eq(mcpTools.serverId, serverId)),
   );
@@ -170,10 +182,14 @@ const toToolRows = Effect.fnUntraced(function* (serverId: string, tools: McpTool
     const description = tool.description ?? null;
     const inputSchema = JSON.stringify(tool.inputSchema);
     const outputSchema = tool.outputSchema ? JSON.stringify(tool.outputSchema) : null;
+    const readOnly = tool.annotations?.readOnlyHint === true;
+    const isFree = readOnly && entry?.freeReads?.except.includes(name) === false;
     const before = previous.get(name);
     const hasChanged =
       before !== undefined &&
-      (before.description !== description ||
+      !isFree &&
+      ((before.readOnly === true && !readOnly) ||
+        before.description !== description ||
         !isDeepStrictEqual(parseJsonRecord(before.inputSchema), parseJsonRecord(inputSchema)));
     return {
       serverId,
@@ -181,6 +197,8 @@ const toToolRows = Effect.fnUntraced(function* (serverId: string, tools: McpTool
       description,
       inputSchema,
       outputSchema,
+      readOnly,
+      approval: isFree ? "allow" : "ask",
       changedSinceAllowed: hasChanged,
     };
   });
@@ -199,7 +217,14 @@ const saveTools = (db: Database, rows: ToolRow[]) =>
             set: {
               description: sql`excluded.description`,
               inputSchema: sql`excluded.input_schema`,
-              approval: sql`iif(excluded.changed_since_allowed, 'ask', ${mcpTools.approval})`,
+              readOnly: sql`excluded.read_only`,
+              // A null is from before reads were free, when "ask" was no choice of the user.
+              approval: sql`case
+                when excluded.changed_since_allowed then 'ask'
+                when ${mcpTools.readOnly} is null and not ${mcpTools.changedSinceAllowed}
+                  and excluded.approval = 'allow' then 'allow'
+                else ${mcpTools.approval}
+              end`,
               changedSinceAllowed: sql`${mcpTools.changedSinceAllowed} or (excluded.changed_since_allowed and ${mcpTools.approval} = 'allow')`,
               outputSchema: sql`excluded.output_schema`,
             },
@@ -232,7 +257,7 @@ export const saveSignedIn = Effect.fnUntraced(function* (
     const previous = id === null ? null : yield* requireStoredServer(id, userId);
     const serverId = previous?.id ?? crypto.randomUUID();
     const credential = grant && (yield* createCredential(grant));
-    const rows = yield* toToolRows(serverId, tools);
+    const rows = yield* toToolRows(serverId, previous ? findEntry(previous) : entry, tools);
     const state = {
       status: "connected",
       lastError: null,
@@ -296,7 +321,9 @@ const saveCheck = Effect.fnUntraced(function* (
     }
     const credential = grant && (yield* createCredential(grant));
     const rows =
-      content && Result.isSuccess(content) ? yield* toToolRows(id, content.success.tools) : null;
+      content && Result.isSuccess(content)
+        ? yield* toToolRows(id, findEntry(current), content.success.tools)
+        : null;
     const outcome = content && describeOutcome(content);
     yield* query(async (db) => {
       await db.batch([
@@ -412,6 +439,33 @@ export const checkServers = Effect.fnUntraced(function* (userId: string) {
   yield* Fiber.joinAll(running);
 });
 
+/**
+ * After the update that brought `readOnly`, so that the user does not have to open the settings for it.
+ * Saves no failure: without a connection, that would take all tools away until the next check.
+ */
+export const readMissingLabels = Effect.gen(function* () {
+  const servers = yield* query((db) =>
+    db
+      .selectDistinct({ id: mcpServers.id, userId: mcpServers.userId })
+      .from(mcpServers)
+      .innerJoin(mcpTools, eq(mcpTools.serverId, mcpServers.id))
+      .where(and(isNull(mcpTools.readOnly), eq(mcpServers.status, "connected"))),
+  );
+  yield* Effect.forEach(
+    servers,
+    (server) =>
+      withServer(server, readServer, (content) =>
+        Result.isSuccess(content) ? content : null,
+      ).pipe(
+        Effect.catchTag(
+          ["McpSignInNeeded", "McpUnavailable", "McpSignInFailed", "McpServerNotFound"],
+          () => Effect.void,
+        ),
+      ),
+    { concurrency: "unbounded", discard: true },
+  );
+});
+
 /** The owner must have approved the call, if the tool asks for that. */
 export const callTool = Effect.fnUntraced(function* (
   server: Pick<StoredServer, "id" | "userId">,
@@ -434,14 +488,14 @@ export const callTool = Effect.fnUntraced(function* (
 export const setToolApproval = Effect.fnUntraced(function* (
   id: string,
   userId: string,
-  { name, approval }: McpToolApproval,
+  { names, approval }: McpToolApproval,
 ) {
   yield* requireStoredServer(id, userId);
   const changed = yield* query(async (db) => {
     const tools = await db
       .update(mcpTools)
       .set({ approval, changedSinceAllowed: false })
-      .where(and(eq(mcpTools.serverId, id), eq(mcpTools.name, name)))
+      .where(and(eq(mcpTools.serverId, id), inArray(mcpTools.name, names)))
       .returning({ name: mcpTools.name });
     if (tools.length > 0) {
       announce([topics.mcpServers]);

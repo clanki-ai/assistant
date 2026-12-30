@@ -358,6 +358,8 @@ export const mcpTools = sqliteTable(
     inputSchema: text("input_schema").notNull(),
     /** Null when the server does not say what the tool answers. */
     outputSchema: text("output_schema"),
+    /** What the server says about it. Null until Clanki has read the server again since an update. */
+    readOnly: integer("read_only", { mode: "boolean" }),
     approval: text({ enum: ["ask", "allow"] })
       .notNull()
       .default("ask"),

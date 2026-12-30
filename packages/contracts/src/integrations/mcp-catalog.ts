@@ -5,6 +5,14 @@ export type McpCatalogEntry = {
   /** One short line, because the list cuts off the rest. */
   description: string;
   url: string;
+  /**
+   * Lets the assistant use what the service labels as read-only without asking. Only after checking in
+   * its documentation or code that it labels its tools, and which of those can open any web address.
+   */
+  freeReads?: {
+    /** These ask, because an address can carry the user's data away. */
+    except: readonly string[];
+  };
   /** For a service that does not let Clanki register itself. The user signs in with a code there. */
   app?: {
     /** Not a secret. A sign-in with a code needs none, so Clanki has none to keep. */
@@ -24,6 +32,7 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
     name: "Atlassian",
     description: "Works with Jira and Confluence",
     url: "https://mcp.atlassian.com/v2/mcp",
+    freeReads: { except: [] },
   },
   {
     id: "fireflies",
@@ -36,6 +45,7 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
     name: "GitHub",
     description: "Works with your issues and code",
     url: "https://api.githubcopilot.com/mcp/",
+    freeReads: { except: [] },
     app: {
       clientId: "Iv23liBiYEP6TXOZ85HE",
       accessUrl: "https://github.com/apps/clanki-ai/installations/new",
@@ -46,6 +56,7 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
     name: "Granola",
     description: "Searches your meeting notes",
     url: "https://mcp.granola.ai/mcp",
+    freeReads: { except: [] },
   },
   {
     id: "homey",
@@ -58,29 +69,34 @@ export const mcpCatalog: readonly McpCatalogEntry[] = [
     name: "Linear",
     description: "Finds and edits your issues",
     url: "https://mcp.linear.app/mcp",
+    freeReads: { except: ["extract_images"] },
   },
   {
     id: "miro",
     name: "Miro",
     description: "Reads and adds to your boards",
     url: "https://mcp.miro.com",
+    freeReads: { except: [] },
   },
   {
     id: "notion",
     name: "Notion",
     description: "Finds and edits your pages",
     url: "https://mcp.notion.com/mcp",
+    freeReads: { except: [] },
   },
   {
     id: "readwise",
     name: "Readwise",
     description: "Finds your highlights and articles",
     url: "https://mcp2.readwise.io/mcp",
+    freeReads: { except: [] },
   },
   {
     id: "todoist",
     name: "Todoist",
     description: "Reads and manages your tasks",
     url: "https://ai.todoist.net/mcp",
+    freeReads: { except: [] },
   },
 ];

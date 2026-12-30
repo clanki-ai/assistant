@@ -25,6 +25,7 @@
     "./steady-text": "./src/steady-text.ts",
     "./synced-services": "./src/synced-services.ts",
     "./tasks": "./src/tasks.ts",
+    "./tool-groups": "./src/tool-groups.ts",
     "./tool-labels": "./src/tool-labels.ts"
   },
   "dependencies": {

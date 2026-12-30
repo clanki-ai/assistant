@@ -8,8 +8,8 @@ import { decideToolCall } from "#/lib/chats/index.ts";
 export const toolCallRoute = defineRoute(toolCallApi, {
   POST: ({ userId, params, readBody }) =>
     Effect.gen(function* () {
-      const { approved } = yield* readBody();
-      yield* decideToolCall(params.chatId, userId, params.callId, approved);
-      return { approved };
+      const { decision } = yield* readBody();
+      yield* decideToolCall(params.chatId, userId, params.callId, decision);
+      return { decision };
     }),
 });

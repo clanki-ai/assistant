@@ -12,7 +12,7 @@ import {
 } from "@clanki/contracts/chats/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { Task } from "@clanki/contracts/chats/tasks";
-import type { Chat } from "@clanki/contracts/chats/types";
+import type { Chat, ToolCallDecision } from "@clanki/contracts/chats/types";
 
 import { automationsForApprovalQuery, automationsQuery } from "./data/automations.ts";
 import { decideToolCall } from "./data/chats.ts";
@@ -37,7 +37,7 @@ function useIsSettled(value: string): boolean {
 export type CallAddress = { chatId: string; callId: string };
 
 export type Approvals = {
-  decide: (call: CallAddress, approved: boolean) => void;
+  decide: (call: CallAddress, decision: ToolCallDecision) => void;
   canDecide: boolean;
   getError: (call: CallAddress) => ClientError | null;
 };
@@ -65,18 +65,18 @@ export function useApprovals(
 ): Approvals {
   const waiting = chat ? findWaitingCalls(chat, tasks ?? []).map(toKey) : [];
   const isSettled = useIsSettled(waiting.join(","));
-  const decision = useMutation(decideToolCall);
+  const sending = useMutation(decideToolCall);
   const [decided, setDecided] = useState<string | null>(null);
-  const { error } = decision;
+  const { error } = sending;
   // Until the chat hears that the call moved on.
   const isDeciding =
-    decision.isPending || (decision.isSuccess && decided !== null && waiting.includes(decided));
+    sending.isPending || (sending.isSuccess && decided !== null && waiting.includes(decided));
 
   return {
-    decide: (call, approved) => {
+    decide: (call, decision) => {
       setDecided(toKey(call));
       // The call can have moved on already.
-      decision.run({ ...call, approved }, { onError: reload });
+      sending.run({ ...call, decision }, { onError: reload });
     },
     canDecide: isSettled && !isDeciding,
     getError: (call) => (decided === toKey(call) ? error : null),

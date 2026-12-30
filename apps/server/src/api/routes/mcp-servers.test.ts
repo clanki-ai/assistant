@@ -8,12 +8,13 @@ import { MCP_RETURN_PORT_HEADER } from "@clanki/contracts/integrations/mcp";
 import type { McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { mcpTools, storedCredentials } from "@clanki/db/schema";
+import { readMissingLabels } from "@clanki/mcp/servers";
 import { startNotesServer } from "@clanki/mcp/testing";
 import { createApp } from "#/api/app.ts";
 import { routes } from "#/api/routes.ts";
 import type { Session } from "#/lib/auth/sessions.ts";
 import { credentials } from "#/lib/credentials.ts";
-import { stopServices } from "#/lib/services.ts";
+import { runEffect, stopServices } from "#/lib/services.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
 
@@ -365,4 +366,80 @@ it("does not say that a sign-in was cancelled once its server is being saved", a
   expect(cancelled?.status).toBe(409);
   expect(cancelled?.text).toContain("Acme Notes is already connected");
   expect(await list()).toHaveLength(1);
+});
+
+const freeNotes = (except: string[] = []): McpCatalogEntry => ({
+  id: "notes",
+  name: "My Notes",
+  description: "",
+  url: notes.url,
+  freeReads: { except },
+});
+const check = () => ask("POST", mcpCheckApi.path);
+const allow = (id: string, names: string[]) =>
+  ask("PATCH", `/api/mcp-servers/${id}/tools`, { names, approval: "allow" });
+/** What each tool has, by name. */
+const listApprovals = async () =>
+  Object.fromEntries(
+    ((await list())[0]?.tools ?? []).map(({ name, approval, changedSinceAllowed }) => [
+      name,
+      changedSinceAllowed ? "changed" : approval,
+    ]),
+  );
+const ASK_ALL = { create_note: "ask", list_notebooks: "ask", search_notes: "ask" };
+
+it("allows only what a checked service of the catalog labels as read-only", async () => {
+  catalog.push(freeNotes());
+  await connect(choose({ catalogId: "notes" }));
+  expect(await listApprovals()).toStrictEqual({ ...ASK_ALL, search_notes: "allow" });
+
+  // Other words change nothing, but a tool that can suddenly write does.
+  notes.changeTool("search_notes", { description: "Searches notes." });
+  await check();
+  expect(await listApprovals()).toStrictEqual({ ...ASK_ALL, search_notes: "allow" });
+  notes.changeTool("search_notes", { annotations: { readOnlyHint: false } });
+  await check();
+  expect(await listApprovals()).toStrictEqual({ ...ASK_ALL, search_notes: "changed" });
+});
+
+it.each([
+  ["a server that the user added", () => null],
+  ["a tool that can open web addresses", () => freeNotes(["search_notes"])],
+])("asks for every tool of %s, whatever its label says", async (_, getEntry) => {
+  const entry = getEntry();
+  if (entry) {
+    catalog.push(entry);
+  }
+  await connect();
+  expect(await listApprovals()).toStrictEqual(ASK_ALL);
+});
+
+it("allows the tools that the user named at once, and asks for ones that come later", async () => {
+  const { id } = await connect();
+  expect(await allow(id, ["create_note", "list_notebooks"])).toMatchObject({ status: 200 });
+  notes.setTools(["create_note", "list_notebooks", "search_notes", "delete_note"]);
+  await check();
+  expect(await listApprovals()).toStrictEqual({
+    create_note: "allow",
+    list_notebooks: "allow",
+    search_notes: "ask",
+    delete_note: "ask",
+  });
+});
+
+it("frees the reads of a server from before the labels once, unless the user has to look at them", async () => {
+  catalog.push(freeNotes());
+  const { id } = await connect();
+  const before = { readOnly: null, approval: "ask" } as const;
+  await database.db.update(mcpTools).set(before);
+  await runEffect(readMissingLabels);
+  expect(await listApprovals()).toStrictEqual({ ...ASK_ALL, search_notes: "allow" });
+
+  await ask("PATCH", `/api/mcp-servers/${id}/tools`, { names: ["search_notes"], approval: "ask" });
+  await check();
+  expect(await listApprovals()).toStrictEqual(ASK_ALL);
+
+  await database.db.update(mcpTools).set({ ...before, changedSinceAllowed: true });
+  await check();
+  expect(await listApprovals()).toMatchObject({ search_notes: "changed" });
 });

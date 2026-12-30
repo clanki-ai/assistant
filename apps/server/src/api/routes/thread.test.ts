@@ -289,7 +289,7 @@ it.each([
       );
       await callApi(toolCallRoute, "POST", {
         params: { chatId, callId: "call-1" },
-        body: { approved: true },
+        body: { decision: "approve" },
       });
       await creating;
     },
@@ -328,7 +328,7 @@ it("has the call of a task that needs the user in the thread, until it has run",
 
   await callApi(toolCallRoute, "POST", {
     params: { chatId: task.id, callId: "call-1" },
-    body: { approved: true },
+    body: { decision: "approve" },
   });
 
   await settled(chatId, 4);
@@ -358,7 +358,7 @@ it("tells open apps about each approval of a task that waits for several", async
 
   await callApi(toolCallRoute, "POST", {
     params: { chatId: id, callId: "call-1" },
-    body: { approved: false },
+    body: { decision: "deny" },
   });
 
   expect(await waitForRequests("call-2")).toMatchObject({ state: "waiting" });
@@ -618,7 +618,10 @@ it("tells an updated task what ran, and takes back the approval that waited", as
   const chatId = await startWithTasks("Tables");
   const { id } = await waitForState(chatId, "Tables", "waiting");
   const approve = (callId: string) =>
-    callApi(toolCallRoute, "POST", { params: { chatId: id, callId }, body: { approved: true } });
+    callApi(toolCallRoute, "POST", {
+      params: { chatId: id, callId },
+      body: { decision: "approve" },
+    });
   await approve("call-1");
   await vi.waitFor(async () => expect(JSON.stringify(await load(id))).toContain("call-2"));
   script.set("Change it", (turn) =>
@@ -745,7 +748,7 @@ it("holds a message while an approval is open", async () => {
   expect((await load(chatId)).messages.at(-1)).toMatchObject({ status: "waiting" });
   await callApi(toolCallRoute, "POST", {
     params: { chatId, callId: "call-1" },
-    body: { approved: true },
+    body: { decision: "approve" },
   });
 
   expect(textsOf(await settled(chatId, 4)).slice(2)).toStrictEqual([["And then?"], ["Ok."]]);
@@ -1121,7 +1124,7 @@ it("lets the old provider finish its answer, with an approval, before a waiting 
   expect(await runEffect(listEntities())).toStrictEqual([]);
   await callApi(toolCallRoute, "POST", {
     params: { chatId, callId: "call-1" },
-    body: { approved: true },
+    body: { decision: "approve" },
   });
 
   const chat = await settled(chatId, 4);

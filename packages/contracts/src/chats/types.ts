@@ -148,7 +148,11 @@ export const updateChatSchema = Schema.Struct({
 });
 
 /** What runs is the recorded call, so there is no input here. */
-export const toolCallDecisionSchema = Schema.Struct({ approved: Schema.Boolean });
+export const toolCallDecisionSchema = Schema.Struct({
+  decision: Schema.Literals(["approve", "always", "deny"]),
+});
+/** `always` approves this call, and later calls of the same tool of a connected server. */
+export type ToolCallDecision = (typeof toolCallDecisionSchema.Type)["decision"];
 
 export type ChatPart = typeof chatPartSchema.Type;
 export type ChatMessage = typeof chatMessageSchema.Type;

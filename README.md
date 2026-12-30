@@ -67,8 +67,9 @@ If you know HTML, you can also [write an app yourself](docs/apps.md).
 - Your messages to the assistant, and the data and mail that it or an automation reads with AI, go to
   the AI company that you use.
 - The assistant cannot read other files or run programs on your computer. It asks you before it makes or
-  changes a list, an automation or an app. It also asks before it uses a connected service, unless you
-  chose "Always allow" for that. It saves notes for itself without asking, and you can read them in
+  changes a list, an automation or an app. It also asks before it changes something in a connected
+  service, unless you chose "Always allow" for that. In most services that Clanki lists, it looks things
+  up without asking. You can change that for each service in Settings. It saves notes for itself without asking, and you can read them in
   Settings, under Notes.
 - The assistant cannot add, change or delete what is in your lists. Only the automations that you
   approved and the import of your mail do that.

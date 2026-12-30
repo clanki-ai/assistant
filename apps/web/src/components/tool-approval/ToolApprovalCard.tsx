@@ -42,15 +42,25 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
         size="sm"
         variant={view?.isDestructive ? "destructive" : "default"}
         disabled={!canDecide || !view || error !== null}
-        onClick={() => decide(address, true)}
+        onClick={() => decide(address, "approve")}
       >
         {view?.approveLabel ?? "Approve"}
       </Button>
+      {view && view.server !== null ? (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!canDecide || error !== null}
+          onClick={() => decide(address, "always")}
+        >
+          Always allow
+        </Button>
+      ) : null}
       <Button
         size="sm"
         variant="outline"
         disabled={!canDecide}
-        onClick={() => decide(address, false)}
+        onClick={() => decide(address, "deny")}
       >
         Deny
       </Button>
