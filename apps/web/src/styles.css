@@ -423,7 +423,7 @@
 .chat-markdown code {
   font-size: 0.9em;
   border: 1px solid var(--border);
-  background: var(--muted);
+  background: var(--background);
   border-radius: 0.35rem;
   padding: 0.1em 0.35em;
 }

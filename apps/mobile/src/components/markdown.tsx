@@ -180,9 +180,11 @@ function Block({ node }: { node: Nodes }) {
           style={{
             // It would fill the height that a bubble could get.
             flexGrow: 0,
+            borderWidth: 1,
+            borderColor: colors.border,
             borderRadius: 12,
             borderCurve: "continuous",
-            backgroundColor: colors.card,
+            backgroundColor: colors.background,
           }}
           contentContainerStyle={{ padding: 12 }}
         >

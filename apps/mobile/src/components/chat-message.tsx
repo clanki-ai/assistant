@@ -73,6 +73,17 @@ export function ChatMessage({
   );
 }
 
+const BUBBLE_PADDING = 16;
+const BUBBLE = {
+  maxWidth: "88%",
+  paddingVertical: 10,
+  paddingHorizontal: BUBBLE_PADDING,
+  borderRadius: 20,
+  borderCurve: "continuous",
+} as const;
+/** In line with the text of an answer. */
+const NOTE = { paddingHorizontal: BUBBLE_PADDING };
+
 type MessageItemViewProps = {
   item: MessageItem;
   chatId: string;
@@ -92,11 +103,7 @@ function MessageItemView({
       return (
         <View
           style={{
-            maxWidth: "88%",
-            paddingVertical: 10,
-            paddingHorizontal: 16,
-            borderRadius: 20,
-            borderCurve: "continuous",
+            ...BUBBLE,
             backgroundColor: colors.primary,
             opacity: item.isWaiting ? 0.6 : 1,
           }}
@@ -105,7 +112,11 @@ function MessageItemView({
         </View>
       );
     case "answer":
-      return <Markdown text={item.text} />;
+      return (
+        <View style={{ ...BUBBLE, alignSelf: "flex-start", backgroundColor: colors.card }}>
+          <Markdown text={item.text} />
+        </View>
+      );
     case "brief":
       return (
         <>
@@ -129,7 +140,11 @@ function MessageItemView({
         />
       );
     case "report":
-      return <TaskReportLine report={item.report} />;
+      return (
+        <View style={NOTE}>
+          <TaskReportLine report={item.report} />
+        </View>
+      );
     case "switch":
       return <SwitchLine to={item.to} />;
     case "current-step":
@@ -151,7 +166,11 @@ function MessageItemView({
         </View>
       );
     case "stopped":
-      return <BodyText isMuted>{item.text}</BodyText>;
+      return (
+        <View style={NOTE}>
+          <BodyText isMuted>{item.text}</BodyText>
+        </View>
+      );
     case "failed":
       return (
         <ErrorAlert
@@ -215,7 +234,7 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
 function CurrentStep({ step }: { step: string }) {
   const colors = useColors();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <View style={{ ...NOTE, flexDirection: "row", alignItems: "center", gap: 8 }}>
       <ActivityDot />
       <Text
         numberOfLines={1}
@@ -231,7 +250,7 @@ function CurrentStep({ step }: { step: string }) {
 function StepsTaken({ steps }: Pick<Extract<MessageItem, { type: "steps-taken" }>, "steps">) {
   const colors = useColors();
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ ...NOTE, gap: 6 }}>
       <Fold title="What I did">
         {steps.map(({ id, label }) => (
           <Text key={id} style={{ color: colors.mutedText, fontSize: 15, lineHeight: 21 }}>
