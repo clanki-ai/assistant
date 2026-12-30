@@ -222,8 +222,10 @@ it("ends the sessions and links of a member who is removed, and of a space that 
   await changes.text();
   expect((await send(other, "GET /api/apps")).status).toBe(200);
 
+  const changesOfOther = await send(other, "GET /api/changes");
   await send(owner, `DELETE /api/spaces/${space}`);
   expect((await send(other, "GET /api/apps")).status).toBe(401);
+  await changesOfOther.text();
   expect((await redeem(waiting.href)).status).toBe(401);
   expect(await listSpaces()).toStrictEqual([]);
   // Only the space is gone, and the owner keeps their own session.

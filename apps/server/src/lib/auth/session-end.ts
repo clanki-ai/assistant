@@ -36,6 +36,9 @@ export const waitForEnd = Effect.fnUntraced(function* <A, E, R>(
   );
 });
 
+/** Of the sessions that have something open. */
+export const listWaiting = SessionEnds.useSync(({ waiting }) => [...waiting.keys()]);
+
 export const announceEnd = Effect.fnUntraced(function* (id: string) {
   const { waiting } = yield* SessionEnds;
   const ended = id === "all" ? [...waiting.values()] : [waiting.get(id) ?? []];

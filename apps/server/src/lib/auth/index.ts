@@ -1,11 +1,10 @@
+export { listGuestAccess, listRelayDevices, withdrawInvites } from "./access.ts";
 export { authLayer } from "./layer.ts";
 export { createConnectToken, createOneTimeLink, deleteLink, deleteUnusedLinks } from "./links.ts";
 export { getSessionFromRequest } from "./request-session.ts";
-export { announceEnd } from "./session-end.ts";
 export {
+  closeStreamsOfRemovedMembers,
   deleteDeviceSession,
-  getLastUse,
-  type Guest,
   listSessions,
   type Session,
   whileSessionLasts,

@@ -1,17 +1,20 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, desc, eq, gt, inArray, isNotNull } from "drizzle-orm";
-import * as Clock from "effect/Clock";
+import { and, asc, eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { AppError } from "@clanki/contracts/errors";
 import type { InviteNeed, Member } from "@clanki/contracts/spaces/types";
 import { topics } from "@clanki/contracts/topics";
 import { announce } from "@clanki/db/changes";
-import { oneTimeLinks, sessions, spaceMembers, spaces } from "@clanki/db/schema";
+import { spaceMembers, spaces } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-import { announceEnd, getLastUse, type Guest } from "#/lib/auth/index.ts";
+import {
+  closeStreamsOfRemovedMembers,
+  listGuestAccess,
+  withdrawInvites,
+} from "#/lib/auth/index.ts";
 import { isConnectOn } from "#/lib/connect/devices.ts";
 import { createInviteLink, requireRoomForDevice } from "#/lib/connect/link.ts";
 import { getConnectState } from "#/lib/connect/service.ts";
@@ -52,29 +55,16 @@ export const findInviteNeed = Effect.map(getConnectState, ({ isOn, account }): I
 
 /** Of all spaces, each with the ID of its space. */
 export const listMembers = Effect.gen(function* () {
-  const now = new Date(yield* Clock.currentTimeMillis);
-  const [members, open, invites] = yield* query((db) =>
-    db.batch([
-      db.select().from(spaceMembers).orderBy(asc(spaceMembers.createdAt)),
-      db
-        .select({ memberId: sessions.memberId, expiresAt: sessions.expiresAt })
-        .from(sessions)
-        .where(and(isNotNull(sessions.memberId), gt(sessions.expiresAt, now)))
-        .orderBy(desc(sessions.expiresAt)),
-      db
-        .select({ memberId: oneTimeLinks.memberId, expiresAt: oneTimeLinks.expiresAt })
-        .from(oneTimeLinks)
-        .where(and(isNotNull(oneTimeLinks.memberId), gt(oneTimeLinks.expiresAt, now))),
-    ]),
+  const members = yield* query((db) =>
+    db.select().from(spaceMembers).orderBy(asc(spaceMembers.createdAt)),
   );
+  const { lastUsedAt, invitedUntil } = yield* listGuestAccess;
   return members.map(({ id, spaceId, name }) => {
-    const session = open.find(({ memberId }) => memberId === id);
-    const invite = invites.find(({ memberId }) => memberId === id);
     const member: Member = {
       id,
       name,
-      lastUsedAt: session ? getLastUse(session.expiresAt) : null,
-      invitedUntil: invite?.expiresAt ?? null,
+      lastUsedAt: lastUsedAt.get(id) ?? null,
+      invitedUntil: invitedUntil.get(id) ?? null,
     };
     return { spaceId, member };
   });
@@ -114,32 +104,33 @@ export const addMember = Effect.fnUntraced(function* (spaceId: string, name: str
   return yield* createInvite(id);
 });
 
-const isMember = ({ spaceId, memberId }: Guest) =>
+type MemberOfSpace = { spaceId: string; memberId: string };
+
+const isMember = ({ spaceId, memberId }: MemberOfSpace) =>
   and(eq(spaceMembers.id, memberId), eq(spaceMembers.spaceId, spaceId));
 
 /** Devices that they have connected before keep their access. */
-export const inviteAgain = Effect.fnUntraced(function* (guest: Guest) {
+export const inviteAgain = Effect.fnUntraced(function* (guest: MemberOfSpace) {
   if ((yield* query((db) => db.$count(spaceMembers, isMember(guest)))) === 0) {
     return yield* Effect.fail(new MemberNotFound());
   }
   yield* requireConnect;
-  yield* query((db) => db.delete(oneTimeLinks).where(eq(oneTimeLinks.memberId, guest.memberId)));
+  yield* withdrawInvites(guest.memberId);
   return yield* createInvite(guest.memberId);
 });
 
-export const removeMember = Effect.fnUntraced(function* (guest: Guest) {
-  // Before the member, with whom they would go without a word to what they have open.
-  const [ended, removed] = yield* query(async (db) => {
-    const ids = db.select({ id: spaceMembers.id }).from(spaceMembers).where(isMember(guest));
-    const deleted = await db.batch([
-      db.delete(sessions).where(inArray(sessions.memberId, ids)).returning({ id: sessions.id }),
-      db.delete(spaceMembers).where(isMember(guest)).returning({ id: spaceMembers.id }),
-    ]);
+/** They lose their access. */
+export const removeMember = Effect.fnUntraced(function* (guest: MemberOfSpace) {
+  const removed = yield* query(async (db) => {
+    const deleted = await db
+      .delete(spaceMembers)
+      .where(isMember(guest))
+      .returning({ id: spaceMembers.id });
     announce([topics.spaces]);
     return deleted;
   });
-  yield* Effect.forEach(ended, ({ id }) => announceEnd(id));
   if (removed.length === 0) {
     return yield* Effect.fail(new MemberNotFound());
   }
+  yield* closeStreamsOfRemovedMembers;
 });
