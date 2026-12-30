@@ -22,6 +22,7 @@ import { McpServerItem, McpServerDetails } from "#/components/settings/McpServer
 import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
 import { useMcpConnect } from "#/lib/mcp-sign-in.ts";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const route = getRouteApi("/_authenticated");
 
@@ -38,6 +39,7 @@ export function IntegrationsSection() {
   const { data: servers, ...mcp } = useQuery(mcpServersQuery());
   const check = useMutation(checkMcpServers);
   const [opened, setOpened] = useState<Opened | null>(null);
+  const [search, setSearch] = useState("");
   const connect = useMcpConnect(({ id }) => setOpened({ type: "server", id }));
   const checkNow = useEffectEvent(() => check.run());
 
@@ -50,7 +52,7 @@ export function IntegrationsSection() {
     integrations?.find((integration) => integration.type === type);
   const server =
     opened?.type === "server" ? servers?.find(({ id }) => id === opened.id) : undefined;
-  const services = getServices({ integrations, servers, canConnect });
+  const services = getServices({ integrations, servers, canConnect, search });
   const close = () => setOpened(null);
   const open = (next: Opened) => {
     setOpened(next);
@@ -121,6 +123,15 @@ export function IntegrationsSection() {
       {(!integrations && !synced.error) || (!servers && !mcp.error) ? (
         <CollectionStatusCard message="Loading your services…" />
       ) : null}
+      {canConnect ? (
+        <Input
+          type="search"
+          aria-label="Search services"
+          placeholder="Search services…"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      ) : null}
       {services.connected.length > 0 ? (
         <IntegrationGroup title="Connected">
           {services.connected.map((item) => (
@@ -128,13 +139,13 @@ export function IntegrationsSection() {
           ))}
         </IntegrationGroup>
       ) : null}
-      {services.available.length > 0 ? (
-        <IntegrationGroup title="Available">
-          {services.available.map((item) => (
+      {services.available.map(({ title, items }) => (
+        <IntegrationGroup key={title} title={title}>
+          {items.map((item) => (
             <Service key={item.id} item={item} onOpen={open} />
           ))}
         </IntegrationGroup>
-      ) : null}
+      ))}
       {canConnect ? null : (
         <p className="m-0 text-sm text-muted-foreground">
           To connect other services or an MCP server, open the Clanki app on your computer or phone.

@@ -1,6 +1,10 @@
 import type { Device } from "@clanki/contracts/api/devices";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
-import { mcpCatalog, type McpCatalogEntry } from "@clanki/contracts/integrations/mcp-catalog";
+import {
+  mcpCatalog,
+  type McpCatalogEntry,
+  type ServiceGroup,
+} from "@clanki/contracts/integrations/mcp-catalog";
 import type { IntegrationRecord } from "@clanki/contracts/integrations/types";
 
 import { syncedServices, type SyncedServiceInfo } from "./synced-services.ts";
@@ -48,46 +52,63 @@ export type ServiceItem =
   | { type: "entry"; id: string; entry: McpCatalogEntry }
   | { type: "custom"; id: string };
 
+/** In the order of the list. */
+const GROUPS: ReadonlyArray<{ id: ServiceGroup; title: string }> = [
+  { id: "schedule", title: "Mail, calendar and meetings" },
+  { id: "tasks", title: "Tasks and projects" },
+  { id: "notes", title: "Notes and documents" },
+  { id: "home", title: "Smart home" },
+];
+
 type ServicesFacts = {
   /** Undefined until they are loaded, and then their services are in neither group. */
   integrations: readonly IntegrationRecord[] | undefined;
   servers: readonly McpServerRecord[] | undefined;
   canConnect: boolean;
+  /** What the user typed to find a service. */
+  search?: string;
 };
 
-export function getServices({ integrations, servers, canConnect }: ServicesFacts) {
+export function getServices({ integrations, servers, canConnect, search = "" }: ServicesFacts) {
+  const wanted = search.trim().toLowerCase();
+  const isWanted = (...texts: string[]) => texts.join(" ").toLowerCase().includes(wanted);
   const connected: ConnectedItem[] = [];
-  const available: Array<{ name: string; item: ServiceItem }> = [];
+  const offers: Array<{ name: string; about: string; group: ServiceGroup; item: ServiceItem }> = [];
 
   for (const service of integrations ? syncedServices : []) {
-    const id = service.type;
+    const { type: id, name, summary: about, group } = service;
     const status = getSyncedStatus(integrations?.find(({ type }) => type === id));
-    if (status) {
+    if (!status) {
+      offers.push({ name, about, group, item: { type: "synced", id, service, status } });
+    } else if (isWanted(name, about)) {
       connected.push({ type: "synced", id, service, status: hideConnected(status) });
-    } else {
-      available.push({ name: service.name, item: { type: "synced", id, service, status } });
     }
   }
   for (const server of servers ?? []) {
-    connected.push({
-      type: "server",
-      id: server.id,
-      server,
-      status: hideConnected(getServerStatus(server)),
-    });
-  }
-  if (!servers || !canConnect) {
-    return { connected, available: sortByName(available) };
-  }
-  for (const entry of mcpCatalog) {
-    if (!servers.some(({ catalogId }) => catalogId === entry.id)) {
-      available.push({ name: entry.name, item: { type: "entry", id: entry.id, entry } });
+    if (isWanted(server.name, server.host)) {
+      const status = hideConnected(getServerStatus(server));
+      connected.push({ type: "server", id: server.id, server, status });
     }
   }
-  return {
-    connected,
-    available: [...sortByName(available), { type: "custom" as const, id: "custom" }],
-  };
+  const canAdd = servers !== undefined && canConnect;
+  for (const entry of canAdd ? mcpCatalog : []) {
+    if (!servers?.some(({ catalogId }) => catalogId === entry.id)) {
+      const { id, name, description: about, group } = entry;
+      offers.push({ name, about, group, item: { type: "entry", id, entry } });
+    }
+  }
+
+  const available: Array<{ title: string; items: ServiceItem[] }> = GROUPS.map(({ id, title }) => ({
+    title,
+    items: sortByName(
+      offers.filter(({ name, about, group }) => group === id && isWanted(name, about)),
+    ),
+  })).filter(({ items }) => items.length > 0);
+  // Whatever the user searches for, because it is what is left when no service matches.
+  if (canAdd) {
+    available.push({ title: "Not in the list?", items: [{ type: "custom", id: "custom" }] });
+  }
+  return { connected, available };
 }
 
 /** The group says already that it is connected. */

@@ -169,7 +169,7 @@ it("says what is wrong with an address, without the answer of the server", async
 });
 
 it("connects an entry of the catalog once, at the address of the catalog", async () => {
-  catalog.push({ id: "notes", name: "My Notes", description: "", url: notes.url });
+  catalog.push({ id: "notes", name: "My Notes", description: "", group: "notes", url: notes.url });
   expect(await choose({ catalogId: "other" })).toMatchObject({ status: 404 });
   const both = { catalogId: "notes", url: "https://other.example/mcp" };
   expect(await choose(both)).toMatchObject({ status: 400 });
@@ -186,7 +186,7 @@ it("connects an entry of the catalog once, at the address of the catalog", async
 });
 
 it("takes a typed address that is in the catalog for that entry", async () => {
-  catalog.push({ id: "notes", name: "My Notes", description: "", url: notes.url });
+  catalog.push({ id: "notes", name: "My Notes", description: "", group: "notes", url: notes.url });
   expect(await connect(add(`${notes.url}/?from=me`))).toMatchObject({
     name: "My Notes",
     catalogId: "notes",
@@ -251,6 +251,7 @@ async function startCodeServer() {
     id: "notes",
     name: "My Notes",
     description: "",
+    group: "notes",
     url: notes.url,
     app: { clientId: "clanki-app", accessUrl: "https://notes.example/access" },
   });
@@ -373,6 +374,7 @@ const freeNotes = (except: string[] = []): McpCatalogEntry => ({
   id: "notes",
   name: "My Notes",
   description: "",
+  group: "notes",
   url: notes.url,
   freeReads: { except },
 });
