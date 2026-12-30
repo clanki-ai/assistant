@@ -74,6 +74,17 @@ export const findTool = Effect.fnUntraced(function* (
     : null;
 });
 
+/** Also true for a tool that is gone. */
+export const needsApproval = Effect.fnUntraced(function* (serverId: string, tool: string) {
+  const rows = yield* query((db) =>
+    db
+      .select({ approval: mcpTools.approval })
+      .from(mcpTools)
+      .where(and(eq(mcpTools.serverId, serverId), eq(mcpTools.name, tool))),
+  );
+  return rows.at(0)?.approval !== "allow";
+});
+
 /** The tools of the servers that are connected, without asking those servers. */
 export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {
   const servers = yield* listStoredServers(userId);
@@ -113,7 +124,6 @@ export const listConnectedTools = Effect.fnUntraced(function* (userId: string) {
         description: tool.description,
         inputSchema: parseJsonRecord(tool.inputSchema),
         outputSchema: tool.outputSchema === null ? null : parseJsonRecord(tool.outputSchema),
-        needsApproval: tool.approval !== "allow",
       }));
   });
 });

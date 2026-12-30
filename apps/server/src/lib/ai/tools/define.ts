@@ -29,7 +29,7 @@ export function defineTool<Input, R>(
   definition: ToolName & {
     description: string;
     inputSchema: ToolInput<Input>;
-    needsApproval?: boolean;
+    needsApproval?: AgentTool["needsApproval"];
     /** Goes on after the turn has ended, unless it looks at `turnEnd`. */
     run: (
       input: Input,

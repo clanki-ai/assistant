@@ -285,7 +285,7 @@ export function createToolGate(options: {
       );
     }
 
-    const { name, needsApproval, origin } = tool;
+    const { name, origin } = tool;
     const shown = { name, ...(origin && { origin }) };
     // Nobody else gets this copy, so what runs stays what was recorded and shown.
     const input = structuredClone(
@@ -296,6 +296,8 @@ export function createToolGate(options: {
           )
         : parsed.value,
     );
+    const needsApproval =
+      typeof tool.needsApproval === "boolean" ? tool.needsApproval : yield* tool.needsApproval;
     const state = needsApproval ? "waiting" : "ready";
     if (
       !(yield* store.add({ sessionId, callId: id, ...shown, input: structuredClone(input), state }))
