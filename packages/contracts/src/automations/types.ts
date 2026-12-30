@@ -43,26 +43,37 @@ const filterClauseSchema = strictStruct({
 
 const filterSchema = strictStruct({
   all: Schema.optionalKey(Schema.Array(filterClauseSchema)),
+}).annotate({
+  description:
+    "Runs only for a row that matches all clauses. is_null and is_not_null need no value.",
 });
 
 const stepConditionSchema = Schema.Struct({
   path: nonEmptyStringSchema,
   op: withDefault(Schema.Literals(["eq", "neq", "truthy", "falsy"]), "eq"),
   value: Schema.optionalKey(rowValueSchema),
-}).annotate({ identifier: "Condition" });
+}).annotate({
+  identifier: "Condition",
+  description:
+    "Skips the step when this is not met. path is what stands between the braces of a template, such as steps.classify.is_parcel.",
+});
 
 const stepFields = {
   key: Schema.String.check(
     Schema.isPattern(/^[a-z][a-z0-9_-]*$/u, {
       message: "Step key must be lowercase alphanumeric with _ or -",
     }),
-  ),
+  ).annotate({ description: "Unique in the automation" }),
   when: Schema.optionalKey(stepConditionSchema),
 };
 
-const rowIdReferenceSchema = Schema.Union([positiveIntSchema, nonEmptyStringSchema]);
+const rowIdReferenceSchema = Schema.Union([positiveIntSchema, nonEmptyStringSchema]).annotate({
+  description: "An id, or a template such as {{trigger.rowId}}",
+});
 
-const templatedValuesSchema = recordOf(rowValueSchema);
+const templatedValuesSchema = recordOf(rowValueSchema).pipe(
+  Schema.annotateEncoded({ description: "By the name of the column. Text can have templates." }),
+);
 
 const fieldSelectionFields = {
   fields: Schema.optionalKey(Schema.Array(nonEmptyStringSchema)),
@@ -92,15 +103,36 @@ const runAgentStepSchema = Schema.Struct({
   ...stepFields,
   type: Schema.Literal("run_agent"),
   prompt: nonEmptyStringSchema,
-  context: withDefault(Schema.Array(agentContextItemSchema), []),
-  outputSchema: jsonRecordSchema,
+  context: withDefault(Schema.Array(agentContextItemSchema), []).pipe(
+    Schema.annotateEncoded({
+      description:
+        'Which of the user\'s data goes into the prompt: values by their path in the trigger or earlier steps, or the row of an entity. Give only the fields that the prompt needs, never the full trigger row by default. Example: [{ "source": "path", "path": "trigger.row", "fields": ["title", "notes"] }, { "source": "entity_row", "entity": "shop", "rowId": "{{trigger.row.shop_id}}", "fields": ["name"] }]',
+    }),
+  ),
+  outputSchema: jsonRecordSchema.pipe(
+    Schema.annotateEncoded({
+      description:
+        "A JSON Schema of the answer. Later steps use its fields, such as {{steps.classify.tracking_code}}.",
+    }),
+  ),
+}).annotate({
+  description:
+    "Has an LLM read, sort or write something. It uses the model of this chat, and only the user can pick another, on the page of the automation.",
 });
 
 /** Its report goes to the thread, so later steps get nothing of it. */
 const startTaskStepSchema = Schema.Struct({
   ...stepFields,
   type: Schema.Literal("start_task"),
-  brief: taskBriefSchema,
+  brief: taskBriefSchema.pipe(
+    Schema.annotateEncoded({
+      description:
+        "The task sees nothing of this chat, so the brief stands on its own: the goal, what you know already, where to look, what to report, and what not to do. The user can read it before they approve, so write it in their language. Its only templates are {{trigger.scheduledAt}} and {{trigger.previousAt}}, which is empty on the first run, so say what to do then.",
+    }),
+  ),
+}).annotate({
+  description:
+    'Only on a schedule. Starts a background task with your tools, such as searching mail and rows, and the web. Its report comes to this chat, where you tell the user what matters. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and other steps to write rows. Later steps get nothing of what it found. It has the name of the automation, and its model, as with run_agent.',
 });
 
 const insertRowStepSchema = Schema.Struct({
@@ -108,6 +140,9 @@ const insertRowStepSchema = Schema.Struct({
   type: Schema.Literal("insert_row"),
   entity: identifierSchema,
   values: templatedValuesSchema,
+}).annotate({
+  description:
+    "Adds a row. Not for a table that an integration fills (managedBy in list_entities).",
 });
 
 const updateRowStepSchema = Schema.Struct({
@@ -116,6 +151,9 @@ const updateRowStepSchema = Schema.Struct({
   entity: identifierSchema,
   rowId: rowIdReferenceSchema,
   values: templatedValuesSchema,
+}).annotate({
+  description:
+    "Changes a row. When an integration fills the table (managedBy in list_entities), only columns without isManaged.",
 });
 
 const upsertRowStepSchema = Schema.Struct({
@@ -124,6 +162,9 @@ const upsertRowStepSchema = Schema.Struct({
   entity: identifierSchema,
   matchOn: templatedValuesSchema,
   values: templatedValuesSchema,
+}).annotate({
+  description:
+    "Changes the row that has the values of matchOn, or adds one when there is none. Not for a table that an integration fills (managedBy in list_entities).",
 });
 
 const webhookStepSchema = Schema.Struct({
@@ -132,13 +173,16 @@ const webhookStepSchema = Schema.Struct({
   url: urlSchema,
   method: withDefault(Schema.Literals(["POST", "PUT", "PATCH"]), "POST"),
   headers: Schema.optionalKey(recordOf(Schema.String)),
-});
+}).annotate({ description: "Sends a request to a URL." });
 
 const sendNotificationStepSchema = Schema.Struct({
   ...stepFields,
   type: Schema.Literal("send_notification"),
   title: Schema.optionalKey(nonEmptyStringSchema),
   message: nonEmptyStringSchema,
+}).annotate({
+  description:
+    'Notifies the user on their phones. title and message can have templates. Keep them short, and put in only what the user needs, because Expo and Apple deliver the text. Only phones with the Clanki app get it, after the user turned on "Notify this phone" in the settings of the app: tell them so. Later steps can use {{steps.<key>.phones}}, the number of phones.',
 });
 
 const callToolStepSchema = Schema.Struct({
@@ -148,8 +192,15 @@ const callToolStepSchema = Schema.Struct({
   serverId: nonEmptyStringSchema,
   /** As the server calls it. */
   tool: nonEmptyStringSchema,
-  /** Text can have templates, at any depth. */
-  input: withDefault(jsonRecordSchema, {}),
+  input: withDefault(jsonRecordSchema, {}).pipe(
+    Schema.annotateEncoded({
+      description:
+        'Must match the input schema of the tool, such as { "text": "New parcel: {{trigger.row.carrier}}" }. Templates work at any depth. A value that is only a template keeps its type, and is left out when it is empty.',
+    }),
+  ),
+}).annotate({
+  description:
+    "Calls a tool of a connected server directly, without an LLM. Call get_connected_tool first for serverId, tool and the schemas. Later steps can use {{steps.<key>.output.field}} (the structured answer, or the JSON in its text; items of a list as {{steps.<key>.output.items.0.id}}) and {{steps.<key>.text}}. When the tool has no output schema, nobody knows the fields, so use run_agent on steps.<key>.text, or fields you have seen in an answer.",
 });
 
 /** @internal Exported for its tests. */
@@ -168,19 +219,33 @@ const rowTriggerSchema = strictStruct({
   type: ontologyEventTypeSchema,
   entity: identifierSchema,
   filter: Schema.optionalKey(filterSchema),
+}).annotate({
+  description:
+    "Runs when a row of the entity changes. Steps can use {{trigger.rowId}}, and its columns as {{trigger.row.subject}}.",
 });
 
 const scheduleTriggerSchema = strictStruct({
   type: Schema.Literal("schedule"),
-  /** Minute, hour, day of the month, month and day of the week. */
-  cron: nonEmptyStringSchema,
-  timeZone: nonEmptyStringSchema,
+  cron: nonEmptyStringSchema.annotate({
+    description:
+      "5 fields: minute, hour, day of the month, month, day of the week, such as 0 8 * * 1-5",
+  }),
+  timeZone: nonEmptyStringSchema.annotate({
+    description:
+      "Such as Europe/Amsterdam. Use that of the server, which create_automation names, unless the user says otherwise.",
+  }),
+}).annotate({
+  description:
+    "Runs at fixed times. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row, and no step but start_task can search or list rows. After the server was off or asleep, it runs once, not once for each time it missed.",
 });
 
 export const automationDefinitionSchema = strictStruct({
   version: Schema.Literal(1),
   trigger: Schema.Union([rowTriggerSchema, scheduleTriggerSchema]),
-  steps: Schema.Array(automationStepSchema).check(Schema.isMinLength(1)),
+  steps: Schema.Array(automationStepSchema).check(Schema.isMinLength(1)).annotate({
+    description:
+      "Run one after another. A template puts in a value of the trigger or of an earlier step, by its key: {{trigger.row.subject}}, {{steps.classify.tracking_code}}.",
+  }),
 });
 
 const nameSchema = trimmed({ minLength: 1, maxLength: 120 });

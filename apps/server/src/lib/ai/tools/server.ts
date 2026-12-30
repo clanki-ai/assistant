@@ -198,25 +198,11 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     }),
     defineTool({
       name: "create_automation",
-      description: `Create an automation that runs when entity rows change, or on a schedule.
+      description: `Create an automation that runs when entity rows change, or on a schedule. The input schema explains each trigger and step.
 
-Trigger types: row.created, row.updated, row.deleted on a specific entity. Optional filter.all clauses use field/op/value (eq, neq, contains, starts_with, ends_with, gt, gte, lt, lte, is_null, is_not_null).
-
-For a schedule, use trigger { "type": "schedule", "cron": "0 8 * * 1-5", "timeZone": "Europe/Amsterdam" }. The cron expression has 5 fields: minute, hour, day of the month, month, day of the week. The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}; use that unless the user says otherwise. Steps can use {{trigger.scheduledAt}} and {{trigger.previousAt}} (null on the first run), which are ISO times in UTC. There is no trigger.row, and no step but start_task can search or list rows. After the server was off or asleep, the automation runs once, not once for each time it missed.
-
-Step types (each needs a unique lowercase key):
-- run_agent: LLM step with prompt; requires outputSchema. It uses the model of this chat, and only the user can pick another, on the page of the automation. Use context to choose which of the user's data goes into the prompt (path-based values from trigger/steps, or entity_row lookups), and only the fields it needs, never the full trigger row by default. Example context: [{ "source": "path", "path": "trigger.row", "fields": ["title", "notes"] }, { "source": "entity_row", "entity": "shop", "rowId": "{{trigger.row.shop_id}}", "fields": ["name"] }].
-- start_task: only on a schedule. Starts a background task with your tools, such as searching mail and rows, and the web. Its report comes to this chat, where you tell the user what matters: { "key": "look", "type": "start_task", "brief": "…" }. Use it when the work has to look things up or needs judgment, such as "every morning, tell me which mail needs me", and use run_agent only to turn data that the steps already have into fields for later steps. The task sees nothing of this chat, so the brief stands on its own: the goal, what you know already, where to look, what to report, and what not to do. The user can read it before they approve, so write it in their language. Templates in it can only be {{trigger.scheduledAt}} and {{trigger.previousAt}}, which is empty on the first run, so say what to do then. A change that the task wants to make waits for the approval of the user, except with a tool of a connected server that they always allow, so use it for looking and telling, and the steps below to write rows. Later steps get nothing of what it found. The task has the name of the automation, and its model, as with run_agent.
-- insert_row / update_row / upsert_row: write rows. When an integration fills the table (managedBy in list_entities), only update_row works, and only on columns without isManaged. Values support templates like {{trigger.rowId}}, {{trigger.row.subject}}, {{steps.classify.tracking_code}}.
-- webhook: POST/PUT/PATCH to a URL.
-- send_notification: notifies the user on their phones, with a message and an optional title. Both support the same templates as values. Keep them short, and put in only what the user needs, because Expo and Apple deliver the text. Only phones with the Clanki app get it, after the user turned on "Notify this phone" in the settings of the app: tell them so. Steps after it can use {{steps.<key>.phones}}, the number of phones.
-- call_tool: call a tool of a connected server directly, without an LLM: { "key": "notify", "type": "call_tool", "serverId": "…", "tool": "send_message", "input": { "text": "New parcel: {{trigger.row.carrier}}" } }. Call get_connected_tool first for serverId, tool and the schemas. input must match the input schema; templates work at any depth, and a value that is only a template keeps its type, and is left out when it is empty. Later steps can use {{steps.notify.output.field}} (the structured answer, or the JSON in its text; items of a list as {{steps.notify.output.items.0.id}}) and {{steps.notify.text}}. When the tool has no output schema, nobody knows the fields, so use run_agent on steps.notify.text, or fields you have seen in an answer.
-
-Always give a description, in the language of the user: one or two plain sentences about what the automation does for them. They see the name, the description and when it runs before they approve, and the steps only when they open the details.
-
-In a prompt or brief, call a table by its name in words, such as "Phone call" for phone_call, also in another language: the user then sees an icon next to it.
-
-Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "schedule", cron, timeZone }, steps: [...] }.`,
+- Always give a description, in the language of the user: one or two plain sentences about what the automation does for them. They see the name, the description and when it runs before they approve, and the steps only when they open the details.
+- In a prompt or brief, call a table by its name in words, such as "Phone call" for phone_call, also in another language: the user then sees an icon next to it.
+- The server is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`,
       inputSchema: toToolInput(createAutomationToolSchema),
       needsApproval: true,
       run: (input) => createAutomation(userId, { ...input, modelChoice }),
@@ -224,7 +210,7 @@ Definition shape: { version: 1, trigger: { type, entity, filter? } or { type: "s
     defineTool({
       name: "update_automation",
       description:
-        "Update an existing automation by id. Provide only the fields to change. A definition replaces the whole trigger and all steps, so start from the one that get_automation gives. create_automation explains what can be in it.",
+        "Update an existing automation by id. Provide only the fields to change. A definition replaces the whole trigger and all steps, so start from the one that get_automation gives. The input schema explains what can be in it, and the rules of create_automation hold here too.",
       inputSchema: toToolInput(updateAutomationToolSchema),
       needsApproval: true,
       run: ({ id, ...updates }) => updateAutomation(id, userId, updates),
