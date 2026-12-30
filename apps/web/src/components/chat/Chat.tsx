@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { ArrowDown, ChevronLeft } from "lucide-react";
 import {
   // oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
@@ -184,11 +184,22 @@ function MessageItemView({
 
 const NO_MESSAGES: readonly ChatMessage[] = [];
 
+type Place = {
+  /** The first message in view, because messages above it can be gone later. */
+  messageId: VirtualItem["key"];
+  offset: number;
+  measurements: VirtualItem[];
+};
+
+/** Where the user left each chat, unless that was at its end. */
+const places = new Map<string, Place>();
+
 export function Chat({ chatId }: { chatId: string | undefined }) {
   const [newChatChoice, setNewChatChoice] = useState<ModelChoice | null>(null);
   const [returned, setReturned] = useState<{ text: string } | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const place = useMemo(() => (chatId ? places.get(chatId) : undefined), [chatId]);
 
   const visibleArea = useVisibleArea();
   const { data: chat, error: loadError, reload } = useQuery(chatId ? chatQuery(chatId) : null);
@@ -237,6 +248,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
     getItemKey,
     overscan: 6,
     directDomUpdates: true,
+    initialMeasurementsCache: place?.measurements ?? [],
   });
 
   const virtualItems = virtualizer.getVirtualItems();
@@ -244,10 +256,37 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- scrolls the virtualizer once its first messages are measured
   useLayoutEffect(() => {
-    if (hasMessages) {
+    if (!hasMessages) {
+      return;
+    }
+    const message = virtualizer.measurementsCache.find(({ key }) => key === place?.messageId);
+    if (place && message) {
+      virtualizer.scrollToOffset(message.start + place.offset);
+    } else {
       virtualizer.scrollToEnd();
     }
-  }, [hasMessages, virtualizer]);
+  }, [hasMessages, place, virtualizer]);
+
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- only the list knows its place, and it is gone after this
+  useLayoutEffect(() => {
+    const list = parentRef.current;
+    return () => {
+      if (!chatId || !list) {
+        return;
+      }
+      const { scrollTop, scrollHeight, clientHeight } = list;
+      const message = virtualizer.getVirtualItemForOffset(scrollTop);
+      if (!message || scrollHeight - scrollTop - clientHeight <= FOLLOW_THRESHOLD) {
+        places.delete(chatId);
+      } else {
+        places.set(chatId, {
+          messageId: message.key,
+          offset: scrollTop - message.start,
+          measurements: virtualizer.takeSnapshot(),
+        });
+      }
+    };
+  }, [chatId, virtualizer]);
 
   const firstId = messages[0]?.id;
   const lastFirstId = useRef(firstId);
@@ -276,7 +315,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
     if (!list || !content) {
       return () => {};
     }
-    let isFollowing = true;
+    let isFollowing = place === undefined;
     let lastTop = list.scrollTop;
     const handleScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = list;
@@ -304,7 +343,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
       list.removeEventListener("scroll", handleScroll);
       observer.disconnect();
     };
-  }, []);
+  }, [place]);
 
   const showWish = () => {
     const index = messages.findIndex(({ id }) => id === wish?.messageId);

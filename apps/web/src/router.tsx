@@ -8,7 +8,10 @@ import { routeTree } from "./routeTree.gen";
 
 export const router = createRouter({
   routeTree,
-  scrollRestoration: true,
+  // Not for a chat, which finds its own place. The router would give it the place of the chat before it,
+  // because both have their list at the same spot in the page.
+  scrollRestoration: ({ location: { pathname } }) =>
+    pathname !== "/" && !pathname.startsWith("/chats/"),
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   defaultNotFoundComponent: NotFoundPage,
