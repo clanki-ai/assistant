@@ -18,6 +18,8 @@ export const mcpServerRecordSchema = Schema.Struct({
     Schema.Struct({
       name: Schema.String,
       description: Schema.NullOr(Schema.String),
+      /** Only what the server says about it. */
+      isReadOnly: Schema.Boolean,
       approval: approvalSchema,
       /** So it asks again, until the user chooses again. */
       changedSinceAllowed: Schema.Boolean,
@@ -55,8 +57,9 @@ export const renameMcpServerSchema = strictStruct({
   name: trimmed({ minLength: 1, maxLength: 100 }),
 });
 
+/** With the names, so that it never allows a tool that the user did not see. */
 export const mcpToolApprovalSchema = strictStruct({
-  name: Schema.String,
+  names: Schema.NonEmptyArray(Schema.String),
   approval: approvalSchema,
 });
 export type McpToolApproval = typeof mcpToolApprovalSchema.Type;

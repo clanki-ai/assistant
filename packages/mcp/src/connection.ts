@@ -43,6 +43,7 @@ const toolsPageSchema = Schema.Struct({
       description: Schema.optional(Schema.String),
       inputSchema: jsonRecordSchema,
       outputSchema: Schema.optional(Schema.NullOr(jsonRecordSchema)),
+      annotations: Schema.optional(jsonRecordSchema),
     }),
   ),
   nextCursor: Schema.optional(Schema.String),

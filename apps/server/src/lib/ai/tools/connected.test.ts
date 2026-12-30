@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { chatTasksApi, mcpCheckApi, mcpServersApi } from "@clanki/contracts/api/endpoints";
-import { type Chat, chatSchema } from "@clanki/contracts/chats/types";
+import { type Chat, chatSchema, type ToolCallDecision } from "@clanki/contracts/chats/types";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { startNotesServer } from "@clanki/mcp/testing";
@@ -63,7 +63,7 @@ async function connect() {
   return server?.id ?? "";
 }
 const setApproval = (id: string, name: string, approval: string) =>
-  ask(Schema.Unknown, "PATCH", `/api/mcp-servers/${id}/tools`, { name, approval });
+  ask(Schema.Unknown, "PATCH", `/api/mcp-servers/${id}/tools`, { names: [name], approval });
 
 const modelChoice = { provider: "claude", model: null };
 const listToolNames = async (userId = USER) =>
@@ -94,8 +94,8 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
   });
 
   const chat = await ask(chatSchema, "POST", "/api/thread", { text: "call-1" });
-  const decide = (approved: boolean) =>
-    ask(Schema.Unknown, "POST", `/api/chats/${chat.id}/tool-calls/call-1`, { approved });
+  const decide = (decision: ToolCallDecision) =>
+    ask(Schema.Unknown, "POST", `/api/chats/${chat.id}/tool-calls/call-1`, { decision });
   await vi.waitFor(async () =>
     expect(lastParts(await loadChat(chat.id))).toMatchObject([
       {
@@ -112,7 +112,7 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
   );
   expect(notes.calls).toStrictEqual([]);
 
-  await decide(true);
+  await decide("approve");
   await vi.waitFor(async () =>
     expect(await loadChat(chat.id)).toMatchObject({ messages: [{}, { status: "done" }] }),
   );
@@ -168,12 +168,48 @@ it("uses the choice of the user for the next call of a task that is already runn
       return task?.id;
     });
   const approve = (taskId = "", callId = "") =>
-    ask(Schema.Unknown, "POST", `/api/chats/${taskId}/tool-calls/${callId}`, { approved: true });
+    ask(Schema.Unknown, "POST", `/api/chats/${taskId}/tool-calls/${callId}`, {
+      decision: "approve",
+    });
 
   const taskId = await waitForCalls(["waiting"]);
   await setApproval(id, "create_note", "allow");
   await approve(taskId, "call-1");
   await waitForCalls(["finished", "finished", "finished"]);
+});
+
+const toCall = (id: string, name: string) => ({ id, name, args: {} });
+
+it("runs every call that waits for a tool once the user always allows it on a card, and no other", async () => {
+  const id = await connect();
+  runTurn.mockImplementation(async ({ gate }) => {
+    await Promise.all([
+      gate.run(toCall("call-1", "acme_notes__create_note")),
+      gate.run(toCall("call-2", "acme_notes__create_note")),
+      gate.run(toCall("call-3", "acme_notes__list_notebooks")),
+    ]);
+  });
+  const chat = await ask(chatSchema, "POST", "/api/thread", { text: "Go" });
+  const expectStates = (states: string[]) =>
+    vi.waitFor(async () =>
+      expect(lastParts(await loadChat(chat.id))).toMatchObject(states.map((state) => ({ state }))),
+    );
+  const alwaysAllow = (callId: string) =>
+    app(
+      new Request(`http://127.0.0.1:3000/api/chats/${chat.id}/tool-calls/${callId}`, {
+        method: "POST",
+        body: JSON.stringify({ decision: "always" }),
+      }),
+    );
+
+  await expectStates(["waiting", "waiting", "waiting"]);
+  expect(await alwaysAllow("call-1")).toMatchObject({ status: 200 });
+  await expectStates(["finished", "finished", "waiting"]);
+  expect((await list()).find((server) => server.id === id)?.tools).toMatchObject([
+    { name: "create_note", approval: "allow" },
+    { name: "list_notebooks", approval: "ask" },
+    { name: "search_notes", approval: "ask" },
+  ]);
 });
 
 const describeTool = (name: string) => callTool("get_connected_tool", { name });

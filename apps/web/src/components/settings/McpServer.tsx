@@ -13,6 +13,7 @@ import {
   setMcpToolApproval,
 } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
+import { groupTools, type ToolGroup } from "@clanki/client/tool-groups";
 import { getToolLabels } from "@clanki/client/tool-labels";
 import type { McpServerRecord, McpToolApproval } from "@clanki/contracts/integrations/mcp";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -21,18 +22,12 @@ import { IntegrationItem, StatusBadge } from "#/components/settings/IntegrationI
 import { McpAccess } from "#/components/settings/McpAccess.tsx";
 import { McpSignInSteps } from "#/components/settings/McpSignInSteps.tsx";
 import { ServiceIcon } from "#/components/settings/ServiceIcon.tsx";
+import { SettingsGroup } from "#/components/settings/SettingsGroup.tsx";
 import { useMcpSignInAgain } from "#/lib/mcp-sign-in.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 function CustomBadge({ catalogId }: Pick<McpServerRecord, "catalogId">) {
@@ -145,69 +140,116 @@ export function McpServerDetails({
   );
 }
 
-function ToolList({ server: { id, tools } }: { server: McpServerRecord }) {
+function ToolList({ server }: { server: McpServerRecord }) {
+  const groups = groupTools(server);
+  return groups.length === 0 ? (
+    <p className="m-0 text-sm text-muted-foreground">
+      It offers nothing that the assistant can use.
+    </p>
+  ) : (
+    groups.map((group) => <ToolGroupList key={group.title} server={server} group={group} />)
+  );
+}
+
+function ToolGroupList({
+  server: { id, tools: allTools },
+  group: { title, description, tools, change: groupChange },
+}: {
+  server: McpServerRecord;
+  group: ToolGroup;
+}) {
   const change = useMutation(setMcpToolApproval);
   const [wanted, setWanted] = useState<McpToolApproval | null>(null);
-  const labels = getToolLabels(tools.map(({ name }) => name));
+  const [isConfirming, setIsConfirming] = useState(false);
+  const labels = getToolLabels(allTools.map(({ name }) => name));
+  const isForGroup = wanted !== null && wanted.names.length > 1;
+  const choose = (body: McpToolApproval) => {
+    setWanted(body);
+    change.run({ id, ...body });
+  };
 
   return (
-    <section className="space-y-3" aria-label="What it can do">
-      <div>
-        <h4 className="text-sm font-medium">What it can do</h4>
-        <p className="m-0 text-sm text-muted-foreground">
-          {tools.length === 0
-            ? "It offers nothing that the assistant can use."
-            : "Choose what the assistant can do without asking you first."}
-        </p>
-      </div>
-      {tools.length === 0 ? null : (
-        <ItemGroup role="list">
-          {tools.map(({ name, description, approval, changedSinceAllowed }) => {
-            const isWanted = wanted?.name === name;
-            const label = labels.get(name) ?? name;
-            const current = change.isPending && isWanted ? wanted.approval : approval;
-            return (
-              <Item key={name} role="listitem">
-                <ItemContent className="min-w-0 basis-60">
-                  <ItemTitle className="break-words" title={name}>
-                    {label}
-                  </ItemTitle>
-                  {description ? <ItemDescription>{description}</ItemDescription> : null}
-                  {changedSinceAllowed ? (
-                    <p className="m-0 text-sm text-destructive">
-                      This changed since you allowed it. Choose again.
-                    </p>
-                  ) : null}
-                </ItemContent>
-                <ItemActions>
-                  <ToggleGroup
-                    value={[current]}
-                    disabled={change.isPending}
-                    aria-label={`Approval for ${label}`}
-                  >
-                    {TOOL_APPROVALS.map(({ value, label: choice }) => (
-                      <ToggleGroupItem
-                        key={value}
-                        value={value}
-                        onClick={() => {
-                          if (value !== current || changedSinceAllowed) {
-                            setWanted({ name, approval: value });
-                            change.run({ id, name, approval: value });
-                          }
-                        }}
-                      >
-                        {choice}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </ItemActions>
-                <ErrorAlert title="Could not change this" error={isWanted ? change.error : null} />
-              </Item>
-            );
-          })}
-        </ItemGroup>
-      )}
-    </section>
+    <>
+      <SettingsGroup
+        role="list"
+        title={title}
+        description={description}
+        action={
+          groupChange ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={change.isPending}
+              onClick={() =>
+                groupChange.warning ? setIsConfirming(true) : choose(groupChange.body)
+              }
+            >
+              {groupChange.label}
+            </Button>
+          ) : null
+        }
+        problem={
+          <ErrorAlert title="Could not change these" error={isForGroup ? change.error : null} />
+        }
+      >
+        {tools.map(({ name, description: text, approval, changedSinceAllowed }) => {
+          const isWanted = wanted?.names.includes(name) === true;
+          const label = labels.get(name) ?? name;
+          const current = change.isPending && isWanted ? wanted.approval : approval;
+          return (
+            <Item key={name} role="listitem">
+              <ItemContent className="min-w-0 basis-60">
+                <ItemTitle className="break-words" title={name}>
+                  {label}
+                </ItemTitle>
+                {text ? <ItemDescription>{text}</ItemDescription> : null}
+                {changedSinceAllowed ? (
+                  <p className="m-0 text-sm text-destructive">
+                    This changed since you allowed it. Choose again.
+                  </p>
+                ) : null}
+              </ItemContent>
+              <ItemActions>
+                <ToggleGroup
+                  value={[current]}
+                  disabled={change.isPending}
+                  aria-label={`Approval for ${label}`}
+                >
+                  {TOOL_APPROVALS.map(({ value, label: choice }) => (
+                    <ToggleGroupItem
+                      key={value}
+                      value={value}
+                      onClick={() => {
+                        if (value !== current || changedSinceAllowed) {
+                          choose({ names: [name], approval: value });
+                        }
+                      }}
+                    >
+                      {choice}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </ItemActions>
+              <ErrorAlert
+                title="Could not change this"
+                error={isWanted && !isForGroup ? change.error : null}
+              />
+            </Item>
+          );
+        })}
+      </SettingsGroup>
+      {groupChange?.warning ? (
+        <ConfirmDialog
+          open={isConfirming}
+          onOpenChange={setIsConfirming}
+          title={groupChange.warning.title}
+          action="Always allow all"
+          onConfirm={() => choose(groupChange.body)}
+        >
+          {groupChange.warning.text}
+        </ConfirmDialog>
+      ) : null}
+    </>
   );
 }
 

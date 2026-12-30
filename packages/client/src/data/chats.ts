@@ -30,6 +30,7 @@ import {
   type ChatStreamEvent,
   chatStreamEventSchema,
   type Thread,
+  type ToolCallDecision,
   type UserMessageInput,
 } from "@clanki/contracts/chats/types";
 import { AI_NOT_CONFIGURED } from "@clanki/contracts/errors";
@@ -300,13 +301,13 @@ export const stopChat = (chatId: string) =>
   request(chatStopApi, "POST", { params: { chatId } }).pipe(allowTime("30 seconds"));
 
 export const decideToolCall = ({
-  approved,
+  decision,
   ...params
 }: {
   chatId: string;
   callId: string;
-  approved: boolean;
-}) => request(toolCallApi, "POST", { params, body: { approved } });
+  decision: ToolCallDecision;
+}) => request(toolCallApi, "POST", { params, body: { decision } });
 
 export const answerQuestion = ({
   reply,

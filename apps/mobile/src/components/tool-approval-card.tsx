@@ -117,7 +117,7 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
             label="Deny"
             isSmall
             isDisabled={!canDecide}
-            onPress={() => decide(address, false)}
+            onPress={() => decide(address, "deny")}
           />
         </View>
         <View style={{ flex: 1 }}>
@@ -127,10 +127,18 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
             isSmall
             isDestructive={view?.isDestructive ?? false}
             isDisabled={!canDecide || !view || error !== null}
-            onPress={() => decide(address, true)}
+            onPress={() => decide(address, "approve")}
           />
         </View>
       </View>
+      {view && view.server !== null ? (
+        <Button
+          label="Always allow"
+          isSmall
+          isDisabled={!canDecide || error !== null}
+          onPress={() => decide(address, "always")}
+        />
+      ) : null}
       <ErrorAlert title="Could not send your decision" error={getError(address)} />
     </View>
   );

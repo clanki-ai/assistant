@@ -1,6 +1,7 @@
 import type { OwnToolName } from "@clanki/contracts/chats/tool-labels";
 import { AppError } from "@clanki/contracts/errors";
 import type { toToolInput } from "@clanki/contracts/tool-input";
+import type { McpServerNotFound, McpToolNotFound } from "@clanki/mcp/errors";
 import { type AgentTool, ToolFailed } from "@clanki/providers";
 import * as Effect from "effect/Effect";
 
@@ -14,6 +15,11 @@ class TurnOver extends AppError {
     super("This was not done, because the answer was stopped.", "turn_over", 409);
   }
 }
+
+export type ServerTool = AgentTool & {
+  /** Ends the approvals. Missing for a tool that always needs one, or never. */
+  allowAlways?: Effect.Effect<unknown, McpServerNotFound | McpToolNotFound> | undefined;
+};
 
 type ToolInput<Input> = {
   "~standard": Omit<ReturnType<typeof toToolInput<Input>>["~standard"], "jsonSchema"> &
@@ -30,6 +36,7 @@ export function defineTool<Input, R>(
     description: string;
     inputSchema: ToolInput<Input>;
     needsApproval?: AgentTool["needsApproval"];
+    allowAlways?: ServerTool["allowAlways"];
     /** Goes on after the turn has ended, unless it looks at `turnEnd`. */
     run: (
       input: Input,

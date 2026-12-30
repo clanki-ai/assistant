@@ -302,6 +302,13 @@
       "when": 1798615913173,
       "tag": "0042_github_write_address",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1798616953958,
+      "tag": "0043_read_only_tools",
+      "breakpoints": true
     }
   ]
 }

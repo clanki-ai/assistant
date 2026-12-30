@@ -1,0 +1,1 @@
+ALTER TABLE `mcp_tools` ADD `read_only` integer;

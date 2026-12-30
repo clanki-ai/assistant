@@ -68,7 +68,13 @@ it("offers no servers where they cannot be connected, or before it knows which a
 });
 
 it("asks to review a tool that changed since the user allowed it", () => {
-  const tool = { name: "send", description: null, approval: "ask", changedSinceAllowed: true };
+  const tool = {
+    name: "send",
+    description: null,
+    isReadOnly: false,
+    approval: "ask",
+    changedSinceAllowed: true,
+  };
   const changed = { ...linear, tools: [{ ...tool, approval: "ask" as const }] };
   expect(getServerStatus(changed).label).toBe("Review changes");
   expect(getServerStatus({ ...changed, status: "expired" }).label).toBe("Sign in again");

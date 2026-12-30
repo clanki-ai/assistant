@@ -22,6 +22,7 @@ import {
   stopIntegrations,
   updateIntegrationTables,
 } from "@clanki/integrations";
+import { readMissingLabels } from "@clanki/mcp/servers";
 import { createMissingLinkIndexes } from "@clanki/ontology/links";
 import { startIntegrations } from "#/lib/integrations.ts";
 import { captureUnexpectedError } from "#/lib/sentry/capture.ts";
@@ -71,6 +72,9 @@ async function start(answerDevice: AnswerDevice): Promise<void> {
 
   // The port of this server can be new, and Tailscale can have changed. Phones wait for that, not this.
   runEffect(runTailscale("check")).catch(captureUnexpectedError);
+
+  // It waits for the servers of others.
+  runEffect(readMissingLabels).catch(captureUnexpectedError);
 
   await runEffect(startConnect(answerDevice));
 

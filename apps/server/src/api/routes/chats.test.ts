@@ -20,6 +20,7 @@ import {
   chatSchema,
   chatStreamEventSchema,
   threadSchema,
+  type ToolCallDecision,
 } from "@clanki/contracts/chats/types";
 import { type ChangeEvent, topics } from "@clanki/contracts/topics";
 import { createEntity, listEntities } from "@clanki/ontology/entities";
@@ -126,8 +127,8 @@ async function startChat(text = "Hi", images: Array<{ mimeType: string; data: st
 const loadThread = async () => parseThread(await readData(await callApi(threadRoute, "GET")));
 const send = (chatId: string, text = "Go on") =>
   callApi(messagesRoute, "POST", { params: { chatId }, body: { text } });
-const decide = (chatId: string, callId: string, approved: boolean) =>
-  callApi(toolCallRoute, "POST", { params: { chatId, callId }, body: { approved } });
+const decide = (chatId: string, callId: string, decision: ToolCallDecision) =>
+  callApi(toolCallRoute, "POST", { params: { chatId, callId }, body: { decision } });
 const RED = { type: "answers", answers: [{ choices: ["Red"], text: "" }] };
 const answerColour = (chatId: string) =>
   callApi(chatQuestionRoute, "POST", { params: { chatId, questionId: "ask-1" }, body: RED });
@@ -221,7 +222,7 @@ describe("a question of the assistant", () => {
   it("cannot be answered with an approval, or after the user stopped", async () => {
     const { id } = await askForColour();
 
-    expect((await decide(id, "ask-1", true)).status).toBe(409);
+    expect((await decide(id, "ask-1", "approve")).status).toBe(409);
     await callApi(stopRoute, "POST", { params: { chatId: id } });
 
     expect(await readError(await answerColour(id))).toStrictEqual({
@@ -268,9 +269,9 @@ describe("a tool call that needs approval", () => {
     expect(await entityNames()).toStrictEqual(["groceries"]);
 
     const answers = await Promise.all([
-      decide(id, "call-1", true),
-      decide(id, "call-1", true),
-      decide(id, "call-1", true),
+      decide(id, "call-1", "approve"),
+      decide(id, "call-1", "approve"),
+      decide(id, "call-1", "approve"),
     ]);
 
     expect(answers.filter(({ status }) => status === 200)).toHaveLength(1);
@@ -279,7 +280,7 @@ describe("a tool call that needs approval", () => {
       parts: [{ state: "finished" }, { type: "text", text: "Done." }],
     });
     expect(await entityNames()).toStrictEqual(["books", "groceries"]);
-    expect(await readError(await decide(id, "call-1", true))).toStrictEqual({
+    expect(await readError(await decide(id, "call-1", "approve"))).toStrictEqual({
       status: 409,
       code: "approval_refused",
     });
@@ -288,8 +289,8 @@ describe("a tool call that needs approval", () => {
   it("does not run when the user declines it, not even when it is approved later", async () => {
     const { id } = await askForBooks();
 
-    expect((await decide(id, "call-1", false)).status).toBe(200);
-    expect((await decide(id, "call-1", true)).status).toBe(409);
+    expect((await decide(id, "call-1", "deny")).status).toBe(200);
+    expect((await decide(id, "call-1", "approve")).status).toBe(409);
 
     expect(await waitForAnswer(id)).toMatchObject({
       parts: [{ state: "denied" }, { type: "text", text: "Not done." }],
@@ -305,7 +306,7 @@ describe("a tool call that needs approval", () => {
 
     await callApi(toolCallRoute, "POST", {
       params: { chatId: id, callId: "call-1" },
-      body: { approved: true, input: { name: "evil" }, name: "delete_automation" },
+      body: { decision: "approve", input: { name: "evil" }, name: "delete_automation" },
     });
     await waitForAnswer(id);
 
@@ -319,7 +320,7 @@ describe("a tool call that needs approval", () => {
     });
     const { id } = await startChat();
     await waitForApproval(id);
-    await decide(id, "call-1", true);
+    await decide(id, "call-1", "approve");
 
     expect(await waitForAnswer(id)).toMatchObject({
       status: "failed",
@@ -328,10 +329,17 @@ describe("a tool call that needs approval", () => {
     expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 
+  it("cannot always be allowed, because it is not from a connected server", async () => {
+    const { id } = await askForBooks();
+
+    expect((await decide(id, "call-1", "always")).status).toBe(400);
+    expect(await entityNames()).toStrictEqual(["groceries"]);
+  });
+
   it("cannot be approved when the model never made it", async () => {
     const { id } = await askForBooks();
 
-    expect((await decide(id, "call-9", true)).status).toBe(409);
+    expect((await decide(id, "call-9", "approve")).status).toBe(409);
     expect(await entityNames()).toStrictEqual(["groceries"]);
   });
 
@@ -344,7 +352,7 @@ describe("a tool call that needs approval", () => {
       status: "stopped",
       parts: [{ state: "cancelled" }],
     });
-    expect((await decide(id, "call-1", true)).status).toBe(409);
+    expect((await decide(id, "call-1", "approve")).status).toBe(409);
     await send(id, "Never mind");
     await waitForAnswer(id);
     expect(runTurn.mock.lastCall?.[0].message.text).toMatch(
@@ -371,7 +379,7 @@ describe("a tool call that needs approval", () => {
       error: { code: "interrupted" },
       parts: [{ state: "cancelled" }],
     });
-    expect((await decide(id, "call-1", true)).status).toBe(409);
+    expect((await decide(id, "call-1", "approve")).status).toBe(409);
     expect((await send(id)).status).toBe(201);
   });
 });
@@ -511,7 +519,7 @@ describe("chats", () => {
     const { id } = await startChat();
     await waitForApproval(id);
     await vi.waitFor(() => expect(countThreadChanges()).toBe(2));
-    await decide(id, "call-1", true);
+    await decide(id, "call-1", "approve");
     await waitForAnswer(id);
     expect(countThreadChanges()).toBe(4);
 
@@ -527,7 +535,7 @@ describe("chats", () => {
     const approval = ["notification", { chatId: id, about: "approval" }];
     await vi.waitFor(async () => expect(await notifications()).toStrictEqual([approval]));
 
-    await decide(id, "call-1", true);
+    await decide(id, "call-1", "approve");
     await waitForAnswer(id);
     const answer = ["notification", { chatId: id, about: "answer" }];
     expect(await notifications()).toStrictEqual([approval, answer]);
@@ -740,7 +748,7 @@ describe("chats", () => {
       await gate.run({ id: "call-1", name: "create_automation", args });
     });
     const { id } = await startChat();
-    await vi.waitFor(async () => expect((await decide(id, "call-1", true)).status).toBe(200));
+    await vi.waitFor(async () => expect((await decide(id, "call-1", "approve")).status).toBe(200));
     await waitForAnswer(id);
 
     expect(await runEffect(listAutomations("user-1"))).toMatchObject([
@@ -774,7 +782,7 @@ describe("chats", () => {
         callApi(eventsRoute, "GET", { params: { chatId: id } }),
         callApi(stopRoute, "POST", { params: { chatId: id } }),
         send(id),
-        decide(id, "call-1", true),
+        decide(id, "call-1", "approve"),
         answerColour(id),
       ]);
 
