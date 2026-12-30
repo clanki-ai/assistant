@@ -68,6 +68,8 @@ export const chatSchema = Schema.Struct({
   /** Null for the default of the provider. */
   model: Schema.NullOr(Schema.String),
   messages: Schema.Array(chatMessageSchema),
+  /** Only when the app asked for a page. */
+  hasOlder: Schema.optionalKey(Schema.Boolean),
   /** The thread that started this chat as a task. Null for the thread itself. */
   parentId: Schema.NullOr(Schema.String),
 });
@@ -107,9 +109,33 @@ const turnEventSchema = Schema.Union([
   }),
 ]);
 
+const messageIdSchema = Schema.FiniteFromString.check(Schema.isInt());
+const pageSizeSchema = Schema.FiniteFromString.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 200 }),
+);
+
+/** All messages without `last`, for an app from before there were pages. */
+export const latestMessagesQuerySchema = Schema.Struct({
+  /** There can be more: a question that the user can still answer is always in it. */
+  last: Schema.optionalKey(pageSizeSchema),
+  /** The page then starts at this message at the latest. */
+  from: Schema.optionalKey(messageIdSchema),
+});
+
+export const olderMessagesQuerySchema = Schema.Struct({
+  before: messageIdSchema,
+  last: pageSizeSchema,
+});
+
+export const messagePageSchema = Schema.Struct({
+  messages: Schema.Array(chatMessageSchema),
+  hasOlder: Schema.Boolean,
+});
+
 /** With `after`, the app has the messages up to that one, and gets only those that follow. */
 export const newMessagesQuerySchema = Schema.Struct({
-  after: Schema.optionalKey(Schema.FiniteFromString.check(Schema.isInt())),
+  after: Schema.optionalKey(messageIdSchema),
 });
 
 export const chatStreamEventSchema = Schema.Union([

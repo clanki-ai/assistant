@@ -31,12 +31,14 @@ export const sendMessage = Effect.fnUntraced(function* (
   chatId: string,
   userId: string,
   input: UserMessageInput,
+  /** Leaves out the messages up to this one. */
+  after?: number,
 ) {
   const send = Effect.flatMap(findChatRow(chatId, userId), (chat) =>
     addMessage(chat, { ...input, role: "user" }),
   );
   yield* alone(chatId, send);
-  return yield* getChat(chatId, userId);
+  return yield* getChat(chatId, userId, after === undefined ? undefined : { after });
 });
 
 export const takeMessageBack = Effect.fnUntraced(function* (

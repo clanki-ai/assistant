@@ -24,6 +24,7 @@ it("keeps the latest messages of a long chat, and says that there are older ones
   expect(handover).toContain("Message 199.");
   expect(handover).not.toContain("Message 100.");
   expect(describeHandover(history.slice(0, 3))).toContain("There are no older messages");
+  expect(describeHandover(history.slice(0, 3), true)).toContain("There are older messages");
 });
 
 it("does not let one long message push out the others", () => {

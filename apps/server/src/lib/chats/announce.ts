@@ -12,7 +12,7 @@ import { type Turn, Turns } from "./turns.ts";
 export function publish(turn: Turn, event: TurnEvent) {
   turn.answer = applyTurnEvent(turn.answer, event);
   for (const listener of turn.listeners) {
-    listener(event);
+    listener.send(event);
   }
 }
 
@@ -31,7 +31,7 @@ export const announceWaiting = (
       if (turn) {
         turn.otherChanges += 1;
         for (const listener of turn.listeners) {
-          listener(event);
+          listener.send(event);
         }
       }
       announce([topics.chat(chatId)]);
@@ -47,10 +47,17 @@ export const announceHistory = Effect.fnUntraced(function* ({
   const current = running.get(id);
   if (current) {
     current.otherChanges += 1;
-  }
-  const { chat, turn } = yield* loadLiveChat(id, userId);
-  for (const listener of turn?.listeners ?? []) {
-    listener({ type: "chat", chat });
+    // Who begins to listen from here on gets the change with the chat.
+    const listeners = [...current.listeners];
+    if (listeners.length > 0) {
+      const after = Math.min(...listeners.map((listener) => listener.after ?? 0));
+      const { chat, turn } = yield* loadLiveChat(id, userId, { after });
+      if (turn === current) {
+        for (const listener of listeners) {
+          listener.send({ type: "chat", chat });
+        }
+      }
+    }
   }
   announce([topics.chat(id)]);
 });

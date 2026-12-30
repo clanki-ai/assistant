@@ -1,5 +1,20 @@
 import type { ToolCallStore } from "@clanki/providers";
-import { and, asc, eq, inArray, max, min, not, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  lt,
+  lte,
+  max,
+  min,
+  not,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -327,72 +342,188 @@ export const closeOlderQuestions = (chatId: string, asked: readonly string[]) =>
     ),
   ).pipe(Effect.map((closed) => closed.length > 0));
 
-export const loadChat = Effect.fnUntraced(function* ({
-  id,
-  title,
-  provider,
-  model,
-  nextProvider,
-  nextModel,
-  parentId,
-}: Pick<
-  ChatRow,
-  "id" | "title" | "provider" | "model" | "nextProvider" | "nextModel" | "parentId"
->) {
+export type MessageRange =
+  | { after: number }
+  /** Starts earlier when something before it can still change, and at `from` at the latest. */
+  | { last: number; from?: number | undefined };
+
+/** Null when there are not that many messages before it. */
+const findPageStart = (chatId: string, last: number, before?: number) =>
+  query((db) =>
+    db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.chatId, chatId),
+          before === undefined ? undefined : lt(messages.id, before),
+        ),
+      )
+      .orderBy(desc(messages.id))
+      .limit(1)
+      .offset(last - 1),
+  ).pipe(Effect.map((rows) => rows.at(0)?.id ?? null));
+
+const hasMessageUpTo = (chatId: string, id: number) =>
+  query((db) =>
+    db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(and(eq(messages.chatId, chatId), lte(messages.id, id)))
+      .limit(1),
+  ).pipe(Effect.map((rows) => rows.length > 0));
+
+/** A question that the user can still answer, or a message that waits. Null when there is none. */
+const findUnsettled = Effect.fnUntraced(function* (chatId: string) {
+  const [open, waiting] = yield* query((db) =>
+    db.batch([
+      db
+        .select({ id: toolCalls.callId })
+        .from(toolCalls)
+        .where(and(eq(toolCalls.chatId, chatId), eq(toolCalls.state, "open"))),
+      db
+        .select({ id: min(messages.id) })
+        .from(messages)
+        .where(and(isWaiting, eq(messages.chatId, chatId))),
+    ]),
+  );
+  const ids = open.map(({ id }) => id);
+  const asking =
+    ids.length === 0
+      ? []
+      : yield* query((db) =>
+          db
+            .select({ id: min(messages.id) })
+            .from(messages)
+            .where(
+              and(
+                eq(messages.chatId, chatId),
+                sql`exists (select 1 from json_each(${messages.parts}) as part where ${inArray(sql`json_extract(part.value, '$.id')`, ids)})`,
+              ),
+            ),
+        );
+  const found = [...waiting, ...asking].flatMap(({ id }) => id ?? []);
+  return found.length === 0 ? null : Math.min(...found);
+});
+
+/** Without `only`, all messages. */
+const loadMessages = Effect.fnUntraced(function* (chatId: string, only?: SQL) {
+  const inRange = and(eq(messages.chatId, chatId), only);
   const [messageRows, callRows] = yield* query((db) =>
     db.batch([
-      db.select().from(messages).where(eq(messages.chatId, id)).orderBy(asc(messages.id)),
-      db.select().from(toolCalls).where(eq(toolCalls.chatId, id)),
+      db.select().from(messages).where(inRange).orderBy(asc(messages.id)),
+      db
+        .select()
+        .from(toolCalls)
+        .where(
+          and(
+            eq(toolCalls.chatId, chatId),
+            only &&
+              sql`${toolCalls.callId} in (select json_extract(part.value, '$.id') from ${messages}, json_each(${messages.parts}) as part where ${inRange})`,
+          ),
+        ),
     ]),
   );
   const calls = new Map(callRows.map((call) => [call.callId, call]));
+  return messageRows.map((row): ChatMessage => {
+    const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
+      if (part.type !== "tool-call" && part.type !== "question") {
+        return [part];
+      }
+      const call = calls.get(part.id);
+      if (!call) {
+        return [];
+      }
+      const { name, state, origin } = call;
+      // Only a question can be open.
+      if (part.type === "question" || state === "open") {
+        return [toQuestionPart(call)];
+      }
+      return [
+        {
+          ...part,
+          name,
+          ...(origin !== null && { origin: parseOrigin(origin) }),
+          input: JSON.parse(call.input),
+          state,
+        },
+      ];
+    });
+    return {
+      id: row.id,
+      role: row.role,
+      status: row.status,
+      error:
+        row.error === null
+          ? null
+          : {
+              code: row.errorCode ?? "failed",
+              message: row.error,
+              ...(row.errorResetsAt && { resetsAt: row.errorResetsAt }),
+            },
+      parts,
+    };
+  });
+});
 
-  const chat: Chat = {
+export const loadOlderMessages = Effect.fnUntraced(function* (
+  chatId: string,
+  { before, last }: { before: number; last: number },
+) {
+  const start = yield* findPageStart(chatId, last + 1, before);
+  const older = yield* loadMessages(
+    chatId,
+    and(lt(messages.id, before), start === null ? undefined : gt(messages.id, start)),
+  );
+  return { messages: older, hasOlder: start !== null };
+});
+
+export const loadChat = Effect.fnUntraced(function* (
+  {
+    id,
+    title,
+    provider,
+    model,
+    nextProvider,
+    nextModel,
+    parentId,
+  }: Pick<
+    ChatRow,
+    "id" | "title" | "provider" | "model" | "nextProvider" | "nextModel" | "parentId"
+  >,
+  range?: MessageRange,
+) {
+  const chat = {
     id,
     title,
     ...(nextProvider === null ? { provider, model } : { provider: nextProvider, model: nextModel }),
     parentId,
-    messages: messageRows.map((row): ChatMessage => {
-      const parts = parseStoredParts(JSON.parse(row.parts)).flatMap((part): ChatPart[] => {
-        if (part.type !== "tool-call" && part.type !== "question") {
-          return [part];
-        }
-        const call = calls.get(part.id);
-        if (!call) {
-          return [];
-        }
-        const { name, state, origin } = call;
-        // Only a question can be open.
-        if (part.type === "question" || state === "open") {
-          return [toQuestionPart(call)];
-        }
-        return [
-          {
-            ...part,
-            name,
-            ...(origin !== null && { origin: parseOrigin(origin) }),
-            input: JSON.parse(call.input),
-            state,
-          },
-        ];
-      });
-      return {
-        id: row.id,
-        role: row.role,
-        status: row.status,
-        error:
-          row.error === null
-            ? null
-            : {
-                code: row.errorCode ?? "failed",
-                message: row.error,
-                ...(row.errorResetsAt && { resetsAt: row.errorResetsAt }),
-              },
-        parts,
-      };
-    }),
   };
-  return chat;
+  if (range === undefined || "after" in range) {
+    const all: Chat = {
+      ...chat,
+      messages: yield* loadMessages(id, range && gt(messages.id, range.after)),
+    };
+    return all;
+  }
+  // One more than the page, which tells whether there are older ones.
+  const before = yield* findPageStart(id, range.last + 1);
+  const start =
+    before === null
+      ? null
+      : Math.min(
+          before,
+          ...[yield* findUnsettled(id), range.from].flatMap((from) =>
+            from === null || from === undefined ? [] : from - 1,
+          ),
+        );
+  const loaded = yield* loadMessages(id, start === null ? undefined : gt(messages.id, start));
+  const page: Chat = {
+    ...chat,
+    messages: loaded,
+    hasOlder: start !== null && (yield* hasMessageUpTo(id, start)),
+  };
+  return page;
 });
 
 function toStoredParts(parts: readonly ChatPart[]): string {

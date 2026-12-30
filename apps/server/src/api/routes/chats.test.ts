@@ -19,6 +19,7 @@ import {
   type Chat,
   chatSchema,
   chatStreamEventSchema,
+  messagePageSchema,
   threadSchema,
   type ToolCallDecision,
 } from "@clanki/contracts/chats/types";
@@ -110,6 +111,7 @@ const parseSuccess = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Unkno
 const parseFailure = Schema.decodeUnknownSync(
   Schema.Struct({ error: Schema.Struct({ code: Schema.String }) }),
 );
+const parsePage = Schema.decodeUnknownSync(messagePageSchema);
 const parseThread = Schema.decodeUnknownSync(threadSchema);
 const parseImage = Schema.decodeUnknownSync(
   Schema.Struct({ type: Schema.Literal("image"), id: Schema.String }),
@@ -151,6 +153,15 @@ const waitForAnswer = async (chatId: string) => {
   await follow(chatId);
   return lastAnswer(await loadChat(chatId));
 };
+const talk = async (id: string, texts: string[]) => {
+  for (const text of texts) {
+    await send(id, text);
+    await waitForAnswer(id);
+  }
+};
+const loadPage = async (chatId: string, query: Record<string, string>) =>
+  parseChat(await readData(await callApi(chatRoute, "GET", { params: { chatId }, query })));
+const idsOf = ({ messages }: { messages: Chat["messages"] }) => messages.map(({ id }) => id);
 const waitForApproval = (chatId: string, callId = "call-1") =>
   vi.waitFor(async () => {
     const parts = lastAnswer(await loadChat(chatId))?.parts;
@@ -565,6 +576,57 @@ describe("chats", () => {
       { type: "reasoning", text: "Hmm." },
       { type: "text", text: "Hello world." },
     ]);
+  });
+
+  describe("in pages", () => {
+    it("gives the latest messages, and older ones with their calls", async () => {
+      const { id } = await askForBooks();
+      await decide(id, "call-1", "approve");
+      await waitForAnswer(id);
+      await talk(id, ["Two", "Three"]);
+      const all = await loadChat(id);
+
+      const latest = await loadPage(id, { last: "3" });
+      expect(latest).toMatchObject({ hasOlder: true, messages: all.messages.slice(3) });
+      const readOlder = async (before: number | undefined, last: string) =>
+        parsePage(
+          await readData(
+            await callApi(messagesRoute, "GET", {
+              params: { chatId: id },
+              query: { before: String(before), last },
+            }),
+          ),
+        );
+      const older = await readOlder(idsOf(latest)[0], "2");
+      expect(older).toStrictEqual({ hasOlder: true, messages: all.messages.slice(1, 3) });
+      expect(older.messages[0]?.parts[0]).toMatchObject({ id: "call-1", state: "finished" });
+      expect(await readOlder(idsOf(older)[0], "1")).toStrictEqual({
+        hasOlder: false,
+        messages: all.messages.slice(0, 1),
+      });
+      expect(await loadPage(id, { last: "6" })).toMatchObject({ hasOlder: false });
+      const [first] = idsOf(all);
+      expect(idsOf(await loadPage(id, { last: "1", from: String(first) }))).toStrictEqual(
+        idsOf(all),
+      );
+    });
+
+    it("keeps a question that the user can still answer in the latest ones", async () => {
+      const { id } = await askForColour();
+      await answerColour(id);
+      await waitForAnswer(id);
+      await talk(id, ["Two", "Three"]);
+      await database.db.update(chatToolCalls).set({ state: "open", result: null });
+      const all = await loadChat(id);
+
+      const page = await loadPage(id, { last: "1" });
+
+      expect(idsOf(page)).toStrictEqual(idsOf(all).slice(1));
+      expect(page).toMatchObject({
+        hasOlder: true,
+        messages: [{ parts: [{ id: "ask-1", state: "open" }, { type: "text" }] }, {}, {}, {}, {}],
+      });
+    });
   });
 
   it("leaves out the messages that the app has already", async () => {
