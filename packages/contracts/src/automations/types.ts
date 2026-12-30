@@ -39,13 +39,17 @@ const filterClauseSchema = strictStruct({
   field: nonEmptyStringSchema,
   op: filterOpSchema,
   value: Schema.optionalKey(rowValueSchema),
+}).annotate({
+  identifier: "Clause",
+  description:
+    'On a date or datetime column, eq, neq, gt, gte, lt and lte compare with a day: 2026-12-30, or relative to the day of the run, only as {{today}}, {{today+1}} or {{today-7}} in whole days. Example for today or earlier: { "field": "expected_day", "op": "lte", "value": "{{today}}" }. A datetime column compares with that whole day, or with a time such as 2026-12-30T14:05:00+01:00. On other columns gt, gte, lt and lte only compare numbers.',
 });
 
 const filterSchema = strictStruct({
   all: Schema.optionalKey(Schema.Array(filterClauseSchema)),
 }).annotate({
   description:
-    "Runs only for a row that matches all clauses. is_null and is_not_null need no value. gt, gte, lt and lte only compare numbers, so not dates.",
+    "Runs only for a row that matches all clauses. is_null and is_not_null need no value.",
 });
 
 const stepConditionSchema = Schema.Struct({
@@ -55,7 +59,7 @@ const stepConditionSchema = Schema.Struct({
 }).annotate({
   identifier: "Condition",
   description:
-    "Skips the step when this is not met. path is what stands between the braces of a template, such as steps.classify.is_parcel.",
+    "Skips the step when this is not met. path is what stands between the braces of a template, such as steps.classify.is_parcel. With eq and neq, value can be {{today}}, {{today+1}} or {{today-7}}, which is compared with the day of what is there.",
 });
 
 const stepFields = {

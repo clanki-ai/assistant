@@ -120,6 +120,21 @@ describe("executeAutomationRun", () => {
     }).pipe(Effect.provide(testServices)),
   );
 
+  it.effect("does only the steps that are for the day of the event", () =>
+    Effect.gen(function* () {
+      const when = { path: "trigger.occurredAt", op: "eq" as const };
+      const { execute, loadRun } = yield* triggerRun([
+        { ...webhookStep("now"), when: { ...when, value: "{{today}}" } },
+        { ...webhookStep("later"), when: { ...when, value: "{{today+1}}" } },
+      ]);
+
+      yield* execute;
+
+      expect(hits).toStrictEqual(["/now"]);
+      expect((yield* loadRun)?.stepResults).toMatchObject({ later: { skipped: true } });
+    }).pipe(Effect.provide(testServices)),
+  );
+
   it.effect("tells open apps when a run is saved, starts and ends, and not of its steps", () =>
     Effect.gen(function* () {
       vi.mocked(announce).mockClear();

@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 
 import type { StepTools } from "./connected-tools.ts";
 import { InvalidAutomation } from "./errors.ts";
+import { findTemplateProblem } from "./filters.ts";
 import { extractTemplatePaths } from "./templates.ts";
 import { validateAutomationReferences } from "./reference-validation.ts";
 import type { AutomationDefinition } from "@clanki/contracts/automations/types";
@@ -28,6 +29,15 @@ export const validateAutomationDefinition = Effect.fnUntraced(function* (
       return yield* Effect.fail(new InvalidAutomation(`Duplicate step key "${step.key}"`));
     }
     stepKeys.add(step.key);
+
+    const { when } = step;
+    const problem =
+      when?.op === "eq" || when?.op === "neq" ? findTemplateProblem(when.value) : null;
+    if (when && problem !== null) {
+      return yield* Effect.fail(
+        new InvalidAutomation(`"${when.path}" ${problem}, in the condition on step "${step.key}"`),
+      );
+    }
 
     if (step.type === "start_task") {
       // A task looks up rows itself, and the text of a row would become an instruction to it.

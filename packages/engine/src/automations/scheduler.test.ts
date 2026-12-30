@@ -154,6 +154,13 @@ it.effect.each([
   }).pipe(Effect.provide(services)),
 );
 
+const PARCEL_COLUMNS = [
+  { name: "code", type: "text" as const, required: false },
+  { name: "expected_day", type: "date" as const, required: false },
+  { name: "delivered", type: "boolean" as const, required: false },
+  { name: "seen_at", type: "datetime" as const, required: false },
+];
+
 const eachOpenParcel: AutomationDefinition = {
   version: 1,
   trigger: { type: "schedule", cron: "* * * * *", timeZone: "Europe/Amsterdam" },
@@ -268,6 +275,70 @@ it.effect("knows yes from no in the rows that it runs for", () =>
     const { runs, latest } = yield* runsAt(id, "2100-01-05T12:00:01Z");
     expect(runs).toHaveLength(1);
     expect(latest).toMatchObject({ each: { rowId: 2, row: { id: 2, delivered: false } } });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect.each([
+  ["Europe/Amsterdam", [1, 2, 3]],
+  ["America/New_York", [1, 2]],
+] as const)("runs for what is due today or earlier in %s", ([timeZone, expected]) =>
+  Effect.gen(function* () {
+    yield* createEntity({ name: "parcel", columns: PARCEL_COLUMNS });
+    yield* insertRows("parcel", [
+      { expected_day: "2100-01-04" },
+      { expected_day: "2100-01-05" },
+      { expected_day: "2100-01-06" },
+      { expected_day: "2100-01-07" },
+      { expected_day: "2100-01-04", delivered: true },
+      {},
+    ]);
+    // Starts the process that reads rows, as above.
+    yield* listRows("parcel");
+    const all = [
+      { field: "delivered", op: "neq" as const, value: true },
+      { field: "expected_day", op: "lte" as const, value: "{{today}}" },
+    ];
+    const { id } = yield* create({
+      ...schedule("* * * * *", timeZone),
+      forEach: { entity: "parcel", filter: { all } },
+    });
+    // The 6th in Amsterdam, and still the 5th in New York.
+    yield* TestClock.setTime(Date.parse("2100-01-05T23:30:00Z"));
+    yield* startSchedules;
+
+    const { runs } = yield* runsAt(id, "2100-01-05T23:30:01Z");
+    const rowIds = runs.map(({ trigger }) => trigger.type === "schedule" && trigger.each?.rowId);
+    expect(rowIds).toStrictEqual(expected);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect.each([
+  ["expected_day", "lte", "{{today+1h}}", /The only template here is {{today}}/],
+  ["code", "eq", "{{trigger.scheduledAt}}", /The only template here is {{today}}/],
+  ["code", "eq", "{{today}}", /"code" has the type text, and {{today}} only works on/],
+  ["expected_day", "starts_with", "{{today}}", /cannot use starts_with with {{today}}/],
+  ["expected_day", "eq", "2026-02-30", /has the type date, so compare it with a day/],
+  ["expected_day", "gt", "2026-12-30T10:00Z", /has the type date, so compare it with a day/],
+  ["expected_day", "lt", null, /has the type date, so compare it with a day/],
+  ["seen_at", "gt", "yesterday", /has the type datetime, so compare it with a day.*milliseconds/],
+] as const)("refuses the filter %s %s %s", ([field, op, value, message]) =>
+  Effect.gen(function* () {
+    yield* createEntity({ name: "parcel", columns: PARCEL_COLUMNS });
+    const filter = { all: [{ field, op, value }] };
+    const refused = create({ ...schedule(), forEach: { entity: "parcel", filter } });
+
+    expect((yield* Effect.flip(refused)).message).toMatch(message);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("refuses a condition on a step with another template than a day", () =>
+  Effect.gen(function* () {
+    const when = { path: "trigger.scheduledAt", op: "eq" as const, value: "{{today+1h}}" };
+    const steps = schedule().steps.map((step) => ({ ...step, when }));
+
+    expect((yield* Effect.flip(create({ ...schedule(), steps }))).message).toMatch(
+      /The only template here is {{today}}.*in the condition on step "notify"/,
+    );
   }).pipe(Effect.provide(services)),
 );
 

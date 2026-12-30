@@ -239,6 +239,39 @@ it("tells when an automation runs, and for which items", () => {
   ]);
 });
 
+it.each([
+  ["lte", "{{today}}", "is today or earlier"],
+  ["gte", "{{today+1}}", "is tomorrow or later"],
+  ["lt", "{{ today - 7 }}", "is before 7 days ago"],
+  ["gt", "{{today+3}}", "is after 3 days from today"],
+  ["eq", "{{today-1}}", "is yesterday"],
+  ["neq", "{{today}}", "is not today"],
+  ["lte", "2026-12-30", "is “2026-12-30” or earlier"],
+  ["gt", "2026-12-30T14:05:00+01:00", "is after “2026-12-30T14:05:00+01:00”"],
+  ["gte", 5, "is at least 5"],
+  // Only these are templates here, so nothing else may pass for one.
+  ["eq", "{{today+1h}}", "is “{{today+1h}}”"],
+  ["contains", "{{today}}", "contains “{{today}}”"],
+])("says in words that a day is %s %s", (op, value, words) => {
+  const filter = { all: [{ field: "expected_day", op, value }] };
+  const input = {
+    name: "Check",
+    definition: { ...eachOpenParcel, forEach: { entity: "parcel", filter }, steps: [webhook] },
+  };
+
+  expect(print(view("create_automation", input))).toContain(`Only if [Expected day] ${words}`);
+});
+
+it("says in words that a step looks at the day", () => {
+  const when = { path: "each.row.expected_day", op: "neq", value: "{{today+1}}" };
+  const steps = [{ ...insert, when, values: {} }];
+  const input = { name: "Check", definition: { ...eachOpenParcel, steps } };
+
+  expect(print(view("create_automation", input))).toContain(
+    "Only if [Expected day] of the [table Parcel] is not tomorrow",
+  );
+});
+
 it("shows the text of a notification, and who else gets it", () => {
   const tell = {
     key: "tell",

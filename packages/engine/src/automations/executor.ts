@@ -23,6 +23,7 @@ import {
   resolveTemplateString,
   resolveToolInput,
 } from "./templates.ts";
+import type { Today } from "./today.ts";
 
 type GenerateStructured<R> = (options: {
   modelChoice: ModelChoice;
@@ -59,6 +60,7 @@ type StepOptions = StepServices & {
   /** Unlike the number of the run, no other database has the same. */
   stepId: string;
   modelChoice: ModelChoice;
+  today: Today;
 };
 
 function toAnswerError(cause: unknown): NonRetryableJobError | StepFailed {
@@ -257,7 +259,7 @@ export const executeAutomationStep = Effect.fn("executeAutomationStep")(function
   context: RunContext,
   options: StepOptions,
 ) {
-  if (!evaluateStepCondition(step.when, context)) {
+  if (!evaluateStepCondition(step.when, context, options.today)) {
     return { skipped: true };
   }
 

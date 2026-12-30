@@ -41,3 +41,31 @@ export function parseMoment(text: string, timeZone = getTimeZone()): number | nu
   const time = offset === undefined ? fromWall(text, timeZone) : Date.parse(text);
   return Number.isNaN(time) ? null : time;
 }
+
+const DAY_MS = 86_400_000;
+
+export const addDays = (day: string, count: number) =>
+  new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
+
+/** The day that the calendar shows there. */
+export const getDay = (time: number, timeZone: string) => toWall(time, timeZone).slice(0, 10);
+
+/** When the clock skips midnight, the day starts at the first time that it does show. */
+const startOfDay = (day: string, timeZone: string) =>
+  DateTime.toEpochMillis(
+    DateTime.makeZonedUnsafe(`${day}T00:00:00Z`, { timeZone, adjustForTimeZone: true }),
+  );
+
+/** The first and the last millisecond of the day there, which has 23 or 25 hours when the clocks change. */
+export const getDayBounds = (day: string, timeZone: string) => ({
+  start: startOfDay(day, timeZone),
+  end: startOfDay(addDays(day, 1), timeZone) - 1,
+});
+
+const RELATIVE_DAY = /^\{\{\s*today\s*(?:([+-])\s*(\d{1,4})\s*)?\}\}$/;
+
+/** How many days `{{today}}`, `{{today+1}}` or `{{today-7}}` is from today. Null for any other text. */
+export function parseRelativeDay(text: string): number | null {
+  const found = RELATIVE_DAY.exec(text);
+  return found && Number(`${found[1] ?? ""}${found[2] ?? 0}`);
+}
