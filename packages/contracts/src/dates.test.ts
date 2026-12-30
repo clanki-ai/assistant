@@ -1,6 +1,13 @@
 import { expect, it } from "vite-plus/test";
 
-import { formatMoment, isDay, parseMoment } from "./dates.ts";
+import {
+  addDays,
+  formatMoment,
+  getDayBounds,
+  isDay,
+  parseMoment,
+  parseRelativeDay,
+} from "./dates.ts";
 
 const AMSTERDAM = "Europe/Amsterdam";
 
@@ -42,4 +49,42 @@ it.each([
   ["2026-12-30T14:05", false],
 ])("knows whether %s is a day: %s", (text, expected) => {
   expect(isDay(text)).toBe(expected);
+});
+
+it.each([
+  ["2026-12-30", 2, "2027-01-01"],
+  ["2028-03-01", -1, "2028-02-29"],
+  // The clocks change in between.
+  ["2026-03-28", 2, "2026-03-30"],
+])("adds to %s %d days", (day, count, expected) => {
+  expect(addDays(day, count)).toBe(expected);
+});
+
+it.each([
+  ["2026-12-30", AMSTERDAM, "2026-12-29T23:00Z", 24],
+  ["2026-03-29", AMSTERDAM, "2026-03-28T23:00Z", 23],
+  ["2026-10-25", AMSTERDAM, "2026-10-24T22:00Z", 25],
+  // The clock goes from 23:59 to 01:00.
+  ["2026-09-06", "America/Santiago", "2026-09-06T04:00Z", 23],
+  // The clock shows midnight twice.
+  ["2026-11-01", "America/Havana", "2026-11-01T04:00Z", 25],
+])("knows when %s begins and ends in %s", (day, timeZone, start, hours) => {
+  const from = Date.parse(start);
+  expect(getDayBounds(day, timeZone)).toStrictEqual({
+    start: from,
+    end: from + hours * 3_600_000 - 1,
+  });
+});
+
+it.each([
+  ["{{today}}", 0],
+  ["{{today+1}}", 1],
+  ["{{ today - 7 }}", -7],
+  ["{{today+1h}}", null],
+  ["{{today+1.5}}", null],
+  ["{{tomorrow}}", null],
+  ["from {{today}}", null],
+  ["today", null],
+])("reads %s as %s days from today", (text, days) => {
+  expect(parseRelativeDay(text)).toBe(days);
 });

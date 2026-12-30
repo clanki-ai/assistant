@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "@clanki/db/schema";
 import type { AutomationStep, FilterClause } from "@clanki/contracts/automations/types";
@@ -56,6 +56,11 @@ beforeEach(async () => {
   automationId = automation.id;
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
 const insertOrders = (source: OntologyEventSource, ...titles: string[]) =>
   runWithDb(
     insertRows(
@@ -108,6 +113,35 @@ it.each<[string, FilterClause["op"], RowValues[string], number[]]>([
   const runs = await runWithDb(listAutomationRuns(id, { limit: 10 }));
   const rowIds = runs.map(({ trigger }) => trigger.type !== "schedule" && trigger.rowId);
   expect(rowIds.toReversed()).toStrictEqual(expected);
+});
+
+it("compares a row with the day of the event where the user is", async () => {
+  vi.stubEnv("TZ", "America/New_York");
+  // Still the 30th in New York.
+  vi.useFakeTimers({ now: Date.parse("2026-12-31T02:00Z"), toFake: ["Date"] });
+  const columns = [{ name: "due", type: "date" as const, required: false }];
+  await runWithDb(createEntity({ name: "parcel", columns }));
+  const filter = { all: [{ field: "due", op: "eq" as const, value: "{{today}}" }] };
+  const steps = [
+    { key: "add", type: "insert_row" as const, entity: "order", values: { title: "Lamp" } },
+  ];
+  const { id } = await runWithDb(
+    createAutomation(userId, {
+      name: "On parcel",
+      modelChoice: { provider: "claude", model: null },
+      enabled: true,
+      definition: { version: 1, trigger: { type: "row.created", entity: "parcel", filter }, steps },
+    }),
+  );
+
+  await runWithDb(
+    insertRows("parcel", [{ due: "2026-12-30" }, { due: "2026-12-31" }]).pipe(
+      Effect.provideService(RowSource, { type: "api", userId }),
+    ),
+  );
+
+  const runs = await runWithDb(listAutomationRuns(id, { limit: 10 }));
+  expect(runs).toMatchObject([{ trigger: { rowId: 1 } }]);
 });
 
 it("gives the runs of one automation in pages, newest first", async () => {

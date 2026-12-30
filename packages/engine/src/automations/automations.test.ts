@@ -41,13 +41,36 @@ describe("evaluateStepCondition", () => {
     },
   };
 
-  const meets = (condition: StepCondition) => evaluateStepCondition(condition, context);
+  const meets = (condition: StepCondition) =>
+    evaluateStepCondition(condition, context, {
+      day: "2026-12-30",
+      timeZone: "Europe/Amsterdam",
+    });
 
   it("compares with the value at the path", () => {
     const path = "steps.classify.tracking_code";
     expect(meets({ path, op: "truthy" })).toBe(true);
     expect(meets({ path, op: "eq", value: "1Z999" })).toBe(true);
     expect(meets({ path, op: "eq", value: "other" })).toBe(false);
+  });
+
+  it.each([
+    ["2026-12-30", "{{today}}", true],
+    ["2026-12-30", "{{today-1}}", false],
+    ["2026-12-30T00:00:00+01:00", "{{today}}", true],
+    ["2026-12-30T23:30:00Z", "{{today}}", false],
+    ["2026-12-30T23:30:00Z", "{{today+1}}", true],
+    ["soon", "{{today}}", false],
+    [null, "{{today}}", false],
+  ])("compares the day of %s with %s: %s", (day, value, isSame) => {
+    const compare = (op: "eq" | "neq") =>
+      evaluateStepCondition(
+        { path: "steps.read.day", op, value },
+        { ...context, steps: { read: { day } } },
+        { day: "2026-12-30", timeZone: "Europe/Amsterdam" },
+      );
+    expect(compare("eq")).toBe(isSame);
+    expect(compare("neq")).toBe(!isSame);
   });
 });
 

@@ -4,7 +4,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
 
-import type { FilterDSL, ForEach, ScheduleEvent } from "@clanki/contracts/automations/types";
+import type { ForEach, ScheduleTrigger, ScheduleEvent } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import type { RowValues } from "@clanki/contracts/ontology/types";
 import { log } from "@clanki/contracts/log";
@@ -13,6 +13,7 @@ import { type Db, query } from "@clanki/db/service";
 import { announce } from "@clanki/db/changes";
 import type { EntityQueries } from "@clanki/db/entity-queries";
 import { automations } from "@clanki/db/schema";
+import { getEntityColumns } from "@clanki/ontology/introspect";
 import { listRows, readStoredRows } from "@clanki/ontology/rows";
 
 import { matchesFilter } from "./filters.ts";
@@ -25,6 +26,7 @@ import {
   scheduledRowEventId,
 } from "./runs.ts";
 import { latestRunTime, nextRunTime } from "./schedule.ts";
+import { findToday, type Today } from "./today.ts";
 
 const POLL_INTERVAL = "1 second";
 
@@ -34,7 +36,8 @@ const PAGE_SIZE = 100;
 
 /** In pages, because the texts of all rows together can be more than one answer may hold. */
 const listMatchingRows = Effect.fnUntraced(
-  function* (entity: string, filter: FilterDSL | undefined) {
+  function* ({ entity, filter }: ForEach, today: Today) {
+    const columns = yield* getEntityColumns(entity);
     const matching: Array<{ rowId: number; row: RowValues }> = [];
     let page: SavedRow[] = [];
     do {
@@ -47,7 +50,7 @@ const listMatchingRows = Effect.fnUntraced(
       const rows = yield* readStoredRows(entity, page);
       matching.push(
         ...Arr.zipWith(page, rows, ({ id }, row) => ({ rowId: id, row })).filter(({ row }) =>
-          matchesFilter(filter, row),
+          matchesFilter(filter, row, columns, today),
         ),
       );
     } while (page.length === PAGE_SIZE);
@@ -75,6 +78,7 @@ const logSkipped = (automationId: number, count: number) =>
 /** One for the time itself, or one for each row. Leaves out what is still busy with an earlier time. */
 const findDueEvents = Effect.fnUntraced(function* (
   automationId: number,
+  trigger: ScheduleTrigger,
   forEach: ForEach | undefined,
   scheduledAt: string,
 ) {
@@ -89,8 +93,8 @@ const findDueEvents = Effect.fnUntraced(function* (
     return [{ id: `schedule:${scheduledAt}`, type, scheduledAt, previousAt }];
   }
 
-  const { entity, filter } = forEach;
-  const rows = yield* listMatchingRows(entity, filter);
+  const { entity } = forEach;
+  const rows = yield* listMatchingRows(forEach, findToday(trigger, scheduledAt));
   const events: ScheduleEvent[] = [];
   for (const { rowId, row } of rows) {
     const latest = yield* findLatestScheduledRunOfRow(automationId, entity, rowId);
@@ -116,7 +120,7 @@ const startDueRuns = Effect.fnUntraced(function* (row: typeof automations.$infer
 
   // One time for all those that passed while the server was not running.
   const scheduledAt = latestRunTime(trigger, now).toISOString();
-  const events = yield* findDueEvents(automation.id, forEach, scheduledAt);
+  const events = yield* findDueEvents(automation.id, trigger, forEach, scheduledAt);
 
   // An edit in the meantime has set another time, and then none of this may happen.
   const isStillDue = and(eq(automations.id, automation.id), eq(automations.nextRunAt, nextRunAt));

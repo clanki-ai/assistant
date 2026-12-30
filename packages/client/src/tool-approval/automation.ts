@@ -11,6 +11,7 @@ import type {
   StepCondition,
 } from "@clanki/contracts/automations/types";
 import { getPageHost, READ_PAGE_TOOL } from "@clanki/contracts/chats/read-page";
+import { isDay, parseMoment, parseRelativeDay } from "@clanki/contracts/dates";
 import { BROWSER_SERVICE, readRowAddress } from "@clanki/contracts/integrations/browser";
 import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
@@ -191,13 +192,44 @@ const FILTER_WORDS: Record<FilterClause["op"], string> = {
   is_not_null: "is not empty",
 };
 
+const DATE_WORDS: Partial<Record<FilterClause["op"], (day: string) => string>> = {
+  eq: (day) => `is ${day}`,
+  neq: (day) => `is not ${day}`,
+  gt: (day) => `is after ${day}`,
+  gte: (day) => `is ${day} or later`,
+  lt: (day) => `is before ${day}`,
+  lte: (day) => `is ${day} or earlier`,
+};
+
+const NEAR_DAYS = new Map([
+  [-1, "yesterday"],
+  [0, "today"],
+  [1, "tomorrow"],
+]);
+
+const describeDays = (days: number) =>
+  NEAR_DAYS.get(days) ?? (days < 0 ? `${-days} days ago` : `${days} days from today`);
+
+function describeTest(op: FilterClause["op"], value: FilterClause["value"] | undefined): string {
+  if (op === "is_null" || op === "is_not_null") {
+    return FILTER_WORDS[op];
+  }
+  const toWords = DATE_WORDS[op];
+  if (toWords && typeof value === "string") {
+    const days = parseRelativeDay(value);
+    if (days !== null || isDay(value) || parseMoment(value) !== null) {
+      return toWords(days === null ? describeLiteral(value) : describeDays(days));
+    }
+  }
+  return `${FILTER_WORDS[op]} ${describeLiteral(value)}`;
+}
+
 const describeFilter = ({ field, op, value }: FilterClause, index: number): ApprovalBlock => ({
   type: "text",
   text: [
     index === 0 ? "Only if " : "and if ",
     nameInside(field.split(".")),
-    ` ${FILTER_WORDS[op]}`,
-    ...(op === "is_null" || op === "is_not_null" ? [] : [` ${describeLiteral(value)}`]),
+    ` ${describeTest(op, value)}`,
   ],
 });
 
@@ -220,8 +252,8 @@ function isYesOrNo(path: string, scope: Scope): boolean {
 function describeCondition({ path, op, value }: StepCondition, scope: Scope): ApprovalBlock {
   const isAnswer = isYesOrNo(path, scope);
   const test = {
-    eq: `is ${describeLiteral(value)}`,
-    neq: `is not ${describeLiteral(value)}`,
+    eq: describeTest("eq", value),
+    neq: describeTest("neq", value),
     truthy: isAnswer ? "is yes" : "is not empty, zero or no",
     falsy: isAnswer ? "is not yes" : "is empty, zero or no",
   };

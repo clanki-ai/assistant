@@ -21,7 +21,9 @@ import type { OntologyEventType } from "@clanki/contracts/ontology/types";
 import { topics } from "@clanki/contracts/topics";
 import { findStepTools } from "./connected-tools.ts";
 import { InvalidAutomation } from "./errors.ts";
+import { findFilterProblem } from "./filters.ts";
 import { nextRunTime, validateSchedule } from "./schedule.ts";
+import { findToday } from "./today.ts";
 import { validateToolInput } from "./tool-input-validation.ts";
 import { validateAutomationDefinition } from "./validation.ts";
 
@@ -123,6 +125,11 @@ const checkDefinition = Effect.fnUntraced(function* (
     return yield* Effect.fail(
       new InvalidAutomation(`Unknown column "${unknown.field}" in the filter on "${entity}"`),
     );
+  }
+  const today = findToday(trigger, new Date().toISOString());
+  const problem = findFilterProblem(filter, columns, today);
+  if (problem !== null) {
+    return yield* Effect.fail(new InvalidAutomation(`${problem}, in the filter on "${entity}"`));
   }
 });
 

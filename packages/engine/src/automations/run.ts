@@ -22,6 +22,7 @@ import type { AutomationRunJob } from "./job.ts";
 import { getAutomationByIdForExecution } from "./registry.ts";
 import { formatStepFailure } from "./run-failure.ts";
 import { findAutomationRun, isTerminalRunStatus } from "./runs.ts";
+import { findToday } from "./today.ts";
 
 const moveRun = (
   runId: number,
@@ -109,7 +110,12 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
   }
 
   yield* markRunning(run.id);
-  const startingPoint = splitEvent(run.triggerSnapshot);
+  const { definitionSnapshot, triggerSnapshot } = run;
+  const startingPoint = splitEvent(triggerSnapshot);
+  const today = findToday(
+    definitionSnapshot.trigger,
+    triggerSnapshot.type === "schedule" ? triggerSnapshot.scheduledAt : triggerSnapshot.occurredAt,
+  );
   const stepResults = { ...run.stepResults };
 
   // An interruption between a step and the save of its result would do the step again.
@@ -127,6 +133,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
         automationRunId: run.id,
         stepId: `${run.eventId}/${automation.id}/${step.key}`,
         modelChoice: automation.modelChoice,
+        today,
         ...services,
       },
     ).pipe(
@@ -143,7 +150,7 @@ export const executeAutomationRun = Effect.fnUntraced(function* (
     yield* checkpoint;
   }, Effect.uninterruptible);
 
-  for (const step of run.definitionSnapshot.steps) {
+  for (const step of definitionSnapshot.steps) {
     if (!Object.hasOwn(stepResults, step.key)) {
       yield* runStep(step);
     } else if (wasCutOff(step, stepResults[step.key])) {
