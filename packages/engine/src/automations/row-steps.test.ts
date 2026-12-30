@@ -14,7 +14,8 @@ import {
   setUpTestDatabase,
   testServices as databaseServices,
 } from "@clanki/db/testing";
-import { createEntity } from "@clanki/ontology/entities";
+import { createEntity, updateEntity } from "@clanki/ontology/entities";
+import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
@@ -189,5 +190,78 @@ it.effect("upserts one row for runs at the same time with the same match value",
     yield* Effect.all(runs, { concurrency: "unbounded" });
 
     expect(yield* listRows("parcel")).toMatchObject([{ id: 1, code: "1Z" }]);
+  }).pipe(Effect.provide(testServices)),
+);
+
+const PARCEL = { key: "save", entity: "parcel" } as const;
+
+it.effect.each<[string, AutomationStep, RegExp]>([
+  [
+    "a value of the wrong type",
+    { ...PARCEL, type: "insert_row", values: { due: "{{trigger.row.code}}" } },
+    /"save" \(insert_row\) failed: Row 1: Column "due" must be a day that exists/,
+  ],
+  [
+    "an unknown column",
+    { ...PARCEL, type: "upsert_row", matchOn: { code: "1Z" }, values: { nothing: "x" } },
+    /Unknown column "nothing"/,
+  ],
+  [
+    "a row that does not exist",
+    { ...PARCEL, type: "update_row", rowId: 9, values: { title: "x" } },
+    /Row with id 9 not found/,
+  ],
+  [
+    "a row id that is not a number",
+    { ...PARCEL, type: "update_row", rowId: "{{trigger.row.code}}", values: { title: "x" } },
+    /Invalid row id/,
+  ],
+])("does not try again to write %s", ([, step, message]) =>
+  Effect.gen(function* () {
+    yield* updateEntity({
+      name: "parcel",
+      addColumns: [{ name: "due", type: "date", required: false }],
+      columnDescriptions: {},
+    });
+    const [execute] = yield* runsForMails(step, [{ code: "" }]);
+    assert(execute);
+
+    const error = yield* Effect.flip(execute);
+
+    expect(error).toBeInstanceOf(NonRetryableJobError);
+    expect(error.message).toMatch(message);
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("tries again when the table does not exist yet", () =>
+  Effect.gen(function* () {
+    const step: AutomationStep = { key: "save", type: "insert_row", entity: "later", values: {} };
+    const [execute] = yield* runsForMails(step, [{}]);
+    assert(execute);
+
+    expect(yield* Effect.flip(execute)).not.toBeInstanceOf(NonRetryableJobError);
+
+    yield* createEntity({ name: "later", columns: [] });
+    yield* execute;
+    expect(yield* listRows("later")).toHaveLength(1);
+  }).pipe(Effect.provide(testServices)),
+);
+
+it.effect("tries again when the database fails", () =>
+  Effect.gen(function* () {
+    const step: AutomationStep = { ...PARCEL, type: "insert_row", values: { title: "x" } };
+    const [execute] = yield* runsForMails(step, [{}]);
+    assert(execute);
+    const nothing = Effect.succeed({ getStatements: () => [], topics: [] });
+    subscribeToRowEvents("busy", () => Effect.die(new Error("database is locked")));
+
+    const error = yield* Effect.flip(execute).pipe(
+      Effect.ensuring(Effect.sync(() => subscribeToRowEvents("busy", () => nothing))),
+    );
+
+    expect(error).not.toBeInstanceOf(NonRetryableJobError);
+    expect(error.message).toMatch(/database is locked/);
+    yield* execute;
+    expect(yield* listRows("parcel")).toHaveLength(1);
   }).pipe(Effect.provide(testServices)),
 );
