@@ -1,4 +1,5 @@
 import type { AutomationStep } from "@clanki/contracts/automations/types";
+import { BROWSER_SERVICE } from "@clanki/contracts/integrations/browser";
 import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
 import {
   icloudAccounts,
@@ -11,6 +12,8 @@ import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 import { ConnectedTools, createAutomation } from "@clanki/engine/automations";
 import { NonRetryableJobError } from "@clanki/engine/jobs";
 import { startNotesServer } from "@clanki/mcp/testing";
+import { PageUnreadable } from "@clanki/vm/errors";
+import { readPage } from "@clanki/vm/read-page";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
@@ -19,6 +22,11 @@ import { runEffect, stopServices } from "#/lib/services.ts";
 import { setUpTestHome } from "#/test/home.ts";
 
 import { createConnectedTools, describeConnectedTool } from "./index.ts";
+
+vi.mock(import("@clanki/vm/read-page"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readPage: vi.fn<typeof readPage>(),
+}));
 
 setUpTestHome();
 const database = setUpTestDatabase();
@@ -112,6 +120,11 @@ it("describes every tool that the AI sees, by the name that it sees", async () =
     { serverId: "icloud", server: "iCloud", tool: "change_event" },
     { serverId: "icloud", server: "iCloud", tool: "delete_event" },
   ]);
+  expect(await runEffect(describeConnectedTool(userId, "read_page"))).toMatchObject({
+    serverId: "browser",
+    server: "Browser",
+    tool: "read_page",
+  });
   await expect(runEffect(describeConnectedTool(userId, "icloud__send_mail"))).rejects.toThrow(
     "does not offer this",
   );
@@ -143,5 +156,37 @@ it("lets a call be made again only when nothing can happen twice", async () => {
   );
   expect(await callAndFail(ICLOUD_SERVICE.id, "add_event", event)).toMatchObject({
     code: "icloud_unanswered",
+  });
+});
+
+const open = (address: string) => save(BROWSER_SERVICE.id, "read_page", { address });
+
+it("lets an automation open only a page with a fixed address", async () => {
+  await open("https://post.example/track?code=1");
+  await expect(open("{{trigger.row.link}}")).rejects.toThrow("must be fixed text");
+  await expect(open("https://post.example/{{trigger.rowId}}")).rejects.toThrow(
+    "must be fixed text",
+  );
+  await expect(open("post.example")).rejects.toThrow("must be a whole address");
+});
+
+it("answers with the text of a page without its links, and may read a page again", async () => {
+  const input = { address: "https://post.example/" };
+  const links = [{ text: "Help", address: "https://post.example/help" }];
+  const page = { ...input, title: "Parcel 1", text: "On its way", isCutOff: false, links };
+  vi.mocked(readPage).mockReturnValueOnce(Effect.succeed(page));
+  const call = { userId, serverId: BROWSER_SERVICE.id, tool: "read_page", input };
+
+  expect(
+    await runEffect(
+      ConnectedTools.use((tools) =>
+        tools.call({ ...call, id: "event/1/look", automationRunId: 1 }),
+      ),
+    ),
+  ).toStrictEqual({ text: "Parcel 1\n\nOn its way", structured: page });
+
+  vi.mocked(readPage).mockReturnValueOnce(Effect.fail(new PageUnreadable("Too slow")));
+  expect(await callAndFail(call.serverId, call.tool, input)).toMatchObject({
+    code: "page_unreadable",
   });
 });

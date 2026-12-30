@@ -147,6 +147,10 @@ export const validateToolInput = Effect.fnUntraced(function* (
       : Effect.succeed(value);
   };
 
+  const refusal = schemas.checkInput?.(step.input) ?? null;
+  if (refusal !== null) {
+    return yield* refuse(refusal);
+  }
   const unknown = findUnknownField(step.input, schemas.input);
   if (unknown !== undefined) {
     return yield* refuse(`input.${unknown} does not exist`);

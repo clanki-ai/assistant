@@ -4,9 +4,10 @@ import type { ToolAnswer, ToolCall, ToolName, ToolSchemas } from "@clanki/engine
 import type { IcloudSync, IntegrationSettings } from "@clanki/integrations";
 import type { McpServers } from "@clanki/mcp/servers";
 import type { McpSettings } from "@clanki/mcp/settings";
+import type { Vm } from "@clanki/vm";
 import type * as Effect from "effect/Effect";
 
-export type SourceServices = Db | IcloudSync | IntegrationSettings | McpServers | McpSettings;
+export type SourceServices = Db | IcloudSync | IntegrationSettings | McpServers | McpSettings | Vm;
 
 /** Where connected tools come from. */
 export type ToolSource = {

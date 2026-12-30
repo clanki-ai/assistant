@@ -10,6 +10,8 @@ export type ToolSchemas = {
   input: Record<string, unknown>;
   /** Null when the server does not say what the tool answers. */
   output: Record<string, unknown> | null;
+  /** For what `input` cannot say: why the input of a step is wrong as it is written, or null. */
+  checkInput?: (input: Record<string, unknown>) => string | null;
 };
 
 /** By the key of the step. */

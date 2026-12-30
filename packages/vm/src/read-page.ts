@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import { PageUnreadable } from "./errors.ts";
 import { type OpenProgram, Vm } from "./index.ts";
 
-const pageSchema = Schema.Struct({
+export const pageSchema = Schema.Struct({
   /** Where it ended up, which can differ from where it began. */
   address: Schema.String,
   title: Schema.String,
