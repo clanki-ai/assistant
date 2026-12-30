@@ -1,18 +1,9 @@
 import { type Automations, automationRunHandler } from "@clanki/engine/automations";
-import { handleJob, JobPostponed, JobRunner } from "@clanki/engine/jobs";
+import { handleJob, JobRunner } from "@clanki/engine/jobs";
 import { integrationJobs, type IntegrationServices } from "@clanki/integrations";
-import { topics } from "@clanki/contracts/topics";
-import { announce } from "@clanki/db/changes";
 import * as Effect from "effect/Effect";
 
-import {
-  NoRoomForTask,
-  retryTask,
-  scheduledTaskJob,
-  startThreadTask,
-  taskRetryJob,
-  type TurnServices,
-} from "#/lib/chats/index.ts";
+import { chatJobs, type TurnServices } from "#/lib/chats/index.ts";
 import {
   checkReceipt,
   notificationJob,
@@ -27,22 +18,7 @@ import { STOP_LIMITS } from "#/lib/stop-limits.ts";
 export const jobRunnerLayer = JobRunner.layer<Automations | TurnServices | IntegrationServices>({
   handlers: [
     automationRunHandler,
-    handleJob(scheduledTaskJob, {
-      run: ({ userId, ...task }) =>
-        startThreadTask(userId, null, task).pipe(
-          // Also without an AI, so that it is not lost before the user has set one up.
-          Effect.mapError((error) => new JobPostponed(error.message)),
-          Effect.andThen(Effect.sync(() => announce([topics.scheduledTasks]))),
-        ),
-    }),
-    handleJob(taskRetryJob, {
-      run: (retry) =>
-        retryTask(retry).pipe(
-          Effect.mapError((error) =>
-            error instanceof NoRoomForTask ? new JobPostponed(error.message) : error,
-          ),
-        ),
-    }),
+    ...chatJobs,
     ...integrationJobs,
     handleJob(notificationJob, { run: (job) => Effect.asVoid(sendToPhones(job)) }),
     handleJob(phoneNotificationJob, { run: sendToPhone }),

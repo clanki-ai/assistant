@@ -17,7 +17,7 @@ import { PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/auth/tailscale.ts";
 import { automationsLayer } from "#/lib/automations.ts";
-import { Turns } from "#/lib/chats/index.ts";
+import { chatsLayer } from "#/lib/chats/index.ts";
 import { connectedToolsLayer } from "#/lib/connected-tools/index.ts";
 import { Connect } from "#/lib/connect/service.ts";
 import { integrationSettings } from "#/lib/integrations.ts";
@@ -37,7 +37,7 @@ const layer = jobRunnerLayer.pipe(
       SessionEnds.layer,
       SignIns.layer,
       Tailscale.layer,
-      Turns.layer,
+      chatsLayer,
       integrationsLayer,
       integrationSettings,
       McpServers.layer,
