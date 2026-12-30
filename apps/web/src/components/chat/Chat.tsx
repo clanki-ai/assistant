@@ -121,7 +121,7 @@ function MessageItemView({
       );
     case "answer":
       return (
-        <div className="max-w-full rounded-2xl px-1 py-2.5 text-[0.9375rem] leading-relaxed text-foreground md:max-w-[90%] md:px-4">
+        <div className="max-w-[90%] rounded-2xl bg-muted px-4 py-2.5 text-[0.9375rem] leading-relaxed text-foreground">
           <MarkdownContent content={item.text} variant="assistant" />
         </div>
       );
