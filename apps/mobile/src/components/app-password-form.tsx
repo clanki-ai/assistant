@@ -69,7 +69,7 @@ export function AppPasswordForm({ service, knownAddress }: AppPasswordFormProps)
           onSubmitEditing={submit}
         />
         <BodyText isMuted>
-          {`${password.access} Clanki only reads, and stores the password encrypted. To take it back, delete it on the same page of ${vendor}.`}
+          {`${password.access} Clanki stores the password encrypted. To take it back, delete it on the same page of ${vendor}.`}
         </BodyText>
         <ErrorAlert title={`Could not connect ${name}`} error={connect.error} />
         <Button

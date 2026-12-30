@@ -22,6 +22,7 @@ export type SyncedServiceInfo = {
     steps: string;
     /** For when the page of the vendor does not offer it. */
     help: { problem: string; url: string; action: string; note?: string };
+    /** What the password allows, and what Clanki does with it. */
     access: string;
   };
   afterDisconnect: string;
@@ -50,7 +51,7 @@ export const syncedServices: SyncedServiceInfo[] = [
         action: "turn on 2-Step Verification",
         note: "A work or school account may not allow it.",
       },
-      access: "An app password gives full access to your mail.",
+      access: "An app password gives full access to your mail, but Clanki only reads it.",
     },
     afterDisconnect: "Imported mail stays.",
     connect: connectGmail,
@@ -77,7 +78,8 @@ export const syncedServices: SyncedServiceInfo[] = [
         url: "https://support.apple.com/102660",
         action: "turn on two-factor authentication",
       },
-      access: "An app-specific password gives access to your iCloud mail, contacts and calendars.",
+      access:
+        "An app-specific password gives access to your iCloud mail, contacts and calendars. Clanki uses only your calendars, and asks you before it changes an event.",
     },
     afterDisconnect: "The imported events are deleted from Clanki, but stay in iCloud.",
     connect: connectIcloud,
