@@ -410,6 +410,58 @@ it.effect("sends a message only once the model that the user chose before it is 
   }).pipe(Effect.provide(services)),
 );
 
+const toLines = (chat: Chat | undefined) =>
+  chat?.messages.map(({ role, status, parts }) => [
+    role,
+    status,
+    parts.map((part) => (part.type === "text" ? part.text : part.type)).join(" "),
+  ]);
+
+describe("a message that is on its way", () => {
+  const message = { text: "Hi", images: [] };
+
+  it.effect("shows at once, with an answer that begins, and goes away when it fails", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer("GET /api/chats/1", data(makeChat("done", "Hello")));
+      const chat = yield* open(chatQuery("1"));
+      const late = lateAnswer();
+      server.answer("POST /api/chats/1/messages", late.answer);
+      const sending = yield* Effect.forkChild(Effect.flip(sendMessage({ chatId: "1", message })));
+      yield* settle;
+      expect(toLines(chat.read().data)).toStrictEqual([
+        ["assistant", "done", "Hello"],
+        ["user", "done", "Hi"],
+        ["assistant", "running", ""],
+      ]);
+
+      late.resolve(refusal("failed", 400)());
+      yield* Fiber.join(sending);
+      expect(toLines(chat.read().data)).toStrictEqual([["assistant", "done", "Hello"]]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("shows once when the chat has it before the reply", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      const stream = eventStream();
+      server.answer("GET /api/chats/1", data(makeChat("running", "Hello")));
+      server.answer(EVENTS, stream.answer);
+      const chat = yield* open(chatQuery("1"));
+      server.answer("POST /api/chats/1/messages", lateAnswer().answer);
+      yield* Effect.forkChild(sendMessage({ chatId: "1", message }));
+      yield* settle;
+      const parts = [{ type: "text" as const, text: "Hi" }];
+      stream.send({ type: "message-added", message: { ...makeWaiting(2), parts } });
+      yield* settle;
+      expect(toLines(chat.read().data)).toStrictEqual([
+        ["assistant", "running", "Hello"],
+        ["user", "waiting", "Hi"],
+      ]);
+    }).pipe(Effect.provide(services)),
+  );
+});
+
 describe("a sent message without a reply", () => {
   const message = { text: "Hi", images: [] };
   const mine: ChatMessage = {

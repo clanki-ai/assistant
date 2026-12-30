@@ -263,6 +263,31 @@ export function hasArrived(chat: Chat, { message, after }: SentMessage): boolean
   );
 }
 
+/** What the server is about to say, so that the user does not wait for a slow connection to see it. */
+const withSent =
+  (sent: SentMessage) =>
+  (chat: Chat): Chat => {
+    if (hasArrived(chat, sent)) {
+      return chat;
+    }
+    const id = (chat.messages.at(-1)?.id ?? 0) + 1;
+    const mine: ChatMessage = {
+      id,
+      role: "user",
+      status: "done",
+      error: null,
+      parts: [{ type: "text", text: sent.message.text }],
+    };
+    const answer: ChatMessage = {
+      id: id + 1,
+      role: "assistant",
+      status: "running",
+      error: null,
+      parts: [],
+    };
+    return { ...chat, messages: [...chat.messages, mine, ...(isRunning(chat) ? [] : [answer])] };
+  };
+
 /** Loads the chat to see it. */
 const isInChat = Effect.fnUntraced(function* (chatId: string | undefined, sent: SentMessage) {
   // The first message can have made the thread.
@@ -300,7 +325,7 @@ export const sendMessage = Effect.fnUntraced(function* ({
       yield* show(threadQuery(), thread);
     }
   });
-  yield* sending.pipe(
+  const sendOnce = sending.pipe(
     Effect.catch((error) =>
       // Leaving the screen interrupts a load, which must not hide the error.
       Effect.flatMap(Effect.exit(isInChat(chatId, sent)), (exit) =>
@@ -308,6 +333,10 @@ export const sendMessage = Effect.fnUntraced(function* ({
       ),
     ),
   );
+  // Only the server can show an image, and only a chat that is there can tell whether it has arrived.
+  yield* chatId === undefined || before === undefined || message.images.length > 0
+    ? sendOnce
+    : optimistic(chatQuery(chatId), withSent(sent), sendOnce);
 });
 
 export const takeMessageBack = Effect.fnUntraced(function* ({
