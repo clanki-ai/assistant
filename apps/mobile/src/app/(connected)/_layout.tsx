@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 
 import { getSpace } from "@clanki/client/platform";
+import { AppWebViewProvider } from "#/components/app-web-view.tsx";
 import { SidebarLayout } from "#/components/sidebar.tsx";
 import { CHAT_HEADER } from "#/lib/chat-header.ts";
 import { ConnectionContext, useSession } from "#/lib/connection.ts";
@@ -30,7 +31,9 @@ export default function ConnectedLayout() {
   return (
     <ConnectionContext value={session}>
       <AppsWidget />
-      {getSpace(session) === null ? <OwnerScreens /> : <GuestScreens />}
+      <AppWebViewProvider>
+        {getSpace(session) === null ? <OwnerScreens /> : <GuestScreens />}
+      </AppWebViewProvider>
     </ConnectionContext>
   );
 }
