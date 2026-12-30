@@ -1,8 +1,9 @@
-export { cancelScheduledTask, listScheduledTasks, scheduledTaskJob } from "./scheduled-tasks.ts";
-export { taskRetryJob } from "./task-retries.ts";
+export { cancelScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
+export { chatJobs, startTask } from "./jobs.ts";
 export {
   answerQuestion,
   changeChatModel,
+  chatsLayer,
   cleanUpChats,
   decideToolCall,
   endThread,
@@ -11,15 +12,11 @@ export {
   getChatImage,
   getTasks,
   getThread,
-  NoRoomForTask,
-  retryTask,
   sendMessage,
   sendToThread,
   startDeliveringMessages,
-  startThreadTask,
   stopAllChats,
   stopChat,
   takeMessageBack,
-  Turns,
   type TurnServices,
 } from "./turns.ts";

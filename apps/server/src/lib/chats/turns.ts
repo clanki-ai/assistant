@@ -159,7 +159,7 @@ type Lock = { semaphore: Semaphore.Semaphore; users: number };
  */
 const MAX_TASKS = 4;
 
-export class Turns extends Context.Service<
+class Turns extends Context.Service<
   Turns,
   {
     readonly running: Map<string, Turn>;
@@ -185,6 +185,8 @@ export class Turns extends Context.Service<
     }),
   );
 }
+
+export const chatsLayer = Turns.layer;
 
 export class NoRoomForTask extends AppError {
   readonly _tag = "NoRoomForTask";
