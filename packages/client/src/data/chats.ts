@@ -164,7 +164,7 @@ export function findWish(chat: Chat): Wish | null {
   );
   return asking
     ? {
-        text: "Clanki has a question for you. Answer it whenever you like.",
+        text: "Clanki has a question for you.",
         messageId: asking.id,
       }
     : null;
