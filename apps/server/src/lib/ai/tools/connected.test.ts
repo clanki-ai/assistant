@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { mcpCheckApi, mcpServersApi } from "@clanki/contracts/api/endpoints";
+import { chatTasksApi, mcpCheckApi, mcpServersApi } from "@clanki/contracts/api/endpoints";
 import { type Chat, chatSchema } from "@clanki/contracts/chats/types";
 import { mcpServers, mcpTools } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
@@ -139,6 +139,41 @@ it("runs a tool once the user approves it, with the recorded input, until it is 
     ]),
   );
   expect(notes.calls).toHaveLength(2);
+});
+
+it("uses the choice of the user for the next call of a task that is already running", async () => {
+  const id = await connect();
+  const create = { name: "acme_notes__create_note", args: {} };
+  runTurn.mockImplementation(async ({ gate, message }) => {
+    if (message.text.includes("<brief>")) {
+      await gate.run({ ...create, id: "call-1" });
+      await gate.run({ ...create, id: "call-2" });
+      await gate.run({ ...create, id: "call-3" });
+    } else if (message.text.includes("Go")) {
+      const args = { title: "Notes", brief: "Write three notes." };
+      await gate.run({ id: "start", name: "start_background_task", args });
+    }
+  });
+  const thread = await ask(chatSchema, "POST", "/api/thread", { text: "Go" });
+  const waitForCalls = (states: string[]) =>
+    vi.waitFor(async () => {
+      const [task] = await ask(
+        chatTasksApi.endpoints.GET.data,
+        "GET",
+        `/api/chats/${thread.id}/tasks`,
+      );
+      expect(lastParts(await loadChat(task?.id ?? ""))).toMatchObject(
+        states.map((state) => ({ state })),
+      );
+      return task?.id;
+    });
+  const approve = (taskId = "", callId = "") =>
+    ask(Schema.Unknown, "POST", `/api/chats/${taskId}/tool-calls/${callId}`, { approved: true });
+
+  const taskId = await waitForCalls(["waiting"]);
+  await setApproval(id, "create_note", "allow");
+  await approve(taskId, "call-1");
+  await waitForCalls(["finished", "finished", "finished"]);
 });
 
 const describeTool = (name: string) => callTool("get_connected_tool", { name });

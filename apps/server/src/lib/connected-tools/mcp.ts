@@ -1,8 +1,9 @@
 import { jsonRecordSchema } from "@clanki/contracts/parse";
 import { toToolInput } from "@clanki/contracts/tool-input";
+import { Db } from "@clanki/db/service";
 import { McpUnavailable } from "@clanki/mcp/errors";
 import { callTool } from "@clanki/mcp/servers";
-import { findTool, listConnectedTools } from "@clanki/mcp/tools";
+import { findTool, listConnectedTools, needsApproval } from "@clanki/mcp/tools";
 import * as Effect from "effect/Effect";
 
 import { defineTool } from "#/lib/ai/tools/define.ts";
@@ -21,13 +22,14 @@ const toInputSchema = (schema: Record<string, unknown>) => {
 };
 
 export const createMcpTools = Effect.fnUntraced(function* (userId: string) {
+  const db = yield* Db;
   const tools = yield* listConnectedTools(userId);
-  return tools.map(({ name, serverId, origin, description, inputSchema, needsApproval }) =>
+  return tools.map(({ name, serverId, origin, description, inputSchema }) =>
     defineTool({
       name,
       description: description ?? `The tool ${origin.tool} of ${origin.server}.`,
       inputSchema: toInputSchema(inputSchema),
-      needsApproval,
+      needsApproval: Effect.provideService(needsApproval(serverId, origin.tool), Db, db),
       origin,
       run: (input) =>
         Effect.map(callTool({ id: serverId, userId }, origin.tool, input), ({ text }) => text),

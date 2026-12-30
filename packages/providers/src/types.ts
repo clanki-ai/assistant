@@ -39,7 +39,8 @@ export type AgentTool = {
   name: string;
   description: string;
   inputSchema: Pick<z.ZodType, "~standard">;
-  needsApproval: boolean;
+  /** An effect runs for each call, for what the user can change while the turn runs. */
+  needsApproval: boolean | Effect.Effect<boolean>;
   /** Only to show and record it. */
   origin?: ToolOrigin | undefined;
   /**
