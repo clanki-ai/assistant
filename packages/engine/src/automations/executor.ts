@@ -131,7 +131,9 @@ const runUpdateRow = Effect.fnUntraced(function* (
   const values = resolveRowValues(context, step.values);
   const rowId = resolveRowId(context, step.rowId);
   if (rowId === null) {
-    return yield* Effect.fail(new StepFailed(`Invalid row id for update_row step "${step.key}"`));
+    return yield* Effect.fail(
+      new NonRetryableJobError(`Invalid row id for update_row step "${step.key}"`),
+    );
   }
   const saved = yield* updateRow(step.entity, rowId, values);
   const [row] = yield* readStoredRows(step.entity, [saved]);
@@ -158,6 +160,28 @@ const runUpsertRow = Effect.fnUntraced(function* (
 
   return { row, created };
 });
+
+type RowStep = Extract<AutomationStep, { type: "insert_row" | "update_row" | "upsert_row" }>;
+
+/**
+ * Another attempt would write the same values, so it would be refused again. Not so for a table that
+ * does not exist: it may still have to be made, such as that of mail before a mailbox is connected.
+ */
+const runRowStep = Effect.fnUntraced(
+  function* (step: RowStep, context: RunContext) {
+    switch (step.type) {
+      case "insert_row":
+        return yield* runInsertRow(step, context);
+      case "update_row":
+        return yield* runUpdateRow(step, context);
+      case "upsert_row":
+        return yield* runUpsertRow(step, context);
+    }
+  },
+  Effect.catchTag(["InvalidRowInput", "RowNotFound", "RowsManaged", "ColumnManaged"], (cause) =>
+    Effect.fail(new NonRetryableJobError(cause.message, { cause })),
+  ),
+);
 
 const WEBHOOK_TIMEOUT = "10 minutes";
 
@@ -290,11 +314,9 @@ export const executeAutomationStep = Effect.fn("executeAutomationStep")(function
     case "start_task":
       return yield* runStartTask(step, context, options);
     case "insert_row":
-      return yield* runInsertRow(step, context).pipe(asAutomation);
     case "update_row":
-      return yield* runUpdateRow(step, context).pipe(asAutomation);
     case "upsert_row":
-      return yield* runUpsertRow(step, context).pipe(asAutomation);
+      return yield* runRowStep(step, context).pipe(asAutomation);
     case "webhook":
       return yield* runWebhook(step, context);
     case "send_notification":
