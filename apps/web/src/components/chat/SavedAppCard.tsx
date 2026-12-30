@@ -49,6 +49,7 @@ export function SavedAppCard({ app }: { app: SavedApp }) {
       <span
         className={cn(
           buttonVariants(),
+          "motion-safe:group-active:scale-97",
           hasSeenMaking &&
             "animate-in duration-200 ease-out fade-in-0 zoom-in-95 motion-reduce:zoom-in-100",
         )}
