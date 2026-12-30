@@ -133,16 +133,17 @@ const ask = (child: ChildProcess, message: EntityQuery) =>
 export const queryEntities = Effect.fnUntraced(function* ({
   maxCharacters = MAX_CHARACTERS,
   ...input
-}: Omit<EntityQuery, "file" | "maxCharacters"> & { maxCharacters?: number }) {
+}: Omit<EntityQuery, "file" | "maxCharacters" | "timeZone"> & { maxCharacters?: number }) {
   const { processes } = yield* EntityQueries;
   const file = yield* query((db) => getDatabaseFile(db.$client));
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   const child = yield* Pool.get(processes).pipe(
     Effect.timeoutOrElse({
       duration: WAIT_LIMIT,
       orElse: () => Effect.fail(new TooManyQueries()),
     }),
   );
-  const answer = yield* ask(child, { ...input, maxCharacters, file }).pipe(
+  const answer = yield* ask(child, { ...input, maxCharacters, file, timeZone }).pipe(
     Effect.timeoutOrElse({
       duration: TIME_LIMIT,
       orElse: () => Effect.fail(new QueryTooSlow()),

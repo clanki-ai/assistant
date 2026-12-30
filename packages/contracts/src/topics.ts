@@ -30,6 +30,7 @@ export const topics = {
   mcpServers: "mcp-servers",
   notes: "notes",
   aiSettings: "ai-settings",
+  timeZone: "time-zone",
   /** Which devices have access. */
   devices: "devices",
   /** Whether Connect is on, and what this server knows of the relay. */

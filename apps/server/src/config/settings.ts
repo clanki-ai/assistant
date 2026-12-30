@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
 import { describeIssues } from "@clanki/contracts/parse";
+import { timeZoneNameSchema } from "@clanki/contracts/api/time-zone";
 import { nonEmptyStringSchema, withDefault } from "@clanki/contracts/schema";
 import { isProviderName } from "@clanki/providers";
 
@@ -32,6 +33,8 @@ const settingsSchema = Schema.Struct({
     }),
     {},
   ),
+  /** For all of Clanki. Null follows the computer that it runs on. */
+  timeZone: withDefault(Schema.NullOr(timeZoneNameSchema), null),
   updates: withDefault(
     Schema.Struct({
       /** Whether a server without the desktop app installs new versions itself. Null means yes. */

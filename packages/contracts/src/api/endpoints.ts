@@ -76,6 +76,7 @@ import {
   startSignInSchema,
 } from "./schemas.ts";
 import { switchTailscaleSchema, tailscaleStateSchema } from "./tailscale.ts";
+import { chooseTimeZoneSchema, timeZoneSchema } from "./time-zone.ts";
 
 const isTrue = Schema.Literal(true);
 
@@ -88,6 +89,10 @@ export const aiProvidersApi = defineApi("/api/ai-provider", {
 export const aiSettingsApi = defineApi("/api/ai-settings", {
   GET: readEndpoint({ data: aiSettingsSchema, topics: () => [topics.aiSettings] }),
   PATCH: endpoint({ body: chooseModelSchema, data: chooseModelSchema }),
+});
+export const timeZoneApi = defineApi("/api/time-zone", {
+  GET: readEndpoint({ data: timeZoneSchema, topics: () => [topics.timeZone] }),
+  PUT: endpoint({ body: chooseTimeZoneSchema, data: timeZoneSchema }),
 });
 /** Of the vendor. */
 export const modelsApi = defineApi("/api/ai-provider/$provider/models", {

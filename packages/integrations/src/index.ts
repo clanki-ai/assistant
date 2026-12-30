@@ -40,7 +40,12 @@ export { listIntegrations, requireIntegration } from "./integrations.ts";
 export { IntegrationSettings } from "./settings.ts";
 export { failInterruptedSyncRuns } from "./sync-runs.ts";
 /** Only iCloud has calendars. */
-export { chooseCalendar, listIcloudCalendars, type IcloudSync } from "./icloud/icloud-sync.ts";
+export {
+  chooseCalendar,
+  listIcloudCalendars,
+  startIcloud,
+  type IcloudSync,
+} from "./icloud/icloud-sync.ts";
 /** What the AI and automations can do in those calendars. */
 export {
   callIcloudTool,
