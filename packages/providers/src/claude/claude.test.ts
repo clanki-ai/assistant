@@ -9,9 +9,9 @@ import { assert, afterAll, beforeAll, describe, expect, it, vi } from "vite-plus
 import { z } from "zod";
 
 import { collect, describeSessions, type ModelStep } from "../testing/session-contract.ts";
-import type { AiError } from "../errors.ts";
+import { type AiError, ToolFailed } from "../errors.ts";
 import { MemoryToolCallStore } from "../testing/memory-tool-call-store.ts";
-import type { AgentSession, SessionOptions } from "../types.ts";
+import type { AgentSession, AgentTool, SessionOptions } from "../types.ts";
 import { createClaudeProvider } from "./index.ts";
 import { ClaudeGuard, toClaudeToolName } from "./lockdown.ts";
 import { findProgram } from "./program.ts";
@@ -431,6 +431,66 @@ describe.skipIf(!claude)("Claude", () => {
       { type: "done" },
     ]);
     expect(JSON.stringify(api.requests().at(-1)?.messages)).toContain("Find milk");
+  });
+
+  const openWithEndingTool = (execute: AgentTool["execute"]) =>
+    openSession({
+      tools: [
+        {
+          name: "stay_silent",
+          description: "Ends the answer",
+          inputSchema: z.object({}),
+          needsApproval: false,
+          endsTurn: true,
+          execute,
+        },
+      ],
+    });
+  const readSent = () => JSON.stringify(api.requests().at(-1)?.messages);
+
+  describe("an answer without text", () => {
+    const NOTHING = { type: "text", text: "" } as const;
+    const quiet = {
+      type: "tool_use",
+      id: "quiet",
+      name: toClaudeToolName("stay_silent"),
+      input: {},
+    } as const;
+    it("is complete after a tool that ends the turn, and the chat goes on after it", async () => {
+      const session = openWithEndingTool(() => Effect.succeed("Silent."));
+      api.script(quiet, { type: "text", text: "Nothing new." });
+
+      const events = await collect(session, { text: "A report" });
+
+      expect(events.map(({ type }) => type)).toStrictEqual([
+        "tool-call",
+        "tool-running",
+        "tool-finished",
+        "done",
+      ]);
+      expect(api.requests()).toHaveLength(1);
+
+      api.script({ type: "text", text: "Hi." });
+      expect(await collect(session, { text: "Hello" })).toMatchObject([
+        { type: "text", delta: "Hi." },
+        { type: "done", stopped: false },
+      ]);
+      expect(readSent()).toMatch(/A report.*Silent\..*Hello/);
+      expect(readSent()).not.toContain("no visible output");
+    });
+
+    it.each([
+      ["without such a tool", []],
+      ["when that tool failed", [quiet]],
+    ])("makes Claude Code ask for one %s", async (_, calls) => {
+      const session = openWithEndingTool(() => Effect.fail(new ToolFailed("Refused.")));
+      api.script(...calls, NOTHING, { type: "text", text: "Here it is." });
+
+      const events = await collect(session, { text: "A report" });
+
+      expect(readSent()).toContain("no visible output");
+      expect(events).toContainEqual({ type: "text", delta: "Here it is." });
+    });
   });
 
   it("asks for a sign-in when Anthropic refuses the current one", async () => {
