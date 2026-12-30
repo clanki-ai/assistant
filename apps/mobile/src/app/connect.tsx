@@ -1,5 +1,12 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, Keyboard, View } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
+  LinearTransition,
+  ReduceMotion,
+} from "react-native-reanimated";
 
 import { openSession } from "@clanki/client/data/session";
 import { getSpace } from "@clanki/client/platform";
@@ -20,6 +27,12 @@ import { Page } from "#/components/page.tsx";
 import { TextField } from "#/components/text-field.tsx";
 import { listenForLinks } from "#/lib/opened-link.ts";
 import { getNotice } from "#/lib/session.ts";
+
+/** In step with the keyboard. */
+const MOVE = LinearTransition.duration(200);
+const APPEAR = FadeIn.duration(200).reduceMotion(ReduceMotion.Never);
+/** At once with Reduce Motion, because the title is then already in its place. */
+const VANISH = FadeOut.duration(200);
 
 const LINK_ERRORS: Record<PairingLinkProblem, string> = {
   "not-a-link": "This is not a link that connects a phone.",
@@ -84,26 +97,36 @@ export default function ConnectScreen() {
   useEffect(() => listenForLinks(onOpenedLink), []);
 
   return (
-    <Page hasTextField>
+    <Page hasTextField keepsOffset={!wasGuest}>
       <ErrorAlert title={notice?.title ?? ""} error={notice?.error} />
       {wasGuest ? (
         <BodyText>Do you have a new link? Open it on this phone, or scan its code.</BodyText>
       ) : (
-        <View style={{ alignItems: "center", gap: 16, paddingVertical: 12 }}>
-          {/* The keyboard would push it behind the clock. */}
-          {isTyping ? null : <ClankiMark size={64} />}
-          <View style={{ gap: 8 }}>
-            <HeadlineText>Connect to your Clanki</HeadlineText>
+        <LayoutAnimationConfig skipEntering>
+          <View style={{ alignItems: "center", gap: 16, paddingVertical: 12 }}>
+            {/* The keyboard would push it behind the clock. */}
             {isTyping ? null : (
-              <BodyText isCentered isMuted>
-                {WHERE_TO_GET_A_LINK}
-              </BodyText>
+              <Animated.View entering={APPEAR} exiting={VANISH}>
+                <ClankiMark size={64} />
+              </Animated.View>
             )}
+            <Animated.View layout={MOVE} style={{ alignSelf: "stretch", gap: 8 }}>
+              <HeadlineText>Connect to your Clanki</HeadlineText>
+              {isTyping ? null : (
+                <Animated.View entering={APPEAR} exiting={VANISH}>
+                  <BodyText isCentered isMuted>
+                    {WHERE_TO_GET_A_LINK}
+                  </BodyText>
+                </Animated.View>
+              )}
+            </Animated.View>
           </View>
-        </View>
+        </LayoutAnimationConfig>
       )}
-      <CodeScanner isPrimary={!hasLink} onScan={(code) => void connect(code)} />
-      <View style={{ gap: 12 }}>
+      <Animated.View layout={MOVE}>
+        <CodeScanner isPrimary={!hasLink} onScan={(code) => void connect(code)} />
+      </Animated.View>
+      <Animated.View layout={MOVE} style={{ gap: 12 }}>
         <TextField
           accessibilityLabel="Pairing link"
           placeholder="Or paste a link"
@@ -123,13 +146,15 @@ export default function ConnectScreen() {
             onPress={() => void connect(text)}
           />
         ) : null}
-      </View>
+      </Animated.View>
       <ErrorAlert title="Could not connect" error={linkError ?? pairing.error} />
       {wasGuest ? null : (
-        <BodyText isCentered isMuted>
-          Did someone invite you to see what they share? Open their link on this phone, or scan its
-          code.
-        </BodyText>
+        <Animated.View layout={MOVE}>
+          <BodyText isCentered isMuted>
+            Did someone invite you to see what they share? Open their link on this phone, or scan
+            its code.
+          </BodyText>
+        </Animated.View>
       )}
     </Page>
   );
