@@ -1,12 +1,15 @@
 import { useRouter } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { chatTasksQuery } from "@clanki/client/data/chats";
 import { getOngoingWork } from "@clanki/client/tasks";
 import { ActivityDot } from "#/components/activity-dot.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { FoldArrow } from "#/components/fold-arrow.tsx";
+import { fadeIn } from "#/lib/motion.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -53,22 +56,18 @@ export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
             </Pressable>
           ) : null}
           {work.type === "one" ? (
-            <Line
-              text={`Working on: ${work.task.title}`}
-              icon="chevron.right"
-              onPress={() => open(work.task.id)}
-            />
+            <Line text={`Working on: ${work.task.title}`} onPress={() => open(work.task.id)} />
           ) : null}
           {work.type === "several" ? (
             <>
               <Line
                 text={`Working on ${work.tasks.length} things`}
-                icon={isOpen ? "chevron.up" : "chevron.down"}
                 isExpanded={isOpen}
                 onPress={() => setIsOpen(!isOpen)}
               />
-              {isOpen
-                ? work.tasks.map(({ id, title }) => (
+              {isOpen ? (
+                <Animated.View entering={fadeIn(150)}>
+                  {work.tasks.map(({ id, title }) => (
                     <Pressable
                       key={id}
                       accessibilityRole="button"
@@ -79,8 +78,9 @@ export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
                         {title}
                       </Text>
                     </Pressable>
-                  ))
-                : null}
+                  ))}
+                </Animated.View>
+              ) : null}
             </>
           ) : null}
         </View>
@@ -91,12 +91,12 @@ export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
 
 type LineProps = {
   text: string;
-  icon: SymbolViewProps["name"];
+  /** Of a line that opens the list below it, and not another screen. */
   isExpanded?: boolean;
   onPress: () => void;
 };
 
-function Line({ text, icon, isExpanded, onPress }: LineProps) {
+function Line({ text, isExpanded, onPress }: LineProps) {
   const colors = useColors();
   return (
     <Pressable
@@ -109,7 +109,11 @@ function Line({ text, icon, isExpanded, onPress }: LineProps) {
       <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.mutedText, fontSize: 15 }}>
         {text}
       </Text>
-      <SymbolView name={icon} size={11} weight="semibold" tintColor={colors.mutedText} />
+      {isExpanded === undefined ? (
+        <SymbolView name="chevron.right" size={11} weight="semibold" tintColor={colors.mutedText} />
+      ) : (
+        <FoldArrow isOpen={isExpanded} />
+      )}
     </Pressable>
   );
 }

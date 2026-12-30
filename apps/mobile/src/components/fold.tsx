@@ -1,7 +1,9 @@
-import { SymbolView } from "expo-symbols";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text } from "react-native";
+import Animated from "react-native-reanimated";
 
+import { FoldArrow } from "#/components/fold-arrow.tsx";
+import { fadeIn } from "#/lib/motion.ts";
 import { useColors } from "#/lib/theme.ts";
 
 export function Fold({ title, children }: { title: string; children: ReactNode }) {
@@ -19,14 +21,13 @@ export function Fold({ title, children }: { title: string; children: ReactNode }
         <Text style={{ flexShrink: 1, color: colors.mutedText, fontSize: 15, lineHeight: 21 }}>
           {title}
         </Text>
-        <SymbolView
-          name={isOpen ? "chevron.up" : "chevron.down"}
-          size={11}
-          weight="semibold"
-          tintColor={colors.mutedText}
-        />
+        <FoldArrow isOpen={isOpen} />
       </Pressable>
-      {isOpen ? children : null}
+      {isOpen ? (
+        <Animated.View entering={fadeIn(150)} style={{ gap: 8 }}>
+          {children}
+        </Animated.View>
+      ) : null}
     </>
   );
 }
