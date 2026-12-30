@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import * as Schema from "effect/Schema";
 
 import { parseBody, parseQuery, readJson } from "./response.ts";
-import type { Session } from "#/lib/auth/sessions.ts";
+import type { Session } from "#/lib/auth/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { testSession } from "#/test/session.ts";
 import { updateEntitySchema } from "@clanki/contracts/ontology/types";
 
 let session: Session | null;
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed(session),
 }));
 beforeEach(() => {

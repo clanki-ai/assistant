@@ -84,6 +84,13 @@ const forbidden: IForbiddenRuleType[] = [
     to: { path: "^apps/server/src/lib/chats/", pathNot: String.raw`/index\.ts$` },
   },
   {
+    name: "auth-through-its-index",
+    comment: "The other files are how signing in works inside.",
+    severity: "error",
+    from: { path: "^apps/server/", pathNot: "^apps/server/src/lib/auth/" },
+    to: { path: "^apps/server/src/lib/auth/", pathNot: String.raw`/index\.ts$` },
+  },
+  {
     name: "local-sign-in-not-deployed",
     comment:
       "Whoever reaches it can sign in as anyone, so only the local Worker and tests have it.",

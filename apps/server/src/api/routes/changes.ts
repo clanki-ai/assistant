@@ -5,7 +5,7 @@ import { changesApi } from "@clanki/contracts/api/endpoints";
 import { followChanges } from "@clanki/db/changes";
 
 import { streamEvents } from "#/lib/api/event-stream.ts";
-import { whileSessionLasts } from "#/lib/auth/sessions.ts";
+import { whileSessionLasts } from "#/lib/auth/index.ts";
 import { followSpaceChanges } from "#/lib/spaces/changes.ts";
 
 export const changesRoute = defineRoute(changesApi, {

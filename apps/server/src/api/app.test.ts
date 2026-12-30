@@ -9,7 +9,8 @@ import { createApp } from "./app.ts";
 import { defineRoute } from "./route.ts";
 
 const getSession = vi.fn<() => typeof testSession | null>(() => testSession);
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed(getSession()),
 }));
 

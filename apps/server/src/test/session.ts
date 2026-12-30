@@ -1,4 +1,4 @@
-import type { Session } from "#/lib/auth/sessions.ts";
+import type { Session } from "#/lib/auth/index.ts";
 
 const now = new Date();
 

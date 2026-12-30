@@ -4,14 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as contracts from "@clanki/contracts/api/endpoints";
 import { AppError } from "@clanki/contracts/errors";
 import { isProtectedApiRequest, TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
-import type { Session } from "#/lib/auth/sessions.ts";
+import type { Session } from "#/lib/auth/index.ts";
 import { answer } from "#/server.ts";
 import { testSession } from "#/test/session.ts";
 
 import { routes } from "./routes.ts";
 
 let session: Session | null;
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed(session),
 }));
 const WORK_BEGINS = 418;

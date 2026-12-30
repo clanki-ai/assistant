@@ -3,9 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { jobs, oneTimeLinks, sessions, spaceMembers, spaces } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
-import { readSessionCookie } from "#/lib/auth/cookie.ts";
-import { createOneTimeLink, saveOneTimeToken } from "#/lib/auth/links.ts";
-import { createSession, deleteAllSessions, findSession } from "#/lib/auth/sessions.ts";
+import {
+  createOneTimeLink,
+  createSession,
+  deleteAllSessions,
+  getSessionFromRequest,
+  saveOneTimeToken,
+} from "#/lib/auth/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 
 import { exchangeForSession } from "./exchange.ts";
@@ -15,6 +19,8 @@ const PUBLIC = "https://clanki.example";
 const TUNNEL = "https://tunnel.example";
 const SECRET = "the-local-secret";
 const auth = { baseUrl: PUBLIC, trustedOrigins: [PUBLIC, LOCAL, TUNNEL] };
+
+vi.stubEnv("CLANKI_HOME", "/nonexistent");
 
 const database = setUpTestDatabase();
 
@@ -48,9 +54,9 @@ async function createLink(): Promise<string> {
 
 const toCookieHeader = (setCookie: string) => setCookie.replace(/;.*/, "");
 
-function openSession(setCookie: string, origin = LOCAL) {
+function findSession(setCookie: string, origin = LOCAL) {
   const request = new Request(origin, { headers: { cookie: toCookieHeader(setCookie) } });
-  return runEffect(findSession(readSessionCookie(request, auth.trustedOrigins), "cookie"));
+  return runEffect(getSessionFromRequest(request));
 }
 
 describe("one-time links", () => {
@@ -106,11 +112,12 @@ describe("the phone app", () => {
 
     expect(response.headers.get("set-cookie")).toBeNull();
     const token = response.data?.token ?? "";
-    expect(await runEffect(findSession(token, "bearer"))).toMatchObject({
+    const request = new Request(LOCAL, { headers: { authorization: `Bearer ${token}` } });
+    expect(await runEffect(getSessionFromRequest(request))).toMatchObject({
       kind: "app",
       device: "iPhone",
     });
-    expect(await openSession(browser)).not.toBeNull();
+    expect(await findSession(browser)).not.toBeNull();
   });
 
   it.each<Record<string, string>>([{ origin: LOCAL }, { "sec-fetch-site": "same-origin" }])(
@@ -128,7 +135,7 @@ describe("the phone app", () => {
 
 describe("the local secret", () => {
   it("opens a desktop session", async () => {
-    expect(await openSession(await exchange({ secret: SECRET }))).toMatchObject({
+    expect(await findSession(await exchange({ secret: SECRET }))).toMatchObject({
       kind: "desktop",
       userId: "user-1",
     });
@@ -182,8 +189,8 @@ describe("sessions", () => {
     const headers = { cookie: toCookieHeader(first) };
     const second = await exchange({ link: await createLink() }, { headers });
 
-    expect(await openSession(first)).toBeNull();
-    expect(await openSession(second)).toMatchObject({ kind: "browser" });
+    expect(await findSession(first)).toBeNull();
+    expect(await findSession(second)).toMatchObject({ kind: "browser" });
   });
 
   it("can all be ended at once, with the links that were not used yet", async () => {
@@ -194,7 +201,7 @@ describe("sessions", () => {
     const link = await createLink();
     await runEffect(deleteAllSessions);
 
-    expect(await Promise.all(cookies.map((cookie) => openSession(cookie)))).toStrictEqual([
+    expect(await Promise.all(cookies.map((cookie) => findSession(cookie)))).toStrictEqual([
       null,
       null,
     ]);
@@ -211,7 +218,7 @@ describe("sessions", () => {
       { origin: "http://clanki.example" },
     );
     expect(secure).toMatch(/^__Host-clanki_session=.+; Path=\/; .*HttpOnly; SameSite=Lax; Secure$/);
-    expect(await openSession(secure, PUBLIC)).not.toBeNull();
+    expect(await findSession(secure, PUBLIC)).not.toBeNull();
   });
 
   it("and links are stored without what opens them", async () => {

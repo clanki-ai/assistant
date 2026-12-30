@@ -23,7 +23,8 @@ import { announce } from "@clanki/db/changes";
 import { oneTimeLinks } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
-import { createSession, deleteSession, findSession } from "#/lib/auth/sessions.ts";
+import { createSession, deleteSession, getSessionFromRequest } from "#/lib/auth/index.ts";
+import { TUNNEL_ORIGIN } from "#/lib/auth-policy.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { findInviteNeed } from "#/lib/spaces/members.ts";
 import { answerDevice } from "#/server.ts";
@@ -167,7 +168,8 @@ async function pair({ signIn, token }: Awaited<ReturnType<typeof setUpPhone>>) {
   const answer = await signIn({ link: token, app: "iPhone" });
   const schema = Schema.fromJsonString(apiSuccessSchema(Schema.Struct({ token: Schema.String })));
   const bearer = Schema.decodeUnknownSync(schema)(await answer.text()).data.token;
-  const session = await runEffect(findSession(bearer, "bearer"));
+  const headers = { authorization: `Bearer ${bearer}` };
+  const session = await runEffect(getSessionFromRequest(new Request(TUNNEL_ORIGIN, { headers })));
   return { bearer, session };
 }
 

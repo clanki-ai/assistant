@@ -4,7 +4,7 @@ import { defineRoute } from "#/api/route.ts";
 import { chatEventsApi } from "@clanki/contracts/api/endpoints";
 
 import { streamEvents } from "#/lib/api/event-stream.ts";
-import { whileSessionLasts } from "#/lib/auth/sessions.ts";
+import { whileSessionLasts } from "#/lib/auth/index.ts";
 import { followChat } from "#/lib/chats/index.ts";
 
 export const chatEventsRoute = defineRoute(chatEventsApi, {

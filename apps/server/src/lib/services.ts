@@ -15,9 +15,8 @@ import { Vm } from "@clanki/vm";
 import { getConfig } from "#/config/index.ts";
 import { AiRequests } from "#/lib/ai/requests.ts";
 import { SignIns } from "#/lib/ai/sign-in.ts";
-import { FailureLimiter } from "#/lib/auth/limiter.ts";
+import { authLayer } from "#/lib/auth/index.ts";
 import { PhoneAddress } from "#/lib/phone-address.ts";
-import { SessionEnds } from "#/lib/auth/session-end.ts";
 import { Tailscale } from "#/lib/tailscale.ts";
 import { automationsLayer } from "#/lib/automations.ts";
 import { AutomaticUpdates } from "#/lib/automatic-updates.ts";
@@ -38,11 +37,10 @@ const layer = jobRunnerLayer.pipe(
       AiRequests.layer,
       AutomaticUpdates.layer,
       Connect.layer,
-      FailureLimiter.layer,
       PhoneAddress.layer,
-      SessionEnds.layer,
       SignIns.layer,
       Tailscale.layer,
+      authLayer,
       chatsLayer,
       integrationsLayer,
       integrationSettings,

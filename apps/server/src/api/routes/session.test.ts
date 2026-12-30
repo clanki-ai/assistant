@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { createOneTimeLink } from "#/lib/auth/links.ts";
-import { findSession } from "#/lib/auth/sessions.ts";
+import { createOneTimeLink, getSessionFromRequest } from "#/lib/auth/index.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { oneTimeLinks } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
@@ -42,8 +41,9 @@ it("finishes a sign-in that has used its link when the server stops", async () =
   await stopping;
 
   expect(await database.db.$count(oneTimeLinks)).toBe(0);
-  const token = /[=]([^;]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1] ?? "";
-  expect(await runEffect(findSession(token, "cookie"))).toMatchObject({ kind: "browser" });
+  const cookie = (response.headers.get("set-cookie") ?? "").replace(/;.*/, "");
+  const request = new Request("http://127.0.0.1:3000", { headers: { cookie } });
+  expect(await runEffect(getSessionFromRequest(request))).toMatchObject({ kind: "browser" });
 });
 
 it("does not keep the server from stopping while a credential is still being sent", async () => {

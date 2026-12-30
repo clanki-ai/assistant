@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { defineRoute } from "#/api/route.ts";
 import { pairingLinksApi } from "@clanki/contracts/api/endpoints";
 
-import { createOneTimeLink } from "#/lib/auth/links.ts";
+import { createOneTimeLink } from "#/lib/auth/index.ts";
 import { isConnectOn } from "#/lib/connect/devices.ts";
 import { createConnectLink } from "#/lib/connect/link.ts";
 import { getPhoneAddress } from "#/lib/phone-address.ts";

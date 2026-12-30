@@ -12,7 +12,7 @@ import { query } from "@clanki/db/service";
 import { lockDataDirectory } from "@clanki/db/startup";
 import { createEntity } from "@clanki/ontology/entities";
 import { createLink } from "@clanki/ontology/links";
-import { createOneTimeLink, redeemLink } from "#/lib/auth/links.ts";
+import { createOneTimeLink, redeemCredential } from "#/lib/auth/index.ts";
 // `start()` loads it again for each test. Reading all of its files the first time takes seconds, and
 // would count towards the time limit of the first test.
 await import("#/lib/runtime.ts");
@@ -91,9 +91,16 @@ it("makes links worthless that were created before it started", async () => {
   await stop?.();
 
   const runAgain = await start();
-  const redeem = (url: string) => runAgain(redeemLink(new URL(url).hash.slice(1)));
-  expect(await redeem(link)).toBeNull();
-  expect(await redeem((await runAgain(createOneTimeLink(address))).href)).not.toBeNull();
+  const redeem = (url: string) =>
+    runAgain(
+      redeemCredential(
+        { link: new URL(url).hash.slice(1) },
+        { address: "192.0.2.1", getLocalSecret: () => "the-local-secret" },
+      ),
+    );
+  await expect(redeem(link)).rejects.toMatchObject({ status: 401 });
+  const { href: newLink } = await runAgain(createOneTimeLink(address));
+  await expect(redeem(newLink)).resolves.toBeDefined();
 });
 
 const listIndexes = query(async (db) =>

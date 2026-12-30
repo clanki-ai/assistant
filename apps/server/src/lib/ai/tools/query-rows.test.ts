@@ -21,7 +21,8 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
   const provider = createScriptedProvider({ runTurn: (turn) => runTurn(turn) });
   return { ...(await importOriginal()), createProvider: () => provider };
 });
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed(testSession),
 }));
 setUpTestHome();

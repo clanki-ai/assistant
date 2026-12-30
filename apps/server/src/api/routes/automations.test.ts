@@ -11,7 +11,8 @@ import { testSession } from "#/test/session.ts";
 
 import { automationRoute } from "./automations/$id.ts";
 
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed(testSession),
 }));
 

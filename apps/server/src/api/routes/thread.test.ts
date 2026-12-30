@@ -84,7 +84,8 @@ vi.mock(import("@clanki/providers"), async (importOriginal) => {
 });
 vi.mock(import("@clanki/db/changes"), { spy: true });
 vi.mock(import("#/lib/chats/store.ts"), { spy: true });
-vi.mock(import("#/lib/auth-session.ts"), () => ({
+vi.mock(import("#/lib/auth/index.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSessionFromRequest: () => Effect.succeed({ ...testSession, userId: "user-1" }),
 }));
 setUpTestHome();

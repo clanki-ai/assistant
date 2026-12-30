@@ -10,7 +10,7 @@ import { type Database, type Db, query } from "@clanki/db/service";
 import { sessions } from "@clanki/db/schema";
 import type { SendNotification } from "@clanki/engine/automations";
 import { enqueueJob, type JobType, NonRetryableJobError } from "@clanki/engine/jobs";
-import type { Session } from "#/lib/auth/sessions.ts";
+import type { Session } from "#/lib/auth/index.ts";
 import { captureError } from "#/lib/sentry/capture.ts";
 
 /**

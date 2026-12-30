@@ -12,8 +12,13 @@ import { Db, query } from "@clanki/db/service";
 import { setUpTestDatabase } from "@clanki/db/testing";
 import { NonRetryableJobError } from "@clanki/engine/jobs";
 
-import { SessionEnds } from "./auth/session-end.ts";
-import { createSession, deleteSession, findSession } from "./auth/sessions.ts";
+import {
+  authLayer,
+  createSession,
+  deleteSession,
+  getSessionFromRequest,
+} from "#/lib/auth/index.ts";
+import { PhoneAddress } from "#/lib/phone-address.ts";
 import {
   checkReceipt,
   hasNotifications,
@@ -26,7 +31,7 @@ import {
   turnOnNotifications,
 } from "./notifications.ts";
 
-const services = Layer.merge(Db.layer, SessionEnds.layer);
+const services = Layer.mergeAll(Db.layer, PhoneAddress.layer, authLayer);
 const PHONE = "ExponentPushToken[phone]";
 const TABLET = "ExponentPushToken[tablet]";
 const about = { chatId: "chat-1", about: "answer" } as const;
@@ -41,6 +46,7 @@ const parseBody = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown)
 const sentBodies = () => expo.mock.calls.map(([, init]) => parseBody(init?.body));
 
 setUpTestDatabase();
+vi.stubEnv("CLANKI_HOME", "/nonexistent");
 beforeEach(() => {
   expo.mockReset();
   vi.stubGlobal("fetch", expo);
@@ -51,7 +57,11 @@ afterEach(() => {
 
 const openSession = Effect.fnUntraced(function* (kind: "app" | "browser") {
   const token = yield* createSession(kind);
-  const session = yield* findSession(token, kind === "app" ? "bearer" : "cookie");
+  const headers =
+    kind === "app"
+      ? { authorization: `Bearer ${token}` }
+      : { cookie: `clanki_session_3000=${token}` };
+  const session = yield* getSessionFromRequest(new Request("http://127.0.0.1:3000", { headers }));
   return session ?? (yield* Effect.die("No session"));
 });
 const connect = Effect.fnUntraced(function* (pushToken: string) {

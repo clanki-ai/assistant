@@ -11,8 +11,7 @@ import { announce } from "@clanki/db/changes";
 import { oneTimeLinks, sessions, spaceMembers, spaces } from "@clanki/db/schema";
 import { query } from "@clanki/db/service";
 
-import { announceEnd } from "#/lib/auth/session-end.ts";
-import { getLastUse, type Guest } from "#/lib/auth/sessions.ts";
+import { announceEnd, getLastUse, type Guest } from "#/lib/auth/index.ts";
 import { isConnectOn } from "#/lib/connect/devices.ts";
 import { createInviteLink, requireRoomForDevice } from "#/lib/connect/link.ts";
 import { getConnectState } from "#/lib/connect/service.ts";

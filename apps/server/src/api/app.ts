@@ -1,7 +1,6 @@
 import { apiError, handleApiError } from "#/lib/api/response.ts";
 import { getAccess, isApiPath, isProtectedApiRequest } from "#/lib/auth-policy.ts";
-import { getSessionFromRequest } from "#/lib/auth-session.ts";
-import type { Session } from "#/lib/auth/sessions.ts";
+import { getSessionFromRequest, type Session } from "#/lib/auth/index.ts";
 import { runEffect } from "#/lib/services.ts";
 
 import { findRoute, type ApiRoute } from "./route.ts";
