@@ -392,7 +392,7 @@ it.effect("sends a message only once the model that the user chose before it is 
     const choice = { provider: "grok", model: "big" };
     server.answer("GET /api/chats/1", data(makeChat("done")));
     server.answer("PATCH /api/chats/1", saved.answer);
-    server.answer("POST /api/chats/1/messages", data({ ...makeChat("done"), ...choice }));
+    server.answer("POST /api/chats/1/messages?after=1", data({ ...makeChat("done"), ...choice }));
     const chat = yield* open(chatQuery("1"));
 
     const choosing = yield* Effect.forkChild(changeChatModel({ chatId: "1", choice }));
@@ -401,12 +401,12 @@ it.effect("sends a message only once the model that the user chose before it is 
     const message = { text: "Hi", images: [] };
     const sending = yield* Effect.forkChild(sendMessage({ chatId: "1", message }));
     yield* settle;
-    expect(server.requests).not.toContain("POST /api/chats/1/messages");
+    expect(server.requests).not.toContain("POST /api/chats/1/messages?after=1");
     saved.resolve(Response.json({ data: choice }));
     yield* Fiber.join(choosing);
     yield* Fiber.join(sending);
 
-    expect(server.requests).toContain("POST /api/chats/1/messages");
+    expect(server.requests).toContain("POST /api/chats/1/messages?after=1");
   }).pipe(Effect.provide(services)),
 );
 
@@ -426,7 +426,7 @@ describe("a message that is on its way", () => {
       server.answer("GET /api/chats/1", data(makeChat("done", "Hello")));
       const chat = yield* open(chatQuery("1"));
       const late = lateAnswer();
-      server.answer("POST /api/chats/1/messages", late.answer);
+      server.answer("POST /api/chats/1/messages?after=1", late.answer);
       const sending = yield* Effect.forkChild(Effect.flip(sendMessage({ chatId: "1", message })));
       yield* settle;
       expect(toLines(chat.read().data)).toStrictEqual([
@@ -458,6 +458,89 @@ describe("a message that is on its way", () => {
         ["assistant", "running", "Hello"],
         ["user", "waiting", "Hi"],
       ]);
+    }).pipe(Effect.provide(services)),
+  );
+});
+
+const toText = (value: string) => [{ type: "text" as const, text: value }];
+
+describe("a long chat", () => {
+  const old = makeChat("done", "Hello");
+  const mine: ChatMessage = { ...makeWaiting(2), status: "done", parts: toText("Hi") };
+  const answer: ChatMessage = {
+    id: 3,
+    role: "assistant",
+    status: "running",
+    error: null,
+    parts: [],
+  };
+  const message = { text: "Hi", images: [] };
+
+  it.effect("keeps its older messages when the server sends only the new ones", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      const stream = eventStream();
+      server.answer("GET /api/chats/1", data(old));
+      server.answer(
+        "POST /api/chats/1/messages?after=1",
+        data({ ...old, messages: [mine, answer] }),
+      );
+      server.answer(`${EVENTS}?after=2`, stream.answer);
+      const chat = yield* open(chatQuery("1"));
+      yield* sendMessage({ chatId: "1", message });
+      yield* settle;
+      const begun = { ...answer, parts: toText("Good ") };
+      stream.send({ type: "chat", chat: { ...old, messages: [begun] }, after: 2 });
+      stream.send({ type: "text", delta: "day" });
+      yield* settle;
+      expect(toLines(chat.read().data)).toStrictEqual([
+        ["assistant", "done", "Hello"],
+        ["user", "done", "Hi"],
+        ["assistant", "running", "Good day"],
+      ]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("shows no message twice when an older server sends all of them", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      server.answer("GET /api/chats/1", data(old));
+      server.answer(
+        "POST /api/chats/1/messages?after=1",
+        data({ ...old, messages: [...old.messages, mine, answer] }),
+      );
+      const chat = yield* open(chatQuery("1"));
+      yield* sendMessage({ chatId: "1", message });
+      expect(chat.read().data?.messages.map(({ id }) => id)).toStrictEqual([1, 2, 3]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("asks again for a question that the user can still answer", () =>
+    Effect.gen(function* () {
+      const server = fakeServer();
+      const question = {
+        type: "question" as const,
+        id: "ask-1",
+        questions: [
+          {
+            question: "Which colour?",
+            header: "Colour",
+            multiSelect: false,
+            options: [{ label: "Red", description: "Warm" }],
+          },
+        ],
+        state: "open" as const,
+        reply: null,
+      };
+      const asking: ChatMessage = { ...answer, id: 2, status: "done", parts: [question] };
+      const later: ChatMessage = { ...answer, status: "done", parts: toText("Fine") };
+      server.answer(
+        "GET /api/chats/1",
+        data({ ...old, messages: [...old.messages, asking, later] }),
+      );
+      yield* open(chatQuery("1"));
+      yield* Effect.exit(sendMessage({ chatId: "1", message }));
+      expect(server.requests).toContain("POST /api/chats/1/messages?after=1");
     }).pipe(Effect.provide(services)),
   );
 });

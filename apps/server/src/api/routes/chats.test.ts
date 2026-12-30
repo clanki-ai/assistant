@@ -567,6 +567,27 @@ describe("chats", () => {
     ]);
   });
 
+  it("leaves out the messages that the app has already", async () => {
+    const { id } = await startChat("One");
+    const after = String((await waitForAnswer(id))?.id);
+
+    const response = await callApi(messagesRoute, "POST", {
+      params: { chatId: id },
+      query: { after },
+      body: { text: "Two" },
+    });
+    expect(parseChat(await readData(response)).messages).toMatchObject([
+      { role: "user", parts: [{ text: "Two" }] },
+      { role: "assistant" },
+    ]);
+
+    await waitForAnswer(id);
+    const events = await callApi(eventsRoute, "GET", { params: { chatId: id }, query: { after } });
+    expect(await readEvents(events)).toMatchObject([
+      { type: "chat", after: Number(after), chat: { messages: [{ role: "user" }, {}] } },
+    ]);
+  });
+
   it("ends the vendor's work and frees the chat when the services stop", async () => {
     runTurn.mockImplementationOnce(async (_turn, signal) => {
       await once(signal, "abort");

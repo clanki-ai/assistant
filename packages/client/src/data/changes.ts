@@ -13,7 +13,7 @@ export const changesQuery = defineQuery(() => ({
   live: {
     isNeeded: () => true,
     follow: (change) =>
-      requestEvents(changesApi, {}, changeEventSchema, (event) =>
+      requestEvents(changesApi.path, changeEventSchema, (event) =>
         change((changes) => applyChange(changes, event)),
       ),
   },

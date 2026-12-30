@@ -42,7 +42,7 @@ it.effect("shares one tunnel between requests, files and events", () => {
     server.answer(EVENTS, stream.answer);
     const events: string[] = [];
     const following = yield* Effect.forkChild(
-      requestEvents({ path: "/api/events" }, {}, eventSchema, ({ title }) => {
+      requestEvents("/api/events", eventSchema, ({ title }) => {
         events.push(title);
       }),
     );

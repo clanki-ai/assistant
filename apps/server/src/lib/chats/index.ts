@@ -4,7 +4,7 @@ export { startDeliveringMessages } from "./deliver-messages.ts";
 export { chatJobs, startTask } from "./jobs.ts";
 export { sendMessage, takeMessageBack } from "./messages.ts";
 export { answerQuestion } from "./questions.ts";
-export { followChat, getChat, getChatImage, getThread } from "./read-chat.ts";
+export { followChat, getChat, getChatImage, getThread, onlyAfter } from "./read-chat.ts";
 export { cancelScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
 export { getTasks } from "./tasks.ts";
 export { endThread, sendToThread } from "./thread.ts";

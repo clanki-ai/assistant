@@ -57,15 +57,24 @@ export const getChat = (chatId: string, userId: string) =>
 export const getChatImage = (chatId: string, userId: string, imageId: string) =>
   Effect.andThen(findChatRow(chatId, userId), findChatImage(chatId, imageId));
 
+/** For an app that has the messages up to this one, because a long chat takes a while to send. */
+export const onlyAfter = (chat: Chat, after: number | undefined): Chat =>
+  after === undefined ? chat : { ...chat, messages: chat.messages.filter(({ id }) => id > after) };
+
 const sendEvents = Effect.fnUntraced(function* (
   chatId: string,
   userId: string,
+  after: number | undefined,
   send: (event: ChatStreamEvent) => void,
 ) {
   const { chat, turn } = yield* loadLiveChat(chatId, userId);
   yield* Effect.callback((resume: (done: Effect.Effect<void>) => void) => {
     // All in one go, so that no event is missed or sent twice.
-    send({ type: "chat", chat: turn ? withAnswer(chat, turn) : chat });
+    send({
+      type: "chat",
+      chat: onlyAfter(turn ? withAnswer(chat, turn) : chat, after),
+      ...(after !== undefined && { after }),
+    });
     if (turn?.answer.status !== "running") {
       resume(Effect.void);
       return Effect.void;
@@ -84,8 +93,8 @@ const sendEvents = Effect.fnUntraced(function* (
 });
 
 /** Fails before there is anything to follow when the chat does not exist. */
-export const followChat = (chatId: string, userId: string) =>
+export const followChat = (chatId: string, userId: string, after: number | undefined) =>
   Effect.map(
     findChatRow(chatId, userId),
-    () => (send: (event: ChatStreamEvent) => void) => sendEvents(chatId, userId, send),
+    () => (send: (event: ChatStreamEvent) => void) => sendEvents(chatId, userId, after, send),
   );

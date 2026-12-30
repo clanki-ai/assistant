@@ -8,8 +8,10 @@ import { whileSessionLasts } from "#/lib/auth/index.ts";
 import { followChat } from "#/lib/chats/index.ts";
 
 export const chatEventsRoute = defineRoute(chatEventsApi, {
-  GET: ({ userId, session: { id: sessionId }, params }) =>
-    Effect.map(followChat(params.chatId, userId), (follow) =>
-      streamEvents("chat_events", (send) => whileSessionLasts(sessionId, follow(send))),
-    ),
+  GET: ({ userId, session: { id: sessionId }, params, readQuery }) =>
+    Effect.gen(function* () {
+      const { after } = yield* readQuery();
+      const follow = yield* followChat(params.chatId, userId, after);
+      return streamEvents("chat_events", (send) => whileSessionLasts(sessionId, follow(send)));
+    }),
 });

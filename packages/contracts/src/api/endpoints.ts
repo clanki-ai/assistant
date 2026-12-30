@@ -13,6 +13,7 @@ import { questionReplySchema } from "../chats/questions.ts";
 import { scheduledTaskSchema, taskSchema } from "../chats/tasks.ts";
 import {
   chatSchema,
+  newMessagesQuerySchema,
   toolCallDecisionSchema,
   threadMessageSchema,
   threadSchema,
@@ -153,13 +154,13 @@ export const chatApi = defineApi("/api/chats/$chatId", {
   PATCH: endpoint({ body: updateChatSchema, data: updateChatSchema }),
 });
 export const chatEventsApi = defineApi("/api/chats/$chatId/events", {
-  GET: readEndpoint({ data: notJson, topics: "none" }),
+  GET: readEndpoint({ query: newMessagesQuerySchema, data: notJson, topics: "none" }),
 });
 export const chatImageApi = defineApi("/api/chats/$chatId/images/$imageId", {
   GET: readEndpoint({ data: notJson, topics: "none" }),
 });
 export const chatMessagesApi = defineApi("/api/chats/$chatId/messages", {
-  POST: endpoint({ body: userMessageSchema, data: chatSchema }),
+  POST: endpoint({ query: newMessagesQuerySchema, body: userMessageSchema, data: chatSchema }),
 });
 /** Only for a message that still waits. */
 export const chatMessageApi = defineApi(

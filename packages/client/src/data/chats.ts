@@ -18,6 +18,7 @@ import {
   threadApi,
   toolCallApi,
 } from "@clanki/contracts/api/endpoints";
+import { buildRequest } from "@clanki/contracts/api/contract";
 import { canAnswer, type QuestionReply } from "@clanki/contracts/chats/questions";
 import { START_TASK_TOOL, startTaskSchema } from "@clanki/contracts/chats/tasks";
 import { getPageHost, READ_PAGE_TOOL, readPageSchema } from "@clanki/contracts/chats/read-page";
@@ -187,9 +188,32 @@ const withoutMessage = (chat: Chat, messageId: number): Chat => ({
   messages: chat.messages.filter(({ id }) => id !== messageId),
 });
 
+/**
+ * The last message of those that stay as they are, so that the server can leave them out. A late answer
+ * still changes an open question.
+ */
+function getSettledId({ messages }: Chat): number | undefined {
+  const next = messages.findIndex(
+    ({ status, parts }) =>
+      status === "running" ||
+      status === "waiting" ||
+      parts.some((part) => part.type === "question" && canAnswer(part)),
+  );
+  return (next === -1 ? messages : messages.slice(0, next)).at(-1)?.id;
+}
+
+/** A server from before `after` sends all messages, so those can be there twice. */
+const addOlder = (chat: Chat, { messages }: Chat, after: number): Chat => ({
+  ...chat,
+  messages: [
+    ...messages.filter(({ id }) => id <= after),
+    ...chat.messages.filter(({ id }) => id > after),
+  ],
+});
+
 function applyStreamEvent(chat: Chat, event: ChatStreamEvent): Chat {
   if (event.type === "chat") {
-    return event.chat;
+    return event.after === undefined ? event.chat : addOlder(event.chat, chat, event.after);
   }
   if (event.type === "message-added") {
     const others = withoutMessage(chat, event.message.id);
@@ -211,10 +235,17 @@ export const chatQuery = defineQuery((chatId: string) => ({
   staleAfter: 0,
   live: {
     isNeeded: isRunning,
-    follow: (change) =>
-      requestEvents(chatEventsApi, { chatId }, chatStreamEventSchema, (event) =>
-        change((chat) => applyStreamEvent(chat, event)),
-      ),
+    follow: (change, getChat) =>
+      Effect.suspend(() => {
+        const chat = getChat();
+        const { path } = buildRequest(chatEventsApi, "GET", {
+          params: { chatId },
+          query: { after: chat && getSettledId(chat)?.toString() },
+        });
+        return requestEvents(path, chatStreamEventSchema, (event) =>
+          change((current) => applyStreamEvent(current, event)),
+        );
+      }),
   },
   saved: { name: "chat", schema: chatApi.endpoints.GET.data },
 }));
@@ -312,13 +343,19 @@ export const sendMessage = Effect.fnUntraced(function* ({
   yield* choosing.withPermit(Effect.void);
   const before = chatId === undefined ? undefined : yield* peek(chatQuery(chatId));
   const sent = { message, after: getLastId(chatId, before) };
+  const settledId = before && getSettledId(before);
   const send =
     chatId === undefined
       ? request(threadApi, "POST", { body: { ...message, ...(modelChoice && { modelChoice }) } })
-      : request(chatMessagesApi, "POST", { params: { chatId }, body: message });
+      : request(chatMessagesApi, "POST", {
+          params: { chatId },
+          query: { after: settledId?.toString() },
+          body: message,
+        });
   const sending = Effect.gen(function* () {
     // Photos take a while on a mobile network.
-    const chat = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
+    const answer = yield* message.images.length > 0 ? allowTime("2 minutes")(send) : send;
+    const chat = before && settledId !== undefined ? addOlder(answer, before, settledId) : answer;
     yield* show(chatQuery(chat.id), chat);
     if (chatId === undefined) {
       const thread: Thread = { id: chat.id, activity: "running" };
