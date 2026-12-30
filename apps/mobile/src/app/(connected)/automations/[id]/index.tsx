@@ -1,7 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 
-import { automationsQuery, deleteAutomation } from "@clanki/client/data/automations";
+import {
+  automationsQuery,
+  deleteAutomation,
+  updateAutomation,
+} from "@clanki/client/data/automations";
 import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import { useMutation } from "@clanki/client/react";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
@@ -12,7 +16,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { PageTitle } from "#/components/page-title.tsx";
 import { Page } from "#/components/page.tsx";
-import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
+import { ActionRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { formatTimeAlone } from "@clanki/client/format-time";
 import { confirm } from "#/lib/ask.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -68,17 +72,23 @@ function Automation({ automation }: { automation: AutomationRecord }) {
   const { id, description, enabled, nextRunAt, definition } = automation;
   const router = useRouter();
   const colors = useColors();
+  const save = useMutation(updateAutomation);
   const usesServers = callsTool(definition);
   const connected = useScreenQuery(usesServers ? mcpServersQuery() : null);
   const servers = usesServers ? connected.data : [];
   return (
     <>
-      <Section title="This automation" hint="To change it or turn it off, ask Clanki in the chat.">
+      <Section title="This automation" hint="To change what it does, ask Clanki in the chat.">
         <RowGroup>
-          <InfoRow title="Status" value={enabled ? "On" : "Off"} />
-          {enabled && nextRunAt ? (
-            <InfoRow title="Next run" value={formatTimeAlone(nextRunAt)} />
-          ) : null}
+          <SwitchRow
+            title="Run this automation"
+            detail={enabled && nextRunAt ? `Next run: ${formatTimeAlone(nextRunAt)}` : undefined}
+            isOn={enabled}
+            isChanging={save.isPending}
+            onChange={(isOn) => save.run({ id, input: { enabled: isOn } })}
+          >
+            <ErrorAlert title="Could not turn the automation on or off" error={save.error} />
+          </SwitchRow>
           <ActionRow
             isLink
             title="Recent runs"
