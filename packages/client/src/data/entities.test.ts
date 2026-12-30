@@ -16,6 +16,7 @@ import {
 } from "../testing/server.ts";
 import {
   countDecimals,
+  describeColumnType,
   entitiesQuery,
   findTitleColumn,
   formatValue,
@@ -135,7 +136,7 @@ it("names a row by its ID when it has no text, and never by the text of a mail",
   );
 });
 
-it("shows columns and values in words, without the ID", () => {
+it("shows columns, their types and values in words, without the ID", () => {
   const managed = { type: "integer" as const, required: false, description: null, isManaged: true };
   const columns = [
     { ...managed, name: "id" },
@@ -153,10 +154,16 @@ it("shows columns and values in words, without the ID", () => {
   const reel = { name: "film_reel", columns };
   const row = { id: 7, run_time: 117, made_by_id: 3, is_read: 0 };
   const shown = getShownColumns(reel, [link]);
-  expect(shown.map((column) => [column.label, formatValue(row, column, undefined)])).toStrictEqual([
-    ["Run time", "117"],
-    ["Made by", "Film maker #3"],
-    ["Is read", "No"],
+  expect(
+    shown.map((column) => [
+      column.label,
+      describeColumnType(column),
+      formatValue(row, column, undefined),
+    ]),
+  ).toStrictEqual([
+    ["Run time", "Whole number", "117"],
+    ["Made by", "Link to Film maker", "Film maker #3"],
+    ["Is read", "Yes or no", "No"],
   ]);
   expect(getPageTitle(reel, row)).toBe("Film reel #7");
 });

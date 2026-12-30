@@ -80,6 +80,15 @@ export default function RowsScreen() {
   return (
     <>
       {title}
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon="info.circle"
+          accessibilityLabel="About this table"
+          onPress={() =>
+            router.push({ pathname: "/entities/[entity]/about", params: { entity: name } })
+          }
+        />
+      </Stack.Toolbar>
       <ItemList
         items={rows.data?.rows}
         getKey={({ id }) => String(id)}

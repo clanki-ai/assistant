@@ -7,6 +7,7 @@ import { toReadableName } from "@clanki/contracts/names";
 import {
   type ColumnRecord,
   type ColumnShape,
+  type ColumnType,
   type linkRecordSchema,
   rowRecordSchema,
   type RowValues,
@@ -124,6 +125,18 @@ export const getShownColumns = (
         target: link?.target ?? null,
       };
     });
+
+const TYPE_LABELS: Record<ColumnType, string> = {
+  text: "Text",
+  integer: "Whole number",
+  real: "Number",
+  boolean: "Yes or no",
+  date: "Date",
+  datetime: "Date and time",
+};
+
+export const describeColumnType = ({ type, target }: Pick<ShownColumn, "type" | "target">) =>
+  target === null ? TYPE_LABELS[type] : `Link to ${toReadableName(target)}`;
 
 /** For the names of the rows that another table links to. The newest 1000 are enough for a list. */
 export const rowTitlesQuery = defineQuery((entity: string, column: string) => ({
