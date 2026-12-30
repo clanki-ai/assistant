@@ -1,4 +1,5 @@
 import { authenticateAsync } from "expo-local-authentication";
+import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Share, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -9,8 +10,8 @@ import type { Device, PairingLink } from "@clanki/contracts/api/devices";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { QrCode } from "#/components/qr-code.tsx";
-import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
-import { useGrowIn } from "#/lib/motion.ts";
+import { ActionRow, InfoRow, RowGroup, RowText, Section } from "#/components/section.tsx";
+import { fadeIn, usePopIn } from "#/lib/motion.ts";
 import { useColors } from "#/lib/theme.ts";
 import { formatTime } from "@clanki/client/format-time";
 
@@ -36,11 +37,9 @@ async function confirmOwner(): Promise<"confirmed" | "cancelled"> {
 }
 
 export function ConnectDevice({ devices }: { devices: readonly Device[] }) {
-  const colors = useColors();
   const create = useMutation(replacePairingLink);
   const [shown, setShown] = useState<Shown | null>(null);
   const [checkError, setCheckError] = useState<Error | null>(null);
-  const growIn = useGrowIn(0.97, 250);
   const added = shown && devices.find(({ id }) => !shown.known.has(id));
 
   const connect = async () => {
@@ -63,15 +62,7 @@ export function ConnectDevice({ devices }: { devices: readonly Device[] }) {
       <ErrorAlert title="Could not make a link" error={checkError ?? create.error} />
       <RowGroup>
         {added ? (
-          // The group behind it has the color of the lines, which would flash.
-          <View style={{ backgroundColor: colors.card }}>
-            <Animated.View entering={growIn}>
-              <InfoRow
-                title={`${getDeviceName(added)} is connected`}
-                detail="If it is not yours, remove it from the list."
-              />
-            </Animated.View>
-          </View>
+          <ConnectedRow name={getDeviceName(added)} />
         ) : shown ? (
           <DeviceLink link={shown.link} />
         ) : null}
@@ -86,6 +77,47 @@ export function ConnectDevice({ devices }: { devices: readonly Device[] }) {
         />
       </RowGroup>
     </Section>
+  );
+}
+
+function ConnectedRow({ name }: { name: string }) {
+  const colors = useColors();
+  const popIn = usePopIn(0.7);
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        paddingVertical: 16,
+        paddingHorizontal: 16,
+        backgroundColor: colors.card,
+      }}
+    >
+      <Animated.View
+        entering={popIn}
+        style={{
+          width: 36,
+          height: 36,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 18,
+          backgroundColor: colors.success,
+        }}
+      >
+        <SymbolView name="checkmark" size={18} weight="semibold" tintColor={colors.text} />
+      </Animated.View>
+      <Animated.View
+        accessible
+        entering={fadeIn(200).delay(60)}
+        style={{ flex: 1, flexDirection: "row" }}
+      >
+        <RowText
+          title={`${name} is connected`}
+          detail="If it is not yours, remove it from the list."
+        />
+      </Animated.View>
+    </View>
   );
 }
 

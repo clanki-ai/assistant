@@ -1,4 +1,4 @@
-import { Smartphone } from "lucide-react";
+import { Check, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -129,12 +129,17 @@ function Pairing({ known }: { known: Set<string> | null }) {
 
   if (added) {
     return (
-      <DialogHeader className="animate-in duration-250 ease-out fade-in-0 zoom-in-97 motion-reduce:zoom-in-100">
-        <DialogTitle>{added.device ?? "The device"} is connected</DialogTitle>
-        <DialogDescription>
-          If it is not yours, close this and remove it from the list.
-        </DialogDescription>
-      </DialogHeader>
+      <div className="flex flex-col items-center gap-3 pt-4 text-center">
+        <span className="flex size-12 animate-in items-center justify-center rounded-full bg-success/25 duration-360 ease-spring fade-in-0 zoom-in-70 motion-reduce:zoom-in-100">
+          <Check className="size-6" aria-hidden />
+        </span>
+        <DialogHeader className="animate-in delay-60 duration-200 ease-out fill-mode-backwards fade-in-0">
+          <DialogTitle>{added.device ?? "The device"} is connected</DialogTitle>
+          <DialogDescription>
+            If it is not yours, close this and remove it from the list.
+          </DialogDescription>
+        </DialogHeader>
+      </div>
     );
   }
   return (
