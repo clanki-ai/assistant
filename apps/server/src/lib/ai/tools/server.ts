@@ -145,6 +145,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
 - A boolean is 1 or 0. An empty value is null, unless the column is required.
 - A query may take 5 seconds and give 5,000 rows, and a long answer is cut off after about 38,000 characters. So name the columns you need instead of *, leave out long texts such as the body of a mail unless you need them, and filter, group and limit in SQL.`,
       inputSchema: toToolInput(appQuerySchema),
+      returnsOutsideContent: true,
       run: (input, turnEnd) =>
         untilAborted(
           turnEnd,
@@ -173,6 +174,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
       description:
         "List the runs of the user's automations, newest first: when each one ran, what started it, the error when it failed, and what each step gave ({ skipped: true } when its condition was not met). Give automationId for the runs of one automation, and status for only those that are pending, running, success or failed. Long texts are shortened. The definition can have changed since a run.",
       inputSchema: toToolInput(searchAutomationRunsSchema),
+      returnsOutsideContent: true,
       run: (search) => describeAutomationRuns(userId, search),
     }),
     defineTool({
@@ -180,6 +182,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
       description:
         "Get what a call_tool step of an automation needs to call a tool of a connected server: serverId, tool, and the JSON Schemas of its input and output (null when the server does not say). Does not call the tool.",
       inputSchema: toToolInput(connectedToolNameSchema),
+      returnsOutsideContent: true,
       run: ({ name }) => describeConnectedTool(userId, name),
     }),
     defineTool({

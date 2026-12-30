@@ -1,3 +1,4 @@
+import { fence, neutralize } from "@clanki/providers";
 import type { TaskReport } from "@clanki/contracts/chats/tasks";
 import type { ChatMessage } from "@clanki/contracts/chats/types";
 
@@ -25,10 +26,10 @@ const OUTCOMES: Record<TaskReport["status"], string> = {
 const describeReport = ({ taskId, title, status, error, text }: TaskReport) =>
   [
     "<task_report>",
-    `From Clanki, not typed by the user. Your background task ${JSON.stringify(title)} (id ${taskId}) ended. ${OUTCOMES[status]}${error === null ? "" : ` The reason: ${error}`}`,
+    `From Clanki, not typed by the user. Your background task ${JSON.stringify(neutralize(title))} (id ${taskId}) ended. ${OUTCOMES[status]}${error === null ? "" : ` The reason: ${error}`}`,
     text === ""
       ? "It gave no answer."
-      : `${status === "done" ? "Its answer" : "What it wrote until then, which is not a finished answer"}:\n\n${text}`,
+      : `${status === "done" ? "Its answer" : "What it wrote until then, which is not a finished answer"}:\n\n${fence(text)}`,
     "</task_report>",
   ].join("\n");
 

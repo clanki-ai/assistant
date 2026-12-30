@@ -11,6 +11,7 @@ import { threadRoute } from "#/api/routes/thread.ts";
 import { chooseModelForNewChats } from "#/lib/ai/settings.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 import { callApi } from "#/test/api.ts";
+import { readFenced } from "#/test/fence.ts";
 import { setUpTestHome } from "#/test/home.ts";
 import { testSession } from "#/test/session.ts";
 
@@ -57,7 +58,7 @@ it("reads rows without approval, refuses all else, and says when an answer is to
   const results = await asked.promise;
   expect(results.map(({ isError }) => isError)).toStrictEqual([false, true, true, false]);
   const [found, write, otherTable, long] = results.map(({ text }) => text);
-  expect(found).toBe('[{"title":"Emma"}]');
+  expect(readFenced(found ?? "")).toBe('[{"title":"Emma"}]');
   expect(write).toContain("may only read rows");
   expect(otherTable).toContain("only the tables of entities");
   expect(long).toMatch(/cut off.*only the columns you need/);

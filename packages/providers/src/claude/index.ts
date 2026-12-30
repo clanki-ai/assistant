@@ -44,6 +44,7 @@ import { parseClaudeLimits } from "./limits.ts";
 import {
   allowBuiltIns,
   ClaudeGuard,
+  FENCE_SEARCH_RESULTS,
   findSearchResults,
   findWebSearches,
   LOCKDOWN_ENVIRONMENT,
@@ -437,7 +438,10 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
             // Otherwise Claude Code goes on with the prompt of the first turn, until it compacts.
             systemPrompt: { type: "custom", prompt: session.systemPrompt, snapshot: false },
             ...(session.maxSteps === undefined ? {} : { maxTurns: session.maxSteps }),
-            ...(turn.recall && { hooks: recallAfterSummary(turn.recall) }),
+            hooks: {
+              ...(webSearch && FENCE_SEARCH_RESULTS),
+              ...(turn.recall && recallAfterSummary(turn.recall)),
+            },
             includePartialMessages: true,
             thinking: { type: "adaptive", display: "summarized" },
             mcpServers: { [SERVER_NAME]: createToolServer(tools, turn) },

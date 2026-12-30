@@ -30,6 +30,7 @@ export const createReadPageTool = Effect.fnUntraced(function* (userId: string) {
 - address: the whole address, exactly as you found it in what the user wrote, a mail, a row, a search result or another page. Then it opens at once. When a mail has it in HTML, write &amp; as &. The user has to approve an address that you made up or changed, because the website sees all of it.
 - You get the text that a visitor sees, cut off when it is long, and the links on the page. address in the answer is where the page ended up.`,
     inputSchema: toToolInput(readPageSchema),
+    returnsOutsideContent: true,
     needsApproval: (input) =>
       isKnownAddress(userId, parseInput(input).address).pipe(
         Effect.map((isKnown) => !isKnown),

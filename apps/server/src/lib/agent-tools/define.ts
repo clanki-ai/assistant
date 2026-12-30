@@ -37,6 +37,7 @@ export function defineTool<Input, R>(
     inputSchema: ToolInput<Input>;
     needsApproval?: AgentTool["needsApproval"];
     endsTurn?: AgentTool["endsTurn"];
+    returnsOutsideContent?: AgentTool["returnsOutsideContent"];
     allowAlways?: ServerTool["allowAlways"];
     /** Goes on after the turn has ended, unless it looks at `turnEnd`. */
     run: (

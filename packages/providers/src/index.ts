@@ -15,6 +15,7 @@ export {
   QuestionNotOpen,
   ToolFailed,
 } from "./errors.ts";
+export { fence, neutralize } from "./outside-content.ts";
 export type { ToolCallStore } from "./tool-calls.ts";
 export type {
   AgentSession,

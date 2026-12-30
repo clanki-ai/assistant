@@ -55,6 +55,7 @@ export const createTaskTools = <R>({
     description:
       "Read the state of a background task, what it waits for from the user, and its last answer, which is empty or unfinished while it runs. For one that starts later, read its brief.",
     inputSchema: toToolInput(taskIdSchema),
+    returnsOutsideContent: true,
     run: ({ id }) => read(id),
   }),
   defineTool({
@@ -69,6 +70,7 @@ export const createTaskTools = <R>({
     description:
       "Stop a background task. What it did already stays. Returns how far it got, so no report follows. One that starts later is cancelled.",
     inputSchema: toToolInput(taskIdSchema),
+    returnsOutsideContent: true,
     run: ({ id }) => stop(id),
   }),
   defineTool({
