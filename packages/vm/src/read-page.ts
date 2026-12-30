@@ -134,7 +134,9 @@ function explain(error: string): string {
  * whole page is from a stranger.
  */
 export const readPage = Effect.fn("readPage")(function* (address: string) {
-  const browser = yield* Vm.use((vm) => vm.open("sh", ["-c", BROWSER]));
+  // Otherwise the page would show its times in UTC, and nothing would say so.
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const browser = yield* Vm.use((vm) => vm.open("env", [`TZ=${timeZone}`, "sh", "-c", BROWSER]));
   const ask = connect(browser);
   const work = Effect.gen(function* () {
     const target = yield* ask("Target.createTarget", { url: "about:blank" });
