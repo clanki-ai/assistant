@@ -92,6 +92,13 @@ const forbidden: IForbiddenRuleType[] = [
     to: { path: String.raw`^apps/account/src/local\.ts$` },
   },
   {
+    name: "auth-below-the-api",
+    comment: "Both need to know whose session it is, so they would depend on each other.",
+    severity: "error",
+    from: { path: "^apps/server/src/lib/auth/" },
+    to: { path: String.raw`^apps/server/src/lib/(api/|notifications\.ts$)` },
+  },
+  {
     name: "client-code-without-node",
     comment: "The browser or the phone uses these, and does not have what Node provides.",
     severity: "error",

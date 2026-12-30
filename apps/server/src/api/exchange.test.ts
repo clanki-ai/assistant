@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { jobs, oneTimeLinks, sessions, spaceMembers, spaces } from "@clanki/db/schema";
 import { createTestUser, setUpTestDatabase } from "@clanki/db/testing";
 
+import { readSessionCookie } from "#/lib/auth/cookie.ts";
+import { createOneTimeLink, saveOneTimeToken } from "#/lib/auth/links.ts";
+import { createSession, deleteAllSessions, findSession } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";
 
-import { readSessionCookie } from "./cookie.ts";
 import { exchangeForSession } from "./exchange.ts";
-import { createOneTimeLink, saveOneTimeToken } from "./links.ts";
-import { createSession, deleteAllSessions, findSession } from "./sessions.ts";
 
 const LOCAL = "http://127.0.0.1:3000";
 const PUBLIC = "https://clanki.example";
