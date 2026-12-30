@@ -379,9 +379,9 @@ const takeTurn = <A, E, R>(serverId: string, work: Effect.Effect<A, E, R>) =>
   });
 
 /** Saves new tokens whatever happens, because the previous ones may not work any more. */
-const withServer = <A, E>(
+const withServer = <A, E, R>(
   { id, userId }: Pick<StoredServer, "id" | "userId">,
-  use: (url: string, access: Access) => Effect.Effect<A, E>,
+  use: (url: string, access: Access) => Effect.Effect<A, E, R>,
   /** What this tells about the server, or null for nothing. */
   toContent: (
     result: Result.Result<A, E | McpSignInNeeded>,
@@ -466,6 +466,18 @@ export const readMissingLabels = Effect.gen(function* () {
   );
 });
 
+const requireTool = Effect.fnUntraced(function* (serverId: string, name: string) {
+  const [tool] = yield* query((db) =>
+    db
+      .select({ inputSchema: mcpTools.inputSchema })
+      .from(mcpTools)
+      .where(and(eq(mcpTools.serverId, serverId), eq(mcpTools.name, name))),
+  );
+  return tool
+    ? { name, inputSchema: parseJsonRecord(tool.inputSchema) }
+    : yield* Effect.fail(new McpToolNotFound());
+});
+
 /** The owner must have approved the call, if the tool asks for that. */
 export const callTool = Effect.fnUntraced(function* (
   server: Pick<StoredServer, "id" | "userId">,
@@ -475,7 +487,10 @@ export const callTool = Effect.fnUntraced(function* (
   const { calls } = yield* McpServers;
   const call = withServer(
     server,
-    (url, access) => callServerTool(url, access, name, input),
+    (url, access) =>
+      Effect.flatMap(requireTool(server.id, name), (tool) =>
+        callServerTool(url, access, tool, input),
+      ),
     (result) =>
       Result.isFailure(result) && result.failure instanceof McpSignInNeeded
         ? Result.fail(result.failure)

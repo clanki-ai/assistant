@@ -25,6 +25,20 @@ const TOOLS: Tool[] = [
 
 const MODERN_VERSION = "2026-07-28";
 
+/** The inputs that a tool marks with `x-mcp-header` must also be in the headers, as GitHub wants. */
+function findHeaderMismatch(tool: Tool | undefined, input: unknown, request: IncomingMessage) {
+  const properties = parseOrNull(jsonRecordSchema, tool?.inputSchema)?.properties;
+  const values = parseOrNull(jsonRecordSchema, input);
+  return Object.entries(parseOrNull(jsonRecordSchema, properties) ?? {}).find(([key, property]) => {
+    const header = parseOrNull(jsonRecordSchema, property)?.["x-mcp-header"];
+    return (
+      typeof header === "string" &&
+      values?.[key] !== undefined &&
+      request.headers[`mcp-param-${header.toLowerCase()}`] !== values[key]
+    );
+  })?.[0];
+}
+
 type ToolCall = { name: unknown; input: unknown };
 
 async function readText(request: IncomingMessage): Promise<string> {
@@ -148,8 +162,27 @@ export async function startNotesServer({
     } else if (method === "tools/call") {
       const given = parseOrNull(jsonRecordSchema, params);
       const call = { name: given?.name, input: given?.arguments };
+      const mismatch = isModern
+        ? findHeaderMismatch(
+            tools.find(({ name }) => name === call.name),
+            call.input,
+            request,
+          )
+        : undefined;
+      if (mismatch !== undefined) {
+        const error = { code: -32020, message: `Header mismatch for parameter ${mismatch}` };
+        sendJson(response, 400, { jsonrpc: "2.0", id, error });
+        return;
+      }
       calls.push(call);
-      sendJson(response, 200, { jsonrpc: "2.0", id, ...answerCall(call) });
+      const { result, ...rest } = answerCall(call);
+      const completed = { ...complete, ...parseOrNull(jsonRecordSchema, result) };
+      sendJson(response, 200, {
+        jsonrpc: "2.0",
+        id,
+        ...rest,
+        ...(result === undefined ? {} : { result: completed }),
+      });
     } else {
       const error = { code: -32601, message: "Method not found" };
       sendJson(response, 200, {
