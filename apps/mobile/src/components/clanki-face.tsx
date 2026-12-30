@@ -1,5 +1,13 @@
-import { View } from "react-native";
-import Animated, { steps } from "react-native-reanimated";
+import { useEffect } from "react";
+import { View, type ViewStyle } from "react-native";
+import Animated, {
+  steps,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 
 import type { FaceState } from "@clanki/client/face";
 import { useColors } from "#/lib/theme.ts";
@@ -20,15 +28,6 @@ const BLINK = {
   "100%": { transform: [{ scaleY: 1 }] },
 };
 const GLOW = { from: { opacity: 1 }, to: { opacity: 0.35 } };
-const ROCK = {
-  from: { transform: [{ rotate: "-4deg" }] },
-  to: { transform: [{ rotate: "6deg" }] },
-};
-const CHAT = {
-  from: { transform: [{ rotate: "-3deg" }] },
-  to: { transform: [{ rotate: "3deg" }] },
-};
-const TALK = { from: { transform: [{ scaleY: 0.3 }] }, to: { transform: [{ scaleY: 1 }] } };
 const ROLL = {
   "0%": { transform: [{ translateX: 3 }, { translateY: 0 }] },
   "25%": { transform: [{ translateX: 0 }, { translateY: 3 }] },
@@ -51,7 +50,7 @@ const BACK_AND_FORTH = {
   animationDirection: "alternate",
 } as const;
 
-const STILL = { head: null, antenna: null, pupil: null, light: null, eyes: null, mouth: null };
+const STILL = { antenna: null, pupil: null, light: null, eyes: null };
 const AWAKE = { ...STILL, eyes: { ...FOREVER, animationName: BLINK, animationDuration: 4400 } };
 const MOVES = {
   still: STILL,
@@ -59,14 +58,9 @@ const MOVES = {
     ...AWAKE,
     light: { ...BACK_AND_FORTH, animationName: GLOW, animationDuration: 2600 },
   },
-  writing: {
-    ...AWAKE,
-    head: { ...BACK_AND_FORTH, animationName: CHAT, animationDuration: 300 },
-    mouth: { ...BACK_AND_FORTH, animationName: TALK, animationDuration: 200 },
-  },
+  writing: AWAKE,
   thinking: {
     ...AWAKE,
-    head: { ...BACK_AND_FORTH, animationName: ROCK, animationDuration: 1500 },
     antenna: {
       ...FOREVER,
       animationName: TWITCH,
@@ -126,12 +120,13 @@ const HEAD = { at: [20, 30, 60, 48], radius: 22 } as const;
 export function ClankiFace({ size, state }: { size: number; state: FaceState }) {
   const colors = useColors();
   const moves = MOVES[state];
+  const head = useHead(state);
   // One pixel on the screen at every size.
   const edge = DRAWN / size;
   return (
     <View accessibilityElementsHidden style={{ width: size, height: size }}>
       <View style={[WHOLE, { transformOrigin: [0, 0, 0], transform: [{ scale: size / DRAWN }] }]}>
-        <Animated.View style={[WHOLE, { transformOrigin: [37, 56, 0] }, moves.head]}>
+        <Animated.View style={[WHOLE, { transformOrigin: [37, 56, 0] }, head]}>
           <View style={[WHOLE, { transformOrigin: [35, 52, 0], transform: [{ rotate: "-5deg" }] }]}>
             <Animated.View style={[WHOLE, { transformOrigin: [45, 27, 0] }, moves.antenna]}>
               <Part {...STEM} color={colors.faceEdge} edge={edge} />
@@ -169,27 +164,7 @@ export function ClankiFace({ size, state }: { size: number; state: FaceState }) 
               <Part at={[32.6, 51.6, 8.8, 8.8]} radius={4.4} color={BROWN} />
               <Part at={[37.1, 53.1, 2.8, 2.8]} radius={1.4} color={CREAM} />
             </Animated.View>
-            {state === "writing" ? (
-              <Animated.View
-                style={[
-                  {
-                    position: "absolute",
-                    left: 27.5,
-                    top: 61.5,
-                    width: 12,
-                    height: 7,
-                    borderRadius: 1,
-                    borderBottomLeftRadius: 6,
-                    borderBottomRightRadius: 6,
-                    backgroundColor: BROWN,
-                    transformOrigin: [6, 1, 0],
-                  },
-                  moves.mouth,
-                ]}
-              />
-            ) : (
-              <RestMouth />
-            )}
+            <Mouth isTalking={state === "writing"} />
           </View>
         </Animated.View>
       </View>
@@ -197,40 +172,75 @@ export function ClankiFace({ size, state }: { size: number; state: FaceState }) 
   );
 }
 
-/** A tilde: a hump up and a hump down, with straight pieces between them and at both ends. */
-const RestMouth = () => (
-  <>
-    <Part at={[38.43, 65.61, 4.6, 2.6]} radius={1.3} color={BROWN} turn={-43.7} />
-    <Hump x={41.45} isUp />
-    <Part at={[45.2, 66.3, 6.6, 2.6]} radius={1.3} color={BROWN} turn={43.7} />
-    <Hump x={49.95} isUp={false} />
-    <Part at={[53.98, 66.99, 4.6, 2.6]} radius={1.3} color={BROWN} turn={-43.7} />
-  </>
-);
+/** Turns the head from where it is, because an animation that ends makes it jump back. */
+function useHead(state: FaceState) {
+  const angle = useSharedValue(0);
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- starts an animation
+  useEffect(() => {
+    switch (state) {
+      case "writing":
+        angle.set(swing(-3, 3, 300));
+        break;
+      case "thinking":
+        angle.set(swing(-4, 6, 1500));
+        break;
+      case "resting":
+      case "still":
+        angle.set(withTiming(0, { duration: 200 }));
+    }
+  }, [angle, state]);
+  return useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.get()}deg` }] }));
+}
 
-/** The upper or lower part of a ring. */
-const Hump = ({ x, isUp }: { x: number; isUp: boolean }) => (
-  <View
-    style={{
-      position: "absolute",
-      left: x - 15,
-      top: isUp ? 60.1 : 63.32,
-      width: 5.6,
-      height: 3.78,
-      overflow: "hidden",
-    }}
-  >
-    <View
-      style={{
-        position: "absolute",
-        left: -3.7,
-        [isUp ? "top" : "bottom"]: 0,
-        width: 13,
-        height: 13,
-        borderRadius: 6.5,
-        borderWidth: 2.6,
-        borderColor: BROWN,
-      }}
-    />
-  </View>
-);
+const swing = (from: number, to: number, duration: number) =>
+  withSequence(
+    withTiming(from, { duration: duration / 2 }),
+    withRepeat(withTiming(to, { duration }), -1, true),
+  );
+
+/** A smile. The jaw opens below it, while what is above it shrinks to show the mouth. */
+function Mouth({ isTalking }: { isTalking: boolean }) {
+  const opening = useSharedValue(0);
+  // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- starts an animation
+  useEffect(() => {
+    opening.set(isTalking ? swing(0, 0.75, 200) : withTiming(0, { duration: 200 }));
+  }, [opening, isTalking]);
+  const jaw = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 + opening.get() }] }));
+  const lip = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 - opening.get() }] }));
+  return (
+    <>
+      <Animated.View style={[LOWER_PART, jaw]}>
+        <View style={[RING, { backgroundColor: BROWN }]} />
+      </Animated.View>
+      <Animated.View style={[LOWER_PART, lip]}>
+        <View style={[RING, { borderWidth: 1.3, borderColor: "transparent" }]}>
+          <View style={{ flex: 1, borderRadius: 8.2, backgroundColor: CREAM }} />
+        </View>
+      </Animated.View>
+      <View style={LOWER_PART}>
+        <View style={[RING, { borderWidth: 2.6, borderColor: BROWN }]} />
+      </View>
+      <Part at={[40.7, 65.7, 2.6, 2.6]} radius={1.3} color={BROWN} />
+      <Part at={[53.7, 65.7, 2.6, 2.6]} radius={1.3} color={BROWN} />
+    </>
+  );
+}
+
+/** Shows only the lower part of the ring in it. */
+const LOWER_PART: ViewStyle = {
+  position: "absolute",
+  left: 25.7,
+  top: 63,
+  width: 15.6,
+  height: 4.5,
+  overflow: "hidden",
+  transformOrigin: [7.8, 0, 0],
+};
+const RING = {
+  position: "absolute",
+  left: -1.7,
+  bottom: 0,
+  width: 19,
+  height: 19,
+  borderRadius: 9.5,
+} as const;

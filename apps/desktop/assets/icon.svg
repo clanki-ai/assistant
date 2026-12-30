@@ -20,7 +20,7 @@
       <circle cx="63.8" cy="51.2" r="1.7" fill="#fffbeb" />
       <circle cx="37" cy="56" r="4.4" fill="#4a1d02" />
       <circle cx="38.5" cy="54.5" r="1.4" fill="#fffbeb" />
-      <path fill="none" stroke="#4a1d02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M40 67.6q4.25 -4.4 8.5 0t8.5 0" />
+      <path fill="none" stroke="#4a1d02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M42 67a8.2 8.2 0 0 0 13 0" />
     </g>
   </g>
 </svg>
