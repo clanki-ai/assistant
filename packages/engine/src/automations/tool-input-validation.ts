@@ -21,6 +21,8 @@ const COLUMN_TYPES: Record<ColumnType, JsonType> = {
   integer: "integer",
   real: "number",
   boolean: "boolean",
+  date: "string",
+  datetime: "string",
 };
 
 const only = (type: JsonType): FoundTypes => new Set([type]);

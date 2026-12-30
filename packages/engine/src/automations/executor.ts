@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import type { AutomationStep, CallToolStep, RunContext } from "@clanki/contracts/automations/types";
 import { AiPermanentError, type AppError, isAppError } from "@clanki/contracts/errors";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
-import { insertRows, readBooleans, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
+import { insertRows, readStoredRows, updateRow, upsertMatchingRow } from "@clanki/ontology/rows";
 import { RowSource } from "@clanki/ontology/write-context";
 
 import { type JobPostponed, NonRetryableJobError } from "../jobs/index.ts";
@@ -103,7 +103,7 @@ const runInsertRow = Effect.fnUntraced(function* (
   context: RunContext,
 ) {
   const values = resolveRowValues(context, step.values);
-  const [row] = yield* readBooleans(step.entity, yield* insertRows(step.entity, [values]));
+  const [row] = yield* readStoredRows(step.entity, yield* insertRows(step.entity, [values]));
 
   return { row, created: true };
 });
@@ -118,7 +118,7 @@ const runUpdateRow = Effect.fnUntraced(function* (
     return yield* Effect.fail(new StepFailed(`Invalid row id for update_row step "${step.key}"`));
   }
   const saved = yield* updateRow(step.entity, rowId, values);
-  const [row] = yield* readBooleans(step.entity, [saved]);
+  const [row] = yield* readStoredRows(step.entity, [saved]);
 
   return { row, updated: true };
 });
@@ -138,7 +138,7 @@ const runUpsertRow = Effect.fnUntraced(function* (
   const values = { ...matchOn, ...resolveRowValues(context, step.values) };
 
   const { row: saved, created } = yield* upsertMatchingRow(step.entity, matchOn, values);
-  const [row] = yield* readBooleans(step.entity, saved ? [saved] : []);
+  const [row] = yield* readStoredRows(step.entity, saved ? [saved] : []);
 
   return { row, created };
 });

@@ -15,6 +15,7 @@ import {
   preloadLinkedNames,
   rowQuery,
 } from "@clanki/client/data/entities";
+import { preloadTimeZone } from "@clanki/client/data/time-zone";
 import { useQuery } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/names";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/_authenticated/data/$entity/$rowId")({
     await Promise.all([
       client.run(preloadEntity(params.entity)),
       client.run(preloadLinkedNames(params.entity)),
+      client.run(preloadTimeZone),
       client.run(preloadAmounts(params.entity)),
       client
         .run(preload(rowQuery(params.entity, params.rowId)))

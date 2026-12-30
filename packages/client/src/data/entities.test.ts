@@ -3,6 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { afterEach, vi } from "vite-plus/test";
 
+import type { ColumnType } from "@clanki/contracts/ontology/types";
+
 import {
   data,
   fakeRelay,
@@ -151,7 +153,7 @@ it("shows columns and values in words, without the ID", () => {
   const reel = { name: "film_reel", columns };
   const row = { id: 7, run_time: 117, made_by_id: 3, is_read: 0 };
   const shown = getShownColumns(reel, [link]);
-  expect(shown.map((column) => [column.label, formatValue(row, column)])).toStrictEqual([
+  expect(shown.map((column) => [column.label, formatValue(row, column, undefined)])).toStrictEqual([
     ["Run time", "117"],
     ["Made by", "Film maker #3"],
     ["Is read", "No"],
@@ -159,8 +161,8 @@ it("shows columns and values in words, without the ID", () => {
   expect(getPageTitle(reel, row)).toBe("Film reel #7");
 });
 
-const show = (name: string, type: "text" | "integer", value: string | number) =>
-  formatValue({ [name]: value }, { name, type, target: null });
+const show = (name: string, type: ColumnType, value: string | number, timeZone?: string) =>
+  formatValue({ [name]: value }, { name, type, target: null }, timeZone);
 
 it("shows days and times as people write them, and other values as they are", () => {
   const noon = new Date(2026, 11, 30, 12);
@@ -174,6 +176,26 @@ it("shows days and times as people write them, and other values as they are", ()
   expect(show("due_on", "text", "2026-02-31")).toBe("2026-02-31");
   expect(show("looked_at", "integer", 12)).toBe("12");
   expect(show("looked_at", "integer", 9e15)).toBe("9000000000000000");
+});
+
+it("shows a day as it is, and a time in the time zone of the user", () => {
+  const time = Date.parse("2026-12-30T23:30:00Z");
+  const format = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  });
+
+  expect(show("expected_on", "date", "2026-12-30", "Asia/Tokyo")).toBe(
+    show("due_on", "text", "2026-12-30"),
+  );
+  for (const [type, name] of [
+    ["datetime", "arrival"],
+    ["integer", "received_at"],
+  ] as const) {
+    expect(show(name, type, time, "Asia/Tokyo")).toBe(format.format(time + 9 * 60 * 60_000));
+    expect(show(name, type, time, "America/New_York")).toBe(format.format(time - 5 * 60 * 60_000));
+  }
 });
 
 const count = (...values: Array<number | null>) =>

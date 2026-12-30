@@ -26,6 +26,7 @@ import {
 } from "@clanki/contracts/ontology/types";
 import { appQuerySchema } from "@clanki/contracts/apps/query";
 import { deleteAppSchema, saveAppSchema, setAppIconSchema } from "@clanki/contracts/apps/types";
+import { getTimeZone } from "@clanki/contracts/dates";
 import { AppError } from "@clanki/contracts/errors";
 import { OFFER_SERVER_TOOL, offerServerSchema } from "@clanki/contracts/integrations/mcp";
 import { jsonRecordSchema } from "@clanki/contracts/parse";
@@ -108,7 +109,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     defineTool({
       name: "create_entity",
       description:
-        "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean. Give the table and each column a description in plain words, which the user sees before they approve: what it holds and what the values mean, with an example of a date or an amount and what it stands for.",
+        "Create a new entity and its backing table. Entity and column names must be lowercase identifiers (^[a-z][a-z0-9_]*$). Column types: text, integer, real, boolean, date (a day) and datetime (a moment). Give the table and each column a description in plain words, which the user sees before they approve: what it holds and what the values mean, with an example of a date or an amount and what it stands for.",
       inputSchema: toToolInput(createEntitySchema),
       needsApproval: true,
       run: (input) => createEntity(input),
@@ -142,7 +143,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
 
 - sql: one SELECT for SQLite, which can join, group and search. params: an array with the value for each ? in it.
 - The table of an entity is named "entity_" and then the name of the entity, such as entity_parcel for parcel. Its columns have the names that list_entities gives, and there is always an id. No other tables exist for it.
-- A boolean is 1 or 0. An empty value is null, unless the column is required.
+- A boolean is 1 or 0, a date is text such as 2026-12-30, and a datetime is milliseconds since 1970 (UTC). An empty value is null, unless the column is required.
 - A query may take 5 seconds and give 5,000 rows, and a long answer is cut off after about 38,000 characters. So name the columns you need instead of *, leave out long texts such as the body of a mail unless you need them, and filter, group and limit in SQL.`,
       inputSchema: toToolInput(appQuerySchema),
       run: (input, turnEnd) =>
@@ -204,7 +205,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
 - Let a schedule run as rarely as is still useful, and only between 8:00 and 22:00 unless the user asks for other hours. When a change of a row can start it instead, use that.
 - A watch for one thing, such as "let me know when my parcel arrives", needs an end: say in its description and brief what ends it, and a last day that makes sense. Have the brief report when that is reached. It does not stop by itself.
 - In a prompt or brief, call a table by its name in words, such as "Phone call" for phone_call, also in another language: the user then sees an icon next to it.
-- The user is in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`,
+- The user is in the time zone ${getTimeZone()}.`,
       inputSchema: toToolInput(createAutomationToolSchema),
       needsApproval: true,
       run: (input) => createAutomation(userId, { ...input, modelChoice }),

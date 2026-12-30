@@ -2,6 +2,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { fromWall, getTimeZone, toWall } from "@clanki/contracts/dates";
 import type { EventWhen } from "@clanki/contracts/integrations/icloud-events";
 
 import { InvalidEvent } from "./errors.ts";
@@ -10,25 +11,9 @@ import type { EventRow } from "./read.ts";
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-/** Rows have whole days in this time zone too. */
-export const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
 export const isTimeZone = (name: string) => Option.isSome(DateTime.zoneMakeNamed(name));
 
-/** What the clock shows there, such as 2026-01-31T09:00:00. */
-export const toWall = (time: number, timeZone: string) =>
-  DateTime.formatIsoOffset(DateTime.makeZonedUnsafe(time, { timeZone })).slice(0, 19);
-
-/** Null when the clock never shows it there. */
-function fromWall(wall: string, timeZone: string): number | null {
-  const found = DateTime.makeZoned(`${wall}Z`, { timeZone, adjustForTimeZone: true });
-  if (Option.isNone(found)) {
-    return null;
-  }
-  const time = DateTime.toEpochMillis(found.value);
-  return toWall(time, timeZone).startsWith(wall) ? time : null;
-}
-
+/** Rows have whole days in the time zone of the user too. */
 const toDate = (time: number) => toWall(time, getTimeZone()).slice(0, 10);
 
 export const addDays = (date: string, days: number) =>

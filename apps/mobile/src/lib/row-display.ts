@@ -27,13 +27,14 @@ export function formatNumber(
   row: Partial<RowValues>,
   column: Pick<ShownColumn, "name" | "type" | "target">,
   decimals: number | null,
+  timeZone: string | undefined,
 ): string | null {
   const value = row[column.name];
   if (typeof value !== "number") {
     return null;
   }
   return decimals === null
-    ? formatValue(row, column)
+    ? formatValue(row, column, timeZone)
     : value.toLocaleString(undefined, {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals,
@@ -44,11 +45,12 @@ export function formatNumber(
 export const describeRow = (
   row: Partial<RowValues>,
   columns: ReadonlyArray<Pick<ShownColumn, "name" | "type" | "target" | "label">>,
+  timeZone: string | undefined,
 ) =>
   columns
     .filter(({ name }) => row[name] !== null && row[name] !== undefined && row[name] !== "")
     .map((column) => {
-      const text = formatValue(row, column);
+      const text = formatValue(row, column, timeZone);
       const isClear = column.type === "text" || column.target !== null;
       return isClear ? text : `${column.label}: ${text}`;
     });

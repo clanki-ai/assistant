@@ -38,14 +38,14 @@ describe("the columns of a list", () => {
 
 it("gives numbers the decimals of the list, and leaves a number without them as it is", () => {
   const amount = { name: "amount", type: "real" as const, target: null };
-  expect(formatNumber({ amount: 72.4 }, amount, 2)).toBe(
+  expect(formatNumber({ amount: 72.4 }, amount, 2, undefined)).toBe(
     (72.4).toLocaleString(undefined, { minimumFractionDigits: 2 }),
   );
-  expect(formatNumber({ amount: null }, amount, 2)).toBeNull();
+  expect(formatNumber({ amount: null }, amount, 2, undefined)).toBeNull();
   // It can be a year.
-  expect(formatNumber({ year: 2026 }, { ...amount, name: "year", type: "integer" }, null)).toBe(
-    "2026",
-  );
+  expect(
+    formatNumber({ year: 2026 }, { ...amount, name: "year", type: "integer" }, null, undefined),
+  ).toBe("2026");
 });
 
 it("names a column only where its value says nothing by itself", () => {
@@ -54,10 +54,9 @@ it("names a column only where its value says nothing by itself", () => {
     { ...text("shop"), label: "Shop" },
     { ...shape, name: "is_shared", type: "boolean" as const, label: "Shared" },
   ];
-  expect(describeRow({ category: "Gifts", shop: "", is_shared: 0 }, columns)).toStrictEqual([
-    "Gifts",
-    "Shared: No",
-  ]);
+  expect(
+    describeRow({ category: "Gifts", shop: "", is_shared: 0 }, columns, undefined),
+  ).toStrictEqual(["Gifts", "Shared: No"]);
 });
 
 describe("the pieces of a long text", () => {

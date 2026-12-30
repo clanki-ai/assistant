@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import { AppError } from "@clanki/contracts/errors";
@@ -37,6 +37,41 @@ describe("validateRowValue", () => {
     // The database client cannot read such a number back.
     expect(() => Effect.runSync(validateRowValue(ageColumn, 2 ** 53))).toThrow(AppError);
     expect(() => Effect.runSync(validateRowValue(emailColumn, null))).toThrow(AppError);
+  });
+});
+
+const dayColumn: EntityColumn = { name: "due", type: "date", required: false };
+const timeColumn: EntityColumn = { name: "arrival", type: "datetime", required: false };
+
+describe("dates and times", () => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each<[EntityColumn, string | number, string | number]>([
+    [dayColumn, "2026-12-30", "2026-12-30"],
+    [timeColumn, 1_798_635_900_000, 1_798_635_900_000],
+    [timeColumn, "2026-12-30T14:05:00+01:00", Date.parse("2026-12-30T13:05Z")],
+    [timeColumn, "2026-12-30T13:05:00.000Z", Date.parse("2026-12-30T13:05Z")],
+    [timeColumn, "2026-12-30T14:05", Date.parse("2026-12-30T05:05Z")],
+  ])("saves in %o the value %s as %s", (column, value, saved) => {
+    expect(Effect.runSync(validateRowValue(column, value))).toBe(saved);
+  });
+
+  it.each<[EntityColumn, string | number | boolean, RegExp]>([
+    [dayColumn, "2026-02-30", /"due" must be a day that exists, such as 2026-12-30/],
+    [dayColumn, "2026-12-30T14:05", /without a time/],
+    [dayColumn, 1_798_635_900_000, /must be a day/],
+    [timeColumn, "2026-12-30", /must have a time too, such as 2026-12-30T14:05.*type date/],
+    [timeColumn, "tomorrow", /"arrival" must be a time that exists.*Asia\/Tokyo/],
+    [timeColumn, true, /must be a time/],
+    // JavaScript has no such time, so nothing could read it back.
+    [timeColumn, 9e15, /must be a time/],
+  ])("refuses in %o the value %s", (column, value, message) => {
+    expect(() => Effect.runSync(validateRowValue(column, value))).toThrow(message);
   });
 });
 

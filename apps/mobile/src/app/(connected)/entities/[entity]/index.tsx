@@ -20,6 +20,7 @@ import { Page } from "#/components/page.tsx";
 import { useSpace } from "#/lib/connection.ts";
 import { describeRow, formatNumber, getListColumns } from "#/lib/row-display.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
+import { useTimeZone } from "#/lib/use-time-zone.ts";
 
 export default function RowsScreen() {
   const { entity: name } = useLocalSearchParams<{ entity: string }>();
@@ -41,6 +42,7 @@ export default function RowsScreen() {
       .join(","),
   };
   const rows = useScreenQuery(list ? rowListQuery(list.entity, list.columns) : null);
+  const timeZone = useTimeZone();
   const reloadAll = useMutation(reloadRowList);
   const reloadColumns = useMutation(reloadTables);
   const older = useMutation(loadOlderRows);
@@ -82,11 +84,11 @@ export default function RowsScreen() {
         items={rows.data?.rows}
         getKey={({ id }) => String(id)}
         renderItem={(row) => {
-          const text = number ? formatNumber(row, number, decimals) : null;
+          const text = number ? formatNumber(row, number, decimals, timeZone) : null;
           return (
             <ListRow
               title={getRowTitle(row, columns?.title)}
-              details={describeRow(row, columns?.details ?? [])}
+              details={describeRow(row, columns?.details ?? [], timeZone)}
               number={number && text !== null ? { text, label: number.label } : undefined}
               onPress={() =>
                 router.push({

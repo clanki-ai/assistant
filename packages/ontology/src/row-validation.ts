@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 
+import { getTimeZone, isDay, parseMoment } from "@clanki/contracts/dates";
 import { AppError } from "@clanki/contracts/errors";
 import type { ColumnShape, RowValues } from "@clanki/contracts/ontology/types";
 
@@ -23,6 +24,33 @@ export const requireColumn = Effect.fnUntraced(function* (
     columnByName.get(name) ??
     (yield* Effect.fail(new InvalidRowInput(`Unknown column "${name}"`, "unknown_column")))
   );
+});
+
+/** Outside of these years, ISO text needs more than four digits. */
+const FIRST_MOMENT = Date.parse("0001-01-01T00:00Z");
+const LAST_MOMENT = Date.parse("9999-12-31T00:00Z");
+
+const readMoment = Effect.fnUntraced(function* (name: string, value: string | number | boolean) {
+  if (typeof value === "string" && isDay(value)) {
+    return yield* Effect.fail(
+      new InvalidRowInput(
+        `Column "${name}" must have a time too, such as ${value}T14:05. For only a day, use a column of the type date`,
+        "invalid_value",
+      ),
+    );
+  }
+  const time = typeof value === "string" ? parseMoment(value) : value;
+  return typeof time === "number" &&
+    Number.isInteger(time) &&
+    time >= FIRST_MOMENT &&
+    time <= LAST_MOMENT
+    ? time
+    : yield* Effect.fail(
+        new InvalidRowInput(
+          `Column "${name}" must be a time that exists, such as 2026-12-30T14:05 in the time zone ${getTimeZone()}, 2026-12-30T14:05:00+01:00 with an offset, or milliseconds since 1970 (UTC)`,
+          "invalid_value",
+        ),
+      );
 });
 
 export const validateRowValue = Effect.fnUntraced(function* (
@@ -64,6 +92,18 @@ export const validateRowValue = Effect.fnUntraced(function* (
       return yield* Effect.fail(
         new InvalidRowInput(`Column "${column.name}" must be a number`, "invalid_value"),
       );
+    case "date":
+      if (typeof value === "string" && isDay(value)) {
+        return value;
+      }
+      return yield* Effect.fail(
+        new InvalidRowInput(
+          `Column "${column.name}" must be a day that exists, such as 2026-12-30, without a time`,
+          "invalid_value",
+        ),
+      );
+    case "datetime":
+      return yield* readMoment(column.name, value);
   }
 });
 

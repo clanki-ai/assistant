@@ -45,7 +45,7 @@ const filterSchema = strictStruct({
   all: Schema.optionalKey(Schema.Array(filterClauseSchema)),
 }).annotate({
   description:
-    "Runs only for a row that matches all clauses. is_null and is_not_null need no value.",
+    "Runs only for a row that matches all clauses. is_null and is_not_null need no value. gt, gte, lt and lte only compare numbers, so not dates.",
 });
 
 const stepConditionSchema = Schema.Struct({
@@ -72,7 +72,10 @@ const rowIdReferenceSchema = Schema.Union([positiveIntSchema, nonEmptyStringSche
 });
 
 const templatedValuesSchema = recordOf(rowValueSchema).pipe(
-  Schema.annotateEncoded({ description: "By the name of the column. Text can have templates." }),
+  Schema.annotateEncoded({
+    description:
+      "By the name of the column. Text can have templates. A date column takes a day such as 2026-12-30, and a datetime column a time such as 2026-12-30T14:05:00+01:00, or without the offset in the time zone of the user. A template gives them in that form too.",
+  }),
 );
 
 const fieldSelectionFields = {

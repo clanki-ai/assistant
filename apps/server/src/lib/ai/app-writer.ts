@@ -61,7 +61,7 @@ const WRITER_PROMPT = `You write apps for Clanki, the personal assistant of one 
 ${PAGE_RULES}
 
 Data:
-- Use the exact table and column names that you get. A boolean is 1 or 0. An empty value is null, unless the column is required.
+- Use the exact table and column names that you get. A boolean is 1 or 0, a date is text such as 2026-12-30, and a datetime is milliseconds since 1970 (UTC). An empty value is null, unless the column is required.
 - You do not see any rows. Do not guess what a column holds beyond its name, its type and the descriptions. Never show made-up data.
 - Put every value from the data in the page with textContent, or as an attribute that holds no code or address. Build elements with document.createElement and document.createElementNS, and use replaceChildren to show them.
 

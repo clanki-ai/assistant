@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
 
+import { getTimeZone } from "@clanki/contracts/dates";
 import type {
   ChooseCalendarInput,
   ConnectIcloudInput,
@@ -36,7 +37,6 @@ import {
   IcloudRefused,
 } from "./errors.ts";
 import { getPeriod, readEvents, type CalendarContent, type EventRow } from "./read.ts";
-import { getTimeZone } from "./times.ts";
 
 const SYNC_INTERVAL = "15 minutes";
 

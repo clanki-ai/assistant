@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { asc } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { assert, beforeEach } from "vite-plus/test";
+import { afterEach, assert, beforeEach, vi } from "vite-plus/test";
 
 import type { AutomationStep } from "@clanki/contracts/automations/types";
 import type { RowValues } from "@clanki/contracts/ontology/types";
@@ -38,6 +38,10 @@ beforeEach(async () => {
   await runWithDb(createEntity({ name: "parcel", columns: [...columns, textColumn("title")] }));
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 const runsForMails = Effect.fnUntraced(function* (step: AutomationStep, mails: RowValues[]) {
   const { id } = yield* createAutomation(userId, {
     name: "On mail",
@@ -62,6 +66,59 @@ const upsertParcel = (matchOn: RowValues): AutomationStep => ({
   matchOn,
   values: { title: "New" },
 });
+
+it.effect("copies days and times, in winter and in summer, and reads them in its own results", () =>
+  Effect.gen(function* () {
+    vi.stubEnv("TZ", "America/New_York");
+    const columns = [
+      { name: "due", type: "date" as const, required: false },
+      { name: "arrival", type: "datetime" as const, required: false },
+      textColumn("note"),
+    ];
+    yield* createEntity({ name: "order", columns });
+    yield* createEntity({ name: "delivery", columns });
+    const copy = { due: "{{trigger.row.due}}", arrival: "{{trigger.row.arrival}}" };
+    const note = "{{steps.add.row.due}} at {{steps.add.row.arrival}}";
+    const { id } = yield* createAutomation(userId, {
+      name: "On order",
+      modelChoice: { provider: "claude", model: null },
+      enabled: true,
+      definition: {
+        version: 1,
+        trigger: { type: "row.created", entity: "order" },
+        steps: [
+          { key: "add", type: "insert_row", entity: "delivery", values: copy },
+          {
+            key: "tell",
+            type: "update_row",
+            entity: "delivery",
+            rowId: "{{steps.add.row.id}}",
+            values: { arrival: "{{steps.add.row.arrival}}", note },
+          },
+        ],
+      },
+    });
+    const orders = yield* insertRows("order", [
+      { due: "2026-12-30", arrival: Date.parse("2026-12-31T04:59Z") },
+      { due: "2026-07-01", arrival: Date.parse("2026-07-01T04:00Z") },
+    ]).pipe(Effect.provideService(RowSource, { type: "api", userId }));
+    const runs = yield* query((db) =>
+      db
+        .select({ eventId: automationRuns.eventId })
+        .from(automationRuns)
+        .orderBy(asc(automationRuns.id)),
+    );
+
+    for (const { eventId } of runs) {
+      yield* handleRun({ automationId: id, eventId }).execute;
+    }
+
+    expect(yield* listRows("delivery")).toStrictEqual([
+      { ...orders[0], note: "2026-12-30 at 2026-12-30T23:59:00-05:00" },
+      { ...orders[1], note: "2026-07-01 at 2026-07-01T00:00:00-04:00" },
+    ]);
+  }).pipe(Effect.provide(testServices)),
+);
 
 it.effect("fills in templates inside a longer text", () =>
   Effect.gen(function* () {

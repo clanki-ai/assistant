@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
+import { isDay } from "@clanki/contracts/dates";
 import { toReadableName } from "@clanki/contracts/names";
 import {
   type ColumnRecord,
@@ -199,17 +200,15 @@ export function countDecimals(
 }
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const timeFormats = new Map<string | undefined, Intl.DateTimeFormat>();
 
-/** Null for text that only looks like a day, such as the 31st of February. */
-function formatDay(text: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-    return null;
-  }
-  const date = new Date(text);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
-    ? dayFormat.format(date)
-    : null;
+/** Keeps the format of each time zone, because making one is slow and a table shows many times. */
+function formatTime(time: number, timeZone: string | undefined): string {
+  const format =
+    timeFormats.get(timeZone) ??
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone });
+  timeFormats.set(timeZone, format);
+  return format.format(time);
 }
 
 /** Integrations store times in milliseconds. A smaller number would be from before 1974, and a larger one is no date. */
@@ -220,6 +219,8 @@ export function formatValue(
   // A row loaded before a column was added does not have it.
   row: Partial<RowValues>,
   { name, type, target }: Pick<ShownColumn, "name" | "type" | "target">,
+  /** Of the user. Undefined for that of this device, while it is not known. */
+  timeZone: string | undefined,
 ): string {
   const value = row[name];
   if (value === null || value === undefined || value === "") {
@@ -232,10 +233,11 @@ export function formatValue(
     // The server gives 1 or 0.
     return value === 0 ? "No" : "Yes";
   }
-  if (typeof value === "number" && isTime(name, value)) {
-    return timeFormat.format(value);
+  if (typeof value === "number" && (type === "datetime" || isTime(name, value))) {
+    return formatTime(value, timeZone);
   }
-  return formatDay(String(value)) ?? String(value);
+  const text = String(value);
+  return isDay(text) ? dayFormat.format(new Date(text)) : text;
 }
 
 export function getRowTitle(row: Row, column: string | undefined): string {

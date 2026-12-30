@@ -33,6 +33,7 @@
     "./connect/account": "./src/connect/account.ts",
     "./connect/proof": "./src/connect/proof.ts",
     "./connect/relay": "./src/connect/relay.ts",
+    "./dates": "./src/dates.ts",
     "./errors": "./src/errors.ts",
     "./integrations/browser": "./src/integrations/browser.ts",
     "./integrations/icloud": "./src/integrations/icloud.ts",
