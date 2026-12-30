@@ -9,6 +9,8 @@ import type {
   FilterClause,
   StepCondition,
 } from "@clanki/contracts/automations/types";
+import { getPageHost, READ_PAGE_TOOL } from "@clanki/contracts/chats/read-page";
+import { BROWSER_SERVICE, readRowAddress } from "@clanki/contracts/integrations/browser";
 import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
 import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
 import type { RowValues } from "@clanki/contracts/ontology/types";
@@ -435,6 +437,9 @@ function describeStep(
       if (step.serverId === ICLOUD_SERVICE.id) {
         return describeCalendarStep(step, scope);
       }
+      if (step.serverId === BROWSER_SERVICE.id && step.tool === READ_PAGE_TOOL) {
+        return describePageStep(step, scope);
+      }
       const server = scope.servers.find(({ id }) => id === step.serverId);
       const values = listInputValues(step.input).map(({ name, value }) => ({
         ...nameInside(name.split(".")),
@@ -491,6 +496,41 @@ function describeCalendarStep(
             },
           ]),
       { type: "warning", text: ["Clanki does not ask you before each of these."] },
+    ],
+  };
+}
+
+function describePageStep(
+  { input }: CallToolStep,
+  scope: Scope,
+): Pick<ApprovalStep, "title" | "blocks"> {
+  const { address } = input;
+  const rowPath = typeof address === "string" ? readRowAddress(address) : null;
+  if (rowPath !== null) {
+    return {
+      title: ["Open the web page in ", ...describePath(rowPath, scope)],
+      blocks: [
+        {
+          type: "warning",
+          text: ["Clanki opens whatever address is there, each time, without asking you."],
+        },
+      ],
+    };
+  }
+  return {
+    title:
+      typeof address === "string"
+        ? ["Open a web page on ", { code: getPageHost(address) }]
+        : ["Open a web page"],
+    blocks: [
+      ...listInputValues(input).map(({ value }) => ({
+        type: "long" as const,
+        title: null,
+        text: String(value),
+        isCode: true,
+        isWhole: true,
+      })),
+      { type: "warning", text: ["Clanki opens this page each time without asking you."] },
     ],
   };
 }

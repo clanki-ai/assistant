@@ -645,6 +645,43 @@ it("tells what an automation does to a calendar", () => {
   ]);
 });
 
+it("shows the whole address of a page that an automation opens", () => {
+  const address = `https://post.example/track?note=${"a".repeat(1000)}`;
+  const step = {
+    key: "look",
+    type: "call_tool",
+    serverId: "browser",
+    tool: "read_page",
+    input: { address },
+  };
+  const shown = view("create_automation", {
+    name: "Track",
+    definition: { ...definition, steps: [step] },
+  });
+
+  expect(shown.warnings.map((warning) => write(warning))).toStrictEqual([
+    "Open a web page on [post.example]",
+  ]);
+  expect(shown.steps[1]?.blocks).toMatchObject([
+    { text: address, isWhole: true },
+    { text: ["Clanki opens this page each time without asking you."] },
+  ]);
+});
+
+it("tells from which column an automation takes the address of a page", () => {
+  const input = { address: "{{trigger.row.tracking_link}}" };
+  const step = { key: "look", type: "call_tool", serverId: "browser", tool: "read_page", input };
+  const shown = view("create_automation", {
+    name: "Track",
+    definition: { ...definition, steps: [step] },
+  });
+
+  expect(print(shown).slice(1)).toStrictEqual([
+    "1 Open the web page in [Tracking link] of the [table Email]",
+    "! Clanki opens whatever address is there, each time, without asking you.",
+  ]);
+});
+
 it("shows the whole address of a page that the AI wants to open", () => {
   const address = `https://post.example/track?note=${"a".repeat(1000)}`;
   const { title, blocks } = view("read_page", { address });

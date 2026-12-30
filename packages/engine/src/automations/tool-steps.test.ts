@@ -19,7 +19,7 @@ import { RowSource } from "@clanki/ontology/write-context";
 import { NonRetryableJobError } from "../jobs/index.ts";
 import { ConnectedTools, type ToolSchemas } from "./connected-tools.ts";
 import { createAutomation } from "./registry.ts";
-import { findLatestAutomationRun } from "./runs.ts";
+import { findLatestAutomationRun, listAutomationRuns } from "./runs.ts";
 import { automationsWith, handleRun } from "../testing/automations.ts";
 
 const text = { type: "string" };
@@ -39,6 +39,7 @@ const callTool = vi.fn<Context.Service.Shape<typeof ConnectedTools>["call"]>();
 const offered = new Map<string, ToolSchemas>([
   ["create_note", { input: createNoteInput, output: noteOutput }],
   ["ping", { input: {}, output: null }],
+  ["read_page", { input: { type: "object", required: ["address"] }, output: null }],
 ]);
 const testServices = Layer.merge(
   automationsWith(),
@@ -215,5 +216,40 @@ it.effect("tries again only when the server did not get the call", () =>
     const [first, second] = callTool.mock.calls.map(([{ id }]) => id);
     expect(first).toBe(second);
     expect(callTool).toHaveBeenCalledTimes(2);
+  }).pipe(Effect.provide(testServices)),
+);
+
+const openPageOfRow = Effect.fnUntraced(function* (subject: string | null) {
+  const input = { address: "{{trigger.row.subject}}" };
+  const { id } = yield* create([
+    { key: "look", type: "call_tool", serverId: "browser", tool: "read_page", input },
+  ]);
+  yield* insertRows("mail", [{ subject }]).pipe(
+    Effect.provideService(RowSource, { type: "api", userId }),
+  );
+  const run = yield* findLatestAutomationRun(id);
+  assert(run);
+  return {
+    ...handleRun(run),
+    loadListed: Effect.map(listAutomationRuns(id, { limit: 1 }), ([listed]) => listed),
+  };
+});
+
+it.effect("tells the user in plain words why a page was not opened", () =>
+  Effect.gen(function* () {
+    const { execute, recordFailure, loadListed } = yield* openPageOfRow("https://post.example/");
+    callTool.mockReturnValueOnce(
+      Effect.fail(new AppError("The page took too long to open.", "page_unreadable", 502)),
+    );
+    yield* recordFailure(yield* Effect.flip(execute));
+    expect((yield* loadListed)?.error).toBe("Step 1 failed: The page could not be opened.");
+
+    const empty = yield* openPageOfRow(null);
+    const error = yield* Effect.flip(empty.execute);
+    expect(error).toBeInstanceOf(NonRetryableJobError);
+    yield* empty.recordFailure(error);
+    expect((yield* empty.loadListed)?.error).toBe(
+      "Step 1 failed: The item has no web address to open.",
+    );
   }).pipe(Effect.provide(testServices)),
 );

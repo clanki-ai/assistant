@@ -178,7 +178,7 @@ export function createOwnTools(userId: string, modelChoice: ModelChoice, known: 
     defineTool({
       name: "get_connected_tool",
       description:
-        "Get what a call_tool step of an automation needs to call a tool of a connected server: serverId, tool, and the JSON Schemas of its input and output (null when the server does not say). Does not call the tool.",
+        "Get what a call_tool step of an automation needs to call a tool of a connected server: serverId, tool, and the JSON Schemas of its input and output (null when the server does not say). Does not call the tool. The name read_page gives the tool of the Browser service, with which an automation reads a web page.",
       inputSchema: toToolInput(connectedToolNameSchema),
       run: ({ name }) => describeConnectedTool(userId, name),
     }),
