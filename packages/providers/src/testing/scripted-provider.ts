@@ -50,10 +50,6 @@ export function createScriptedProvider(script: {
         }),
       });
     },
-    deleteSession: (id) =>
-      Effect.sync(() => {
-        saved.delete(id);
-      }),
     generate: (options) => Effect.promise(async () => script.generate?.(options)),
   };
 }

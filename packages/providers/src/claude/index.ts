@@ -1,12 +1,11 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir } from "node:fs/promises";
-import { homedir } from "node:os";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { ReadableStream } from "node:stream/web";
 
-import { deleteSession, getSessionMessages, query } from "@anthropic-ai/claude-agent-sdk";
+import { getSessionMessages, query } from "@anthropic-ai/claude-agent-sdk";
 import type {
   ModelInfo,
   Options,
@@ -72,22 +71,6 @@ export type ClaudeOptions = {
 
 const MAX_ERROR_OUTPUT = 2_000;
 const LIMITS_LIMIT = "15 seconds";
-
-const notFoundSchema = z.object({ code: z.literal("SESSION_NOT_FOUND") });
-const isSessionNotFound = (error: unknown) => notFoundSchema.safeParse(error).success;
-
-/** The SDK also says "not found" when it may not look, and then the transcript may still exist. */
-async function checkTranscriptsReadable(): Promise<void> {
-  const configured = process.env.CLAUDE_CONFIG_DIR?.trim();
-  const config = (configured === "" ? undefined : configured) ?? join(homedir(), ".claude");
-  try {
-    await readdir(join(config, "projects"));
-  } catch (error) {
-    if (!z.object({ code: z.literal("ENOENT") }).safeParse(error).success) {
-      throw error;
-    }
-  }
-}
 
 const callMetaSchema = z.object({ "claudecode/toolUseId": z.string() });
 
@@ -462,19 +445,6 @@ export function createClaudeProvider(options: ClaudeOptions): AiProvider {
 
       return createSession({ id, vendor: "Claude", options: session, exists, runTurn });
     },
-
-    deleteSession: (id) =>
-      Effect.promise(async () => {
-        try {
-          // In every folder, because the workspace had another path if the data was moved.
-          await deleteSession(z.uuid().parse(id));
-        } catch (error) {
-          if (!isSessionNotFound(error)) {
-            throw error;
-          }
-          await checkTranscriptsReadable();
-        }
-      }),
 
     generate: Effect.fnUntraced(function* ({ systemPrompt, prompt, schema, model }) {
       // Claude Code refuses a schema that names its dialect.

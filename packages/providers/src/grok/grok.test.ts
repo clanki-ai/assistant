@@ -95,6 +95,8 @@ async function play(run: BackendRun, steps: ModelStep[]) {
 
 describeSessions({
   createProvider,
+  loseSession: (dataDirectory, id) =>
+    rm(join(dataDirectory, "grok", "sessions", id), { recursive: true }),
   script: (...steps) => {
     script = (run) => play(run, steps);
   },

@@ -462,12 +462,6 @@ export function createGrokProvider(options: GrokOptions): AiProvider {
       });
     },
 
-    deleteSession: (id) =>
-      Effect.promise(async () => {
-        const directory = join(sessions, z.uuid().parse(id));
-        await rm(directory, { recursive: true, force: true, maxRetries: 3 });
-      }),
-
     generate: Effect.fnUntraced(function* ({ systemPrompt, prompt, schema, model }) {
       const sessionId = randomUUID();
       const directory = join(options.dataDirectory, "grok", "steps", sessionId);

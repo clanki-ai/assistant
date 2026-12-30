@@ -25,6 +25,8 @@ export type ModelStep =
 
 export type FakeVendor = {
   createProvider: (dataDirectory: string) => AiProvider;
+  /** Deletes the vendor's own copy, as its program can do too. */
+  loseSession: (dataDirectory: string, id: string) => Promise<void>;
   script: (...steps: ModelStep[]) => void;
   scriptAnswer: (answer: Record<string, unknown>) => void;
   received: () => string;
@@ -351,7 +353,7 @@ export function describeSessions(vendor: FakeVendor): void {
 
     // Claude's SDK has no summary for some of these, and then says that the session does not exist.
     it.each(["<div>hello</div> fix this html", "[Request interrupted by user]", "/clear", "@x"])(
-      "continues and deletes a session that starts with %s",
+      "continues a session that starts with %s",
       async (message) => {
         vendor.script(text("Sure."));
         await runTurn(undefined, message);
@@ -361,13 +363,12 @@ export function describeSessions(vendor: FakeVendor): void {
         vendor.script(text("Still here."));
         expect((await runTurn()).at(-1)).toStrictEqual({ type: "done", stopped: false });
 
-        await Effect.runPromise(provider.deleteSession(session.id));
-        await Effect.runPromise(provider.deleteSession(session.id));
+        await vendor.loseSession(directory, session.id);
         expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
       },
     );
 
-    it("does not start over when its conversation was deleted after a stopped first turn", async () => {
+    it("does not start over when its conversation is gone after a stopped first turn", async () => {
       vendor.script({ type: "hang" });
       expect(session.isSaved).toBe(false);
       await runTurn((event) => {
@@ -376,7 +377,7 @@ export function describeSessions(vendor: FakeVendor): void {
         }
       });
       expect(session.isSaved).toBe(true);
-      await Effect.runPromise(provider.deleteSession(session.id));
+      await vendor.loseSession(directory, session.id);
       vendor.script(text("Hi."));
 
       expect(await runTurn()).toMatchObject([{ type: "error", error: { code: "session-lost" } }]);
