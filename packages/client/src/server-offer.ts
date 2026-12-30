@@ -48,7 +48,7 @@ export function getServerOffer(offered: string, servers: readonly McpServerRecor
 export const isOver = (offered: string, isLatest: boolean) =>
   offered === CUSTOM_SERVER && !isLatest;
 
-/** Where the user chooses what Clanki can read there, or null when signing in was enough. */
+/** Where the user chooses what Clanki can use there, or null when signing in was enough. */
 export const getAccessUrl = ({ catalogId }: Pick<McpServerRecord, "catalogId">) =>
   mcpCatalog.find(({ id }) => id === catalogId)?.app?.accessUrl ?? null;
 
