@@ -129,7 +129,7 @@ function Pairing({ known }: { known: Set<string> | null }) {
 
   if (added) {
     return (
-      <DialogHeader>
+      <DialogHeader className="animate-in duration-250 ease-out fade-in-0 zoom-in-97 motion-reduce:zoom-in-100">
         <DialogTitle>{added.device ?? "The device"} is connected</DialogTitle>
         <DialogDescription>
           If it is not yours, close this and remove it from the list.
