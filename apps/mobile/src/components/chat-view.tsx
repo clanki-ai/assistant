@@ -261,7 +261,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                 style={{
                   gap: MESSAGE_GAP,
                   // The list already puts a gap after the last message.
-                  paddingBottom: footerHeight + 36 - (requesting.length === 0 ? MESSAGE_GAP : 0),
+                  paddingBottom: footerHeight + (requesting.length === 0 ? 0 : MESSAGE_GAP),
                 }}
               >
                 {requesting.map((task) => (
@@ -357,7 +357,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
         offset={{ opened: keyboardOffset }}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
       >
-        <EdgeFade edge="bottom" height={footerHeight + 24} />
+        <EdgeFade edge="bottom" height={footerHeight + MESSAGE_GAP} />
         {/* Would cover the choices of a card. */}
         {isAtEnd || wish ? null : (
           <LatestButton bottom={footerHeight + 12} onPress={scrollToLatest} />
