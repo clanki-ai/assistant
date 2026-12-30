@@ -17,7 +17,7 @@ export function LatestButton({ bottom, onPress }: LatestButtonProps) {
       accessibilityRole="button"
       accessibilityLabel="Go to the latest message"
       onPress={onPress}
-      style={{ position: "absolute", bottom, right: 8 }}
+      style={{ position: "absolute", bottom, alignSelf: "center" }}
     >
       <Surface
         {...(hasGlass ? { isInteractive: true } : {})}
