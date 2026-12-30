@@ -1,5 +1,6 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 
@@ -183,22 +184,48 @@ const getNextRowId = (tableName: string) =>
  */
 const oneAtATime = Semaphore.withPermit(Semaphore.makeUnsafe(1));
 
-type RowChange = Pick<OntologyEvent, "type" | "entity"> & {
+/** SQLite keeps a boolean as 1 or 0. An automation has to see what the column says it is. */
+export const readBooleans = Effect.fnUntraced(function* (
+  entityName: string,
+  rows: readonly SavedRow[],
+) {
+  const columns = yield* getEntityColumns(entityName);
+  const booleans = new Set(
+    columns.filter(({ type }) => type === "boolean").map(({ name }) => name),
+  );
+  return rows.map((row): RowValues =>
+    Object.fromEntries(
+      Object.entries(row).map(([name, value]) => [
+        name,
+        booleans.has(name) && value !== null ? Boolean(value) : value,
+      ]),
+    ),
+  );
+});
+
+type RowChange = Pick<OntologyEvent, "type"> & {
   row: SavedRow;
   external: ExternalKey | undefined;
 };
 
 const writeWithEvents = Effect.fnUntraced(function* (
+  entity: string,
   write: SQL,
   changes: RowChange[],
   getStatements: (db: Database) => Array<BatchItem<"sqlite">> = () => [],
 ) {
   const source = yield* RowSource;
+  const rowsOfEvents = yield* readBooleans(
+    entity,
+    changes.map(({ row }) => row),
+  );
   const additions = yield* publishRowEvents(
-    changes.map(({ external, ...change }) => ({
+    Arr.zipWith(changes, rowsOfEvents, ({ type, row: { id }, external }, row) => ({
       id: crypto.randomUUID(),
-      ...change,
-      rowId: change.row.id,
+      type,
+      entity,
+      rowId: id,
+      row,
       ...(external ? { external } : {}),
       source,
       occurredAt: new Date().toISOString(),
@@ -211,7 +238,7 @@ const writeWithEvents = Effect.fnUntraced(function* (
       ...additions.getStatements(db),
     ]);
     // In here, because an interruption waits for a query and no longer.
-    announce([...changes.map(({ entity }) => topics.rows(entity)), ...additions.topics]);
+    announce([topics.rows(entity), ...additions.topics]);
     return written;
   });
   return trustRows<SavedRow>(rows);
@@ -303,10 +330,10 @@ const writeNewRows = Effect.fnUntraced(function* (
   );
 
   return yield* writeWithEvents(
+    entityName,
     sql`INSERT INTO ${sql.identifier(tableName)} (${sql.raw(columnNames.map((name) => quoteIdentifier(name)).join(", "))}) VALUES ${sql.join(valueGroups, sql`, `)} RETURNING *`,
     newRows.map((row) => ({
       type: "row.created",
-      entity: entityName,
       row,
       external: externalKey,
     })),
@@ -339,11 +366,11 @@ const writeRowChanges = Effect.fnUntraced(function* (
     ([column, value]) => sql`${sql.raw(quoteIdentifier(column))} = ${value}`,
   );
   const [row] = yield* writeWithEvents(
+    entityName,
     sql`UPDATE ${sql.identifier(tableName)} SET ${sql.join(setClauses, sql`, `)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${rowId} RETURNING *`,
     [
       {
         type: "row.updated",
-        entity: entityName,
         row: { ...current, ...changes, id: rowId },
         external: externalKey,
       },
@@ -359,8 +386,9 @@ const writeRowDeletion = Effect.fnUntraced(function* (
 ) {
   const { tableName } = yield* requireEntityByName(entityName);
   yield* writeWithEvents(
+    entityName,
     sql`DELETE FROM ${sql.identifier(tableName)} WHERE ${sql.raw(quoteIdentifier("id"))} = ${row.id} RETURNING *`,
-    [{ type: "row.deleted", entity: entityName, row, external }],
+    [{ type: "row.deleted", row, external }],
     (db) => [
       db
         .delete(integrationExternalIds)

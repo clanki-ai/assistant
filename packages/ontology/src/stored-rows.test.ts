@@ -162,7 +162,7 @@ describe("rows in the database", () => {
 });
 
 describe("row events", () => {
-  it("carry the complete row as it is stored", async () => {
+  it("carry the complete row, with booleans instead of 1 and 0", async () => {
     await runWithDb(
       createEntity({
         name: "film",
@@ -186,10 +186,10 @@ describe("row events", () => {
     await runWithDb(deleteRow("film", 1));
 
     expect(events.map(({ type, rowId, row }) => ({ type, rowId, row }))).toStrictEqual([
-      { type: "row.created", rowId: 1, row: created[0] },
+      { type: "row.created", rowId: 1, row: { ...created[0], seen: true } },
       { type: "row.created", rowId: 2, row: created[1] },
-      { type: "row.updated", rowId: 1, row: updated },
-      { type: "row.deleted", rowId: 1, row: stored[0] },
+      { type: "row.updated", rowId: 1, row: { ...updated, seen: false } },
+      { type: "row.deleted", rowId: 1, row: { ...stored[0], seen: false } },
     ]);
     expect(created[0]).toStrictEqual({ id: 1, title: "Alien", score: 9, seen: 1, notes: null });
   });

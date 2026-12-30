@@ -3,12 +3,12 @@ import * as Effect from "effect/Effect";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { automations, jobs } from "@clanki/db/schema";
-import type { AutomationStep } from "@clanki/contracts/automations/types";
+import type { AutomationStep, FilterClause } from "@clanki/contracts/automations/types";
 import type { ReportError } from "@clanki/contracts/errors";
 import { createEntity } from "@clanki/ontology/entities";
 import { subscribeToRowEvents } from "@clanki/ontology/events";
 import { insertRows, listRows } from "@clanki/ontology/rows";
-import type { OntologyEventSource } from "@clanki/contracts/ontology/types";
+import type { OntologyEventSource, RowValues } from "@clanki/contracts/ontology/types";
 import { RowSource } from "@clanki/ontology/write-context";
 import { createTestUser, setUpTestDatabase, runWithDb } from "@clanki/db/testing";
 
@@ -77,6 +77,37 @@ it("stores a run and its job for each matching row", async () => {
     triggerSnapshot: { rowId: 3, source, row: { id: 3, title: "notebook" } },
   });
   expect(await database.db.$count(jobs)).toBe(2);
+});
+
+it.each<[string, FilterClause["op"], RowValues[string], number[]]>([
+  ["is no", "eq", false, [2]],
+  ["is not yes", "neq", true, [2, 3]],
+  ["is 0, as in SQL", "eq", 0, [2]],
+])("starts for the rows where a yes/no column %s", async (_, op, value, expected) => {
+  const delivered = { name: "delivered", type: "boolean" as const, required: false };
+  await runWithDb(createEntity({ name: "parcel", columns: [delivered] }));
+  const filter = { all: [{ field: "delivered", op, value }] };
+  const steps = [
+    { key: "add", type: "insert_row" as const, entity: "order", values: { title: "Lamp" } },
+  ];
+  const { id } = await runWithDb(
+    createAutomation(userId, {
+      name: "On parcel",
+      modelChoice: { provider: "claude", model: null },
+      enabled: true,
+      definition: { version: 1, trigger: { type: "row.created", entity: "parcel", filter }, steps },
+    }),
+  );
+
+  await runWithDb(
+    insertRows("parcel", [{ delivered: true }, { delivered: false }, { delivered: null }]).pipe(
+      Effect.provideService(RowSource, { type: "api", userId }),
+    ),
+  );
+
+  const runs = await runWithDb(listAutomationRuns(id, { limit: 10 }));
+  const rowIds = runs.map(({ trigger }) => trigger.type !== "schedule" && trigger.rowId);
+  expect(rowIds.toReversed()).toStrictEqual(expected);
 });
 
 it("gives the runs of one automation in pages, newest first", async () => {

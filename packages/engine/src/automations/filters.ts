@@ -2,6 +2,10 @@ import type { OntologyEvent } from "@clanki/contracts/ontology/types";
 
 import type { FilterClause, FilterDSL } from "@clanki/contracts/automations/types";
 
+/** A number can stand for a boolean, because SQL and older automations write 1 and 0. */
+export const isSameValue = (value: unknown, expected: FilterClause["value"]) =>
+  (typeof value === "boolean" && typeof expected === "number" ? Number(value) : value) === expected;
+
 function evaluateClause(row: Record<string, unknown>, clause: FilterClause): boolean {
   // An unknown column, which `neq` and `is_null` would match.
   if (!Object.hasOwn(row, clause.field)) {
@@ -11,9 +15,9 @@ function evaluateClause(row: Record<string, unknown>, clause: FilterClause): boo
 
   switch (clause.op) {
     case "eq":
-      return value === clause.value;
+      return isSameValue(value, clause.value);
     case "neq":
-      return value !== clause.value;
+      return !isSameValue(value, clause.value);
     case "contains":
       return typeof value === "string" && typeof clause.value === "string"
         ? value.includes(clause.value)
