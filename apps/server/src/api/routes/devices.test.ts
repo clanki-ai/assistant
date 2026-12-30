@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { exchangeForSession } from "#/lib/auth/exchange.ts";
+import { exchangeForSession } from "#/api/exchange.ts";
 import { getTrustedOrigins, PhoneAddress } from "#/lib/auth/phone-address.ts";
 import { createSession, findSession } from "#/lib/auth/sessions.ts";
 import { runEffect, stopServices } from "#/lib/services.ts";

@@ -9,7 +9,7 @@ import { getConfig, getLocalSecret } from "#/config/index.ts";
 import { apiNoContent } from "#/lib/api/response.ts";
 import { getSessionFromRequest } from "#/lib/auth-session.ts";
 import { formatSessionCookie } from "#/lib/auth/cookie.ts";
-import { exchangeForSession } from "#/lib/auth/exchange.ts";
+import { exchangeForSession } from "#/api/exchange.ts";
 import { getTrustedOrigins } from "#/lib/auth/phone-address.ts";
 import { deleteSession, type Session } from "#/lib/auth/sessions.ts";
 import { describeGuest } from "#/lib/spaces/members.ts";

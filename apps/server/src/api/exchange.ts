@@ -5,16 +5,11 @@ import { apiNoContent, apiSuccess, readSmallBody } from "#/lib/api/response.ts";
 import { credentialSchema } from "@clanki/contracts/api/schemas";
 import { AppError } from "@clanki/contracts/errors";
 import { isTunnelled } from "#/lib/auth-policy.ts";
+import { createSession } from "#/lib/auth/sessions.ts";
+import { redeemCredential, replaceCookieSession } from "#/lib/auth/sign-in.ts";
 import { sendToPhones } from "#/lib/notifications.ts";
 import { CLIENT_IP_HEADER } from "#/lib/request-guard.ts";
 import { parseJsonRecord, parseOrNull } from "@clanki/contracts/parse";
-
-import { formatSessionCookie, readSessionCookie } from "./cookie.ts";
-import { countFailure } from "./limiter.ts";
-import { redeemLink, type Redeemed } from "./links.ts";
-import { describeDevice } from "./device.ts";
-import { createSession, deleteSession, findSession } from "./sessions.ts";
-import { hashSecret, matchesHash } from "./tokens.ts";
 
 const MAX_BODY_BYTES = 1_024;
 
@@ -58,22 +53,6 @@ class AppsOnly extends AppError {
   }
 }
 
-class WrongCredential extends AppError {
-  readonly _tag = "WrongCredential";
-
-  constructor() {
-    super("This link has expired or was used already.", "unauthorized", 401);
-  }
-}
-
-class TooManyAttempts extends AppError {
-  readonly _tag = "TooManyAttempts";
-
-  constructor() {
-    super("Too many attempts. Try again in a minute.", "rate_limited", 429);
-  }
-}
-
 type ExchangeOptions = {
   auth: Pick<AppConfig["auth"], "baseUrl" | "trustedOrigins">;
   getLocalSecret: () => string;
@@ -108,19 +87,10 @@ export const exchangeForSession = Effect.fnUntraced(function* (
     return yield* Effect.fail(new AppsOnly());
   }
 
-  // Both checks with their type, because an effect that did not run would count as true.
-  const isSecret: boolean =
-    "secret" in credential && matchesHash(credential.secret, hashSecret(getLocalSecret()));
-  const redeemed: Redeemed | null =
-    "link" in credential ? yield* redeemLink(credential.link) : null;
-  if (!isSecret && !redeemed) {
-    // After the check, or any page could lock out the owner by sending wrong links.
-    const address = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
-    const mayTryAgain: boolean = yield* countFailure(
-      `${usesSecret ? "secret" : "link"} ${address}`,
-    );
-    return yield* Effect.fail(mayTryAgain ? new WrongCredential() : new TooManyAttempts());
-  }
+  const redeemed = yield* redeemCredential(credential, {
+    address: request.headers.get(CLIENT_IP_HEADER) ?? "unknown",
+    getLocalSecret,
+  });
 
   // Before the new device can turn on notifications. A guest only sees what the owner shared.
   if (redeemed?.memberId === null) {
@@ -131,17 +101,9 @@ export const exchangeForSession = Effect.fnUntraced(function* (
     return apiSuccess({ token: yield* createSession("app", app, redeemed) }, 200);
   }
 
-  const previous = yield* findSession(readSessionCookie(request, auth.trustedOrigins), "cookie");
-  const token = yield* createSession(
-    usesSecret ? "desktop" : "browser",
-    describeDevice(request.headers.get("user-agent")),
-    redeemed,
-  );
-  if (previous) {
-    yield* deleteSession(previous.id);
-  }
+  const kind = usesSecret ? "desktop" : "browser";
   return apiNoContent({
-    "set-cookie": formatSessionCookie(request, auth.trustedOrigins, token),
+    "set-cookie": yield* replaceCookieSession(request, auth.trustedOrigins, kind, redeemed),
   });
 });
 
