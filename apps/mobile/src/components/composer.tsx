@@ -9,7 +9,16 @@ import {
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { type ReactNode, useState } from "react";
-import { Image, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type ViewProps,
+} from "react-native";
+import Animated, { createAnimatedComponent, LinearTransition } from "react-native-reanimated";
 
 import type { PickedImage } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -21,6 +30,18 @@ const LINE_HEIGHT = 20;
 const MAX_FONT_SCALE = 1.5;
 const BUTTON_SIZE = 44;
 const ROW_PADDING = 4;
+/** All parts move together, or the buttons would leave the field while it grows. */
+const RESIZE = LinearTransition.duration(200);
+
+// Before iOS 26 there is no glass.
+const hasGlass = isGlassEffectAPIAvailable();
+
+function Surface(props: ViewProps) {
+  return hasGlass ? <GlassView isInteractive {...props} /> : <View {...props} />;
+}
+
+const AnimatedSurface = createAnimatedComponent(Surface);
+const AnimatedTextInput = createAnimatedComponent(TextInput);
 
 type ComposerProps = {
   isSending: boolean;
@@ -50,16 +71,13 @@ export function Composer({
   const colors = useColors();
   const { fontScale } = useWindowDimensions();
   const lineHeight = LINE_HEIGHT * Math.min(fontScale, MAX_FONT_SCALE);
-  // Before iOS 26 there is no glass.
-  const hasGlass = isGlassEffectAPIAvailable();
-  const Surface = hasGlass ? GlassView : View;
   const [isFocused, setIsFocused] = useState(false);
   const isEmpty = text.trim() === "" && images.length === 0;
   // One line until the user writes, so that the chat gets the room.
   const isOpen = isFocused || text !== "" || images.length > 0 || fontScale > MAX_FONT_SCALE;
   return (
-    <Surface
-      {...(hasGlass ? { isInteractive: true } : {})}
+    <AnimatedSurface
+      layout={RESIZE}
       style={{
         borderRadius: 26,
         borderCurve: "continuous",
@@ -83,7 +101,8 @@ export function Composer({
           ))}
         </ScrollView>
       ) : null}
-      <TextInput
+      <AnimatedTextInput
+        layout={RESIZE}
         placeholder="Message Clanki…"
         placeholderTextColor={colors.mutedText}
         selectionColor={colors.link}
@@ -109,7 +128,8 @@ export function Composer({
               },
         ]}
       />
-      <View
+      <Animated.View
+        layout={RESIZE}
         pointerEvents="box-none"
         style={{
           position: "absolute",
@@ -141,8 +161,8 @@ export function Composer({
           {modelPicker}
         </View>
         <SendButton isDisabled={isSending || isAttaching || isEmpty} onPress={onSend} />
-      </View>
-    </Surface>
+      </Animated.View>
+    </AnimatedSurface>
   );
 }
 
