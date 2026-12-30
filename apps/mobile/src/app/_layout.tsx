@@ -42,7 +42,7 @@ export default function Layout() {
             <Stack.Screen name="(connected)" options={{ headerShown: false }} />
           </Stack.Protected>
           <Stack.Protected guard={session === null}>
-            <Stack.Screen name="connect" options={{ title: "Connect to Clanki" }} />
+            <Stack.Screen name="connect" options={{ title: "" }} />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

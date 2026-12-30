@@ -12,7 +12,7 @@ type MoreFooterProps = {
 /** Below a list that loads more when the user reaches its end. */
 export function MoreFooter({ what, isPending, error, onRetry }: MoreFooterProps) {
   return isPending || error ? (
-    <View style={{ padding: 20 }}>
+    <View style={{ paddingVertical: 20, paddingHorizontal: 16 }}>
       {isPending ? (
         <ActivityIndicator accessibilityLabel={`Loading more ${what}`} />
       ) : (

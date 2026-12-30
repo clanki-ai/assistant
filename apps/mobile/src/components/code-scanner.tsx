@@ -6,7 +6,13 @@ import { log } from "@clanki/contracts/log";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 
-export function CodeScanner({ onScan }: { onScan: (text: string) => void }) {
+type CodeScannerProps = {
+  /** Not when the user already has a link. */
+  isPrimary: boolean;
+  onScan: (text: string) => void;
+};
+
+export function CodeScanner({ isPrimary, onScan }: CodeScannerProps) {
   const [permission, requestPermission] = useCameraPermissions();
   const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +49,7 @@ export function CodeScanner({ onScan }: { onScan: (text: string) => void }) {
   }
   return (
     <View style={{ gap: 12 }}>
-      <Button isPrimary label="Scan the code" onPress={() => void start()} />
+      <Button isPrimary={isPrimary} label="Scan the code" onPress={() => void start()} />
       <ErrorAlert
         title="Could not open the camera"
         error={error}

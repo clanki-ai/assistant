@@ -13,7 +13,7 @@ export function Page({ children, hasTextField = false }: PageProps) {
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={hasTextField}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: 20, gap: 20 }}
+      contentContainerStyle={{ paddingVertical: 20, paddingHorizontal: 16, gap: 20 }}
     >
       {children}
     </ScrollView>

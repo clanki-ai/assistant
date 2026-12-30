@@ -1,11 +1,13 @@
 import { SymbolView } from "expo-symbols";
 import { useEffect } from "react";
-import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 import { describeAnswers, useQuestionForm } from "@clanki/client/questions";
 import { BodyText } from "#/components/body-text.tsx";
+import { ButtonPair } from "#/components/button-pair.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { RowGroup } from "#/components/section.tsx";
 import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { useColors } from "#/lib/theme.ts";
 import {
@@ -47,8 +49,8 @@ function OpenQuestion({ chatId, part, hidesKeyboard }: Required<QuestionCardProp
     <View
       style={{
         gap: 16,
-        padding: 14,
-        borderRadius: 14,
+        padding: 16,
+        borderRadius: 26,
         borderCurve: "continuous",
         borderWidth: 1,
         borderColor: colors.border,
@@ -64,14 +66,14 @@ function OpenQuestion({ chatId, part, hidesKeyboard }: Required<QuestionCardProp
           onWrite={(text) => form.write(index, text)}
         />
       ))}
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Button label="Skip" isSmall isDisabled={form.isSending} onPress={form.skip} />
-        </View>
-        <View style={{ flex: 1 }}>
+      <ButtonPair
+        main={
           <Button label="Answer" isPrimary isSmall isDisabled={!form.canSend} onPress={form.send} />
-        </View>
-      </View>
+        }
+        other={
+          <Button label="Skip" isPlain isSmall isDisabled={form.isSending} onPress={form.skip} />
+        }
+      />
       <ErrorAlert title="Could not send your answer" error={form.error} />
     </View>
   );
@@ -88,45 +90,53 @@ type QuestionFieldProps = {
 function QuestionField({ question, answer, isDisabled, onToggle, onWrite }: QuestionFieldProps) {
   const colors = useColors();
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 12 }}>
       <Text
         accessibilityRole="header"
-        style={{ color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: "600" }}
+        style={{ color: colors.text, fontSize: 18, lineHeight: 24, fontWeight: "600" }}
       >
         {question.question}
       </Text>
-      {question.options.map(({ label, description, isRecommended = false }) => (
-        <Choice
-          key={label}
-          label={label}
-          description={description}
-          isRecommended={isRecommended}
-          isMultiple={question.multiSelect}
-          isChosen={answer?.choices.includes(label) ?? false}
-          isDisabled={isDisabled}
-          onPress={() => onToggle(label)}
-        />
-      ))}
-      <TextInput
-        accessibilityLabel={`Your own answer to: ${question.question}`}
-        placeholder="Something else…"
-        placeholderTextColor={colors.mutedText}
-        editable={!isDisabled}
-        value={answer?.text ?? ""}
-        onChangeText={onWrite}
-        style={{
-          minHeight: 44,
-          paddingHorizontal: 12,
-          borderRadius: 12,
-          borderCurve: "continuous",
-          backgroundColor: colors.card,
-          color: colors.text,
-          fontSize: 16,
-        }}
-      />
+      <RowGroup>
+        {question.options.map(({ label, description, isRecommended = false }) => (
+          <Choice
+            key={label}
+            label={label}
+            description={description}
+            isRecommended={isRecommended}
+            isMultiple={question.multiSelect}
+            isChosen={answer?.choices.includes(label) ?? false}
+            isDisabled={isDisabled}
+            onPress={() => onToggle(label)}
+          />
+        ))}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            paddingHorizontal: 16,
+            backgroundColor: colors.card,
+          }}
+        >
+          <SymbolView name="pencil" size={22} tintColor={colors.mutedText} />
+          <TextInput
+            accessibilityLabel={`Your own answer to: ${question.question}`}
+            placeholder="Your own answer…"
+            placeholderTextColor={colors.mutedText}
+            selectionColor={colors.link}
+            editable={!isDisabled}
+            value={answer?.text ?? ""}
+            onChangeText={onWrite}
+            style={{ flex: 1, minHeight: 52, color: colors.text, fontSize: 17 }}
+          />
+        </View>
+      </RowGroup>
     </View>
   );
 }
+
+const LINE_HEIGHT = 22;
 
 type ChoiceProps = {
   label: string;
@@ -148,42 +158,44 @@ function Choice({
   onPress,
 }: ChoiceProps) {
   const colors = useColors();
+  const { fontScale } = useWindowDimensions();
   const shape = isMultiple ? "square" : "circle";
   const chosenSymbol = isMultiple ? "checkmark.square.fill" : "checkmark.circle.fill";
   return (
     <Pressable
       accessibilityRole={isMultiple ? "checkbox" : "radio"}
-      accessibilityLabel={isRecommended ? `${label}, recommended` : label}
-      accessibilityHint={description}
+      accessibilityLabel={[label, isRecommended && "recommended", description]
+        .filter(Boolean)
+        .join(", ")}
       accessibilityState={{ checked: isChosen, disabled: isDisabled }}
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 44,
+        minHeight: 48,
         flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        borderRadius: 12,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: isChosen ? colors.primary : colors.border,
-        opacity: isDisabled ? 0.5 : pressed ? 0.7 : 1,
+        // Next to the label, also when the text below it takes many lines.
+        alignItems: "flex-start",
+        gap: 12,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        backgroundColor: pressed ? colors.border : colors.card,
       })}
     >
-      <SymbolView
-        name={isChosen ? chosenSymbol : shape}
-        size={20}
-        tintColor={isChosen ? colors.primary : colors.mutedText}
-      />
+      <View style={{ height: LINE_HEIGHT * fontScale, justifyContent: "center" }}>
+        <SymbolView
+          name={isChosen ? chosenSymbol : shape}
+          size={22 * Math.min(fontScale, 1.5)}
+          tintColor={isChosen ? colors.link : colors.mutedText}
+        />
+      </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.text, fontSize: 16, lineHeight: 22 }}>{label}</Text>
-        {isRecommended ? (
-          <Text style={{ color: colors.primary, fontSize: 14, lineHeight: 19 }}>Recommended</Text>
-        ) : null}
-        {description ? (
-          <Text style={{ color: colors.mutedText, fontSize: 14, lineHeight: 19 }}>
+        <Text style={{ color: colors.text, fontSize: 17, lineHeight: LINE_HEIGHT }}>{label}</Text>
+        {isRecommended || description ? (
+          <Text style={{ color: colors.mutedText, fontSize: 15, lineHeight: 20 }}>
+            {isRecommended ? (
+              <Text style={{ color: colors.link, fontWeight: "600" }}>Recommended</Text>
+            ) : null}
+            {isRecommended && description ? (fontScale > 1.3 ? "\n" : " · ") : null}
             {description}
           </Text>
         ) : null}

@@ -9,6 +9,8 @@ type ButtonProps = {
   isPrimary?: boolean;
   isDestructive?: boolean;
   isSmall?: boolean;
+  /** Only text, for the less important one of two. */
+  isPlain?: boolean;
 };
 
 export function Button({
@@ -18,13 +20,17 @@ export function Button({
   isPrimary = false,
   isDestructive = false,
   isSmall = false,
+  isPlain = false,
 }: ButtonProps) {
   const colors = useColors();
-  const [backgroundColor, color] = isDestructive
-    ? [colors.error, colors.background]
-    : isPrimary
-      ? [colors.primary, colors.primaryText]
-      : [colors.card, colors.text];
+  // A pale orange or red would look like a mistake, and its text could not be read.
+  const [backgroundColor, color] = isDisabled
+    ? [colors.card, colors.mutedText]
+    : isDestructive
+      ? [colors.error, colors.background]
+      : isPrimary
+        ? [colors.primary, colors.primaryText]
+        : [colors.control, colors.text];
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,20 +38,26 @@ export function Button({
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: isSmall ? 40 : 50,
+        minHeight: isSmall ? 44 : 50,
+        paddingVertical: 8,
         paddingHorizontal: 20,
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: isSmall ? 12 : 14,
+        borderRadius: 25,
         borderCurve: "continuous",
-        backgroundColor,
-        opacity: isDisabled ? 0.5 : pressed ? 0.7 : 1,
+        borderWidth: isDisabled && !isPlain ? 1 : 0,
+        borderColor: colors.border,
+        backgroundColor: isPlain ? undefined : backgroundColor,
+        opacity: pressed ? 0.7 : 1,
       })}
     >
       <Text
+        // Or large text breaks a word in two.
+        numberOfLines={1}
+        adjustsFontSizeToFit
         style={{
           color,
-          fontSize: isSmall ? 15 : 17,
+          fontSize: isSmall ? 16 : 17,
           fontWeight: "600",
         }}
       >

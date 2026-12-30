@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import { cancelScheduledTask, scheduledTasksQuery } from "@clanki/client/data/chats";
 import { useMutation } from "@clanki/client/react";
@@ -9,7 +9,7 @@ import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { Page } from "#/components/page.tsx";
 import { InfoRow, RowGroup, Section } from "#/components/section.tsx";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTimeAlone } from "#/lib/format-time.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function ScheduledTaskScreen() {
@@ -25,11 +25,15 @@ export default function ScheduledTaskScreen() {
       <ErrorAlert title="Could not load the task" error={error} />
       {task ? (
         <>
-          <RowGroup>
-            <InfoRow title={task.title} detail={`Starts ${formatTime(task.startsAt)}`} />
-          </RowGroup>
+          <Section title={task.title}>
+            <RowGroup>
+              <InfoRow title="Starts" value={formatTimeAlone(task.startsAt)} />
+            </RowGroup>
+          </Section>
           <Section title="What Clanki will do">
-            <Markdown text={task.brief} />
+            <View style={{ paddingHorizontal: 16 }}>
+              <Markdown text={task.brief} />
+            </View>
           </Section>
           <Button
             label="Cancel task"

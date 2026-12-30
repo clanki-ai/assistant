@@ -5,11 +5,10 @@ import { createSpace, spacesQuery } from "@clanki/client/data/spaces";
 import { useMutation } from "@clanki/client/react";
 import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import type { Space } from "@clanki/contracts/spaces/types";
-import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { ActionRow, RowGroup } from "#/components/section.tsx";
+import { ActionRow, RowGroup, Section } from "#/components/section.tsx";
 import { askName } from "#/lib/ask.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
@@ -22,10 +21,6 @@ export default function SharingScreen() {
 
   return (
     <Page>
-      <BodyText isMuted>
-        Share apps and tables with people around you. They only see what is in their space, and
-        cannot change anything or chat with Clanki.
-      </BodyText>
       {!spaces && !error ? <ActivityIndicator accessibilityLabel="Loading the spaces" /> : null}
       <LoadError
         title={spaces ? "Could not refresh the spaces" : "Could not load the spaces"}
@@ -33,35 +28,37 @@ export default function SharingScreen() {
         isRetrying={isReloading}
         onRetry={reload}
       />
-      {spaces?.length === 0 ? (
-        <BodyText>No spaces yet. Make one for your family, for example.</BodyText>
-      ) : null}
       <ErrorAlert title="Could not make the space" error={create.error} />
       {spaces ? (
-        <RowGroup>
-          {spaces.map((space) => (
+        <Section
+          title="Spaces"
+          hint={`${spaces.length === 0 ? "You share nothing yet. " : ""}Share apps and tables with your family, for example. People only see what is in their space, and cannot change anything or chat with Clanki.`}
+        >
+          <RowGroup>
+            {spaces.map((space) => (
+              <ActionRow
+                key={space.id}
+                isLink
+                title={space.name}
+                detail={describeContents(space)}
+                onPress={() => open(space.id)}
+              />
+            ))}
             <ActionRow
-              key={space.id}
-              isLink
-              title={space.name}
-              detail={describeContents(space)}
-              onPress={() => open(space.id)}
+              icon="plus"
+              title={create.isPending ? "Making the space…" : "New space"}
+              isDisabled={create.isPending}
+              onPress={() =>
+                askName({
+                  title: "New space",
+                  message: "Next, you choose what is in it and who can see it.",
+                  action: "Make space",
+                  onName: (name) => create.run(name, { onSuccess: ({ id }) => open(id) }),
+                })
+              }
             />
-          ))}
-          <ActionRow
-            icon="plus"
-            title={create.isPending ? "Making the space…" : "New space"}
-            isDisabled={create.isPending}
-            onPress={() =>
-              askName({
-                title: "New space",
-                message: "Next, you choose what is in it and who can see it.",
-                action: "Make space",
-                onName: (name) => create.run(name, { onSuccess: ({ id }) => open(id) }),
-              })
-            }
-          />
-        </RowGroup>
+          </RowGroup>
+        </Section>
       ) : null}
     </Page>
   );

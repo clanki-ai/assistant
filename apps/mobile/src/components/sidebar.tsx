@@ -20,11 +20,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { appsQuery } from "@clanki/client/data/apps";
 import { scheduledTasksQuery } from "@clanki/client/data/chats";
-import { formatStart } from "@clanki/client/tasks";
 import { AppIcon } from "#/components/app-icon.tsx";
+import { ClankiMark } from "#/components/clanki-mark.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
+import { formatTime } from "#/lib/format-time.ts";
 import { OpenSidebarContext } from "#/lib/open-sidebar.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -52,7 +53,7 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
         edgeWidth={width}
         minSwipeDistance={MIN_SWIPE}
         keyboardDismissMode={DrawerKeyboardDismissMode.ON_DRAG}
-        overlayColor="rgba(0, 0, 0, 0.3)"
+        overlayColor={colors.scrim}
         onDrawerStateChanged={(_, willShow) => setIsOpen(willShow)}
         renderNavigationView={() => (
           // It stays there when it is closed, where VoiceOver would still find it.
@@ -91,7 +92,38 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
         borderRightColor: colors.border,
       }}
     >
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingVertical: 12 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          paddingLeft: 20,
+          paddingRight: 8,
+        }}
+      >
+        <ClankiMark size={32} />
+        <Text
+          accessibilityRole="header"
+          style={{ flex: 1, color: colors.text, fontSize: 20, fontWeight: "700" }}
+        >
+          Clanki
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close the menu"
+          onPress={onLeave}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.5 : 1,
+          })}
+        >
+          <SymbolView name="xmark" size={17} weight="medium" tintColor={colors.mutedText} />
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingVertical: 16 }}>
         <SidebarHeader title="Apps" />
         {apps?.map(({ slug, name, icon }) => (
           <SidebarRow
@@ -123,7 +155,7 @@ function Sidebar({ onLeave }: { onLeave: () => void }) {
                 key={task.id}
                 icon={<PageIcon name="clock" />}
                 title={task.title}
-                detail={`Starts ${formatStart(task)}`}
+                detail={`Starts ${formatTime(task.startsAt)}`}
                 onPress={() =>
                   go({ pathname: "/scheduled-tasks/[taskId]", params: { taskId: task.id } })
                 }

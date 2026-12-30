@@ -22,7 +22,7 @@ import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
 import { ActionRow, InfoRow, RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { confirm } from "#/lib/ask.ts";
-import { formatTime } from "#/lib/format-time.ts";
+import { formatTimeAlone } from "#/lib/format-time.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function SyncedServiceScreen() {
@@ -80,7 +80,7 @@ function ConnectedService({ service, integration }: ConnectedServiceProps) {
         <InfoRow title={service.accountLabel} detail={address ?? undefined} />
         <InfoRow
           title="Last checked"
-          detail={lastSyncAt ? formatTime(lastSyncAt) : `Importing your ${content}…`}
+          detail={lastSyncAt ? formatTimeAlone(lastSyncAt) : `Importing your ${content}…`}
         />
         {failedMessages > 0 ? (
           <InfoRow

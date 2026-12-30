@@ -9,26 +9,27 @@ import {
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ReactNode, useState } from "react";
-import { Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
 import type { PickedImage } from "#/lib/pick-images.ts";
 import { useColors } from "#/lib/theme.ts";
 import { MAX_CHAT_IMAGES_PER_MESSAGE } from "@clanki/contracts/chats/images";
 
-/** Between the height of one line and of two, with the padding. */
-const TWO_LINES = 50;
 const ROW_HEIGHT = 52;
+const LINE_HEIGHT = 20;
+/** Larger text does not fit next to the buttons. */
+const MAX_FONT_SCALE = 1.5;
 const BUTTON_SIZE = 44;
 const ROW_PADDING = 4;
 
 type ComposerProps = {
-  isRunning: boolean;
+  canStop: boolean;
   isSending: boolean;
   isStopping: boolean;
   isAttaching: boolean;
   text: string;
   images: readonly PickedImage[];
-  renderModelPicker: (isCompact: boolean) => ReactNode;
+  modelPicker: ReactNode;
   onChangeText: (text: string) => void;
   onTakePhoto: () => void;
   onChoosePhotos: () => void;
@@ -38,13 +39,13 @@ type ComposerProps = {
 };
 
 export function Composer({
-  isRunning,
+  canStop,
   isSending,
   isStopping,
   isAttaching,
   text,
   images,
-  renderModelPicker,
+  modelPicker,
   onChangeText,
   onTakePhoto,
   onChoosePhotos,
@@ -53,15 +54,15 @@ export function Composer({
   onStop,
 }: ComposerProps) {
   const colors = useColors();
+  const { fontScale } = useWindowDimensions();
+  const lineHeight = LINE_HEIGHT * Math.min(fontScale, MAX_FONT_SCALE);
   // Before iOS 26 there is no glass.
   const hasGlass = isGlassEffectAPIAvailable();
   const Surface = hasGlass ? GlassView : View;
-  const [hasMoreLines, setHasMoreLines] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const isEmpty = text.trim() === "" && images.length === 0;
   // One line until the user writes, so that the chat gets the room.
-  const isOpen = isFocused || text !== "" || images.length > 0;
-  const buttonsAfterText = isRunning ? 2 : 1;
+  const isOpen = isFocused || text !== "" || images.length > 0 || fontScale > MAX_FONT_SCALE;
   return (
     <Surface
       {...(hasGlass ? { isInteractive: true } : {})}
@@ -91,16 +92,14 @@ export function Composer({
       <TextInput
         placeholder="Message Clanki…"
         placeholderTextColor={colors.mutedText}
+        selectionColor={colors.link}
         multiline
         value={text}
         onChangeText={onChangeText}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
-        onContentSizeChange={({ nativeEvent }) =>
-          setHasMoreLines(nativeEvent.contentSize.height > TWO_LINES)
-        }
         style={[
-          { paddingTop: 16, fontSize: 17, color: colors.text },
+          { paddingTop: (ROW_HEIGHT - lineHeight) / 2, fontSize: 17, color: colors.text },
           isOpen
             ? {
                 minHeight: 40,
@@ -112,7 +111,7 @@ export function Composer({
             : {
                 height: ROW_HEIGHT,
                 marginLeft: ROW_PADDING + BUTTON_SIZE,
-                marginRight: ROW_PADDING + buttonsAfterText * BUTTON_SIZE,
+                marginRight: ROW_PADDING + BUTTON_SIZE,
               },
         ]}
       />
@@ -145,18 +144,20 @@ export function Composer({
             opacity: isOpen ? 1 : 0,
           }}
         >
-          {renderModelPicker(!hasMoreLines)}
+          {modelPicker}
         </View>
-        {isRunning ? (
+        {canStop ? (
           <RowButton label="Stop" symbol="stop.fill" isDisabled={isStopping} onPress={onStop} />
         ) : null}
-        <RowButton
-          label="Send message"
-          symbol="arrow.up"
-          isFilled
-          isDisabled={isSending || isAttaching || isEmpty}
-          onPress={onSend}
-        />
+        {canStop && isEmpty ? null : (
+          <RowButton
+            label="Send message"
+            symbol="arrow.up"
+            isPrimary
+            isDisabled={isSending || isAttaching || isEmpty}
+            onPress={onSend}
+          />
+        )}
       </View>
     </Surface>
   );
@@ -201,12 +202,12 @@ function PhotoMenu({ isBusy, isDisabled, onTakePhoto, onChoosePhotos }: PhotoMen
 type RowButtonProps = {
   label: string;
   symbol: SymbolViewProps["name"];
-  isFilled?: boolean;
+  isPrimary?: boolean;
   isDisabled: boolean;
   onPress: () => void;
 };
 
-function RowButton({ label, symbol, isFilled = false, isDisabled, onPress }: RowButtonProps) {
+function RowButton({ label, symbol, isPrimary = false, isDisabled, onPress }: RowButtonProps) {
   const colors = useColors();
   return (
     <Pressable
@@ -219,7 +220,7 @@ function RowButton({ label, symbol, isFilled = false, isDisabled, onPress }: Row
         height: BUTTON_SIZE,
         alignItems: "center",
         justifyContent: "center",
-        opacity: isDisabled ? 0.4 : pressed ? 0.7 : 1,
+        opacity: isDisabled && !isPrimary ? 0.4 : pressed ? 0.7 : 1,
       })}
     >
       <View
@@ -229,14 +230,14 @@ function RowButton({ label, symbol, isFilled = false, isDisabled, onPress }: Row
           alignItems: "center",
           justifyContent: "center",
           borderRadius: 17,
-          backgroundColor: isFilled ? colors.primary : undefined,
+          backgroundColor: isPrimary && !isDisabled ? colors.primary : colors.control,
         }}
       >
         <SymbolView
           name={symbol}
-          size={isFilled ? 16 : 19}
-          weight={isFilled ? "semibold" : "medium"}
-          tintColor={isFilled ? colors.primaryText : colors.text}
+          size={isPrimary ? 16 : 13}
+          weight="semibold"
+          tintColor={isPrimary ? (isDisabled ? colors.mutedText : colors.primaryText) : colors.text}
         />
       </View>
     </Pressable>

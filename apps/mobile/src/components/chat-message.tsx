@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ComponentRef, type Ref, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { type Approvals, isApprovalVisible } from "@clanki/client/approvals";
@@ -36,6 +36,8 @@ type ChatMessageProps = {
   message: Message;
   isLatest: boolean;
   approvals: Approvals;
+  /** Around the first card that waits for the user. */
+  requestRef: Ref<ComponentRef<typeof View>>;
   /** Null while it takes one back. */
   onTakeBack: ((message: Message) => void) | null;
 };
@@ -46,6 +48,7 @@ export function ChatMessage({
   message,
   isLatest,
   approvals,
+  requestRef,
   onTakeBack,
 }: ChatMessageProps) {
   const colors = useColors();
@@ -53,21 +56,31 @@ export function ChatMessage({
   const step = getCurrentStep(message);
   // The thread shows what a task asks.
   const parts = message.parts.filter((part) => !isTask || !isRequest(part));
+  const firstRequest = parts.findIndex((part) => isRequest(part));
   return (
     <View style={{ gap: 10, alignItems: isUser ? "flex-end" : "stretch" }}>
-      {parts.map((part, index) => (
-        <Part
-          // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
-          key={index}
-          chatId={chatId}
-          part={part}
-          role={message.role}
-          isWaiting={message.status === "waiting"}
-          isLatest={isLatest}
-          isAnswering={message.status === "running"}
-          approvals={approvals}
-        />
-      ))}
+      {parts.map((part, index) => {
+        const drawn = (
+          <Part
+            // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
+            key={index}
+            chatId={chatId}
+            part={part}
+            role={message.role}
+            isWaiting={message.status === "waiting"}
+            isLatest={isLatest}
+            isAnswering={message.status === "running"}
+            approvals={approvals}
+          />
+        );
+        return index === firstRequest ? (
+          <View key="request" ref={requestRef}>
+            {drawn}
+          </View>
+        ) : (
+          drawn
+        );
+      })}
       {step === null ? null : <CurrentStep step={step} />}
       <StepsTaken message={message} />
       {isUser && message.status === "waiting" ? (

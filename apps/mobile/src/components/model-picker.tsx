@@ -36,8 +36,6 @@ type ModelPickerProps = {
   providers: readonly ProviderInfo[];
   value: ModelChoice | null;
   isProviderFixed?: boolean;
-  /** Shows the logo of the provider in place of the model. */
-  isCompact?: boolean;
   onChoose: (choice: { provider: string; model: string }) => void;
   /** Left out on the settings screen itself. */
   onOpenSettings?: () => void;
@@ -48,7 +46,6 @@ export function ModelPicker({
   providers,
   value,
   isProviderFixed = false,
-  isCompact = false,
   onChoose,
   onOpenSettings,
 }: ModelPickerProps) {
@@ -83,11 +80,13 @@ export function ModelPicker({
         })}
       >
         {chosen ? <ProviderLogo provider={chosen} size={18} /> : null}
-        {isCompact && chosen && PROVIDER_ICONS[chosen.name] ? null : (
-          <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.text, fontSize: 15 }}>
-            {name}
-          </Text>
-        )}
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={{ flexShrink: 1, color: colors.text, fontSize: 15 }}
+        >
+          {name}
+        </Text>
         <SymbolView name="chevron.down" size={10} weight="semibold" tintColor={colors.mutedText} />
       </Pressable>
       {sheet === "closed" ? null : (
@@ -280,6 +279,7 @@ function ProviderModels({
           accessibilityLabel={`Search the models of ${displayName}`}
           placeholder="Search models…"
           placeholderTextColor={colors.mutedText}
+          selectionColor={colors.link}
           value={search}
           onChangeText={setSearch}
           autoCapitalize="none"

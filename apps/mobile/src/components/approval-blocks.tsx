@@ -1,3 +1,4 @@
+import { SymbolView } from "expo-symbols";
 import { Fragment, type ReactNode, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 
@@ -144,8 +145,16 @@ export function InlineText({ text, prefix, isMuted = false, isTitle = false }: I
 export function ApprovalWarning({ text }: { text: Inline }) {
   const colors = useColors();
   return (
-    <View style={{ paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: colors.primary }}>
-      <InlineText text={text} />
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      <SymbolView
+        name="exclamationmark.triangle.fill"
+        size={15}
+        tintColor={colors.link}
+        style={{ width: 18, height: TEXT.lineHeight }}
+      />
+      <View style={{ flex: 1 }}>
+        <InlineText text={text} />
+      </View>
     </View>
   );
 }
@@ -171,6 +180,22 @@ function Box({ change, children }: { change?: ApprovalChange | undefined; childr
   );
 }
 
+/** Keeps the words of the AI apart from ours, with less weight than a box. */
+function Quote({ children }: { children: ReactNode }) {
+  return (
+    <View
+      style={{
+        gap: 4,
+        paddingLeft: 12,
+        borderLeftWidth: 2,
+        borderLeftColor: useColors().border,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
 function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { type: "long" }>) {
   const colors = useColors();
   // Without the names of the tables, only the chips are missing.
@@ -179,8 +204,9 @@ function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { ty
   const parts = splitLongText(text);
   const [shown, setShown] = useState(isWhole ? parts.length : 1);
   const rest = parts.slice(shown);
+  const Around = isCode || change ? Box : Quote;
   return (
-    <Box change={change}>
+    <Around change={change}>
       <View>
         {change ? <InlineText text={[CHANGE_LABELS[change]]} isMuted /> : null}
         {parts.slice(0, shown).map((part, index) => (
@@ -206,7 +232,7 @@ function LongText({ text, isCode, isWhole, change }: Extract<ApprovalBlock, { ty
           </Text>
         </Pressable>
       ) : null}
-    </Box>
+    </Around>
   );
 }
 
@@ -292,10 +318,14 @@ function Value({ name, value, change }: ApprovalValue) {
   return (
     <View style={{ flexDirection: "row", gap: 12, ...changeStyle }}>
       <View style={{ flex: 2 }}>
-        <InlineText text={[name]} {...(change ? { prefix: `${CHANGE_LABELS[change]}: ` } : null)} />
+        <InlineText
+          text={[name]}
+          isMuted
+          {...(change ? { prefix: `${CHANGE_LABELS[change]}: ` } : null)}
+        />
       </View>
       <View style={{ flex: 3 }}>
-        <InlineText text={value} isMuted />
+        <InlineText text={value} />
       </View>
     </View>
   );
@@ -336,11 +366,11 @@ function Block({ block }: { block: ApprovalBlock }) {
       return (
         <View style={{ gap: 4 }}>
           {block.title ? <InlineText text={[block.title]} isMuted /> : null}
-          <Box>
+          <Quote>
             {block.values.map((value) => (
               <Value key={`${value.change} ${value.name}`} {...value} />
             ))}
-          </Box>
+          </Quote>
         </View>
       );
   }
@@ -351,24 +381,55 @@ function Blocks({ blocks }: { blocks: ApprovalBlock[] }) {
   return blocks.map((block, index) => <Block key={index} block={block} />);
 }
 
-export function ApprovalBlocks({ steps, blocks }: Pick<ApprovalView, "steps" | "blocks">) {
+type ApprovalBlocksProps = Pick<ApprovalView, "steps" | "blocks"> & {
+  /** Where the circles need another colour than the card. */
+  isOnCard?: boolean;
+};
+
+export function ApprovalBlocks({ steps, blocks, isOnCard = false }: ApprovalBlocksProps) {
   const colors = useColors();
+  const { fontScale } = useWindowDimensions();
   return (
     <>
       <Blocks blocks={blocks} />
-      {steps.map(({ id, number, title, blocks: inside, change }) => (
-        <View key={`${change} ${id}`} style={{ flexDirection: "row", gap: 10 }}>
-          <View
-            style={{
-              width: 24,
-              height: 24,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 12,
-              backgroundColor: colors.card,
-            }}
-          >
-            <Text style={{ color: colors.text, fontSize: 13 }}>{number ?? "⚡︎"}</Text>
+      {steps.map(({ id, number, title, blocks: inside, change }, index) => (
+        <View key={`${change} ${id}`} style={{ flexDirection: "row", gap: 12 }}>
+          <View style={{ alignItems: "center" }}>
+            <View
+              style={{
+                width: 24,
+                height: 24,
+                alignItems: "center",
+                justifyContent: "center",
+                // In the middle of the first line of the title.
+                marginTop: Math.max(0, (TEXT.lineHeight * fontScale - 24) / 2),
+                borderRadius: 12,
+                backgroundColor: isOnCard ? colors.background : colors.card,
+              }}
+            >
+              {number === null ? (
+                <SymbolView name="bolt.fill" size={12} tintColor={colors.link} />
+              ) : (
+                <Text
+                  maxFontSizeMultiplier={1.2}
+                  style={{ color: colors.text, fontSize: 13, fontWeight: "600" }}
+                >
+                  {number}
+                </Text>
+              )}
+            </View>
+            {index === steps.length - 1 ? null : (
+              // Leads to the next step, across the gap between them.
+              <View
+                style={{
+                  flex: 1,
+                  width: 1,
+                  marginTop: 4,
+                  marginBottom: -12,
+                  backgroundColor: colors.border,
+                }}
+              />
+            )}
           </View>
           <View style={{ flex: 1, gap: 6 }}>
             <InlineText

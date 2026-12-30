@@ -20,6 +20,7 @@ function AppsWidget() {
   return null;
 }
 
+const LARGE_TITLE = { headerLargeTitleEnabled: true } as const;
 const withBackButton = { headerBackButtonDisplayMode: "minimal" } as const;
 
 export default function ConnectedLayout() {
@@ -58,12 +59,16 @@ function OwnerScreens() {
         <Stack screenOptions={withBackButton}>
           <Stack.Screen name="index" options={{ title: "Chat", ...CHAT_HEADER }} />
           <Stack.Screen name="chats/[chatId]" options={{ title: "", ...CHAT_HEADER }} />
-          <Stack.Screen name="entities/index" options={{ title: "Data" }} />
-          <Stack.Screen name="automations/index" options={{ title: "Automations" }} />
+          <Stack.Screen name="entities/index" options={{ title: "Data", ...LARGE_TITLE }} />
+          <Stack.Screen name="entities/[entity]/index" options={LARGE_TITLE} />
+          <Stack.Screen
+            name="automations/index"
+            options={{ title: "Automations", ...LARGE_TITLE }}
+          />
           <Stack.Screen name="automations/[id]/runs" options={{ title: "Recent runs" }} />
           <Stack.Screen name="scheduled-tasks/[taskId]" options={{ title: "Starts later" }} />
           {openApp}
-          <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
+          <Stack.Screen name="settings/index" options={{ title: "Settings", ...LARGE_TITLE }} />
           <Stack.Screen name="settings/providers" options={{ title: "AI" }} />
           <Stack.Screen name="settings/services/index" options={{ title: "Connections" }} />
           <Stack.Screen name="settings/services/custom" options={{ title: "Custom server" }} />
@@ -85,7 +90,7 @@ function OwnerScreens() {
 function GuestScreens() {
   return (
     <Stack screenOptions={withBackButton}>
-      <Stack.Screen name="index" options={{ title: "", headerLargeTitleEnabled: true }} />
+      <Stack.Screen name="index" options={{ title: "", ...LARGE_TITLE }} />
       {openApp}
       {about}
       <Stack.Protected guard={false}>

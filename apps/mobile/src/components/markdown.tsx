@@ -1,7 +1,15 @@
 import type { ListItem, Nodes, PhrasingContent, Table } from "mdast";
 import { openBrowserAsync, WebBrowserPresentationStyle } from "expo-web-browser";
 import { createContext, type ReactNode, use } from "react";
-import { Alert, Linking, ScrollView, Text, type TextStyle, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  ScrollView,
+  Text,
+  type TextStyle,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { findDefinitions, parseMarkdown, toPlainText, toSafeLink } from "#/lib/markdown.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -212,40 +220,90 @@ function Item({ item, marker }: { item: ListItem; marker: string }) {
   );
 }
 
-const COLUMN_WIDTH = 160;
+/** More do not fit next to each other. */
+const MAX_COLUMNS = 3;
+/** With a currency or a unit. */
+const NUMBER = /^[^\d\s]{0,3}\s?\d[\d.,\s]*\s?[^\d\s]{0,3}$/;
+
+function findNumberColumns({ children: [head, ...rows] }: Table): boolean[] {
+  return (head?.children ?? []).map((_, index) => {
+    const texts = rows.map(({ children }) => {
+      const cell = children[index];
+      return cell ? toPlainText(cell).trim() : "";
+    });
+    return texts.some(Boolean) && texts.every((text) => text === "" || NUMBER.test(text));
+  });
+}
 
 function TableBlock({ table }: { table: Table }) {
   const colors = useColors();
-  return (
-    <ScrollView horizontal>
+  const { fontScale } = useWindowDimensions();
+  const areNumbers = findNumberColumns(table);
+  const [head, ...rows] = table.children;
+  const small = { fontSize: 15, lineHeight: 20 };
+  const drawLine = (isLast: boolean) => ({
+    borderBottomWidth: isLast ? 0 : 1,
+    borderBottomColor: colors.border,
+  });
+  if (areNumbers.length > MAX_COLUMNS || fontScale > 1.3) {
+    return (
       <View>
-        {table.children.map((row, rowIndex) => (
+        {rows.map((row, rowIndex) => (
           <View
             // oxlint-disable-next-line react/no-array-index-key -- nodes have no ID, and are only added at the end
             key={rowIndex}
-            style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.border }}
+            style={{ gap: 2, paddingVertical: 10, ...drawLine(rowIndex === rows.length - 1) }}
           >
             {row.children.map((cell, index) => (
-              <View
-                // oxlint-disable-next-line react/no-array-index-key -- see above
-                key={index}
-                style={{ width: COLUMN_WIDTH, paddingVertical: 8, paddingRight: 12 }}
-              >
-                <ParagraphText
-                  style={{
-                    fontSize: 15,
-                    lineHeight: 20,
-                    fontWeight: rowIndex === 0 ? "600" : "400",
-                  }}
-                >
-                  <Inline nodes={cell.children} />
-                </ParagraphText>
-              </View>
+              // oxlint-disable-next-line react/no-array-index-key -- see above
+              <ParagraphText key={index} style={index === 0 ? { fontWeight: "600" } : small}>
+                {index === 0 ? null : (
+                  <Text style={{ color: colors.mutedText }}>
+                    <Inline nodes={head?.children[index]?.children ?? []} />{" "}
+                  </Text>
+                )}
+                <Inline nodes={cell.children} />
+              </ParagraphText>
             ))}
           </View>
         ))}
       </View>
-    </ScrollView>
+    );
+  }
+  return (
+    <View>
+      {table.children.map((row, rowIndex) => (
+        <View
+          // oxlint-disable-next-line react/no-array-index-key -- see above
+          key={rowIndex}
+          style={{
+            flexDirection: "row",
+            gap: 12,
+            ...drawLine(rowIndex === table.children.length - 1),
+          }}
+        >
+          {row.children.map((cell, index) => (
+            <View
+              // oxlint-disable-next-line react/no-array-index-key -- see above
+              key={index}
+              style={{ flex: areNumbers[index] ? 1 : 1.4, paddingVertical: 8 }}
+            >
+              <ParagraphText
+                style={{
+                  ...small,
+                  fontWeight: rowIndex === 0 ? "600" : "400",
+                  ...(areNumbers[index]
+                    ? { textAlign: "right", fontVariant: ["tabular-nums"] }
+                    : null),
+                }}
+              >
+                <Inline nodes={cell.children} />
+              </ParagraphText>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 

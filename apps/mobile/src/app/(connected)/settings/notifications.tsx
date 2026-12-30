@@ -7,12 +7,11 @@ import {
   turnOnNotifications,
 } from "@clanki/client/data/notifications";
 import { useMutation } from "@clanki/client/react";
-import { BodyText } from "#/components/body-text.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";
 import { Page } from "#/components/page.tsx";
-import { RowGroup, SwitchRow } from "#/components/section.tsx";
+import { RowGroup, Section, SwitchRow } from "#/components/section.tsx";
 import { areNotificationsForbidden, getPushToken } from "#/lib/notifications.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
@@ -88,20 +87,20 @@ export default function NotificationsScreen() {
         onRetry={reload}
       />
       {data || isFirstLoad ? (
-        <RowGroup>
-          <SwitchRow
-            title="Notify this phone"
-            isOn={data?.isOn === true}
-            isChanging={isChanging}
-            isLoading={isFirstLoad}
-            onChange={change}
-          />
-        </RowGroup>
-      ) : null}
-      {data || isFirstLoad ? (
-        <BodyText isMuted>
-          When Clanki answers, has a question or needs your approval, or an automation has news.
-        </BodyText>
+        <Section
+          title="This phone"
+          hint="When Clanki answers, has a question or needs your approval, or an automation has news."
+        >
+          <RowGroup>
+            <SwitchRow
+              title="Notify this phone"
+              isOn={data?.isOn === true}
+              isChanging={isChanging}
+              isLoading={isFirstLoad}
+              onChange={change}
+            />
+          </RowGroup>
+        </Section>
       ) : null}
       {isForbidden && (data?.isOn || wanted) ? (
         <ErrorAlert

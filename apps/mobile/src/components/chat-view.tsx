@@ -1,7 +1,8 @@
 import { Stack, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { requestCameraPermissionsAsync } from "expo-image-picker";
-import { useRef, useState } from "react";
+import { type ComponentRef, useRef, useState } from "react";
+import { SymbolView } from "expo-symbols";
 import {
   ActivityIndicator,
   FlatList,
@@ -26,7 +27,6 @@ import {
 import { Refused } from "@clanki/client/errors";
 import { useMutation } from "@clanki/client/react";
 import { getRequestingTasks } from "@clanki/client/tasks";
-import { BodyText } from "#/components/body-text.tsx";
 import { ChatMessage } from "#/components/chat-message.tsx";
 import { Button } from "#/components/button.tsx";
 import { Composer } from "#/components/composer.tsx";
@@ -38,6 +38,7 @@ import { ModelPicker } from "#/components/model-picker.tsx";
 import { OngoingTasks } from "#/components/ongoing-tasks.tsx";
 import { SetupHint } from "#/components/setup-hint.tsx";
 import { TaskRequests } from "#/components/task-requests.tsx";
+import { Welcome } from "#/components/welcome.tsx";
 import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { type PickedImage, pickImages, readImage, takePhoto } from "#/lib/pick-images.ts";
 import { type SharedItems, useSharedItems } from "#/lib/shared-items.ts";
@@ -54,6 +55,8 @@ const END_THRESHOLD = 40;
 /** Of a message field with one line, until it is measured. */
 const COMPOSER_HEIGHT = 52;
 
+const ANY_PART = { viewAreaCoveragePercentThreshold: 0 };
+
 const ATTACH_ERROR = "Choose another photo, or try again.";
 
 type ChatViewProps = {
@@ -69,6 +72,11 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const list = useRef<FlatList<Message>>(null);
+  const offset = useRef(0);
+  const request = useRef<ComponentRef<typeof View>>(null);
+  // Until the user scrolls, the top of a card stays in view while the heights around it change.
+  const heldWishId = useRef<number | null>(null);
+  const scrolledWishId = useRef<number | null>(null);
   // With its ID, because the list stays when a new thread starts.
   const [scrolledBackChatId, setScrolledBackChatId] = useState<string | null>(null);
   const isAtEnd = scrolledBackChatId === null || scrolledBackChatId !== chatId;
@@ -84,7 +92,19 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const returnText = (text: string) =>
     setDraft((current) => (current.trim() === "" ? text : current));
 
-  const scrollToLatest = () => list.current?.scrollToOffset({ offset: 0 });
+  const scrollToLatest = () => {
+    scrolledWishId.current = heldWishId.current;
+    list.current?.scrollToOffset({ offset: 0 });
+  };
+
+  /** With its top in view, because a card can be higher than the screen. */
+  const showRequest = (animated = true) =>
+    request.current?.measureInWindow((_x, top) => {
+      const target = Math.max(0, offset.current + headerHeight + 12 - top);
+      if (Math.abs(target - offset.current) >= 1) {
+        list.current?.scrollToOffset({ offset: target, animated });
+      }
+    });
 
   const { chat, error, load, isLoading, send, isSending, sendError, stop } = useChat(
     chatId,
@@ -105,6 +125,24 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const requesting = getRequestingTasks(tasks ?? []);
   const approvals = useApprovals(chat, tasks, load);
   const wish = chat ? findWish(chat) : null;
+  const holdRequest = () => {
+    const wishId = wish?.messageId ?? null;
+    if (
+      wishId !== null &&
+      scrolledWishId.current !== wishId &&
+      (isAtEnd || heldWishId.current === wishId)
+    ) {
+      heldWishId.current = wishId;
+      showRequest(false);
+    }
+    // It was answered on another device.
+    if (wishId === null && heldWishId.current !== null) {
+      if (scrolledWishId.current !== heldWishId.current) {
+        scrollToLatest();
+      }
+      heldWishId.current = null;
+    }
+  };
   // Not in the message, which is gone once this worked.
   const takeBack = useMutation(takeMessageBack);
   const handleTakeBack = (message: Message) => {
@@ -171,6 +209,18 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
   const bottomSpace = Math.max(insets.bottom + 8, 12);
   const [footerHeight, setFooterHeight] = useState(COMPOSER_HEIGHT + bottomSpace);
 
+  // Null until the list is there, or the notice would show for a moment.
+  const [visibleIds, setVisibleIds] = useState<readonly number[] | null>(null);
+  // React Native refuses another function later. The React Compiler keeps this one.
+  const showVisible = ({ viewableItems }: { viewableItems: ReadonlyArray<{ item: Message }> }) =>
+    setVisibleIds(viewableItems.map(({ item }) => item.id));
+  // Not while the user sees the card itself.
+  const notice =
+    wish !== null &&
+    (wish.messageId === null || (visibleIds !== null && !visibleIds.includes(wish.messageId)))
+      ? wish
+      : null;
+
   const isRunning = chat !== undefined && isChatRunning(chat);
   return (
     <KeyboardAvoidingView
@@ -196,6 +246,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                 message={item}
                 isLatest={index === 0}
                 approvals={approvals}
+                requestRef={item.id === wish?.messageId ? request : null}
                 onTakeBack={takeBack.isPending ? null : handleTakeBack}
               />
             ) : null
@@ -217,9 +268,20 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
           onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
             // The user can pull a list further than it goes, also one that is too short to scroll.
             const furthest = contentSize.height - layoutMeasurement.height;
+            offset.current = contentOffset.y;
+            // The place was measured before the list had its last height.
+            if (heldWishId.current !== null && scrolledWishId.current !== heldWishId.current) {
+              showRequest(false);
+            }
             const distance = Math.min(contentOffset.y, furthest);
             setScrolledBackChatId(distance < END_THRESHOLD ? null : chatId);
           }}
+          onContentSizeChange={holdRequest}
+          onScrollBeginDrag={() => {
+            scrolledWishId.current = wish?.messageId ?? null;
+          }}
+          onViewableItemsChanged={showVisible}
+          viewabilityConfig={ANY_PART}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="never"
@@ -228,8 +290,8 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             flexGrow: 1,
             justifyContent: "flex-end",
             gap: 20,
-            paddingHorizontal: 20,
-            paddingTop: footerHeight + 12,
+            paddingHorizontal: 16,
+            paddingTop: footerHeight + 36,
             paddingBottom: headerHeight + 12,
           }}
           scrollIndicatorInsets={{ top: footerHeight, bottom: headerHeight }}
@@ -238,15 +300,25 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
         {chat ? null : (
           <View
             pointerEvents="none"
-            style={{ position: "absolute", left: 20, right: 20, top: headerHeight + 20 }}
+            style={{
+              position: "absolute",
+              left: 20,
+              right: 20,
+              top: headerHeight,
+              bottom: footerHeight,
+              justifyContent: "center",
+            }}
           >
-            {chatId === null ? <BodyText isMuted>What can I do for you?</BodyText> : null}
+            {chatId === null ? <Welcome /> : null}
             {chatId !== null && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
           </View>
         )}
-        <EdgeFade edge="top" height={headerHeight + 16} />
-        <EdgeFade edge="bottom" height={bottomSpace + 12} />
-        {isAtEnd ? null : <LatestButton bottom={footerHeight + 12} onPress={scrollToLatest} />}
+        <EdgeFade edge="top" height={headerHeight + 12} />
+        <EdgeFade edge="bottom" height={footerHeight + 24} />
+        {/* Would cover the choices of a card. */}
+        {isAtEnd || wish ? null : (
+          <LatestButton bottom={footerHeight + 12} onPress={scrollToLatest} />
+        )}
         <View
           pointerEvents="box-none"
           onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
@@ -256,7 +328,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             right: 0,
             bottom: 0,
             gap: 8,
-            paddingHorizontal: 12,
+            paddingHorizontal: 16,
             paddingBottom: bottomSpace,
           }}
         >
@@ -300,42 +372,51 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             error={isCameraRefused ? "Clanki may not use the camera. Allow it in Settings." : null}
             action={<Button label="Open Settings" onPress={() => void Linking.openSettings()} />}
           />
-          {wish === null ? null : (
-            <View
-              style={{
-                paddingVertical: 8,
-                paddingHorizontal: 14,
-                borderRadius: 14,
+          {notice === null ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={notice.text}
+              onPress={() => (notice.messageId === null ? router.dismissTo("/") : showRequest())}
+              style={({ pressed }) => ({
+                minHeight: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                paddingVertical: 10,
+                paddingHorizontal: 16,
+                borderRadius: 22,
                 borderCurve: "continuous",
-                backgroundColor: colors.card,
-              }}
+                backgroundColor: pressed ? colors.border : colors.card,
+              })}
             >
-              <BodyText isMuted>{wish.text}</BodyText>
-              {wish.messageId === null ? (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={12}
-                  onPress={() => router.dismissTo("/")}
-                >
-                  <Text style={{ color: colors.link, fontSize: 17 }}>Go to the chat</Text>
-                </Pressable>
-              ) : null}
-            </View>
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={{ flex: 1, color: colors.text, fontSize: 15, lineHeight: 20 }}
+              >
+                {notice.text}
+              </Text>
+              <SymbolView
+                name={notice.messageId === null ? "chevron.right" : "arrow.down"}
+                size={14}
+                weight="semibold"
+                tintColor={colors.mutedText}
+              />
+            </Pressable>
           )}
           <Composer
-            isRunning={isRunning}
+            // Not while it only waits for the user, who decides in the card.
+            canStop={isRunning && (wish === null || wish.messageId === null)}
             isSending={isSending}
             isStopping={stop.isPending}
             isAttaching={isPicking || images.some(({ image }) => image === null)}
             text={draft}
             images={images}
-            renderModelPicker={(isCompact) =>
+            modelPicker={
               providers.data && modelChoice !== undefined ? (
                 <ModelPicker
                   providers={providers.data}
                   value={modelChoice}
                   isProviderFixed={chat ? chat.parentId !== null : false}
-                  isCompact={isCompact}
                   onOpenSettings={() => router.push("/settings/providers")}
                   onChoose={(choice) =>
                     chat ? changeModel.run({ chatId: chat.id, choice }) : setNewChatChoice(choice)

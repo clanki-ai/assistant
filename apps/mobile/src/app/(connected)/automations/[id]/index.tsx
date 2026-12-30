@@ -7,10 +7,12 @@ import type { AutomationRecord } from "@clanki/contracts/automations/types";
 import { callsTool, describeDefinition } from "@clanki/contracts/chats/tool-approval/automation";
 import { ApprovalBlocks } from "#/components/approval-blocks.tsx";
 import { BodyText } from "#/components/body-text.tsx";
-import { Button } from "#/components/button.tsx";
 import { LoadError } from "#/components/load-error.tsx";
+import { PageTitle } from "#/components/page-title.tsx";
 import { Page } from "#/components/page.tsx";
-import { formatTime } from "#/lib/format-time.ts";
+import { ActionRow, InfoRow, RowGroup, Section } from "#/components/section.tsx";
+import { formatTimeAlone } from "#/lib/format-time.ts";
+import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 export default function AutomationScreen() {
@@ -20,7 +22,8 @@ export default function AutomationScreen() {
 
   return (
     <Page>
-      <Stack.Screen options={{ title: automation?.name ?? "" }} />
+      <Stack.Screen options={{ title: "Automation" }} />
+      {automation ? <PageTitle>{automation.name}</PageTitle> : null}
       {!automations && !error ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
       <LoadError
         title="Could not load the automation"
@@ -39,18 +42,27 @@ export default function AutomationScreen() {
 function Automation({ automation }: { automation: AutomationRecord }) {
   const { id, description, enabled, nextRunAt, definition } = automation;
   const router = useRouter();
+  const colors = useColors();
   const usesServers = callsTool(definition);
   const connected = useScreenQuery(usesServers ? mcpServersQuery() : null);
   const servers = usesServers ? connected.data : [];
   return (
     <>
-      <View style={{ gap: 4 }}>
-        {description ? <BodyText>{description}</BodyText> : null}
-        <BodyText isMuted>
-          {enabled ? "On" : "Off"}
-          {enabled && nextRunAt ? ` · Next run ${formatTime(nextRunAt)}` : ""}
-        </BodyText>
-      </View>
+      <Section title="This automation" hint="To change it or turn it off, ask Clanki in the chat.">
+        <RowGroup>
+          <InfoRow title="Status" value={enabled ? "On" : "Off"} />
+          {enabled && nextRunAt ? (
+            <InfoRow title="Next run" value={formatTimeAlone(nextRunAt)} />
+          ) : null}
+          <ActionRow
+            isLink
+            title="Recent runs"
+            onPress={() =>
+              router.push({ pathname: "/automations/[id]/runs", params: { id: String(id) } })
+            }
+          />
+        </RowGroup>
+      </Section>
       <LoadError
         title="Could not load the services that this uses"
         error={connected.error}
@@ -58,16 +70,23 @@ function Automation({ automation }: { automation: AutomationRecord }) {
         onRetry={connected.reload}
       />
       {servers ? (
-        <ApprovalBlocks steps={describeDefinition(definition, servers)} blocks={[]} />
+        <Section title="What it does">
+          <View
+            style={{
+              gap: 16,
+              padding: 16,
+              borderRadius: 20,
+              borderCurve: "continuous",
+              backgroundColor: colors.card,
+            }}
+          >
+            {description ? <BodyText>{description}</BodyText> : null}
+            <ApprovalBlocks isOnCard steps={describeDefinition(definition, servers)} blocks={[]} />
+          </View>
+        </Section>
       ) : connected.error ? null : (
         <ActivityIndicator accessibilityLabel="Loading the steps" />
       )}
-      <Button
-        label="Recent runs"
-        onPress={() =>
-          router.push({ pathname: "/automations/[id]/runs", params: { id: String(id) } })
-        }
-      />
     </>
   );
 }

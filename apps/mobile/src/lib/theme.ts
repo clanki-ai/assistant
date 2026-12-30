@@ -1,31 +1,38 @@
 import { useColorScheme } from "react-native";
 
-/** The same as in `styles.css` of the web app. */
+/** As in `styles.css` of the web app, but with more contrast, because a phone has more on cards. */
 const light = {
   background: "#ffffff",
   text: "#090b0c",
-  mutedText: "#67787c",
+  mutedText: "#5b6b6f",
   card: "#f1f3f3",
-  border: "#e3e7e8",
+  /** Of a button that is not the main one. */
+  control: "#dce2e4",
+  fieldBorder: "#7d8b8f",
+  border: "#d5dcde",
   primary: "#bb4d00",
   primaryText: "#fffbeb",
-  error: "#e7000b",
+  error: "#cf0010",
   link: "#bb4d00",
   added: "#d9f4ea",
   removed: "#fce4e5",
+  scrim: "rgba(0, 0, 0, 0.3)",
 };
 const dark: typeof light = {
   background: "#090b0c",
   text: "#f9fbfb",
   mutedText: "#9ca8ab",
-  card: "#161b1d",
-  border: "#22292b",
-  primary: "#973c00",
+  card: "#1a2022",
+  control: "#2f3a3d",
+  fieldBorder: "#647276",
+  border: "#2e373a",
+  primary: "#bb4d00",
   primaryText: "#fffbeb",
   error: "#ff6467",
-  link: "#fe9a00",
+  link: "#ff8a3d",
   added: "#0b2c22",
   removed: "#3a191b",
+  scrim: "rgba(0, 0, 0, 0.65)",
 };
 
 export function useColors(): typeof light {

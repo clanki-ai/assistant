@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { getListColumns, toPieces } from "./row-display.ts";
+import { describeRow, formatNumber, getListColumns, toPieces } from "./row-display.ts";
 
-const text = (name: string) => ({ name, type: "text" as const, required: false });
-const integer = (name: string) => ({ name, type: "integer" as const, required: false });
+const shape = { required: false, target: null };
+const text = (name: string) => ({ ...shape, name, type: "text" as const });
+const integer = (name: string) => ({ ...shape, name, type: "integer" as const });
 
 describe("the columns of a list", () => {
   it("leaves out the text of a mail", () => {
@@ -12,16 +13,51 @@ describe("the columns of a list", () => {
       getListColumns([...columns, text("sender"), integer("size"), text("label")]),
     ).toStrictEqual({
       title: "subject",
-      details: [text("sender"), integer("size")],
+      number: integer("size"),
+      details: [text("sender"), text("label")],
     });
   });
 
   it("has no title without a text column", () => {
     expect(getListColumns([integer("steps")])).toStrictEqual({
       title: undefined,
-      details: [integer("steps")],
+      number: integer("steps"),
+      details: [],
     });
   });
+
+  it("never compares rows by the number of a linked row", () => {
+    const link = { ...integer("made_by_id"), target: "maker" };
+    expect(getListColumns([text("name"), link]).number).toBeUndefined();
+  });
+
+  it("never compares rows by a time", () => {
+    expect(getListColumns([text("name"), integer("sent_at")]).number).toBeUndefined();
+  });
+});
+
+it("gives numbers the decimals of the list, and leaves a number without them as it is", () => {
+  const amount = { name: "amount", type: "real" as const, target: null };
+  expect(formatNumber({ amount: 72.4 }, amount, 2)).toBe(
+    (72.4).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+  );
+  expect(formatNumber({ amount: null }, amount, 2)).toBeNull();
+  // It can be a year.
+  expect(formatNumber({ year: 2026 }, { ...amount, name: "year", type: "integer" }, null)).toBe(
+    "2026",
+  );
+});
+
+it("names a column only where its value says nothing by itself", () => {
+  const columns = [
+    { ...text("category"), label: "Category" },
+    { ...text("shop"), label: "Shop" },
+    { ...shape, name: "is_shared", type: "boolean" as const, label: "Shared" },
+  ];
+  expect(describeRow({ category: "Gifts", shop: "", is_shared: 0 }, columns)).toStrictEqual([
+    "Gifts",
+    "Shared: No",
+  ]);
 });
 
 describe("the pieces of a long text", () => {

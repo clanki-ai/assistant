@@ -1,20 +1,35 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ReactElement, type ReactNode, useState } from "react";
-import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  Switch,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { useColors } from "#/lib/theme.ts";
 
 /** What the rows of a group have on their left and right. */
 const INSET = 16;
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+type SectionProps = {
+  title: string;
+  /** Explains the group, below it. */
+  hint?: string | undefined;
+  children: ReactNode;
+};
+
+export function Section({ title, hint, children }: SectionProps) {
+  const colors = useColors();
   return (
     <View style={{ gap: 8 }}>
       <Text
         accessibilityRole="header"
         style={{
           paddingHorizontal: INSET,
-          color: useColors().mutedText,
+          color: colors.mutedText,
           fontSize: 15,
           fontWeight: "500",
         }}
@@ -22,7 +37,46 @@ export function Section({ title, children }: { title: string; children: ReactNod
         {title}
       </Text>
       {children}
+      {hint === undefined ? null : (
+        <Text
+          style={{
+            paddingHorizontal: INSET,
+            color: colors.mutedText,
+            fontSize: 15,
+            lineHeight: 20,
+          }}
+        >
+          {hint}
+        </Text>
+      )}
     </View>
+  );
+}
+
+type RowIconProps = { name: SymbolViewProps["name"]; isDestructive: boolean };
+
+function RowIcon({ name, isDestructive }: RowIconProps) {
+  const colors = useColors();
+  return (
+    <SymbolView
+      name={name}
+      size={22}
+      tintColor={isDestructive ? colors.error : colors.mutedText}
+      style={{ width: 26, height: 22 }}
+    />
+  );
+}
+
+/** Says that a press opens another screen, or a choice. */
+export function Chevron({ isChoice = false }: { isChoice?: boolean }) {
+  const { fontScale } = useWindowDimensions();
+  return (
+    <SymbolView
+      name={isChoice ? "chevron.up.chevron.down" : "chevron.right"}
+      size={12 * Math.min(fontScale, 1.5)}
+      weight="semibold"
+      tintColor={useColors().mutedText}
+    />
   );
 }
 
@@ -31,7 +85,7 @@ export function RowGroup({ children }: { children: ReactNode }) {
     <View
       style={{
         gap: 1,
-        borderRadius: 14,
+        borderRadius: 20,
         borderCurve: "continuous",
         overflow: "hidden",
         backgroundColor: useColors().border,
@@ -91,10 +145,17 @@ export function InfoRow({
   title,
   detail,
   value,
+  text,
   isLoading = false,
   children,
-}: RowContent & { children?: ReactNode }) {
+}: RowContent & {
+  /** What the title is the name of, for a text that is too long for a value. */
+  text?: string | undefined;
+  children?: ReactNode;
+}) {
   const colors = useColors();
+  const isStacked = useWindowDimensions().fontScale > 1.3;
+  const fact = text ?? value;
   return (
     <View
       style={{
@@ -104,11 +165,24 @@ export function InfoRow({
         backgroundColor: colors.card,
       }}
     >
-      <View accessible style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <RowText title={title} detail={detail} isMuted={isLoading} />
-        {value ? <Text style={{ color: colors.mutedText, fontSize: 15 }}>{value}</Text> : null}
-        {isLoading ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
-      </View>
+      {fact ? (
+        <View
+          accessible
+          style={
+            text || isStacked
+              ? { gap: 2 }
+              : { flexDirection: "row", justifyContent: "space-between", gap: 16 }
+          }
+        >
+          <Text style={{ color: colors.mutedText, fontSize: text ? 15 : 17 }}>{title}</Text>
+          <Text style={{ flexShrink: 1, color: colors.text, fontSize: 17 }}>{fact}</Text>
+        </View>
+      ) : (
+        <View accessible style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <RowText title={title} detail={detail} isMuted={isLoading} />
+          {isLoading ? <ActivityIndicator accessibilityLabel="Loading" /> : null}
+        </View>
+      )}
       {children}
     </View>
   );
@@ -121,6 +195,8 @@ type ActionRowProps = RowContent & {
   /** Whether the value asks for something from the user. */
   isAlert?: boolean;
   isLink?: boolean;
+  /** Whether it opens a menu, from which the user chooses the value. */
+  isChoice?: boolean;
   isDestructive?: boolean;
   detailLines?: number;
   isDisabled?: boolean;
@@ -136,6 +212,7 @@ export function ActionRow({
   isLoading = false,
   isAlert = false,
   isLink = false,
+  isChoice = false,
   isDestructive = false,
   detailLines,
   isDisabled = false,
@@ -159,14 +236,7 @@ export function ActionRow({
       })}
     >
       {image}
-      {icon === undefined ? null : (
-        <SymbolView
-          name={icon}
-          size={22}
-          tintColor={colors.mutedText}
-          style={{ width: 26, height: 22 }}
-        />
-      )}
+      {icon === undefined ? null : <RowIcon name={icon} isDestructive={isDestructive} />}
       <RowText
         title={title}
         detail={detail}
@@ -187,9 +257,7 @@ export function ActionRow({
         </Text>
       ) : null}
       {isLoading ? <ActivityIndicator /> : null}
-      {isLink ? (
-        <SymbolView name="chevron.right" size={12} weight="semibold" tintColor={colors.mutedText} />
-      ) : null}
+      {isLink || isChoice ? <Chevron isChoice={isChoice} /> : null}
     </Pressable>
   );
 }

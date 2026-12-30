@@ -1,8 +1,17 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import {
   entitiesQuery,
+  findTitleColumn,
   formatValue,
   getPageTitle,
   getShownColumns,
@@ -11,14 +20,32 @@ import {
   rowQuery,
 } from "@clanki/client/data/entities";
 import { useMutation } from "@clanki/client/react";
+import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
 import { BodyText } from "#/components/body-text.tsx";
+import { CardPart } from "#/components/item-list.tsx";
 import { LoadError } from "#/components/load-error.tsx";
-import { toPieces } from "#/lib/row-display.ts";
+import { PageTitle } from "#/components/page-title.tsx";
+import { formatNumber, getListColumns, toPieces } from "#/lib/row-display.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
+/** That fits above the card as a whole. */
+const MAX_TITLE_LENGTH = 100;
+const TITLE_LINES = 4;
+/** Of a label and its value together, on one line. */
+const MAX_LINE_LENGTH = 32;
+
 export default function RowScreen() {
-  const { entity: name, rowId } = useLocalSearchParams<{ entity: string; rowId: string }>();
+  const {
+    entity: name,
+    rowId,
+    decimals = "",
+  } = useLocalSearchParams<{
+    entity: string;
+    rowId: string;
+    /** That the list showed, so that the number looks the same here. */
+    decimals?: string;
+  }>();
   const entities = useScreenQuery(entitiesQuery());
   const links = useScreenQuery(linksQuery());
   const loaded = useScreenQuery(rowQuery(name, rowId));
@@ -31,12 +58,24 @@ export default function RowScreen() {
   const error = entities.error ?? links.error ?? loaded.error;
 
   const row = loaded.data;
+  const title = entity && row ? getPageTitle(entity, row) : "";
+  const titleColumn = entity && findTitleColumn(entity.columns);
+  const isInTitle = ({ name: column }: { name: string }) =>
+    column === titleColumn && row?.[column] === title && title.length <= MAX_TITLE_LENGTH;
+  const compared = columns && getListColumns(columns).number;
   const pieces =
     row && columns
       ? columns.flatMap((column) => {
+          if (isInTitle(column)) {
+            return [];
+          }
           const value = row[column.name];
           const { target } = column;
-          return toPieces(formatValue(row, column)).map((text, index) => ({
+          const number =
+            column.name === compared?.name
+              ? formatNumber(row, column, decimals === "" ? null : Number(decimals))
+              : null;
+          return toPieces(number ?? formatValue(row, column)).map((text, index) => ({
             key: `${column.name} ${index}`,
             label: index === 0 ? column.label : null,
             text,
@@ -47,18 +86,29 @@ export default function RowScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: entity && row ? getPageTitle(entity, row) : "" }} />
+      <Stack.Screen options={{ title: toReadableName(name) }} />
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
+        contentContainerStyle={{ paddingVertical: 12 }}
         data={pieces}
         keyExtractor={({ key }) => key}
-        renderItem={({ item: { label, text, link } }) => (
-          <Piece label={label} text={text} link={link} />
+        renderItem={({ item: { label, text, link }, index }) => (
+          <CardPart
+            isFirst={index === 0}
+            isLast={index === pieces.length - 1}
+            isContinued={label === null}
+          >
+            <Piece
+              label={label}
+              text={text}
+              link={link}
+              goesOn={pieces[index + 1]?.label === null}
+            />
+          </CardPart>
         )}
         refreshControl={<RefreshControl refreshing={reload.isPending} onRefresh={refresh} />}
         ListHeaderComponent={
-          <View style={{ paddingTop: 20 }}>
+          <View style={{ paddingHorizontal: 16, gap: 12 }}>
             {!isMissing && !error && !(columns && row) ? (
               <ActivityIndicator accessibilityLabel="Loading" />
             ) : null}
@@ -68,6 +118,15 @@ export default function RowScreen() {
               isRetrying={reload.isPending}
               onRetry={refresh}
             />
+            {title === "" ? null : (
+              <View style={{ paddingBottom: 16 }}>
+                <PageTitle
+                  numberOfLines={title.length > MAX_TITLE_LENGTH ? TITLE_LINES : undefined}
+                >
+                  {title}
+                </PageTitle>
+              </View>
+            )}
             {isMissing ? <BodyText isMuted>This item no longer exists.</BodyText> : null}
           </View>
         }
@@ -77,18 +136,37 @@ export default function RowScreen() {
 }
 
 type PieceProps = {
+  /** Null for the rest of a long text. */
   label: string | null;
   text: string;
   link: { target: string; rowId: number } | null;
+  /** Whether the next piece has more of the same text. */
+  goesOn: boolean;
 };
 
-function Piece({ label, text, link }: PieceProps) {
+function Piece({ label, text, link, goesOn }: PieceProps) {
   const colors = useColors();
   const router = useRouter();
+  const { fontScale } = useWindowDimensions();
+  const isShort =
+    label !== null &&
+    !text.includes("\n") &&
+    (label.length + text.length) * fontScale <= MAX_LINE_LENGTH;
   return (
-    <View style={{ gap: 2, paddingTop: label === null ? 0 : 16 }}>
+    <View
+      style={{
+        flexDirection: isShort ? "row" : "column",
+        justifyContent: "space-between",
+        gap: isShort ? 16 : 2,
+        paddingTop: label === null ? 0 : 12,
+        paddingBottom: goesOn ? 0 : 12,
+        paddingHorizontal: 16,
+      }}
+    >
       {label === null ? null : (
-        <Text style={{ color: colors.mutedText, fontSize: 15 }}>{label}</Text>
+        <Text style={{ color: colors.mutedText, fontSize: isShort ? 17 : 15, lineHeight: 24 }}>
+          {label}
+        </Text>
       )}
       {link ? (
         <Pressable
@@ -101,16 +179,7 @@ function Piece({ label, text, link }: PieceProps) {
             })
           }
         >
-          <Text
-            style={{
-              color: colors.text,
-              fontSize: 17,
-              lineHeight: 24,
-              textDecorationLine: "underline",
-            }}
-          >
-            {text}
-          </Text>
+          <Text style={{ color: colors.link, fontSize: 17, lineHeight: 24 }}>{text}</Text>
         </Pressable>
       ) : (
         <BodyText>{text}</BodyText>
