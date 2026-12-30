@@ -49,7 +49,6 @@ const EMPTY = {
   progress: null,
   openApp: null,
 };
-const RUNS_ALONE = "Runs by itself from now on, without asking again.";
 
 /** Whether the card compares with, or names, an automation that exists. */
 export const needsAutomation = ({ kind }: ToolApprovalDetails) =>
@@ -169,9 +168,12 @@ function describeCreation(
   servers: readonly KnownServer[],
 ) {
   return {
-    summary: [enabled ? RUNS_ALONE : "Stays off until you turn it on."],
+    summary: enabled
+      ? ["Runs by itself ", ...describeTrigger(definition.trigger), ", without asking again."]
+      : ["Stays off until you turn it on."],
     steps: describeDefinition(definition, servers),
     blocks: description ? [quoteBlock("Description", description)] : [],
+    approveLabel: "Create",
   };
 }
 
