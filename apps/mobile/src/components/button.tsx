@@ -26,14 +26,14 @@ export function Button({
 }: ButtonProps) {
   const colors = useColors();
   const isStill = useReducedMotion();
-  // A pale orange or red would look like a mistake, and its text could not be read.
-  const [backgroundColor, color] = isDisabled
-    ? [colors.card, colors.mutedText]
+  // A pale petrol or red would look like a mistake, and its text could not be read.
+  const [backgroundColor, color, borderColor] = isDisabled
+    ? ["transparent", colors.mutedText, colors.border]
     : isDestructive
-      ? [colors.error, colors.background]
+      ? [colors.destructive, colors.destructiveText, colors.destructive]
       : isPrimary
-        ? [colors.primary, colors.primaryText]
-        : [colors.control, colors.text];
+        ? [colors.primary, colors.primaryText, colors.primary]
+        : [colors.control, colors.text, colors.controlEdge];
   return (
     <Pressable
       accessibilityRole="button"
@@ -51,8 +51,8 @@ export function Button({
             justifyContent: "center",
             borderRadius: 25,
             borderCurve: "continuous",
-            borderWidth: isDisabled && !isPlain ? 1 : 0,
-            borderColor: colors.border,
+            borderWidth: isPlain ? 0 : 1,
+            borderColor,
             backgroundColor: isPlain ? undefined : backgroundColor,
             opacity: pressed ? 0.7 : 1,
             transform: [{ scale: pressed && !isDisabled && !isStill ? 0.97 : 1 }],

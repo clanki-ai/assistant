@@ -7,6 +7,7 @@ import { BodyText } from "#/components/body-text.tsx";
 import { ButtonPair } from "#/components/button-pair.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
+import { RequestCard } from "#/components/request-card.tsx";
 import { RowGroup } from "#/components/section.tsx";
 import { useUnfinishedInput } from "#/lib/app-update.ts";
 import { useColors } from "#/lib/theme.ts";
@@ -33,7 +34,6 @@ export function QuestionCard({ chatId, part, hidesKeyboard = true }: QuestionCar
 }
 
 function OpenQuestion({ chatId, part, hidesKeyboard }: Required<QuestionCardProps>) {
-  const colors = useColors();
   const form = useQuestionForm(chatId, part);
   useUnfinishedInput(
     form.answers.some((answer) => answer.choices.length > 0 || answer.text !== ""),
@@ -46,16 +46,7 @@ function OpenQuestion({ chatId, part, hidesKeyboard }: Required<QuestionCardProp
   }, [hidesKeyboard]);
 
   return (
-    <View
-      style={{
-        gap: 16,
-        padding: 16,
-        borderRadius: 26,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: colors.border,
-      }}
-    >
+    <RequestCard id={part.id}>
       {part.questions.map((question, index) => (
         <QuestionField
           key={question.question}
@@ -70,12 +61,10 @@ function OpenQuestion({ chatId, part, hidesKeyboard }: Required<QuestionCardProp
         main={
           <Button label="Answer" isPrimary isSmall isDisabled={!form.canSend} onPress={form.send} />
         }
-        other={
-          <Button label="Skip" isPlain isSmall isDisabled={form.isSending} onPress={form.skip} />
-        }
+        other={<Button label="Skip" isSmall isDisabled={form.isSending} onPress={form.skip} />}
       />
       <ErrorAlert title="Could not send your answer" error={form.error} />
-    </View>
+    </RequestCard>
   );
 }
 
@@ -93,7 +82,7 @@ function QuestionField({ question, answer, isDisabled, onToggle, onWrite }: Ques
     <View style={{ gap: 12 }}>
       <Text
         accessibilityRole="header"
-        style={{ color: colors.text, fontSize: 18, lineHeight: 24, fontWeight: "600" }}
+        style={{ color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: "700" }}
       >
         {question.question}
       </Text>

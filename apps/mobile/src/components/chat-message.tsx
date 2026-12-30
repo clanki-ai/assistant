@@ -90,16 +90,13 @@ export function ChatMessage({
   );
 }
 
-const BUBBLE_PADDING = 16;
 const BUBBLE = {
   maxWidth: "88%",
   paddingVertical: 10,
-  paddingHorizontal: BUBBLE_PADDING,
+  paddingHorizontal: 16,
   borderRadius: 20,
   borderCurve: "continuous",
 } as const;
-/** In line with the text of an answer. */
-const NOTE = { paddingHorizontal: BUBBLE_PADDING };
 
 type MessageItemViewProps = {
   item: MessageItem;
@@ -121,19 +118,15 @@ function MessageItemView({
         <View
           style={{
             ...BUBBLE,
-            backgroundColor: colors.primary,
+            backgroundColor: colors.bubble,
             opacity: item.isWaiting ? 0.6 : 1,
           }}
         >
-          <Markdown text={item.text} color={colors.primaryText} />
-        </View>
-      );
-    case "answer":
-      return (
-        <View style={{ ...BUBBLE, alignSelf: "flex-start", backgroundColor: colors.card }}>
           <Markdown text={item.text} />
         </View>
       );
+    case "answer":
+      return <Markdown text={item.text} />;
     case "brief":
       return (
         <>
@@ -159,11 +152,7 @@ function MessageItemView({
         />
       );
     case "report":
-      return (
-        <View style={NOTE}>
-          <TaskReportLine report={item.report} />
-        </View>
-      );
+      return <TaskReportLine report={item.report} />;
     case "switch":
       return <SwitchLine to={item.to} />;
     case "current-step":
@@ -183,11 +172,7 @@ function MessageItemView({
         </View>
       );
     case "stopped":
-      return (
-        <View style={NOTE}>
-          <BodyText isMuted>{item.text}</BodyText>
-        </View>
-      );
+      return <BodyText isMuted>{item.text}</BodyText>;
     case "failed":
       return (
         <ErrorAlert
@@ -251,7 +236,7 @@ function Attachment({ chatId, imageId }: { chatId: string; imageId: string }) {
 function CurrentStep({ step }: { step: string }) {
   const colors = useColors();
   return (
-    <View style={{ ...NOTE, flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <ActivityDot />
       <Text
         numberOfLines={1}

@@ -10,21 +10,36 @@ import { ActivityDot } from "#/components/activity-dot.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { FoldArrow } from "#/components/fold-arrow.tsx";
 import { fadeIn } from "#/lib/motion.ts";
-import { useColors } from "#/lib/theme.ts";
+import { ATTENTION, requestColors, useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
 
 type OngoingTasksProps = {
   threadId: string;
   /** Goes to what a task asks, in the thread. */
   onShowRequests: () => void;
+  /** Whether what the tasks ask is off the screen. */
+  isAway: boolean;
+  /** What stands out in the thread, of `findCurrentRequest`. */
+  currentRequest: string | null;
 };
 
-export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
+export function OngoingTasks({
+  threadId,
+  onShowRequests,
+  isAway,
+  currentRequest,
+}: OngoingTasksProps) {
   const router = useRouter();
   const colors = useColors();
   const [isOpen, setIsOpen] = useState(false);
   const { data: tasks, error } = useScreenQuery(chatTasksQuery(threadId));
   const work = tasks ? getOngoingWork(tasks) : null;
+  // Not while the user sees the card itself, because only one thing stands out.
+  const isCurrent =
+    isAway &&
+    work?.type === "needs-user" &&
+    work.task.requests.some(({ id }) => id === currentRequest);
+  const noticeColors = isCurrent ? requestColors : colors;
   const open = (chatId: string) => router.push({ pathname: "/chats/[chatId]", params: { chatId } });
   return (
     <>
@@ -39,8 +54,8 @@ export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
             borderRadius: 22,
             borderCurve: "continuous",
             borderWidth: 1,
-            borderColor: work.type === "needs-user" ? colors.primary : colors.border,
-            backgroundColor: colors.background,
+            borderColor: isCurrent ? ATTENTION : colors.border,
+            backgroundColor: isCurrent ? ATTENTION : colors.background,
           }}
         >
           {work.type === "needs-user" ? (
@@ -49,10 +64,12 @@ export function OngoingTasks({ threadId, onShowRequests }: OngoingTasksProps) {
               onPress={onShowRequests}
               style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 }}
             >
-              <Text numberOfLines={2} style={{ flex: 1, color: colors.text, fontSize: 15 }}>
+              <Text numberOfLines={2} style={{ flex: 1, color: noticeColors.text, fontSize: 15 }}>
                 <Text style={{ fontWeight: "600" }}>{work.task.title}</Text> needs you
               </Text>
-              <Text style={{ color: colors.link, fontSize: 15, fontWeight: "600" }}>Show</Text>
+              <Text style={{ color: noticeColors.link, fontSize: 15, fontWeight: "600" }}>
+                Show
+              </Text>
             </Pressable>
           ) : null}
           {work.type === "one" ? (

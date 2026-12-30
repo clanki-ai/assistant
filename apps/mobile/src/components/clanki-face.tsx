@@ -10,7 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import type { FaceState } from "@clanki/client/face";
-import { useColors } from "#/lib/theme.ts";
+import { ATTENTION, useColors } from "#/lib/theme.ts";
 
 const CREAM = "#fffbeb";
 const TAN = "#f1d6a4";
@@ -54,10 +54,8 @@ const STILL = { antenna: null, pupil: null, light: null, eyes: null };
 const AWAKE = { ...STILL, eyes: { ...FOREVER, animationName: BLINK, animationDuration: 4400 } };
 const MOVES = {
   still: STILL,
-  resting: {
-    ...AWAKE,
-    light: { ...BACK_AND_FORTH, animationName: GLOW, animationDuration: 2600 },
-  },
+  // The lamp is off until Clanki does something, and stays lit while it waits for the user.
+  resting: { ...AWAKE, light: { opacity: 0.35 } },
   writing: AWAKE,
   thinking: {
     ...AWAKE,
@@ -136,7 +134,13 @@ export function ClankiFace({ size, state }: { size: number; state: FaceState }) 
               <Part {...ARM} color={CREAM} />
               <Part {...BULB} color={CREAM} />
               <Animated.View style={[WHOLE, moves.light]}>
-                <Part {...BULB} color={AMBER} />
+                {state === "still" ? (
+                  <>
+                    <Part {...BULB} color={`${ATTENTION}80`} edge={3.5} />
+                    <Part {...BULB} color={colors.faceEdge} edge={edge} />
+                  </>
+                ) : null}
+                <Part {...BULB} color={state === "still" ? ATTENTION : AMBER} />
               </Animated.View>
             </Animated.View>
             <Part {...BOLT} color={colors.faceEdge} edge={edge} />

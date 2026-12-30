@@ -14,6 +14,7 @@ import { ButtonPair } from "#/components/button-pair.tsx";
 import { Button } from "#/components/button.tsx";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { Fold } from "#/components/fold.tsx";
+import { RequestCard } from "#/components/request-card.tsx";
 import { useColors } from "#/lib/theme.ts";
 import { useIsOnScreen } from "#/lib/use-is-on-screen.ts";
 import { getSpokenText } from "@clanki/client/tool-approval/text";
@@ -38,13 +39,15 @@ export function ToolApprovalCard({
     isPaused: !useIsOnScreen(),
   });
   return (
-    <WaitingCall
-      address={{ chatId, callId: call.id }}
-      view={view}
-      error={error}
-      approvals={approvals}
-      hidesKeyboard={hidesKeyboard}
-    />
+    <RequestCard id={call.id}>
+      <WaitingCall
+        address={{ chatId, callId: call.id }}
+        view={view}
+        error={error}
+        approvals={approvals}
+        hidesKeyboard={hidesKeyboard}
+      />
+    </RequestCard>
   );
 }
 
@@ -67,16 +70,7 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
   }, [hidesKeyboard]);
 
   return (
-    <View
-      style={{
-        gap: 16,
-        padding: 16,
-        borderRadius: 26,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: colors.border,
-      }}
-    >
+    <>
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           {view?.icon ? <AppIcon icon={view.icon} /> : null}
@@ -86,9 +80,9 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
             style={{
               flex: 1,
               color: colors.text,
-              fontSize: 18,
-              lineHeight: 24,
-              fontWeight: view && view.server !== null ? "400" : "600",
+              ...(view && view.server !== null
+                ? { fontSize: 18, lineHeight: 24 }
+                : { fontSize: 22, lineHeight: 28, fontWeight: "700" }),
             }}
           >
             <Title view={view} />
@@ -138,7 +132,7 @@ function WaitingCall({ address, view, error, approvals, hidesKeyboard }: Waiting
         />
       ) : null}
       <ErrorAlert title="Could not send your decision" error={getError(address)} />
-    </View>
+    </>
   );
 }
 
