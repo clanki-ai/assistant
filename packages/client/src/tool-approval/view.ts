@@ -393,7 +393,7 @@ export function getApprovalView(
       ...(isWaiting && needsAutomation(details) && !current
         ? [["This automation does not exist any more."]]
         : []),
-      ...(isWaiting && needsApp(details) && !app ? ["This app does not exist any more."] : []),
+      ...(isWaiting && needsApp(details) && !app ? [["This app does not exist any more."]] : []),
       ...(hidden > 0
         ? [
             [
