@@ -22,9 +22,7 @@ import {
   chatTasksQuery,
   findWish,
   getText,
-  isRunning as isChatRunning,
   needsAiSettings,
-  stopChat,
   takeMessageBack,
 } from "@clanki/client/data/chats";
 import { withoutRepeat } from "@clanki/client/errors";
@@ -119,7 +117,6 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
     isSending,
     error: sendError,
   } = useSendMessage({ chatId: chatId ?? undefined, chat });
-  const stop = useMutation(stopChat);
   useUnfinishedInput(draft.trim() !== "" || images.length > 0 || isSending);
 
   // `OngoingTasks` says so when these did not load.
@@ -223,7 +220,6 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
       ? wish
       : null;
 
-  const isRunning = chat !== undefined && isChatRunning(chat);
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -347,7 +343,6 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             error={sendError}
             action={sendError && needsAiSettings(sendError) ? <SetupHint /> : null}
           />
-          <ErrorAlert title="Could not stop the answer" error={stop.error} />
           <LoadError
             title="Could not load the AI"
             // Without a server, the chat already says so.
@@ -401,10 +396,7 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             </Pressable>
           )}
           <Composer
-            // Not while it only waits for the user, who decides in the card.
-            canStop={isRunning && (wish === null || wish.messageId === null)}
             isSending={isSending}
-            isStopping={stop.isPending}
             isAttaching={isPicking || images.some(({ image }) => image === null)}
             text={draft}
             images={images}
@@ -428,7 +420,6 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
             }
             onChangeText={setDraft}
             onSend={() => {
-              stop.reset();
               const text = draft.trim();
               setDraft("");
               const message = { text, images: images.flatMap(({ image }) => image ?? []) };
@@ -446,11 +437,6 @@ export function ChatView({ chatId, takesSharedItems = false }: ChatViewProps) {
                 },
                 onFailed: () => returnText(text),
               });
-            }}
-            onStop={() => {
-              if (chatId !== null) {
-                stop.run(chatId);
-              }
             }}
           />
         </View>

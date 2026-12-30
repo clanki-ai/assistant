@@ -17,7 +17,6 @@ import { chatEventsRoute } from "./routes/chats/$chatId/events.ts";
 import { chatImageRoute } from "./routes/chats/$chatId/images/$imageId.ts";
 import { chatMessagesRoute } from "./routes/chats/$chatId/messages.ts";
 import { chatMessageRoute } from "./routes/chats/$chatId/messages/$messageId.ts";
-import { chatStopRoute } from "./routes/chats/$chatId/stop.ts";
 import { chatTasksRoute } from "./routes/chats/$chatId/tasks.ts";
 import { scheduledTasksRoute } from "./routes/scheduled-tasks.ts";
 import { scheduledTaskRoute } from "./routes/scheduled-tasks/$taskId.ts";
@@ -82,7 +81,6 @@ export const routes: ApiRoute[] = [
   chatImageRoute,
   chatMessagesRoute,
   chatMessageRoute,
-  chatStopRoute,
   chatTasksRoute,
   scheduledTasksRoute,
   scheduledTaskRoute,

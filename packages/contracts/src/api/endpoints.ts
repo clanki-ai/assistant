@@ -185,9 +185,6 @@ export const scheduledTasksApi = defineApi("/api/scheduled-tasks", {
 export const scheduledTaskApi = defineApi("/api/scheduled-tasks/$taskId", {
   DELETE: endpoint({ data: Schema.Struct({ cancelled: isTrue }) }),
 });
-export const chatStopApi = defineApi("/api/chats/$chatId/stop", {
-  POST: endpoint({ data: Schema.Struct({ stopped: isTrue }) }),
-});
 export const chatQuestionApi = defineApi("/api/chats/$chatId/questions/$questionId", {
   POST: endpoint({ body: questionReplySchema, data: Schema.Struct({ answered: isTrue }) }),
 });

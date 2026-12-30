@@ -1,4 +1,4 @@
-import { ArrowUp, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, Paperclip, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
@@ -17,22 +17,11 @@ type ChatComposerProps = {
   modelPicker: ReactNode;
   /** A message that the user took back, to go on writing it. */
   returned: { text: string } | null;
-  isRunning: boolean;
   isSending: boolean;
-  isStopping: boolean;
   onSend: (message: UserMessageInput, onSent: () => void) => void;
-  onStop: () => void;
 };
 
-export function ChatComposer({
-  modelPicker,
-  returned,
-  isRunning,
-  isSending,
-  isStopping,
-  onSend,
-  onStop,
-}: ChatComposerProps) {
+export function ChatComposer({ modelPicker, returned, isSending, onSend }: ChatComposerProps) {
   const [input, setInput] = useState("");
   const [lastReturned, setLastReturned] = useState(returned);
   if (returned !== lastReturned) {
@@ -158,19 +147,6 @@ export function ChatComposer({
             <Paperclip aria-hidden />
           </Button>
           <div className="flex min-w-0 flex-1 justify-end">{modelPicker}</div>
-          {isRunning ? (
-            <Button
-              size="icon"
-              variant="secondary"
-              className="rounded-full"
-              disabled={isStopping}
-              onClick={onStop}
-              aria-label="Stop"
-              title="Stop"
-            >
-              <Square className="size-3.5 fill-current" aria-hidden />
-            </Button>
-          ) : null}
           <Button
             type="submit"
             size="icon"

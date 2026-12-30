@@ -7,7 +7,7 @@ import {
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { type ReactNode, useState } from "react";
 import { Image, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
@@ -23,9 +23,7 @@ const BUTTON_SIZE = 44;
 const ROW_PADDING = 4;
 
 type ComposerProps = {
-  canStop: boolean;
   isSending: boolean;
-  isStopping: boolean;
   isAttaching: boolean;
   text: string;
   images: readonly PickedImage[];
@@ -35,13 +33,10 @@ type ComposerProps = {
   onChoosePhotos: () => void;
   onRemoveImage: (image: PickedImage) => void;
   onSend: () => void;
-  onStop: () => void;
 };
 
 export function Composer({
-  canStop,
   isSending,
-  isStopping,
   isAttaching,
   text,
   images,
@@ -51,7 +46,6 @@ export function Composer({
   onChoosePhotos,
   onRemoveImage,
   onSend,
-  onStop,
 }: ComposerProps) {
   const colors = useColors();
   const { fontScale } = useWindowDimensions();
@@ -146,18 +140,7 @@ export function Composer({
         >
           {modelPicker}
         </View>
-        {canStop ? (
-          <RowButton label="Stop" symbol="stop.fill" isDisabled={isStopping} onPress={onStop} />
-        ) : null}
-        {canStop && isEmpty ? null : (
-          <RowButton
-            label="Send message"
-            symbol="arrow.up"
-            isPrimary
-            isDisabled={isSending || isAttaching || isEmpty}
-            onPress={onSend}
-          />
-        )}
+        <SendButton isDisabled={isSending || isAttaching || isEmpty} onPress={onSend} />
       </View>
     </Surface>
   );
@@ -199,20 +182,14 @@ function PhotoMenu({ isBusy, isDisabled, onTakePhoto, onChoosePhotos }: PhotoMen
   );
 }
 
-type RowButtonProps = {
-  label: string;
-  symbol: SymbolViewProps["name"];
-  isPrimary?: boolean;
-  isDisabled: boolean;
-  onPress: () => void;
-};
+type SendButtonProps = { isDisabled: boolean; onPress: () => void };
 
-function RowButton({ label, symbol, isPrimary = false, isDisabled, onPress }: RowButtonProps) {
+function SendButton({ isDisabled, onPress }: SendButtonProps) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel="Send message"
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -220,7 +197,7 @@ function RowButton({ label, symbol, isPrimary = false, isDisabled, onPress }: Ro
         height: BUTTON_SIZE,
         alignItems: "center",
         justifyContent: "center",
-        opacity: isDisabled && !isPrimary ? 0.4 : pressed ? 0.7 : 1,
+        opacity: pressed ? 0.7 : 1,
       })}
     >
       <View
@@ -230,14 +207,14 @@ function RowButton({ label, symbol, isPrimary = false, isDisabled, onPress }: Ro
           alignItems: "center",
           justifyContent: "center",
           borderRadius: 17,
-          backgroundColor: isPrimary && !isDisabled ? colors.primary : colors.control,
+          backgroundColor: isDisabled ? colors.control : colors.primary,
         }}
       >
         <SymbolView
-          name={symbol}
-          size={isPrimary ? 16 : 13}
+          name="arrow.up"
+          size={16}
           weight="semibold"
-          tintColor={isPrimary ? (isDisabled ? colors.mutedText : colors.primaryText) : colors.text}
+          tintColor={isDisabled ? colors.mutedText : colors.primaryText}
         />
       </View>
     </Pressable>
