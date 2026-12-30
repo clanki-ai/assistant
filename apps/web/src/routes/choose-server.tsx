@@ -17,6 +17,7 @@ import { client } from "#/lib/client.ts";
 import { useThemeMode } from "#/lib/theme-mode.ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 /** Only the desktop app opens this, and answers its requests itself. */
 export const Route = createFileRoute("/choose-server")({
@@ -33,22 +34,36 @@ function ChooseServerPage() {
   useThemeMode();
   const { link, uses } = Route.useLoaderData();
   const [isConnecting, setIsConnecting] = useState(uses !== "nothing" || link !== null);
+  const [hasSwitched, setHasSwitched] = useState(false);
   const local = useMutation(runOnThisComputer);
+  const switchTo = (step: "welcome" | "connect") => {
+    setIsConnecting(step === "connect");
+    setHasSwitched(true);
+  };
 
   return (
     <main className="flex min-h-dvh flex-col justify-center gap-6 bg-background p-6 text-sm text-foreground">
-      {isConnecting ? (
-        <ConnectForm
-          isDisabled={local.isPending}
-          onBack={uses === "nothing" ? () => setIsConnecting(false) : null}
-        />
-      ) : (
-        <Welcome
-          isStarting={local.isPending}
-          onRunHere={() => local.run()}
-          onConnect={() => setIsConnecting(true)}
-        />
-      )}
+      <div
+        key={isConnecting ? "connect" : "welcome"}
+        className={cn(
+          "flex flex-col gap-6",
+          hasSwitched &&
+            "animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-2 motion-reduce:slide-in-from-bottom-0",
+        )}
+      >
+        {isConnecting ? (
+          <ConnectForm
+            isDisabled={local.isPending}
+            onBack={uses === "nothing" ? () => switchTo("welcome") : null}
+          />
+        ) : (
+          <Welcome
+            isStarting={local.isPending}
+            onRunHere={() => local.run()}
+            onConnect={() => switchTo("connect")}
+          />
+        )}
+      </div>
       {uses === "elsewhere" ? (
         <div className="border-t pt-6">
           <Button variant="outline" disabled={local.isPending} onClick={() => local.run()}>
