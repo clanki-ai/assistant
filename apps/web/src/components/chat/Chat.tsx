@@ -43,7 +43,10 @@ import { ServerOfferCard } from "./ServerOfferCard.tsx";
 import { TaskBrief, TaskReportLine } from "./TaskMessages.tsx";
 import { TaskRequests } from "./TaskRequests.tsx";
 
-const SCROLL_END_THRESHOLD = 80;
+/** From here on, the user has to be offered a way back to the end. */
+const LATEST_BUTTON_THRESHOLD = 80;
+/** Only for rounding: more would pull a user who scrolls back a little to the end again. */
+const FOLLOW_THRESHOLD = 2;
 
 function estimateMessageSize(items: ReturnType<typeof getMessageItems>) {
   return items.length === 0
@@ -219,15 +222,12 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
     getScrollElement: () => parentRef.current,
     estimateSize,
     getItemKey,
-    anchorTo: "end",
-    followOnAppend: true,
-    scrollEndThreshold: SCROLL_END_THRESHOLD,
     overscan: 6,
     directDomUpdates: true,
   });
 
   const virtualItems = virtualizer.getVirtualItems();
-  const isAtEnd = virtualizer.isAtEnd(SCROLL_END_THRESHOLD);
+  const isAtEnd = virtualizer.isAtEnd(LATEST_BUTTON_THRESHOLD);
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- scrolls the virtualizer once its first messages are measured
   useLayoutEffect(() => {
@@ -247,7 +247,7 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
     let lastTop = list.scrollTop;
     const handleScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = list;
-      if (scrollHeight - scrollTop - clientHeight <= SCROLL_END_THRESHOLD) {
+      if (scrollHeight - scrollTop - clientHeight <= FOLLOW_THRESHOLD) {
         isFollowing = true;
       } else if (scrollTop < lastTop) {
         // Only the user goes back. The virtualizer goes forward, not always as far as the end.
@@ -255,7 +255,8 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
       }
       lastTop = scrollTop;
     };
-    // The virtualizer knows only the messages, and not what the tasks ask below them.
+    // Not with `anchorTo` of the virtualizer, which knows only the messages: with the padding and what the
+    // tasks ask below them, it takes a user who scrolled back a little to be at the end.
     const observer = new ResizeObserver(() => {
       if (isFollowing) {
         list.scrollTo({ top: list.scrollHeight });
