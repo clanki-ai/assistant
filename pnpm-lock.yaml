@@ -723,6 +723,12 @@ importers:
       '@clanki/contracts':
         specifier: workspace:*
         version: link:../contracts
+      cronstrue:
+        specifier: ^3.71.0
+        version: 3.71.0
+      diff:
+        specifier: ^8.0.4
+        version: 8.0.4
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -770,12 +776,6 @@ importers:
 
   packages/contracts:
     dependencies:
-      cronstrue:
-        specifier: ^3.71.0
-        version: 3.71.0
-      diff:
-        specifier: ^8.0.4
-        version: 8.0.4
       effect:
         specifier: 'catalog:'
         version: 4.2.2

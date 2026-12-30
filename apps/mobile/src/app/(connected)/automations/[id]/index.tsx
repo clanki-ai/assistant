@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 import { automationsQuery } from "@clanki/client/data/automations";
 import { mcpServersQuery } from "@clanki/client/data/mcp-servers";
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
-import { callsTool, describeDefinition } from "@clanki/contracts/chats/tool-approval/automation";
+import { callsTool, describeDefinition } from "@clanki/client/tool-approval/automation";
 import { ApprovalBlocks } from "#/components/approval-blocks.tsx";
 import { BodyText } from "#/components/body-text.tsx";
 import { LoadError } from "#/components/load-error.tsx";

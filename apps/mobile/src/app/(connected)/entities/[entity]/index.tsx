@@ -12,7 +12,7 @@ import {
   rowListQuery,
 } from "@clanki/client/data/entities";
 import { useMutation } from "@clanki/client/react";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import { BodyText } from "#/components/body-text.tsx";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { MoreFooter } from "#/components/more-footer.tsx";

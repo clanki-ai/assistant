@@ -1,15 +1,6 @@
 import { useEffect, useState } from "react";
 
 import type { AutomationRecord } from "@clanki/contracts/automations/types";
-import { parseToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/parse";
-import type { ToolApprovalDetails } from "@clanki/contracts/chats/tool-approval/types";
-import {
-  type ApprovalView,
-  getApprovalView,
-  getDecision,
-  needsAutomation,
-  needsServers,
-} from "@clanki/contracts/chats/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import type { Task } from "@clanki/contracts/chats/tasks";
 import type { Chat, ToolCallDecision } from "@clanki/contracts/chats/types";
@@ -19,6 +10,15 @@ import { decideToolCall } from "./data/chats.ts";
 import { mcpServersQuery } from "./data/mcp-servers.ts";
 import type { ClientError } from "./errors.ts";
 import { useMutation, useQuery } from "./react.ts";
+import { parseToolApprovalDetails } from "./tool-approval/parse.ts";
+import type { ToolApprovalDetails } from "./tool-approval/types.ts";
+import {
+  type ApprovalView,
+  getApprovalView,
+  getDecision,
+  needsAutomation,
+  needsServers,
+} from "./tool-approval/view.ts";
 
 /** Longer than a double tap. */
 const SETTLE_MS = 1_000;

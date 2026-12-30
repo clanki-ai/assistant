@@ -3,7 +3,7 @@ import type {
   ChangeEventPlan,
   DeleteEventPlan,
   EventWhen,
-} from "../../integrations/icloud-events.ts";
+} from "@clanki/contracts/integrations/icloud-events";
 
 import type { ApprovalBlock, ApprovalChange, ApprovalValue } from "./types.ts";
 

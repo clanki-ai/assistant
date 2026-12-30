@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 
 import { entitiesQuery } from "@clanki/client/data/entities";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { TableTile } from "#/components/tile.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";

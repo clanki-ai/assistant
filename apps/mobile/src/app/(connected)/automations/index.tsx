@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
 
 import { automationsQuery } from "@clanki/client/data/automations";
-import { summarizeTrigger } from "@clanki/contracts/chats/tool-approval/automation";
-import { getSpokenText } from "@clanki/contracts/chats/tool-approval/text";
+import { summarizeTrigger } from "@clanki/client/tool-approval/automation";
+import { getSpokenText } from "@clanki/client/tool-approval/text";
 import { ItemList, ListRow } from "#/components/item-list.tsx";
 import { SymbolTile } from "#/components/tile.tsx";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";

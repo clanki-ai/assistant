@@ -3,7 +3,7 @@ import { ActivityIndicator } from "react-native";
 
 import { createSpace, spacesQuery } from "@clanki/client/data/spaces";
 import { useMutation } from "@clanki/client/react";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import type { Space } from "@clanki/contracts/spaces/types";
 import { ErrorAlert } from "#/components/error-alert.tsx";
 import { LoadError } from "#/components/load-error.tsx";

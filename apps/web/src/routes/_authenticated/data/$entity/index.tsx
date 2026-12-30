@@ -15,7 +15,7 @@ import {
   type ShownColumn,
 } from "@clanki/client/data/entities";
 import { useQuery } from "@clanki/client/react";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import { CollectionStatusCard } from "#/components/collection/CollectionPage.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";
 import { RowValue } from "#/components/entities/RowValue.tsx";

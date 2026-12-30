@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Database } from "lucide-react";
 
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import { cn } from "@/lib/utils";
 
 type EntityButtonProps = {

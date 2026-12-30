@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import type { AutomationRecord } from "../../automations/types.ts";
+import type { AutomationRecord } from "@clanki/contracts/automations/types";
 
 import { compareTexts } from "./diff.ts";
 import { parseToolApprovalDetails } from "./parse.ts";

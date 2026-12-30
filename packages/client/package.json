@@ -25,12 +25,18 @@
     "./steady-text": "./src/steady-text.ts",
     "./synced-services": "./src/synced-services.ts",
     "./tasks": "./src/tasks.ts",
+    "./tool-approval/automation": "./src/tool-approval/automation.ts",
+    "./tool-approval/text": "./src/tool-approval/text.ts",
+    "./tool-approval/types": "./src/tool-approval/types.ts",
+    "./tool-approval/view": "./src/tool-approval/view.ts",
     "./tool-groups": "./src/tool-groups.ts",
     "./tool-labels": "./src/tool-labels.ts"
   },
   "dependencies": {
     "@clanki/connect": "workspace:*",
     "@clanki/contracts": "workspace:*",
+    "cronstrue": "^3.71.0",
+    "diff": "^8.0.4",
     "effect": "catalog:"
   },
   "devDependencies": {

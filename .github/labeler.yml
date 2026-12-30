@@ -33,6 +33,7 @@ ai:
   - changed-files:
       - any-glob-to-any-file:
           - packages/providers/**
+          - packages/client/src/tool-approval/**
           - packages/contracts/src/{chats,providers}/**
           - apps/server/src/lib/{ai,chats}/**
           - apps/web/src/components/{chat,tool-approval}/**

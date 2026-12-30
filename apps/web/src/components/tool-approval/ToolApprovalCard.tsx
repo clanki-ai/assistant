@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { type Approvals, useApprovalView } from "@clanki/client/approvals";
-import type { ApprovalView } from "@clanki/contracts/chats/tool-approval/view";
+import type { ApprovalView } from "@clanki/client/tool-approval/view";
 import type { ToolCallPart } from "@clanki/contracts/chats/tool-calls";
 import { AppIcon } from "#/components/apps/AppIcon.tsx";
 import { ErrorAlert } from "#/components/ErrorAlert.tsx";

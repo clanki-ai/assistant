@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { entitiesApi, linksApi, rowsApi } from "@clanki/contracts/api/endpoints";
-import { toReadableName } from "@clanki/contracts/chats/tool-approval/text";
+import { toReadableName } from "@clanki/contracts/names";
 import {
   type ColumnRecord,
   type ColumnShape,

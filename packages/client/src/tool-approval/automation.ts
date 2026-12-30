@@ -1,7 +1,6 @@
 import { isObject } from "effect/Predicate";
 
-import { describeCron, describeSimpleCron } from "../../automations/schedule.ts";
-import { listInputValues } from "../../automations/tool-input.ts";
+import { listInputValues } from "@clanki/contracts/automations/tool-input";
 import type {
   AgentContextItem,
   AutomationDefinition,
@@ -9,11 +8,12 @@ import type {
   CallToolStep,
   FilterClause,
   StepCondition,
-} from "../../automations/types.ts";
-import { ICLOUD_SERVICE } from "../../integrations/icloud-events.ts";
-import type { McpServerRecord } from "../../integrations/mcp.ts";
-import type { RowValues } from "../../ontology/types.ts";
+} from "@clanki/contracts/automations/types";
+import { ICLOUD_SERVICE } from "@clanki/contracts/integrations/icloud-events";
+import type { McpServerRecord } from "@clanki/contracts/integrations/mcp";
+import type { RowValues } from "@clanki/contracts/ontology/types";
 
+import { describeCron, describeSimpleCron } from "./schedule.ts";
 import { toClearName } from "./text.ts";
 import type { ApprovalBlock, ApprovalChange, ApprovalValue, Inline } from "./types.ts";
 
