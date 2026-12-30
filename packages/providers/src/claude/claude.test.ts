@@ -1,8 +1,8 @@
-import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { deleteSession, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { QuestionReply } from "@clanki/contracts/chats/questions";
 import * as Effect from "effect/Effect";
 import { assert, afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -90,6 +90,7 @@ describe.skipIf(!claude)("Claude", () => {
 
   describeSessions({
     createProvider,
+    loseSession: (_, id) => deleteSession(id),
     script: (...steps) =>
       api.script(...steps.flatMap((step, index) => toAnswers(step, steps[index + 1]))),
     scriptAnswer: (input) =>
@@ -108,27 +109,6 @@ describe.skipIf(!claude)("Claude", () => {
       toolCalls: new MemoryToolCallStore(),
       ...options,
     });
-
-  it("deletes the transcript after the data moved, and says so when it cannot look", async () => {
-    const projects = join(directory, "config", "projects");
-    api.script({ type: "text", text: "Hi." });
-    const session = openSession();
-    await collect(session, { text: "Hello" });
-    const findTranscripts = async () =>
-      (await readdir(projects, { recursive: true })).filter((path) => path.includes(session.id));
-    const moved = createProvider(join(directory, "moved"));
-
-    await chmod(projects, 0o000);
-    try {
-      await expect(Effect.runPromise(moved.deleteSession(session.id))).rejects.toThrow("EACCES");
-    } finally {
-      await chmod(projects, 0o700);
-    }
-    expect(await findTranscripts()).not.toStrictEqual([]);
-
-    await Effect.runPromise(moved.deleteSession(session.id));
-    expect(await findTranscripts()).toStrictEqual([]);
-  });
 
   it("goes on with the conversation when another model is chosen", async () => {
     const { id } = openSession();

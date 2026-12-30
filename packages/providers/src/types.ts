@@ -147,8 +147,6 @@ export type AiProvider = {
   /** Empty when the plan has none, so never when they could not be read. */
   readonly limits: Effect.Effect<UsageLimit[], ProviderUnavailable | SignInRequired>;
   openSession: (options: SessionOptions) => AgentSession;
-  /** Its session must not be running. */
-  deleteSession: (id: string) => Effect.Effect<void>;
   /** The answer is not checked against `schema`. */
   generate: (options: GenerateOptions) => Effect.Effect<unknown, AiError>;
 };
