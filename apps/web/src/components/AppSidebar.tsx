@@ -5,7 +5,6 @@ import {
   Bug,
   Database,
   LoaderCircle,
-  MessageCircle,
   Settings,
   Workflow,
 } from "lucide-react";
@@ -69,20 +68,23 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="pl-[calc(0.5rem+env(safe-area-inset-left))] pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className="pl-[max(0.75rem,calc(var(--window-buttons-width)-0.5rem))]">
-          <ClankiFace size={48} state={getFaceState(activity, chat)} />
-        </div>
+      <SidebarHeader className="pl-[calc(0.5rem+env(safe-area-inset-left))] pt-[max(0.5rem,env(safe-area-inset-top),var(--title-bar-height))]">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={pathname === "/"}
+              className="relative h-auto flex-col gap-1 has-[>svg:first-child]:pl-3 pointer-coarse:h-auto [&_svg]:size-20"
               render={<Link to="/" onClick={closeSheet} />}
             >
-              <MessageCircle aria-hidden />
-              <span className="flex-1">Chat</span>
+              <ClankiFace size={80} state={getFaceState(activity, chat)} />
+              <span>Chat</span>
               {activity === "idle" ? null : (
-                <ActivityDot isWorking={activity === "running"} label={ACTIVITY_LABELS[activity]} />
+                <span className="absolute top-3 right-3">
+                  <ActivityDot
+                    isWorking={activity === "running"}
+                    label={ACTIVITY_LABELS[activity]}
+                  />
+                </span>
               )}
             </SidebarMenuButton>
           </SidebarMenuItem>
