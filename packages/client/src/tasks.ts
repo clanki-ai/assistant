@@ -43,10 +43,10 @@ type OngoingWork =
 
 /**
  * The one thing to say about the background tasks. A task that waits for the user goes first: the
- * last of them, because the thread shows its card at the end.
+ * first of them, which `findCurrentRequest` makes stand out in the thread.
  */
 export function getOngoingWork(tasks: readonly Task[]): OngoingWork | null {
-  const waiting = tasks.findLast(({ state }) => state === "waiting");
+  const waiting = tasks.find(({ state }) => state === "waiting");
   if (waiting) {
     return { type: "needs-user", task: waiting };
   }

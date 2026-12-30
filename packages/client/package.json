@@ -9,6 +9,7 @@
     "./cache": "./src/cache.ts",
     "./client": "./src/client.ts",
     "./connections": "./src/connections.ts",
+    "./current-request": "./src/current-request.ts",
     "./data/*": "./src/data/*.ts",
     "./disk-space": "./src/disk-space.ts",
     "./errors": "./src/errors.ts",

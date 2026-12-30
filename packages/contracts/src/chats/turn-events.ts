@@ -2,7 +2,7 @@ import { CLOSED_AS, isBusy } from "./call-steps.ts";
 import type { QuestionPart } from "./questions.ts";
 import type { Chat, ChatMessage, ChatPart, TurnEvent } from "./types.ts";
 
-export function findRunningMessage(chat: Chat): ChatMessage | undefined {
+export function findRunningMessage(chat: Pick<Chat, "messages">): ChatMessage | undefined {
   return chat.messages.find(({ status }) => status === "running");
 }
 
