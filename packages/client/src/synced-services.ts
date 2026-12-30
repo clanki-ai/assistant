@@ -1,4 +1,5 @@
 import { gmail } from "@clanki/contracts/integrations/mail/provider";
+import type { ServiceGroup } from "@clanki/contracts/integrations/mcp-catalog";
 import type { IntegrationType } from "@clanki/contracts/integrations/types";
 
 import { connectGmail, connectIcloud } from "./data/integrations.ts";
@@ -6,6 +7,7 @@ import { connectGmail, connectIcloud } from "./data/integrations.ts";
 /** A service that Clanki imports from with an app password. */
 export type SyncedServiceInfo = {
   type: IntegrationType;
+  group: ServiceGroup;
   name: string;
   vendor: string;
   summary: string;
@@ -32,6 +34,7 @@ export type SyncedServiceInfo = {
 export const syncedServices: SyncedServiceInfo[] = [
   {
     type: "gmail",
+    group: "schedule",
     name: "Gmail",
     vendor: "Google",
     summary: "Imports your newest mail",
@@ -58,6 +61,7 @@ export const syncedServices: SyncedServiceInfo[] = [
   },
   {
     type: "icloud",
+    group: "schedule",
     name: "iCloud Calendar",
     vendor: "Apple",
     summary: "Imports your events",

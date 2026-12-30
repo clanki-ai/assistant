@@ -37,29 +37,48 @@ function getName(item: ServiceItem) {
   }
 }
 
+const getOffers = (facts: Parameters<typeof getServices>[0]) =>
+  getServices(facts).available.flatMap(({ items }) => items.map((item) => getName(item)));
+
 it("puts each service in one group, and an address of your own last", () => {
-  const services = getServices({ integrations: [gmail], servers: [linear], canConnect: true });
+  const facts = { integrations: [gmail], servers: [linear], canConnect: true };
+  const services = getServices(facts);
   expect(services.connected.map((item) => getName(item))).toStrictEqual(["Gmail", "Our Linear"]);
-  const available = services.available.map((item) => getName(item));
+  const available = getOffers(facts);
   expect(available).toContain("iCloud Calendar");
   expect(available).toContain("Notion");
   expect(available).not.toContain("Gmail");
   expect(available).not.toContain("Linear");
   expect(available.at(-1)).toBe("custom");
+  expect(new Set(available).size).toBe(available.length);
+});
+
+it("finds a service by its name or by what it does", () => {
+  const facts = { integrations: [gmail], servers: [linear], canConnect: true };
+  expect(getOffers({ ...facts, search: " NOTION " })).toStrictEqual(["Notion", "custom"]);
+  expect(getOffers({ ...facts, search: "jira" })).toStrictEqual(["Atlassian", "custom"]);
+  expect(getOffers({ ...facts, search: "calendar" })).toStrictEqual(["iCloud Calendar", "custom"]);
+  const { connected } = getServices({ ...facts, search: "linear" });
+  expect(connected.map((item) => getName(item))).toStrictEqual(["Our Linear"]);
+});
+
+it("offers to add an address of your own when nothing matches", () => {
+  const facts = { integrations: [gmail], servers: [linear], canConnect: true, search: "xyz" };
+  expect(getServices(facts).connected).toStrictEqual([]);
+  expect(getOffers(facts)).toStrictEqual(["custom"]);
 });
 
 it("offers a service again after it was disconnected", () => {
   const disconnected = { ...gmail, status: "disconnected" as const };
-  const services = getServices({ integrations: [disconnected], servers: [], canConnect: true });
-  expect(services.connected).toStrictEqual([]);
-  expect(services.available.map((item) => getName(item))).toContain("Gmail");
+  const facts = { integrations: [disconnected], servers: [], canConnect: true };
+  expect(getServices(facts).connected).toStrictEqual([]);
+  expect(getOffers(facts)).toContain("Gmail");
 });
 
 it("offers no servers where they cannot be connected, or before it knows which are", () => {
   const facts = { integrations: [gmail], servers: [linear], canConnect: true };
   for (const other of [{ canConnect: false }, { servers: undefined }]) {
-    const { available } = getServices({ ...facts, ...other });
-    expect(available.map((item) => getName(item))).toStrictEqual(["iCloud Calendar"]);
+    expect(getOffers({ ...facts, ...other })).toStrictEqual(["iCloud Calendar"]);
   }
   expect(getServices({ ...facts, integrations: undefined, servers: undefined })).toStrictEqual({
     connected: [],

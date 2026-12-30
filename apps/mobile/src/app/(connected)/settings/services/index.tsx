@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { type ReactElement, useEffect, useEffectEvent } from "react";
+import { Stack, useRouter } from "expo-router";
+import { type ReactElement, useEffect, useEffectEvent, useState } from "react";
 import { ActivityIndicator } from "react-native";
 
 import { getServices, type ServiceItem, type ServiceStatus } from "@clanki/client/connections";
@@ -22,6 +22,7 @@ export default function ServicesScreen() {
   const { data: integrations, error: syncedError, ...synced } = useScreenQuery(integrationsQuery());
   const { data: servers, error: serversError, ...mcp } = useScreenQuery(mcpServersQuery());
   const check = useMutation(checkMcpServers);
+  const [search, setSearch] = useState("");
   const checkNow = useEffectEvent(() => check.run());
 
   // oxlint-disable-next-line clanki/no-unreasoned-state-sync -- asks the servers for the state of now
@@ -31,10 +32,20 @@ export default function ServicesScreen() {
     }
   }, [isOnScreen]);
 
-  const services = getServices({ integrations, servers, canConnect: true });
+  const services = getServices({ integrations, servers, canConnect: true, search });
 
   return (
     <Page>
+      <Stack.Screen
+        options={{
+          headerSearchBarOptions: {
+            placeholder: "Search services",
+            autoCapitalize: "none",
+            hideWhenScrolling: false,
+            onChangeText: ({ nativeEvent }) => setSearch(nativeEvent.text),
+          },
+        }}
+      />
       <LoadError
         title={
           integrations ? "Could not refresh Gmail and iCloud" : "Could not load Gmail and iCloud"
@@ -65,15 +76,15 @@ export default function ServicesScreen() {
           </RowGroup>
         </Section>
       ) : null}
-      {services.available.length > 0 ? (
-        <Section title="Available">
+      {services.available.map(({ title, items }) => (
+        <Section key={title} title={title}>
           <RowGroup>
-            {services.available.map((item) => (
+            {items.map((item) => (
               <ServiceRow key={item.id} item={item} />
             ))}
           </RowGroup>
         </Section>
-      ) : null}
+      ))}
     </Page>
   );
 }
