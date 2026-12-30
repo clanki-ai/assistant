@@ -86,9 +86,7 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
             </div>
           </Fold>
           <div className="flex flex-col gap-3 empty:hidden @md:col-span-2">
-            {view.warnings.map((warning) => (
-              <ApprovalWarning key={warning} text={[warning]} />
-            ))}
+            <Warnings warnings={view.warnings} />
             {failureAlert}
           </div>
           <div className="mt-1 flex items-start gap-2 @md:col-start-2 @md:row-span-2 @md:row-start-1 @md:mt-0">
@@ -120,7 +118,7 @@ export function ToolApprovalCard({ chatId, call, approvals }: ToolApprovalCardPr
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3 empty:hidden">
-        {view ? <ApprovalContent view={view} /> : null}
+        {view ? <WaitingContent view={view} /> : null}
         <ErrorAlert title="Could not load what this changes" error={error} />
         {failureAlert}
       </CardContent>
@@ -138,12 +136,29 @@ function ApprovalCard({ children }: { children: ReactNode }) {
   );
 }
 
+const Warnings = ({ warnings }: Pick<ApprovalView, "warnings">) =>
+  // oxlint-disable-next-line react/no-array-index-key -- two steps can read the same
+  warnings.map((warning, index) => <ApprovalWarning key={index} text={warning} />);
+
+function WaitingContent({ view }: { view: ApprovalView }) {
+  if (!view.hasFoldedSteps) {
+    return <ApprovalContent view={view} />;
+  }
+  return (
+    <>
+      <ApprovalBlocks steps={[]} blocks={view.blocks} />
+      <Warnings warnings={view.warnings} />
+      <Fold title="Details">
+        <ApprovalBlocks steps={view.steps} blocks={[]} />
+      </Fold>
+    </>
+  );
+}
+
 function ApprovalContent({ view }: { view: ApprovalView }) {
   return (
     <>
-      {view.warnings.map((warning) => (
-        <ApprovalWarning key={warning} text={[warning]} />
-      ))}
+      <Warnings warnings={view.warnings} />
       {view.names.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {view.names.map((name, index) => (
