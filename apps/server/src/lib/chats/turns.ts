@@ -40,8 +40,6 @@ export type Turn = {
   mustAnswer: boolean;
   /** It already is the second try after a usage limit. */
   isRetry: boolean;
-  /** The calls that needed an approval, also those that have it. */
-  approvalIds: Set<string>;
 };
 export type TurnChat = Pick<
   ChatRow,

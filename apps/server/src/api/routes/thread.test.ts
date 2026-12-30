@@ -308,10 +308,12 @@ it.each([
   expect(messages.some(isSilent)).toBe(false);
 });
 
-it("has the call of a task that needs the user in the thread, until it has run", async () => {
+it("has the call of a task that needs the user in the thread, until the user decided", async () => {
+  const saving = Promise.withResolvers<null>();
   script.set("Brief of Books", async (turn) => {
     const columns = [{ name: "title", type: "text" }];
     await turn.gate.run({ id: "call-1", name: "create_entity", args: { name: "books", columns } });
+    await saving.promise;
     turn.onText("The table is there.");
   });
   const chatId = await startWithTasks("Books");
@@ -329,10 +331,12 @@ it("has the call of a task that needs the user in the thread, until it has run",
     params: { chatId: task.id, callId: "call-1" },
     body: { decision: "approve" },
   });
+  expect(await waitForState(chatId, "Books", "running")).toMatchObject({ requests: [] });
+  saving.resolve(null);
 
   await settled(chatId, 4);
-  // When it starts, waits, runs, has run and ends.
-  expect(countChanges()).toBe(5);
+  // When it starts, waits, goes on and ends.
+  expect(countChanges()).toBe(4);
   expect(await findTask(chatId, "Books")).toMatchObject({ state: "done", requests: [] });
   expect(await runEffect(listEntities())).toMatchObject([{ name: "books" }]);
   expect(reportsIn(heard)[0]).toContain("The table is there.");

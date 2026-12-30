@@ -59,9 +59,9 @@ function findCallTool({ answer: { parts }, tools }: Turn, callId: string): Serve
 const approveAllowedCalls = Effect.gen(function* () {
   const { running } = yield* Turns;
   for (const turn of running.values()) {
-    for (const { id, state } of getRequests(turn)) {
+    for (const { id } of getRequests(turn)) {
       const needsApproval = findCallTool(turn, id)?.needsApproval;
-      if (state === "waiting" && Effect.isEffect(needsApproval) && !(yield* needsApproval)) {
+      if (Effect.isEffect(needsApproval) && !(yield* needsApproval)) {
         // The user can have decided on it, or stopped it, meanwhile.
         yield* turn.session
           .decide(id, true)

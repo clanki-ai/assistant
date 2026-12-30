@@ -166,7 +166,6 @@ export const startTurn = Effect.fnUntraced(function* ({
     endedBy: "itself",
     mustAnswer: asked.some(({ role }) => role === "user"),
     isRetry,
-    approvalIds: new Set(),
   };
   running.set(chat.id, turn);
   announceChat(chat);

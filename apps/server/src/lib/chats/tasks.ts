@@ -61,7 +61,7 @@ export const readTask = Effect.fnUntraced(function* (parent: TurnChat, taskId: s
     id,
     title,
     state: task?.state,
-    waitsFor: task?.requests.filter(({ state }) => state === "waiting").map(describeRequest),
+    waitsFor: task?.requests.map(describeRequest),
     error: last?.error?.message ?? null,
     answer: readText(last?.parts ?? []),
   };
