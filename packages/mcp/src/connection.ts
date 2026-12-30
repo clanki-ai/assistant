@@ -198,17 +198,21 @@ function readToolResult(result: unknown): Effect.Effect<ToolAnswer, McpToolFaile
 export const callServerTool = Effect.fnUntraced(function* (
   url: string,
   access: Access,
-  name: string,
+  { name, inputSchema }: Pick<McpTool, "name" | "inputSchema">,
   input: Record<string, unknown>,
 ) {
   const { client, web } = yield* connect(url, access);
-  const request = { method: "tools/call", params: { name, arguments: input } };
-  // Not `client.callTool()`, which compiles schemas too. Its own limit must not come before ours.
-  const options = { timeout: 2 * Duration.toMillis(CALL_TIME) };
+  const options = {
+    // Its own limit must not come before ours.
+    timeout: 2 * Duration.toMillis(CALL_TIME),
+    // Tells which inputs the server also wants as headers. Without the schema of the output, which
+    // the SDK would compile.
+    toolDefinition: { name, inputSchema: { ...inputSchema, type: "object" as const } },
+  };
   const answer = yield* web
     .ask(
       () =>
-        client.request(request, resultSchema, options).then(
+        client.callTool({ name, arguments: input }, options).then(
           (result) => ({ result }),
           (error: unknown) => {
             if (error instanceof ProtocolError) {

@@ -300,6 +300,16 @@ it("uses a token that renews the access once, also for calls at the same time", 
   expect(await list()).toMatchObject([{ status: "connected" }]);
 });
 
+it("repeats an input in the headers when the server asks for that", async () => {
+  await notes.close();
+  notes = await startNotesServer({ isModern: true });
+  const owner = { type: "string", "x-mcp-header": "owner" };
+  notes.changeTool("search_notes", { inputSchema: { properties: { owner } } });
+  await connect();
+
+  expect(await callTool("acme_notes__search_notes", { owner: "ada" })).toBe("Did search_notes");
+});
+
 it("gives the model the text of a result, what was left out, and the message of an error", async () => {
   await connect();
   const text = { type: "text", text: "Milk" };
