@@ -73,12 +73,33 @@ it("shows a call only while it waits for the user, whatever they decide", () => 
   expect(typesOfCall({ name: "create_entity", input, state: "denied" })).toStrictEqual([]);
 });
 
-it("tells that an app is being made, and offers to open it only once it is saved", () => {
-  const app = {
-    name: "save_app",
-    input: { action: "create", name: "parcels-this-week", brief: "Show my parcels." },
-  };
-  expect(typesOfCall({ ...app, state: "running" })).toStrictEqual(["making-app"]);
-  expect(typesOfCall({ ...app, state: "finished" })).toStrictEqual(["saved-app"]);
-  expect(typesOfCall({ ...app, state: "failed" })).toStrictEqual([]);
+const saveApp = (id: string, action: "create" | "change", state: ToolCallPart["state"]) => ({
+  type: "tool-call" as const,
+  id,
+  name: "save_app",
+  input: { action, name: "parcels-this-week", brief: "Show my parcels.", tables: ["parcels"] },
+  state,
+});
+const getItems = (message: Partial<ChatMessage>) =>
+  getMessageItems(thread, { ...answer, ...message }, true).map(({ item }) => item);
+const app = { slug: "parcels-this-week", icon: null, isNew: true, isMaking: false };
+
+it("shows an app below the answer, once for all the calls that made it", () => {
+  const text = { type: "text", text: "Here it is." } as const;
+  const parts = [saveApp("1", "create", "finished"), saveApp("2", "change", "finished"), text];
+  expect(getItems({ parts })).toStrictEqual([
+    { type: "answer", text: "Here it is." },
+    { type: "app", app },
+  ]);
+  expect(getItems({ parts: [saveApp("1", "change", "finished")] })).toStrictEqual([
+    { type: "app", app: { ...app, isNew: false } },
+  ]);
+  expect(getItems({ parts: [saveApp("1", "create", "failed")] })).toStrictEqual([]);
+});
+
+it("shows only the app while the AI makes it", () => {
+  const parts = [saveApp("1", "create", "running")];
+  expect(getItems({ status: "running", parts })).toStrictEqual([
+    { type: "app", app: { ...app, isMaking: true } },
+  ]);
 });

@@ -25,6 +25,7 @@
     "./react": "./src/react.ts",
     "./relay": "./src/relay.ts",
     "./saved": "./src/saved.ts",
+    "./saved-app": "./src/saved-app.ts",
     "./send-message": "./src/send-message.ts",
     "./server-offer": "./src/server-offer.ts",
     "./service-icons/*": "./src/service-icons/*",

@@ -162,25 +162,29 @@ const SYMBOLS: Record<AppSymbol, LucideIcon> = {
   shield: Shield,
 };
 
+const SIZES = {
+  // A row of the sidebar sets the size of its icons.
+  small: { tile: "size-5 rounded-[6px]", drawing: "size-3.5!" },
+  medium: { tile: "size-9 rounded-[10px]", drawing: "size-5" },
+  large: { tile: "size-14 rounded-2xl", drawing: "size-7" },
+};
+
 export function AppIcon({
   icon: { symbol, color },
-  isSmall = false,
+  size = "medium",
 }: {
   icon: AppIconValue;
-  isSmall?: boolean;
+  size?: keyof typeof SIZES;
 }) {
   const Drawing = SYMBOLS[symbol];
+  const { tile, drawing } = SIZES[size];
   return (
     <span
-      className={cn(
-        "flex shrink-0 items-center justify-center text-white",
-        isSmall ? "size-5 rounded-[6px]" : "size-9 rounded-[10px]",
-      )}
+      className={cn("flex shrink-0 items-center justify-center text-white", tile)}
       style={{ backgroundColor: APP_COLOR_VALUES[color] }}
       aria-hidden
     >
-      {/* A row of the sidebar sets the size of its icons. */}
-      <Drawing className={isSmall ? "size-3.5!" : "size-5"} />
+      <Drawing className={drawing} />
     </span>
   );
 }
