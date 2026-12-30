@@ -6,7 +6,8 @@ import * as Effect from "effect/Effect";
 
 import { scheduledTaskJob } from "./scheduled-tasks.ts";
 import { taskRetryJob } from "./task-retries.ts";
-import { NoRoomForTask, retryTask, startThreadTask } from "./turns.ts";
+import { retryTask, startThreadTask } from "./start-from-job.ts";
+import { NoRoomForTask } from "./turns.ts";
 
 const postponeWithoutRoom = <E>(error: E) =>
   error instanceof NoRoomForTask ? new JobPostponed(error.message) : error;
