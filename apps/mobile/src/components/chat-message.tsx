@@ -1,15 +1,9 @@
-import { type ComponentRef, type Ref, useState } from "react";
+import { type ComponentRef, type ReactElement, type Ref, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
-import { type Approvals, isApprovalVisible } from "@clanki/client/approvals";
-import {
-  chatImageQuery,
-  getCurrentStep,
-  getStepsTaken,
-  isRequest,
-  SETUP_ERRORS,
-} from "@clanki/client/data/chats";
-import { getOfferedServer } from "@clanki/client/server-offer";
+import type { Approvals } from "@clanki/client/approvals";
+import { chatImageQuery, isRequest, needsAiSettings } from "@clanki/client/data/chats";
+import { getMessageItems, type MessageItem } from "@clanki/client/message-items";
 import { useSteadyText } from "@clanki/client/steady-text";
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
@@ -28,11 +22,10 @@ import { ToolApprovalCard } from "#/components/tool-approval-card.tsx";
 import { useConnection } from "#/lib/connection.ts";
 import { useColors } from "#/lib/theme.ts";
 import { useScreenQuery } from "#/lib/use-screen-query.ts";
-import type { ChatMessage as Message, ChatPart } from "@clanki/contracts/chats/types";
+import type { Chat, ChatMessage as Message } from "@clanki/contracts/chats/types";
 
 type ChatMessageProps = {
-  chatId: string;
-  isTask: boolean;
+  chat: Chat;
   message: Message;
   isLatest: boolean;
   approvals: Approvals;
@@ -42,38 +35,33 @@ type ChatMessageProps = {
   onTakeBack: ((message: Message) => void) | null;
 };
 
+const isRequestItem = (item: MessageItem) =>
+  (item.type === "approval" && isRequest(item.call)) ||
+  (item.type === "question" && isRequest(item.part));
+
 export function ChatMessage({
-  chatId,
-  isTask,
+  chat,
   message,
   isLatest,
   approvals,
   requestRef,
   onTakeBack,
 }: ChatMessageProps) {
-  const colors = useColors();
-  const isUser = message.role === "user";
-  const step = getCurrentStep(message);
-  // The thread shows what a task asks.
-  const parts = message.parts.filter((part) => !isTask || !isRequest(part));
-  const firstRequest = parts.findIndex((part) => isRequest(part));
+  const items = getMessageItems(chat, message, isLatest);
+  const firstRequest = items.find(({ item }) => isRequestItem(item));
   return (
-    <View style={{ gap: 10, alignItems: isUser ? "flex-end" : "stretch" }}>
-      {parts.map((part, index) => {
+    <View style={{ gap: 10, alignItems: message.role === "user" ? "flex-end" : "stretch" }}>
+      {items.map(({ key, item }) => {
         const drawn = (
-          <Part
-            // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
-            key={index}
-            chatId={chatId}
-            part={part}
-            role={message.role}
-            isWaiting={message.status === "waiting"}
-            isLatest={isLatest}
-            isAnswering={message.status === "running"}
+          <MessageItemView
+            key={key}
+            item={item}
+            chatId={chat.id}
             approvals={approvals}
+            onTakeBack={onTakeBack && (() => onTakeBack(message))}
           />
         );
-        return index === firstRequest ? (
+        return key === firstRequest?.key ? (
           <View key="request" ref={requestRef}>
             {drawn}
           </View>
@@ -81,97 +69,98 @@ export function ChatMessage({
           drawn
         );
       })}
-      {step === null ? null : <CurrentStep step={step} />}
-      <StepsTaken message={message} />
-      {isUser && message.status === "waiting" ? (
+    </View>
+  );
+}
+
+type MessageItemViewProps = {
+  item: MessageItem;
+  chatId: string;
+  approvals: Approvals;
+  onTakeBack: (() => void) | null;
+};
+
+function MessageItemView({
+  item,
+  chatId,
+  approvals,
+  onTakeBack,
+}: MessageItemViewProps): ReactElement {
+  const colors = useColors();
+  switch (item.type) {
+    case "user-text":
+      return (
+        <View
+          style={{
+            maxWidth: "88%",
+            paddingVertical: 10,
+            paddingHorizontal: 16,
+            borderRadius: 20,
+            borderCurve: "continuous",
+            backgroundColor: colors.primary,
+            opacity: item.isWaiting ? 0.6 : 1,
+          }}
+        >
+          <Markdown text={item.text} color={colors.primaryText} />
+        </View>
+      );
+    case "answer":
+      return <Markdown text={item.text} />;
+    case "brief":
+      return (
+        <>
+          <BodyText isMuted>Written by Clanki</BodyText>
+          <Markdown text={item.text} />
+        </>
+      );
+    case "image":
+      return <Attachment chatId={chatId} imageId={item.imageId} />;
+    case "question":
+      return <QuestionCard chatId={chatId} part={item.part} />;
+    case "approval":
+      return <ToolApprovalCard chatId={chatId} call={item.call} approvals={approvals} />;
+    case "server-offer":
+      return (
+        <ServerOfferCard
+          chatId={chatId}
+          offered={item.offered}
+          isLatest={item.isLatest}
+          isAnswering={item.isAnswering}
+        />
+      );
+    case "report":
+      return <TaskReportLine report={item.report} />;
+    case "switch":
+      return <SwitchLine to={item.to} />;
+    case "current-step":
+      return <CurrentStep step={item.step} />;
+    case "steps-taken":
+      return <StepsTaken steps={item.steps} />;
+    case "waiting":
+      return (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <BodyText isMuted>Waiting</BodyText>
           <Pressable
             accessibilityRole="button"
             disabled={onTakeBack === null}
             hitSlop={12}
-            onPress={() => onTakeBack?.(message)}
+            onPress={() => onTakeBack?.()}
           >
             <Text style={{ color: colors.link, fontSize: 17 }}>Take back</Text>
           </Pressable>
         </View>
-      ) : null}
-      {message.status === "stopped" ? <BodyText isMuted>This answer was stopped.</BodyText> : null}
-      <ErrorAlert
-        title="Could not finish the answer"
-        error={message.error && describeAnswerError(message.error, formatTime)}
-        action={message.error && SETUP_ERRORS.has(message.error.code) ? <SetupHint /> : null}
-      />
-    </View>
-  );
-}
-
-type PartProps = {
-  chatId: string;
-  part: ChatPart;
-  role: Message["role"];
-  isWaiting: boolean;
-  isLatest: boolean;
-  isAnswering: boolean;
-  approvals: Approvals;
-};
-
-function Part({ chatId, part, role, isWaiting, isLatest, isAnswering, approvals }: PartProps) {
-  const colors = useColors();
-  if (part.type === "image") {
-    return <Attachment chatId={chatId} imageId={part.id} />;
+      );
+    case "stopped":
+      return <BodyText isMuted>{item.text}</BodyText>;
+    case "failed":
+      return (
+        <ErrorAlert
+          title="Could not finish the answer"
+          error={describeAnswerError(item.error, formatTime)}
+          action={needsAiSettings(item.error) ? <SetupHint /> : null}
+        />
+      );
   }
-  if (part.type === "question") {
-    return <QuestionCard chatId={chatId} part={part} />;
-  }
-  if (part.type === "tool-call" && isApprovalVisible(part)) {
-    return <ToolApprovalCard chatId={chatId} call={part} approvals={approvals} />;
-  }
-  const offered = getOfferedServer(part);
-  if (offered !== null) {
-    return (
-      <ServerOfferCard
-        chatId={chatId}
-        offered={offered}
-        isLatest={isLatest}
-        isAnswering={isAnswering}
-      />
-    );
-  }
-  if (part.type === "report") {
-    return <TaskReportLine report={part} />;
-  }
-  if (part.type === "switch") {
-    return <SwitchLine to={part.to} />;
-  }
-  if (part.type !== "text" || part.text.trim() === "") {
-    return null;
-  }
-  if (role === "clanki") {
-    return (
-      <>
-        <BodyText isMuted>Written by Clanki</BodyText>
-        <Markdown text={part.text} />
-      </>
-    );
-  }
-  return role === "user" ? (
-    <View
-      style={{
-        maxWidth: "88%",
-        paddingVertical: 10,
-        paddingHorizontal: 16,
-        borderRadius: 20,
-        borderCurve: "continuous",
-        backgroundColor: colors.primary,
-        opacity: isWaiting ? 0.6 : 1,
-      }}
-    >
-      <Markdown text={part.text} color={colors.primaryText} />
-    </View>
-  ) : (
-    <Markdown text={part.text} />
-  );
 }
 
 function SwitchLine({ to }: { to: string }) {
@@ -239,10 +228,9 @@ function CurrentStep({ step }: { step: string }) {
   );
 }
 
-function StepsTaken({ message }: { message: Message }) {
+function StepsTaken({ steps }: Pick<Extract<MessageItem, { type: "steps-taken" }>, "steps">) {
   const colors = useColors();
-  const steps = getStepsTaken(message);
-  return steps.length === 0 ? null : (
+  return (
     <View style={{ gap: 6 }}>
       <Fold title="What I did">
         {steps.map(({ id, label }) => (

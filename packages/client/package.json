@@ -14,6 +14,7 @@
     "./errors": "./src/errors.ts",
     "./limits": "./src/limits.ts",
     "./member-status": "./src/member-status.ts",
+    "./message-items": "./src/message-items.ts",
     "./pairing-link": "./src/pairing-link.ts",
     "./platform": "./src/platform.ts",
     "./questions": "./src/questions.ts",

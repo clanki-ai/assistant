@@ -43,7 +43,11 @@ import { toToolWords } from "../tool-labels.ts";
 
 export const isRunning = (chat: Chat) => findRunningMessage(chat) !== undefined;
 
-export const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
+const SETUP_ERRORS = new Set(["sign-in-required", "unavailable", AI_NOT_CONFIGURED]);
+
+/** Whether the user can solve it in the settings of the AI. */
+export const needsAiSettings = (error: ClientError | NonNullable<ChatMessage["error"]>) =>
+  "code" in error && SETUP_ERRORS.has(error.code);
 
 const getToolCalls = ({ parts }: ChatMessage) => parts.filter((part) => part.type === "tool-call");
 

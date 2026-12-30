@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ChevronLeft } from "lucide-react";
 // oxlint-disable-next-line no-restricted-imports -- the React Compiler leaves `Chat` alone (see there)
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactElement } from "react";
 
 import {
   changeChatModel,
@@ -10,19 +11,16 @@ import {
   chatTasksQuery,
   findWish,
   getText,
-  getCurrentStep,
-  getStepsTaken,
-  isRequest,
   isRunning as isChatRunning,
+  needsAiSettings,
   sendMessage,
-  SETUP_ERRORS,
   stopChat,
   takeMessageBack,
 } from "@clanki/client/data/chats";
 import type { ClientError } from "@clanki/client/errors";
 import { useMutation, useQuery } from "@clanki/client/react";
-import { type Approvals, isApprovalVisible, useApprovals } from "@clanki/client/approvals";
-import { getOfferedServer } from "@clanki/client/server-offer";
+import { type Approvals, useApprovals } from "@clanki/client/approvals";
+import { getMessageItems, type MessageItem } from "@clanki/client/message-items";
 import { describeAnswerError } from "@clanki/client/limits";
 import { formatEntityDate } from "#/lib/entities/display.ts";
 import { getRequestingTasks } from "@clanki/client/tasks";
@@ -33,7 +31,7 @@ import { ToolApprovalCard } from "#/components/tool-approval/ToolApprovalCard.ts
 import { buildPath } from "@clanki/contracts/api/contract";
 import { chatImageApi } from "@clanki/contracts/api/endpoints";
 import { withoutSilence } from "@clanki/contracts/chats/silence";
-import type { Chat as ChatData, ChatMessage, ChatPart } from "@clanki/contracts/chats/types";
+import type { ChatMessage } from "@clanki/contracts/chats/types";
 import type { ModelChoice } from "@clanki/contracts/providers/model";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -49,37 +47,10 @@ import { TaskRequests } from "./TaskRequests.tsx";
 
 const SCROLL_END_THRESHOLD = 80;
 
-function isVisiblePart(part: ChatPart) {
-  switch (part.type) {
-    case "text":
-      return part.text.trim().length > 0;
-    case "image":
-    case "question":
-    case "report":
-    case "switch":
-      return true;
-    case "tool-call":
-      return isApprovalVisible(part) || getOfferedServer(part) !== null;
-    default:
-      return false;
-  }
-}
-
-function hasVisibleContent(message: ChatMessage) {
-  return (
-    message.parts.some(isVisiblePart) ||
-    message.error !== null ||
-    message.status === "stopped" ||
-    getCurrentStep(message) !== null ||
-    getStepsTaken(message).length > 0
-  );
-}
-
-function estimateMessageSize(message: ChatMessage) {
-  if (!hasVisibleContent(message)) {
-    return 0;
-  }
-  return 72 + message.parts.filter(({ type }) => type === "image").length * 220;
+function estimateMessageSize(items: ReturnType<typeof getMessageItems>) {
+  return items.length === 0
+    ? 0
+    : 72 + items.filter(({ item }) => item.type === "image").length * 220;
 }
 
 function AnswerError({
@@ -96,7 +67,7 @@ function AnswerError({
         error && "resetsAt" in error ? describeAnswerError(error, formatEntityDate) : error?.message
       }
       action={
-        error && "code" in error && SETUP_ERRORS.has(error.code) ? (
+        error && needsAiSettings(error) ? (
           <Link to="." search={{ settings: "providers" }} className="touch-target">
             Open settings
           </Link>
@@ -114,82 +85,70 @@ function SwitchLine({ to }: { to: string }) {
   );
 }
 
-type ChatMessageRowProps = {
-  chat: ChatData;
-  message: ChatMessage;
-  isLatest: boolean;
+type MessageItemViewProps = {
+  item: MessageItem;
+  chatId: string;
   approvals: Approvals;
-  /** Null while it takes one back. */
-  onTakeBack: ((message: ChatMessage) => void) | null;
+  /** Null while it takes a message back. */
+  onTakeBack: (() => void) | null;
 };
 
-function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: ChatMessageRowProps) {
-  const { id: chatId, parentId } = chat;
-  const step = getCurrentStep(message);
-  const isUser = message.role === "user";
-  const visibleParts = message.parts.filter(
-    (part) => isVisiblePart(part) && (parentId === null || !isRequest(part)),
-  );
-
-  return (
-    <article className={`flex flex-col gap-2 ${isUser ? "items-end" : "items-start"}`}>
-      {visibleParts.map((part, index) => {
-        switch (part.type) {
-          case "text":
-            return message.role === "clanki" ? (
-              // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
-              <TaskBrief key={index} text={part.text} />
-            ) : (
-              <div
-                // oxlint-disable-next-line react/no-array-index-key -- parts have no ID, and are only added at the end
-                key={index}
-                className={`rounded-2xl py-2.5 text-[0.9375rem] leading-relaxed ${
-                  isUser
-                    ? `max-w-[90%] bg-primary px-4 text-primary-foreground ${message.status === "waiting" ? "opacity-60" : ""}`
-                    : "max-w-full px-1 text-foreground md:max-w-[90%] md:px-4"
-                }`}
-              >
-                <MarkdownContent content={part.text} variant={isUser ? "user" : "assistant"} />
-              </div>
-            );
-          case "image":
-            return (
-              <div key={part.id} className="overflow-hidden rounded-2xl border border-primary/20">
-                <img
-                  src={buildPath(chatImageApi.path, { chatId, imageId: part.id })}
-                  alt="Attachment"
-                  className="max-h-80 max-w-full object-contain"
-                />
-              </div>
-            );
-          case "question":
-            return <QuestionCard key={part.id} chatId={chatId} part={part} />;
-          case "report":
-            return <TaskReportLine key={part.taskId} report={part} />;
-          case "switch":
-            return <SwitchLine key="switch" to={part.to} />;
-          case "tool-call": {
-            const offered = getOfferedServer(part);
-            return offered === null ? (
-              <ToolApprovalCard key={part.id} chatId={chatId} call={part} approvals={approvals} />
-            ) : (
-              <ServerOfferCard
-                key={part.id}
-                chatId={chatId}
-                offered={offered}
-                isLatest={isLatest}
-                isAnswering={message.status === "running"}
-              />
-            );
-          }
-          default:
-            return null;
-        }
-      })}
-
-      {step === null ? null : <CurrentStep step={step} />}
-      <StepsTaken message={message} />
-      {isUser && message.status === "waiting" ? (
+function MessageItemView({
+  item,
+  chatId,
+  approvals,
+  onTakeBack,
+}: MessageItemViewProps): ReactElement {
+  switch (item.type) {
+    case "user-text":
+      return (
+        <div
+          className={`max-w-[90%] rounded-2xl bg-primary px-4 py-2.5 text-[0.9375rem] leading-relaxed text-primary-foreground ${item.isWaiting ? "opacity-60" : ""}`}
+        >
+          <MarkdownContent content={item.text} variant="user" />
+        </div>
+      );
+    case "answer":
+      return (
+        <div className="max-w-full rounded-2xl px-1 py-2.5 text-[0.9375rem] leading-relaxed text-foreground md:max-w-[90%] md:px-4">
+          <MarkdownContent content={item.text} variant="assistant" />
+        </div>
+      );
+    case "brief":
+      return <TaskBrief text={item.text} />;
+    case "image":
+      return (
+        <div className="overflow-hidden rounded-2xl border border-primary/20">
+          <img
+            src={buildPath(chatImageApi.path, { chatId, imageId: item.imageId })}
+            alt="Attachment"
+            className="max-h-80 max-w-full object-contain"
+          />
+        </div>
+      );
+    case "question":
+      return <QuestionCard chatId={chatId} part={item.part} />;
+    case "approval":
+      return <ToolApprovalCard chatId={chatId} call={item.call} approvals={approvals} />;
+    case "server-offer":
+      return (
+        <ServerOfferCard
+          chatId={chatId}
+          offered={item.offered}
+          isLatest={item.isLatest}
+          isAnswering={item.isAnswering}
+        />
+      );
+    case "report":
+      return <TaskReportLine report={item.report} />;
+    case "switch":
+      return <SwitchLine to={item.to} />;
+    case "current-step":
+      return <CurrentStep step={item.step} />;
+    case "steps-taken":
+      return <StepsTaken steps={item.steps} />;
+    case "waiting":
+      return (
         <p className="m-0 flex items-center gap-1 pl-1 text-xs text-muted-foreground">
           Waiting
           <Button
@@ -197,20 +156,17 @@ function ChatMessageRow({ chat, message, isLatest, approvals, onTakeBack }: Chat
             variant="ghost"
             className="text-xs"
             disabled={onTakeBack === null}
-            onClick={() => onTakeBack?.(message)}
+            onClick={() => onTakeBack?.()}
           >
             Take back
           </Button>
         </p>
-      ) : null}
-      {message.status === "stopped" ? (
-        <p className="m-0 px-4 text-xs text-muted-foreground">
-          {parentId ? "This answer was stopped." : "You stopped this answer."}
-        </p>
-      ) : null}
-      <AnswerError title="Could not finish the answer" error={message.error} />
-    </article>
-  );
+      );
+    case "stopped":
+      return <p className="m-0 px-4 text-xs text-muted-foreground">{item.text}</p>;
+    case "failed":
+      return <AnswerError title="Could not finish the answer" error={item.error} />;
+  }
 }
 
 const NO_MESSAGES: readonly ChatMessage[] = [];
@@ -254,9 +210,11 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
   const estimateSize = useCallback(
     (index: number) => {
       const message = messages[index];
-      return message ? estimateMessageSize(message) : 0;
+      return chat && message
+        ? estimateMessageSize(getMessageItems(chat, message, index === messages.length - 1))
+        : 0;
     },
-    [messages],
+    [chat, messages],
   );
 
   // oxlint-disable-next-line react/incompatible-library -- React Compiler leaves this component as it is, which is right here
@@ -430,7 +388,9 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
                   if (!message) {
                     return null;
                   }
-                  const isVisible = hasVisibleContent(message);
+                  const isLatest = virtualItem.index === messages.length - 1;
+                  const items = getMessageItems(chat, message, isLatest);
+                  const isVisible = items.length > 0;
 
                   return (
                     <div
@@ -441,13 +401,19 @@ export function Chat({ chatId }: { chatId: string | undefined }) {
                       aria-hidden={!isVisible}
                     >
                       {isVisible ? (
-                        <ChatMessageRow
-                          chat={chat}
-                          message={message}
-                          isLatest={virtualItem.index === messages.length - 1}
-                          approvals={approvals}
-                          onTakeBack={takeBack.isPending ? null : handleTakeBack}
-                        />
+                        <article
+                          className={`flex flex-col gap-2 ${message.role === "user" ? "items-end" : "items-start"}`}
+                        >
+                          {items.map(({ key, item }) => (
+                            <MessageItemView
+                              key={key}
+                              item={item}
+                              chatId={chat.id}
+                              approvals={approvals}
+                              onTakeBack={takeBack.isPending ? null : () => handleTakeBack(message)}
+                            />
+                          ))}
+                        </article>
                       ) : null}
                     </div>
                   );
